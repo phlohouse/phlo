@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inventory newly added suppressions and require a nearby reason comment."""
+"""Inventory newly added suppressions and real sleeps in tests, and require a nearby reason."""
 
 from __future__ import annotations
 
@@ -37,6 +37,28 @@ def python_suppressions(text: str) -> tuple[set[int], set[int]]:
     return comments, skips
 
 
+def real_sleeps(text: str) -> set[int]:
+    """Locate calls that wait on the real clock; ``sleep(0)`` only gives up its turn."""
+    nodes = list(ast.walk(ast.parse(text)))
+    names = set()
+    for node in nodes:
+        if isinstance(node, ast.Import):
+            names |= {
+                f"{alias.asname or alias.name}.sleep"
+                for alias in node.names
+                if alias.name in {"time", "asyncio"}
+            }
+        elif isinstance(node, ast.ImportFrom) and node.module in {"time", "asyncio"}:
+            names |= {alias.asname or alias.name for alias in node.names if alias.name == "sleep"}
+    return {
+        node.lineno
+        for node in nodes
+        if isinstance(node, ast.Call)
+        and ast.unparse(node.func) in names
+        and not (node.args and isinstance(node.args[0], ast.Constant) and node.args[0].value == 0)
+    }
+
+
 def added_suppressions(diff: str, root: Path) -> list[str]:
     """Report additions with no reason on the same or immediately preceding line."""
     inventory: list[str] = []
@@ -56,6 +78,12 @@ def added_suppressions(diff: str, root: Path) -> list[str]:
             if path.endswith(".py"):
                 with contextlib.suppress(tokenize.TokenError):
                     comments, skips = python_suppressions("\n".join(lines))
+                if (
+                    file.name.startswith("test_")
+                    or file.name == "conftest.py"
+                    or "tests" in Path(path).parts
+                ):
+                    skips |= real_sleeps("\n".join(lines))
         elif match := HUNK.match(line):
             line_no = int(match[1])
         elif line.startswith("+") and not line.startswith("+++"):
@@ -109,7 +137,10 @@ def main() -> int:
             diff += subprocess.run(command, stdout=subprocess.PIPE, text=True, check=False).stdout
     violations = added_suppressions(diff, Path.cwd())
     if violations:
-        print(f"{len(violations)} new suppression(s) lack an adjacent reason comment")
+        print(
+            f"{len(violations)} new suppression(s) or test sleep(s) lack an adjacent reason comment"
+        )
+        print("A test that sleeps is slow and flaky: wait for an event, or pass in a clock.")
         return 1
     print("New suppression inventory checked.")
     return 0

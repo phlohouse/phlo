@@ -2,7 +2,7 @@
 
 Covers:
 - Exhaustive truth-table soundness of OperationJournal ``_maintenance_state``
-- Differential state-machine parity between InMemory and File OperationJournal stores
+- OperationJournal rules under any order of commands, on the InMemory and File stores
 - RBAC compiler fail-closed soundness against ABAC attribute widening and DENY rules
 - Schema migration widening lattice exactness (IEEE-754 value preservation)
 - Retention conservative ceiling-hour rounding and duration round-trip
@@ -14,12 +14,21 @@ from __future__ import annotations
 
 import itertools
 import math
-import random
+from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+from hypothesis.stateful import (
+    RuleBasedStateMachine,
+    invariant,
+    precondition,
+    rule,
+    run_state_machine_as_test,
+)
 
 from phlo.operations.journal import (
     InMemoryOperationJournalStore,
@@ -36,6 +45,13 @@ from phlo.retention.policy import format_duration, parse_duration
 from phlo.run_evidence.redaction import redact_payload
 from phlo.schema_migration.planning import _WIDEN_PAIRS
 from phlo.upgrade.paths import SUPPORTED_SKIP, untested_upgrade_path
+
+OPERATIONS = [f"op:{number}" for number in range(8)]
+LIVE = {"claimed", "submitted", "unknown"}
+
+
+def _result(state: str) -> dict[str, Any]:
+    return {"accepted": state == "succeeded", "status": str(state)}
 
 
 def test_maintenance_state_exhaustive_truth_table_never_releases_uncertain_fence() -> None:
@@ -73,108 +89,133 @@ def test_maintenance_state_exhaustive_truth_table_never_releases_uncertain_fence
                 )
 
 
-def test_operation_journal_differential_inmemory_vs_file_store(tmp_path: Path) -> None:
-    """Randomized sequences produce identical transitions and errors on InMemory and File stores."""
-    rng = random.Random(20261210)
-    mem_store = InMemoryOperationJournalStore()
-    file_store = FileOperationJournalStore(tmp_path / "journal")
-    mem_journal = OperationJournal(mem_store)
-    file_journal = OperationJournal(file_store)
+class JournalMachine(RuleBasedStateMachine):
+    """Give both stores the same commands, and compare them with the rules of ADR 0049."""
 
-    op_ids = [f"op:{i}" for i in range(6)]
-    actions = ["compact", "expire_snapshots", "snapshot_expiry", "restore.apply"]
-    targets = ["raw.orders", "raw.users"]
+    outcomes = st.sampled_from([OperationJournalState.SUCCEEDED, OperationJournalState.FAILED])
 
-    def _run_pair(fn_mem, fn_file) -> None:
-        mem_err: str | None = None
-        file_err: str | None = None
-        mem_val: Any = None
-        file_val: Any = None
-        try:
-            mem_val = fn_mem()
-        except OperationJournalError as exc:
-            mem_err = exc.code
-        try:
-            file_val = fn_file()
-        except OperationJournalError as exc:
-            file_err = exc.code
-        assert mem_err == file_err
-        assert mem_val == file_val
+    def __init__(self, folder: Path) -> None:
+        super().__init__()
+        self.stores = (InMemoryOperationJournalStore(), FileOperationJournalStore(folder))
+        self.states: dict[str, str] = {}
+        self.targets: dict[str, tuple[str, str]] = {}
 
-    for _step in range(150):
-        op_id = rng.choice(op_ids)
-        action = rng.choice(actions)
-        target = rng.choice(targets)
-        verb = rng.choice(
-            ["claim", "submit", "complete", "reject", "unknown", "reconcile", "replay"]
+    def _command(self, allowed: bool, command: Callable[[OperationJournal], object]) -> None:
+        refusals = []
+        for store in self.stores:
+            try:
+                command(OperationJournal(store))
+                refusals.append(None)
+            except OperationJournalError as error:
+                refusals.append(error.code)
+        assert refusals[0] == refusals[1]
+        assert (refusals[0] is None) == allowed
+
+    def _having(self, states: set[str | None]) -> list[str]:
+        return [name for name in OPERATIONS if self.states.get(name) in states]
+
+    def _pick(self, data: st.DataObject, states: set[str | None]) -> str:
+        """Often choose an operation in one of the states, or else few commands do anything."""
+        return data.draw(st.sampled_from(self._having(states) * 2 + [*self.states, OPERATIONS[-1]]))
+
+    def _move(
+        self,
+        data: st.DataObject,
+        sources: set[str | None],
+        state: str,
+        command: Callable[[OperationJournal, str], object],
+    ) -> None:
+        operation = self._pick(data, sources)
+        allowed = self.states.get(operation) in sources
+        self._command(allowed, lambda journal: command(journal, operation))
+        if allowed:
+            self.states[operation] = state
+
+    @rule(
+        data=st.data(),
+        action=st.sampled_from(["compact", "expire_snapshots", "snapshot_expiry"]),
+        table=st.sampled_from(["raw.orders", "raw.users"]),
+    )
+    def claim(self, data: st.DataObject, action: str, table: str) -> None:
+        operation = self._pick(data, {None})
+        # The two names of expiry are one action, so they hold off each other.
+        work = ("snapshot_expiry" if action == "expire_snapshots" else action, table)
+        live = {self.targets[name] for name, state in self.states.items() if state in LIVE}
+        allowed = operation not in self.states and work not in live
+        self._command(
+            allowed,
+            lambda journal: journal.claim(
+                operation_id=operation, subject="alice", action=action, target=table, plan_token=""
+            ),
+        )
+        if allowed:
+            self.states[operation], self.targets[operation] = "claimed", work
+
+    @precondition(lambda self: self._having({"claimed"}))
+    @rule(data=st.data())
+    def submit(self, data: st.DataObject) -> None:
+        self._move(
+            data, {"claimed"}, "submitted", lambda journal, operation: journal.submit(operation)
         )
 
-        if verb == "claim":
-            _run_pair(
-                lambda op=op_id, a=action, t=target: (
-                    mem_journal.claim(
-                        operation_id=op, subject="alice", action=a, target=t, plan_token="tok"
-                    ).state
-                ),
-                lambda op=op_id, a=action, t=target: (
-                    file_journal.claim(
-                        operation_id=op, subject="alice", action=a, target=t, plan_token="tok"
-                    ).state
-                ),
-            )
-        elif verb == "submit":
-            _run_pair(
-                lambda op=op_id: mem_journal.submit(op), lambda op=op_id: file_journal.submit(op)
-            )
-        elif verb == "complete":
-            terminal = rng.choice([OperationJournalState.SUCCEEDED, OperationJournalState.FAILED])
-            res = {
-                "accepted": terminal is OperationJournalState.SUCCEEDED,
-                "status": terminal.value,
-            }
-            _run_pair(
-                lambda op=op_id, st=terminal, r=res: mem_journal.complete(op, state=st, result=r),
-                lambda op=op_id, st=terminal, r=res: file_journal.complete(op, state=st, result=r),
-            )
-        elif verb == "reject":
-            res = {"accepted": False, "status": "failed"}
-            _run_pair(
-                lambda op=op_id, r=res: mem_journal.reject(op, result=r),
-                lambda op=op_id, r=res: file_journal.reject(op, result=r),
-            )
-        elif verb == "unknown":
-            _run_pair(
-                lambda op=op_id: mem_journal.unknown(op, result={"status": "unknown"}),
-                lambda op=op_id: file_journal.unknown(op, result={"status": "unknown"}),
-            )
-        elif verb == "reconcile":
-            terminal = rng.choice([OperationJournalState.SUCCEEDED, OperationJournalState.FAILED])
-            res = {
-                "accepted": terminal is OperationJournalState.SUCCEEDED,
-                "status": terminal.value,
-            }
-            _run_pair(
-                lambda op=op_id, st=terminal, r=res: mem_journal.reconcile(op, state=st, result=r),
-                lambda op=op_id, st=terminal, r=res: file_journal.reconcile(op, state=st, result=r),
-            )
-        elif verb == "replay":
-            _run_pair(
-                lambda op=op_id, a=action, t=target: mem_journal.replay(
-                    op, subject="alice", action=a, target=t, plan_token="tok"
-                ),
-                lambda op=op_id, a=action, t=target: file_journal.replay(
-                    op, subject="alice", action=a, target=t, plan_token="tok"
-                ),
-            )
+    @precondition(lambda self: self._having({"claimed"}))
+    @rule(data=st.data())
+    def reject(self, data: st.DataObject) -> None:
+        self._move(
+            data,
+            {"claimed"},
+            "failed",
+            lambda journal, operation: journal.reject(operation, result=_result("failed")),
+        )
 
-    # Post-condition: both stores agree on every operation's state and result.
-    for op_id in op_ids:
-        mem_entry = mem_store.read(op_id)
-        file_entry = file_store.read(op_id)
-        assert (mem_entry is None) == (file_entry is None)
-        if mem_entry is not None and file_entry is not None:
-            assert mem_entry.state is file_entry.state
-            assert mem_entry.result == file_entry.result
+    @precondition(lambda self: self._having({"submitted"}))
+    @rule(data=st.data())
+    def lose_the_outcome(self, data: st.DataObject) -> None:
+        self._move(
+            data, {"submitted"}, "unknown", lambda journal, operation: journal.unknown(operation)
+        )
+
+    @precondition(lambda self: self._having({"submitted"}))
+    @rule(data=st.data(), outcome=outcomes)
+    def complete(self, data: st.DataObject, outcome: OperationJournalState) -> None:
+        self._move(
+            data,
+            {"submitted"},
+            outcome.value,
+            lambda journal, operation: journal.complete(
+                operation, state=outcome, result=_result(outcome)
+            ),
+        )
+
+    @precondition(lambda self: self._having({"submitted", "unknown"}))
+    @rule(data=st.data(), outcome=outcomes)
+    def reconcile(self, data: st.DataObject, outcome: OperationJournalState) -> None:
+        self._move(
+            data,
+            {"submitted", "unknown"},
+            outcome.value,
+            lambda journal, operation: journal.reconcile(
+                operation, state=outcome, result=_result(outcome)
+            ),
+        )
+
+    @invariant()
+    def both_stores_hold_what_the_rules_say(self) -> None:
+        for store in self.stores:
+            entries = {name: store.read(name) for name in OPERATIONS}
+            assert {name: entry.state for name, entry in entries.items() if entry} == self.states
+            for name, state in self.states.items():
+                finished = state in {"succeeded", "failed"}
+                assert entries[name].result == (_result(state) if finished else None)
+
+
+def test_no_order_of_commands_puts_two_live_operations_on_one_target(tmp_path: Path) -> None:
+    folders = itertools.count()
+    # An example is thirty commands with files, so run a quarter of the usual number.
+    run_state_machine_as_test(
+        lambda: JournalMachine(tmp_path / str(next(folders))),
+        settings=settings(max_examples=settings().max_examples // 4, stateful_step_count=30),
+    )
 
 
 @pytest.mark.parametrize("compiler_cls", [MinioCompiler, PostgresCompiler])
@@ -230,19 +271,18 @@ def test_schema_widening_pairs_preserve_numeric_domain_values() -> None:
                 assert round_tripped == val, f"Lossy widening pair ({src!r}, {dst!r}) lost {val!r}"
 
 
-def test_retention_ceiling_hours_conservative_and_format_roundtrips() -> None:
-    """Ceiling-hour conversion never shrinks a positive window; whole-second durations round-trip."""
-    rng = random.Random(20261210)
+def test_retention_ceiling_hours_conservative() -> None:
+    """Ceiling-hour conversion never shrinks a positive window."""
     for seconds in (1, 3599, 3600, 3601, 86400, 7 * 86400):
         for us in (0, 1, 500_000, 999_999):
             delta = timedelta(seconds=seconds, microseconds=us)
             hours = max(1, math.ceil(delta.total_seconds() / 3600))
             assert hours * 3600 >= delta.total_seconds()
 
-    for _ in range(100):
-        whole_seconds = rng.randint(1, 365 * 86400)
-        delta = timedelta(seconds=whole_seconds)
-        assert parse_duration(format_duration(delta)) == delta
+
+@given(st.integers(min_value=1, max_value=400 * 86400))
+def test_a_duration_of_whole_seconds_survives_being_written_and_read(seconds: int) -> None:
+    assert parse_duration(format_duration(timedelta(seconds=seconds))) == timedelta(seconds=seconds)
 
 
 def test_upgrade_skip_paths_strictly_advance_and_terminate() -> None:

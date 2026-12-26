@@ -71,7 +71,10 @@ def test_rewritten_dotenv_is_seen_even_with_the_same_size(tmp_path, monkeypatch)
     monkeypatch.delenv("SOURCE_CACHE_PROBE", raising=False)
     _write_env(tmp_path, "SOURCE_CACHE_PROBE=aaaa\n")
     assert _ProjectConfig(_project_root=tmp_path).source_cache_probe == "aaaa"
+    written = (tmp_path / ".phlo" / ".env").stat()
     _write_env(tmp_path, "SOURCE_CACHE_PROBE=bbbb\n")
+    # Two writes within one tick of the file system's clock get the same time.
+    os.utime(tmp_path / ".phlo" / ".env", ns=(written.st_atime_ns, written.st_mtime_ns + 1_000_000))
     assert _ProjectConfig(_project_root=tmp_path).source_cache_probe == "bbbb"
 
 

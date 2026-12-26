@@ -97,6 +97,17 @@ def _register_workspace_plugins() -> None:
 
 _register_workspace_plugins()
 
+# The release harness tests run with only pytest installed.
+if importlib.util.find_spec("hypothesis") is not None:
+    from hypothesis import settings
+
+    # The same examples on every run, so that a pull request fails only for its own change.
+    # A slow runner must not fail a test, so no example has a deadline.
+    settings.register_profile("phlo", derandomize=True, deadline=None, database=None)
+    # Nightly looks for new examples: --hypothesis-profile=explore
+    settings.register_profile("explore", max_examples=1000, derandomize=False, deadline=None)
+    settings.load_profile("phlo")
+
 # Import fixtures from phlo_testing - these are auto-discovered by pytest
 
 
@@ -139,6 +150,28 @@ def reset_discovery_caches():
     discovery = sys.modules.get("phlo.plugins.discovery")
     if discovery is not None:
         discovery.refresh()
+
+
+@pytest.fixture(autouse=True)
+def restore_capabilities():
+    """Put back the capabilities that were registered before the test.
+
+    A test's project can offer others, such as another orchestrator. The next test would
+    keep those, because discovery does not look again while any are registered.
+    """
+    module = sys.modules.get("phlo.capabilities.registry")
+    if module is None:
+        yield
+        return
+    specs = module._GLOBAL_REGISTRY._live
+    saved = {name: dict(family._items) for name, family in specs.families.items()}
+    revision = specs.revision
+    yield
+    if module._GLOBAL_REGISTRY._live is not specs or specs.revision != revision:
+        for name, items in saved.items():
+            specs.families[name]._items = items
+        specs.revision = revision
+        module._GLOBAL_REGISTRY._live = specs
 
 
 @pytest.fixture(autouse=True)

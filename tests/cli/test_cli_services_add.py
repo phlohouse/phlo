@@ -338,6 +338,13 @@ def test_services_add_restarts_dagster_after_installing_a_package(
     monkeypatch.setattr("phlo.plugins.project_install.install_packages", fake_install)
     # Kafka never really starts here, and the wait for it lasts a minute.
     monkeypatch.setattr(first_start, "_wait_until_ready", lambda *_args: [])
+    # Kafka's own hook is another process, which would wait a minute for it as well.
+    hooks: list[tuple[str, list[str]]] = []
+    monkeypatch.setattr(
+        first_start,
+        "_run_service_hooks",
+        lambda step, names, **_kwargs: hooks.append((step, names)),
+    )
 
     result = CliRunner().invoke(add_module.add_cmd, ["kafka"])
 
@@ -347,6 +354,7 @@ def test_services_add_restarts_dagster_after_installing_a_package(
         ["compose", "up", "--quiet-pull", "-d", "--no-deps", "kafka"],
         ["compose", "restart", "dagster", "dagster-code"],
     ]
+    assert hooks == [("post_start", ["kafka"])]
 
 
 def test_services_add_holds_back_a_service_whose_required_settings_are_unset(
