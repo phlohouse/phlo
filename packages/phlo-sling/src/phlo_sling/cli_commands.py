@@ -88,6 +88,8 @@ def run_command(
             raise click.UsageError("Provide --target for ad-hoc runs.")
 
     enforce_surface_mutation_authorization("sling.run", get_sling_adapter)
+    # What a connection in phlo.yaml says about its target counts below.
+    apply_sling_connection_env(names=[source, target, *_replication_connections(replication)])
     if replication:
         doing = f"Running replication from {replication}"
         arguments: dict[str, Any] = {"replication": replication}
@@ -110,7 +112,6 @@ def run_command(
         }
         if bulk := target_bulk_options(str(target)):
             arguments["tgt_options"] = bulk
-    apply_sling_connection_env(names=[source, target, *_replication_connections(replication)])
 
     # Sling downloads its program when it is first imported, so everything else is settled by now.
     from phlo_sling.runtime import run_sling, sling_module
