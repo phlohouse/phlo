@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import sqlite3
 import subprocess
 import sys
@@ -85,9 +86,11 @@ def _run_together(target: str, argument_lists: list[list[str]]) -> None:
 
     Pipes instead of a ``multiprocessing`` barrier, whose resource tracker outlives the test.
     """
+    environment = {**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}
     processes = [
         subprocess.Popen(
             [sys.executable, process_test_support.__file__, target, *arguments],
+            env=environment,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             text=True,

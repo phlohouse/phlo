@@ -783,7 +783,10 @@ def test_cells_run_in_the_background_and_keep_their_outputs(kernel_api, actor, d
         f"    if os.path.exists({str(gate)!r}):\n"
         "        break\n"
         "    time.sleep(0.02)\n"
-        "growth = trials[trials.starts > 50]"
+        # Works on the pandas and the polars frame a query may give.
+        "rows = zip(trials['modality'], trials['starts'])\n"
+        "growth = type(trials)([{'modality': m, 'starts': n} for m, n in rows if n > 50])\n"
+        "del rows"
     )
     running = _begin(
         client,
@@ -804,7 +807,11 @@ def test_cells_run_in_the_background_and_keep_their_outputs(kernel_api, actor, d
     total = _run(
         client,
         kernel,
-        {"kind": "duckdb", "source": "SELECT sum(starts) AS starts FROM trials", "name": "total"},
+        {
+            "kind": "duckdb",
+            "source": "SELECT sum(starts)::INT AS starts FROM trials",
+            "name": "total",
+        },
     )
     assert total["result"]["table"]["rows"][0]["starts"] == 123
 
@@ -816,9 +823,9 @@ def test_cells_run_in_the_background_and_keep_their_outputs(kernel_api, actor, d
     assert names == ["trials", "i", "growth", "total"]
 
     completions = client.post(
-        f"{base}/complete?env=prod", json={"code": "growth.sort_v", "cursor": 13}
+        f"{base}/complete?env=prod", json={"code": "growth.colu", "cursor": 11}
     ).json()
-    assert "sort_values" in " ".join(completions["matches"])
+    assert "columns" in " ".join(completions["matches"])
 
     secret = _run(
         client,
@@ -860,7 +867,7 @@ def test_cells_run_in_the_background_and_keep_their_outputs(kernel_api, actor, d
     # The kernel is still there, with what its owner left in it.
     kept = client.get(f"{base}/variables?env=prod").json()["items"]
     assert [v["name"] for v in kept] == ["trials", "i", "growth", "total"]
-    assert next(v for v in kept if v["name"] == "total")["type"] == "pandas.DataFrame"
+    assert next(v for v in kept if v["name"] == "total")["type"].endswith(".DataFrame")
 
     assert client.post(f"{base}/restart?env=prod").status_code == 200
     assert client.get(f"{base}/variables?env=prod").json()["items"] == []
