@@ -69,8 +69,8 @@ def test_good_rows_load_and_bad_ones_are_kept_once(project: LiveProject) -> None
     kept = project.phlo_json("query", "select reasons, partition_key from raw.orders_rejected")
     assert {row["partition_key"] for row in kept["rows"]} == {DAY}
     assert sorted(json.loads(row["reasons"])[0]["rule"] for row in kept["rows"]) == [
-        "is not one of 'paid', 'open'",
         "has the wrong type",
+        "is not one of 'paid', 'open'",
     ]
 
 
