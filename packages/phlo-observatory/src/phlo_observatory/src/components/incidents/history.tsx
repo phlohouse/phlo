@@ -38,7 +38,7 @@ export function IncidentHistory({
             <span className="flex flex-wrap gap-x-2">
               <span className="mr-auto font-medium">{title}</span>
               <span className="text-[12.5px] text-muted-foreground">
-                {event.actor}, {dayAndClock(event.occurred_at, zone)}
+                {event.actor_name}, {dayAndClock(event.occurred_at, zone)}
               </span>
             </span>
             {words ? <Said tone="info">{words}</Said> : null}

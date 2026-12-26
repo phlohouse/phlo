@@ -311,6 +311,8 @@ const logsSchema = z.object({
       count,
       run_id: z.string().nullable(),
       teams: z.array(z.string()),
+      /** Its line says when it was written. Otherwise the time is a guess. */
+      dated: z.boolean(),
     }),
   ),
   entry_count: count,

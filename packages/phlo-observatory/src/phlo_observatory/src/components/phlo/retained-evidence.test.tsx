@@ -60,10 +60,10 @@ it.each(['metric', 'product'] as const)(
       screen.getByRole('button', { name: 'Reclaim draft definition' }),
     )
     const confirm = screen.getByRole<HTMLButtonElement>('button', {
-      name: 'Permanently reclaim',
+      name: 'Delete for good',
     })
     expect(confirm.disabled).toBe(true)
-    await user.type(screen.getByLabelText('Confirmation identity'), 'qc')
+    await user.type(screen.getByLabelText('Type the text above'), 'qc')
     expect(confirm.disabled).toBe(true)
     await user.type(
       screen.getByLabelText('Reason'),
@@ -102,15 +102,15 @@ it('requires a reason, preserves rejected archive intent and confirms restoratio
       onChange={change}
     />,
   )
-  await user.click(screen.getByRole('button', { name: 'Archive evidence' }))
+  await user.click(screen.getByRole('button', { name: 'Archive' }))
   const dialog = within(screen.getByRole('dialog'))
   expect(
     dialog.getByRole<HTMLButtonElement>('button', {
-      name: 'Confirm archive',
+      name: 'Archive it',
     }).disabled,
   ).toBe(true)
   await user.type(dialog.getByLabelText('Reason'), 'Superseded candidate')
-  await user.click(dialog.getByRole('button', { name: 'Confirm archive' }))
+  await user.click(dialog.getByRole('button', { name: 'Archive it' }))
   expect((await dialog.findByRole('alert')).textContent).toContain(
     'Active execution',
   )
@@ -126,8 +126,8 @@ it('requires a reason, preserves rejected archive intent and confirms restoratio
       onChange={change}
     />,
   )
-  await user.click(screen.getByRole('button', { name: 'Restore evidence' }))
-  await user.click(screen.getByRole('button', { name: 'Confirm restore' }))
+  await user.click(screen.getByRole('button', { name: 'Bring it back' }))
+  await user.click(screen.getByRole('button', { name: 'Bring it back' }))
   expect(change).toHaveBeenLastCalledWith({
     archived: false,
     reason: 'Superseded candidate',
@@ -194,9 +194,9 @@ it('shows stale source evidence and source files while routing release through B
     />,
   )
   await userEvent.click(
-    screen.getByRole('button', { name: 'Prepare source handoff' }),
+    screen.getByRole('button', { name: 'Get the files for a review' }),
   )
-  expect(await screen.findByText(/Historical evidence/)).toBeTruthy()
+  expect(await screen.findByText(/A branch has changed since/)).toBeTruthy()
   await userEvent.click(screen.getByText('models/qc.sql'))
   expect(
     screen.getByRole('region', { name: 'Source file models/qc.sql' })
@@ -204,7 +204,7 @@ it('shows stale source evidence and source files while routing release through B
   ).toBe('select 13 as count')
   expect(
     screen
-      .getByRole('link', { name: 'Review branch checks and signed release' })
+      .getByRole('link', { name: 'See the branch and its checks' })
       .getAttribute('href'),
   ).toContain('/branches?branch=sandbox-candidate')
   expect(document.querySelector('a[href^="/api/"]')).toBeNull()
@@ -226,7 +226,7 @@ it('fails closed when the new lifecycle operation is absent from preflight', () 
   )
   expect(
     screen.getByRole<HTMLButtonElement>('button', {
-      name: 'Archive evidence',
+      name: 'Archive',
     }).disabled,
   ).toBe(true)
   expect(screen.getByText(/availability could not be verified/)).toBeTruthy()

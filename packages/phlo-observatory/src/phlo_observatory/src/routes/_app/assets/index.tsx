@@ -4,6 +4,7 @@ import { Link, createFileRoute, redirect } from '@tanstack/react-router'
 import { NetworkIcon, PlusIcon, Undo2Icon } from 'lucide-react'
 import { z } from 'zod'
 import { assetTabSchema, getAssetDetail, tabOf } from '@/lib/data/api/assets'
+import { getDroppedTables } from '@/lib/data/api/dropped-tables'
 import {
   getTablesPage,
   layerNameSchema,
@@ -12,8 +13,8 @@ import {
   tablesPageSize,
 } from '@/lib/data/api/tables'
 import { exportWords } from '@/lib/exported'
-import { updatedWords } from '@/lib/table-words'
-import { useTimeZone } from '@/lib/time'
+import { dropOf, droppedByName, updatedWords } from '@/lib/table-words'
+import { moment, useTimeZone } from '@/lib/time'
 import { useRead } from '@/lib/use-read'
 import { useRefresh } from '@/lib/use-refresh'
 import { cn } from '@/lib/utils'
@@ -41,6 +42,8 @@ import { Tabs, TabsContent } from '@/components/ui/tabs'
 import { Segmented } from '@/components/ui/toggle-group'
 import type { TableDialog, TableView } from '@/components/assets/view'
 import type { Column } from '@/components/ui/table'
+import type { Dropped } from '@/lib/table-words'
+import type { Env } from '@/lib/data/types'
 import type { ListedTable, TableList, TablePage } from '@/lib/data/api/tables'
 
 const searchSchema = z.object({
@@ -116,6 +119,7 @@ function TablesPage() {
   const open = (id: string) => set({ pick: id }, pick !== undefined)
   const picking = usePicked(tables.items, (table) => table.asset_id, pick, open)
   const narrowed = narrowings.some((key) => search[key])
+  const dropped = useDropped(env)
   // The first search waits for the columns to be read, and then finds more.
   useRefresh(q && !tables.columns_searched ? 3 : 60)
   return (
@@ -209,6 +213,7 @@ function TablesPage() {
               <TableRows
                 tables={tables}
                 files={kind === 'file'}
+                dropped={dropped}
                 picked={picking.id}
                 onPick={open}
                 onPage={(page) =>
@@ -349,9 +354,18 @@ function TeamSelect({
 
 const behind = new Set<ListedTable['state']>(['stopped', 'late'])
 
+/** The tables that are gone. A lakehouse that cannot tell shows none. */
+function useDropped(env: Env): Dropped {
+  const { value } = useRead(['dropped-lately', env], () =>
+    getDroppedTables({ data: { env, days: 30 } }),
+  )
+  return React.useMemo(() => droppedByName(value?.items ?? []), [value])
+}
+
 const tableColumns = (
   zone: string,
   now: string,
+  dropped: Dropped,
   picked: string | undefined,
   onPick: (id: string) => void,
 ): Array<Column<ListedTable>> => [
@@ -392,11 +406,22 @@ const tableColumns = (
   {
     key: 'updated',
     head: 'Updated',
-    width: '96px',
-    title: (table) => updatedWords(table, zone, now),
+    width: '108px',
+    title: (table) => {
+      const drop = dropOf(dropped, table)
+      return drop
+        ? `Dropped ${moment(drop.dropped_at, zone, now)}`
+        : updatedWords(table, zone, now)
+    },
     className: (table) =>
-      cn('tabular-nums', behind.has(table.state) && 'text-bad-text'),
-    cell: (table) => updatedWords(table, zone, now),
+      cn(
+        'tabular-nums',
+        dropOf(dropped, table)
+          ? 'text-warn-ink'
+          : behind.has(table.state) && 'text-bad-text',
+      ),
+    cell: (table) =>
+      dropOf(dropped, table) ? 'Dropped' : updatedWords(table, zone, now),
   },
   {
     key: 'used',
@@ -415,13 +440,14 @@ const fileColumns: typeof tableColumns = (...props) =>
     if (column.key === 'table') return { ...column, head: 'Exported file' }
     if (column.key === 'loads') return { ...column, head: 'Last 24 times' }
     if (column.key === 'updated')
-      return { ...column, head: 'Written', width: '112px' }
+      return { ...column, head: 'Written', width: '108px' }
     return []
   })
 
 function TableRows({
   tables,
   files,
+  dropped,
   picked,
   onPick,
   onPage,
@@ -429,6 +455,7 @@ function TableRows({
   tables: TablePage
   /** Every row is an exported file. */
   files: boolean
+  dropped: Dropped
   picked: string | undefined
   onPick: (id: string) => void
   onPage: (page: number) => void
@@ -447,6 +474,7 @@ function TableRows({
       columns={(files ? fileColumns : tableColumns)(
         zone,
         tables.observed_at,
+        dropped,
         picked,
         onPick,
       )}

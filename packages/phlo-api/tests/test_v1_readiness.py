@@ -238,6 +238,7 @@ def test_storage_schema_outage_and_recovery_without_api_restart(readiness_client
                     "001_incidents.sql",
                     "002_query_usage.sql",
                     "003_incident_query_parity.sql",
+                    "006_people.sql",
                 ):
                     cursor.execute((sql_dir / name).read_text(encoding="utf-8"))
                 cursor.execute(

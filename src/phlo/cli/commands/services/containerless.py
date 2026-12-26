@@ -46,6 +46,7 @@ from phlo.cli.commands.services.project_before import ProjectBefore
 from phlo.cli.commands.services.required_env import _preflight_required_env_vars
 from phlo.cli.commands.services.running import project_volumes, remove_new_volumes
 from phlo.cli.commands.services.tool_containers import containers_in, is_process
+from phlo.cli.commands.services.tool_use import refuse_no_use
 from phlo.cli.commands.services.utils import (
     PlannedStack,
     _load_native_state,
@@ -243,7 +244,7 @@ def _cards_to_come(names: Iterable[str]) -> list[ToolCard]:
         if plugin.name in names and plugin.name not in known and plugin.tool
     ]
     for card in cards:
-        processes.refuse_no_use(card)
+        refuse_no_use(card, containers=False)
     return cards
 
 

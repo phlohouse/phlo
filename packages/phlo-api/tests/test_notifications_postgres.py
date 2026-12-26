@@ -18,7 +18,9 @@ def test_notification_filters_and_read_receipts_are_durable_and_actor_scoped(mon
             incidents,
             "get_request_principal",
             lambda request: SimpleNamespace(
-                subject=subject["value"], email=f"{subject['value']}@example.com"
+                subject=subject["value"],
+                principal_type="user",
+                email=f"{subject['value']}@example.com",
             ),
         )
         monkeypatch.setattr(notifications, "_visible", lambda request, incident_id: True)
@@ -41,6 +43,7 @@ def test_notification_filters_and_read_receipts_are_durable_and_actor_scoped(mon
             cur.execute(
                 "INSERT INTO phlo.incident_subscription(env,incident_id,subject) VALUES ('prod','watched','alice')"
             )
+            cur.execute("INSERT INTO phlo.person(subject,name) VALUES ('sensor','sam@example.com')")
         request = Request(
             {
                 "type": "http",
@@ -59,6 +62,9 @@ def test_notification_filters_and_read_receipts_are_durable_and_actor_scoped(mon
         watching = notifications.v1_notifications(request, "prod", "watching", 100)
         assert [item.id for item in assigned.items] == ["event-assigned"]
         assert [item.id for item in watching.items] == ["event-watched"]
+        assert [(item.actor, item.actor_name) for item in watching.items] == [
+            ("sensor", "sam@example.com")
+        ]
         notifications.v1_notifications_read(
             request, notifications.NotificationReadInput(event_ids=["event-assigned"]), "prod"
         )
@@ -83,7 +89,7 @@ def test_notification_filters_and_read_receipts_are_durable_and_actor_scoped(mon
 def test_notification_backlog_keysets_unread_filter_and_denied_scan_continuation(monkeypatch):
     with PostgresContainer("postgres:18-alpine", password="test") as postgres:
         monkeypatch.setenv("PHLO_RUN_EVIDENCE_DB_URL", postgres.get_connection_url(driver=None))
-        actor = SimpleNamespace(subject="alice", email="alice@example.com")
+        actor = SimpleNamespace(subject="alice", principal_type="user", email="alice@example.com")
         monkeypatch.setattr(incidents, "get_request_principal", lambda request: actor)
         monkeypatch.setattr(
             notifications, "_visible", lambda request, incident_id: incident_id != "hidden"

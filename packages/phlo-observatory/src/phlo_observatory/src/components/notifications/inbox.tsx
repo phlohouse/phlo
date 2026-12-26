@@ -178,7 +178,7 @@ function NotificationRow({
           {item.asset_id}
         </p>
         <p className="mt-1 mb-0 text-xs leading-relaxed text-muted-foreground">
-          {dayAndClock(item.occurred_at, zone)}, {item.actor}
+          {dayAndClock(item.occurred_at, zone)}, {item.actor_name}
         </p>
         <div className="mt-2 flex items-center gap-3">
           <Link
@@ -376,16 +376,16 @@ function InboxBody({ env, onOpen }: { env: string; onOpen: () => void }) {
           </Button>
         </div>
         <p className="m-0">
-          Actual incident activity in {env} over the last 30 days. Read state is
-          private to your identity.
+          What happened to incidents in {env} in the last 30 days. Only you see
+          what you have read.
         </p>
         <p className="m-0">
           {page?.truncated
             ? page.next_cursor
-              ? 'More activity is available on the next page.'
-              : 'This list is bounded. Open Incidents for more activity.'
-            : 'Up to 100 authorized events are shown.'}{' '}
-          Mark all read applies to this list.
+              ? 'There is more on the next page.'
+              : 'Open Incidents to see the rest.'
+            : 'The newest 100 that you may see.'}{' '}
+          “Mark all read” is about this list.
         </p>
       </footer>
     </>

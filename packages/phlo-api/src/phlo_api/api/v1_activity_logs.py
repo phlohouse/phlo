@@ -10,10 +10,11 @@ from __future__ import annotations
 import asyncio
 import re
 from collections import Counter, defaultdict
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
+from itertools import accumulate
 from os import SEEK_END
 from pathlib import Path
 from typing import Annotated, Literal
@@ -51,6 +52,9 @@ class LogEntry(WireModel):
     count: int = Field(ge=1)
     run_id: str | None
     teams: list[str]
+    # False when the line does not say when it was written, so that ``at`` is a guess: that
+    # of the last line above it with a date, or of the next one below.
+    dated: bool = True
 
 
 class UnusualEntry(WireModel):
@@ -103,6 +107,7 @@ _FILE_BYTES = 256 * 1024
 _DATED = re.compile(
     r"(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:[.,]\d+)?\s*(Z|UTC\b|[+-]\d{2}:?\d{2})?"
 )
+_TRACEBACK = "Traceback (most recent call last):"
 _LEVELS: Mapping[str, Literal["info", "warning", "error"]] = {"error": "error", "warn": "warning"}
 
 
@@ -132,14 +137,41 @@ def _written_at(line: str) -> datetime | None:
         return None
 
 
+def _with_reasons(lines: Sequence[str]) -> Iterator[tuple[int, str]]:
+    """Each line with its number. The start of a traceback is given as the error it ends with."""
+    for number, line in enumerate(lines):
+        if line.startswith(_TRACEBACK):
+            line = next((after for after in lines[number + 1 :] if not after[0].isspace()), line)
+            line = f"ERROR {line}"
+        yield number, line
+
+
+def _times(
+    root: Path, service: str, lines: Sequence[str]
+) -> list[tuple[datetime | None, datetime]]:
+    """Between which moments each line was written; the same one twice when it says so itself."""
+    try:
+        file = root / ".phlo" / "native-logs" / f"{service}.log"
+        last = datetime.fromtimestamp(file.stat().st_mtime, UTC)
+    except FileNotFoundError:
+        last = datetime.now(UTC)
+    said = [_written_at(line) for line in lines]
+    after = list(accumulate(said, lambda before, at: at or before))
+    until = list(accumulate(reversed(said), lambda later, at: at or later, initial=last))[1:]
+    return list(zip(after, reversed(until), strict=True))
+
+
 def _file_problems(root: Path, service: str, since: datetime) -> list[LogEntry]:
-    """Each kind of warning and error in a process's file, from the lines that have a date."""
+    """Each kind of warning and error in a process's file."""
+    lines = _file_lines(root, service)
+    times = _times(root, service, lines)
     found: dict[tuple[str, str], LogEntry] = {}
-    for line in _file_lines(root, service):
+    for number, line in _with_reasons(lines):
         shape, readable, level = normal.reduce(line)
-        at = _written_at(line)
-        if level is None or at is None or at < since:
+        after, until = times[number]
+        if level is None or until < since:
             continue
+        at = after if after is not None and after >= since else until
         seen = found.get((shape, level))
         found[shape, level] = LogEntry(
             at=at,
@@ -152,6 +184,7 @@ def _file_problems(root: Path, service: str, since: datetime) -> list[LogEntry]:
             count=seen.count + 1 if seen else 1,
             run_id=None,
             teams=[],
+            dated=_written_at(lines[number]) is not None,
         )
     return list(found.values())
 
@@ -216,10 +249,23 @@ def _line_entries(lines: Sequence[LoggedLine], team: Callable[[str], str]) -> li
     return found
 
 
-def _survived(scene: Scene, lines: Sequence[LoggedLine]) -> list[UnusualEntry]:
+def _survived(scene: Scene, lines: Sequence[LoggedLine]) -> list[LogEntry]:
     """Errors that runs wrote and still worked. Those of a failed run are told with its reason."""
     worked = {seen.run.run_id for seen in scene.runs if seen.state == "worked"}
     wrong = [line for line in lines if line.level == "error" and line.run_id in worked]
+    return _line_entries(wrong, scene.team)
+
+
+def _of_processes(said: _Said) -> list[LogEntry]:
+    """Errors of services that run as processes, as nothing learns what those usually write."""
+    return [
+        entry
+        for entry in said.services
+        if entry.level == "error" and entry.source in said.processes
+    ]
+
+
+def _as_unusual(entries: Sequence[LogEntry]) -> list[UnusualEntry]:
     return [
         UnusualEntry(
             at=entry.at,
@@ -230,13 +276,11 @@ def _survived(scene: Scene, lines: Sequence[LoggedLine]) -> list[UnusualEntry]:
             run_id=entry.run_id,
             teams=entry.teams,
         )
-        for entry in _line_entries(wrong, scene.team)
+        for entry in entries
     ]
 
 
-def _unusual(
-    scene: Scene, view: now.View | None, lines: Sequence[LoggedLine]
-) -> list[UnusualEntry]:
+def _unusual(scene: Scene, view: now.View | None, said: _Said) -> list[UnusualEntry]:
     """What went wrong or is not as it usually is: each failure reason once, then the rest."""
     found = [
         UnusualEntry(
@@ -254,7 +298,7 @@ def _unusual(
         )
         for reason, _ in failure_reasons(scene)
     ]
-    found += _survived(scene, lines)
+    found += _as_unusual([*_survived(scene, said.lines), *_of_processes(said)])
     runs = {seen.run.run_id: seen for seen in scene.runs}
     for item in view.unusual if view is not None else ():
         # A run of another environment is not shown.
@@ -402,7 +446,7 @@ async def v1_activity_logs(
         )
         if not _own_services(target, root):
             view = replace(view, unusual=[i for i in view.unusual if i.run_id], learning=[])
-    unusual = _unusual(scene, view, said.lines)
+    unusual = _unusual(scene, view, said)
     known = sorted({*(entry.source for entry in said.services), *said.processes})
     needle = q.strip().lower() if q else ""
     said = _narrowed(

@@ -368,8 +368,10 @@
         "group": "look",
         "keeps": "Your dashboards are kept, and are back when you add it again.",
         "opens": "8088",
-        "no_use_without_containers": "It asks Trino for its charts, and this lakehouse answers with DuckDB instead.",
-        "needs": { "query_engine": "trino" }
+        "no_use_without_needs": "It asks Trino for its charts, and this lakehouse answers with DuckDB instead.",
+        "needs": {
+          "query_engine": "trino"
+        }
       }
     },
     "hasura": {
@@ -537,8 +539,10 @@
         "group": "find",
         "keeps": "What people wrote in it is kept, and is back when you add it again.",
         "opens": "8585",
-        "no_use_without_containers": "It gets its tables from Nessie, and this lakehouse keeps them in DuckLake instead.",
-        "needs": { "catalog": "nessie" }
+        "no_use_without_needs": "It gets its tables from Nessie, and this lakehouse keeps them in DuckLake instead.",
+        "needs": {
+          "catalog": "nessie"
+        }
       }
     },
     "alerting": {

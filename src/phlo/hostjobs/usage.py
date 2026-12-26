@@ -319,7 +319,19 @@ def _reader(root: Path) -> Callable[[], list[ServiceUsage]]:
             *service_usage(root, processors, list_processes()),
             *_tools_beside(root),
         ]
-    return _containers
+    processors = Processors()
+    return lambda: _with_processes(root, processors)
+
+
+def _with_processes(root: Path, processors: Processors) -> list[ServiceUsage]:
+    """A project in containers, of which ``phlo services start --native`` runs some as processes."""
+    found = {item.service: item for item in _containers()}
+    for process in service_usage(root, processors, list_processes()):
+        container = found.get(process.service)
+        # A stopped container is left from before; a running one took over from the process.
+        if process.running or container is None or not container.running:
+            found[process.service] = process
+    return list(found.values())
 
 
 def _tools_beside(root: Path) -> list[ServiceUsage]:

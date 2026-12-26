@@ -76,6 +76,7 @@ describe('retained CSV review', () => {
     render(
       <UploadInventory
         env="sandbox"
+        branches
         items={[
           {
             ...upload,
@@ -96,20 +97,18 @@ describe('retained CSV review', () => {
     )
     expect(
       screen.getByRole<HTMLButtonElement>('button', {
-        name: 'Permanently reclaim',
+        name: 'Delete for good',
       }).disabled,
     ).toBe(true)
     await user.type(
-      screen.getByLabelText('Confirmation identity'),
+      screen.getByLabelText('Type the text above'),
       upload.upload_id,
     )
     await user.type(
       screen.getByLabelText('Reason'),
       'Resume interrupted local cleanup',
     )
-    await user.click(
-      screen.getByRole('button', { name: 'Permanently reclaim' }),
-    )
+    await user.click(screen.getByRole('button', { name: 'Delete for good' }))
     expect(reclaimCsvUpload).toHaveBeenCalledWith({
       data: {
         env: 'sandbox',
@@ -140,16 +139,14 @@ describe('retained CSV review', () => {
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Delete the file' }))
     await user.type(
-      screen.getByLabelText('Confirmation identity'),
+      screen.getByLabelText('Type the text above'),
       upload.upload_id,
     )
     await user.type(
       screen.getByLabelText('Reason'),
       'Retention review complete',
     )
-    await user.click(
-      screen.getByRole('button', { name: 'Permanently reclaim' }),
-    )
+    await user.click(screen.getByRole('button', { name: 'Delete for good' }))
     expect(reclaimCsvUpload).toHaveBeenCalledWith({
       data: {
         env: 'sandbox',
@@ -160,7 +157,7 @@ describe('retained CSV review', () => {
       },
     })
     expect(reclaimed).toHaveBeenCalledOnce()
-    expect(screen.queryByText('First rows · saved review')).toBeNull()
+    expect(screen.queryByText('The first rows')).toBeNull()
   })
   it('clears reviewed eligibility and downloadable handoff after upload archive', async () => {
     const evidence = {
@@ -239,25 +236,19 @@ describe('retained CSV review', () => {
       screen.getByRole('button', { name: 'Read what was kept' }),
     )
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Prepare source handoff' }),
+      await screen.findByRole('button', { name: 'Get the files for a review' }),
     )
-    await screen.findByRole('button', { name: 'Download review bundle' })
-    expect(screen.getAllByText(/Candidate evidence verified/)).toHaveLength(2)
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Archive evidence' }),
-    )
+    await screen.findByRole('button', { name: 'Download them' })
+    expect(screen.getAllByText(/It is as it was loaded/)).toHaveLength(2)
+    await userEvent.click(screen.getByRole('button', { name: 'Archive' }))
     await userEvent.type(
       screen.getByRole('textbox', { name: 'Reason' }),
       'Superseded',
     )
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Confirm archive' }),
-    )
-    await screen.findByRole('button', { name: 'Restore evidence' })
-    expect(
-      screen.queryByRole('button', { name: 'Download review bundle' }),
-    ).toBeNull()
-    expect(screen.queryByText(/Candidate evidence verified/)).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Archive it' }))
+    await screen.findByRole('button', { name: 'Bring it back' })
+    expect(screen.queryByRole('button', { name: 'Download them' })).toBeNull()
+    expect(screen.queryByText(/It is as it was loaded/)).toBeNull()
     expect(
       screen.getByRole('button', { name: 'Read what was kept' }),
     ).toBeTruthy()
@@ -280,24 +271,20 @@ describe('retained CSV review', () => {
     render(
       <CsvUploadReview env="sandbox" initial={upload} onRetained={vi.fn()} />,
     )
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Archive evidence' }),
-    )
+    await userEvent.click(screen.getByRole('button', { name: 'Archive' }))
     await userEvent.type(
       screen.getByRole('textbox', { name: 'Reason' }),
       'Superseded review',
     )
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Confirm archive' }),
-    )
+    await userEvent.click(screen.getByRole('button', { name: 'Archive it' }))
     expect(
-      await screen.findByRole('button', { name: 'Restore evidence' }),
+      await screen.findByRole('button', { name: 'Bring it back' }),
     ).toBeTruthy()
-    expect(screen.getByText('First rows · saved review')).toBeTruthy()
+    expect(screen.getByText('The first rows')).toBeTruthy()
     expect(
-      screen.queryByRole('button', { name: 'Validate all 26 rows' }),
+      screen.queryByRole('button', { name: 'Check all 26 rows' }),
     ).toBeNull()
-    expect(screen.getByText(/Restore before changing columns/)).toBeTruthy()
+    expect(screen.getByText(/Bring it back before you change/)).toBeTruthy()
   })
   it('submits typed choices with the actual revision and shows errors beyond the preview', async () => {
     vi.mocked(reviewCsvUpload).mockResolvedValue({
@@ -313,15 +300,15 @@ describe('retained CSV review', () => {
     render(
       <CsvUploadReview env="sandbox" initial={upload} onRetained={() => {}} />,
     )
-    await userEvent.click(screen.getByText('Edit all columns'))
-    await choose('Type for result', 'number')
+    await userEvent.click(screen.getByText('Change every column'))
+    await choose('Type for result', 'Number')
     await userEvent.click(
-      screen.getByRole('button', { name: 'Validate all 26 rows' }),
+      screen.getByRole('button', { name: 'Check all 26 rows' }),
     )
     expect(
-      await screen.findByText(/1 value errors across the complete file/),
+      await screen.findByText(/1 value in the file does not fit/),
     ).toBeTruthy()
-    expect(screen.getByText(/Record 27/)).toBeTruthy()
+    expect(screen.getByText(/Line 27/)).toBeTruthy()
     expect(reviewCsvUpload).toHaveBeenCalledWith({
       data: {
         env: 'sandbox',
@@ -333,14 +320,12 @@ describe('retained CSV review', () => {
     expect(
       (
         await screen.findByRole<HTMLButtonElement>('button', {
-          name: 'Prepare candidate destination',
+          name: 'Make the table on a branch',
         })
       ).disabled,
     ).toBe(true)
     expect(
-      screen.getByText(
-        /The base reference changes only through a separate reviewed merge/,
-      ),
+      screen.getByText(/stay as they are until someone reviews the branch/),
     ).toBeTruthy()
   })
   it('shows a validated review and offers destination preparation before loading', async () => {
@@ -351,11 +336,11 @@ describe('retained CSV review', () => {
         onRetained={() => {}}
       />,
     )
-    expect(screen.getByText('Columns validated')).toBeTruthy()
+    expect(screen.getByText('Columns are right')).toBeTruthy()
     expect(
       (
         await screen.findByRole<HTMLButtonElement>('button', {
-          name: 'Prepare candidate destination',
+          name: 'Make the table on a branch',
         })
       ).disabled,
     ).toBe(false)
@@ -476,15 +461,15 @@ it('reviews detected UK dates and qualifiers explicitly, then previews saved der
     <CsvUploadReview env="sandbox" initial={initial} onRetained={() => {}} />,
   )
   const user = userEvent.setup()
-  expect(screen.getByText(/1 dates are ambiguous/)).toBeTruthy()
-  await user.click(screen.getByRole('button', { name: 'Day first (UK)' }))
+  expect(screen.getByText(/1 date can be read either way/)).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Day first' }))
   expect(screen.getByText('24/09/2026 → 2026-09-24')).toBeTruthy()
   await user.click(
     screen.getByRole('button', {
       name: 'Keep text, add result_value and result_flag',
     }),
   )
-  await user.click(screen.getByRole('button', { name: 'Validate all 3 rows' }))
+  await user.click(screen.getByRole('button', { name: 'Check all 3 rows' }))
   expect(reviewCsvUpload).toHaveBeenCalledWith({
     data: expect.objectContaining({
       expected_version: 1,
@@ -503,14 +488,14 @@ it('reviews detected UK dates and qualifiers explicitly, then previews saved der
     }),
   })
   expect(
-    await screen.findByRole('columnheader', { name: 'result_value (number)' }),
+    await screen.findByRole('columnheader', { name: 'result_value (Number)' }),
   ).toBeTruthy()
   expect(
-    screen.getByRole('columnheader', { name: 'result_flag (string)' }),
+    screen.getByRole('columnheader', { name: 'result_flag (Text)' }),
   ).toBeTruthy()
   expect(screen.getByText('98.20')).toBeTruthy()
   expect(screen.getByText('98.2')).toBeTruthy()
-  expect(screen.queryByText('Candidate loaded')).toBeNull()
+  expect(screen.queryByText('The table is loaded')).toBeNull()
 })
 
 it('keeps the retained file and full column matrix compact until their accessible disclosures are opened', async () => {
@@ -518,24 +503,22 @@ it('keeps the retained file and full column matrix compact until their accessibl
     <CsvUploadReview env="sandbox" initial={upload} onRetained={() => {}} />,
   )
   const user = userEvent.setup()
-  const matrix = screen.getByText('Edit all columns').closest('details')
+  const matrix = screen.getByText('Change every column').closest('details')
   expect(matrix?.hasAttribute('open')).toBe(false)
-  expect(screen.queryByLabelText('Replace retained file')).toBeNull()
-  await user.click(screen.getByRole('button', { name: 'Replace file' }))
-  expect(screen.getByLabelText('Replace retained file')).toBeTruthy()
+  expect(screen.queryByLabelText('Another CSV file')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Choose another file' }))
+  expect(screen.getByLabelText('Another CSV file')).toBeTruthy()
   expect(
     screen
-      .getByRole('button', { name: 'Cancel replacement' })
+      .getByRole('button', { name: 'Keep this file' })
       .getAttribute('aria-expanded'),
   ).toBe('true')
-  await user.click(screen.getByRole('button', { name: 'Cancel replacement' }))
-  expect(screen.queryByLabelText('Replace retained file')).toBeNull()
-  await user.click(screen.getByText('Edit all columns'))
+  await user.click(screen.getByRole('button', { name: 'Keep this file' }))
+  expect(screen.queryByLabelText('Another CSV file')).toBeNull()
+  await user.click(screen.getByText('Change every column'))
   expect(matrix?.hasAttribute('open')).toBe(true)
   expect(screen.getByLabelText('Type for result')).toBeTruthy()
-  expect(
-    screen.getByRole('button', { name: 'Validate all 26 rows' }),
-  ).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Check all 26 rows' })).toBeTruthy()
   expect(screen.getByText('ND')).toBeTruthy()
   expect(reviewCsvUpload).not.toHaveBeenCalled()
 })

@@ -11,7 +11,7 @@ from phlo.capabilities import AuthResult
 from phlo.hostjobs import health, store, usage
 from security_test_support import authenticated_client
 
-from phlo_api.api import operation_controls
+from phlo_api.api import operation_controls, v1_host_jobs
 
 ASK = {"kind": "services.restart", "details": {"services": ["trino"]}}
 
@@ -56,6 +56,14 @@ def test_a_request_waits_for_the_host_and_then_shows_its_answer(root):
     one = client.get(f"/api/v1/host-jobs/{job['id']}?last=1").json()
     assert (one["state"], one["said"]) == ("failed", "Trino did not start.")
     assert one["lines"] == ["Trino is slow"]
+
+
+def test_a_request_names_who_asked_by_their_address(root, monkeypatch):
+    who = {"subject": "3f1c", "name": "ada@example.com", "scopes": ["admin"]}
+    monkeypatch.setattr(v1_host_jobs, "require_scope", lambda *_: who)
+    _helper(root)
+    asked = authenticated_client("admin").post("/api/v1/host-jobs", json=ASK)
+    assert asked.json()["asked_by"] == "ada@example.com"
 
 
 def _sealed(monkeypatch, emit):

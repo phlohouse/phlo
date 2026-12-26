@@ -49,7 +49,7 @@ from phlo.capabilities import (
     resolve_capability,
 )
 from phlo.config.process import get_process_settings
-from phlo.identity.bridge import ROLE_IN_USE
+from phlo.identity.bridge import ROLE_IN_USE, checked_email
 from phlo.infrastructure.config import get_configured_authentication_provider_name
 from phlo.logging import get_logger
 from phlo.security import is_regulated
@@ -215,6 +215,11 @@ def authenticate_request(request: Request) -> AuthResult:
     result = _result_in_role(request, result)
     request.state[_AUTH_RESULT_CACHE_KEY] = result
     return result
+
+
+def name_of(principal: AuthPrincipal | None) -> str | None:
+    """What a person is called on the pages that tell others who did something."""
+    return checked_email(principal) if principal is not None else None
 
 
 def get_request_principal(request: Request) -> AuthPrincipal | None:

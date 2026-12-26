@@ -53,6 +53,7 @@ def inbox(monkeypatch):
             "signal",
             datetime.now(UTC),
             False,
+            "sensor@example.com",
         ),
         (
             "event-hidden",
@@ -63,6 +64,7 @@ def inbox(monkeypatch):
             "signal",
             datetime.now(UTC),
             False,
+            "sensor@example.com",
         ),
     ]
     monkeypatch.setattr(notifications, "_notification_candidates", lambda *args: rows)

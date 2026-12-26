@@ -36,6 +36,7 @@ from phlo.cli.commands.services.running import (
     restart_services,
     running_services,
 )
+from phlo.cli.commands.services.tool_use import refuse_no_use
 from phlo.cli.commands.services.uninstalled import check_uninstalled
 from phlo.cli.commands.services.utils import (
     PHLO_CONFIG_FILE,
@@ -56,6 +57,7 @@ from phlo.config.project import (
 from phlo.config.project_file import changed_names
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDiscovery
+from phlo.plugins.registry_client import list_registry_plugins
 from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
@@ -187,6 +189,16 @@ def _require_project() -> tuple[Path, dict]:
     return phlo_dir, project_settings(Path.cwd())
 
 
+def _refuse_tools_of_no_use(names: list[str], config: dict) -> None:
+    """Refuse, before anything is installed, a tool that cannot do its work here."""
+    known = ServiceDiscovery().discover()
+    published = {plugin.name: plugin.tool for plugin in list_registry_plugins()}
+    added = {*names, *get_enabled_disabled_service_names(config)[0]}
+    for name in names:
+        if card := known[name].tool if name in known else published.get(name):
+            refuse_no_use(card, containers=True, added=added)
+
+
 def _unknown(names: list[str]) -> list[str]:
     known = ServiceDiscovery().discover()
     return [name for name in names if name not in known]
@@ -203,6 +215,7 @@ def check_add(
         return containerless.check_add(_names_without_profiles(service_name, services))
     phlo_dir, config = _require_project()
     asked = _read_request(service_name, profiles, services)
+    _refuse_tools_of_no_use(asked.names(), config)
     if unknown := _unknown(asked.services):
         return check_uninstalled(unknown, asked.names(), phlo_dir)
     names = asked.names()
@@ -247,6 +260,7 @@ def _add_services(
     )
     phlo_dir, config = _require_project()
     asked = _read_request(service_name, profiles, services)
+    _refuse_tools_of_no_use(asked.names(), config)
     before = ProjectBefore.of(Path.cwd())
     unknown = _unknown(asked.services)
     installed_packages = bool(unknown) and install_service_packages(unknown)

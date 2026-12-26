@@ -94,12 +94,11 @@ async function hasBranches(env: string) {
   const read = await optionalRead(getBranchesPage({ data: { env } }))
   return read.state !== 'available' || read.data.branches.length > 0
 }
-function hasUploadKind(kinds: Awaited<ReturnType<typeof readSourceKinds>>) {
-  return (
-    kinds.state === 'available' &&
-    kinds.data.items.some((kind) => kind.flow === 'csv-table')
-  )
-}
+type Kinds = Awaited<ReturnType<typeof readSourceKinds>>
+/** Whether an installed package loads a file this way. */
+const offers = (kinds: Kinds, flow: 'csv-table' | 'file-upload') =>
+  kinds.state === 'available' &&
+  kinds.data.items.some((kind) => kind.flow === flow)
 function readSourceKinds() {
   return optionalRead(getSourceKinds())
 }
@@ -120,7 +119,7 @@ function SourcesPage() {
     return (
       <>
         <PageHeader
-          title="Upload a file"
+          title="Load a file on a branch"
           crumbs={[{ label: 'Sources', to: '/sources' }]}
         />
         <CsvUploadReview
@@ -155,7 +154,7 @@ function SourcesPage() {
           />
         }
         actions={
-          hasUploadKind(kinds) ? (
+          offers(kinds, 'csv-table') ? (
             <Link
               to="/file-tables/new"
               search={{ env }}
@@ -184,6 +183,7 @@ function Shown({ view }: { view: View }) {
     return (
       <UploadInventory
         env={env}
+        branches={offers(data.kinds, 'file-upload')}
         items={data.retained.items}
         total={data.retained.total}
         archived={Boolean(search.archived)}

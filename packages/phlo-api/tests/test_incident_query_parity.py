@@ -194,7 +194,10 @@ def test_query_pins_use_durable_owner_environment_evidence_without_disclosing_ro
         executed_statement=f'SELECT * FROM ({sql}) AS "_phlo_query_result" LIMIT 2',
         result=result,
         provider_query_id="trino-123",
+        name="alice@example.com",
     )
+    [asked] = incidents.list_query_executions("prod", "main", 10, reader="bob")
+    assert (asked["asked_by"], asked["sql"]) == ("alice@example.com", None)
     assert incidents.load_query_execution("execution-1", "staging", "alice") is None
     assert incidents.load_query_execution("execution-1", "prod", "bob") is None
     v1_query._QUERY_SESSIONS.clear()

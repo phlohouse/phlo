@@ -22,7 +22,7 @@ None. The 43 good ones are not there either, and `phlo why` says so in its last 
 
 ```text
 Cause   ... 1 of 44 rows failed:
-        quantity fails greater_than(0)
+        quantity is not more than 0
 Effect  no table commit was recorded
         in this run
 ```

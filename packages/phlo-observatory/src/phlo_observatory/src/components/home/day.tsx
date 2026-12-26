@@ -303,7 +303,7 @@ const loadColumns = (
   {
     key: 'updated',
     head: 'Updated',
-    width: '88px',
+    width: '112px',
     className: 'tabular-nums',
     cell: (table) => updatedWords(table, zone, now),
   },

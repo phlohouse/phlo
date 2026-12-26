@@ -442,7 +442,8 @@ async def ask_host(
         result={"outcome": "asked"},
         seal=seal and not listed.looks,
     )
-    job = await asyncio.to_thread(store.ask, root, kind, details, auth["subject"])
+    asked_by = auth.get("name", auth["subject"])
+    job = await asyncio.to_thread(store.ask, root, kind, details, asked_by)
     return job_wire(job, await asyncio.to_thread(store.helper_state, root))
 
 

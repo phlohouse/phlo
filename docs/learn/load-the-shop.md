@@ -167,7 +167,7 @@ uv run phlo materialize dlt_payments --partition 2025-03-04
 
 ```text
 Did not materialize dlt_payments
-  dlt_payments: PanderaContractValidationError: Pandera contract validation failed: 1 of 22 rows failed: amount fails greater_than(0) (1) (not retried: the same input fails the same way on every attempt)
+  dlt_payments: PanderaContractValidationError: Pandera contract validation failed: 1 of 22 rows failed: amount is not more than 0 (1) (not retried: the same input fails the same way on every attempt)
 ```
 
 This time the load fails and tells you why. It does so *before* it saves anything, so a file with one bad row changes nothing in your table. Someone has to look at it, and that is what you want.

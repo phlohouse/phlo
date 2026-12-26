@@ -120,7 +120,7 @@ def test_a_failed_contract_names_the_columns_and_rules_but_never_the_values(tmp_
 
     assert "2 of 3 rows failed" in message
     assert "amount has empty values (1)" in message
-    assert "greater_than_or_equal_to(0)" in message
+    assert "amount is not at least 0" in message
     assert "41.25" not in message
 
 

@@ -38,6 +38,8 @@ type LogRow = {
   teams: Array<string>
   /** When it was first written, for a line that was written often. */
   since?: string
+  /** Its line does not say when it was written. */
+  about?: boolean
 }
 
 const kinds: Record<string, { what: string; tone: MarkTone }> = {
@@ -131,6 +133,7 @@ export const lineRows = ({ entries }: ActivityLogs) =>
       reasonId: null,
       teams: entry.teams,
       since: entry.first_at,
+      about: !entry.dated,
     })),
   )
 
@@ -151,7 +154,13 @@ const columns = (
     head: 'When',
     width: '104px',
     className: 'text-muted-foreground tabular-nums',
-    cell: (row) => <time dateTime={row.at}>{when(row.at, zone, now)}</time>,
+    cell: (row) => (
+      <time dateTime={row.at}>
+        {row.about
+          ? `About ${moment(row.at, zone, now)}`
+          : when(row.at, zone, now)}
+      </time>
+    ),
   },
   {
     key: 'what',
@@ -240,7 +249,12 @@ export function LogPane({
 }: Steps & { env: Env; row: LogRow; zone: string; now: string }) {
   const facts: Array<Fact> = [
     ['From', row.from],
-    ['When', moment(row.at, zone, now)],
+    [
+      'When',
+      row.about
+        ? `About ${moment(row.at, zone, now)}. The line does not say.`
+        : moment(row.at, zone, now),
+    ],
   ]
   if (row.count > 1)
     facts.push([

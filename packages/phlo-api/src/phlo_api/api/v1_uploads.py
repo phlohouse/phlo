@@ -108,6 +108,8 @@ class CsvUpload(WireModel):
     checksum: str = Field(pattern=r"^[a-f0-9]{64}$")
     byte_count: int = Field(ge=0, le=MAX_BYTES)
     actor: str
+    # What they are called on the pages where others see that they uploaded it.
+    actor_name: str | None = None
     created_at: str
     version: int = Field(ge=1)
     status: Literal["retained", "reviewed", "invalid"]
@@ -514,6 +516,7 @@ async def keep_upload(
                 checksum=digest.hexdigest(),
                 byte_count=byte_count,
                 actor=auth["subject"],
+                actor_name=auth.get("name"),
                 created_at=datetime.now(UTC).isoformat(),
                 version=1,
                 status="invalid" if parse_errors else "retained",
