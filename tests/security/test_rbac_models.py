@@ -6,6 +6,8 @@ and policy-rule semantics.
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from phlo.rbac.models import (
@@ -352,3 +354,15 @@ def test_a_rule_may_be_about_a_built_in_role_that_roles_yaml_does_not_name() -> 
     roles = RolesConfig.from_dict({"roles": {"admin": {"inherits": ["operator"]}}, "subjects": {}})
     assert roles.expand_role_hierarchy("admin") == ("admin", "operator")
     assert problems("steward") == ["Policy p references unknown role: steward"]
+
+
+@pytest.mark.parametrize(
+    ("document", "named"),
+    [
+        ({"assignments": {"users": {"ann": ["admin"]}}}, "assignments"),
+        ({"subjects": {"groups": {"team": ["admin"]}}}, "subjects.groups"),
+    ],
+)
+def test_a_block_that_nothing_reads_is_refused(document: dict[str, Any], named: str) -> None:
+    with pytest.raises(ValueError, match=f"^{named} is not a setting"):
+        RolesConfig.from_dict(document)
