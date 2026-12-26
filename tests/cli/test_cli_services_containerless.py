@@ -138,6 +138,7 @@ def project(
     monkeypatch.setattr(
         service_utils,
         "time",
+        # reason: a real process needs real time to end; this only looks more often.
         SimpleNamespace(**vars(time) | {"sleep": lambda _seconds: time.sleep(0.01)}),
     )
     yield tmp_path

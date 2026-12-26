@@ -2112,6 +2112,7 @@ def test_native_start_sigterm_fallback_kills_stubborn_current_descendant(
 
     def sleep(seconds: float) -> None:
         clock[0] += seconds
+        # reason: the killed process is real and needs a moment to go.
         time.sleep(0.01)
 
     monkeypatch.setattr(
