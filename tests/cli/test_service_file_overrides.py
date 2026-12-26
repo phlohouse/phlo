@@ -7,6 +7,7 @@ mounts. Invalid overrides must leave every previously generated file intact.
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -38,6 +39,16 @@ def _project(root: Path, overrides: dict) -> None:
         yaml.safe_dump({"name": "library", "infrastructure": {"services": overrides}}),
         encoding="utf-8",
     )
+
+
+@pytest.fixture(scope="module")
+def generated_project(tmp_path_factory):
+    root = tmp_path_factory.mktemp("generated-overrides")
+    _project(root, {})
+    with pytest.MonkeyPatch.context() as patch:
+        patch.chdir(root)
+        _init()
+    return root
 
 
 def test_public_cli_regenerates_shared_dagster_config_and_replaces_limits(tmp_path, monkeypatch):
@@ -115,25 +126,29 @@ def test_public_cli_regenerates_shared_dagster_config_and_replaces_limits(tmp_pa
         ("sensors: [broken\n", "invalid YAML/JSON syntax"),
     ],
 )
-def test_invalid_cli_overlay_preserves_all_generated_outputs(tmp_path, monkeypatch, overlay, field):
+def test_invalid_cli_overlay_preserves_all_generated_outputs(
+    tmp_path, monkeypatch, generated_project, overlay, field
+):
+    shutil.copytree(generated_project, tmp_path, dirs_exist_ok=True)
     monkeypatch.chdir(tmp_path)
-    _project(tmp_path, {})
-    _init()
-    before = _snapshot(tmp_path / ".phlo")
+    (tmp_path / ".phlo/volumes/retained-data").write_bytes(b"existing service data\x00\xff")
     (tmp_path / "instance.yaml").write_text(overlay, encoding="utf-8")
     _project(
         tmp_path, {"dagster": {"files": {"dagster/dagster.yaml": {"source": "instance.yaml"}}}}
     )
+    before = _snapshot(tmp_path)
     result = CliRunner().invoke(cli, ["services", "init", "--force", "--no-dev"])
     assert result.exit_code == 1, result.output
     assert field in result.output
     assert "secret-invalid-value" not in result.output
     assert "Traceback" not in result.output
-    assert _snapshot(tmp_path / ".phlo") == before
+    assert _snapshot(tmp_path) == before
     result = CliRunner().invoke(cli, ["services", "add", "alloy", "--no-start"])
     assert result.exit_code == 1, result.output
     assert field in result.output
-    assert _snapshot(tmp_path / ".phlo") == before
+    assert "secret-invalid-value" not in result.output
+    assert "Traceback" not in result.output
+    assert _snapshot(tmp_path) == before
 
 
 def test_public_cli_supports_text_replacement_and_directory_yaml_json_leaves(tmp_path, monkeypatch):
