@@ -820,3 +820,21 @@ async def test_an_answer_asked_for_before_a_change_is_not_kept() -> None:
 @pytest.fixture
 def anyio_backend() -> str:
     return "asyncio"
+
+
+def test_the_days_of_one_backfill_are_listed_in_order(lakehouse) -> None:
+    http, house = lakehouse
+    for run_id, day in (("b", "2025-03-01"), ("c", "2025-03-03"), ("a", "2025-03-02")):
+        house.ran(run_id, "shop_0", 30, day=day)
+    days = ["2025-03-03", "2025-03-02", "2025-03-01"]
+
+    whole = _get(http, "run-activity/runs")
+    assert [run["partition"] for run in whole["items"]] == days
+
+    seen, cursor = [], ""
+    for _ in days:
+        page = _get(http, f"run-activity/runs?limit=1{cursor}")
+        seen += [run["partition"] for run in page["items"]]
+        cursor = f"&cursor={page['next_cursor']}"
+    assert seen == days
+    assert page["next_cursor"] is None

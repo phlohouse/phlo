@@ -449,7 +449,7 @@ def test_project_installs_phlo_from_where_it_was_created(
 ) -> None:
     installed = SimpleNamespace(read_text=lambda _name: json.dumps(record) if record else None)
     monkeypatch.setattr(
-        "phlo.cli.templates.builtin.metadata",
+        "phlo.plugins.compose.git_source.metadata",
         SimpleNamespace(
             distribution=lambda _name: installed, PackageNotFoundError=PackageNotFoundError
         ),

@@ -52,7 +52,6 @@ from phlo_api.activity import (
 )
 from phlo_api.api import operation_controls, v1_jobs
 from phlo_api.api.v1 import _target
-from phlo_api.api.v1_jobs import Run
 from phlo_api.errors import (
     BackendUnavailableError,
     BadGatewayError,
@@ -608,37 +607,41 @@ async def v1_activity_runs(
             or any(needle in table.lower() for table in seen.tables)
         )
     ]
-    # A run is found by when it was created and its id, so runs that start
-    # while someone pages do not move the page.
-    ordered = sorted(
-        matching, key=lambda seen: (seen.run.created_at, seen.run.run_id), reverse=True
-    )
-    rest = [
-        seen for seen in ordered if after is None or (seen.run.created_at, seen.run.run_id) < after
-    ]
+    ordered = sorted(matching, key=_place, reverse=True)
+    rest = [seen for seen in ordered if after is None or _place(seen) < after]
     page = rest[:limit]
     return ActivityRunPage(
         env=env,
         total=len(ordered),
         items=[_activity_run(scene, seen) for seen in page],
-        next_cursor=_encode_after(page[-1].run) if len(rest) > limit else None,
+        next_cursor=_encode_after(page[-1]) if len(rest) > limit else None,
     )
 
 
-def _encode_after(run: Run) -> str:
+def _place(seen: SeenRun) -> tuple[datetime, str, str]:
+    """Where a run stands in the list, newest first.
+
+    The runs of one backfill are created together, so their days put them in order. None of
+    this changes when a run starts or ends, so that does not move the page someone is on.
+    """
+    return seen.run.created_at, seen.partition or "", seen.run.run_id
+
+
+def _encode_after(seen: SeenRun) -> str:
+    created_at, partition, run_id = _place(seen)
     return base64.urlsafe_b64encode(
-        json.dumps([run.created_at.isoformat(), run.run_id]).encode()
+        json.dumps([created_at.isoformat(), partition, run_id]).encode()
     ).decode()
 
 
-def _decode_after(cursor: str | None) -> tuple[datetime, str] | None:
+def _decode_after(cursor: str | None) -> tuple[datetime, str, str] | None:
     if cursor is None:
         return None
     try:
-        moment, run_id = json.loads(base64.urlsafe_b64decode(cursor))
+        moment, partition, run_id = json.loads(base64.urlsafe_b64decode(cursor))
         parsed = datetime.fromisoformat(moment)
-        if parsed.tzinfo is None or not isinstance(run_id, str):
+        if parsed.tzinfo is None or not isinstance(partition, str) or not isinstance(run_id, str):
             raise ValueError
     except (ValueError, TypeError, binascii.Error) as exc:
         raise HTTPException(status_code=422, detail="The page cursor is not valid.") from exc
-    return parsed, run_id
+    return parsed, partition, run_id

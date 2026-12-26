@@ -177,7 +177,7 @@ def validate(output_json: bool = False):
     table.add_row(
         "Services Defined",
         "✓ Valid",
-        f"{len(infra_config.services)} services configured",
+        f"{len(infra_config.services)} services with settings under infrastructure",
     )
 
     console.print(table)

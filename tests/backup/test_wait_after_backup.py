@@ -1,7 +1,13 @@
 """A backup waits for the services it stopped, and not for one that was down before."""
 
+from collections.abc import Generator
+from contextlib import contextmanager
+
+import pytest
+
+import phlo.backup.stack as stack_module
 from phlo.backup.engine import _serving, _wait_after_restore, _wait_until_serving
-from phlo.backup.stack import StackError
+from phlo.backup.stack import ComposeStack, StackError
 
 
 class _Stack:
@@ -38,3 +44,22 @@ def test_a_restore_is_done_also_when_a_broken_service_stays_broken() -> None:
     assert said == ("Everything is back, but not ready yet: dashboards. See `phlo status`.",)
     assert stack.waited[("dashboards",)] < stack.waited[("api",)]
     assert _wait_after_restore(_Stack([]), ["api"], ["api"], lambda _: None) == ()
+
+
+def test_a_service_that_a_backup_stops_was_asked_for(monkeypatch: pytest.MonkeyPatch) -> None:
+    noted: list[tuple[str, list[str]]] = []
+
+    @contextmanager
+    def asked(action: str, services: list[str]) -> Generator[None]:
+        noted.append((action, services))
+        yield
+
+    monkeypatch.setattr(stack_module, "Asked", asked)
+    monkeypatch.setattr(ComposeStack, "__init__", lambda self: None)
+    monkeypatch.setattr(ComposeStack, "compose_cmd", lambda self, *args, **_: args)
+    monkeypatch.setattr(ComposeStack, "run", lambda self, *_, **__: b"")
+    stack = ComposeStack()
+    stack.stop(["api"])
+    stack.start(["api"])
+    stack.up(["api"], wait=False)
+    assert noted == [("stop", ["api"]), ("start", ["api"]), ("start", ["api"])]

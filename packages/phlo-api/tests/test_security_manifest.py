@@ -835,6 +835,11 @@ def test_a_viewer_changes_nothing_and_no_role_but_admin_reaches_the_host():
         "asset.manage",
         "run.manage",
     }
+    # A try runs SQL that nobody read yet, with the rights of the pipelines.
+    [trying] = [spec for spec in protected if spec.operation_name == "v1_change_try"]
+    [writing] = [spec for spec in protected if spec.operation_name == "v1_change_create"]
+    assert _allowed("analyst", writing) and not _allowed("analyst", trying)
+    assert _allowed("developer", trying)
     # The same action on the project puts changes live and deletes tables.
     whole = [
         spec

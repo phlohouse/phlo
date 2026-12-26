@@ -98,10 +98,15 @@ function plain(ask: BackupAsk, { found, zone }: Common): HostChange {
   }
 }
 
-const pause = (online: boolean, when: string) =>
-  online
-    ? 'These pages stop for a few seconds. The other services keep on.'
-    : `The services stop while the data is copied, and then start again. A run that is going on ${when} is cut off.`
+const pause = (
+  { online, waits_for_runs }: Pick<Backups, 'online' | 'waits_for_runs'>,
+  when: string,
+) =>
+  waits_for_runs
+    ? `The services stop while the data is copied, and then start again. The backup waits up to half an hour for a run that is going on ${when}.`
+    : online
+      ? 'These pages stop for a few seconds. The other services keep on.'
+      : `The services stop while the data is copied, and then start again. A run that is going on ${when} is cut off.`
 
 function create(found: Backups): HostChange {
   const size = found.backups.find((backup) => backup.size_bytes)?.size_bytes
@@ -115,7 +120,7 @@ function create(found: Backups): HostChange {
           ? ` The last backup took ${memory(size, null)}, and ${memory(found.free_bytes, null)} is free.`
           : ''
       }`,
-      pause(found.online, 'now'),
+      pause(found, 'now'),
       ...(found.remote
         ? [`A copy goes to the bucket ${found.remote.bucket}.`]
         : []),
@@ -201,11 +206,11 @@ type TableAsk = {
   when: string
   /** The table, or what to call it while nobody chose one. */
   table: string
-  online: boolean
+  found: Pick<Backups, 'online' | 'waits_for_runs'>
 }
 
 function replacing(
-  { backup: { backup_id: id }, when, table, online }: TableAsk,
+  { backup: { backup_id: id }, when, table, found }: TableAsk,
   keep: boolean,
 ): HostChange {
   return {
@@ -214,7 +219,7 @@ function replacing(
     title: `Get one table from ${when}`,
     changes: [
       `${table} gets the rows and columns it had then. What was loaded into it since is gone, and those loads still count as done.`,
-      ...(keep ? [pause(online, 'now')] : []),
+      ...(keep ? [pause(found, 'now')] : []),
     ],
     stays: [
       'Every other table, and run history, passwords and settings.',
@@ -268,7 +273,7 @@ function OneTable({
     backup,
     when: taken(backup, zone),
     table: name || 'NAME',
-    online: found.online,
+    found,
   }
   const replaces = how === instead
   return (
@@ -364,7 +369,7 @@ function PlanBackups({ found, zone: _zone, ...common }: Common) {
         details: { cron: cron ?? '', keep_days: Number(days) },
         title: 'Back up every day',
         changes: [
-          pause(found.online, 'then'),
+          pause(found, 'then'),
           `The backups of the last ${days} days are kept. Older ones are deleted, but never the newest, or one that an upgrade can go back to.`,
           ...(now && !dailyAt(now)
             ? [`This takes the place of the schedule there is now: ${now}.`]

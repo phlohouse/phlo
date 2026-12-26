@@ -49,7 +49,7 @@ from phlo_api.api.authentication import (
     get_request_principal,
     name_of,
 )
-from phlo_api.api.authorization import get_authorization_mode
+from phlo_api.api.authorization import get_authorization_mode, roles_in_use
 from phlo_api.errors import BackendUnavailableError
 from phlo_api.settings import get_deployment_settings
 from phlo_api.settings import get_settings as get_api_settings
@@ -393,7 +393,7 @@ def _seal_operation(operation: str, target: str, subject: str, outcome: str) -> 
         surface="phlo-api",
         actor_subject=subject,
         actor_type=principal.principal_type if principal else "unknown",
-        actor_roles=principal.groups if principal else (),
+        actor_roles=roles_in_use(principal) if principal else (),
         authentication_source=(principal.issuer if principal else None) or "phlo-authentication",
         action=operation,
         resource_type=kind if named else "project",

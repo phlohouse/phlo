@@ -63,6 +63,8 @@ uv sync
 
 A project that you create this way gets Phlo from GitHub too, and `uv.lock` holds the exact version. To move to a later one in a project without containers, run `uv run phlo upgrade packages`, or choose **Upgrade** under **Lakehouse**, **Upgrades** in Observatory. It makes a backup, stops the services, gets the newest packages and starts the services again. If that fails, the old packages come back. With Docker, run `uv run phlo services stop`, `uv lock --upgrade` and `uv sync`. Then [review and apply the changes to the generated files](../reference/upgrade-details.md#review-generated-stack-changes) and start the services again with `uv run phlo services start`. Naming only `phlo` with `--upgrade-package` does nothing, because its other packages stay at the version in `uv.lock`.
 
+With Docker, the first start after each change of version takes some minutes longer. The published images hold a release, so Phlo builds the images of its own services from the version you have.
+
 Use a release for anything that matters. The version on GitHub changes several times a day.
 
 ## Use Podman instead of Docker

@@ -227,6 +227,8 @@ async def v1_quality_checks(
                 status, latest = "unverifiable", None
             else:
                 status = "unevaluated"
+            if latest is not None:
+                [latest] = assets.for_caller(request, env, asset.relation, [latest])
             items.append(
                 QualityCheckState(
                     asset_id=asset.id,

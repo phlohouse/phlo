@@ -63,6 +63,7 @@ from phlo.infrastructure.sign_in import (
 from phlo.logging import get_logger
 from phlo.plugins.compose.backup import apply_backup_overlays
 from phlo.plugins.compose.generator import UV_LOCK_METADATA_FILES
+from phlo.plugins.compose.git_source import git_source_env
 from phlo.plugins.compose.limits import ContainerLimits
 from phlo.plugins.compose.native import native_state_path, read_native_state
 from phlo.plugins.compose.runtime_dirs import GIT_DIR, NOTEBOOK_GIT_ENV, prepare_runtime_directories
@@ -172,7 +173,7 @@ def apply_uv_lock_env_override(
     staged = stage_uv_lock_metadata(phlo_dir.parent, phlo_dir)
     if staged:
         env_overrides.setdefault(UV_LOCKED_ENV_VAR, "true")
-    return env_overrides
+    return {**git_source_env(), **env_overrides}
 
 
 def stale_generated_build_inputs(
@@ -990,20 +991,24 @@ def selected_service_extras(
     from its metadata. A service that is rendered but does not start with the
     project (an installed profile service nobody enabled) brings no extra.
     """
-    published = published_api_extras()
-    enabled: frozenset[str] | None = None
-    if config is not None:
-        enabled_names, disabled_names = get_enabled_disabled_service_names(dict(config))
-        enabled = frozenset(enabled_names - disabled_names)
-    names = {
-        name
-        for name, profile in (
-            (str(getattr(service, "name", "")), getattr(service, "profile", None))
-            for service in services
-        )
-        if enabled is None or not profile or name in enabled
-    }
-    return tuple(sorted(names & published))
+    names = {str(getattr(service, "name", "")) for service in starting(services, config)}
+    return tuple(sorted(names & published_api_extras()))
+
+
+def starting(services: Sequence[Any], config: Mapping[str, object] | None) -> list[Any]:
+    """Those that start with the project.
+
+    Installed services of a profile are rendered too, and start only once they are enabled.
+    """
+    if config is None:
+        return list(services)
+    enabled, disabled = get_enabled_disabled_service_names(dict(config))
+    on = enabled - disabled
+    return [
+        service
+        for service in services
+        if not getattr(service, "profile", None) or getattr(service, "name", "") in on
+    ]
 
 
 def api_provider_extras(
@@ -1152,7 +1157,7 @@ def apply_notebook_defaults(
         result["PHLO_API_EXTRAS"] = api_extras(services, config)
     if NOTEBOOK_GIT_ENV not in result and any(service.name == "phlo-api" for service in services):
         _apply_notebook_git_dir(result)
-    if not any(service.name == "phlo-notebook-kernels" for service in services):
+    if not any(service.name == "phlo-notebook-kernels" for service in starting(services, config)):
         return result
     for name in _NOTEBOOK_SWITCHES:
         result.setdefault(name, "1")
@@ -1643,6 +1648,7 @@ def plan_stack(discovery, config: dict, phlo_dir: Path) -> PlannedStack:
         raise user_error("cannot prepare service files", details={"Error": str(exc)}) from exc
     if is_uv_managed(phlo_dir.parent):
         env_overrides.setdefault(UV_LOCKED_ENV_VAR, "true")
+    env_overrides = {**git_source_env(), **env_overrides}
     # A dev-mode stack keeps mounting the same phlo source after regeneration.
     phlo_src_path = _existing_dev_source(phlo_dir)
     dev = {"dev_mode": True, "phlo_src_path": phlo_src_path} if phlo_src_path else {}

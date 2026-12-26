@@ -33,9 +33,24 @@ def model_folders(root: Path) -> list[Path]:
         for folder in folders:
             here = folder.resolve()
             # The project itself, or a folder outside it, would open far more than models.
-            if here.is_dir() and here != root.resolve() and here.is_relative_to(root.resolve()):
+            if (
+                (here.is_dir() or not here.exists())
+                and here != root.resolve()
+                and here.is_relative_to(root.resolve())
+            ):
                 found.append(here)
     return sorted(set(found))
+
+
+def prepare(root: Path, paths: list[str]) -> None:
+    """Let the transformation providers make what ``paths`` need, such as a models project."""
+    for entry_point in entry_points(group=TRANSFORMATION_PROVIDER_GROUP):
+        try:
+            provider = entry_point.load()()
+        except Exception:  # noqa: BLE001  # reason: one broken provider must not stop another's
+            logger.warning("model_provider_unknown", provider=entry_point.name, exc_info=True)
+            continue
+        provider.before_models(root, paths)
 
 
 def checked_path(root: Path, path: str) -> Path:

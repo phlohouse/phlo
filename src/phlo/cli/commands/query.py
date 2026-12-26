@@ -20,6 +20,7 @@ from phlo.cli._local_user import local_user
 from phlo.cli.commands._query_client import run_in_query_client
 from phlo.cli.contract import PhloCommand
 from phlo.cli.output import json_envelope, only_looks
+from phlo.decimals import plain_decimal
 
 _MAX_ROWS = 10_000  # phlo.semantic.run.MAX_ROW_LIMIT, without importing sqlglot for --help
 _DEFAULT_QUERY_ROWS = 100
@@ -134,7 +135,11 @@ def _print(selected: Any, statement: str | None, result: dict[str, Any], output_
     names = [column["name"] for column in result["columns"]]
     click.echo("\t".join(names))
     for row in result["rows"]:
-        click.echo("\t".join("" if row.get(name) is None else str(row.get(name)) for name in names))
+        click.echo(
+            "\t".join(
+                "" if row.get(name) is None else str(plain_decimal(row.get(name))) for name in names
+            )
+        )
     if result["has_more"]:
         click.echo("(more rows; raise --limit to see them)", err=True)
 

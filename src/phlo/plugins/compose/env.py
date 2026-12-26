@@ -14,7 +14,7 @@ from collections.abc import Mapping
 from importlib.metadata import PackageNotFoundError, version
 from typing import Any
 
-from phlo.config.dotenv import value_of
+from phlo.config.dotenv import parse_dotenv, value_of
 from phlo.plugins.discovery.services import ServiceDefinition
 
 
@@ -55,6 +55,35 @@ def normalize_env_overrides(env_overrides: dict[str, Any]) -> dict[str, str]:
             continue
         normalized[key] = normalize_env_value(value)
     return normalized
+
+
+def update_env_settings(
+    text: str, settings: Mapping[str, Any], compose_text: str = ""
+) -> tuple[str, list[str]]:
+    """Bring the settings of a generated `.env` up to date without rendering it again.
+
+    A setting that the file does not have is added when ``compose_text`` uses it. Returns
+    the new text and the names of the settings that changed.
+    """
+    present = parse_dotenv(text)
+    changed: dict[str, str] = {}
+    for name, value in normalize_env_overrides(dict(settings)).items():
+        used = name in present or re.search(rf"\$\{{?{re.escape(name)}\b", compose_text)
+        written = _setting_text(value)
+        if used and present.get(name) != value_of(written):
+            changed[name] = written
+    if not changed:
+        return text, []
+    left = dict(changed)
+    lines = []
+    for line in text.splitlines():
+        name = next(iter(parse_dotenv(line)), None)
+        if name in changed:
+            left.pop(name, None)
+            line = f"{name}={changed[name]}"
+        lines.append(line)
+    lines.extend(f"{name}={written}" for name, written in left.items())
+    return "\n".join(lines) + "\n", sorted(changed)
 
 
 _SECRET_FORMAT_TOKEN = re.compile(r"\{(base64|hex):(\d+)\}")

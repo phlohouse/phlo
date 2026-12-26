@@ -518,7 +518,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
     ),
-    # Writing a change and trying it on a copy leaves the live models alone.
+    # Writing a change leaves the live models alone.
     *_specs(
         (
             "v1_change_create",
@@ -527,7 +527,6 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_change_ask",
             "v1_change_comment",
             "v1_change_throw_away",
-            "v1_change_try",
             "v1_change_try_delete",
             # Going live is asked for apart, with the permission for that.
             "v1_descriptions_save",
@@ -535,6 +534,15 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_semantic_metrics_add",
         ),
         action=CanonicalAction.OBJECT_WRITE.value,
+        resource_type="project",
+        resource_keys=("env",),
+        resource_sources=(("env", "query"),),
+    ),
+    # A try runs what the change says, as a pipeline does and before anyone reviewed it.
+    *_specs(
+        ("v1_change_try",),
+        action=CanonicalAction.ASSET_EXECUTE.value,
+        scope="project:write",
         resource_type="project",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),

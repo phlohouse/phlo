@@ -29,7 +29,7 @@ def _no_wap_no_platform(monkeypatch):
     from types import SimpleNamespace as WapConfig
 
     monkeypatch.setattr("phlo.infrastructure.load_wap_config", lambda: WapConfig(enabled=False))
-    monkeypatch.setattr("phlo_airflow.platform.platform_dags", lambda assets: [])
+    monkeypatch.setattr("phlo_airflow.platform.platform_dags", lambda *_args: [])
 
 
 def _asset(key, **run):

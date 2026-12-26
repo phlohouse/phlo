@@ -54,6 +54,16 @@ def test_without_the_kernel_host_nothing_changes() -> None:
     assert result == overrides
 
 
+def test_a_kernel_host_that_does_not_start_leaves_notebooks_off() -> None:
+    """Verify the host counts only once enabled: every installed one is rendered."""
+    kernels = _service("phlo-notebook-kernels", profile="notebooks")
+    overrides = {"PHLO_API_EXTRAS": "trino"}
+    assert apply_notebook_defaults([API, kernels], overrides, {}) == overrides
+    enabled = {"services": {"enabled": ["phlo-notebook-kernels"]}}
+    result = apply_notebook_defaults([API, kernels], overrides, enabled)
+    assert result["PHLO_API_EXTRAS"] == "trino,notebooks"
+
+
 def _write_policies(phlo_dir: Path, policy_ids: list[str]) -> Path:
     path = phlo_dir / "access" / "policies.yaml"
     path.parent.mkdir(parents=True)

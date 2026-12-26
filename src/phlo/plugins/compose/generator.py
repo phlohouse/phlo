@@ -24,6 +24,7 @@ from phlo.plugins.compose.env import (
     generate_env_local as _generate_env_local,
 )
 from phlo.plugins.compose.gateway import apply_sign_in_gateway
+from phlo.plugins.compose.git_source import built_here
 from phlo.plugins.compose.image_build import (
     contributed_build_args,
     contributions_for,
@@ -595,6 +596,11 @@ class ComposeGenerator:
                     **contributed_build_args(contributed),
                 }
                 config.pop("image", None)
+            config.update(
+                built_here(
+                    service.build, service.image or service.name, contributed, env_values or {}
+                )
+            )
         return config
 
     def _apply_compose_config(self, config: dict[str, Any], service: ServiceDefinition) -> None:
@@ -666,6 +672,7 @@ class ComposeGenerator:
             # dependencies. With no explicit image Compose builds the generated
             # Dockerfile before starting the mounted source tree.
             config.pop("image", None)
+            config.pop("pull_policy", None)
             # Add environment variable to enable dev mode sync
             if "environment" not in config:
                 config["environment"] = {}

@@ -8,7 +8,7 @@ import uuid
 from pathlib import Path
 
 from phlo.changes import records
-from phlo.changes.model_files import checked_path, read
+from phlo.changes.model_files import checked_path, prepare, read
 from phlo.changes.records import Change, ChangedFile, Outcome, PutLive, state_of
 from phlo.exceptions import PhloConfigError
 
@@ -42,6 +42,7 @@ def check_ready(root: Path, change: Change, *, review_required: bool) -> None:
 
 def put_live(root: Path, change: Change, *, by: str) -> Outcome:
     """Write the change's files. All of them, or none when one cannot be written."""
+    prepare(root, [file.path for file in change.files])
     _write(root, change.files, back=False)
     outcome = Outcome(
         id=change.id,

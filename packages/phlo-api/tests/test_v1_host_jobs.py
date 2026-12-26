@@ -302,3 +302,14 @@ def test_only_administrators_look_and_only_at_what_is_listed(root):
     assert authenticated_client("admin").get("/api/v1/host-looks/alerts.off").status_code == 404
     assert authenticated_client("viewer").get("/api/v1/host-looks/backups.look").status_code == 403
     assert not list(store.requests(root))
+
+
+def test_the_audit_log_names_roles_and_not_groups_of_the_sign_in_service(root, monkeypatch):
+    events = []
+    _sealed(monkeypatch, lambda event, *, require_durable: events.append(event))
+    monkeypatch.setattr(operation_controls, "roles_in_use", lambda _principal: ("data_team",))
+    _helper(root)
+
+    assert authenticated_client("admin").post("/api/v1/host-jobs", json=ASK).status_code == 202
+
+    assert [event.actor_roles for event in events] == [("data_team",)]

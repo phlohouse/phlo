@@ -90,9 +90,12 @@ In local development you may do all of it. If you [decide yourself who may do wh
 
 | To | A person needs |
 | --- | --- |
-| Write, try and discuss a change | `object.write` |
+| Write and discuss a change | `object.write` |
+| Try a change | `asset.execute` |
 | See the rows a try changed | `dataset.query` |
 | Approve a change, put it live or undo it | `asset.manage` |
+
+A try runs the changed SQL with the rights of your pipelines, so it can read every table and every file they can. Of the [roles that phlo sets up](../reference/auth-and-access.md#the-roles-to-start-with), administrators and developers may try a change. An analyst can write one and ask for a review, and a developer tries it.
 
 ## Where changes are kept
 

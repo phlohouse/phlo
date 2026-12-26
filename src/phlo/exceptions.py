@@ -11,17 +11,31 @@ from urllib.parse import unquote_plus, urlsplit, urlunsplit
 from phlo.docs_links import docs_url
 
 _KEY_VALUE_SENSITIVE_PATTERN = re.compile(
-    r"(?<![?&])\b((?:[\w-]+[_-])?(?:password|passwd|token|secret|api[_-]key|apikey"
-    r"|credential|secret[_-]key|access[_-]key)|accountkey)\b[\"']?\s*[:=]\s*(?:\"[^\"]*\"|'[^']*'|<redacted>|[^\s,;&]+)",
+    r"(?<![?&])\b((?:[\w-]+[_-])?(?:password|passwd|passphrase|token|secret|api[_-]key|apikey"
+    r"|credential|secret[_-]key|access[_-]key|routing[_-]key)|accountkey|sharedaccesskey|pgpassword"
+    r"|pwd(?!\s*[:=]\s*[\"']?/))\b[\"']?\s*[:=]\s*"
+    r"(?:\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|<redacted>|[^\s,;&]+)",
     re.IGNORECASE,
 )
 _AUTHORIZATION_HEADER_PATTERN = re.compile(
     r"\b(authorization)\b[\"']?\s*[:=]\s*[\"']?(?:(?:basic|bearer|digest|token)\s+)?[^\s,;\"']+",
     re.IGNORECASE,
 )
-# A password that was not quoted for a URL, so that parsing ends the host at its slash.
+# How SQL and command lines give a secret: SECRET 'abc', PASSWORD 'abc', --password abc.
+_SPOKEN_SECRET_PATTERN = re.compile(
+    r"(\b(?:SECRET|PASSWORD|IDENTIFIED\s+BY)|(?i:[(,]\s*(?:secret|password|session_token)))"
+    r"\s+'(?:''|[^'])*'|(--[\w-]*(?:password|token|secret|api-key))\s+(?!-)\S+"
+)
+# Secrets that look like nothing else, wherever they are.
+_KNOWN_SECRET_PATTERN = re.compile(
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)"
+    r"|\beyJ[\w-]{8,}\.eyJ[\w-]{8,}\.[\w-]+"
+    r"|(?<=hooks\.slack\.com/)(?:services|workflows|triggers)/[^\s\"'<>]+",
+    re.DOTALL,
+)
+# A password that was not quoted for a URL, so that parsing ends the host at its slash, # or ?.
 _URL_PASSWORD_PATTERN = re.compile(
-    r"(?<=://)[^\s/@:]*:(?!\d+(?:[/?#]|$))[^\s@\"'<>]*/[^\s@\"'<>]*@"
+    r"(?<=://)[^\s/@:]*:(?!\d+(?:[/?#]|$))[^\s@\"'<>]*[/#?][^\s@\"'<>]*@"
 )
 _AUTHORIZATION_SENSITIVE_PATTERN = re.compile(r"\b(authorization|bearer)\b\s+\S+", re.IGNORECASE)
 _CONNECTION_STRING_SENSITIVE_PATTERN = re.compile(
@@ -52,6 +66,8 @@ _URL_SECRET_QUERY_KEYS = {
 
 def redact_sensitive_text(s: str) -> str:
     """Redact sensitive patterns from a string for safe output."""
+    s = _KNOWN_SECRET_PATTERN.sub("<redacted>", s)
+    s = _SPOKEN_SECRET_PATTERN.sub(lambda m: f"{m.group(1) or m.group(2)} <redacted>", s)
     s = _URL_PATTERN.sub(_redact_url, _URL_PASSWORD_PATTERN.sub("", s))
     result = _KEY_MATERIAL_SENSITIVE_PATTERN.sub(r"\1=<redacted>", s)
     result = _CONNECTION_STRING_SENSITIVE_PATTERN.sub(r"\1=<redacted>", result)

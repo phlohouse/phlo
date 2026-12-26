@@ -185,7 +185,7 @@ export function MetricModelEditor({
           <Labelled label="Short name for addresses">
             <Input
               required
-              pattern="[a-z][a-z0-9_-]{0,62}"
+              pattern="[a-z][a-z0-9_\-]{0,62}"
               disabled={Boolean(model)}
               value={definition.model_id}
               onChange={(event) => patch({ model_id: event.target.value })}

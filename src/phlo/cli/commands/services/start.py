@@ -45,6 +45,7 @@ from phlo.cli.commands.services.processes import _load_project_config, _start_na
 from phlo.cli.commands.services.required_env import _preflight_required_env_vars, _project_relative
 from phlo.cli.commands.services.utils import (
     _emit_service_lifecycle_events,
+    _get_env_overrides,
     _get_service_overrides,
     _run_service_hooks,
     ensure_phlo_dir,
@@ -75,7 +76,8 @@ from phlo.config.project_secrets import (
     update_project_secrets,
 )
 from phlo.logging import get_logger
-from phlo.plugins.compose.env import missing_generated_secrets
+from phlo.plugins.compose.env import missing_generated_secrets, update_env_settings
+from phlo.plugins.compose.git_source import git_source_env
 from phlo.plugins.compose.native import forget_stopped, stopped_processes
 from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
@@ -553,6 +555,34 @@ def _repair_host_overrides(phlo_dir: Path, backend_name: str | None) -> None:
         )
 
 
+def _update_generated_settings(
+    phlo_dir: Path, project_root: Path, compose_file: Path, discovery: ServiceDiscovery
+) -> None:
+    """Pass changed ``env:`` settings of phlo.yaml, and a newer phlo, on to Compose.
+
+    Compose reads the generated defaults, which only ``phlo services init`` writes in full.
+    Without this a changed port would pass the checks here and not reach the containers.
+    """
+    defaults = env_defaults_path(phlo_dir)
+    if not defaults.exists():
+        return
+    secret = {
+        name
+        for service in discovery.discover().values()
+        for name, setting in service.env_vars.items()
+        if isinstance(setting, dict) and setting.get("secret", False)
+    }
+    settings = {**git_source_env(), **_get_env_overrides(_load_project_config(project_root))}
+    text, changed = update_env_settings(
+        defaults.read_text(encoding="utf-8"),
+        {name: value for name, value in settings.items() if name not in secret},
+        compose_file.read_text(encoding="utf-8"),
+    )
+    if changed:
+        defaults.write_text(text, encoding="utf-8")
+        click.echo(f"Updated {', '.join(changed)} in {_project_relative(phlo_dir, defaults)}")
+
+
 def _resolve_start_environment(phlo_dir: Path, project_root: Path) -> str:
     """Resolve the effective environment for the startup preflight gate."""
     env = _load_environment(phlo_dir, _load_project_config(project_root))
@@ -804,6 +834,7 @@ def start_cmd(
         click.echo("No services selected to start.")
         return
 
+    _update_generated_settings(phlo_dir, Path.cwd(), compose_file, discovery)
     _generate_missing_secrets(phlo_dir, compose_file, discovery)
     _preflight_required_env_vars(
         phlo_dir=phlo_dir,

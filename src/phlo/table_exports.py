@@ -22,6 +22,7 @@ from phlo.capabilities.refs import engine_on_ref
 from phlo.capabilities.registry import get_capability_registry
 from phlo.capabilities.resolver import resolve_capability
 from phlo.capabilities.runtime import RuntimeContext, routing_from_context
+from phlo.decimals import plain_decimal
 from phlo.exceptions import PhloConfigError
 from phlo.exports import ExportContext, export
 
@@ -153,8 +154,8 @@ def _csv_value(value: Any) -> Any:
         return bytes(value).hex()
     if isinstance(value, Mapping | list | tuple | set | frozenset):
         items = sorted(value, key=repr) if isinstance(value, set | frozenset) else value
-        return json.dumps(items, default=str, ensure_ascii=False)
-    return value
+        return json.dumps(items, default=lambda item: str(plain_decimal(item)), ensure_ascii=False)
+    return plain_decimal(value)
 
 
 def _write_parquet(path: Path, result: QueryRows) -> None:

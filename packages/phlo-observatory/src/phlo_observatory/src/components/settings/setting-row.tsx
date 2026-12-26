@@ -105,7 +105,7 @@ function Waits({ id, title }: { id: string; title: string | null }) {
       First{' '}
       <Link
         to="/"
-        search={(before) => ({ env: before.env })}
+        search={(before) => ({ env: before.env, ask: 'alerts' })}
         className="text-link underline-offset-4 hover:underline"
       >
         say where alerts go

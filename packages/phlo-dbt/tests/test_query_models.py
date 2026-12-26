@@ -11,6 +11,7 @@ from phlo.capabilities.model_promotion import (
     ModelPromotionConflict,
     ModelPromotionInvalid,
 )
+from phlo.yaml_reader import load_yaml
 
 from phlo_dbt.plugin import DbtTransformationProvider
 from phlo_dbt.query_models import NEW_MODELS, DbtModelPromotion
@@ -56,10 +57,13 @@ def test_tables_become_refs_and_sources_with_lineage(project: Path) -> None:
     assert sql.path == f"{NEW_MODELS}/trial_modalities.sql"
     assert "{{ ref('stg_trials') }} AS t" in sql.content
     assert "{{ source('raw', 'orders') }} AS o" in sql.content
-    assert "gold.registry AS r" in sql.content
+    assert "{{ source('trial_modalities_gold', 'registry') }} AS r" in sql.content
     assert "lake." not in sql.content
     assert description.path.endswith("trial_modalities.yml")
     assert "market/trials.ipynb" in description.content
+    assert load_yaml(description.content)["sources"] == [
+        {"name": "trial_modalities_gold", "schema": "gold", "tables": [{"name": "registry"}]}
+    ]
     assert (
         "description: What each trial tests\n"
         in _plan(project, about="What each trial tests")[1].content
@@ -70,7 +74,7 @@ def test_tables_become_refs_and_sources_with_lineage(project: Path) -> None:
     assert all(item.exists == item.path.endswith(".sql") for item in _plan(project))
 
 
-def test_refusals(project: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+def test_refusals(project: Path) -> None:
     with pytest.raises(ModelPromotionConflict):
         _plan(project, model="stg_trials")
     with pytest.raises(ModelPromotionInvalid, match="lowercase"):
@@ -79,8 +83,33 @@ def test_refusals(project: Path, tmp_path_factory: pytest.TempPathFactory) -> No
         _plan(project, sql="SELECT * FROM other.silver.t")
     with pytest.raises(ModelPromotionInvalid, match="read-only query"):
         _plan(project, sql="DELETE FROM lake.silver.t")
-    with pytest.raises(ModelPromotionInvalid, match="no dbt project"):
-        _plan(tmp_path_factory.mktemp("empty"))
+
+
+def test_the_first_model_starts_a_dbt_project(tmp_path: Path) -> None:
+    (tmp_path / "phlo.yaml").write_text("name: my-lake\n")
+    provider = DbtTransformationProvider()
+    paths = [file.path for file in _plan(tmp_path)]
+    assert provider.get_model_folders(tmp_path) == [tmp_path / "workflows/transforms/dbt/models"]
+    assert not (tmp_path / "workflows").exists()
+
+    provider.before_models(tmp_path, ["transforms/gold/other.sql"])
+    assert not (tmp_path / "workflows").exists()
+    provider.before_models(tmp_path, paths)
+    made = tmp_path / "workflows/transforms/dbt/dbt_project.yml"
+    assert "name: my_lake" in made.read_text()
+    assert (made.parent / "models").is_dir()
+
+    made.write_text("name: mine\n")
+    provider.before_models(tmp_path, paths)
+    assert made.read_text() == "name: mine\n"
+
+
+def test_a_dbt_project_in_another_place_gets_no_second_one_beside_it(tmp_path: Path) -> None:
+    other = tmp_path / "workflows/shop/transforms/dbt"
+    other.mkdir(parents=True)
+    (other / "dbt_project.yml").write_text("name: shop\n")
+    with pytest.raises(ModelPromotionInvalid, match="workflows/shop/transforms/dbt"):
+        _plan(tmp_path)
 
 
 def test_only_tables_of_the_lakehouse_become_refs(project: Path) -> None:
@@ -96,7 +125,20 @@ def test_only_tables_of_the_lakehouse_become_refs(project: Path) -> None:
     assert "FROM {{ ref('orders') }} )" in body(
         "WITH orders AS (SELECT * FROM orders) SELECT * FROM orders"
     )
-    assert body('SELECT * FROM lake.gold."My table"').endswith('FROM gold."My table"')
+    assert body('SELECT * FROM lake.gold."My table"').endswith(
+        "FROM {{ source('trial_modalities_gold', 'My table') }}"
+    )
+    assert body("SELECT * FROM information_schema.tables").endswith(
+        "FROM information_schema.tables"
+    )
+
+
+def test_a_source_that_another_new_model_brought_is_not_leaned_on(project: Path) -> None:
+    (project / NEW_MODELS).mkdir()
+    for file in _plan(project, model="first", sql="SELECT * FROM gold.registry"):
+        (project / file.path).write_text(file.content)
+    second, _ = _plan(project, model="second", sql="SELECT * FROM gold.registry")
+    assert "source('second_gold', 'registry')" in second.content
 
 
 def test_braces_in_a_query_are_no_template_of_dbt(project: Path) -> None:
@@ -104,8 +146,8 @@ def test_braces_in_a_query_are_no_template_of_dbt(project: Path) -> None:
 
     sql = "SELECT * FROM gold.t WHERE note LIKE '%{{ env_var(1) }}%' OR note LIKE '{%{#'"
     content = _plan(project, sql=sql)[0].content.split("\n\n", 1)[1]
-    assert "'%{{ env_var(1) }}%'" in Template(content).render()
-    assert "'{%{#'" in Template(content).render()
+    assert "'%{{ env_var(1) }}%'" in Template(content).render(source=lambda *_: "t")
+    assert "'{%{#'" in Template(content).render(source=lambda *_: "t")
 
 
 def test_only_what_dbt_builds_becomes_a_ref(project: Path) -> None:
@@ -142,7 +184,10 @@ def test_only_what_dbt_builds_becomes_a_ref(project: Path) -> None:
     assert model("SELECT * FROM gold.dim_v2") == "SELECT * FROM {{ ref('dim', v=2) }}"
     assert model("SELECT * FROM gold.renamed") == "SELECT * FROM {{ ref('sales') }}"
     # Tables called like a model, that are not it.
-    assert model("SELECT * FROM raw.orders") == "SELECT * FROM raw.orders"
+    assert (
+        model("SELECT * FROM raw.orders")
+        == "SELECT * FROM {{ source('trial_modalities_raw', 'orders') }}"
+    )
     assert model("SELECT * FROM bronze.orders") == "SELECT * FROM {{ source('raw', 'orders') }}"
     assert (
         model("WITH orders AS (SELECT 1 AS id) SELECT * FROM orders")

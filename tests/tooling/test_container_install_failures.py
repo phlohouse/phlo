@@ -105,6 +105,7 @@ def _install(
         "PHLO_DAGSTER_VERSION": "0.18.0",
         "PHLO_WHEELHOUSE": "wheelhouse",
         "PHLO_UV_LOCKED": "",
+        "PHLO_GIT_SOURCE": "",
     }
     shell = "/bin/sh" if package == "phlo-api" else "/bin/bash"
     return subprocess.run([shell, "-c", script], env=env, capture_output=True, text=True)
@@ -189,7 +190,9 @@ def test_a_failed_install_fails_the_image_build(
             "PATH": f"{uv.parent}:/usr/bin:/bin",
             "PHLO_UV_LOCKED": locked,
             # The build arguments a step reads under `set -u`, at their empty defaults.
-            **dict.fromkeys(("PHLO_VERSION", "PHLO_API_VERSION", "PHLO_WHEELHOUSE"), ""),
+            **dict.fromkeys(
+                ("PHLO_VERSION", "PHLO_API_VERSION", "PHLO_GIT_SOURCE", "PHLO_WHEELHOUSE"), ""
+            ),
         },
         cwd=tmp_path,
         capture_output=True,

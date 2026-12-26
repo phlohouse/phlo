@@ -1214,6 +1214,28 @@ def test_preview_of_a_protected_table_needs_an_engine_that_masks_it(
         assert "hidden from you" in error.value.detail
 
 
+def test_someone_limited_to_other_tables_gets_no_raw_page(monkeypatch) -> None:
+    from phlo.security.access_policy import parse_access_policies
+    from phlo.security.reader import Reader, reading_as
+
+    policies = parse_access_policies(
+        {"access_policies": [{"users": ["ann"], "tables": ["sales.customers"]}]}
+    )
+    monkeypatch.setattr("phlo.security.policies_now.project_policies", lambda *_: policies)
+    engine = SimpleNamespace()
+    orders, customers = (
+        ObservatoryTable(id=name, name=name, namespace="sales", metadata={"schema": "sales"})
+        for name in ("orders", "customers")
+    )
+    with reading_as(Reader(frozenset({"ann"}), frozenset(), frozenset())):
+        observatory._refuse_unmasked_preview(customers, engine)
+        with pytest.raises(HTTPException) as error:
+            observatory._refuse_unmasked_preview(orders, engine)
+    assert (error.value.status_code, error.value.detail) == (403, "You may not read sales.orders.")
+    with reading_as(Reader(frozenset({"bob"}), frozenset(), frozenset())):
+        observatory._refuse_unmasked_preview(orders, engine)
+
+
 def test_preview_with_missing_relation_does_not_discover_catalog(monkeypatch) -> None:
     def fail_discovery(*_args, **_kwargs):
         raise AssertionError("preview must not resolve a catalog to infer a relation")

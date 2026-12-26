@@ -49,6 +49,7 @@ const backupsSchema = lookSchema(
     keep_days: z.number().nullable(),
     keep_last: z.number().nullable(),
     online: z.boolean(),
+    waits_for_runs: z.boolean(),
     remote: z
       .object({
         endpoint: z.string(),

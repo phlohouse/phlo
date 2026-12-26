@@ -25,6 +25,7 @@ import json
 import secrets
 import time
 from collections.abc import Callable, Mapping
+from functools import partial
 from pathlib import Path
 from typing import Any, Literal, get_args
 
@@ -230,7 +231,7 @@ def _row_transform(
     actions: Mapping[str, str],
     transforms: Mapping[str, Callable[[Any], Any]],
     column_name: Callable[[str], str],
-) -> Callable[[dict[str, Any], str], dict[str, Any]]:
+) -> Callable[..., dict[str, Any]]:
     """Build the function for one dict row; its second argument is the outer field's name."""
 
     def row(item: dict[str, Any], prefix: str) -> dict[str, Any]:
@@ -242,21 +243,30 @@ def _row_transform(
                 continue
             if action is not None:
                 value = transforms[action](value)
-            elif isinstance(value, dict):
+            elif isinstance(value, dict | list | tuple):
                 inside = f"{column}__"
-                if any(column.startswith(inside) for column in actions):
-                    value = row(value, inside)
+                if any(known.startswith(inside) for known in actions):
+                    value = _each_row(value, partial(row, prefix=inside))
             result[name] = value
         return result
 
     return row
 
 
+def _each_row(value: Any, change: Callable[[dict[str, Any]], dict[str, Any]]) -> Any:
+    """Change the row in ``value``, or each row of a list, however deep the list is."""
+    if isinstance(value, dict):
+        return change(value)
+    if isinstance(value, list | tuple) or type(value).__name__ == "ndarray":
+        return [_each_row(entry, change) for entry in value]
+    return value
+
+
 def _arrow_transform(
     actions: Mapping[str, str],
     transforms: Mapping[str, Callable[[Any], Any]],
     column_name: Callable[[str], str],
-) -> Callable[[Any, str], Any]:
+) -> Callable[..., Any]:
     """Build the function for an Arrow table; its second argument is the outer field's name."""
 
     def arrow(table: Any, prefix: str) -> Any:
@@ -273,27 +283,45 @@ def _arrow_transform(
             elif action is not None:
                 values = [transforms[action](v) for v in data.column(index).to_pylist()]
                 data = data.set_column(index, name, pa.array(values, pa.string()))
-            elif pa.types.is_struct(data.schema.field(index).type) and any(
-                known.startswith(inside) for known in actions
-            ):
-                data = _set_struct(data, index, lambda fields, inside=inside: arrow(fields, inside))
+            elif any(known.startswith(inside) for known in actions):
+                kind = data.schema.field(index).type
+                chunks = data.column(index).chunks
+                whole = pa.concat_arrays(chunks) if chunks else pa.array([], kind)
+                changed = _nested(whole, partial(arrow, prefix=inside))
+                if changed is None:
+                    data = data.remove_column(index)
+                elif changed is not whole:
+                    data = data.set_column(index, name, changed)
         return data
 
     return arrow
 
 
-def _set_struct(data: Any, index: int, change: Callable[[Any], Any]) -> Any:
-    """Change the fields of one struct column, which reach ``change`` as a table."""
+def _nested(whole: Any, change: Callable[[Any], Any]) -> Any:
+    """Change the fields of an array of structs, or of lists of them.
+
+    The fields reach ``change`` as a table. ``None`` when it left none of them.
+    """
     import pyarrow as pa
 
-    name = data.column_names[index]
-    whole = pa.concat_arrays(data.column(index).chunks) if len(data) else None
-    if whole is None:
-        whole = pa.array([], data.schema.field(index).type)
+    kind = whole.type
+    if pa.types.is_fixed_size_list(kind):
+        whole = whole.cast(pa.list_(kind.value_field))
+    elif pa.types.is_map(kind):
+        return whole
+    if pa.types.is_list(whole.type) or pa.types.is_large_list(whole.type):
+        # Taken as a copy that starts at its own beginning, which its offsets then do too.
+        whole = whole.take(pa.array(range(len(whole)), pa.int64()))
+        entries = _nested(whole.values, change)
+        if entries is None or entries is whole.values:
+            return entries if entries is None else whole
+        return type(whole).from_arrays(whole.offsets, entries, mask=whole.is_null())
+    if not pa.types.is_struct(whole.type):
+        return whole
     fields = change(pa.table(whole.flatten(), names=[item.name for item in whole.type]))
     if not fields.column_names:
-        return data.remove_column(index)
-    changed = pa.StructArray.from_arrays(
+        return None
+    return pa.StructArray.from_arrays(
         [
             pa.concat_arrays(item.chunks) if item.num_chunks else pa.array([], item.type)
             for item in fields.columns
@@ -301,7 +329,6 @@ def _set_struct(data: Any, index: int, change: Callable[[Any], Any]) -> Any:
         names=fields.column_names,
         mask=whole.is_null(),
     )
-    return data.set_column(index, name, changed)
 
 
 def make_item_transform(
@@ -316,7 +343,8 @@ def make_item_transform(
     engine that renames fields on their way to the table (``emailAddress`` becomes
     ``email_address``) passes its rule, so that a policy on the column reaches the
     field; ``policy`` then names the columns as the table spells them. A field inside a
-    nested one is known by the engine's joined name (``address__city``).
+    nested one is known by the engine's joined name (``address__city``), also when the
+    nested one is a list (``contacts__email`` for every contact).
     """
     actions = dict(policy)
     transforms = {
@@ -346,7 +374,7 @@ def make_item_transform(
                 )
             elif (inside := nested(column)) is not None:
                 result[column] = pd.Series(
-                    [row(v, inside) if isinstance(v, dict) else v for v in result[column]],
+                    [_each_row(v, partial(row, prefix=inside)) for v in result[column]],
                     index=result.index,
                     dtype=object,
                 )

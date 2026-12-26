@@ -9,7 +9,7 @@ from typing import Any
 from phlo.backup import schedule
 from phlo.backup.checks import read_checks
 from phlo.backup.engine import DEFAULT_DIR, list_backups
-from phlo.config.project import load_backup_config
+from phlo.config.project import load_backup_config, runs_without_containers
 from phlo.config_schema import BackupConfig
 
 
@@ -27,6 +27,8 @@ def overview(project_dir: Path) -> dict[str, Any]:
         "keep_days": config.retention.keep_days if config.retention else None,
         "keep_last": config.retention.keep_last if config.retention else None,
         "online": config.online,
+        # Without containers a backup waits for the runs that are going on.
+        "waits_for_runs": runs_without_containers(root),
         "remote": {
             "endpoint": remote.endpoint,
             "bucket": remote.bucket,

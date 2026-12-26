@@ -14,6 +14,7 @@ from typing import Any
 import phlo.telemetry as phlo_observe
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, CheckResult, MaterializeResult
+from phlo.decimals import plain_decimal
 from phlo.exceptions import PhloConfigError
 from phlo.load_sizes import note_load
 from phlo.orchestrators.execution import failure_detail, measured_work
@@ -36,7 +37,7 @@ def json_safe(value: Any) -> Any:
         return {str(key): json_safe(item) for key, item in value.items()}
     if type(value) in (list, tuple, set, frozenset):
         return [json_safe(item) for item in value]
-    return str(value)
+    return str(plain_decimal(value))
 
 
 # A check that failed with one of these stops nothing, neither its run nor publishing.

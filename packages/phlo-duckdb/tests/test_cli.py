@@ -6,6 +6,7 @@ import csv
 import io
 import json
 
+import pytest
 from click.testing import CliRunner
 from phlo.capabilities.interfaces import EngineAttachment
 
@@ -37,6 +38,17 @@ def test_csv_reads_back_as_the_values(attachment: EngineAttachment) -> None:
         ["x,y", "q", "n"],
         ["a,b", 'say "hi"', "1\n2"],
     ]
+
+
+@pytest.mark.parametrize(
+    ("option", "expected"),
+    [(["--format", "csv"], "a\n0.000000000\n"), (["--json"], '[{"a": "0.000000000"}]\n')],
+)
+def test_a_decimal_zero_reads_as_a_zero(
+    attachment: EngineAttachment, option: list[str], expected: str
+) -> None:
+    result = CliRunner().invoke(duckdb_group, ["query", *option, "SELECT 0::DECIMAL(38, 9) AS a"])
+    assert result.output == expected
 
 
 def test_json_keeps_columns_of_the_same_name(attachment: EngineAttachment) -> None:

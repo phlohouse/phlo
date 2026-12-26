@@ -257,6 +257,25 @@ def test_a_run_first_loads_the_days_that_were_missed(shop, asset):
 
 
 @pytest.mark.parametrize("staged", [False, True])
+def test_a_table_on_another_schedule_is_built_again_with_the_day(shop, asset, monkeypatch, staged):
+    """``b`` ran at its own time, without the day of ``a`` that had failed."""
+    monkeypatch.setattr(module.wap, "enabled", lambda: staged)
+    monkeypatch.setattr(Schedules, "_tick_wap", lambda self, now: None)
+    daily = PartitionSpec(kind="daily")
+    shop.add(
+        asset("a", cron="0 * * * *", partitions=daily),
+        asset("b", ("a",), cron="0 23 * * *", partitions=daily),
+    )
+    schedules = Schedules(shop.project, shop.store, shop.locks, lambda _line: None)
+    schedules.tick(_at(8))
+    _loaded(shop, "a", "2026-03-06", "2026-03-08")
+    _loaded(shop, "b", "2026-03-06", "2026-03-07", "2026-03-08")
+    schedules.tick(_at(9))
+    built = [one for launch in _launches(shop) for one in _built(launch)]
+    assert built == [("a", "2026-03-07"), ("b", "2026-03-07"), ("a", "2026-03-09")]
+
+
+@pytest.mark.parametrize("staged", [False, True])
 def test_what_the_missed_days_read_is_built_before_them(shop, asset, monkeypatch, staged):
     monkeypatch.setattr(module.wap, "enabled", lambda: staged)
     monkeypatch.setattr(Schedules, "_tick_wap", lambda self, now: None)

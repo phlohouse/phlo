@@ -10,6 +10,8 @@ import pytest
 
 from phlo.changes import copy_of_project, live, model_files, records
 from phlo.changes.records import Asked, Change, ChangedFile, Decision
+from phlo.config.project_file import read_project_document
+from phlo.config.workspace_files import read_workspace_document
 from phlo.exceptions import PhloConfigError
 from tests.changes.conftest import AFTER, BEFORE, MODEL, a_change
 
@@ -128,6 +130,22 @@ def test_the_copy_has_the_change_and_shares_the_rest(root: Path) -> None:
     assert (root / MODEL).read_text() == BEFORE
     assert (root / ".phlo/seen").exists()
     assert not (root / "workflows/made").exists()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs symbolic links")
+def test_the_copy_can_read_settings_in_files_of_their_own(root: Path) -> None:
+    (root / "phlo.yaml").write_text("name: shop\ninclude: [extra.yaml]\n")
+    (root / "extra.yaml").write_text("description: a shop\n")
+    (root / "access/tables").mkdir(parents=True)
+    rule = "access_policies:\n- table: raw.orders\n  mask: {email: redact}\n"
+    (root / "access/tables/orders.yaml").write_text(rule)
+    (root / "phlo.toml").write_text("")
+    (root / "contracts").mkdir()
+    (root / "contracts/orders.toml").write_text('[contracts."raw.orders"]\n')
+
+    with copy_of_project.with_change(root, a_change(root)) as copy:
+        assert read_project_document(copy) == read_project_document(root)
+        assert "raw.orders" in read_workspace_document(copy)["contracts"]
 
 
 def test_live_and_back_again(root: Path) -> None:

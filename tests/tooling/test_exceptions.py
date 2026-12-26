@@ -159,6 +159,19 @@ def test_redact_sensitive_removes_token_only_url_userinfo() -> None:
         "{'Authorization': 'Bearer hunter2'}",
         "AccountName=lake;AccountKey=hunter2==;",
         "could not reach postgres://me:hunter2/x@db:5432/shop",
+        "could not reach mysql://me:a#hunter2@db/shop",
+        "PGPASSWORD=hunter2 pg_dump shop",
+        "psql --password hunter2 shop",
+        "CREATE SECRET (TYPE s3, KEY_ID 'a', SECRET 'hunter2')",
+        "create secret (type s3, secret 'hunter2')",
+        'password="a\\"hunter2"',
+        "Server=db;Pwd=hunter2;",
+        "Endpoint=sb://bus/;SharedAccessKey=hunter2",
+        "routing_key: hunter2",
+        "POST https://hooks.slack.com/services/T0/B0/hunter2 answered 404",
+        # Put together here, or the check that looks for keys in the repository finds one.
+        "-----BEGIN {0} KEY-----\nhunter2\n-----END {0} KEY-----".format("PRIVATE"),
+        "sent eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhIn0.hunter2 twice",
     ],
 )
 def test_secrets_are_taken_out_in_the_shapes_errors_write_them(text: str) -> None:
@@ -175,6 +188,8 @@ def test_secrets_are_taken_out_in_the_shapes_errors_write_them(text: str) -> Non
         "see https://shop.example.com:8443#/a/b@c",
         "KeyError: 'monkey_key' at line 3",
         "column password is missing",
+        "the secret 'POSTGRES_PASSWORD' is not set",
+        "PWD=/home/ann/shop",
     ],
 )
 def test_text_without_a_secret_stays_as_it_is(text: str) -> None:

@@ -163,11 +163,19 @@ DuckDB runs inside the API, and has no users of its own. A rule with `tables` is
 
 Write masks in DuckDB's SQL. `'***'` works in both engines. `md5()` and `left()` do not work the same way in the two.
 
+An older version of a table, such as `AT (VERSION => 12)` in DuckDB, is read by the rules for the name that the table has now. The older version of a table that was renamed or dropped since is refused while anything is hidden from you.
+
+## Quality checks
+
+A failed check keeps some of the values that it refused. Observatory and the API show them only to someone who may query the table and from whom nothing in it is hidden. Everyone else sees how many rows failed. The same goes for the page of a [table made from files](../guides/load-files.md).
+
 ## Where the rules do not apply
 
 | Place | What happens |
 | --- | --- |
-| Loads, transforms and quality checks | They read the real values. |
+| Loads, transforms and quality checks | They read the real values. A table that a model builds is a table of its own, so give it rules too. |
+| A view on Trino | It shows what the person who made it may see. Add `SECURITY INVOKER` to show each reader what they may see. Views on DuckDB always do that. |
+| An error that your own code raises | Whoever may see runs can read it. Leave values out of its text. |
 | `phlo duckdb query` | It reads the real values. |
 | The files themselves, or the Nessie catalogue | Anyone who can open them can read everything. Protect the bucket too. |
 | [Exports](../guides/export-files.md#why-use-contextselect) | `context.select(table, columns)` applies the rules. A query you write yourself does not. |

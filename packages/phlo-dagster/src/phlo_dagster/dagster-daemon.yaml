@@ -20,6 +20,8 @@ build:
   # Installed packages can extend this image (see the Dockerfile's
   # phlo:image-build markers); an extended image is built here, not pulled.
   extension_point: phlo-runtime
+  # A phlo installed from git builds this image from its own commit.
+  holds_phlo: true
 
 # What people can choose about it in phlo.yaml.
 settings:
@@ -63,6 +65,15 @@ compose:
   # and logs, so an online backup (backup.online) need not stop this service.
   labels:
     phlo.backup.online: "true"
+  # Without this, a daemon that cannot install the project and restarts again
+  # and again counts as started, while every run waits for it.
+  healthcheck:
+    test: ["CMD", "test", "-f", "/tmp/phlo-dagster-ready"]
+    interval: 5s
+    timeout: 5s
+    retries: 3
+    # The first start installs the project, which takes minutes in a slow VM.
+    start_period: 600s
   networks: [default, dagster-code]
   environment:
     # Dropped unless a data_catalog service (phlo-catalog) is enabled.

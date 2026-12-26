@@ -54,6 +54,7 @@ from phlo.backup.stack import (
 )
 from phlo.config.project_file import settings_or_empty
 from phlo.installed_packages import installed_phlo_packages
+from phlo.plugins.compose.git_source import use_installed_phlo
 
 FORMAT = "phlo-backup"
 FORMAT_VERSION = 1
@@ -695,6 +696,7 @@ def _apply_restore(
             "restore finished but does not match the backup; services were left "
             "stopped:\n  " + "\n  ".join(problems)
         )
+    use_installed_phlo(project_dir / ".phlo")
     if restart and running:
         progress(f"Recreating {', '.join(running)}")
         try:

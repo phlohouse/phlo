@@ -87,6 +87,34 @@ describe('current materialisation and signature dialogs', () => {
     expect(document.activeElement).toBe(opener)
   })
 
+  it('updates the live tables, also when someone left a branch', async () => {
+    branchApi.getBranchesPage.mockResolvedValue({
+      env: 'prod',
+      branches: [{ ...mainRef, name: 'prod-try', protected: false }, mainRef],
+      tags: [],
+    })
+    const user = userEvent.setup()
+    render(
+      <MaterializeDialog
+        open
+        onClose={() => undefined}
+        assetId="orders"
+        env="prod"
+        jobs={[]}
+        modes={['latest', 'full']}
+      />,
+    )
+    const on = () =>
+      within(screen.getByRole('group', { name: 'Write to' })).getByRole(
+        'button',
+        { pressed: true },
+      ).textContent
+    await screen.findByRole('group', { name: 'Write to' })
+    expect(on()).toBe('main')
+    await user.click(screen.getByRole('radio', { name: /Everything again/ }))
+    expect(on()).toBe('prod-try')
+  })
+
   it('plans a run on the live tables when the project has no branches', async () => {
     branchApi.getBranchesPage.mockResolvedValue({
       env: 'prod',

@@ -292,7 +292,7 @@ def customers(partition_date: str): ...
 | `drop` | Nothing. Remove the column from `validation_schema` too. `unique_key` cannot be dropped, but it can be hashed. |
 | `redact` | `[REDACTED]` for every value that is not null. |
 
-Values are hashed exactly as they arrive, so `Ada@x.com` and `ada@x.com` give different codes. If they should match, change them to lower case in your function first. Empty values stay empty. Name a column as it is called in the table: `email` also covers a source field called `Email`, and `address__city` covers `city` inside `address`.
+Values are hashed exactly as they arrive, so `Ada@x.com` and `ada@x.com` give different codes. If they should match, change them to lower case in your function first. Empty values stay empty. Name a column as it is called in the table: `email` also covers a source field called `Email`, and `address__city` covers `city` inside `address`. `contacts__email` covers `email` in each row of a list called `contacts`.
 
 **Keep the key.** It is `PHLO_PII_HASH_KEY` in the project's secrets. `phlo services init` makes it, and on a puddle the first load that needs it does. A new key gives new codes, so older rows no longer join to newer ones, and you would have to load the table again. If you set a key yourself, it needs at least 32 characters. [Manage secrets](manage-secrets.md) shows how to read and back up secrets.
 

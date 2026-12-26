@@ -179,6 +179,7 @@ export function hostAnswers() {
     keep_days: null,
     keep_last: null,
     online: false,
+    waits_for_runs: false,
     remote: null,
     free_bytes: 400_000_000_000,
   }

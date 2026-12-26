@@ -29,6 +29,7 @@ from phlo.hostjobs.lines import JSON_LINES_ENV
 from phlo.hostjobs.reach import why_others_can
 from phlo.hostjobs.usage import Watch
 from phlo.logging import get_logger
+from phlo.plugins.compose.git_source import git_install
 from phlo.process_lock import hold_lock, lock_file, lock_is_free
 
 logger = get_logger(__name__)
@@ -302,17 +303,22 @@ def _answer(path: Path) -> dict[str, Any]:
     with contextlib.suppress(OSError, ValueError):
         text = path.read_text("utf-8", errors="replace")
         start = 0 if text.startswith("{") else text.find("\n{") + 1
-        found = json.loads(text[start:])
+        # The first of them: a command that ran another also says that it failed itself.
+        found, _ = json.JSONDecoder().raw_decode(text[start:])
         if isinstance(found, dict):
             return found
     return {}
 
 
 def _version() -> str:
+    """The installed phlo. One from git has the same number at every commit, so it is named too."""
     importlib.invalidate_caches()
-    with contextlib.suppress(importlib.metadata.PackageNotFoundError):
-        return importlib.metadata.version("phlo")
-    return "unknown"
+    try:
+        version = importlib.metadata.version("phlo")
+        installed = git_install()
+    except importlib.metadata.PackageNotFoundError:
+        return "unknown"
+    return f"{version}+{installed.commit[:8]}" if installed else version
 
 
 # -- starting and ending it ---------------------------------------------------------

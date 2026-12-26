@@ -259,8 +259,8 @@ def test_a_rename_onto_a_table_that_needs_approval_is_refused(client, writer):
 
 def test_a_check_that_would_not_see_the_data_does_not_run(client, monkeypatch):
     monkeypatch.setattr(
-        checks_after_change,
-        "policies_for_reader",
+        sql_access,
+        "project_policies",
         lambda: parse_access_policies(
             {
                 "access_policies": [

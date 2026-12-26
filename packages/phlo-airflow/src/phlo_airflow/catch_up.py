@@ -21,7 +21,12 @@ from typing import Any
 from phlo.backup import cron as crons
 from phlo.capabilities.specs import AssetSpec
 from phlo.logging import get_logger
-from phlo.orchestrators.asset_schedules import built_before, missed_partition_keys
+from phlo.orchestrators.asset_schedules import (
+    built_before,
+    daily_readers,
+    missed_partition_keys,
+    with_readers,
+)
 from phlo.orchestrators.asset_selection import reachable
 from phlo.orchestrators.partition_windows import partition_interval, scheduled_partition_key
 
@@ -74,7 +79,8 @@ def missed_runs(
     """One DAG run to trigger for each day and DAG that has no load, oldest day first.
 
     ``keys`` are all of the schedule's. Those without partitions that the
-    missed ones read go first.
+    missed ones read go first. Tables that were built for a missed day without
+    it are built again with it, on whichever schedule they are.
     """
     from airflow.sdk import Asset, Variable
     from phlo.config.project import load_schedules_config, project_timezone
@@ -91,30 +97,37 @@ def missed_runs(
     if not days or newest is None or Variable.get(remembered, default=None) == newest:
         return []
     schedule, zone = crons.parse(cron), project_timezone()
-    missed: dict[str, list[str]] = {}
-    for key in keys:
+
+    @functools.cache
+    def loaded(key: str) -> set[str]:
         partitions = by_key[key].partitions
         current = partition_interval(partitions, scheduled_partition_key(partitions, slot))
         if current is None:
-            continue
+            return set()
         # A day is loaded after it began, and the first one looked at began this long ago.
         since = current.start - (current.end - current.start) * (days + 1)
         events = context["inlet_events"][Asset(name=key, uri=naming.asset_uri(key), group="phlo")]
-        for day in missed_partition_keys(
-            partitions, schedule, slot, zone, _loaded_days(events, since), days
-        ):
-            missed.setdefault(day, []).append(key)
+        return _loaded_days(events, since)
+
+    late_days: dict[str, list[str]] = {}
+    for key in keys:
+        partitions = by_key[key].partitions
+        if partitions is None:
+            continue
+        for day in missed_partition_keys(partitions, schedule, slot, zone, loaded(key), days):
+            late_days.setdefault(day, []).append(key)
+    missed = with_readers(late_days, assets, loaded)
+    upstream = {spec.key: {dep for dep in spec.deps if dep in by_key} for spec in assets}
     late_keys = {key for late in missed.values() for key in late}
     first = built_before(late_keys, keys, assets)
     runs = plan(first, list(assets), dict(dag_ids), [None])
     runs += [
         run
-        for day, late in sorted(missed.items())
+        for day, late in missed.items()
         for run in plan(late, list(assets), dict(dag_ids), [day])
     ]
     if runs:
-        logger.info("airflow_missed_days_found", cron=cron, days=sorted(missed))
-    upstream = {spec.key: {dep for dep in spec.deps if dep in by_key} for spec in assets}
+        logger.info("airflow_missed_days_found", cron=cron, days=list(missed))
     triggers: list[dict[str, Any]] = []
     earlier: set[str] = set()
     for run in runs:
@@ -175,7 +188,10 @@ def add_tasks(
             missed_runs, cron, ordered, assets, dag_ids, plan=plan, trigger=trigger
         ),
         # What lets the task read the assets' history.
-        inlets=[Asset(name=key, uri=naming.asset_uri(key), group="phlo") for key in daily],
+        inlets=[
+            Asset(name=key, uri=naming.asset_uri(key), group="phlo")
+            for key in [*daily, *daily_readers(daily, assets)]
+        ],
         on_failure_callback=alerting.task_failed,
         dag=dag,
     )

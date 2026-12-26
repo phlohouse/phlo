@@ -568,7 +568,10 @@ def init_cmd(
     ):
         raise click.ClickException(" ".join(unsupported))
     env_overrides = apply_sign_in_defaults(services_to_install, env_overrides, existing_config)
-    env_overrides = apply_notebook_defaults(services_to_install, env_overrides, existing_config)
+    # Read again: the services of the profiles asked for were enabled above.
+    env_overrides = apply_notebook_defaults(
+        services_to_install, env_overrides, project_settings(config_file.parent)
+    )
     env_overrides = apply_action_defaults(services_to_install, env_overrides)
     env_overrides = apply_preview_defaults(
         services_to_install, env_overrides, existing_config.get("environments")

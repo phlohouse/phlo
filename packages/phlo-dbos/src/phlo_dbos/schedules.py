@@ -33,6 +33,7 @@ from phlo.orchestrators.asset_schedules import (
     WATCH_LIMIT_SECONDS,
     built_before,
     missed_partition_keys,
+    with_readers,
 )
 from phlo.orchestrators.asset_selection import resolve_selection
 from phlo.orchestrators.partition_windows import scheduled_partition_key
@@ -322,7 +323,10 @@ class Schedules:
     def _missed(
         self, schedule: cron.CronSchedule, keys: list[str], slot: datetime
     ) -> dict[str, list[str]]:
-        """The earlier days this schedule should have loaded, oldest first, and for which assets."""
+        """The earlier days this schedule should have loaded, oldest first, and for which assets.
+
+        With them come the tables that were built for such a day without it.
+        """
         days = load_schedules_config().catch_up_days
         if not days:
             return {}
@@ -337,7 +341,9 @@ class Schedules:
                 partitions, schedule, slot, self._zone, loaded.get(key, ()), days
             ):
                 missed.setdefault(day, []).append(key)
-        return dict(sorted(missed.items()))
+        return with_readers(
+            missed, list(self.project.assets.values()), lambda key: loaded.get(key, ())
+        )
 
     def _launch(
         self,

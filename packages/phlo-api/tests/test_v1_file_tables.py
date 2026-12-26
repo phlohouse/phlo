@@ -376,3 +376,13 @@ def test_the_next_page_waits_until_the_orchestrator_noticed(monkeypatch):
 
     assert model.list_assets.await_count == 2
     assert forgotten == [2]
+
+
+def test_someone_from_whom_a_column_is_hidden_sees_no_rows_of_the_files(lake, monkeypatch):
+    _create(lake)
+    _add(lake, "next.csv", b"id,country,day,note\nx,FR,05/12/2026,\n")
+    assert lake.client.get(_url()).json()["problems"]
+    monkeypatch.setattr(file_tables, "hidden_from", lambda _reader, table: table == "orders")
+    view = lake.client.get(_url()).json()
+    assert view["problem_count"] == 1 and view["problems"] == [] and view["suggested"] == []
+    assert all(column["lowest"] is None for column in view["columns"])

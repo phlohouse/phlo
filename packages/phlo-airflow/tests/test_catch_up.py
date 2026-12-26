@@ -17,14 +17,14 @@ TICK = datetime(2026, 3, 10, 6, tzinfo=UTC)
 DAILY = PartitionSpec(kind="daily")
 
 
-def _asset(key, deps=(), partitions=None):
+def _asset(key, deps=(), partitions=None, cron=CRON):
     return AssetSpec(
         key=key,
         group=None,
         description=None,
         deps=list(deps),
         partitions=partitions,
-        run=RunSpec(fn=lambda _context: [], cron=CRON),
+        run=RunSpec(fn=lambda _context: [], cron=cron),
     )
 
 
@@ -73,8 +73,9 @@ def variables(monkeypatch, tmp_path):
     return stored
 
 
-def _missed(*days: str, wap: bool = False, assets=ASSETS):
-    history = {naming.asset_uri("orders"): Events(*days)}
+def _missed(*days: str, wap: bool = False, assets=ASSETS, others=None):
+    loaded = {"orders": days, **(others or {})}
+    history = {naming.asset_uri(key): Events(*its_days) for key, its_days in loaded.items()}
     context: dict = {
         "dag_run": SimpleNamespace(run_after=TICK),
     }
@@ -86,7 +87,7 @@ def _missed(*days: str, wap: bool = False, assets=ASSETS):
     context["inlet_events"] = ByAsset()
     return catch_up.missed_runs(
         CRON,
-        [spec.key for spec in assets],
+        [spec.key for spec in assets if spec.run.cron == CRON],
         assets,
         {spec.key: f"phlo_{spec.key}" for spec in assets},
         plan=plan_runs,
@@ -119,6 +120,52 @@ def test_what_the_missed_day_reads_is_loaded_before_it():
         ("phlo_orders", "2026-03-08"),
     ]
     assert runs[0]["trigger_run_id"].startswith("missed__first__")
+
+
+def test_a_table_built_without_the_missed_day_is_built_again():
+    """The day of ``orders`` failed, and the tables that read it were built all the same."""
+    assets = [
+        _asset("orders", partitions=DAILY),
+        _asset("lines", ("orders",), partitions=DAILY),
+        _asset("report", ("lines",), partitions=DAILY),
+        _asset("stock", partitions=DAILY),
+    ]
+    every_day = ("2026-03-06", "2026-03-07", "2026-03-08")
+    runs = _missed(
+        "2026-03-06",
+        "2026-03-08",
+        assets=assets,
+        others=dict.fromkeys(["lines", "report", "stock"], every_day),
+    )
+    assert [(run["conf"]["assets"], run["conf"]["partition"]) for run in runs] == [
+        (["orders"], "2026-03-07"),
+        (["lines"], "2026-03-07"),
+        (["report"], "2026-03-07"),
+    ]
+
+
+def test_so_is_one_on_another_schedule():
+    """``lines`` ran at its own time, without the day of ``orders`` that had failed."""
+    later = "0 9 * * *"
+    assets = [
+        _asset("lines", ("orders",), partitions=DAILY, cron=later),
+        _asset("new", ("orders",), partitions=DAILY, cron=later),
+        _asset("orders", partitions=DAILY),
+    ]
+    days = ("2026-03-06", "2026-03-07", "2026-03-08")
+    runs = _missed("2026-03-06", "2026-03-08", assets=assets, others={"lines": days, "new": ()})
+    assert [(run["trigger_dag_id"], run["conf"]["partition"]) for run in runs] == [
+        ("phlo_orders", "2026-03-07"),
+        ("phlo_lines", "2026-03-07"),
+    ]
+
+
+def test_the_task_can_read_the_history_of_tables_on_other_schedules(monkeypatch):
+    monkeypatch.setattr("phlo_airflow.platform.platform_dags", lambda *_args: [])
+    lines = _asset("lines", ("orders",), partitions=DAILY, cron="0 9 * * *")
+    dags = build_dags(assets=[*ASSETS, lines], checks=[], resources=[])
+    find = dags[naming.cron_dag_id(CRON)].get_task(catch_up.FIND_TASK)
+    assert {asset.name for asset in find.inlets} == {"orders", "lines"}
 
 
 def test_a_new_project_misses_nothing():
@@ -164,7 +211,7 @@ def test_under_wap_a_missed_day_waits_for_what_it_reads():
 @pytest.mark.parametrize("wap", [False, True])
 def test_todays_runs_follow_the_missed_days(monkeypatch, wap):
     monkeypatch.setattr("phlo.infrastructure.load_wap_config", lambda: SimpleNamespace(enabled=wap))
-    monkeypatch.setattr("phlo_airflow.platform.platform_dags", lambda assets: [])
+    monkeypatch.setattr("phlo_airflow.platform.platform_dags", lambda *_args: [])
     dags = build_dags(assets=ASSETS, checks=[], resources=[])
     dag = dags[naming.wap_cron_dag_id(CRON) if wap else naming.cron_dag_id(CRON)]
     assert dag.get_task(catch_up.LOAD_TASK).upstream_task_ids == {catch_up.FIND_TASK}
@@ -175,7 +222,7 @@ def test_todays_runs_follow_the_missed_days(monkeypatch, wap):
 
 def test_a_project_that_does_not_catch_up_has_no_such_tasks(tmp_path, monkeypatch):
     (tmp_path / "phlo.yaml").write_text("schedules: {catch_up_days: 0}\n")
-    monkeypatch.setattr("phlo_airflow.platform.platform_dags", lambda assets: [])
+    monkeypatch.setattr("phlo_airflow.platform.platform_dags", lambda *_args: [])
     dags = build_dags(assets=ASSETS[:1], checks=[], resources=[])
     assert set(dags) == {"phlo_orders"}
     assert dags["phlo_orders"].timetable.expression == CRON

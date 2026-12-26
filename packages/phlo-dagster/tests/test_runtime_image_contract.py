@@ -45,6 +45,15 @@ def test_dagster_service_uses_the_image_bootstrap_script() -> None:
     assert definition["compose"]["entrypoint"] == ["/usr/local/bin/phlo-dagster-entrypoint.sh"]
 
 
+def test_the_daemon_counts_as_started_only_after_its_bootstrap() -> None:
+    package = Path(__file__).parents[1] / "src/phlo_dagster"
+    service = yaml.safe_load((package / "dagster-daemon.yaml").read_text())
+    ready = service["compose"]["healthcheck"]["test"][-1]
+    script = (package / "entrypoint.sh").read_text()
+    assert script.index(f"rm -f {ready}") < script.index("project_install_marker")
+    assert script.index("project_install_marker") < script.index(f"touch {ready}")
+
+
 def test_startup_suppresses_only_supersession_warnings_without_loading_dagster(
     tmp_path: Path,
 ) -> None:

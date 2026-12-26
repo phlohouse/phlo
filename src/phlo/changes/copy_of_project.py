@@ -9,8 +9,10 @@ import tempfile
 from collections.abc import Generator, Mapping
 from pathlib import Path
 
-from phlo.changes.model_files import checked_path
+from phlo.changes.model_files import checked_path, prepare
 from phlo.changes.records import Change
+from phlo.config.project_file import PROJECT_FILE, project_file_names
+from phlo.config.workspace_files import WORKSPACE_FILE, workspace_file_names
 
 _LEFT_BEHIND = shutil.ignore_patterns("__pycache__", ".git", "node_modules", ".venv")
 
@@ -19,20 +21,24 @@ _LEFT_BEHIND = shutil.ignore_patterns("__pycache__", ".git", "node_modules", ".v
 def with_change(root: Path, change: Change) -> Generator[Path]:
     """The project with ``change`` in it, in a folder that is gone afterwards.
 
-    Only the top folders that the change touches are copied. The rest are
+    Only the top folders that the change touches or that hold settings are copied, since
+    settings are not read through a link that leads out of the project. The rest are
     links, so the data, the secrets and the records of the project are its own.
     """
     root = root.resolve()
     for file in change.files:
         checked_path(root, file.path)
-    copied = {Path(file.path).parts[0] for file in change.files}
+    copied = {Path(name).parts[0] for name in [*_settings(root), *(f.path for f in change.files)]}
     scratch = Path(tempfile.mkdtemp(prefix="phlo-change-")).resolve()
     try:
         for entry in root.iterdir():
-            if entry.name in copied:
+            if entry.name in copied and entry.is_dir():
                 shutil.copytree(entry, scratch / entry.name, symlinks=True, ignore=_LEFT_BEHIND)
+            elif entry.name in copied:
+                shutil.copy2(entry, scratch / entry.name)
             else:
                 (scratch / entry.name).symlink_to(entry, target_is_directory=entry.is_dir())
+        prepare(scratch, [file.path for file in change.files])
         for file in change.files:
             target = scratch / file.path
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -40,6 +46,12 @@ def with_change(root: Path, change: Change) -> Generator[Path]:
         yield scratch
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
+
+
+def _settings(root: Path) -> list[str]:
+    """The files besides the main ones that ``phlo.yaml`` and ``phlo.toml`` are split into."""
+    names = [*project_file_names(root), *workspace_file_names(root)]
+    return [name for name in names if name not in (PROJECT_FILE, WORKSPACE_FILE)]
 
 
 def environment(root: Path, copy: Path, env: Mapping[str, str]) -> dict[str, str]:

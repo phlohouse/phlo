@@ -68,7 +68,7 @@ export function NewBranchDialog({
                   value={suffix}
                   onChange={(event) => setSuffix(event.target.value)}
                   required
-                  pattern="[A-Za-z0-9][A-Za-z0-9._-]*"
+                  pattern="[A-Za-z0-9][A-Za-z0-9._\-]*"
                   className="rounded-l-none font-mono"
                 />
               </div>
