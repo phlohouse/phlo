@@ -72,7 +72,7 @@ def z_crash() -> None:
 
 @dg.op
 def survivor() -> None:
-    time.sleep(0.05)
+    time.sleep(0.05)  # reason: keeps sibling steps running while z_crash exits its worker process
 
 
 @dg.op
