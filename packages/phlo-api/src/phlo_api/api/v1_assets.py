@@ -1873,7 +1873,7 @@ async def v1_table_rollback(
                 status_code=409, detail="Table revision changed; refresh history."
             ) from exc
         except PhloConfigError as exc:
-            raise MutationDeferred(status_code=422, detail=str(exc)) from exc
+            raise MutationDeferred(status_code=422, detail=exc.message) from exc
         except (LookupError, ValueError) as exc:
             raise MutationDeferred(
                 status_code=422, detail="Snapshot is not a current ancestor."
