@@ -32,7 +32,7 @@ from phlo.capabilities import (
     WorkflowWizardContribution,
     WorkflowWizardField,
 )
-from phlo.capabilities.specs import AssetSpec
+from phlo.capabilities.specs import AssetCheckSpec, AssetSpec
 from phlo.description_files import PlannedFile, WordsFor
 from phlo.plugins.base import (
     AssetProviderPlugin,
@@ -40,7 +40,7 @@ from phlo.plugins.base import (
     TransformationProviderPlugin,
 )
 
-from phlo_dbt.assets import build_dbt_asset_specs
+from phlo_dbt.assets import build_dbt_asset_specs, build_dbt_source_checks
 
 
 def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
@@ -253,6 +253,10 @@ class DbtAssetProvider(AssetProviderPlugin):
     def get_assets(self) -> Iterable[AssetSpec]:
         """Return dbt-derived asset specifications."""
         return build_dbt_asset_specs()
+
+    def get_checks(self) -> Iterable[AssetCheckSpec]:
+        """Return the dbt tests of sources; the tests of models come with their asset."""
+        return build_dbt_source_checks()
 
 
 class DbtTransformationProvider(TransformationProviderPlugin):

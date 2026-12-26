@@ -150,5 +150,8 @@ def test_a_group_rebuilds_one_asset_in_full_between_what_it_reads_and_the_rest(
     assert builds == [(["orders", "stg"], False)]
 
     result = build("broken", "late", refreshed="broken")
-    assert builds == [(["broken"], True)]
-    assert (set(result.outcomes), result.error) == ({"broken"}, "it broke")
+    assert builds == [(["late"], False), (["broken"], True)]
+    assert (set(result.outcomes), result.error) == ({"late", "broken"}, "it broke")
+
+    build("stg", "orders", "late", refreshed="stg,orders")
+    assert builds == [(["orders", "stg"], True), (["late"], False)]

@@ -18,6 +18,7 @@ from pathlib import Path
 import psycopg2
 from phlo.config.base import BaseConfig
 from phlo.config.network import resolve_host
+from phlo.dbt_manifest import node_table, tables_read
 from phlo.logging import get_logger
 from psycopg2.extensions import ISOLATION_LEVEL_AUTOCOMMIT
 from pydantic import Field
@@ -67,7 +68,7 @@ class PostgrestViewsSettings(BaseConfig):
 
 @dataclass
 class DbtModel:
-    """A dbt model extracted from manifest.json.
+    """A dbt model extracted from manifest.json, named by the table dbt makes of it.
 
     Example:
         >>> model = DbtModel(
@@ -128,7 +129,7 @@ class DbtManifestParser:
             raise FileNotFoundError(f"dbt manifest not found at {manifest_path}")
 
     def parse(self) -> dict[str, DbtModel]:
-        """Parse manifest and return filtered models keyed by name.
+        """Parse manifest and return the filtered models that are tables or views, keyed by name.
 
         Raises FileNotFoundError when the manifest is missing and
         json.JSONDecodeError when it contains invalid JSON.
@@ -150,11 +151,12 @@ class DbtManifestParser:
             if not unique_id.startswith("model."):
                 continue
 
-            if node.get("schema") != source_schema:
+            table = node_table(node)
+            if table is None or node.get("schema") != source_schema:
                 continue
 
             model = DbtModel(
-                name=node.get("name"),
+                name=table.rpartition(".")[2],
                 schema=node.get("schema"),
                 description=node.get("description", ""),
                 columns=node.get("columns", {}),
@@ -182,7 +184,7 @@ class DbtManifestParser:
         schemas = {
             node.get("schema")
             for unique_id, node in manifest.get("nodes", {}).items()
-            if unique_id.startswith("model.") and isinstance(node.get("schema"), str)
+            if unique_id.startswith("model.") and node_table(node)
         }
         if len(schemas) == 1:
             return next(iter(schemas))
@@ -192,7 +194,7 @@ class DbtManifestParser:
         )
 
     def build_dependency_graph(self) -> dict[str, list[str]]:
-        """Build a model-name-to-dependencies graph so view generation can
+        """Build a table-name-to-dependencies graph so view generation can
         create views in dependency order.
 
         Example:
@@ -206,18 +208,13 @@ class DbtManifestParser:
 
         graph = {}
         for unique_id, node in manifest.get("nodes", {}).items():
-            if not unique_id.startswith("model."):
+            table = node_table(node)
+            if not unique_id.startswith("model.") or table is None:
                 continue
 
-            model_name = node.get("name")
-            depends_on = []
-
-            for dep_id in node.get("depends_on", {}).get("nodes", []):
-                if dep_id.startswith("model."):
-                    dep_name = dep_id.split(".")[-1]
-                    depends_on.append(dep_name)
-
-            graph[model_name] = depends_on
+            graph[table.rpartition(".")[2]] = [
+                read.rpartition(".")[2] for read in tables_read(manifest, unique_id)
+            ]
 
         return graph
 

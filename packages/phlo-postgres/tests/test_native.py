@@ -14,6 +14,7 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 
 import psycopg2
 import pytest
@@ -131,3 +132,43 @@ def test_a_folder_only_root_can_open_is_refused_by_name(tmp_path: Path) -> None:
     private.mkdir(mode=0o700)
     with pytest.raises(native.NativePostgresError, match="outside root's home folder"):
         native._refuse_unreachable(private, {"user": 65534, "group": 65534})
+
+
+def test_programs_come_from_the_folder_of_the_images_version(tmp_path, monkeypatch) -> None:
+    found = SimpleNamespace(submodule_search_locations=[str(tmp_path)])
+    monkeypatch.setattr(native.importlib.util, "find_spec", lambda _name: found)
+    with pytest.raises(native.NativePostgresError, match=r"phlo-postgres\[native\]"):
+        native.binary("initdb")
+    program = tmp_path / f"pginstall{native._MAJOR}" / "bin" / "initdb"
+    program.parent.mkdir(parents=True)
+    program.touch()
+    assert native.binary("initdb") == program
+
+
+def test_a_program_that_fails_says_what_it_printed() -> None:
+    command = [sys.executable, "-c", "print('disk is full'); raise SystemExit(1)"]
+    with pytest.raises(native.NativePostgresError, match="failed: disk is full"):
+        native._run(command, {})
+
+
+def test_a_database_that_exists_already_is_no_problem(tmp_path, monkeypatch) -> None:
+    said = 'ERROR:  database "phlo" already exists\n'
+    asked: list[str] = []
+
+    def run(_command, _identity, *, input):
+        asked.append(input)
+        return said
+
+    monkeypatch.setattr(native, "binary", lambda name: Path(name))
+    monkeypatch.setattr(native, "_run", run)
+    native._apply_settings(tmp_path, 'ph"lo', "it's", "phlo", {})
+    assert asked == ['ALTER ROLE "ph""lo" PASSWORD \'it\'\'s\'\nCREATE DATABASE "phlo"\n']
+
+    said += 'FATAL:  role "phlo" does not exist\n'
+    with pytest.raises(native.NativePostgresError, match='^FATAL:  role "phlo" does not exist$'):
+        native._apply_settings(tmp_path, "phlo", "secret", "phlo", {})
+
+
+def test_a_server_without_a_password_is_refused(tmp_path) -> None:
+    with pytest.raises(native.NativePostgresError, match="POSTGRES_PASSWORD is empty"):
+        native.prepare(tmp_path / "data", "phlo", "", "phlo")

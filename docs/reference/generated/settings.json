@@ -491,7 +491,7 @@
           "alias": "PHLO_REGISTRY_DB_URL",
           "annotation": "str | None",
           "default": null,
-          "description": "Database address of the schema registry. Without it, Phlo uses the lineage database, then Dagster's.",
+          "description": "Database address of the schema registry. Without it, Phlo uses the lineage database, then Dagster's, then the project's own. A project without containers keeps the registry in .phlo/state/records.sqlite.",
           "environment_names": [
             "PHLO_REGISTRY_DB_URL"
           ],

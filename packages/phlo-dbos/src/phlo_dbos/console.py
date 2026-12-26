@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 import click
+from phlo.orchestrators.execution import failure_detail
 
 
 class LaunchPrinter:
@@ -14,6 +15,8 @@ class LaunchPrinter:
     def __init__(self, write: Callable[[str], None] = click.echo, prefix: str = "") -> None:
         self._write = write
         self._prefix = prefix
+        # A check that is its own function is printed when it ends, not again with its asset.
+        self._printed: set[tuple[str, str]] = set()
 
     def __call__(self, record: dict[str, Any]) -> None:
         for line in self._lines(record):
@@ -38,11 +41,10 @@ class LaunchPrinter:
         if kind == "attempt_failed" and record["attempt"] > 0:
             return [f"  {record['unit']}: attempt {record['attempt']} failed: {record['message']}"]
         if kind == "check" and not record["passed"]:
-            effect = "failed" if record["blocked"] else "failed (not blocking)"
-            why = f": {record['message']}" if record["message"] else ""
-            return [f"  {record['asset']}: check {record['check']} {effect}{why}"]
+            self._printed.add((record["asset"], record["check"]))
+            return [_check(record, blocked=record["blocked"], message=record["message"])]
         if kind == "finished":
-            return [_finished(record)]
+            return [*self._failed_checks(record), _finished(record)]
         if kind == "wap_waiting":
             return [f"Waiting for earlier runs of these assets: {', '.join(record['waiting_for'])}"]
         if kind == "wap_staged":
@@ -54,6 +56,19 @@ class LaunchPrinter:
         if kind == "stopped":
             return ["Cancelled" if record["cancelled"] else "Stopped; the launch can be resumed"]
         return []
+
+    def _failed_checks(self, record: dict[str, Any]) -> list[str]:
+        """The checks that ran with the step and failed. They block nothing, or it had failed."""
+        lines = []
+        for result in record.get("results") or []:
+            for check in result["checks"]:
+                key = (check["asset"], check["check"])
+                if key in self._printed:
+                    self._printed.remove(key)
+                elif not check["passed"]:
+                    why = failure_detail(check["metadata"])
+                    lines.append(_check(check, blocked=False, message=why))
+        return lines
 
 
 def outcome_lines(outcome: dict[str, Any] | None) -> list[str]:
@@ -79,6 +94,12 @@ def _count(number: int, noun: str) -> str:
     return f"{number} {noun}" + ("" if number == 1 else "s")
 
 
+def _check(check: Mapping[str, Any], *, blocked: bool, message: str | None) -> str:
+    effect = "failed" if blocked else "failed (not blocking)"
+    why = f": {message}" if message else ""
+    return f"  {check['asset']}: check {check['check']} {effect}{why}"
+
+
 def _finished(record: dict[str, Any]) -> str:
     if record["state"] == "success":
         results = record.get("results") or []
@@ -87,12 +108,15 @@ def _finished(record: dict[str, Any]) -> str:
             for result in results
             for write in result["materializations"]
         ]
-        checks = sum(len(result["checks"]) for result in results)
+        checks = [check for result in results for check in result["checks"]]
         notes = []
         if rows and all(isinstance(count, int) for count in rows):
             notes.append(_count(sum(rows), "row"))
         if checks:
-            notes.append(_count(checks, "check"))
+            notes.append(_count(len(checks), "check"))
+        # A blocking check that failed would have failed the asset.
+        if failed := [check["check"] for check in checks if not check["passed"]]:
+            notes.append(f"{len(failed)} failed, not blocking: {', '.join(failed)}")
         if record.get("skipped"):
             notes.append(f"skipped: {', '.join(record['skipped'])}")
         return f"  {record['unit']}: done" + (f" ({', '.join(notes)})" if notes else "")

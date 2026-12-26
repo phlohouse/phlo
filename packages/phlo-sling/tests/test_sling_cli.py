@@ -182,3 +182,19 @@ def test_run_command_refuses_ad_hoc_options_with_a_replication_file(tmp_path, op
 
     assert result.exit_code == 2
     assert "names its own connections, streams and mode" in result.output
+
+
+def test_run_command_settles_its_options_before_sling_is_loaded(monkeypatch) -> None:
+    """Loading Sling downloads its program, which a wrong command must not wait for."""
+
+    def load() -> None:
+        raise AssertionError("loaded Sling")
+
+    monkeypatch.setattr("phlo_sling.runtime.sling_module", load)
+
+    nothing = CliRunner().invoke(run_command, [])
+    nowhere = CliRunner().invoke(run_command, ["--source", "SRC", "--stream", "public.users"])
+
+    assert nothing.exit_code == nowhere.exit_code == 2
+    assert "Provide --replication YAML or --source/--stream." in nothing.output
+    assert "Provide --target for ad-hoc runs." in nowhere.output

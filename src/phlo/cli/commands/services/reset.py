@@ -12,7 +12,7 @@ import shutil
 import click
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
-from phlo.cli.commands.services.common import parse_service_args, run_compose
+from phlo.cli.commands.services.common import parse_service_args, run_compose, service_names
 from phlo.cli.commands.services.utils import ensure_compose_project, require_container_backend
 from phlo.cli.contract import CANCELLED_EXIT_CODE, PhloCommand
 from phlo.cli.infrastructure.compose import compose_base_cmd
@@ -24,13 +24,9 @@ logger = get_logger(__name__)
 
 
 @click.command("reset", cls=PhloCommand)
-@click.option(
-    "--service",
-    multiple=True,
-    help=(
-        "Reset only specific service volume(s), e.g. --service postgres,minio "
-        "or --service postgres --service minio."
-    ),
+@service_names(
+    "Reset only specific service volume(s), e.g. --service postgres,minio "
+    "or --service postgres --service minio."
 )
 @click.option(
     "--yes",
@@ -67,8 +63,8 @@ def reset_cmd(
 
     Examples:
         phlo services reset --dry-run --json
-        phlo services reset --service postgres
-        phlo services reset --service postgres,minio --yes --json
+        phlo services reset postgres
+        phlo services reset postgres minio --yes --json
     """
     phlo_dir = ensure_compose_project()
     project_name = get_project_name()
@@ -116,7 +112,12 @@ def reset_cmd(
             click.echo("Cancelled. No services or files changed.", err=True)
         raise click.exceptions.Exit(CANCELLED_EXIT_CODE)
     require_container_backend(backend_name)
-    cmd = compose_base_cmd(phlo_dir=phlo_dir, project_name=project_name, backend_name=backend_name)
+    cmd = compose_base_cmd(
+        phlo_dir=phlo_dir,
+        project_name=project_name,
+        backend_name=backend_name,
+        creates_containers=False,
+    )
     cmd.extend(["rm", "-f", "-s", "-v", *services_list] if services_list else ["down", "-v"])
     result = run_compose(cmd, check=False, capture_output=True)
     if result.returncode:

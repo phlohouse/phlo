@@ -2,8 +2,8 @@
 
 ``ref`` resolves an asset name through the capability registry into a
 LogicalRelation; rendering quotes each physical segment with ANSI
-double-quote escaping and falls back to the bare asset key when no physical
-metadata is known.
+double-quote escaping. An asset that is not loaded yet is looked up again when
+the table is needed, so the order in which files are imported does not matter.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from typing import Any
 
 from phlo.capabilities.registry import CapabilityRegistry, get_capability_registry
 from phlo.capabilities.specs import AssetSpec
+from phlo.exceptions import PhloConfigError
 
 
 def quote_identifier(identifier: str, *, quote_char: str = '"') -> str:
@@ -40,13 +41,39 @@ class LogicalRelation:
         """Whether this reference has physical relation metadata."""
         return any((self.catalog, self.schema, self.table, self.relation))
 
+    def resolved(self) -> LogicalRelation:
+        """Return this reference with its table, looked up now if it was not known before.
+
+        Raises: PhloConfigError when no loaded asset has this name or it names no table.
+        """
+        if self.is_resolved:
+            return self
+        found = ref(self.asset_key, discover=False)
+        if not found.is_resolved:
+            found = ref(self.asset_key)
+        if found.is_resolved:
+            return found
+        if any(spec.key == self.asset_key for spec in get_capability_registry().list("asset")):
+            raise PhloConfigError(
+                message=f"The asset {self.asset_key!r} does not say which table it writes",
+                suggestions=["Name the table instead of the asset, as in 'raw.orders'"],
+            )
+        raise PhloConfigError(
+            message=f"No asset called {self.asset_key!r} is loaded, so its table is not known",
+            suggestions=[
+                "Check the name: `phlo status` lists the assets",
+                "If its file is imported after this one, use the reference inside the function "
+                "that needs the table, not in text that is built at import",
+            ],
+        )
+
     def render(self) -> str:
-        """Render a SQL relation identifier using known physical metadata."""
+        """Render a SQL relation identifier; raises like :meth:`resolved` without a table."""
+        if not self.is_resolved:
+            return self.resolved().render()
         if self.relation:
             return self.relation
         parts = [part for part in (self.catalog, self.schema, self.table) if part]
-        if not parts:
-            return self.asset_key
         return ".".join(quote_identifier(part) for part in parts)
 
     def __str__(self) -> str:
@@ -94,8 +121,8 @@ def _resolve_logical_relation(
     registry: CapabilityRegistry | None,
     discover: bool,
 ) -> LogicalRelation:
-    # An asset_key with no registered AssetSpec resolves to an unresolved
-    # LogicalRelation instead of failing; render() then falls back to the bare key.
+    # An asset that is not registered yet gives an unresolved LogicalRelation,
+    # which looks again when its table is needed.
     capability_registry = registry or get_capability_registry()
     if discover:
         _discover_capabilities()

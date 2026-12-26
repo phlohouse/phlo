@@ -134,3 +134,12 @@ def test_an_edit_in_the_meantime_stays_and_the_address_is_as_it_was(
     assert result.exit_code == 1
     assert "was edited in the meantime" in result.output
     assert _state(root) == (edit, None)
+
+
+def test_no_address_changes_nothing(root, applied, monkeypatch):
+    before = _state(root)
+    monkeypatch.setattr(switch, "send_test", lambda *_: pytest.fail("sent a test to nowhere"))
+    result = CliRunner().invoke(switch.alerts_on, ["--stdin"], input="\n")
+    assert result.exit_code == 1
+    assert "there is no address, so nothing changed" in result.output
+    assert (_state(root), applied) == (before, [])

@@ -219,6 +219,7 @@ A table store can also do these jobs. Add the methods, and the feature works wit
 
 | Class | Methods | Used for |
 | --- | --- | --- |
+| `TableInventory` | `list_table_names`, `describe_table` | `phlo tables`: the tables there are, and what each is made of |
 | `TableHistoryStore` | `table_snapshots` | The versions under **History** on a table's page |
 | `TableRevisionStore` | `get_catalog`, `rollback_table` | Reading a table on a branch, and going back to an earlier version |
 | `TableTransferStore` | `list_table_names`, `export_table`, `import_table`, `count_rows` | [Moving to another stack](../guides/move-between-stacks.md) |

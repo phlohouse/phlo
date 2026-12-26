@@ -445,6 +445,8 @@ relation = phlo.LogicalRelation(asset_key="dlt_events", schema="raw", table="eve
 events = phlo.ref("dlt_events")
 ```
 
+The asset may be in a file that is imported later: the reference is looked up again when its table is needed. SQL text that you build at import, such as `f"SELECT * FROM {phlo.ref('dlt_events')}"`, needs the table at once, so build it inside the function that runs it. A reference to an asset that is not in the project, or that names no table, is an error.
+
 ### `source`
 
 | Parameter | Type | Default | Meaning |

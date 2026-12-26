@@ -11,7 +11,12 @@ from phlo.capabilities import clear_all_capabilities, get_capability_registry
 @pytest.fixture
 def counted(monkeypatch: pytest.MonkeyPatch) -> list[bool]:
     calls: list[bool] = []
-    monkeypatch.setattr(discovery, "_discover_capabilities", calls.append)
+
+    def discover(authentication: bool) -> list[str]:
+        calls.append(authentication)
+        return []
+
+    monkeypatch.setattr(discovery, "_discover_capabilities", discover)
     monkeypatch.setattr(discovery, "_last_discovery", None)
     return calls
 

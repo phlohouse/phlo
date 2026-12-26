@@ -11,10 +11,13 @@ import hashlib
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import time
-from collections.abc import Sequence
+from collections.abc import Generator, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime
 from functools import cache
@@ -28,7 +31,9 @@ from phlo.config.layout import env_defaults_path, project_env_paths
 from phlo.config.process import get_process_settings
 from phlo.config.project_secrets import (
     BACKUP_KEYS_PREFIX,
+    SecretsUnavailableError,
     encrypted_secrets_path,
+    forget_provider_values,
     is_managed,
     project_env_layers,
     read_project_secrets,
@@ -258,7 +263,7 @@ def _compose_base_cmd(
     # All layers live under .phlo and resolve relative paths against the shared
     # base. Personal and generated host overrides remain ignored by Git.
     overrides = [override for override in project_compose_paths(phlo_dir)[1:] if override.is_file()]
-    if overrides:
+    if overrides and _creates_containers.get():
         validate_development_compose_layers(phlo_dir)
     for override in overrides:
         cmd.extend(["-f", str(override)])
@@ -269,7 +274,16 @@ def _compose_base_cmd(
     for profile in profiles:
         cmd.extend(["--profile", profile])
     encrypted = encrypted_secrets_path(phlo_dir)
-    rendered = _export_project_secrets(phlo_dir)
+    if _creates_containers.get():
+        # `phlo services init`, run by this process, can have made new ones since.
+        forget_provider_values()
+    try:
+        rendered = _export_project_secrets(phlo_dir)
+    except SecretsUnavailableError:
+        if _creates_containers.get():
+            raise
+        _stand_in_for_required_values(phlo_dir)
+        return cmd
     # Secrets held by a secret manager have no file to digest: digest the values.
     held = rendered.encode() if secrets_form(phlo_dir) == "provider" else b""
     _export_secrets_revision([*env_files, *([encrypted] if encrypted.is_file() else [])], held)
@@ -279,6 +293,36 @@ def _compose_base_cmd(
 # Values this process exported for Compose, so a later call can replace them
 # without overriding a variable the user set in the shell.
 _exported_secrets: dict[str, str] = {}
+
+
+_creates_containers: ContextVar[bool] = ContextVar("creates_containers", default=True)
+
+
+@contextmanager
+def without_creating_containers() -> Generator[None]:
+    """Build a Compose command that only looks at, stops or enters containers.
+
+    Such a command must also work while the secrets cannot be read, because the
+    secret manager is down or this machine has no key: no container receives them.
+    """
+    token = _creates_containers.set(False)
+    try:
+        yield
+    finally:
+        _creates_containers.reset(token)
+
+
+_REQUIRED_VARIABLE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*):?\?")
+
+
+def _stand_in_for_required_values(phlo_dir: Path) -> None:
+    """Fill what the Compose files require, which Compose checks for every command."""
+    for path in project_compose_paths(phlo_dir):
+        if not path.is_file():
+            continue
+        for name in _REQUIRED_VARIABLE.findall(path.read_text(encoding="utf-8")):
+            if name not in os.environ:
+                os.environ[name] = _exported_secrets[name] = "unavailable"
 
 
 def _export_project_secrets(phlo_dir: Path) -> str:

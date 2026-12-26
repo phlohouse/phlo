@@ -191,11 +191,11 @@ Make `parts` a generator, as here. Phlo asks for `metadata` first and for `parts
 
 Phlo remembers each file's size, modified time and content in `.phlo/state/files/`, and skips a file that has not changed. It reads the file again if another parser, or another version of the parser, now reads it, or if you raised `max_file_bytes` above its size. Files and folders whose name starts with a dot are left out. Phlo updates this record only after the tables were written, so the next run after a failure tries the same files again.
 
-If the record is lost, run a full refresh. It reads every file again without creating duplicates. Refresh both tables, one after the other:
+If the record is lost, run a full refresh. It reads every file again without creating duplicates. Refresh both tables, one after the other, with the names of your own assets:
 
 ```bash
-uv run phlo materialize files_documents --tag phlo/full_refresh_asset=files_documents
-uv run phlo materialize files_documents_content --tag phlo/full_refresh_asset=files_documents_content
+uv run phlo materialize files_documents --full-refresh
+uv run phlo materialize files_documents_content --full-refresh
 ```
 
 With [write-audit-publish](../concepts/write-audit-publish.md), both tables are published together. If a run is not published, the next one reads the same files again. See [scheduled and watched runs](../reference/write-audit-publish.md#scheduled-and-watched-runs).

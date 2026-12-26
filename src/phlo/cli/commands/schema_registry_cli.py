@@ -21,28 +21,25 @@ from phlo.capabilities.specs import NormalizedSchema
 from phlo.cli.authorization import get_cli_adapter
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import echo_json, json_option, user_error
-from phlo.config.project_database import project_database_url
+from phlo.config.env import resolve_project_root
 from phlo.config.secrets import MissingSecretError
 from phlo.logging import get_logger
 from phlo.schema_migration.planning import plan_schema_migration
 from phlo.schema_registry import (
+    FileSchemaRegistry,
     SchemaRegistry,
     deserialize_schema,
-    resolve_registry_db_url,
+    project_schema_registry,
 )
 
 console = Console()
 logger = get_logger(__name__)
 
 
-def _require_registry_db_url() -> str:
-    """Return the registry database: the configured one, else the project's own PostgreSQL."""
-    db_url = resolve_registry_db_url()
-    if db_url:
-        return db_url
-
+def _registry() -> SchemaRegistry | FileSchemaRegistry:
+    """The project's registry, or what to do when its database has no password yet."""
     try:
-        return project_database_url()
+        return project_schema_registry(resolve_project_root())
     except MissingSecretError as exc:
         raise user_error(
             "No registry database",
@@ -93,11 +90,8 @@ def snapshot(
 ) -> None:
     """Snapshot a schema from a JSON file into the registry."""
     enforce_surface_mutation_authorization("contracts.snapshot", get_cli_adapter, resource_id=table)
-    db_url = _require_registry_db_url()
-
+    registry = _registry()
     schema = _read_schema_file(Path(schema_file))
-
-    registry = SchemaRegistry(db_url)
     try:
         snapshot_id = registry.snapshot_schema(table, schema, run_id=run_id, source=source)
     except Exception as exc:
@@ -118,27 +112,29 @@ def snapshot(
 )
 @json_option
 def check(table: str, fail_on: str, output_json: bool) -> None:
-    """Check schema compatibility for a table against its previous snapshot.
+    """Check a table's latest snapshot against the different schema before it.
+
+    Snapshots of a schema that did not change count as one.
 
     Exits with status 1 when the change classification ranks at or beyond
     ``--fail-on`` (safe < warning < breaking), so it can gate CI.
     """
-    db_url = _require_registry_db_url()
-
-    registry = SchemaRegistry(db_url)
+    registry = _registry()
     try:
         snapshots = registry.get_latest_snapshots(table, limit=2)
-        if len(snapshots) < 2:
+        if not snapshots:
             if output_json:
-                echo_json({"table": table, "compared": False, "snapshots": len(snapshots)})
+                echo_json({"table": table, "compared": False, "snapshots": 0})
                 return
             console.print(
-                f"[yellow]Fewer than 2 snapshots for {table}; nothing to compare.[/yellow]"
+                f"[yellow]No snapshot of {table} yet. Take one with "
+                "phlo contracts snapshot.[/yellow]"
             )
             return
 
+        # The registry keeps each schema once, so a lone one never changed.
         current = deserialize_schema(snapshots[0].schema_json)
-        previous = deserialize_schema(snapshots[1].schema_json)
+        previous = deserialize_schema(snapshots[-1].schema_json)
         plan = plan_schema_migration(table_name=table, current=previous, desired=current)
     except Exception as exc:
         raise click.ClickException(f"Failed to check schema compatibility: {exc}") from exc

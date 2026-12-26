@@ -106,3 +106,14 @@ def test_a_process_that_stops_while_it_reads_its_settings_did_not_start(
     # One with an address answered already, so nobody waits for it.
     monkeypatch.setattr(containerless, "running", lambda root: ["api"])
     assert processes.wait_healthy(["api"], 60) == []
+
+
+def test_a_project_without_services_hears_nothing_about_services(
+    stack, tmp_path, monkeypatch, capsys
+) -> None:
+    (tmp_path / "phlo.yaml").write_text("name: shop\ninfrastructure: {container_backend: none}\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(apply_module, "runs_without_containers", lambda root: True)
+
+    assert apply_module.apply_setting(tmp_path, {}, setting="alerts") == []
+    assert capsys.readouterr().out == ""

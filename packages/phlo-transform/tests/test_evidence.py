@@ -146,6 +146,31 @@ def test_failed_run_reports_failure_and_no_lineage(
     assert not [event for event in emitted if isinstance(event, LineageEvent)]
 
 
+def test_a_run_that_fails_reports_the_lineage_of_what_it_built(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    transform_settings: TransformSettings,
+    fake_workspace,
+    emitted: list[Any],
+) -> None:
+    staging, orders = fake_workspace.models
+    other = replace(orders, name="analytics.other", target="analytics.other")
+    workspace = replace(fake_workspace, models=(staging, orders, other), tests=())
+    monkeypatch.setattr(assets_module, "load_workspace", lambda *args, **kwargs: workspace)
+    payload = _payload("failed")
+    payload["models"].append({"model": "analytics.other", "status": "passed"})
+    monkeypatch.setattr(
+        assets_module, "run_json", lambda *args, **kwargs: (payload, _invocation(1))
+    )
+    specs = {spec.key: spec for spec in build_workspace_asset_specs(tmp_path, transform_settings)}
+
+    specs["orders"].run.group.fn(FakeRuntimeContext(), frozenset({"orders", "other"}))
+
+    [lineage] = [event for event in emitted if isinstance(event, LineageEvent)]
+    assert lineage.edges == [("stg_orders", "other")]
+    assert lineage.metadata["relations"] == {"other": "analytics.other"}
+
+
 def test_engine_crash_still_ends_the_transform(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

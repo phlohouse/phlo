@@ -200,10 +200,38 @@ def test_a_failed_model_carries_dbts_own_message_and_a_built_one_its_rows() -> N
     )
 
     assert outcomes["a"][-1].metadata["dbt_metadata"]["error"] == (
-        "Database Error in model a\n  Column 'x' not found"
+        "Database Error in model a: Column 'x' not found"
     )
     built = outcomes["b"][-1].metadata
     assert (built["rows_out"], built["transform_duration_ms"]) == (4684, 1500)
+
+
+def test_a_seed_that_cannot_be_loaded_says_why_and_how_to_replace_its_table() -> None:
+    from types import SimpleNamespace
+
+    from phlo_dbt.asset_checks import dbt_asset_outcomes
+
+    said = "Runtime Error in seed countries (seeds/countries.csv)\n  Invalid Input\n  More"
+
+    def reason(tags: dict[str, str]) -> str:
+        outcomes = dbt_asset_outcomes(
+            {"results": [{"unique_id": "seed.p.c", "status": "error", "message": said}]},
+            {"nodes": {"seed.p.c": {"name": "countries", "resource_type": "seed"}}},
+            selected=frozenset({"countries"}),
+            translator=DbtSpecTranslator(),
+            runtime=SimpleNamespace(partition_key=None, run_id="r", tags=tags),
+            target="dev",
+            error="dbt build failed",
+        )
+        return outcomes["countries"][-1].metadata["dbt_metadata"]["error"]
+
+    first = "Runtime Error in seed countries (seeds/countries.csv): Invalid Input"
+    assert reason({}).splitlines() == [
+        f"{first} If the columns of the file changed, replace the table with "
+        "`phlo materialize countries --full-refresh`",
+        "  More",
+    ]
+    assert reason({"phlo/full_refresh_asset": "countries"}) == f"{first}\n  More"
 
 
 def test_a_failing_unit_test_fails_its_model() -> None:

@@ -27,7 +27,7 @@ import click
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services.apply import bring_up, regenerate, stack
 from phlo.cli.contract import PhloCommand
-from phlo.cli.output import json_envelope
+from phlo.cli.output import json_envelope, only_looks
 from phlo.config.project_file import changed_names, read_project_document, write_project_document
 from phlo.connect.model import ConnectEndpoint, fill_secrets
 from phlo.connect.plan import ClientEntry, ConnectPlan, connect_plan
@@ -397,7 +397,7 @@ def connect_cmd(
         else:
             _set_switch("catalog", catalog or "off", output_json, restart=not no_restart)
         return
-    plan = connect_plan(Path.cwd())
+    plan = only_looks(connect_plan)(Path.cwd())
     if tool is None:
         if output_json:
             data = {

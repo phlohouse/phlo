@@ -32,6 +32,8 @@ from phlo_transform.workspace import TransformWorkspace, WorkspaceModel
 TOOL = "phlo-transform"
 PROVIDER = "transform"
 CONTRIBUTION_ID = "phlo-transform.transform"
+# How a model ends when its table is what its SQL says.
+BUILT = frozenset({"passed", "skipped", "cached"})
 
 
 def evidence_profile_contributions() -> list[EvidenceProfileContributionSpec]:
@@ -108,23 +110,23 @@ class RunEvents:
             )
         )
 
-    def relations(self) -> dict[str, str]:
-        """Map each selected asset key to the relation the engine writes."""
-        return {key: model.target for key, model in self._models.items()}
+    def relations(self, models: Mapping[str, WorkspaceModel]) -> dict[str, str]:
+        """Map each asset key to the relation the engine writes."""
+        return {key: model.target for key, model in models.items()}
 
-    def tables_read(self) -> dict[str, dict[str, list[str]]]:
+    def tables_read(self, models: Mapping[str, WorkspaceModel]) -> dict[str, dict[str, list[str]]]:
         """Return which source tables each model reads from each asset that writes them."""
         readers: dict[str, dict[str, list[str]]] = {}
-        for key, model in self._models.items():
+        for key, model in models.items():
             for source in model.sources:
                 for asset in self._workspace.assets_behind(source):
                     readers.setdefault(key, {}).setdefault(asset, []).append(source)
         return readers
 
-    def edges(self) -> list[tuple[str, str]]:
-        """Return upstream asset -> model asset edges for the selected models."""
+    def edges(self, models: Mapping[str, WorkspaceModel]) -> list[tuple[str, str]]:
+        """Return upstream asset -> model asset edges for ``models``."""
         edges: list[tuple[str, str]] = []
-        for key, model in self._models.items():
+        for key, model in models.items():
             upstream = [self._keys[dep] for dep in model.depends_on if dep in self._keys]
             for source in model.sources:
                 upstream.extend(self._workspace.assets_behind(source))
@@ -137,13 +139,13 @@ class RunEvents:
         self._transform.emit_start()
 
     def finish(self, *, error: str | None, payload: Mapping[str, Any] | None) -> None:
-        """Report the invocation's outcome, then its lineage when it built anything."""
+        """Report the invocation's outcome, then the lineage of the models it built."""
         report = payload or {}
         self._transform.emit_end(
             status="failure" if error else "success",
             error=error,
             metrics={
-                "relations": self.relations(),
+                "relations": self.relations(self._models),
                 "transform_run_id": report.get("run_id"),
                 "transform_plan_id": report.get("plan_id"),
                 "transform_status": report.get("status"),
@@ -152,17 +154,25 @@ class RunEvents:
         )
         if payload:
             self._record_run_report(payload, error=error)
-        if error:
-            return
-        edges = self.edges()
-        if edges:
+        ended = {
+            item.get("model"): item.get("status")
+            for item in report.get("models") or ()
+            if isinstance(item, Mapping)
+        }
+        # One model that fails says nothing about where the others come from.
+        built = {
+            key: model
+            for key, model in self._models.items()
+            if not error or ended.get(model.name) in BUILT
+        }
+        if edges := self.edges(built):
             self._lineage.emit_edges(
                 edges=edges,
-                asset_keys=list(self._models),
+                asset_keys=list(built),
                 metadata={
                     "source": TOOL,
-                    "relations": self.relations(),
-                    "tables_read": self.tables_read(),
+                    "relations": self.relations(built),
+                    "tables_read": self.tables_read(built),
                 },
                 operation_id=f"transform:{report.get('run_id') or 'run'}",
             )
@@ -239,4 +249,4 @@ def _built_relations(report: Mapping[str, Any], project_id: str) -> list[dict[st
     return resources
 
 
-__all__ = ["CONTRIBUTION_ID", "PROVIDER", "RunEvents", "evidence_profile_contributions"]
+__all__ = ["BUILT", "CONTRIBUTION_ID", "PROVIDER", "RunEvents", "evidence_profile_contributions"]

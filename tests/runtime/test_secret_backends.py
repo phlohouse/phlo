@@ -353,3 +353,30 @@ def test_an_invalid_secrets_block_is_reported_with_its_field(phlo_dir):
 
     with pytest.raises(store.ProjectSecretsError, match=r"secrets\.provider"):
         store.secrets_form(phlo_dir)
+
+
+def test_a_changed_secret_reaches_new_containers_and_long_running_processes(
+    backend, phlo_dir, monkeypatch
+):
+    from phlo.infrastructure.container_backend import DockerBackend
+
+    (phlo_dir / "docker-compose.yml").write_text("services: {}\n")
+    (phlo_dir / "secrets" / ".env").write_text("OTHER=x\n")
+    said = _use(phlo_dir, "use", "memory", "--set", "path=team/demo")
+    assert said.exit_code == 0, said.output
+    named = _use(phlo_dir, "set", "HUNT_TOKEN", "--stdin")
+    assert "Set HUNT_TOKEN in memory: memory team/demo." in named.output, named.output
+    assert "HUNT_TOKEN" in store.read_project_secrets(phlo_dir)
+
+    # Another process, such as `phlo services init`, writes to the same place.
+    (kept,) = backend.versions.values()
+    kept.append({"HUNT_TOKEN": "new"})
+    monkeypatch.setenv("HUNT_TOKEN", "x")
+    monkeypatch.delenv("HUNT_TOKEN")
+    DockerBackend().compose_base_cmd(phlo_dir=phlo_dir, project_name="demo")
+    assert os.environ["HUNT_TOKEN"] == "new"
+
+    kept.append({"HUNT_TOKEN": "newer"})
+    assert store.read_project_secrets(phlo_dir)["HUNT_TOKEN"] == "new"
+    monkeypatch.setattr(store, "_PROVIDER_CACHE_SECONDS", -1.0)
+    assert store.read_project_secrets(phlo_dir)["HUNT_TOKEN"] == "newer"

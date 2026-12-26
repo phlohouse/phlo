@@ -239,7 +239,7 @@ class TestDbtManifestParser:
         parser = DbtManifestParser(manifest_file)
         model = sample_manifest["nodes"]["model.my_project.stg_glucose_entries"]
 
-        om_table = parser.extract_openmetadata_table(model, "bronze")
+        om_table = parser.extract_openmetadata_table(model, "stg_glucose_entries")
 
         assert om_table.name == "stg_glucose_entries"
         assert om_table.description == "Staging glucose entries"
@@ -255,7 +255,7 @@ class TestDbtManifestParser:
         model = sample_manifest["nodes"]["model.my_project.stg_glucose_entries"]
         columns_info = sample_catalog["nodes"]["model.my_project.stg_glucose_entries"]["columns"]
 
-        om_table = parser.extract_openmetadata_table(model, "bronze", columns_info)
+        om_table = parser.extract_openmetadata_table(model, "stg_glucose_entries", columns_info)
 
         # Model has 2 documented columns; catalog info supplements dataType
         assert om_table.columns is not None
@@ -269,7 +269,7 @@ class TestDbtManifestParser:
         parser = DbtManifestParser(manifest_file)
         model = sample_manifest["nodes"]["model.my_project.stg_glucose_entries"]
 
-        om_table = parser.extract_openmetadata_table(model, "bronze")
+        om_table = parser.extract_openmetadata_table(model, "stg_glucose_entries")
 
         assert om_table.tags is not None
         tag_names = [t["name"] for t in om_table.tags]
@@ -281,7 +281,7 @@ class TestDbtManifestParser:
         parser = DbtManifestParser(manifest_file)
         model = sample_manifest["nodes"]["model.my_project.stg_glucose_entries"]
 
-        om_table = parser.extract_openmetadata_table(model, "bronze")
+        om_table = parser.extract_openmetadata_table(model, "stg_glucose_entries")
 
         freshness_tags = [t for t in om_table.tags or [] if "freshness" in t["name"]]
         assert len(freshness_tags) == 1
@@ -303,12 +303,24 @@ class TestDbtManifestParser:
         parser = DbtManifestParser(manifest_file)
         om_client = Mock()
 
-        stats = parser.sync_to_openmetadata(om_client, schema_name="bronze")
+        sample_manifest["nodes"]["model.my_project.step"] = {
+            "name": "step",
+            "schema": "silver",
+            "config": {"materialized": "ephemeral"},
+        }
+        model = sample_manifest["nodes"]["model.my_project.fct_glucose_readings"]
+        model.update(version=2, alias="readings_v2")
 
-        assert stats["created"] == 2
-        assert stats["failed"] == 0
-        synced = [call.args[1].name for call in om_client.create_or_update_table.call_args_list]
-        assert synced == ["stg_glucose_entries", "fct_glucose_readings"]
+        def synced(schema_name: str | None) -> list[tuple[str, str]]:
+            om_client.reset_mock()
+            stats = parser.sync_to_openmetadata(om_client, schema_name=schema_name)
+            calls = om_client.create_or_update_table.call_args_list
+            assert stats == {"created": len(calls), "failed": 0}
+            return [(call.args[0], call.args[1].name) for call in calls]
+
+        # Each table is filed under its own schema, and a step inside another model is none.
+        assert synced(None) == [("bronze", "stg_glucose_entries"), ("silver", "readings_v2")]
+        assert synced("bronze") == [("bronze", "stg_glucose_entries")]
 
     @patch("phlo_openmetadata.dbt_sync.DbtManifestParser.load_manifest")
     @patch("phlo_openmetadata.dbt_sync.DbtManifestParser.load_catalog")
@@ -358,7 +370,7 @@ class TestDbtManifestParser:
             Exception("Sync error"),
         ]
 
-        stats = parser.sync_to_openmetadata(om_client, schema_name="bronze")
+        stats = parser.sync_to_openmetadata(om_client)
 
         assert stats["created"] == 1
         assert stats["failed"] == 1

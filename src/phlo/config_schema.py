@@ -1305,6 +1305,15 @@ class ProjectConfig(BaseModel):
     default_environment: EnvironmentId | None = None
     promotion: PromotionEnvironments | None = None
 
+    @field_validator("env")
+    @classmethod
+    def names_as_phlo_reads_them(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
+        """Refuse a phlo setting in lower case: it would count nowhere."""
+        for name in value or {}:
+            if name != name.upper() and name.upper().startswith("PHLO_"):
+                raise ValueError(f"write {name.upper()} instead of {name}: upper case counts")
+        return value
+
     @model_validator(mode="before")
     @classmethod
     def reject_removed_regulated_mode(cls, value: Any) -> Any:

@@ -59,7 +59,7 @@ def phlo_pandera(
     rolling_window_days: int | None = 7,
     full_table: bool = False,
     description: str | None = None,
-    query: str | None = None,
+    query: str | Callable[[], str] | None = None,
     backend: str | None = None,
     owner: str | None = None,
     consumers: list[Consumer | str] | None = None,
@@ -71,7 +71,8 @@ def phlo_pandera(
     registered; ``table`` scopes the queries and every other option tunes
     scoping (partition column, rolling window, full table), severity
     (``warn_threshold``, ``blocking``), or contract metadata (owner,
-    consumers, SLA). The query defaults to ``SELECT * FROM {table}``. It runs
+    consumers, SLA). The query defaults to ``SELECT * FROM {table}``; a function
+    is called for it each time the check runs. It runs
     on the query engine named by ``backend`` (any installed ``query_engine``
     capability, or ``duckdb`` in process), or on the project's default query
     engine when ``backend`` is omitted.
@@ -175,7 +176,7 @@ def phlo_pandera(
 def _register_quality_checks(
     non_schema_checks: list[QualityCheck],
     func: Callable,
-    sql_query: str,
+    query: str | Callable[[], str],
     asset_key_value: str,
     full_table: bool,
     description: str,
@@ -192,6 +193,7 @@ def _register_quality_checks(
 
         def quality_check_wrapper(runtime: RuntimeContext) -> CheckResult:
             """Run non-schema checks against the scoped partition, aggregating metadata."""
+            sql_query = query if isinstance(query, str) else query()
             bound_key = check_asset_key(asset_key_value, bind_table)
             partition_key = get_partition_key(runtime)
             partition_key_value = str(partition_key) if partition_key else None
@@ -466,7 +468,7 @@ def _register_check(spec: AssetCheckSpec, func: Callable) -> None:
 def _register_schema_checks(
     schema_checks: list[SchemaCheck],
     func: Callable,
-    sql_query: str,
+    query: str | Callable[[], str],
     asset_key_value: str,
     full_table: bool,
     backend: str | None,
@@ -483,6 +485,7 @@ def _register_schema_checks(
 
         def pandera_contract_check(runtime: RuntimeContext) -> CheckResult:
             """Run schema-based checks against the scoped partition and emit a CheckResult."""
+            sql_query = query if isinstance(query, str) else query()
             bound_key = check_asset_key(asset_key_value, bind_table)
             partition_key = get_partition_key(runtime)
             partition_key_value = str(partition_key) if partition_key else None

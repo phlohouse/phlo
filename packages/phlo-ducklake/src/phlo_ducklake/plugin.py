@@ -18,12 +18,14 @@ from phlo.capabilities import (
     CatalogSpec,
     ConnectEndpointSpec,
     ResourceSpec,
+    SchemaMigrationSpec,
     TableStoreSpec,
 )
 from phlo.plugins.base import PluginMetadata, ResourceProviderPlugin
 
 from phlo_ducklake.catalog import DuckLakeCatalog
 from phlo_ducklake.resource import DuckLakeResource
+from phlo_ducklake.schema_migrator import DuckLakeSchemaMigrator
 
 DUCKLAKE_SUPPORT = CapabilitySupport(
     supports_snapshots=True,
@@ -60,6 +62,9 @@ class DuckLakeResourceProvider(ResourceProviderPlugin):
         return [
             TableStoreSpec(name="ducklake", provider=DuckLakeResource(), support=DUCKLAKE_SUPPORT)
         ]
+
+    def get_schema_migrators(self) -> list[SchemaMigrationSpec]:
+        return [SchemaMigrationSpec(name="ducklake", provider=DuckLakeSchemaMigrator())]
 
     def get_catalogs(self) -> list[CatalogSpec]:
         return [

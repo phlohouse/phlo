@@ -379,7 +379,7 @@ def _extract_schema_fields(
     for node in module.body:
         if isinstance(node, ast.ClassDef) and node.name == schema_name:
             fields = {
-                statement.target.id: _schema_field(statement)
+                _column_name(statement.target.id, statement.value): _schema_field(statement)
                 for statement in node.body
                 if isinstance(statement, ast.AnnAssign) and isinstance(statement.target, ast.Name)
             }
@@ -387,6 +387,18 @@ def _extract_schema_fields(
                 return fields
             raise ValueError(f"Schema '{schema_name}' has no annotated fields in {source_label}")
     raise ValueError(f"Schema '{schema_name}' not found in {source_label}")
+
+
+def _column_name(attribute: str, value: ast.expr | None) -> str:
+    """The name a field's column has in the table: its ``alias``, else its own."""
+    for keyword in value.keywords if isinstance(value, ast.Call) else ():
+        if (
+            keyword.arg == "alias"
+            and isinstance(keyword.value, ast.Constant)
+            and keyword.value.value
+        ):
+            return str(keyword.value.value)
+    return attribute
 
 
 def _schema_field(statement: ast.AnnAssign) -> SchemaField:

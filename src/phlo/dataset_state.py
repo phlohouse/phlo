@@ -1,15 +1,15 @@
-"""Dataset durable state resolution and explicit test mode.
+"""Where the state of a project's Datasets is kept, and the rules for changing it.
 
-Binds a project to its registered ``dataset_state_store`` capability and owns
-the durable-vs-test mode decision:
+:class:`SettingsDatasetStateStore` has all the rules. It works on one record of
+a settings store, and that store is the only thing that differs:
 
-- ``durable`` (default): resolves the provider-owned store through the
-  capability registry. The durable implementation lives provider-side
-  (``phlo-postgres`` over the transactional settings service); core never
-  imports it. With no provider registered this fails closed with guidance.
-- ``memory`` (explicit test mode): a process-local in-memory compare-and-set
-  store. It is never selected by default and exists only for tests and local
-  experiments; it is not durable and shares no state across processes.
+- ``durable`` (default): the file of :mod:`phlo.project_records` in a project
+  without containers, unless ``capabilities.defaults`` in phlo.yaml names a
+  ``dataset_state_store``. In other projects the store that an installed package
+  registers under ``dataset_state_store``, such as PostgreSQL. With none
+  registered this fails closed with guidance.
+- ``memory`` (explicit test mode): a process-local store. It is never selected
+  by default, is not durable and shares no state across processes.
 
 The mode is fixed by ``PHLO_DATASET_STATE_STORE`` (``durable`` | ``memory``)
 or an explicit ``mode`` argument. This module is deliberately outside
@@ -19,8 +19,8 @@ boundary.
 
 from __future__ import annotations
 
-import threading
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
 from phlo.config.process import get_process_settings
@@ -34,6 +34,7 @@ from phlo.dataset.models import (
     is_candidate_dataset_id,
 )
 from phlo.dataset.store import (
+    WORKFLOW_NAMESPACE_PREFIX,
     CommittedAction,
     DatasetStateStore,
     StoreWrite,
@@ -41,6 +42,16 @@ from phlo.dataset.store import (
     StoreWriteStatus,
     state_store_namespace,
 )
+from phlo.logging import get_logger
+from phlo.plugins.observatory_settings import (
+    InMemorySettingsService,
+    SettingsScope,
+    SettingsStore,
+    StorageCorruptionError,
+)
+from phlo.project_records import FileSettingsStore, keeps_records_in_a_file
+
+logger = get_logger(__name__)
 
 MODE_DURABLE = "durable"
 MODE_MEMORY = "memory"
@@ -68,14 +79,20 @@ def resolve_dataset_state_store(
 ) -> DatasetStateStore:
     """Resolve the store for one project in the effective mode.
 
-    Durable mode resolves the ``dataset_state_store`` capability family; the
-    returned store also implements :class:`phlo.dataset.migration.MigrationStore`.
+    The returned store also implements :class:`phlo.dataset.migration.MigrationStore`.
     """
     mode = resolve_store_mode(mode)
     if mode == MODE_MEMORY:
         return memory_store()
-    from phlo.capabilities.resolver import resolve_capability
+    from phlo.capabilities.resolver import configured_capability_name, resolve_capability
 
+    root = Path(project_root)
+    if configured_capability_name("dataset_state_store") is None and keeps_records_in_a_file(root):
+        return SettingsDatasetStateStore(
+            # One project per file, so the project's folder can be moved.
+            FileSettingsStore(root),
+            namespace=f"{WORKFLOW_NAMESPACE_PREFIX}project",
+        )
     result = resolve_capability("dataset_state_store")
     if result is None:
         raise DatasetStoreResolutionError(
@@ -87,15 +104,22 @@ def resolve_dataset_state_store(
     return factory.store(project_root)
 
 
-def memory_store() -> MemoryDatasetStateStore:
+def new_memory_store() -> SettingsDatasetStateStore:
+    """Return an empty store that lives as long as the process."""
+    return SettingsDatasetStateStore(
+        InMemorySettingsService(), namespace=f"{WORKFLOW_NAMESPACE_PREFIX}memory"
+    )
+
+
+def memory_store() -> SettingsDatasetStateStore:
     """Return the process-local memory-mode store singleton (explicit test mode)."""
     global _memory_store
     if _memory_store is None:
-        _memory_store = MemoryDatasetStateStore()
+        _memory_store = new_memory_store()
     return _memory_store
 
 
-_memory_store: MemoryDatasetStateStore | None = None
+_memory_store: SettingsDatasetStateStore | None = None
 
 
 def reset_memory_store() -> None:
@@ -104,49 +128,43 @@ def reset_memory_store() -> None:
     _memory_store = None
 
 
-class MemoryDatasetStateStore:
-    """In-memory Dataset state store for the explicit test mode.
+class SettingsDatasetStateStore:
+    """Dataset state store over one record of a transactional settings store.
 
-    Implements the same compare-and-set, audit, and migration-transaction
-    contract as the provider-owned durable store, over a process-local dict.
-    Not durable, never shared across processes, never selected by default.
+    ``settings_store`` is any neutral :class:`SettingsStore` implementation
+    (resolved through the ``settings_store`` capability); this class adds the
+    Dataset compare-and-set and migration-transaction semantics on top of its
+    serialized ``mutate`` transaction. One instance is bound to one project's
+    namespace via :meth:`DatasetStateStoreProvider.store`.
     """
 
-    def __init__(self) -> None:
-        self._lock = threading.RLock()
-        self._records: dict[str, dict[str, Any]] = {}
-        self._actions: dict[str, dict[str, dict[str, Any]]] = {}
-        self._audit: list[dict[str, Any]] = []
-        self._config: dict[str, Any] = {}
-        self._migrations: dict[str, dict[str, Any]] = {}
-        self._discards: list[dict[str, Any]] = []
+    def __init__(self, settings_store: SettingsStore, namespace: str) -> None:
+        self._settings = settings_store
+        self._namespace = namespace
 
     # -- Reads ------------------------------------------------------------
 
     def load(self, dataset_id: str) -> DatasetStateRecord | None:
-        with self._lock:
-            payload = self._records.get(dataset_id)
-            return _payload_record(payload)
+        state = self._read_state()
+        return _payload_record(state["records"].get(dataset_id))
 
     def committed_action(self, dataset_id: str, action_id: str) -> CommittedAction | None:
-        with self._lock:
-            entry = self._actions.get(dataset_id, {}).get(action_id)
-            return CommittedAction(**entry) if entry else None
-
-    def committed_migration(self, action_id: str) -> dict[str, Any] | None:
-        with self._lock:
-            migration = self._migrations.get(action_id)
-            return dict(migration) if migration else None
+        entry = self._read_state()["actions"].get(dataset_id, {}).get(action_id)
+        return CommittedAction(**entry) if entry else None
 
     def workflow_config(self) -> dict[str, Any]:
-        with self._lock:
-            return dict(self._config)
+        """Return the workflow configuration imported with the overlay."""
+        return dict(self._read_state()["config"])
 
     def audit_events(self) -> tuple[TransitionAuditEvent, ...]:
-        with self._lock:
-            return tuple(TransitionAuditEvent(**event) for event in self._audit)
+        """Return the append-only audit stream, oldest first."""
+        return tuple(TransitionAuditEvent(**event) for event in self._read_state()["audit"])
 
-    # -- Compare-and-set ---------------------------------------------------
+    def committed_migration(self, action_id: str) -> dict[str, Any] | None:
+        migration = self._read_state()["migrations"].get(action_id)
+        return dict(migration) if migration else None
+
+    # -- Compare-and-set ----------------------------------------------------
 
     def compare_and_set(
         self,
@@ -157,60 +175,76 @@ class MemoryDatasetStateStore:
         action: str,
         fingerprint: str,
     ) -> StoreWriteResult:
-        with self._lock:
-            committed = self._actions.get(resource_id, {}).get(action_id)
+        def apply(state: dict[str, Any] | None) -> dict[str, Any]:
+            current = _validated_state(state)
+            committed = current["actions"].get(resource_id, {}).get(action_id)
             if committed is not None:
                 if committed["fingerprint"] == fingerprint:
-                    stored = tuple(
-                        record
-                        for record in (
-                            _payload_record(self._records.get(w.record_id)) for w in writes
-                        )
-                        if record is not None
-                    )
-                    return StoreWriteResult(
+                    self._result = StoreWriteResult(
                         status=StoreWriteStatus.REPLAYED,
-                        records=stored,
+                        records=tuple(
+                            record
+                            for record in (
+                                _payload_record(current["records"].get(w.record_id)) for w in writes
+                            )
+                            if record is not None
+                        ),
                         committed_fingerprint=committed["fingerprint"],
                         detail="Transition already committed; replaying the stored outcome.",
                     )
-                return StoreWriteResult(
+                    return current
+                self._result = StoreWriteResult(
                     status=StoreWriteStatus.ACTION_CONFLICT,
-                    detail=f"action_id {action_id!r} was already committed with a different request.",
+                    detail=(
+                        f"action_id {action_id!r} was already committed with a different request."
+                    ),
                 )
+                return current
+
             for write in writes:
-                current = self._records.get(write.record_id)
-                current_state = _state_of(_payload_record(current)) if current else "open"
+                existing = current["records"].get(write.record_id)
+                existing_record = _payload_record(existing) if existing else None
+                current_state = existing_record.current_state if existing_record else "open"
                 if current_state != write.expected_state:
-                    return StoreWriteResult(
+                    self._result = StoreWriteResult(
                         status=StoreWriteStatus.PRECONDITION_FAILED,
                         detail=(
                             f"{write.record_id} moved from {write.expected_state!r} "
                             f"to {current_state!r}"
                         ),
                     )
-            committed_records = []
+                    return current
+
+            next_state = _copy_state(current)
             for write in writes:
-                self._records[write.record_id] = write.next_record.to_read_model()
-                committed_records.append(write.next_record)
-            self._actions.setdefault(resource_id, {})[action_id] = {
+                next_state["records"][write.record_id] = write.next_record.to_read_model()
+            next_state["actions"].setdefault(resource_id, {})[action_id] = {
                 "action_id": action_id,
                 "resource_id": resource_id,
                 "action": action,
                 "fingerprint": fingerprint,
                 "outcome_status": StoreWriteStatus.COMMITTED.value,
-                "after_state": _state_of(committed_records[-1]),
+                "after_state": _record_state(writes[-1].next_record),
             }
-            return StoreWriteResult(
+            self._result = StoreWriteResult(
                 status=StoreWriteStatus.COMMITTED,
-                records=tuple(committed_records),
+                records=tuple(w.next_record for w in writes),
                 committed_fingerprint=fingerprint,
                 detail=f"{action!r} committed for {resource_id}.",
             )
+            return next_state
+
+        self._mutate(apply)
+        return self._result
 
     def append_audit(self, event: TransitionAuditEvent) -> None:
-        with self._lock:
-            self._audit.append(event.to_read_model())
+        def apply(state: dict[str, Any] | None) -> dict[str, Any]:
+            current = _validated_state(state)
+            next_state = _copy_state(current)
+            next_state["audit"].append(event.to_read_model())
+            return next_state
+
+        self._mutate(apply)
 
     def write_workflow_config(
         self,
@@ -220,13 +254,16 @@ class MemoryDatasetStateStore:
         scope: str | None = None,
     ) -> None:
         """Persist the workflow configuration atomically with an audit event."""
-        with self._lock:
-            self._config = dict(config)
-            self._audit.append(
+
+        def apply(state: dict[str, Any] | None) -> dict[str, Any]:
+            current = _validated_state(state)
+            next_state = _copy_state(current)
+            next_state["config"] = dict(config)
+            next_state["audit"].append(
                 TransitionAuditEvent(
                     actor=actor,
                     scope=scope,
-                    action_id=f"workflow-config-{len(self._audit)}",
+                    action_id=f"workflow-config-{len(next_state['audit'])}",
                     resource_id="overlay",
                     action="write-workflow-config",
                     before_state=None,
@@ -235,6 +272,9 @@ class MemoryDatasetStateStore:
                     detail="Updated the Dataset workflow configuration.",
                 ).to_read_model()
             )
+            return next_state
+
+        self._mutate(apply)
 
     # -- Migration transaction ----------------------------------------------
 
@@ -248,47 +288,62 @@ class MemoryDatasetStateStore:
         actor: str | None = None,
         scope: str | None = None,
     ) -> StoreWriteResult:
-        with self._lock:
-            committed = self._migrations.get(action_id)
+        """Commit every imported record plus the workflow config atomically.
+
+        Runs inside one settings transaction: idempotency check, record
+        insertion, configuration import, and audit events all land together, so
+        a crash or a second worker can never observe half an import.
+        """
+
+        def apply(state: dict[str, Any] | None) -> dict[str, Any]:
+            current = _validated_state(state)
+            committed = current["migrations"].get(action_id)
             if committed is not None:
                 if committed["fingerprint"] == fingerprint:
-                    stored = tuple(
-                        record
-                        for record in (
-                            _payload_record(self._records.get(record_id))
-                            for record_id in committed["record_ids"]
-                        )
-                        if record is not None
-                    )
-                    return StoreWriteResult(
+                    self._result = StoreWriteResult(
                         status=StoreWriteStatus.REPLAYED,
-                        records=stored,
+                        records=tuple(
+                            record
+                            for record in (
+                                _payload_record(current["records"].get(record_id))
+                                for record_id in committed["record_ids"]
+                            )
+                            if record is not None
+                        ),
                         committed_fingerprint=committed["fingerprint"],
                         detail="Overlay migration already committed; replaying the stored result.",
                     )
-                return StoreWriteResult(
+                    return current
+                self._result = StoreWriteResult(
                     status=StoreWriteStatus.ACTION_CONFLICT,
-                    detail=f"Migration action_id {action_id!r} was committed with a different plan.",
+                    detail=(
+                        f"Migration action_id {action_id!r} was committed with a different plan."
+                    ),
                 )
+                return current
+
             for record in records:
-                if record.dataset_id in self._records:
-                    return StoreWriteResult(
+                if record.dataset_id in current["records"]:
+                    self._result = StoreWriteResult(
                         status=StoreWriteStatus.ACTION_CONFLICT,
                         detail=(
                             f"{record.dataset_id} already exists in the durable store; "
                             "refusing to overwrite it during overlay migration."
                         ),
                     )
+                    return current
+
+            next_state = _copy_state(current)
             for record in records:
-                self._records[record.dataset_id] = record.to_read_model()
-            self._config = dict(config)
-            self._migrations[action_id] = {
+                next_state["records"][record.dataset_id] = record.to_read_model()
+            next_state["config"] = dict(config)
+            next_state["migrations"][action_id] = {
                 "fingerprint": fingerprint,
                 "record_ids": [record.dataset_id for record in records],
                 "actor": actor,
                 "scope": scope,
             }
-            self._audit.append(
+            next_state["audit"].append(
                 TransitionAuditEvent(
                     actor=actor,
                     scope=scope,
@@ -301,12 +356,16 @@ class MemoryDatasetStateStore:
                     detail=f"Imported {len(records)} legacy overlay record(s).",
                 ).to_read_model()
             )
-            return StoreWriteResult(
+            self._result = StoreWriteResult(
                 status=StoreWriteStatus.COMMITTED,
                 records=tuple(records),
                 committed_fingerprint=fingerprint,
                 detail=f"Imported {len(records)} legacy overlay record(s).",
             )
+            return next_state
+
+        self._mutate(apply)
+        return self._result
 
     def record_discard(
         self,
@@ -316,18 +375,26 @@ class MemoryDatasetStateStore:
         actor: str | None = None,
         scope: str | None = None,
     ) -> None:
-        with self._lock:
-            discard_id = f"overlay-discard-{source_digest}"
-            if any(entry["action_id"] == discard_id for entry in self._discards):
-                return
-            self._discards.append(
+        """Record the explicit discard of one planned overlay import.
+
+        Audited and idempotent: the discard is journaled once per source
+        digest; the legacy file itself is never touched.
+        """
+        discard_id = f"overlay-discard-{source_digest}"
+
+        def apply(state: dict[str, Any] | None) -> dict[str, Any]:
+            current = _validated_state(state)
+            if any(entry["action_id"] == discard_id for entry in current["discards"]):
+                return current
+            next_state = _copy_state(current)
+            next_state["discards"].append(
                 {
                     "action_id": discard_id,
                     "source_digest": source_digest,
                     "plan_digest": plan_digest,
                 }
             )
-            self._audit.append(
+            next_state["audit"].append(
                 TransitionAuditEvent(
                     actor=actor,
                     scope=scope,
@@ -340,20 +407,83 @@ class MemoryDatasetStateStore:
                     detail=f"Discarded the planned overlay import (source {source_digest[:12]}).",
                 ).to_read_model()
             )
+            return next_state
+
+        self._mutate(apply)
+
+    # -- Internals ----------------------------------------------------------
+
+    _result: StoreWriteResult
+
+    def _read_state(self) -> dict[str, Any]:
+        record = self._settings.get(SettingsScope.GLOBAL, self._namespace)
+        return _validated_state(record.settings if record else None)
+
+    def _mutate(self, apply) -> None:
+        self._settings.mutate(SettingsScope.GLOBAL, self._namespace, apply)
+
+
+def _validated_state(state: dict[str, Any] | None) -> dict[str, Any]:
+    if state is None:
+        return _empty_state()
+    if state.get("schema_version") != STATE_SCHEMA_VERSION:
+        logger.error("dataset_state_corrupt", location="schema_version")
+        raise StorageCorruptionError("Dataset durable state is unavailable")
+    for key, kind in (
+        ("records", dict),
+        ("actions", dict),
+        ("audit", list),
+        ("config", dict),
+        ("migrations", dict),
+        ("discards", list),
+    ):
+        if not isinstance(state.get(key), kind):
+            logger.error("dataset_state_corrupt", location=key)
+            raise StorageCorruptionError("Dataset durable state is unavailable")
+    return state
+
+
+def _copy_state(state: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "schema_version": state["schema_version"],
+        "records": dict(state["records"]),
+        "actions": {key: dict(value) for key, value in state["actions"].items()},
+        "audit": list(state["audit"]),
+        "config": dict(state["config"]),
+        "migrations": dict(state["migrations"]),
+        "discards": list(state["discards"]),
+    }
+
+
+def _empty_state() -> dict[str, Any]:
+    return {
+        "schema_version": STATE_SCHEMA_VERSION,
+        "records": {},
+        "actions": {},
+        "audit": [],
+        "config": {},
+        "migrations": {},
+        "discards": [],
+    }
+
+
+def _record_state(record: DatasetStateRecord) -> str:
+    """Return the state string a compare-and-set compares for one record."""
+    return record.current_state
 
 
 def _payload_record(payload: dict[str, Any] | None) -> DatasetStateRecord | None:
     """Rebuild one typed record from its stored read model, or None."""
     if not payload:
         return None
-    dataset_id = payload["dataset_id"]
-    if is_candidate_dataset_id(dataset_id):
-        return CandidateRecord(**payload)
-    return DatasetRecord(**payload)
-
-
-def _state_of(record: DatasetStateRecord | None) -> str | None:
-    return record.current_state if record else None
+    try:
+        dataset_id = payload["dataset_id"]
+        if is_candidate_dataset_id(dataset_id):
+            return CandidateRecord(**payload)
+        return DatasetRecord(**payload)
+    except (KeyError, TypeError, ValueError) as exc:
+        logger.error("dataset_state_corrupt", location="record_payload", error=str(exc))
+        raise StorageCorruptionError("Dataset durable state is unavailable") from exc
 
 
 STATE_SCHEMA_VERSION = DATASET_STATE_SCHEMA_VERSION
@@ -363,8 +493,9 @@ __all__ = [
     "MODE_ENV_VAR",
     "MODE_MEMORY",
     "DatasetStoreResolutionError",
-    "MemoryDatasetStateStore",
+    "SettingsDatasetStateStore",
     "memory_store",
+    "new_memory_store",
     "reset_memory_store",
     "resolve_dataset_state_store",
     "resolve_store_mode",

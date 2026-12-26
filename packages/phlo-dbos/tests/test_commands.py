@@ -16,7 +16,14 @@ import time
 
 import pytest
 from click.testing import CliRunner
-from phlo.capabilities.specs import AssetCheckSpec, CheckResult, PartitionSpec
+from phlo.capabilities.specs import (
+    AssetCheckSpec,
+    AssetSpec,
+    CheckResult,
+    MaterializeResult,
+    PartitionSpec,
+    RunSpec,
+)
 from phlo.deploy.hold import lift_hold, place_hold
 from phlo.exceptions import PhloConfigError, PhloInfrastructureError, RetryableError
 
@@ -80,10 +87,32 @@ def test_materialize_says_what_it_built(here, asset):
     assert ": 2 assets" in result.output
     assert "a: done (1 row, 1 check)" in result.output
     assert "b: check positive failed (not blocking)" in result.output
+    assert "b: done (1 row, 1 check, 1 failed, not blocking: positive)" in result.output
     assert "Successfully materialized a+" in result.output
     [launch] = {row["launch_id"] for row in here.store.latest_assets().values()}
     tags = here.store.launch(launch)["plan"]["tags"]
     assert (tags["team"], tags["phlo/trigger"]) == ("sales", "cli")
+
+
+def test_materialize_shows_a_warning_of_a_check_that_ran_with_its_asset(here):
+    def build(_runtime):
+        yield CheckResult("odd", "a", passed=False, severity="warn", metadata={"error": "2 rows"})
+        yield MaterializeResult(metadata={})
+
+    check = AssetCheckSpec(name="odd", asset_key="a", blocking=False)
+    here.add(
+        AssetSpec(key="a", group=None, description=None, run=RunSpec(fn=build), checks=[check])
+    )
+    result = _phlo(cli.materialize, "a")
+    assert result.exit_code == 0, result.output
+    assert "a: check odd failed (not blocking): 2 rows" in result.output
+
+
+def test_materialize_shows_a_failed_check_once(here, asset):
+    here.add(asset("a", checks=(_check("a", False, blocking=False),)))
+    result = _phlo(cli.materialize, "a")
+    assert result.exit_code == 0, result.output
+    assert result.output.count("a: check positive failed (not blocking)") == 1
 
 
 def test_materialize_shows_retries_and_what_a_failure_stopped(here, asset):

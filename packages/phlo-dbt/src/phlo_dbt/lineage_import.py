@@ -22,9 +22,10 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from phlo.dbt_manifest import node_table
 from phlo.logging import get_logger
 
-from phlo_dbt.sources import source_asset_keys, source_table
+from phlo_dbt.sources import source_asset_keys
 from phlo_dbt.translator import DbtSpecTranslator
 
 logger = get_logger(__name__)
@@ -98,18 +99,14 @@ def collect_asset_relations(
             resource_type = str(props.get("resource_type") or "")
             if resource_type not in {"model", "seed", "snapshot", "source"}:
                 continue
-            schema = props.get("schema")
-            table = (
-                props.get("identifier") if resource_type == "source" else props.get("alias")
-            ) or props.get("name")
-            if not isinstance(schema, str) or not isinstance(table, str):
+            if (table := node_table(props)) is None:
                 continue
             try:
                 key = str(translator.get_asset_key(props))
             except Exception:
                 continue
             keys = source_asset_keys(props, key) if resource_type == "source" else [key]
-            relations.update(dict.fromkeys(keys, f"{schema}.{table}"))
+            relations.update(dict.fromkeys(keys, table))
     return relations
 
 
@@ -133,7 +130,7 @@ def collect_tables_read(
             source = sources.get(str(upstream_id))
             if not isinstance(source, Mapping):
                 continue
-            table = source_table(source)
+            table = node_table(source)
             if table is None:
                 continue
             tables = readers.setdefault(translator.get_asset_key(props), {})

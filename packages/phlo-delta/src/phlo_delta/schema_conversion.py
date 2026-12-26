@@ -16,11 +16,12 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any, get_args, get_origin, get_type_hints
+from typing import Any, get_args, get_origin
 
 import pyarrow as pa
 from pandera.engines import pandas_engine
 from pandera.pandas import DataFrameModel
+from phlo.capabilities.schema import column_annotations
 from phlo.logging import get_logger
 from phlo.operations.arrow_types import DEFAULT_DECIMAL, declared_decimal
 
@@ -122,7 +123,7 @@ _SCALAR_TYPES: dict[Any, pa.DataType] = {
 def _load_schema(pandera_schema: type[DataFrameModel]) -> tuple[dict[str, Any], Any]:
     """Resolve a model's type hints and built Pandera schema, or raise SchemaConversionError."""
     try:
-        annotations = get_type_hints(pandera_schema)
+        annotations = column_annotations(pandera_schema)
     except Exception as e:
         logger.exception(
             "delta_schema_conversion_type_hints_failed",
@@ -160,12 +161,9 @@ def _user_fields(
     annotations: dict[str, Any],
     pandera_schema_obj: Any,
 ) -> list[pa.Field]:
-    """Convert user-declared annotations to Arrow fields; raise when none remain."""
+    """Convert user-declared annotations to Arrow fields."""
     fields: list[pa.Field] = []
     for field_name, field_type in annotations.items():
-        if field_name.startswith("__") or field_name == "Config":
-            continue
-
         nullable = True
         if field_name in pandera_schema_obj.columns:
             nullable = pandera_schema_obj.columns[field_name].nullable
@@ -186,12 +184,6 @@ def _user_fields(
 
         fields.append(pa.field(field_name, arrow_type, nullable=nullable))
 
-    if not fields:
-        logger.error(
-            "delta_schema_conversion_no_fields",
-            schema_name=pandera_schema.__name__,
-        )
-        raise SchemaConversionError(f"No fields found in Pandera schema {pandera_schema.__name__}")
     return fields
 
 

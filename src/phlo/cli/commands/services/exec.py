@@ -112,6 +112,7 @@ def exec_cmd(
         phlo_dir=phlo_dir,
         project_name=project_name,
         backend_name=backend_name,
+        creates_containers=False,
     )
     cmd.append("exec")
     # Without a caller-side terminal, disable the compose pseudo-TTY so piped

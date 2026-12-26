@@ -56,7 +56,8 @@ def test_config_validate_handles_missing_and_defaulted_infrastructure(
     (tmp_path / "phlo.yaml").write_text("name: demo\n")
     default_result = runner.invoke(config_group, ["validate"])
     assert default_result.exit_code == 0
-    assert "No infrastructure section in phlo.yaml" in default_result.output
+    # The section is optional, so its absence is no warning.
+    assert "Warning" not in default_result.output
 
 
 def test_config_validate_reports_schema_errors(tmp_path, monkeypatch) -> None:
@@ -185,7 +186,7 @@ def test_config_json_validation_reports_defaults_and_failures(tmp_path, monkeypa
     assert valid.exit_code == 0, valid.output
     payload = _envelope(valid)
     assert payload["data"]["valid"] is True
-    assert payload["warnings"]
+    assert not payload.get("warnings")
     (tmp_path / "phlo.yaml").write_text("name: [unterminated\n")
     invalid = runner.invoke(config_group, ["validate", "--json"])
     assert invalid.exit_code == 1
@@ -319,3 +320,19 @@ def test_validate_warns_about_a_misspelled_block(tmp_path, monkeypatch) -> None:
     assert json.loads(result.output)["warnings"] == [
         "phlo has no setting called retentions. Did you mean retention?"
     ]
+
+
+def test_env_names_count_in_upper_case_only(tmp_path, monkeypatch) -> None:
+    from phlo.config.settings import Settings
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("PHLO_LOG_LEVEL", raising=False)
+    (tmp_path / "phlo.yaml").write_text("name: demo\nenv: {phlo_log_level: DEBUG, other: x}\n")
+    refused = CliRunner().invoke(config_group, ["validate"])
+    assert refused.exit_code == 1
+    assert "write PHLO_LOG_LEVEL instead of phlo_log_level" in " ".join(refused.output.split())
+    assert Settings().phlo_log_level != "DEBUG"
+
+    (tmp_path / "phlo.yaml").write_text("name: demo\nenv: {PHLO_LOG_LEVEL: DEBUG, other: x}\n")
+    assert CliRunner().invoke(config_group, ["validate"]).exit_code == 0
+    assert Settings().phlo_log_level == "DEBUG"

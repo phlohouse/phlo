@@ -202,6 +202,10 @@ _BUILTIN_COMMANDS = {
         "phlo.cli.commands.settings:settings_group",
         "See what you can choose in phlo.yaml, and change it.",
     ),
+    "tables": (
+        "phlo.cli.commands.tables:tables_group",
+        "List and inspect the project's tables.",
+    ),
     "services": (
         "phlo.cli.commands.services:_register_commands",
         "Manage Phlo infrastructure services (Docker).",
@@ -888,6 +892,18 @@ def _is_settings_store_unavailable(exc: BaseException) -> bool:
     )
 
 
+def _no_settings_store() -> str:
+    from phlo.cli.output import no_service_here_error
+    from phlo.config.project import runs_without_containers
+
+    if runs_without_containers(Path.cwd()):
+        return no_service_here_error("Phlo's settings in Postgres").message
+    return (
+        "Can't read Phlo's settings: the PostgreSQL that holds them does not answer.\n\n"
+        "Start the project's services, then run the command again:\n    phlo services start"
+    )
+
+
 def main():
     """Main entry point for CLI."""
     from phlo.cli.launcher_link import stop_with_launcher
@@ -922,13 +938,9 @@ def main():
     except Exception as exc:
         if not _is_settings_store_unavailable(exc):
             raise
-        # Settings live in the stack's Postgres; outside a running stack a
-        # command that needs them stops here (fail closed) and says why.
-        click.echo(
-            "Error: Can't read Phlo's settings: the settings store is unavailable.\n\n"
-            "Start the stack, then run the command again:\n    phlo services start",
-            err=True,
-        )
+        # Settings live in the project's PostgreSQL; a command that needs them
+        # while it does not run stops here (fail closed) and says why.
+        click.echo(f"Error: {_no_settings_store()}", err=True)
         sys.exit(1)
     finally:
         fall_back_on(None)

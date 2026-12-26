@@ -148,6 +148,7 @@ def test_a_second_discovery_keeps_the_providers_the_first_registered(monkeypatch
         runs.append(1)
         # Discovery registers plugins, which moves the plugin registry's version.
         registry._version += 1
+        return []
 
     monkeypatch.setattr(discovery, "_last_discovery", None)
     monkeypatch.setattr(discovery, "_discover_capabilities", discover)

@@ -23,6 +23,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from phlo.dbt_manifest import node_table
 from phlo.logging import get_logger
 
 from phlo_openmetadata.openmetadata import OpenMetadataColumn, OpenMetadataTable
@@ -122,11 +123,11 @@ class DbtManifestParser:
 
     def get_model_columns(
         self,
-        model_name: str,
+        table_name: str,
         schema_name: str,
         catalog: dict[str, Any] | None = None,
     ) -> dict[str, dict[str, Any]]:
-        """Get column information for a model from catalog.json."""
+        """Get column information for a model's table from catalog.json."""
         if catalog is None:
             catalog = self.catalog or self.load_catalog()
 
@@ -156,13 +157,13 @@ class DbtManifestParser:
                 metadata = node.get("metadata") or {}
                 if not isinstance(metadata, dict):
                     continue
-                if metadata.get("name") != model_name or metadata.get("schema") != schema_name:
+                if metadata.get("name") != table_name or metadata.get("schema") != schema_name:
                     continue
                 return normalize_columns(node.get("columns"))
 
             return {}
 
-        key = f"{schema_name}.{model_name}"
+        key = f"{schema_name}.{table_name}"
         model_entry = catalog.get(key, {})
         return (
             normalize_columns(model_entry.get("columns")) if isinstance(model_entry, dict) else {}
@@ -188,11 +189,10 @@ class DbtManifestParser:
     def extract_openmetadata_table(
         self,
         model: dict[str, Any],
-        schema_name: str,
+        table_name: str,
         columns_info: dict[str, Any] | None = None,
     ) -> OpenMetadataTable:
         """Convert dbt model metadata to OpenMetadataTable format."""
-        name = model.get("name", "unknown")
         description = model.get("description")
 
         columns = []
@@ -228,7 +228,7 @@ class DbtManifestParser:
                     tags.append({"name": f"freshness_warn_after_{count}_{period}"})
 
         return OpenMetadataTable(
-            name=name,
+            name=table_name,
             description=description,
             columns=columns if columns else None,
             tags=tags if tags else None,
@@ -237,10 +237,14 @@ class DbtManifestParser:
     def sync_to_openmetadata(
         self,
         om_client: Any,  # OpenMetadataClient
-        schema_name: str,
+        schema_name: str | None = None,
         model_filter: list[str] | None = None,
     ) -> dict[str, int]:
-        """Sync dbt models to OpenMetadata."""
+        """File the table of every dbt model in OpenMetadata, under its own schema.
+
+        ``schema_name`` keeps to the models of one schema and ``model_filter``
+        to models with these names. An ephemeral model has no table.
+        """
         stats = {"created": 0, "failed": 0}
 
         manifest = self.load_manifest()
@@ -248,16 +252,18 @@ class DbtManifestParser:
 
         models = self.get_models(manifest)
         for unique_id, model in models.items():
-            model_name = model.get("name")
-            if not isinstance(model_name, str) or not model_name:
+            table = node_table(model)
+            if table is None or (schema_name and model["schema"] != schema_name):
                 continue
+            model_name = model.get("name")
             if model_filter and model_name not in model_filter:
                 continue
+            table_schema, _, table_name = table.rpartition(".")
 
             try:
-                columns_info = self.get_model_columns(model_name, schema_name, catalog)
-                om_table = self.extract_openmetadata_table(model, schema_name, columns_info)
-                om_client.create_or_update_table(schema_name, om_table)
+                columns_info = self.get_model_columns(table_name, table_schema, catalog)
+                om_table = self.extract_openmetadata_table(model, table_name, columns_info)
+                om_client.create_or_update_table(table_schema, om_table)
                 stats["created"] += 1
             except Exception as exc:
                 logger.error(

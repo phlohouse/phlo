@@ -40,3 +40,15 @@ def test_check_keeps_its_key_without_exactly_one_writer(assets: list[AssetSpec])
 
 def test_explicit_asset_key_is_never_moved() -> None:
     assert _bound_key([_writer("dlt_events", "raw.events")], asset_key="report") == "report"
+
+
+@pytest.mark.parametrize(("writers", "expected"), [(0, "report"), (1, "dlt_events"), (2, "report")])
+def test_a_check_goes_to_the_reader_when_no_single_asset_writes_its_table(
+    writers: int, expected: str
+) -> None:
+    assets = [_writer(key, "raw.events") for key in ("dlt_events", "sling_events")[:writers]]
+    report = _writer("report", "marts.report")
+
+    key = _bound_key([*assets, report], asset_key="events", table="raw.events", reader="report")
+
+    assert key == expected

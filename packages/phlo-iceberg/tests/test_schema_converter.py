@@ -364,7 +364,7 @@ class TestErrorHandling:
 
                 strict = True
 
-        with pytest.raises(SchemaConversionError, match="No fields found"):
+        with pytest.raises(SchemaConversionError, match="has no field annotations"):
             pandera_to_iceberg(EmptySchema, add_dlt_metadata=False)
 
     def test_unsupported_type_raises_error(self):
@@ -464,3 +464,12 @@ class TestConfigClassHandling:
         field_names = [f.name for f in schema.fields]
         assert field_names == ["id"]
         assert "Config" not in field_names
+
+
+def test_a_column_has_the_alias_of_its_field() -> None:
+    class Aliased(DataFrameModel):
+        kind: str = Field(alias="class", nullable=True)
+
+    schema = pandera_to_iceberg(Aliased, add_dlt_metadata=False, add_phlo_metadata=False)
+
+    assert [(field.name, field.required) for field in schema.fields] == [("class", False)]

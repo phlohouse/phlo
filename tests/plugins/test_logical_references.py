@@ -1,20 +1,47 @@
-"""Tests for logical references: unresolved refs stay stable, resolved
+"""Tests for logical references: unresolved refs are looked up again, resolved
 refs map to physical catalog.schema.table names via the registry."""
 
 from __future__ import annotations
 
+import pytest
+
 from phlo.capabilities.registry import CapabilityRegistry
 from phlo.capabilities.specs import AssetSpec
+from phlo.exceptions import PhloConfigError
 from phlo.references import LogicalRelation, ref, source
 
 
-def test_unresolved_logical_ref_is_stable() -> None:
-    relation = ref("fct_orders", discover=False)
+@pytest.fixture
+def loaded(monkeypatch: pytest.MonkeyPatch) -> CapabilityRegistry:
+    registry = CapabilityRegistry()
+    monkeypatch.setattr("phlo.references.get_capability_registry", lambda: registry)
+    monkeypatch.setattr("phlo.references._discover_capabilities", lambda: None)
+    return registry
 
-    assert relation.asset_key == "fct_orders"
+
+def _orders(**metadata: str) -> AssetSpec:
+    return AssetSpec(key="fct_orders", group=None, description=None, metadata=metadata)
+
+
+def test_a_reference_finds_an_asset_that_is_loaded_after_it(loaded: CapabilityRegistry) -> None:
+    relation = ref("fct_orders")
     assert relation.is_resolved is False
-    assert str(relation) == "fct_orders"
     assert repr(relation) == "LogicalRelation(asset_key='fct_orders')"
+
+    loaded.register("asset", _orders(schema="gold", table="orders"))
+
+    assert str(relation) == '"gold"."orders"'
+
+
+def test_a_reference_without_a_table_says_what_to_do(loaded: CapabilityRegistry) -> None:
+    relation = ref("fct_orders")
+    with pytest.raises(PhloConfigError, match="No asset called 'fct_orders' is loaded") as error:
+        str(relation)
+    assert "inside the function" in str(error.value)
+
+    loaded.register("asset", _orders())
+    with pytest.raises(PhloConfigError, match="does not say which table it writes"):
+        relation.render()
 
 
 def test_ref_resolves_dbt_model_metadata_from_registry() -> None:

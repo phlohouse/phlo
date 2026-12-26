@@ -188,10 +188,11 @@ def test_missing_relation_or_aggregate_fails_explicitly(source, column):
         assert "Check execution failed" in str(result.metadata)
 
 
-def test_unresolved_and_catalog_pinned_relations_fail_at_declaration():
-    for source in [ref("unknown", discover=False), "main.gold.source"]:
-        with pytest.raises(ValueError):
-            reconcile_aggregate(name="invalid", source=source, source_column="x", target_column="y")
+def test_invalid_constraints_fail_at_declaration():
+    with pytest.raises(ValueError):
+        reconcile_aggregate(
+            name="invalid", source="main.gold.source", source_column="x", target_column="y"
+        )
     with pytest.raises(ValueError):
         grain()
     with pytest.raises(ValueError, match="query overrides"):
@@ -278,3 +279,39 @@ def test_explicit_sla_and_constraints_evaluate_together(rows, passed, invalid_ke
         assert result.metadata["grain_id_invalid_identity_groups"] == invalid_keys
         assert result.metadata["row_count_value"]["delta"] == count_delta
         assert result.metadata["freshness_check_event_time_reference_mode"] == "explicit"
+
+
+def test_rules_may_name_assets_that_are_loaded_later(monkeypatch):
+    registry = CapabilityRegistry()
+    monkeypatch.setattr("phlo.references.get_capability_registry", lambda: registry)
+    monkeypatch.setattr("phlo.references._discover_capabilities", lambda: None)
+
+    @rules(
+        table=ref("report"),
+        rules=[
+            reconcile_aggregate(
+                name="nothing_lost",
+                source=ref("orders"),
+                source_column="amount",
+                target_column="revenue",
+            )
+        ],
+        full_table=True,
+        backend="duckdb",
+    )
+    def report_adds_up():
+        pass
+
+    for key, table in (("orders", "raw_orders"), ("report", "gold_report")):
+        # A dbt model also gives its table with the catalog, which a rule leaves out.
+        metadata = {"schema": "main", "table": table, "relation": f'"lake"."main"."{table}"'}
+        registry.register(
+            "asset", AssetSpec(key=key, group=None, description=None, metadata=metadata)
+        )
+    [spec] = get_quality_checks()
+    assert spec.asset_key == "report"
+    with closing(duckdb.connect()) as connection:
+        connection.execute("CREATE TABLE raw_orders AS SELECT 5 AS amount")
+        connection.execute("CREATE TABLE gold_report AS SELECT 5 AS revenue")
+        runtime = SimpleNamespace(run_id="r", partition_key=None, resources={"duckdb": connection})
+        assert spec.fn(runtime).passed

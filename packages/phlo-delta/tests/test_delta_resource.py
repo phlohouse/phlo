@@ -217,3 +217,25 @@ def test_delta_resource_creates_tables_from_an_arrow_schema() -> None:
 
     assert isinstance(DeltaResource(), ArrowSchemaTableStore)
     assert DeltaResource().schema_from_arrow(schema) is schema
+
+
+def test_the_tables_are_the_folders_with_a_delta_log(tmp_path: Path, monkeypatch) -> None:
+    warehouse = tmp_path / "delta"
+    settings = SimpleNamespace(delta_warehouse_path=str(warehouse), get_storage_options=dict)
+    monkeypatch.setattr("phlo_delta.resource.get_settings", lambda: settings)
+    monkeypatch.setattr("phlo_delta.tables.get_settings", lambda: settings)
+    resource = DeltaResource()
+    assert resource.list_table_names() == []
+
+    rows = pa.table({"day": ["a"], "id": pa.array([1], pa.int64())})
+    write_deltalake(str(warehouse / "raw" / "orders"), rows, partition_by=["day"])
+    (warehouse / "raw" / "not_a_table").mkdir()
+
+    assert resource.list_table_names() == ["raw.orders"]
+    details = resource.describe_table(table_name="raw.orders")
+    assert [(column.name, column.type) for column in details.columns] == [
+        ("day", "string"),
+        ("id", "long"),
+    ]
+    assert details.partitioning == (("day", "identity"),)
+    assert details.snapshot_id == 0

@@ -613,3 +613,15 @@ def test_the_iceberg_type_of_a_decimal() -> None:
         price: Decimal
 
     assert "type: decimal(38,9)" in _pandera_to_iceberg_example(Prices)
+
+
+def test_schema_diff_knows_a_column_by_its_alias(shop, tmp_path: Path) -> None:
+    old = tmp_path / "old.py"
+    renamed = 'when: datetime = Field(alias="bought_at")'
+    old.write_text(SHOP_SCHEMA.replace("bought_at: datetime", renamed))
+
+    result = CliRunner().invoke(
+        cli, ["schema", "diff", "ShopOrders", "--old", str(old), "--json"], env=shop
+    )
+
+    assert json.loads(result.output)["data"]["details"] == ["No changes detected"]
