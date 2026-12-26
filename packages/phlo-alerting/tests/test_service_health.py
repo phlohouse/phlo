@@ -137,3 +137,26 @@ def test_a_service_that_a_command_stopped_is_not_unhealthy(docker, tmp_path, mon
     _, state = source.collect(state)
     docker[1] = _container("seaweedfs", "exited", "Exited (137) 5 seconds ago")
     assert [event.subject for event in source.collect(state)[0]] == ["seaweedfs"]
+
+
+@pytest.mark.parametrize("code", [0, 137, 143])
+def test_stopping_an_unhealthy_service_says_nothing_until_it_runs_again(
+    docker, monkeypatch, code
+) -> None:
+    monkeypatch.setattr(service_health, "_asked_to_stop", lambda: ({"trino"}, False))
+    source = ContainerHealthSource()
+    docker[:] = [_me(), _container("trino", "running", "Up 2 minutes (unhealthy)")]
+    events, state = source.collect({})
+    assert [event.kind for event in events] == ["service_unhealthy"]
+
+    docker[1] = _container("trino", "exited", f"Exited ({code}) 5 seconds ago")
+    events, state = source.collect(state)
+    assert events == []
+    monkeypatch.setattr(service_health, "_asked_to_stop", lambda: (set(), False))
+    events, state = source.collect(state)
+    assert events == []
+
+    docker[1] = _container("trino", "running", "Up 5 seconds (healthy)")
+    events, state = source.collect(state)
+    assert [event.kind for event in events] == ["service_recovered"]
+    assert state == {"unhealthy": {}, "stopped": []}
