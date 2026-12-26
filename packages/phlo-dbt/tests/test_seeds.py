@@ -188,6 +188,7 @@ def _run_single(project, manifest: dict) -> list:
     )
 
 
+@pytest.mark.integration
 def test_single_seed_run_reloads_only_on_change_or_full_refresh(seed_project) -> None:
     manifest = seed_project.parse()
     first = _run_single(seed_project, manifest)
@@ -214,6 +215,7 @@ def test_single_seed_run_reloads_only_on_change_or_full_refresh(seed_project) ->
     assert seed_project.rows() == [("DE",), ("FR",), ("GB",)]
 
 
+@pytest.mark.integration
 def test_grouped_run_skips_unchanged_seeds(seed_project) -> None:
     manifest = seed_project.parse()
     translator = DbtSpecTranslator()
@@ -240,17 +242,46 @@ def test_grouped_run_skips_unchanged_seeds(seed_project) -> None:
     assert seed_project.rows() == [("GB",)]
 
 
-def test_seeds_are_unpartitioned_and_models_stay_daily(seed_project) -> None:
+def _write_manifest(
+    project_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    nodes: dict[str, dict[str, object]],
+) -> None:
+    (project_dir / "dbt_project.yml").write_text("name: seed_test\n", encoding="utf-8")
+    target = project_dir / "target"
+    target.mkdir(parents=True, exist_ok=True)
+    (target / "manifest.json").write_text(json.dumps({"nodes": nodes}), encoding="utf-8")
+    monkeypatch.setattr("phlo_dbt.assets.ensure_compiled", lambda *_a, **_k: True)
+
+
+def test_seeds_are_unpartitioned_and_models_stay_daily(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from phlo_dbt.assets import _build_project_asset_specs
 
-    (seed_project.path / "models").mkdir()
-    (seed_project.path / "models" / "orders.sql").write_text(
-        "select code from {{ ref('countries') }}\n"
+    _write_manifest(
+        tmp_path,
+        monkeypatch,
+        {
+            "seed.seed_test.countries": {
+                "resource_type": "seed",
+                "name": "countries",
+                "depends_on": {"nodes": []},
+                "tags": [],
+                "config": {},
+            },
+            "model.seed_test.orders": {
+                "resource_type": "model",
+                "name": "orders",
+                "depends_on": {"nodes": ["seed.seed_test.countries"]},
+                "tags": [],
+                "config": {},
+            },
+        },
     )
-    seed_project.parse()
 
     specs, _ = _build_project_asset_specs(
-        project_path=seed_project.path, project_name="seed_test", key_prefix=None
+        project_path=tmp_path, project_name="seed_test", key_prefix=None
     )
 
     by_key = {spec.key: spec for spec in specs}
@@ -278,19 +309,41 @@ def test_a_wap_run_always_loads_its_seeds(tmp_path: Path) -> None:
     assert unchanged_seeds(tmp_path, None, nodes) == set()
 
 
-def test_a_model_waits_for_the_seed_that_its_relationship_test_reads(seed_project) -> None:
+def test_a_model_waits_for_the_seed_that_its_relationship_test_reads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from phlo_dbt.assets import _build_project_asset_specs
 
-    (seed_project.path / "models").mkdir()
-    (seed_project.path / "models" / "orders.sql").write_text("select 'GB' as code\n")
-    (seed_project.path / "models" / "orders.yml").write_text(
-        "models:\n  - name: orders\n    columns:\n      - name: code\n        data_tests:\n"
-        "          - relationships: {arguments: {to: ref('countries'), field: code}}\n"
+    _write_manifest(
+        tmp_path,
+        monkeypatch,
+        {
+            "seed.seed_test.countries": {
+                "resource_type": "seed",
+                "name": "countries",
+                "depends_on": {"nodes": []},
+                "tags": [],
+                "config": {},
+            },
+            "model.seed_test.orders": {
+                "resource_type": "model",
+                "name": "orders",
+                "depends_on": {"nodes": []},
+                "tags": [],
+                "config": {},
+            },
+            "test.seed_test.relationships_orders_code__code__ref_countries_": {
+                "resource_type": "test",
+                "name": "relationships_orders_code__code__ref_countries_",
+                "attached_node": "model.seed_test.orders",
+                "depends_on": {"nodes": ["model.seed_test.orders", "seed.seed_test.countries"]},
+                "test_metadata": {"name": "relationships"},
+            },
+        },
     )
-    seed_project.parse()
 
     specs, _ = _build_project_asset_specs(
-        project_path=seed_project.path, project_name="seed_test", key_prefix=None
+        project_path=tmp_path, project_name="seed_test", key_prefix=None
     )
 
     assert {spec.key: spec.deps for spec in specs} == {"countries": [], "orders": ["countries"]}

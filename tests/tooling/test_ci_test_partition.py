@@ -50,9 +50,12 @@ def test_ci_keeps_core_regression_attributable_and_disjoint() -> None:
     workflow = CI_WORKFLOW.read_text(encoding="utf-8")
     makefile = (CI_WORKFLOW.parents[2] / "Makefile").read_text(encoding="utf-8")
 
-    # PR CI runs the whole non-integration workspace once, core regression
-    # included; the marker stays a disjoint local entry point.
-    assert "make test-coverage-workspace" in workflow
+    # PR/queue CI runs non-integration tests via test-unit-shard, and post-merge
+    # coverage runs the full workspace coverage shards; core_regression stays a
+    # disjoint local entry point.
+    assert "make test-unit-shard" in workflow
+    unit_recipe = makefile.split("test-unit-shard:", 1)[1].split("\n\n", 1)[0]
+    assert "-m 'not integration'" in unit_recipe
     workspace_recipe = makefile.split("test-coverage-workspace:", 1)[1].split("\n\n", 1)[0]
     assert "-m 'not integration'" in workspace_recipe
     assert "-m core_regression" in makefile

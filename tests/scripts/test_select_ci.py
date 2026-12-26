@@ -16,6 +16,7 @@ def test_docs_only_runs_no_code_lanes() -> None:
     selection = select({"docs/getting-started.md", "README.md", "changes/opt-in-retention.md"})
     assert selection == {
         "packages": [],
+        "broad": False,
         "python": False,
         "frontend": False,
         "integration": False,

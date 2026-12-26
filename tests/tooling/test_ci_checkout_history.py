@@ -109,7 +109,7 @@ def _missing(history, path):
     "workflow,job,depth",
     [
         ("ci.yml", "python-quality", 0),
-        ("pr.yml", "security", 0),
+        ("pr.yml", "changes", 0),
         (
             "container-security.yml",
             "checks",

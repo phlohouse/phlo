@@ -1,0 +1,4 @@
+### Changed
+- ci: cut PR validation from 22 jobs to 5–8 jobs (10 on full/merge-queue runs) to avoid 20-runner Free-tier starvation by folding commit identity and dependency risk into `pr / changed lanes`, running targeted non-coverage unit tests on PRs, collapsing integration into two parallel jobs, scoping `docs.yml` cancellation to `build`, and configuring merge-queue batching (up to 5 PRs per run)
+- ci: move workspace line/branch coverage floors (`coverage.yml`) and installed-provider Docker verification (`provider-artifacts.yml`) to post-merge (`optional-checks.yml`) and nightly runs
+- tests: speed up `packages/phlo-dbos/tests/test_cli.py`, `packages/phlo-dbt/tests/test_seeds.py`, and `tests/operations/test_grouped_dbt.py`, and close the local run journal drain in `phlo.telemetry.reset_for_tests`

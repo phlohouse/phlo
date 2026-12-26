@@ -445,6 +445,9 @@ def reset_for_tests() -> None:
     global _configured, _configure_failed, _sdk_checked, _enabled_override
     global _pretty_drain_attached, _pretty_attach_attempted, _journal_drain_attached
     global _journal_drain
+    close = getattr(_journal_drain, "close", None)
+    if callable(close):
+        close()
     _journal_drain_attached = False
     _journal_drain = None
     _configured = False

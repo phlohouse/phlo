@@ -8,6 +8,7 @@ runs:
   using: composite
   steps:
     - name: Apply Docker registry mirror configuration
+      if: ${{ !env.ACT }}
       shell: bash
       env:
         BUILDS_IMAGES: ${{ inputs.builds-images }}

@@ -105,29 +105,44 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: python3 scripts/wait_for_required_check.py "$HEAD_SHA"
 
-  # Round 1.
-  ducklake-stack:
+  # Round 1: post-merge coverage floors and installed provider artifacts.
+  coverage:
     needs: [select, wait]
+    if: >-
+      ${{ !cancelled() && needs.wait.result == 'success' &&
+      contains(fromJSON(needs.select.outputs.lanes), 'coverage') }}
+    uses: ./.github/workflows/coverage.yml
+
+  provider-artifacts:
+    needs: [select, wait]
+    if: >-
+      ${{ !cancelled() && needs.wait.result == 'success' &&
+      contains(fromJSON(needs.select.outputs.lanes), 'provider-artifacts') }}
+    uses: ./.github/workflows/provider-artifacts.yml
+
+  # Round 2. A lane that failed or was not selected does not stop it.
+  ducklake-stack:
+    needs: [select, wait, coverage, provider-artifacts]
     if: >-
       ${{ !cancelled() && needs.wait.result == 'success' &&
       contains(fromJSON(needs.select.outputs.lanes), 'ducklake-stack') }}
     uses: ./.github/workflows/ducklake-stack.yml
 
   lived-in-project:
-    needs: [select, wait]
+    needs: [select, wait, coverage, provider-artifacts]
     if: >-
       ${{ !cancelled() && needs.wait.result == 'success' &&
       contains(fromJSON(needs.select.outputs.lanes), 'lived-in-project') }}
     uses: ./.github/workflows/lived-in-project.yml
 
   scale-benchmark:
-    needs: [select, wait]
+    needs: [select, wait, coverage, provider-artifacts]
     if: >-
       ${{ !cancelled() && needs.wait.result == 'success' &&
       contains(fromJSON(needs.select.outputs.lanes), 'scale-benchmark') }}
     uses: ./.github/workflows/scale-benchmark.yml
 
-  # Round 2. A lane that failed or was not selected does not stop it.
+  # Round 3. A lane that failed or was not selected does not stop it.
   crash-recovery:
     needs: [select, wait, ducklake-stack, lived-in-project, scale-benchmark]
     if: >-
@@ -198,6 +213,8 @@ jobs:
     needs:
       - select
       - wait
+      - coverage
+      - provider-artifacts
       - ducklake-stack
       - lived-in-project
       - scale-benchmark

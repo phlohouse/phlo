@@ -20,6 +20,9 @@ permissions:
 
 jobs:
   build:
+    concurrency:
+      group: docs-build-${{ github.ref }}
+      cancel-in-progress: true
     uses: ./.github/workflows/docs-build.yml
     with:
       keep-site: true
