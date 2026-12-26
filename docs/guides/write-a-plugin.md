@@ -367,6 +367,10 @@ the package. Images that accept contributions say so in their manifest with
 two places in their Dockerfile: `# phlo:image-build-stages` before the runtime
 stage, and `# phlo:image-build-runtime` inside it.
 
+A Phlo installed from a git repository is newer than any published image. A
+service whose image holds Phlo itself says `build.holds_phlo: true`, and its
+image is then built from the installed commit instead of pulled.
+
 Register a function under the `phlo.image_builds` entry point group. `phlo
 services init` calls it with the project root; return `None` when the project
 does not need you, so other projects keep the published images:

@@ -25,6 +25,8 @@ WORKDIR /app
 ARG PHLO_VERSION=
 ARG PHLO_API_VERSION=
 ARG PHLO_WHEELHOUSE=
+# Set by `phlo services init` when phlo itself was installed from a git repository.
+ARG PHLO_GIT_SOURCE=
 ARG PHLO_API_EXTRAS=dagster,dlt,iceberg,nessie,trino
 # Set by `phlo services init --dev`: the mounted workspace installs the
 # providers when the container starts (see entrypoint.sh).
@@ -67,7 +69,9 @@ RUN set -eux; \
     PHLO_API_REQUIREMENT="phlo-api"; \
     if [ -n "${PHLO_API_EXTRAS:-}" ]; then PHLO_API_REQUIREMENT="phlo-api[$PHLO_API_EXTRAS]"; fi; \
     if [ -n "$PHLO_API_VERSION" ]; then PHLO_API_REQUIREMENT="$PHLO_API_REQUIREMENT==$PHLO_API_VERSION"; fi; \
-    if [ -n "$PHLO_WHEELHOUSE" ]; then \
+    if [ -n "$PHLO_GIT_SOURCE" ]; then \
+        uv pip install --system --prerelease if-necessary-or-explicit "phlo @ $PHLO_GIT_SOURCE" "phlo-api${PHLO_API_EXTRAS:+[$PHLO_API_EXTRAS]} @ $PHLO_GIT_SOURCE#subdirectory=packages/phlo-api"; \
+    elif [ -n "$PHLO_WHEELHOUSE" ]; then \
         test -d /opt/phlo-wheelhouse; \
         uv pip install --system --no-index --no-deps --reinstall --find-links /opt/phlo-wheelhouse "$PHLO_REQUIREMENT" "$PHLO_API_REQUIREMENT"; \
         python -c 'import importlib.metadata as md; print("\n".join(r.split(";", 1)[0].strip() for r in (md.metadata("phlo").get_all("Requires-Dist") or []) if " @ " in r))' > /tmp/phlo-url-requirements.txt; \

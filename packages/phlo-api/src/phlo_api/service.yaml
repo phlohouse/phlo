@@ -13,12 +13,15 @@ build:
         PHLO_VERSION: ${PHLO_VERSION:-}
         PHLO_API_VERSION: ${PHLO_API_VERSION:-}
         PHLO_WHEELHOUSE: ${PHLO_WHEELHOUSE:-}
+        PHLO_GIT_SOURCE: ${PHLO_GIT_SOURCE:-}
         PHLO_API_EXTRAS: ${PHLO_API_EXTRAS-dagster,dlt,iceberg,nessie,trino}
         # "true" in a development stack (`phlo services init --dev`).
         PHLO_DEV_MODE: ""
     # Installed packages can extend this image (see the Dockerfile's
     # phlo:image-build markers); an extended image is built here, not pulled.
     extension_point: phlo-runtime
+    # A phlo installed from git builds this image from its own commit.
+    holds_phlo: true
 
 depends_on:
     - postgres

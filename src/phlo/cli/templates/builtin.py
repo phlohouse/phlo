@@ -8,7 +8,6 @@ never values.
 
 from __future__ import annotations
 
-import json
 import re
 import unicodedata
 from importlib import metadata
@@ -24,6 +23,7 @@ from phlo.cli.templates._readme import (
 )
 from phlo.cli.templates.models import TemplateMetadata, TemplateRenderContext
 from phlo.plugins.compose.artifacts import render_shared_gitignore
+from phlo.plugins.compose.git_source import git_install
 
 
 def _write_text(path: Path, content: str) -> None:
@@ -87,16 +87,14 @@ def _requirement(package: str) -> str:
     # rather than bare phlo; otherwise `uv sync` installs no service plugins.
     name = "phlo[defaults]" if package == "phlo" else package
     try:
-        record = metadata.distribution(package).read_text("direct_url.json")
+        source = git_install(package)
     except metadata.PackageNotFoundError:
         return name
-    source = json.loads(record) if record else {}
-    git = source.get("vcs_info") or {}
-    if git.get("vcs") != "git":
+    if source is None:
         return name
-    revision = f"@{git['requested_revision']}" if git.get("requested_revision") else ""
-    folder = f"#subdirectory={source['subdirectory']}" if source.get("subdirectory") else ""
-    return f"{name} @ git+{source['url']}{revision}{folder}"
+    revision = f"@{source.requested}" if source.requested else ""
+    folder = f"#subdirectory={source.folder}" if source.folder else ""
+    return f"{name} @ git+{source.url}{revision}{folder}"
 
 
 def package_name(project_name: str) -> str:

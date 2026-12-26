@@ -24,6 +24,8 @@ build:
   # Installed packages can extend this image (see the Dockerfile's
   # phlo:image-build markers); an extended image is built here, not pulled.
   extension_point: phlo-runtime
+  # A phlo installed from git builds this image from its own commit.
+  holds_phlo: true
 
 uses:
   - object_store

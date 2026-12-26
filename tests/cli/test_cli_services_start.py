@@ -2508,3 +2508,32 @@ def test_production_start_refuses_failed_readiness_unless_explicitly_allowed(
     err = capsys.readouterr().err
     assert "WARNING: starting production although the readiness checks failed" in err
     assert "WARNING: audit.key_backend: audit HMAC keys are not configured" in err
+
+
+def test_services_start_passes_changed_settings_on_to_compose(
+    monkeypatch: pytest.MonkeyPatch, tmp_path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from phlo.cli.commands.services import start as start_module
+    from phlo.config.layout import env_defaults_path
+
+    phlo_dir = tmp_path / ".phlo"
+    defaults = env_defaults_path(phlo_dir)
+    defaults.parent.mkdir(parents=True, exist_ok=True)
+    defaults.write_text("# Ports\nPOSTGRES_PORT=10000\nKEPT=1\nDB_PASSWORD=\n")
+    compose = phlo_dir / "docker-compose.yml"
+    compose.write_text("ports: ['${POSTGRES_PORT:-10000}:5432', '${API_PORT:-4000}:4000']\n")
+    (tmp_path / "phlo.yaml").write_text(
+        "env:\n  POSTGRES_PORT: 10100\n  API_PORT: 4100\n  UNUSED: 1\n  DB_PASSWORD: secret\n"
+    )
+    database = SimpleNamespace(env_vars={"DB_PASSWORD": {"secret": True}, "POSTGRES_PORT": {}})
+    discovery = SimpleNamespace(discover=lambda: {"postgres": database})
+    monkeypatch.setattr(start_module, "git_source_env", dict)
+
+    start_module._update_generated_settings(phlo_dir, tmp_path, compose, discovery)
+    written = "# Ports\nPOSTGRES_PORT=10100\nKEPT=1\nDB_PASSWORD=\nAPI_PORT=4100\n"
+    assert defaults.read_text() == written
+    assert "Updated API_PORT, POSTGRES_PORT in" in capsys.readouterr().out
+
+    start_module._update_generated_settings(phlo_dir, tmp_path, compose, discovery)
+    assert defaults.read_text() == written
+    assert capsys.readouterr().out == ""

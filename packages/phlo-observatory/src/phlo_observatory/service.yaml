@@ -8,6 +8,8 @@ image: ghcr.io/phlohouse/phlo-observatory:0.20.0
 build:
   context: source
   dockerfile: Dockerfile
+  # A phlo installed from git builds this image from its own commit.
+  holds_phlo: true
 
 depends_on:
   - phlo-api

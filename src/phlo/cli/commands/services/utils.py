@@ -63,6 +63,7 @@ from phlo.infrastructure.sign_in import (
 from phlo.logging import get_logger
 from phlo.plugins.compose.backup import apply_backup_overlays
 from phlo.plugins.compose.generator import UV_LOCK_METADATA_FILES
+from phlo.plugins.compose.git_source import git_source_env
 from phlo.plugins.compose.limits import ContainerLimits
 from phlo.plugins.compose.native import native_state_path, read_native_state
 from phlo.plugins.compose.runtime_dirs import GIT_DIR, NOTEBOOK_GIT_ENV, prepare_runtime_directories
@@ -172,7 +173,7 @@ def apply_uv_lock_env_override(
     staged = stage_uv_lock_metadata(phlo_dir.parent, phlo_dir)
     if staged:
         env_overrides.setdefault(UV_LOCKED_ENV_VAR, "true")
-    return env_overrides
+    return {**git_source_env(), **env_overrides}
 
 
 def stale_generated_build_inputs(
@@ -1643,6 +1644,7 @@ def plan_stack(discovery, config: dict, phlo_dir: Path) -> PlannedStack:
         raise user_error("cannot prepare service files", details={"Error": str(exc)}) from exc
     if is_uv_managed(phlo_dir.parent):
         env_overrides.setdefault(UV_LOCKED_ENV_VAR, "true")
+    env_overrides = {**git_source_env(), **env_overrides}
     # A dev-mode stack keeps mounting the same phlo source after regeneration.
     phlo_src_path = _existing_dev_source(phlo_dir)
     dev = {"dev_mode": True, "phlo_src_path": phlo_src_path} if phlo_src_path else {}
