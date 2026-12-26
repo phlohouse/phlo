@@ -1,6 +1,7 @@
 """Candidate ingestion preserves actor, immutable review and real run/result identity."""
 
 import asyncio
+import functools
 import hashlib
 import json
 from collections import OrderedDict
@@ -20,7 +21,12 @@ from security_test_support import authenticated_client
 
 from phlo_api.api import v1_upload_ingestion as ingestion
 from phlo_api.observatory_api import dagster
+from phlo_api.observatory_api.observatory_workflow_wizard import file_upload_source_kind
 from phlo_api.sql_access import QueryDeniedError
+
+# The real answer about the installed packages, asked once: asking discovers every plugin,
+# again after each test, and these tests use only the provider's name.
+_installed_upload_source = functools.cache(file_upload_source_kind)
 
 
 @pytest.fixture
@@ -64,6 +70,7 @@ def candidate(monkeypatch, tmp_path):
     }
     monkeypatch.setattr(ingestion, "provision_candidate", AsyncMock(return_value=binding))
     monkeypatch.setattr(ingestion, "verify_candidate", AsyncMock(return_value="base-head"))
+    monkeypatch.setattr(ingestion, "file_upload_source_kind", _installed_upload_source)
     monkeypatch.setattr(ingestion, "resolve_dagster_url", lambda: "http://dagster.test")
     monkeypatch.setattr(
         dagster,
