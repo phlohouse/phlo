@@ -143,6 +143,63 @@ def test_dbt_transformer_execution(dbt_project_dir):
     assert not (project_dir / "target" / "catalog.json").exists()
 
 
+def test_a_build_reports_the_table_and_the_checks_of_each_model(dbt_project_dir, monkeypatch):
+    """A failed test stops the build, and the event still says which one it was."""
+    project_dir, dbt_exe = dbt_project_dir
+    env = os.environ.copy()
+    env["DBT_PROFILES_DIR"] = str(project_dir)
+    _skip_if_duckdb_adapter_missing(dbt_exe, project_dir, env)
+    (project_dir / "models" / "example" / "schema.yml").write_text(
+        yaml.dump(
+            {
+                "version": 2,
+                "models": [
+                    {
+                        "name": "my_first_dbt_model",
+                        "columns": [
+                            {
+                                "name": "id",
+                                "tests": [
+                                    "not_null",
+                                    {"accepted_values": {"values": [2], "quote": False}},
+                                ],
+                            }
+                        ],
+                    }
+                ],
+            }
+        )
+    )
+
+    from phlo.hooks.events import TransformEvent
+
+    from phlo_dbt.transformer import DbtTransformer
+
+    events = []
+    monkeypatch.setattr("phlo.hooks.bus.HookBus.emit", lambda self, event: events.append(event))
+    result = DbtTransformer(
+        context=None,
+        logger=get_logger("test_dbt"),
+        project_dir=project_dir,
+        profiles_dir=project_dir,
+        target="dev",
+        dbt_executable=dbt_exe,
+    ).run_transform()
+
+    assert result.status == "failure"
+    [end] = [
+        event
+        for event in events
+        if isinstance(event, TransformEvent) and event.event_type == "transform.end"
+    ]
+    assert end.metrics["relations"] == {"my_first_dbt_model": "main.my_first_dbt_model"}
+    checks = end.metrics["quality_checks"]["my_first_dbt_model"]
+    assert sorted((check["check_name"].split("__")[1], check["passed"]) for check in checks) == [
+        ("accepted_values", False),
+        ("not_null", True),
+    ]
+
+
 def test_isolated_builds_reuse_parsing_and_validate_changed_inputs(dbt_project_dir):
     """Real dbt owns cache invalidation; Phlo must never reuse build outputs."""
     import json

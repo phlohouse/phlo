@@ -857,3 +857,70 @@ def test_lineage_names_the_table_each_model_read_from_a_load_of_several():
     }
 
     assert replaced == {"gold.accounts": ["crm.account"], "gold.deals": ["crm.deal", "crm.owner"]}
+
+
+def test_an_asset_that_the_event_names_only_by_key_is_found_by_its_declared_table() -> None:
+    # A run of one model knows the models it reads by key alone. Without their
+    # tables, the catalogue listed each of them a second time under that key.
+    from phlo.capabilities.specs import AssetSpec
+
+    from phlo_catalog_plugin.asset_facts import facts_from_specs
+
+    facts = facts_from_specs(
+        AssetSpec(
+            key=key,
+            group=None,
+            description=None,
+            tags={"asset_type": "transform"},
+            metadata={"phlo/relation": f"gold.{key}"},
+        )
+        for key in ("orders", "sales")
+    )
+    lineage = LineageEvent(event_type="lineage.edges", edges=[("orders", "sales")])
+    [replaced] = translate_hook_event(lineage, project="shop", facts=facts)
+    assert replaced["data"]["downstream_urn"] == "phlo:shop:gold.sales"
+    assert replaced["data"]["upstreams"] == [{"urn": "phlo:shop:gold.orders"}]
+
+    # The load reads an outside table that happens to have the name of a model.
+    loaded = LineageEvent(
+        event_type="lineage.edges",
+        edges=[("orders", "sha256:1"), ("sha256:1", "raw.orders")],
+    )
+    source, replaced = translate_hook_event(loaded, project="shop", facts=facts)
+    assert source["data"]["urn"] == "ext:source:orders"
+    assert replaced["data"]["upstreams"] == [{"urn": "ext:source:orders"}]
+
+    failed = TransformEvent(
+        event_type="transform.end", tool="dbt", model_names=["sales"], status="failure"
+    )
+    upsert = translate_hook_event(failed, project="shop", store="", facts=facts)[0]
+    assert upsert["data"]["urn"] == "phlo:shop:gold.sales"
+
+
+def test_the_checks_of_a_model_reach_its_table() -> None:
+    event = TransformEvent(
+        event_type="transform.end",
+        tool="dbt",
+        model_names=["sales"],
+        status="failure",
+        metrics={
+            "relations": {"sales": "gold.sales"},
+            "quality_checks": {
+                "sales": [
+                    {"check_name": "unique_id", "passed": True},
+                    {"check_name": "no_refunds", "passed": False},
+                ]
+            },
+        },
+    )
+    payloads = translate_hook_event(event, project="shop", store="")
+    last_run, quality = (
+        item["data"] for item in payloads if item["event_type"] == "catalog.signal.recorded"
+    )
+    assert "quality_checks" not in last_run["payload"]
+    assert (quality["urn"], quality["kind"], quality["status"]) == (
+        "phlo:shop:gold.sales",
+        "quality",
+        "failing",
+    )
+    assert quality["payload"]["failed_checks"] == ["no_refunds"]

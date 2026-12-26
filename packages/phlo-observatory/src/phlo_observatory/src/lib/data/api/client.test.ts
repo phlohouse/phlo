@@ -361,6 +361,18 @@ describe('Phlo API response boundary', () => {
     ).rejects.toThrow('Phlo API response did not match the expected contract.')
   })
 
+  it('takes an answer without content for what it is, and an empty one for a fault', async () => {
+    expect(
+      await parseApiResponse({
+        response: new Response(null, { status: 204 }),
+        schema: z.unknown(),
+      }),
+    ).toBeNull()
+    await expect(
+      parseApiResponse({ response: new Response(''), schema: z.unknown() }),
+    ).rejects.toThrow('Phlo API returned invalid JSON.')
+  })
+
   it('rejects malformed JSON rather than returning empty data', async () => {
     await expect(
       parseApiResponse({

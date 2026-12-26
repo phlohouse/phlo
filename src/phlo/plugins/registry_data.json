@@ -340,7 +340,7 @@
     "catalog": {
       "type": "service",
       "package": "phlo-catalog-plugin",
-      "description": "The catalogue people look tables up in (phlo-catalog)",
+      "description": "The catalogue behind the Catalogue page of Observatory (phlo-catalog)",
       "author": "Phlo Team",
       "homepage": "https://github.com/iamgp/phlo/tree/main/packages/phlo-catalog-plugin",
       "tags": ["catalog", "metadata"],
@@ -350,7 +350,7 @@
         "does": "Look tables up, and read what they mean and who owns them.",
         "group": "find",
         "keeps": "What people wrote in it is kept, and is back when you add it again.",
-        "opens": "8085",
+        "opens": "/extensions/catalog",
         "no_use_without_containers": "It needs the pg_trgm extension of PostgreSQL, which the PostgreSQL of this lakehouse comes without."
       }
     },

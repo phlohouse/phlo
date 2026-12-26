@@ -1,5 +1,5 @@
 name: catalog
-description: The catalogue people look tables up in (phlo-catalog)
+description: The catalogue behind the Catalogue page of Observatory (phlo-catalog)
 category: metadata
 default: false
 
@@ -8,7 +8,7 @@ tool:
   does: Look tables up, and read what they mean and who owns them.
   group: find
   keeps: What people wrote in it is kept, and is back when you add it again.
-  opens: "8085"
+  opens: "/extensions/catalog"
   no_use_without_containers: >-
     It needs the pg_trgm extension of PostgreSQL, which the PostgreSQL of this lakehouse comes without.
 
@@ -55,7 +55,7 @@ compose:
 env_vars:
   PHLO_CATALOG_PORT:
     default: 8085
-    description: Host port for the phlo-catalog HTTP service
+    description: Port on this computer of the catalogue's API. The page to look at is in Observatory.
   PHLO_CATALOG_URL:
     default: "http://catalog:8085"
     description: Base URL of phlo-catalog; on this computer, `catalog` stands for localhost with PHLO_CATALOG_PORT

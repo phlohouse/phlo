@@ -55,6 +55,8 @@ def test_non_documentation_under_docs_and_unknown_package_inputs_fail_open() -> 
 
 def test_observatory_metadata_selects_frontend() -> None:
     assert select({"packages/phlo-observatory/pyproject.toml"})["frontend"] is True
+    page = "packages/phlo-catalog-plugin/src/phlo_catalog_plugin/observatory_assets/catalog.js"
+    assert select({page})["frontend"] is True
 
 
 def test_api_changes_run_real_client_contract_and_browser_gates() -> None:

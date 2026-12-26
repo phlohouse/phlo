@@ -114,6 +114,19 @@ class RunEvents:
         """Map each asset key to the relation the engine writes."""
         return {key: model.target for key, model in models.items()}
 
+    def relations_read(self, models: Mapping[str, WorkspaceModel]) -> dict[str, str]:
+        """Map the asset key of each model that ``models`` read to its relation.
+
+        A run of one model has the others only as names, and a reader of the lineage
+        knows a table by its relation.
+        """
+        read = {dep for model in models.values() for dep in model.depends_on}
+        return {
+            self._keys[model.name]: model.target
+            for model in self._workspace.models
+            if model.name in read and model.name in self._keys
+        }
+
     def tables_read(self, models: Mapping[str, WorkspaceModel]) -> dict[str, dict[str, list[str]]]:
         """Return which source tables each model reads from each asset that writes them."""
         readers: dict[str, dict[str, list[str]]] = {}
@@ -138,8 +151,17 @@ class RunEvents:
         """Report that the engine invocation started."""
         self._transform.emit_start()
 
-    def finish(self, *, error: str | None, payload: Mapping[str, Any] | None) -> None:
-        """Report the invocation's outcome, then the lineage of the models it built."""
+    def finish(
+        self,
+        *,
+        error: str | None,
+        payload: Mapping[str, Any] | None,
+        checks: Mapping[str, list[dict[str, Any]]] | None = None,
+    ) -> None:
+        """Report the invocation's outcome, then the lineage of the models it built.
+
+        ``checks`` has the results of each model's tests by asset key.
+        """
         report = payload or {}
         self._transform.emit_end(
             status="failure" if error else "success",
@@ -150,6 +172,7 @@ class RunEvents:
                 "transform_plan_id": report.get("plan_id"),
                 "transform_status": report.get("status"),
                 "transform_counts": report.get("counts") or {},
+                **({"quality_checks": dict(checks)} if checks else {}),
             },
         )
         if payload:
@@ -171,7 +194,7 @@ class RunEvents:
                 asset_keys=list(built),
                 metadata={
                     "source": TOOL,
-                    "relations": self.relations(built),
+                    "relations": {**self.relations_read(built), **self.relations(built)},
                     "tables_read": self.tables_read(built),
                 },
                 operation_id=f"transform:{report.get('run_id') or 'run'}",

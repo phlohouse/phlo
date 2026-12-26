@@ -101,7 +101,9 @@ def select(paths: set[str], root: Path = ROOT) -> dict[str, object]:
 
     affected = with_dependents(package_changes)
     frontend = "phlo-api" in affected or any(
-        path.startswith("packages/phlo-observatory/") for path in paths
+        # The pages that other packages bring are tested with Observatory's own.
+        path.startswith("packages/phlo-observatory/") or "/observatory_assets/" in path
+        for path in paths
     )
     return {
         "packages": sorted(affected),

@@ -312,6 +312,13 @@ function formatTime(iso) {
   }
 }
 
+const NO_TERM = { name: '', definition: '', parentId: '' }
+
+/** Every term of the glossary, with those that belong under others. */
+function flattenTerms(nodes) {
+  return nodes.flatMap((node) => [node.term, ...flattenTerms(node.children || [])])
+}
+
 export function CatalogExtensionPage() {
   const React = typeof globalThis !== 'undefined' ? globalThis.__phloReact : null
   if (!React) return 'React runtime is not available for phlo-catalog extension.'
@@ -346,6 +353,8 @@ export function CatalogExtensionPage() {
   const [newOwner, setNewOwner] = useState('')
   const [newOwnerRole, setNewOwnerRole] = useState('owner')
   const [saveMsg, setSaveMsg] = useState(null)
+  const [newTerm, setNewTerm] = useState(NO_TERM)
+  const [termMsg, setTermMsg] = useState(null)
 
   const runSearch = useCallback(async (q, facets) => {
     const params = new URLSearchParams({ limit: '50' })
@@ -511,6 +520,61 @@ export function CatalogExtensionPage() {
     await selectAsset(selected.id)
   }
 
+  const loadTerms = async () => setTerms(await apiFetch('/api/v1/catalog/terms/tree'))
+
+  const setAssetTerms = async (names) => {
+    setTermMsg(null)
+    try {
+      const updated = await apiFetch(`/api/v1/catalog/assets/${encodeURIComponent(selected.id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ term_names: names }),
+      })
+      setSelected(updated)
+      await Promise.all([loadTerms(), runSearch(query, activeFacet)])
+      if (selectedTermId) await selectTerm(selectedTermId)
+    } catch {
+      setTermMsg('Unable to save (check catalog.edit permission).')
+    }
+  }
+
+  const addTerm = async (event) => {
+    event.preventDefault()
+    const name = newTerm.name.trim()
+    if (!name) return
+    setTermMsg(null)
+    if (flattenTerms(terms).some((term) => term.name.toLowerCase() === name.toLowerCase())) {
+      setTermMsg(`The glossary has "${name}" already.`)
+      return
+    }
+    try {
+      const created = await apiFetch('/api/v1/catalog/terms', {
+        method: 'POST',
+        body: JSON.stringify({
+          name,
+          definition: newTerm.definition.trim(),
+          parent_id: newTerm.parentId || null,
+        }),
+      })
+      setNewTerm(NO_TERM)
+      await loadTerms()
+      await selectTerm(created.id)
+    } catch {
+      setTermMsg('Unable to add the term (check catalog.edit permission).')
+    }
+  }
+
+  const removeTerm = async (termId) => {
+    setTermMsg(null)
+    try {
+      await apiFetch(`/api/v1/catalog/terms/${encodeURIComponent(termId)}`, { method: 'DELETE' })
+      setSelectedTermId(null)
+      setTermAssets([])
+      await loadTerms()
+    } catch {
+      setTermMsg('Unable to remove the term (check catalog.edit permission).')
+    }
+  }
+
   const selectTerm = async (termId) => {
     setSelectedTermId(termId)
     const assets = await apiFetch(`/api/v1/catalog/terms/${encodeURIComponent(termId)}/assets`)
@@ -556,6 +620,9 @@ export function CatalogExtensionPage() {
       label: `${b.value} (${b.count})`,
     })),
   ]
+
+  const assetTermIds = new Set(((selected && selected.terms) || []).map((term) => term.id))
+  const freeTerms = flattenTerms(terms).filter((term) => !assetTermIds.has(term.id))
 
   const renderTermTree = (nodes, depth = 0) =>
     el(
@@ -882,33 +949,69 @@ export function CatalogExtensionPage() {
           el('button', { type: 'submit', className: 'phlo-cat-btn' }, 'Add tag'),
         ),
       ),
-      // Glossary terms
-      selected.terms && selected.terms.length
-        ? el(
-            'div',
-            null,
-            el('div', { className: 'phlo-cat-section-title' }, 'Glossary Terms'),
-            el(
-              'div',
-              { className: 'phlo-cat-facets' },
-              selected.terms.map((tm) =>
+      // Glossary terms (inline add/remove)
+      el(
+        'div',
+        null,
+        el('div', { className: 'phlo-cat-section-title' }, 'Glossary terms'),
+        el(
+          'div',
+          { className: 'phlo-cat-facets', style: { marginBottom: '8px' } },
+          (selected.terms || []).length
+            ? selected.terms.map((tm) =>
                 el(
-                  'button',
-                  {
-                    key: tm.id,
-                    type: 'button',
-                    className: 'phlo-cat-pill',
-                    onClick: () => {
-                      setView('glossary')
-                      selectTerm(tm.id)
+                  'span',
+                  { key: tm.id, className: 'phlo-cat-badge' },
+                  el(
+                    'button',
+                    {
+                      type: 'button',
+                      title: tm.definition || undefined,
+                      onClick: () => {
+                        setView('glossary')
+                        selectTerm(tm.id)
+                      },
+                      style: { border: 'none', background: 'transparent', cursor: 'pointer', color: 'inherit', font: 'inherit', padding: 0 },
                     },
-                  },
-                  tm.name,
+                    tm.name,
+                  ),
+                  el(
+                    'button',
+                    {
+                      type: 'button',
+                      onClick: () =>
+                        setAssetTerms(selected.terms.filter((t) => t.id !== tm.id).map((t) => t.name)),
+                      'aria-label': `Remove term ${tm.name}`,
+                      style: { border: 'none', background: 'transparent', cursor: 'pointer', color: 'inherit', padding: '0 2px' },
+                    },
+                    '×',
+                  ),
                 ),
+              )
+            : el('span', { className: 'phlo-cat-muted', style: { fontSize: '12px' } }, 'No terms'),
+        ),
+        freeTerms.length
+          ? el(
+              'select',
+              {
+                value: '',
+                'aria-label': 'Add a glossary term',
+                onChange: (e) =>
+                  setAssetTerms([...(selected.terms || []).map((t) => t.name), e.target.value]),
+                className: 'phlo-cat-input',
+              },
+              el('option', { value: '', disabled: true }, 'Add term…'),
+              freeTerms.map((term) => el('option', { key: term.id, value: term.name }, term.name)),
+            )
+          : terms.length
+            ? null
+            : el(
+                'button',
+                { type: 'button', className: 'phlo-cat-btn', onClick: () => setView('glossary') },
+                'Write the first term',
               ),
-            ),
-          )
-        : null,
+        termMsg ? el('p', { role: 'alert', className: 'phlo-cat-muted', style: { fontSize: '12px' } }, termMsg) : null,
+      ),
     )
 
   return el(
@@ -941,7 +1044,7 @@ export function CatalogExtensionPage() {
             'data-active': String(view === 'glossary'),
             onClick: () => setView('glossary'),
           },
-          `Glossary (${terms.length})`,
+          `Glossary (${flattenTerms(terms).length})`,
         ),
       ),
     ),
@@ -954,7 +1057,55 @@ export function CatalogExtensionPage() {
             { className: 'phlo-cat-pane' },
             terms.length
               ? renderTermTree(terms)
-              : el('p', { className: 'phlo-cat-muted' }, 'No glossary terms defined yet.'),
+              : el(
+                  'p',
+                  { className: 'phlo-cat-muted' },
+                  'No terms yet. A term says what a word means here, such as revenue, and which tables hold it.',
+                ),
+            el(
+              'form',
+              { onSubmit: addTerm, className: 'phlo-cat-card', style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
+              el('div', { className: 'phlo-cat-section-title', style: { marginBottom: 0 } }, 'New term'),
+              el('input', {
+                value: newTerm.name,
+                onChange: (e) => setNewTerm({ ...newTerm, name: e.target.value }),
+                placeholder: 'Term',
+                'aria-label': 'Term',
+                className: 'phlo-cat-input',
+                style: { flex: 'none' },
+              }),
+              el('textarea', {
+                rows: 2,
+                value: newTerm.definition,
+                onChange: (e) => setNewTerm({ ...newTerm, definition: e.target.value }),
+                placeholder: 'What it means',
+                'aria-label': 'What it means',
+                className: 'phlo-cat-input',
+                style: { flex: 'none', resize: 'vertical' },
+              }),
+              terms.length
+                ? el(
+                    'select',
+                    {
+                      value: newTerm.parentId,
+                      'aria-label': 'Belongs under',
+                      onChange: (e) => setNewTerm({ ...newTerm, parentId: e.target.value }),
+                      className: 'phlo-cat-input',
+                      style: { flex: 'none' },
+                    },
+                    el('option', { value: '' }, 'Belongs under no other term'),
+                    flattenTerms(terms).map((term) =>
+                      el('option', { key: term.id, value: term.id }, `Belongs under ${term.name}`),
+                    ),
+                  )
+                : null,
+              el(
+                'button',
+                { type: 'submit', className: 'phlo-cat-btn phlo-cat-btn-primary', style: { alignSelf: 'flex-start' } },
+                'Add term',
+              ),
+              termMsg ? el('p', { role: 'alert', className: 'phlo-cat-muted', style: { fontSize: '12px', margin: 0 } }, termMsg) : null,
+            ),
           ),
           el(
             'div',
@@ -994,7 +1145,20 @@ export function CatalogExtensionPage() {
                           ),
                         ),
                       )
-                    : el('p', { className: 'phlo-cat-muted' }, 'No assets linked to this term yet.'),
+                    : el(
+                        'div',
+                        { style: { display: 'flex', flexDirection: 'column', gap: '10px', alignItems: 'flex-start' } },
+                        el(
+                          'p',
+                          { className: 'phlo-cat-muted', style: { margin: 0 } },
+                          'No assets linked to this term yet. Open one under Assets and choose the term there.',
+                        ),
+                        el(
+                          'button',
+                          { type: 'button', className: 'phlo-cat-btn', onClick: () => removeTerm(selectedTermId) },
+                          'Remove term',
+                        ),
+                      ),
                 ),
           ),
         )
@@ -1134,7 +1298,7 @@ export function CatalogExtensionPage() {
                               className: 'phlo-cat-btn',
                               style: { textDecoration: 'none', fontSize: '12px', padding: '5px 10px' },
                             },
-                            'Open in Assets ↗',
+                            'Open in Tables ↗',
                           )
                         : null,
                       el('span', { className: 'phlo-cat-badge phlo-cat-mono' }, selected.kind),
