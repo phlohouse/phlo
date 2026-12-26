@@ -11,9 +11,12 @@ import json
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from importlib import metadata
+from pathlib import Path
 from typing import Any
 
+from phlo.config.layout import env_defaults_path
 from phlo.plugins.base.image_build import ImageBuildContribution
+from phlo.plugins.compose.env import update_env_settings
 
 GIT_SOURCE_ENV = "PHLO_GIT_SOURCE"
 GIT_COMMIT_ENV = "PHLO_GIT_COMMIT"
@@ -56,6 +59,24 @@ def git_source_env() -> dict[str, str]:
         GIT_SOURCE_ENV: f"git+{installed.url}@{installed.commit}",
         GIT_COMMIT_ENV: installed.commit,
     }
+
+
+def use_installed_phlo(phlo_dir: Path) -> None:
+    """Name the installed phlo in the settings that Compose reads.
+
+    Going back to a backup brings its settings back too, and the services must still run
+    the phlo that the project has now.
+    """
+    defaults, compose_file = env_defaults_path(phlo_dir), phlo_dir / "docker-compose.yml"
+    if not defaults.is_file() or not compose_file.is_file():
+        return
+    text, changed = update_env_settings(
+        defaults.read_text(encoding="utf-8"),
+        git_source_env(),
+        compose_file.read_text(encoding="utf-8"),
+    )
+    if changed:
+        defaults.write_text(text, encoding="utf-8")
 
 
 def built_here(

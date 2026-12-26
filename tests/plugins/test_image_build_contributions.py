@@ -300,3 +300,16 @@ def test_the_build_source_is_the_commit_that_phlo_came_from(
 
     monkeypatch.setattr(git_source.metadata, "distribution", lambda _name: Installed())
     assert git_source.git_source_env() == expected
+
+
+def test_settings_of_a_backup_name_the_installed_phlo_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = {"PHLO_GIT_COMMIT": "bbb", "PHLO_GIT_SOURCE": "git+https://x@bbb"}
+    monkeypatch.setattr(git_source, "git_source_env", lambda: now)
+    defaults = tmp_path / "overrides/.env"
+    defaults.parent.mkdir()
+    defaults.write_text("PORT=1\nPHLO_GIT_COMMIT=aaa\n")
+    (tmp_path / "docker-compose.yml").write_text("image: x:${PHLO_GIT_COMMIT}\n")
+    git_source.use_installed_phlo(tmp_path)
+    assert defaults.read_text() == "PORT=1\nPHLO_GIT_COMMIT=bbb\n"
