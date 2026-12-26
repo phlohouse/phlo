@@ -10,6 +10,9 @@ that is not part of the release is refused, because the resolver would
 otherwise settle on an old release written for a different Phlo. The project
 then asks for that version or a later one and its lock holds the exact one, so
 that an update moves the package together with Phlo.
+
+A Phlo from a git repository is newer than the published packages, so first-party
+packages then come from that repository, at the commit that the project runs.
 ``allow_unreleased=True`` is the user's explicit opt-out: the requested
 specifier is installed as given, Phlo itself is no longer held fixed, and
 the risk is logged as a warning.
@@ -85,6 +88,38 @@ def pin_to_release(packages: list[str], version: str) -> list[str]:
         extras = f"[{','.join(sorted(requirement.extras))}]" if requirement.extras else ""
         pinned.append(f"{requirement.name}{extras}=={released[name]}")
     return pinned
+
+
+def with_phlo(packages: list[str], *, exact: bool = False) -> list[str]:
+    """Take pinned first-party packages from where the installed Phlo came from.
+
+    That changes nothing for a Phlo from the package index. For one from a git repository
+    they name the branch or tag that Phlo was asked for by, and the project's lock keeps the
+    commit. ``exact`` names the commit itself, for where there is no lock.
+    """
+    from phlo.plugins.compose.git_source import git_install
+
+    source = git_install()
+    if source is None:
+        return packages
+    first_party, _ = release_versions()
+    revision = source.commit if exact else source.requested
+    address = f"git+{source.url}{f'@{revision}' if revision else ''}"
+    found = []
+    for spec in packages:
+        try:
+            requirement = Requirement(spec)
+        except InvalidRequirement:
+            found.append(spec)
+            continue
+        name = canonicalize_name(requirement.name)
+        if name not in first_party:
+            found.append(spec)
+            continue
+        extras = f"[{','.join(sorted(requirement.extras))}]" if requirement.extras else ""
+        folder = "" if name == "phlo" else f"#subdirectory=packages/{name}"
+        found.append(f"{name}{extras} @ {address}{folder}")
+    return found
 
 
 def _or_later(spec: str) -> str:
@@ -168,6 +203,23 @@ def _add_to_project(
     subprocess.run([uv, "sync", "--inexact"], cwd=root, check=True)
 
 
+def drop_from_project(root: Path, package: str) -> None:
+    """Take a package that the project asks for out of its pyproject and lock.
+
+    The environment still has it afterwards. The caller puts the files back on an error.
+    """
+    uv = shutil.which("uv")
+    if uv is None:
+        raise PluginInstallError(f"uv is needed to take {package} out of the project.")
+    result = subprocess.run(
+        [uv, "remove", "--no-sync", package], cwd=root, capture_output=True, text=True
+    )
+    if result.returncode != 0:
+        raise PluginInstallError(f"uv could not remove {package}: {_end_of(result.stderr)}")
+    if _locked_version(root / "uv.lock", canonicalize_name(package)) is not None:
+        raise PluginInstallError(f"Another package of this project needs {package}, so it stays.")
+
+
 def _install_into_interpreter(
     packages: list[str], version: str, uv: str | None, *, hold_phlo: bool = True
 ) -> None:
@@ -220,7 +272,7 @@ def install_packages(
             ),
         )
     else:
-        packages = pin_to_release(packages, version)
+        packages = with_phlo(pin_to_release(packages, version))
     uv = shutil.which("uv")
     root = _project_root((cwd or Path.cwd()).resolve())
     if root is not None and uv is not None:

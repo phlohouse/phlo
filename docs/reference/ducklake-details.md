@@ -37,7 +37,7 @@ Give the catalogue its own schema in a hosted database. Some, such as Supabase, 
 
 ## Bucket settings
 
-Only `s3://` addresses work.
+[`phlo storage use`](../guides/run-a-puddle-or-pond.md#keep-the-data-in-a-bucket) writes these settings and moves the files. Change the settings by hand only if the project has no tables yet. If you change them by hand, Phlo looks for the files in the new place. It does not copy the files there. A bucket address must start with `s3://`.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -75,10 +75,11 @@ uv run phlo services init
 uv run phlo services add rustfs
 ```
 
-If the puddle already has tables on disk, Phlo refuses to continue, because their files are not in the store. Do one of these:
+If the puddle already has tables on disk, Phlo stops with an error. This is because the files of these tables are not in the storage service. To keep the files on disk, set `DUCKLAKE_DATA_PATH: .phlo/ducklake/data` under `env:`. To move the files into the storage service, first add that same setting. Then start the storage service, and run:
 
-- Stay on disk: set `DUCKLAKE_DATA_PATH: .phlo/ducklake/data` under `env:`.
-- Move: copy everything in `.phlo/ducklake/data/` to `s3://lake/ducklake/`, keep the same folders, and then remove the local copy.
+```bash
+uv run phlo storage use here
+```
 
 ## Read a table as it was on a date
 

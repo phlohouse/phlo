@@ -187,6 +187,7 @@ async function lookAfter() {
       `Array.from(document.querySelectorAll('[role=dialog] button')).find((button) => button.textContent.trim() === '${name}').click()`,
     )
   }
+  const fill = (label, words) => browser('find', 'label', label, 'fill', words)
   await browser('open', `${base}/backups?env=staging`)
   await browser('wait', '--text', 'You cannot go back yet')
   await press('Back up now')
@@ -224,14 +225,14 @@ async function lookAfter() {
   await browser('wait', '--text', 'Moves before')
   await capture('01w-moved')
   await browser('open', `${base}/tools?env=staging`)
-  await browser('wait', '--text', '2 more to choose from')
+  await browser('wait', '--text', '3 more you can add')
   await capture('01s-tools')
   await browser('open', `${base}/tools?env=staging&pick=superset`)
   await browser('wait', '--text', 'phlo-superset')
   await capture('01t-add-a-tool')
   await press('Add Superset')
   await browser('wait', '--text', 'Superset is in.')
-  await browser('wait', '--text', '1 added, 1 more to choose from')
+  await browser('wait', '--text', '1 added, 2 more you can add')
   await capture('01u-tool-added')
   await browser('open', `${base}/services?env=staging&pick=warehouse`)
   await browser('wait', '--text', '2 of 2 working')
@@ -291,6 +292,18 @@ async function lookAfter() {
   await press('Close')
   await browser('wait', '--text', 'There is nothing to gain')
   await capture('01zc-tidied')
+  await press('Move the files')
+  await fill(
+    'Address of the bucket',
+    'https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com/lake',
+  )
+  await fill('Access key', 'key-id')
+  await fill('Secret key', 'key-secret')
+  await capture('01zc-move-files')
+  await confirm('Try it and move the files')
+  await browser('wait', '--text', 'The tables use the files in the new place')
+  await press('Close')
+  await browser('wait', '--text', 'Table files in s3://lake/shop/')
   await browser('open', `${base}/system-health?env=staging`)
   await browser('wait', '--text', '31 GB free of 500 GB')
   await capture('01zd-system-health')
@@ -313,6 +326,7 @@ async function lookAfter() {
     'secrets.set',
     'settings.set',
     'storage.tidy',
+    'storage.use.r2',
   ])
   await browser('open', `${base}/?env=staging`)
   await browser('wait', '--text', 'holding up 2 of 7 tables')

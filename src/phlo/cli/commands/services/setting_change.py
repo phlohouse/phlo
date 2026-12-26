@@ -24,8 +24,10 @@ from phlo.cli.commands.services.project_before import ProjectBefore
 from phlo.cli.commands.services.utils import PlannedStack, plan_stack, write_stack
 from phlo.cli.output import user_error
 from phlo.cli.settings_files import write_settings
+from phlo.config.layout import env_defaults_path
 from phlo.config.project import clear_config_cache, runs_without_containers
 from phlo.config.project_file import FileChange, read_project_files
+from phlo.config.project_secrets import read_project_secrets, update_project_secrets
 from phlo.logging import get_logger
 from phlo.plugins.compose.beside_processes import is_job
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
@@ -49,6 +51,8 @@ class SettingChange:
     # Those of ``restarts`` that are processes here, as ``phlo services start --native`` does.
     processes: list[str] = field(default_factory=list)
     stack: PlannedStack | None = None
+    # Project secrets that go with the settings; None removes one.
+    secrets: dict[str, str | None] = field(default_factory=dict)
 
     @property
     def containers(self) -> list[str]:
@@ -154,8 +158,30 @@ def _processes(root: Path):
     return ProcessStack(root)
 
 
-def apply(root: Path, change: SettingChange, *, report: Report) -> None:
-    """Write the settings and restart what gets them, or put the project back as it was."""
+def services_of(root: Path) -> Any:
+    """What stops and starts this project's services: its containers, or its processes."""
+    return _processes(root) if runs_without_containers(root) else _containers(root)
+
+
+def not_working(root: Path, change: SettingChange) -> list[str]:
+    """The containers that would restart and do not work now, so nobody waits for them."""
+    return services_of(root).wait_healthy(change.containers, 0) if change.containers else []
+
+
+def apply(
+    root: Path,
+    change: SettingChange,
+    *,
+    report: Report,
+    broken: list[str] | None = None,
+    check: Callable[[], None] | None = None,
+) -> None:
+    """Write the settings and restart what gets them, or put the project back as it was.
+
+    ``broken`` names the containers that did not work before, for a caller that has stopped
+    them all by now. ``check`` looks at the new settings before anything starts with them,
+    and raises a ClickException to have the old ones back.
+    """
     phlo_dir = root / ".phlo"
     before = ProjectBefore.of(root)
     if change.stack is not None:
@@ -163,22 +189,40 @@ def apply(root: Path, change: SettingChange, *, report: Report) -> None:
         services = _containers(root)
     else:
         services = _processes(root) if runs_without_containers(root) else None
-    broken = services.wait_healthy(change.containers, 0) if services and change.containers else []
+        before.keep([env_defaults_path(phlo_dir)])
+    if broken is None:
+        broken = not_working(root, change)
+    kept = read_project_secrets(phlo_dir) if change.secrets else {}
+    secrets = {name: kept.get(name) for name in change.secrets}
     # Outside of what is put back: refused, it wrote nothing, and someone's edit has to stay.
     write_settings(root, change.files)
     try:
         clear_config_cache()
         if change.stack is not None:
             write_stack(change.stack, copy.deepcopy(change.config), phlo_dir)
+        elif services is not None:
+            _write_defaults(root)
+        if change.secrets:
+            update_project_secrets(phlo_dir, change.secrets)
+        if check is not None:
+            check()
         if services is not None:
             _bring_up(services, change, broken, report)
     except (rotation.RotationError, click.ClickException, OSError) as failure:
         said = failure.format_message() if isinstance(failure, click.ClickException) else failure
         report("Putting the settings back as they were...")
-        _put_back(root, change, before, services, broken, report)
+        _put_back(root, change, before, secrets, services, broken, report)
         raise user_error(
             f"{said}\nThe settings are as they were before.", reason_code="settings_put_back"
         ) from failure
+
+
+def _write_defaults(root: Path) -> None:
+    """Take ``env:`` over into the file that a start makes from it, and that wins over it."""
+    from phlo.cli.commands.services import containerless
+
+    if env_defaults_path(root / ".phlo").is_file():
+        containerless.write_defaults(root)
 
 
 def _bring_up(services: Any, change: SettingChange, broken: list[str], report: Report) -> None:
@@ -219,11 +263,14 @@ def _put_back(
     root: Path,
     change: SettingChange,
     before: ProjectBefore,
+    secrets: dict[str, str | None],
     services: Any,
     broken: list[str],
     report: Report,
 ) -> None:
     before.put_back()
+    if secrets:
+        update_project_secrets(root / ".phlo", secrets)
     clear_config_cache()
     if services is None or not (change.restarts or change.starts or change.stops):
         return

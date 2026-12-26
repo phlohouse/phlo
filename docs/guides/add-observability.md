@@ -74,7 +74,7 @@ If another program already uses one of these ports, [change it](../reference/con
 Many systems accept OpenTelemetry, a common format for logs, timings and measurements. Add the package:
 
 ```bash
-uv add phlo-otel
+uv run phlo services add otel
 ```
 
 Then give the two Dagster services the address of your system. If `phlo.yaml` already has a `services:` section, add these lines under it instead of writing `services:` twice. The address must be one that the containers can reach, so not `localhost`:

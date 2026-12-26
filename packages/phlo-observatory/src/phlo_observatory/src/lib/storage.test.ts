@@ -1,6 +1,14 @@
 /** Checks when a table is worth tidying, and what tidying it says beforehand. */
 import { expect, test } from 'vitest'
-import { aboutPlace, aboutTable, isUntidy, tidying, whole } from './storage'
+import {
+  aboutPlace,
+  aboutTable,
+  isFilledIn,
+  isUntidy,
+  movingFiles,
+  tidying,
+  whole,
+} from './storage'
 import type { Place, TableSize } from '@/lib/data/api/storage'
 
 const table = (more: Partial<TableSize> = {}): TableSize => ({
@@ -67,4 +75,48 @@ test('tidying says beforehand that one history is shared by all tables', () => {
       false,
     ).title,
   ).toBe('Tidy 5 tables')
+})
+
+test('moving the files asks for what each place needs', () => {
+  const form = {
+    address: 'https://account.r2.cloudflarestorage.com/lake',
+    region: '',
+    endpoint: '',
+    folder: '',
+    access: 'id',
+    secret: 'key',
+  }
+  expect(isFilledIn('r2', form)).toBe(true)
+  expect(isFilledIn('r2', { ...form, secret: '' })).toBe(false)
+  expect(isFilledIn('r2', { ...form, folder: 'a b' })).toBe(false)
+  expect(isFilledIn('s3', form)).toBe(false)
+  expect(isFilledIn('s3', { ...form, region: 'eu-west-2' })).toBe(true)
+  expect(isFilledIn('other', { ...form, region: 'eu-west-2' })).toBe(false)
+  expect(isFilledIn('here', { ...form, access: '' })).toBe(true)
+})
+
+test('moving the files never shows the keys in the command', () => {
+  const form = {
+    address: 's3://lake',
+    region: 'eu-west-2',
+    endpoint: 'https://nas:9000',
+    folder: 'shop',
+    access: 'the-id',
+    secret: 'the-key',
+  }
+  const change = movingFiles('other', form, '.phlo/ducklake/data/')
+  expect(change.kind).toBe('storage.use.s3')
+  expect(change.command).toBe(
+    'phlo storage use s3 --address s3://lake --region eu-west-2 --endpoint https://nas:9000 --folder shop',
+  )
+  expect(change.details).toEqual({
+    address: 's3://lake',
+    region: 'eu-west-2',
+    endpoint: 'https://nas:9000',
+    folder: 'shop',
+    access_key: 'the-id',
+    secret_key: 'the-key',
+  })
+  expect(movingFiles('s3', form, 'x').details.endpoint).toBeNull()
+  expect(movingFiles('here', form, 'x').details).toEqual({})
 })

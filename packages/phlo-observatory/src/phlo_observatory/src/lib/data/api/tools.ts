@@ -27,6 +27,12 @@ const toolSchema = z.object({
   // It has a web page of its own, also while it has no port yet.
   web_page: z.boolean(),
   page: z.string().nullable(),
+  // Nothing runs for it: the project gets its package, whose work the pipelines do.
+  only_package: z.boolean(),
+  // Another package brought it, so it cannot be taken out by itself.
+  comes_along: z.boolean(),
+  // The address of the page that says how to use it.
+  guide: z.string().nullable(),
 })
 export type Tool = z.infer<typeof toolSchema>
 
@@ -39,6 +45,7 @@ const changeSchema = z.object({
   stops: partsSchema,
   restarts: partsSchema,
   packages: z.array(z.string()),
+  removes_packages: z.array(z.string()),
   passwords: z.array(z.string()),
   needs: z.array(
     z.object({

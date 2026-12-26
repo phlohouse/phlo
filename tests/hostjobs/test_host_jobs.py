@@ -238,6 +238,24 @@ def test_an_answer_among_the_lines_is_taken_out_of_them(root: Path) -> None:
     assert store.lines(root, job.id) == ["working on it", "Trying..."]
 
 
+def test_the_keys_of_a_bucket_are_not_words_of_the_command() -> None:
+    keys = {"access_key": "the-id", "secret_key": "the-key"}
+    kind, details = kinds.checked(
+        "storage.use.s3", {"address": "s3://lake", "region": "eu-west-2", "folder": "shop", **keys}
+    )
+    command = kind.command(details)
+    assert command.arguments == [
+        *("storage", "use", "s3", "--address", "s3://lake", "--region", "eu-west-2"),
+        *("--folder", "shop", "--stdin", "--yes", "--json"),
+    ]
+    assert command.secret_input == "the-id\nthe-key"
+    for bad in ({"address": "--yes"}, {"folder": "--check"}, {"region": "-x"}):
+        with pytest.raises(kinds.UnknownHostJob):
+            kinds.checked(
+                "storage.use.s3", {"address": "s3://lake", "region": "eu-west-2", **keys, **bad}
+            )
+
+
 def test_a_secret_reaches_the_command_and_is_kept_nowhere(root: Path) -> None:
     asked = store.ask(root, "secret", {"password": "hunter2"}, "dana")
     assert asked.details == {"password": None}

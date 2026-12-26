@@ -9,7 +9,13 @@ from pathlib import Path
 import pytest
 
 from phlo.plugins import project_install
-from phlo.plugins.project_install import PluginInstallError, install_packages, pin_to_release
+from phlo.plugins.compose.git_source import GitInstall
+from phlo.plugins.project_install import (
+    PluginInstallError,
+    install_packages,
+    pin_to_release,
+    with_phlo,
+)
 
 RELEASE = {
     "packages": [{"name": "phlo"}, {"name": "phlo-trino"}, {"name": "phlo-grafana"}],
@@ -46,6 +52,35 @@ def test_another_version_than_the_released_one_is_refused() -> None:
     with pytest.raises(PluginInstallError, match="phlo-trino 0.18.0, not ==0.1.0"):
         pin_to_release(["phlo-trino==0.1.0"], "0.19.0")
     assert pin_to_release(["phlo-trino==0.18.0"], "0.19.0") == ["phlo-trino==0.18.0"]
+
+
+def test_a_phlo_from_git_brings_its_packages_from_there(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pinned = ["phlo-trino[extra]==0.18.0", "acme-plugin>=2", "./my-plugin"]
+    assert with_phlo(pinned) == pinned
+
+    def came_from(requested: str | None) -> None:
+        source = GitInstall("https://example.com/phlo", "abc123", requested)
+        monkeypatch.setattr("phlo.plugins.compose.git_source.git_install", lambda: source)
+
+    came_from(None)
+    trino = "phlo-trino[extra] @ git+https://example.com/phlo{}#subdirectory=packages/phlo-trino"
+    assert with_phlo(pinned) == [trino.format(""), *pinned[1:]]
+    came_from("main")
+    assert with_phlo(pinned)[0] == trino.format("@main")
+    assert with_phlo(["phlo==0.19.0", *pinned], exact=True)[:2] == [
+        "phlo @ git+https://example.com/phlo@abc123",
+        trino.format("@abc123"),
+    ]
+
+    # The published one of the same name is an older package.
+    root = _project(tmp_path)
+    calls = _fake_uv(monkeypatch, locked_phlo="0.19.0")
+    install_packages(["phlo-trino"], cwd=root)
+    assert [call[-1] for call in calls if call[1] == "add"] == [
+        trino.format("@main").replace("[extra]", "")
+    ]
 
 
 def _project(tmp_path: Path) -> Path:

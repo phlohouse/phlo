@@ -33,6 +33,8 @@ capabilities:
 | `DUCKLAKE_DEFAULT_NAMESPACE` | `raw` | Schema for unqualified table names |
 | `DUCKLAKE_EXTENSION_DIRECTORY` | `.phlo/duckdb/extensions` | Where DuckDB keeps the `ducklake` extension |
 
+`phlo storage use r2`, `s3` or `here` tries a place, moves the files of an existing lake there and writes these settings.
+
 With an `s3://` data path, every connection registers the keys as a temporary DuckDB secret scoped to that path; nothing is written to disk, and a bucket path without keys is refused. A project with an S3 `object_store` block in `phlo.yaml` keeps the data under its `ducklake/` folder by default, and so does one that enables an in-stack store (`services.enabled: [seaweedfs]`, `[rustfs]` or `[minio]`), whose address and keys are used as they are.
 
 SQLite is the default catalogue because a DuckDB-file catalogue lets only one process write at a time, which blocks Dagster run workers, the API and the CLI from sharing the lake.
