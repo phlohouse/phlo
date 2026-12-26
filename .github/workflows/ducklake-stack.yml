@@ -47,6 +47,7 @@ jobs:
         run: >-
           uv run --locked pytest -m integration -p no:cacheprovider
           packages/phlo-ducklake/tests/test_object_storage.py
+          packages/phlo-ducklake/tests/test_files_move.py
 
   golden-path:
     name: ducklake / golden path (${{ matrix.data }} data, API, Observatory)
