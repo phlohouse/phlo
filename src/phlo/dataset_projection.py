@@ -21,6 +21,7 @@ import hashlib
 from collections.abc import Collection, Mapping
 from typing import Any
 
+from phlo.capabilities.runtime import configured_project_id
 from phlo.config.env import resolve_project_root
 from phlo.dataset.evidence import EvidenceRecord
 from phlo.dataset.models import (
@@ -43,9 +44,12 @@ from phlo.dataset.service import DatasetService, StaticPolicySource
 from phlo.dataset.store import DatasetStateStore
 from phlo.dataset_state import resolve_dataset_state_store
 from phlo.governance.surface import GovernanceSurface, GovernedTable, build_governance_surface
-from phlo.logging import get_bound_correlation_context
+from phlo.logging import get_bound_correlation_context, get_logger
 from phlo.run_evidence.emit import emit_observation
 from phlo.run_evidence.report import RunReportNotFound, RunReportStore, build_run_report
+from phlo.run_evidence.store import shared_run_evidence_store
+
+logger = get_logger(__name__)
 
 BLESSED_EVIDENCE_PROFILE = "blessed"
 """Named first contributor for run-evidence profiles."""
@@ -181,7 +185,7 @@ class GovernanceSurfaceEvidenceSource:
                         kind=kind,
                         subject=subject,
                         payload={
-                            "declared": bool(table.classifications),
+                            "declared": bool(table.classifications) or table.pii,
                             "classifications": list(table.classifications),
                         },
                         source="governance surface",
@@ -261,6 +265,65 @@ class RunReportQualityEvidenceSource:
                 source="durable run report",
             ),
         )
+
+
+def latest_quality_evidence(
+    store: Any, project_id: str, subject: str, *, source: str
+) -> tuple[EvidenceRecord, ...]:
+    """Say whether the checks of a table's latest run passed.
+
+    ``store`` is a run evidence store. A check that only warns does not count
+    against the table. A latest run without checks gives no evidence, so a
+    load that failed before its checks cannot lean on an older run's result.
+    """
+    latest = store.latest_run_of_asset(project_id, subject)
+    if latest is None:
+        return ()
+    run_id, attempt = latest
+    results = [
+        item
+        for item in store.list_quality_results(project_id, run_id, attempt=attempt)
+        if item["asset"] == subject
+    ]
+    if not results:
+        return ()
+    return (
+        EvidenceRecord(
+            kind=EVIDENCE_KIND_QUALITY,
+            subject=subject,
+            payload={
+                "passed": all(item["passed"] or not _can_stop_a_load(item) for item in results),
+                "checks": len(results),
+                "project_id": project_id,
+                "run_id": run_id,
+                "attempt": attempt,
+            },
+            source=source,
+        ),
+    )
+
+
+def _can_stop_a_load(result: Mapping[str, Any]) -> bool:
+    if result["severity"]:
+        return bool(result["blocking"])
+    # A check that names no severity says in its details whether it only warns.
+    return bool((result["metadata"] or {}).get("blocking", True))
+
+
+class LatestRunQualityEvidenceSource:
+    """The checks of each table's latest run, from the project's run evidence."""
+
+    def evidence(self, subject: str, kinds: Collection[str]) -> tuple[EvidenceRecord, ...]:
+        project_id = configured_project_id()
+        if EVIDENCE_KIND_QUALITY not in kinds or not project_id:
+            return ()
+        try:
+            store = shared_run_evidence_store()
+        except RuntimeError as exc:
+            # No evidence blocks the step, so the reason has to be in the log.
+            logger.warning("dataset_quality_evidence_unavailable", table=subject, error=str(exc))
+            return ()
+        return latest_quality_evidence(store, project_id, subject, source="run evidence")
 
 
 class CompositeEvidenceSource:
@@ -453,8 +516,8 @@ def build_dataset_authority(
     Resolves the durable state store (durable by default, ``memory`` under
     ``PHLO_DATASET_STATE_STORE=memory`` or an explicit ``store_mode``), the
     governance surface, and the evidence source -- governance-surface
-    declarations plus every registered ``dataset_evidence`` provider unless
-    the caller supplies one.
+    declarations, the checks of each table's latest run, and every registered
+    ``dataset_evidence`` provider -- unless the caller supplies one.
     """
     resolved_surface = surface if surface is not None else build_governance_surface()
     if store is None:
@@ -463,6 +526,7 @@ def build_dataset_authority(
     if evidence_source is None:
         evidence_source = CompositeEvidenceSource(
             GovernanceSurfaceEvidenceSource(resolved_surface),
+            LatestRunQualityEvidenceSource(),
             CapabilityEvidenceSource(),
         )
     policy_source = StaticPolicySource(policy or default_project_policy())
@@ -496,7 +560,9 @@ __all__ = [
     "CompositeEvidenceSource",
     "DatasetAuthority",
     "GovernanceSurfaceEvidenceSource",
+    "LatestRunQualityEvidenceSource",
     "RunReportQualityEvidenceSource",
     "build_dataset_authority",
     "default_project_policy",
+    "latest_quality_evidence",
 ]

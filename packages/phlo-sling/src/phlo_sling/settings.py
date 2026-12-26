@@ -68,10 +68,6 @@ class SlingSettings(BaseConfig):
         default=True,
         description="Auto-generate Sling connections from Phlo capability metadata.",
     )
-    sling_connections_dir: str | None = Field(
-        default=None,
-        description="Directory containing Sling env.yaml files for explicit connections.",
-    )
 
 
 @project_root_cached

@@ -28,8 +28,7 @@ This package is **fully auto-configured**:
 | ------------------ | ---------------------- | ------------------------ |
 | `null_check`       | `phlo.plugins.quality` | Validates no NULL values |
 | `uniqueness_check` | `phlo.plugins.quality` | Validates unique values  |
-| `range_check`      | `phlo.plugins.quality` | Validates value ranges   |
-| `regex_check`      | `phlo.plugins.quality` | Validates regex patterns |
+| `schema_check`     | `phlo.plugins.quality` | Validates a schema       |
 | `freshness_check`  | `phlo.plugins.quality` | Validates data freshness |
 
 ## Source Connector Plugins
@@ -62,15 +61,26 @@ def validate_users():
 
 ```python
 import phlo
+import pandera.pandas as pa
+from phlo_core.sources.rest_api import RestAPIPlugin
+
+
+class User(pa.DataFrameModel):
+    id: int
+    name: str
 
 
 @phlo.ingest.dlt(
-    name="api_data",
-    source="rest_api",  # Uses rest_api connector
-    destination="bronze.api_data",
+    table_name="users",
+    unique_key="id",
+    group="crm",
+    validation_schema=User,
+    partitioned=False,
 )
-def ingest_api():
-    return {"client": {"base_url": "https://api.example.com"}}
+def users():
+    return RestAPIPlugin().fetch_data(
+        {"url": "https://api.example.com/users", "records_path": "data.items"}
+    )
 ```
 
 ## Entry Points

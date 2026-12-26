@@ -16,7 +16,7 @@ from phlo.security.adapters import (
     SurfaceActivationStatus,
     SurfaceOperation,
 )
-from phlo.security.enforcement import EnforcementContext, enforce
+from phlo.security.enforcement import EnforcementContext, enforce, would_allow
 from phlo.security.gating import (
     UnsupportedSurfaceError,
     check_service_allowed,
@@ -69,4 +69,5 @@ __all__ = [
     "run_production_readiness",
     "run_regulated_validation",
     "validate_service_selection",
+    "would_allow",
 ]

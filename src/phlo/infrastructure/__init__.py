@@ -9,10 +9,8 @@ from phlo.infrastructure.config import (
     get_authentication_config,
     get_authentication_provider_config,
     get_capability_defaults_from_config,
-    get_container_name,
     get_project_name_from_config,
     get_regulated_config,
-    get_service_config,
     load_infrastructure_config,
     load_project_config,
     load_wap_config,
@@ -26,8 +24,6 @@ from phlo.infrastructure.containers import (
 
 __all__ = [
     "load_infrastructure_config",
-    "get_service_config",
-    "get_container_name",
     "get_project_name_from_config",
     "get_authentication_config",
     "get_authentication_provider_config",

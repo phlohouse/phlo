@@ -24,7 +24,7 @@ from phlo.cli.output import json_envelope, prompt_missing, user_error
 from phlo.logging import get_logger
 from phlo.workflow_authoring import (
     WorkflowCreateResult,
-    WorkflowProviderChoiceError,
+    WorkflowRequestError,
     create_workflow_with_provider,
 )
 from phlo.workflow_validation import (
@@ -151,12 +151,12 @@ def _create_workflow(
     "--cron",
     default="0 */1 * * *",
     show_default=True,
-    help="Cron schedule expression",
+    help="Cron schedule: five fields with numbers, such as '0 6 * * 1'",
 )
 @click.option(
     "--api-base-url",
     default="",
-    help="REST API base URL",
+    help="REST API base URL, for --source-kind rest-api",
 )
 @click.option(
     "--field",
@@ -186,6 +186,8 @@ def create_workflow_cmd(
     output_json: bool,
 ) -> None:
     """Create a workflow scaffold."""
+    if api_base_url and source_kind == "partitioned-sql":
+        raise click.UsageError("--api-base-url applies to --source-kind rest-api.")
     domain, table, unique_key = prompt_missing(
         "create a workflow",
         [
@@ -242,8 +244,8 @@ def create_workflow_cmd(
             error=str(exc),
         )
         details = {"Workflow": workflow_type, "Dataset": f"{domain}.{table}"}
-        if isinstance(exc, WorkflowProviderChoiceError):
-            # Choosing a provider is the user's fix (such as --provider); say so.
+        if isinstance(exc, WorkflowRequestError | FileExistsError):
+            # The user can fix these (a field type, a cron, --provider); say what is wrong.
             details["Reason"] = str(exc)
         raise user_error(
             "could not create workflow",

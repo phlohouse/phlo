@@ -29,7 +29,7 @@ uv run phlo services start
 
 ## 1. Write two models
 
-`phlo init` creates a `phlo.toml` file and a `transforms/` folder at the top of the project. The file sets the schema your models are saved in, and whether they are saved as tables or views:
+`phlo init` creates a `phlo.toml` file and a `transforms/` folder at the top of the project. The file says whether your models are saved as tables or views. Add the line `default_namespace`, which names the schema they are saved in:
 
 ```toml
 [transform]
@@ -73,7 +73,7 @@ uv run phlo transform plan --select analytics.orders
 uv run phlo transform run --select analytics.orders
 ```
 
-This builds in your project's lakehouse. To try the models in a scratch DuckDB file, with no services running, add `--adapter duckdb` to `run`.
+This builds in your project's lakehouse. To build a model without changing its real table, use [`phlo try run`](try-a-model-change.md).
 
 ## 3. Run them in Dagster
 

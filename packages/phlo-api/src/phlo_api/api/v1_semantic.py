@@ -185,6 +185,7 @@ def _audit(
             "dimensions": payload.dimensions,
         },
         result={"outcome": outcome},
+        seal=False,
     )
 
 

@@ -5,7 +5,6 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
-from fastapi import HTTPException
 from security_test_support import authenticated_client
 
 from phlo_api.api import v1_loads as loads
@@ -114,14 +113,14 @@ def test_actual_receipts_and_ingestion_counts_preserve_identity_and_grain(observ
 
 
 def test_per_asset_and_run_denials_are_filtered_before_return(observations, monkeypatch):
-    original = loads.enforce_http_operation
+    original = loads.may_http_operation
 
     async def deny(request, spec, params):
         if params.get("run_id") == "failed-run" or params.get("asset_id") == "bronze/lims":
-            raise HTTPException(403, "denied")
+            return False
         return await original(request, spec, params)
 
-    monkeypatch.setattr(loads, "enforce_http_operation", deny)
+    monkeypatch.setattr(loads, "may_http_operation", deny)
     response = authenticated_client("operator").get("/api/v1/loads?env=sandbox")
     assert response.status_code == 200, response.text
     assert [item["run_id"] for item in response.json()["items"]] == ["candidate-run"]
@@ -255,14 +254,14 @@ def test_empty_scan_can_continue_and_rechecks_authorization(observations, monkey
     assert first.json()["items"] == []
     cursor = first.json()["next_cursor"]
     assert cursor
-    original = loads.enforce_http_operation
+    original = loads.may_http_operation
 
     async def deny(request, spec, params):
         if params.get("asset_id") == "bronze/lims":
-            raise HTTPException(403, "denied after the first page")
+            return False
         return await original(request, spec, params)
 
-    monkeypatch.setattr(loads, "enforce_http_operation", deny)
+    monkeypatch.setattr(loads, "may_http_operation", deny)
     second = client.get("/api/v1/loads", params={"env": "sandbox", "after": cursor})
     assert second.status_code == 200, second.text
     assert second.json()["items"] == []

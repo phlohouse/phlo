@@ -67,6 +67,7 @@ const found: PersonalData = {
     column('city', { called: 'addresses', confidence: 'maybe' }),
   ],
   not_personal: [{ table: 'raw.shops', column: 'phone' }],
+  hidden: [],
   tables: 7,
   tables_read: 0,
   unread: [],
@@ -189,6 +190,30 @@ describe('Personal data', () => {
     page()
     expect(button('Looking, 3 of 7')).toHaveProperty('disabled', true)
     expect(screen.getByText('raw.broken')).toBeTruthy()
+  })
+
+  it('keeps a hidden column in the list, and can show it again', async () => {
+    vi.mocked(changeAccess).mockResolvedValue({
+      did: ['Done.'],
+      notes: [],
+      files: [],
+    })
+    state.found = {
+      ...found,
+      hidden: [{ table: 'raw.orders', column: 'phone' }],
+    }
+    state.pick = 'raw.orders'
+    page()
+    expect(screen.getByText('phone is hidden')).toBeTruthy()
+    await userEvent.click(button('Show phone again'))
+    const dialog = within(screen.getByRole('dialog'))
+    await userEvent.click(dialog.getByRole('button', { name: 'Show it' }))
+    expect(changeAccess).toHaveBeenCalledWith({
+      data: {
+        sql: 'ALTER TABLE raw.orders ALTER COLUMN phone DROP MASK;',
+        reason: '',
+      },
+    })
   })
 
   it('offers no hiding where the engine cannot, or to someone who may not', () => {

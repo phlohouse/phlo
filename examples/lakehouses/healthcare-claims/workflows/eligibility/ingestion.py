@@ -39,7 +39,7 @@ def read_eligibility(eligibility_file: Path = ELIGIBILITY_FILE) -> list[dict[str
         Consumer(name="compliance-officer", usage="coverage verification"),
         Consumer(name="claims-operations", usage="temporal validity joins"),
     ],
-    sla=SLA(freshness_hours=54, quality_threshold=1.0),
+    sla=SLA(freshness_hours=54),
 )
 def eligibility_periods(partition_date: str) -> object:
     """Merge coverage periods; open-ended coverage uses a far-future end."""

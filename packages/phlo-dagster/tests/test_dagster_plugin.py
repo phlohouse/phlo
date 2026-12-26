@@ -41,7 +41,6 @@ def test_webserver_compose_discovers_the_host_project() -> None:
     compose = _load_packaged_yaml("service.yaml")["compose"]
 
     environment = compose["environment"]
-    assert environment["PHLO_WORKFLOWS_PATH"] == "/app/workflows"
     assert "DBT_PROJECT_DIR" not in environment
     assert "../:/app" in compose["volumes"]
 
@@ -64,7 +63,6 @@ def test_daemon_shares_the_webserver_project_discovery_contract() -> None:
     compose = _load_packaged_yaml("dagster-daemon.yaml")["compose"]
 
     environment = compose["environment"]
-    assert environment["PHLO_WORKFLOWS_PATH"] == "/app/workflows"
     assert "DBT_PROJECT_DIR" not in environment
     assert "../:/app" in compose["volumes"]
     assert compose["restart"] == "unless-stopped"

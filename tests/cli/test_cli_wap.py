@@ -88,3 +88,60 @@ def test_local_user_is_recorded_without_a_configured_principal(
     result = CliRunner().invoke(wap_group, ["approve", "run-1", "--json"])
     assert result.exit_code == 0, result.output
     assert json.loads(result.output)["data"]["actor"] == "local:gareth"
+
+
+def _held(project: Path, run_id: str, **fields: object) -> None:
+    report = {
+        "run_id": run_id,
+        "branch": f"pipeline-run-{run_id}",
+        "target_branch": "main",
+        "status": "promotion_blocked",
+        "updated_at": "2026-12-08T07:00:00+00:00",
+        "asset_selection": ["dlt_orders"],
+        **fields,
+    }
+    (project / ".phlo" / "wap-reports" / f"{run_id}.json").write_text(json.dumps(report))
+
+
+def test_list_shows_every_run_that_was_not_published_and_why(project: Path) -> None:
+    _held(project, "checks", failure_reason="asset_checks_failed")
+    _held(project, "crashed", status="failed", failure_reason="dagster_run_failed")
+    _held(project, "stuck", status="promotion_pending", failure_reason="merge_outcome_unknown")
+    _held(project, "done", status="promoted")
+    _held(project, "going", status="launched")
+    _held(project, "gone", failure_reason="target_hash_drift", cleanup_state="cleanup_complete")
+    _held(project, "refused-long-ago", status="launch_rejected")
+
+    data = json.loads(CliRunner().invoke(wap_group, ["list", "--json"]).output)
+    reasons = {item["run_id"]: item["reason"] for item in data["data"]["items"]}
+    assert reasons == {
+        "checks": "asset_checks_failed",
+        "crashed": "dagster_run_failed",
+        "stuck": "merge_outcome_unknown",
+        "run-1": "approval_required",
+    }
+    output = CliRunner().invoke(wap_group, ["list"]).output
+    assert "reason:      asset_checks_failed" in output
+    # Only the run that waits for a decision has something to approve.
+    assert output.count("candidate:") == 1
+
+
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "audit_candidate_binding_missing",
+        "audit_candidate_changed",
+        "quality_evidence_unavailable",
+        "independent_gold_review_required",
+    ],
+)
+def test_a_held_run_can_be_discarded_whatever_holds_it(project: Path, reason: str) -> None:
+    _held(project, "held", failure_reason=reason)
+    result = CliRunner().invoke(wap_group, ["discard", "held", "--yes"])
+    assert result.exit_code == 0, result.output
+
+
+def test_a_run_that_waits_for_approval_is_rejected_not_discarded(project: Path) -> None:
+    result = CliRunner().invoke(wap_group, ["discard", "run-1", "--yes"])
+    assert result.exit_code == 1
+    assert "phlo wap reject" in result.output

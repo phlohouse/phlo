@@ -14,7 +14,7 @@ Supported type mappings:
     - datetime -> timestamp("us", tz="UTC")
     - date -> date32
     - bytes -> binary
-    - Decimal -> float64
+    - Decimal -> decimal128(38, 9), or the precision and scale set on the field
 
 The conversion automatically appends the standard metadata columns for DLT and
 Phlo traceability: ``_dlt_load_id``, ``_dlt_id``, ``_phlo_ingested_at``,
@@ -43,9 +43,11 @@ from decimal import Decimal
 from typing import Any, get_args, get_origin
 
 import pyarrow as pa
+from pandera.engines import pandas_engine
 from pandera.pandas import DataFrameModel
 from phlo.capabilities.schema import column_annotations
 from phlo.logging import get_logger
+from phlo.operations.arrow_types import DEFAULT_DECIMAL, declared_decimal
 
 logger = get_logger(__name__)
 
@@ -107,7 +109,10 @@ def pandera_to_arrow(
         if field_name in pandera_schema_obj.columns:
             nullable = pandera_schema_obj.columns[field_name].nullable
 
-        fields.append(pa.field(field_name, _map_type(field_name, annotation), nullable=nullable))
+        arrow_type = _map_type(field_name, annotation)
+        if pa.types.is_decimal(arrow_type) and field_name in pandera_schema_obj.columns:
+            arrow_type = declared_decimal(pandera_schema_obj.columns[field_name].dtype)
+        fields.append(pa.field(field_name, arrow_type, nullable=nullable))
 
     if add_dlt_metadata:
         fields.extend(pa.field(name, dtype) for name, dtype in _DLT_METADATA_FIELDS)
@@ -155,7 +160,8 @@ def _map_scalar(field_name: str, t: Any) -> pa.DataType:
         datetime: pa.timestamp("us", tz="UTC"),
         date: pa.date32(),
         bytes: pa.binary(),
-        Decimal: pa.float64(),
+        Decimal: DEFAULT_DECIMAL,
+        pandas_engine.Decimal: DEFAULT_DECIMAL,
     }
     arrow_type = scalar_map.get(t)
     if arrow_type is None:

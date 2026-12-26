@@ -22,6 +22,7 @@ Environment Variables:
 
 from __future__ import annotations
 
+import asyncio
 import importlib
 import json
 import os
@@ -38,7 +39,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from phlo.application.discovery import discover_capabilities
-from phlo.capabilities.asset_roles import is_ingestion, is_transform, landed_tables
+from phlo.capabilities.asset_roles import (
+    is_ingestion,
+    is_transform,
+    landed_tables,
+    promised_columns,
+    written_tables,
+)
 from phlo.config.process import get_process_settings
 from phlo.config.project_file import read_project_document
 from phlo.logging import bind_context, clear_context, get_logger
@@ -47,6 +54,7 @@ from phlo.security.reader import reading_as
 from phlo.security.validation import require_regulated_validation
 
 from phlo_api.api.operation_controls import initialize_operation_controls
+from phlo_api.assistant.tidying import keep_tidy
 from phlo_api.errors import BackendUnavailableError, PhloApiError, error_envelope
 from phlo_api.legacy_routes import move_to_v1
 from phlo_api.observatory_api.http_client import lifespan_client
@@ -66,6 +74,7 @@ async def _lifespan(application: FastAPI):
 
     store = default_run_evidence_store()
     scheduler: Any = None
+    tidying: asyncio.Task[None] | None = None
     try:
         initialize_operation_controls()
         store.initialize()
@@ -77,11 +86,14 @@ async def _lifespan(application: FastAPI):
             initialize_usage()
         application.state.run_evidence_store = store
         scheduler = _notebook_scheduler()
+        tidying = asyncio.create_task(keep_tidy(), name="assistant-tidy")
         async with lifespan_client():
             yield
     finally:
         from phlo_api.notebook_kernels import REGISTRY as notebook_kernels
 
+        if tidying is not None:
+            tidying.cancel()
         if scheduler is not None:
             await scheduler.stop()
         await notebook_kernels.shutdown_all()
@@ -174,6 +186,7 @@ _ROUTERS = [
     ("phlo_api.api.v1_uploads", "/api/v1"),
     ("phlo_api.api.v1_upload_ingestion", "/api/v1"),
     ("phlo_api.api.v1_file_tables", "/api/v1"),
+    ("phlo_api.api.v1_saved_checks", "/api/v1"),
     ("phlo_api.api.v1_dropped_tables", "/api/v1"),
     ("phlo_api.api.v1_loads", "/api/v1"),
     ("phlo_api.api.v1_host_jobs", "/api/v1"),
@@ -528,7 +541,8 @@ def _load_contract_artifacts() -> dict[str, dict[str, Any]]:
 def _list_contracts() -> list[dict[str, Any]]:
     """Merge registry-derived table contracts with generated artifacts.
 
-    Registry assets form the base contracts; artifact JSONs enrich matching
+    Registry assets form the base contracts: the tables that are loaded, and the
+    models whose columns the project promises. Artifact JSONs enrich matching
     tables with generated schemas and migration plans and contribute tables
     the registry no longer exposes. Output is sorted by table name.
     """
@@ -600,6 +614,34 @@ def _list_contracts() -> list[dict[str, Any]]:
                 "generated_at": None,
                 "source": "registry",
             }
+
+    for asset in transform_assets:
+        columns = promised_columns(asset)
+        if columns is None:
+            continue
+        table_name = next(iter(written_tables(asset)), asset.key)
+        if table_name in contracts:
+            continue
+        contracts[table_name] = {
+            "table_name": table_name,
+            "asset_key": asset.key,
+            "table_store": table_store,
+            "schema_migrator": schema_migrator,
+            "contract_metadata": {
+                "owner": asset.metadata.get("owner"),
+                "consumers": asset.metadata.get("consumers", []),
+                "sla": asset.metadata.get("sla"),
+            },
+            "columns": [{"name": name, "type": kind} for name, kind in columns.items()],
+            "quality_checks": quality_checks_by_asset.get(asset.key, []),
+            "transform_refs": sorted(
+                transform.key
+                for transform in transform_assets
+                if asset.key in (transform.deps or [])
+            ),
+            "generated_at": None,
+            "source": "model",
+        }
 
     artifacts = _load_contract_artifacts()
     for table_name, artifact in artifacts.items():
@@ -859,7 +901,7 @@ def get_api_backend_info(name: str) -> dict[str, Any]:
 
 @app.get("/api/contracts")
 def get_contracts() -> list[dict[str, Any]]:
-    """List the contracts of the tables."""
+    """List the contracts of the tables, and those that SQL models carry themselves."""
     logger.info("api_contracts_list_started")
     contracts = _list_contracts()
     logger.info("api_contracts_list_succeeded", contract_count=len(contracts))

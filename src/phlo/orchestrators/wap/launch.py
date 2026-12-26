@@ -336,7 +336,12 @@ def write_wap_report(
             version = int(payload.get("version", 0))
             if expected_version is not None and expected_version != version:
                 return False
-            payload = _apply_report_update(payload, updates)
+            updated = _apply_report_update(payload, updates)
+            if version and updated == payload:
+                # Nothing new: a held run is looked at every few seconds, and
+                # each write would keep one more copy of the same report.
+                return True
+            payload = updated
             now = datetime.now(UTC).isoformat()
             payload.update(
                 created_at=payload.get("created_at", now),
@@ -507,6 +512,9 @@ class WapLaunch:
             updates["dagster_run_id"] = dagster_run_id
         if error is not None:
             updates["launch_error"] = error
+        if status == "launch_rejected":
+            # Names the reason, so that promotion removes the empty staging branch.
+            updates["failure_reason"] = "launch_rejected"
         if self.context:
             updates["context"] = self.context.to_dict()
         if self.asset_selection is not None:

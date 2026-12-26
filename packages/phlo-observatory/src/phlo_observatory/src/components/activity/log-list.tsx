@@ -42,6 +42,7 @@ type LogRow = {
 
 const kinds: Record<string, { what: string; tone: MarkTone }> = {
   failed: { what: 'Failed', tone: 'bad' },
+  error: { what: 'Error', tone: 'bad' },
   down: { what: 'Went down', tone: 'bad' },
   unhealthy: { what: 'Not healthy', tone: 'bad' },
   stopped: { what: 'Stopped', tone: 'bad' },

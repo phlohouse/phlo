@@ -7,17 +7,20 @@ from types import SimpleNamespace
 
 import pandas as pd
 import pandera.pandas as pa
+import pyarrow
 import pytest
 from pandera.typing import Series
 from phlo.capabilities.specs import MaterializeResult
 from phlo.exceptions import PhloConfigError
+from phlo.logging import get_logger
 
 from phlo_dlt.contract_coverage import (
     declared_contract_columns,
     detect_dropped_source_columns,
 )
 from phlo_dlt.decorator import clear_ingestion_assets, get_ingestion_assets, phlo_ingestion
-from phlo_dlt.dlt_helpers import DltStagingResult
+from phlo_dlt.dlt_helpers import PHLO_LOAD_COLUMNS, DltStagingResult, _table_schema_for_write
+from phlo_dlt.executor import DltIngester
 
 
 class WideSchema(pa.DataFrameModel):
@@ -256,3 +259,42 @@ def test_failing_quality_check_warns_in_non_strict_mode(
     assert [item.passed for item in quality_results] == [False]
     assert quality_results[0].severity == "warn"
     assert stub_ingester.attrs["writes"] == [["A", "B"]]
+
+
+@pytest.mark.parametrize(
+    ("policy", "left_out"),
+    [("drop_extra", ["extra_source_column"]), ("additive", []), ("strict", [])],
+)
+def test_only_a_load_that_drops_columns_says_they_are_not_written(
+    tmp_path: Path, policy: str, left_out: list[str]
+) -> None:
+    parquet = tmp_path / "staged.parquet"
+    _write_parquet(parquet)
+    ingester = object.__new__(DltIngester)
+    ingester.table_config = SimpleNamespace(
+        schema_policy=policy, validation_schema=WideSchema, full_table_name="raw.events"
+    )
+    ingester.validate = True
+    ingester.logger = get_logger(__name__)
+
+    assert ingester._source_column_coverage([parquet]) == left_out
+
+
+@pytest.mark.parametrize("phlo_columns", [True, False])
+def test_a_derived_schema_asks_for_phlos_columns_only_where_rows_carry_them(
+    phlo_columns: bool,
+) -> None:
+    own = pyarrow.schema([("id", pyarrow.string()), ("payload", pyarrow.string())])
+    store = SimpleNamespace(
+        schema_from_validation_schema=lambda validation_schema: pyarrow.schema(
+            [*own, *PHLO_LOAD_COLUMNS]
+        )
+    )
+    config = SimpleNamespace(
+        table_schema=None, validation_schema=WideSchema, phlo_columns=phlo_columns
+    )
+
+    names = set(_table_schema_for_write(store, config).names)
+    added = {column.name for column in PHLO_LOAD_COLUMNS}
+    assert names - added == {"id", "payload"}
+    assert names & added == (added if phlo_columns else set())

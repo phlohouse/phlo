@@ -212,9 +212,7 @@ def test_sql_rbac_compilers_refuse_abac_attribute_widening(
     )
     compiler = compiler_cls()
     with pytest.raises(ValueError, match="cannot enforce attribute-scoped policy"):
-        compiler.compile(
-            rbac, CompilerContext(backend_name=compiler.backend_name, environment="test")
-        )
+        compiler.compile(rbac, CompilerContext(backend_name=compiler.backend_name))
 
 
 def test_schema_widening_pairs_preserve_numeric_domain_values() -> None:

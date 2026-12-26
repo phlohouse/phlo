@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -237,7 +240,17 @@ def test_only_what_nothing_uses_is_cleared(clearing: list[list[str]], place: str
     assert not clearing
 
 
-def test_clearing_asks_first_and_says_why_it_failed(clearing: list[list[str]]) -> None:
+@pytest.mark.parametrize("options", [[], ["--json"]])
+def test_a_script_must_approve_clearing(clearing: list[list[str]], options: list[str]) -> None:
+    result = _clear("leftover:old", *options, input="y\n")
+    assert (result.exit_code, "--yes" in result.output) == (2, True)
+    assert not clearing
+
+
+def test_clearing_asks_first_and_says_why_it_failed(
+    clearing: list[list[str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("phlo.cli.output.is_interactive", lambda: True)
     assert _clear("leftover:old", input="n\n").exit_code == 130
     assert not clearing
     failed = _clear("leftover:in-use", "--yes")
@@ -253,3 +266,52 @@ def test_a_stopped_service_says_how_to_start_it(monkeypatch: pytest.MonkeyPatch)
     result = CliRunner().invoke(storage.storage_group, ["dropped"])
     assert result.exit_code == 1
     assert "phlo services start" in result.output
+
+
+def test_a_worker_that_is_a_process_gets_the_command_here(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression: with ``--native`` the command looked for the worker's container."""
+    from phlo.cli.commands import as_process, in_service
+    from phlo.orchestrators import selection
+
+    (tmp_path / ".phlo").mkdir()
+    (tmp_path / "phlo.yaml").write_text("name: shop\n")
+    (tmp_path / ".phlo" / "native-processes.json").write_text(
+        json.dumps({"worker": {"pid": os.getpid()}})
+    )
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(
+        selection,
+        "get_active_orchestrator",
+        lambda: SimpleNamespace(exec_service_name=lambda: "worker"),
+    )
+    command = in_service.orchestrator_command(["phlo", "storage", "show"])
+    assert command == as_process.command_as("worker", ["phlo", "storage", "show"])
+
+
+def test_a_command_as_a_process_gets_what_the_service_gets(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from phlo.cli.commands import as_process
+    from phlo.cli.commands.services import processes
+    from phlo.plugins.discovery.services import ServiceDiscovery
+
+    (tmp_path / "phlo.yaml").write_text("name: shop\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    service = SimpleNamespace(
+        name="worker",
+        dev={"command": ["phlo", "worker"], "environment": {"KIND": "worker"}},
+    )
+    monkeypatch.setattr(ServiceDiscovery, "discover", lambda _self: {"worker": service})
+    monkeypatch.setattr(
+        processes, "native_service_values", lambda _root: lambda name: {"PASSWORD": f"{name}-1"}
+    )
+    script = (
+        "import os, pathlib, sys;"
+        "pathlib.Path('seen').write_text(os.environ['KIND'] + ' ' + os.environ['PASSWORD']);"
+        "sys.exit(3)"
+    )
+    assert as_process.main("worker", [sys.executable, "-c", script]) == 3
+    assert (tmp_path / "seen").read_text() == "worker worker-1"

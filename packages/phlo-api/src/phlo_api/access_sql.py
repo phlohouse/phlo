@@ -345,7 +345,10 @@ async def make_access_change(work: AccessWork) -> None:
     _audit(work, "started")
     try:
         details = {"sql": work.sql, "by": work.subject, "why": work.reason}
-        job = await ask_host({"subject": work.subject, "scopes": []}, "access.change", details)
+        # The audit log has this with its SQL already.
+        job = await ask_host(
+            {"subject": work.subject, "scopes": []}, "access.change", details, seal=False
+        )
         done = await finished_on_host(
             job["id"], then="Look at SHOW GRANTS in a moment.", code="access_change_waits"
         )
@@ -413,6 +416,7 @@ def _audit(work: AccessWork, outcome: str) -> None:
         auth={"subject": work.subject, "scopes": []},
         payload={"sql": work.sql, "why": work.reason},
         result={"outcome": outcome, "did": did},
+        seal=False,
     )
 
 

@@ -74,7 +74,7 @@ uv run phlo materialize dlt_countries
 
 ## Days with no data
 
-If a source returns no rows for a day, such as a weekend, the run succeeds with status `no_data`. The table stays as it was, and your checks still run.
+If a source returns no rows for a day, such as a weekend, the run succeeds with status `no_data`. An empty DataFrame or Arrow table counts as no rows too. The table stays as it was, and your checks still run.
 
 - To fail on every empty day, set `allow_empty=False`.
 - To decide with your own rule, add a check. It receives the day's rows as a DataFrame, which is empty here: `quality_checks=[lambda frame: None if len(frame) else "no rows"]`.
@@ -87,7 +87,7 @@ With `dlt.sources.incremental`, each run continues from the last value that the 
 
 - To read the source from the start again, delete the file. Do the same if a run fails because the file cannot be read.
 - If you drop the table, Phlo deletes its files and starts from the beginning.
-- If your project uses [write-audit-publish](../concepts/write-audit-publish.md) and a run was not published, delete the file. It already counts the unpublished rows as loaded.
+- If your project uses [write-audit-publish](../concepts/write-audit-publish.md) the value counts once the run is published. After a run that was not, the next one reads the same rows again.
 
 ## Write only what changed
 
@@ -98,6 +98,7 @@ Some sources return every record on every call. Phlo would then rewrite the whol
     table_name="papers",
     unique_key="paper_id",
     group="raw",
+    validation_schema=PaperSchema,
     change_tracking={
         "hash_exclude": ["fetched_at"],  # changes every call, so not a real change
         "soft_delete": True,  # keys missing from the batch get _phlo_deleted_at

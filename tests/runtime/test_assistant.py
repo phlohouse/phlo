@@ -9,6 +9,7 @@ import pytest
 
 from phlo import assistant
 from phlo.assistant import AssistantNotReady, installed_providers, ready_assistant
+from phlo.config_schema import AssistantConfig
 from phlo.project_settings import settings_of, value_of, with_values
 
 _OWN = "assistant: {enabled: true, provider: own, address: 'http://localhost:11434/v1', model: m}\n"
@@ -152,3 +153,10 @@ def test_a_provider_from_another_package_counts(
         "https://models.example/v1",
         "Ours",
     )
+
+
+@pytest.mark.parametrize("address", ["localhost:11434", "http://", "http://my server/v1"])
+def test_an_address_that_is_none_is_refused_in_words(address: str) -> None:
+    with pytest.raises(ValueError, match="starts with http:// or https://"):
+        AssistantConfig(address=address)
+    assert AssistantConfig(address="http://localhost:11434/v1").address

@@ -1,6 +1,6 @@
 /** What people and services did, in a log that shows when someone has changed it. */
 import * as React from 'react'
-import { createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute } from '@tanstack/react-router'
 import { DownloadIcon, ShieldAlertIcon, ShieldCheckIcon } from 'lucide-react'
 import { z } from 'zod'
 import { getAuditLog } from '@/lib/data/api/admin'
@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button'
 import { CheckLine } from '@/components/ui/checkbox'
 import { Labelled } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Said } from '@/components/ui/notice'
+import { Notice, Said } from '@/components/ui/notice'
 import { Select } from '@/components/ui/select'
 import { ListPad, Split, usePicked } from '@/components/ui/split'
 import { DataTable, RowButton } from '@/components/ui/table'
@@ -32,7 +32,8 @@ export const Route = createFileRoute('/_app/settings/audit-log')({
     actor: z.string().optional(),
     action: z.string().optional(),
     signed: z.boolean().default(false),
-    after: z.number().int().nonnegative().optional(),
+    /** Only events older than this one. */
+    before: z.number().int().positive().optional().catch(undefined),
     /** The event beside the list. */
     pick: z.number().int().optional().catch(undefined),
   }),
@@ -43,7 +44,7 @@ export const Route = createFileRoute('/_app/settings/audit-log')({
     actor: search.actor,
     action: search.action,
     signed: search.signed,
-    after: search.after,
+    before: search.before,
   }),
   loader: ({ deps }) => {
     const today = new Date()
@@ -67,7 +68,7 @@ export const Route = createFileRoute('/_app/settings/audit-log')({
         actor_subject: deps.actor,
         action: deps.action,
         signed_only: deps.signed,
-        after: deps.after,
+        before: deps.before,
       },
     })
   },
@@ -106,13 +107,14 @@ const columns = (
   {
     key: 'who',
     head: 'Who',
-    width: '22%',
+    width: '108px',
     title: ({ event }) => event.actor_subject,
     cell: ({ event }) => event.actor_subject,
   },
   {
     key: 'what',
     head: 'What',
+    width: '140px',
     phone: 'line',
     title: ({ event }) => event.action,
     cell: (record) => (
@@ -130,7 +132,6 @@ const columns = (
   {
     key: 'on',
     head: 'On',
-    width: '26%',
     kind: 'code',
     phone: 'line',
     className: 'text-muted-foreground',
@@ -169,7 +170,7 @@ function AuditLog({ page }: { page: Page }) {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const zone = useTimeZone()
-  const { items, signatures, verification, next_after: next } = page
+  const { items, signatures, verification, next_before: older } = page
   const { pick, range } = search
   const set = (change: AuditSearch, replace = true) =>
     void navigate({
@@ -178,7 +179,7 @@ function AuditLog({ page }: { page: Page }) {
       resetScroll: false,
     })
   const narrow = (change: AuditSearch) =>
-    set({ after: undefined, pick: undefined, ...change })
+    set({ before: undefined, pick: undefined, ...change })
   const open = (id: string) => set({ pick: Number(id) }, pick !== undefined)
   const picking = usePicked(
     items,
@@ -203,10 +204,12 @@ function AuditLog({ page }: { page: Page }) {
             ]}
           />
         }
-        meta={counted(verification.total_records, 'event')}
+        meta={counted(page.total, 'event')}
         actions={
           <>
-            <Unchanged verification={verification} />
+            {verification.total_records ? (
+              <Unchanged verification={verification} />
+            ) : null}
             <Button
               variant="outline"
               title="Save the events in this list as a CSV file"
@@ -225,7 +228,8 @@ function AuditLog({ page }: { page: Page }) {
             {range === 'custom' ? (
               <Between search={search} onPick={narrow} />
             ) : null}
-            <Filters items={items} search={search} onPick={narrow} />
+            {page.recording ? null : <NotRecording />}
+            <Filters page={page} search={search} onPick={narrow} />
             <DataTable
               label="Events"
               frameless
@@ -234,33 +238,31 @@ function AuditLog({ page }: { page: Page }) {
               rowKey={(record) => record.sequence_number}
               isSelected={(record) => record === picking.row}
               columns={columns(zone, signatures, picking.id, open)}
-              empty="No event matches."
+              empty={
+                verification.total_records
+                  ? 'No event matches.'
+                  : 'Nothing is recorded yet.'
+              }
             />
-            {next !== null || search.after !== undefined ? (
+            {older !== null || search.before !== undefined ? (
               <ListPad className="flex items-center gap-1.5">
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={search.after === undefined}
+                  disabled={search.before === undefined}
                   onClick={() => narrow({})}
                 >
-                  Back to the first
+                  Back to the newest
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={next === null}
-                  onClick={() => narrow({ after: next ?? undefined })}
+                  disabled={older === null}
+                  onClick={() => narrow({ before: older ?? undefined })}
                 >
-                  Next
+                  Older
                 </Button>
               </ListPad>
-            ) : null}
-            {page.scan_truncated ? (
-              <Said className="px-3 py-2">
-                phlo looked through 5,000 events for these. Choose fewer days to
-                look through all of them.
-              </Said>
             ) : null}
           </>
         }
@@ -282,17 +284,35 @@ function AuditLog({ page }: { page: Page }) {
   )
 }
 
+/** An empty log says nothing about what happened while nobody wrote it down. */
+function NotRecording() {
+  return (
+    <Notice tone="warn" strip>
+      phlo is not recording now, so what happens does not show here. Turn on
+      “Record every refusal and every change” in{' '}
+      <Link
+        to="/settings"
+        search={(previous) => ({ env: previous.env, show: 'security' })}
+        className="underline"
+      >
+        Settings
+      </Link>
+      .
+    </Notice>
+  )
+}
+
 const values = (found: Array<string>, chosen: string | undefined) =>
   [...new Set(chosen ? [chosen, ...found] : found)]
     .sort()
     .map((value) => ({ value, label: value }))
 
 function Filters({
-  items,
+  page,
   search,
   onPick,
 }: {
-  items: Array<AuditRecord>
+  page: Page
   search: AuditSearch
   onPick: (next: AuditSearch) => void
 }) {
@@ -305,10 +325,7 @@ function Filters({
         onValueChange={(actor) => onPick({ actor: actor || undefined })}
         options={[
           { value: '', label: 'Everyone' },
-          ...values(
-            items.map(({ event }) => event.actor_subject),
-            search.actor,
-          ),
+          ...values(page.actors, search.actor),
         ]}
       />
       <Select
@@ -318,10 +335,7 @@ function Filters({
         onValueChange={(action) => onPick({ action: action || undefined })}
         options={[
           { value: '', label: 'Everything they did' },
-          ...values(
-            items.map(({ event }) => event.action),
-            search.action,
-          ),
+          ...values(page.actions, search.action),
         ]}
       />
       <CheckLine

@@ -1,6 +1,6 @@
 # Pages of Observatory
 
-What each page of Observatory is for, in the order of the menu. To open Observatory for the first time, see [Set up Observatory](../guides/set-up-observatory-locally.md).
+What each page of Observatory is for, in the order of the menu. **Search or do**, at the top, finds a page, a table, a saved query or a notebook. To open Observatory for the first time, see [Set up Observatory](../guides/set-up-observatory-locally.md).
 
 Your role decides what you can do on a page. [The roles to start with](auth-and-access.md#the-roles-to-start-with) lists them. A page whose part is not installed says what is missing.
 
@@ -40,6 +40,15 @@ When memory or a disk runs short, that is a line under what needs someone.
 | **Branches** | Make a [branch](../guides/manage-catalog-branches-and-migrations.md) of all tables, compare it and merge it. **Checked first** has the runs that wait for [approval](write-audit-publish.md). Only a lake has branches |
 | **Terminal** | Type commands on the lakehouse's computer. It is off until you [turn it on](../guides/monitor-and-debug.md#open-a-terminal-in-the-browser) |
 
+On **Query**:
+
+- `DESCRIBE raw.orders`, `SHOW TABLES`, `SHOW SCHEMAS`, `SHOW COLUMNS FROM raw.orders` and `EXPLAIN SELECT ...` work on every engine, for the tables that you may see.
+- The page shows the first 1,000 rows of an answer. **Download all rows** gets the rest too, up to 100,000 rows, 2 MB and two minutes.
+- A saved query keeps the SQL as you typed it. The **...** menu renames it, saves a copy or deletes it.
+- **Your queries** are the saved ones that only you see. Not even an administrator sees them in Observatory. **Workspace queries** are for everyone, and whoever may write in the project can change them. The **...** menu shares a query of yours, and you can take it back. Without sign-in everyone is the same user, so there is one list.
+- **What was asked before** has the queries that finished. You see your own SQL there, and only who ran the others.
+- A reload keeps your SQL in that browser tab, until you close the tab. The rows are not kept, so run it again.
+
 **Staging** opens from Branches. It [brings tested code to production](staging-promotions.md), for teams that keep two copies of a project.
 
 ## Runs
@@ -48,7 +57,7 @@ When memory or a disk runs short, that is a line under what needs someone.
 | --- | --- |
 | **All runs** | See each run, why it failed and its log. Failed runs are grouped by cause |
 | **Incidents** | [Keep track of a problem](../guides/track-an-incident.md) that somebody looks into |
-| **Jobs and schedules** | See what starts by itself and when. Start a job now, or pause its schedule. **Timeline** shows which jobs ran, or failed, at the same time |
+| **Jobs and schedules** | See what starts by itself and when. Start a job now, for a day that you choose, or pause its schedule. **Timeline** shows which jobs ran, or failed, at the same time |
 | **Logs** | Read what every run and service printed, with the unusual lines first |
 
 **Run report** shows the [evidence](../guides/collect-evidence.md) that Phlo kept about one run. Open it from the page of the run.

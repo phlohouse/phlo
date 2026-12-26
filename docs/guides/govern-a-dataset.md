@@ -20,7 +20,7 @@ from phlo.contracts import Consumer, SLA
     owner="data-platform",
     consumers=[Consumer(name="analytics", usage="daily reporting")],
     sla=SLA(freshness_hours=24),
-    metadata={"classifications": ["internal"]},
+    metadata={"classification": "internal"},
 )
 @phlo.access(table="dlt_events", roles=["analyst"])
 @phlo.publish(table="dlt_events", audience=["analytics"], owner="data-platform")
@@ -34,7 +34,7 @@ def governed_events():
 | `owner` | The person or team who looks after it. |
 | `consumers` | Who uses it, and for what. |
 | `sla` | What users can expect. Here, data that is at most 24 hours old. |
-| `classifications` | How careful people have to be with it. A published table needs this. |
+| `classification` | How sensitive the data is, in your own words. Say `pii=True` as well if it has personal data. |
 | `audience` | Who it is published for. |
 | `roles` | Who should be able to read it. A published table needs this. |
 
@@ -49,48 +49,49 @@ uv run phlo governance check
 
 `Governance check passed` means nothing important is missing, and tells you how many tables were checked. The command fails when something is missing or a workflow has an error, so you can also run it in CI.
 
-## 3. See the state of the table
+## 3. Load the table and see its state
 
-Phlo calls a table with this information a dataset. List them, then look at one:
+A table can only be published after its checks pass, so load it first:
+
+```bash
+uv run phlo materialize dlt_events --partition 2025-01-15
+```
+
+Phlo calls a table with this information a dataset. These commands keep their records in PostgreSQL. A puddle has none until you run `uv run phlo services add phlo-api`.
+
+List the datasets, then look at one:
 
 ```bash
 uv run phlo dataset list
 uv run phlo dataset inspect dlt_events
 ```
 
-Note the state. A table that nobody has claimed yet is `open`. `inspect` also says what is still missing before the dataset can be published.
+`State` is `open`: nobody has looked at it yet. Under `Ready` you see what still has to happen before it can be published.
 
-## 4. Change its state
+## 4. Review it and publish it
 
-A table goes through review before it can be published. Until then its name starts with `candidate:`. First someone claims it, then someone reviews it:
-
-```bash
-uv run phlo dataset transition candidate:dlt_events claim --expected-state open --action-id claim-dlt-events-1
-uv run phlo dataset transition candidate:dlt_events review --expected-state claimed --action-id review-dlt-events-1
-```
-
-Then promote it, which makes it a `draft`, and publish the draft:
+Until a table is approved, its name starts with `candidate:`. Someone claims it, reviews it and promotes it:
 
 ```bash
-uv run phlo dataset transition candidate:dlt_events promote --expected-state review --action-id promote-dlt-events-1
-uv run phlo dataset transition dlt_events publish --expected-state draft --action-id publish-dlt-events-1
+uv run phlo dataset transition candidate:dlt_events claim --expected-state open --action-id claim-events-1
+uv run phlo dataset transition candidate:dlt_events review --expected-state claimed --action-id review-events-1
+uv run phlo dataset transition candidate:dlt_events promote --expected-state review --action-id promote-events-1
 ```
 
-Phlo refuses these two until it has proof that the table's quality checks passed. That proof comes from a plugin that offers `dataset_evidence`. The packages that come with Phlo do not have one yet, so without a plugin of your own the table stays in `review`.
+`promote` stops when the table has no owner, when nothing says how sensitive it is, or when a check of its last load failed. After it the table is a `draft` under its own name. Publish it:
 
-The other actions are `reject`, for a candidate, and `retire`, for a published dataset.
+```bash
+uv run phlo dataset transition dlt_events publish --expected-state draft --action-id publish-events-1
+```
 
-- `--expected-state` is the state you saw in step 3. If someone else has changed it since, the command stops.
+To turn a table down, use `reject` in place of `promote`. To take a published table out of use, use `retire`.
+
+- `--expected-state` is the state that the dataset is in now. If someone else has changed it since, the command stops.
 - `--action-id` is a name you choose. If you run the command twice with the same one, it takes effect once.
 
 Phlo records who made the change and when. The records are in the project's PostgreSQL, or in `.phlo/state/records.sqlite` on a [puddle](run-a-puddle-or-pond.md). The person needs permission to make it, if you [decide who may do what](secure-the-stack.md#decide-who-may-do-what).
 
-## 5. Load the table and look at it
-
-
-```bash
-uv run phlo materialize dlt_events --partition 2025-01-15
-```
+## 5. Look at it
 
 In Observatory, at `http://localhost:3001`, open the table. It now shows the owner, the consumers and how fresh the data should be.
 

@@ -60,7 +60,7 @@ def _capture(monkeypatch) -> list[httpx.Request]:
 
 
 def test_catalog_proxy_signs_the_caller_and_never_forwards_their_token(monkeypatch) -> None:
-    monkeypatch.setenv("PHLO_CATALOG_URL", "http://catalog.internal:8085")
+    monkeypatch.setenv("PHLO_CATALOG_URL", "http://127.0.0.1:8085")
     monkeypatch.setenv("PHLO_CATALOG_PROXY_KEY", _KEY)
     monkeypatch.setattr(
         v1_catalog,
@@ -85,7 +85,7 @@ def test_catalog_proxy_signs_the_caller_and_never_forwards_their_token(monkeypat
     read_req = captured[1]
     assert (
         str(read_req.url)
-        == "http://catalog.internal:8085/api/v1/catalog/assets?q=orders&facets=kind:table"
+        == "http://127.0.0.1:8085/api/v1/catalog/assets?q=orders&facets=kind:table"
     )
     assert "x-phlo-user" not in read_req.headers
     scheme, token = read_req.headers["authorization"].split(" ", 1)
@@ -111,7 +111,7 @@ def test_catalog_proxy_signs_the_caller_and_never_forwards_their_token(monkeypat
 
 
 def test_catalog_proxy_without_a_key_sends_no_credentials(monkeypatch) -> None:
-    monkeypatch.setenv("PHLO_CATALOG_URL", "http://catalog.internal:8085")
+    monkeypatch.setenv("PHLO_CATALOG_URL", "http://127.0.0.1:8085")
     monkeypatch.delenv("PHLO_CATALOG_PROXY_KEY", raising=False)
     monkeypatch.delenv("PHLO_CATALOG_PROXY_KEY_FILE", raising=False)
     captured = _capture(monkeypatch)
@@ -134,7 +134,7 @@ def test_catalog_proxy_key_file_wins_and_short_keys_are_ignored(monkeypatch, tmp
 
 
 def test_catalog_proxy_refuses_dot_segments(monkeypatch) -> None:
-    monkeypatch.setenv("PHLO_CATALOG_URL", "http://catalog.internal:8085")
+    monkeypatch.setenv("PHLO_CATALOG_URL", "http://127.0.0.1:8085")
     calls: list[httpx.Request] = []
     transport = httpx.MockTransport(lambda request: calls.append(request) or httpx.Response(200))
     monkeypatch.setattr(

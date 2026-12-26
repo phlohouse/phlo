@@ -6,6 +6,7 @@ import {
   readTables,
   removeSql,
   rolesSql,
+  strangers,
   tablesOf,
   tablesSql,
   unreadable,
@@ -68,6 +69,18 @@ describe('SQL for a change of access', () => {
     expect(tablesSql('finance', before, { read: ['gold.*'], write: [] })).toBe(
       'REVOKE WRITE ON TABLE gold.sums FROM ROLE finance;',
     )
+  })
+
+  it('says which tables there are none of', () => {
+    const there = [{ name: 'gold', tables: ['orders'] }]
+    const asked = readTables(
+      '*, gold, Gold.Orders, gold.nope, nope, nope.table',
+    )
+    expect(strangers(asked, there)).toEqual([
+      'gold.nope',
+      'nope.*',
+      'nope.table',
+    ])
   })
 
   it('says what is not a table', () => {

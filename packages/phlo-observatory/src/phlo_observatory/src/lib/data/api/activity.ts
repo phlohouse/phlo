@@ -1,7 +1,13 @@
 /** Reads what the lakehouse has been doing: runs by outcome, team and cause, and their logs. */
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
-import { environmentSchema, optionalRead, phloApi, query } from './client'
+import {
+  environmentSchema,
+  optionalRead,
+  orNotFound,
+  phloApi,
+  query,
+} from './client'
 import { maintenanceSchema } from './pipelines'
 
 const count = z.number().int().nonnegative()
@@ -20,15 +26,29 @@ const reasonKindSchema = z.enum([
   'stopped',
   'table',
   'column',
+  'new_column',
   'check',
   'row',
   'code',
   'error',
 ])
-const stoppedStateSchema = z.enum(['failed', 'held', 'retrying', 'recovered'])
+const stoppedStateSchema = z.enum([
+  'failed',
+  'held',
+  'retrying',
+  // It failed again since, for another reason.
+  'replaced',
+  'recovered',
+])
 const bucketsSchema = z.array(z.object({ runs: count, failed: count }))
 /** `files` says how many of them are exported files, and not tables. */
-const teamCountSchema = z.object({ team: z.string(), count, files: count })
+const teamCountSchema = z.object({
+  team: z.string(),
+  count,
+  files: count,
+  /** A few of them. */
+  names: z.array(z.string()),
+})
 const failureReasonSchema = z.object({
   id: z.string(),
   kind: reasonKindSchema,
@@ -45,6 +65,8 @@ const failureReasonSchema = z.object({
   run_count: count,
   stopped_count: count,
   recovered_count: count,
+  /** Those that failed again since, for another reason. */
+  replaced_count: count,
   /** Those that the project no longer has, which nothing waits for. */
   gone_count: count,
   retrying_count: count,
@@ -53,6 +75,9 @@ const failureReasonSchema = z.object({
   buckets: bucketsSchema,
   teams: z.array(teamCountSchema),
   affected: z.array(z.string()),
+  /** Days, or other partitions, that are still missing: a few, and how many. */
+  missing: z.array(z.string()),
+  missing_count: count,
   /** Failed jobs that build no table, or stopped before saying which. */
   jobs: z.array(
     z.object({
@@ -130,6 +155,7 @@ const reasonDetailSchema = failureReasonSchema.extend({
       run_id: z.string(),
       failed_at: z.string(),
       last_worked_at: z.string().nullable(),
+      missing: z.array(z.object({ partition: z.string(), run_id: z.string() })),
       layer: z.enum(['bronze', 'silver', 'gold']).nullable(),
       description: z.string().nullable(),
       uses: count,
@@ -297,7 +323,7 @@ const logsSchema = z.object({
 
 export type Activity = z.infer<typeof activitySchema>
 export type FailureReason = z.infer<typeof failureReasonSchema>
-export type ReasonDetail = z.infer<typeof reasonDetailSchema>
+export type ReasonDetail = Awaited<ReturnType<typeof getReason>>
 export type ActivityRun = z.infer<typeof activityRunSchema>
 export type RunState = z.infer<typeof runStateSchema>
 export type RunStory = z.infer<typeof storySchema>
@@ -380,19 +406,22 @@ export const getReason = createServerFn({ method: 'GET' })
       range: rangeSchema,
     }),
   )
-  .handler(({ data: { env, id, range } }) =>
-    phloApi(
+  .handler(async ({ data: { env, id, range } }) => ({
+    ...(await phloApi(
       `api/v1/run-activity/reasons/${encodeURIComponent(id)}?${query({ env, hours: rangeHours[range] })}`,
       reasonDetailSchema,
       { env, timeoutMs: 30_000 },
-    ),
-  )
+    )),
+    observed_at: new Date().toISOString(),
+  }))
 
 const linesRequest = z.object({
   env: environmentSchema,
   run: z.string().min(1),
   level: z.enum(['problems', 'info', 'debug']),
   q: z.string().max(512).optional(),
+  /** Whose first error to point at. */
+  table: z.string().max(1024).optional(),
   after: count.optional(),
   before: count.optional(),
   limit: z.number().int().positive().max(2000),
@@ -413,10 +442,12 @@ export const getRunPage = createServerFn({ method: 'GET' })
   .validator(z.object({ env: environmentSchema, id: z.string().min(1) }))
   .handler(async ({ data: { env, id } }) => {
     const [story, maintenance] = await Promise.all([
-      phloApi(
-        `api/v1/runs/${encodeURIComponent(id)}/story?${query({ env })}`,
-        storySchema,
-        { env, timeoutMs: 30_000 },
+      orNotFound(
+        phloApi(
+          `api/v1/runs/${encodeURIComponent(id)}/story?${query({ env })}`,
+          storySchema,
+          { env, timeoutMs: 30_000 },
+        ),
       ),
       optionalRead(
         phloApi(
@@ -431,6 +462,7 @@ export const getRunPage = createServerFn({ method: 'GET' })
       story,
       maintenance:
         maintenance.state === 'available' ? maintenance.data.items : [],
+      observed_at: new Date().toISOString(),
     }
   })
 

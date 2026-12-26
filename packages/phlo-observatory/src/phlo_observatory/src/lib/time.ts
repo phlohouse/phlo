@@ -75,6 +75,12 @@ export function moment(at: string, zone: string, now: string | number) {
     : dayAndClock(at, zone)
 }
 
+/** "at 20:17" on the day it is read, "on 22 Dec at 20:17" on any other. */
+export const whenWords = (at: string, zone: string, now: string | number) =>
+  day(at, zone) === day(now, zone)
+    ? `at ${clock(at, zone)}`
+    : `on ${day(at, zone)} at ${clock(at, zone)}`
+
 /** 20 min ago */
 export function ago(at: string, now: string) {
   const minutes = Math.max(0, (Date.parse(now) - Date.parse(at)) / 60_000)

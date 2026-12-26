@@ -70,7 +70,7 @@ def read_access_logs(logs_dir: Path = LOGS_DIR, partition_date: str = "") -> pd.
         Consumer(name="sre", usage="throughput and p95 latency panels"),
         Consumer(name="support", usage="per-tenant error triage"),
     ],
-    sla=SLA(freshness_hours=3, quality_threshold=0.995, notify=["platform-observability"]),
+    sla=SLA(freshness_hours=3),
     quality_checks=[check_paths_under_api],
 )
 def access_logs(partition_date: str) -> object:

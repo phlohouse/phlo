@@ -14,10 +14,12 @@ from subprocess import CompletedProcess
 
 import click
 import pytest
+import yaml
+from click.testing import CliRunner
 
 from phlo.cli.commands.services import utils as service_utils
 from phlo.hooks.events import ServiceLifecycleEvent
-from phlo.plugins.discovery import ServiceDefinition
+from phlo.plugins.discovery import ServiceDefinition, ServiceDiscovery
 from tests.support import FakeDiscovery, RecordingBus, _service
 
 
@@ -501,3 +503,38 @@ def test_every_grant_of_the_local_admin_has_a_name_of_its_own() -> None:
     granted = {(policy["action"], policy["resource"]["type"]) for policy in policies}
     # Without these, nobody on a plain lakehouse can give a role or save the settings.
     assert {("admin.manage", kind) for kind in ("admin", "member", "service_account")} <= granted
+
+
+@pytest.mark.parametrize(
+    "switched_off",
+    [
+        {"emulator": {"type": "inline", "image": "example/emulator:1", "enabled": False}},
+        {"emulator": {"type": "inline", "image": "example/emulator:1"}, "disabled": ["emulator"]},
+    ],
+)
+def test_an_inline_service_that_is_switched_off_leaves_the_stack(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, switched_off
+) -> None:
+    from phlo.cli.commands.services.init import init_cmd
+
+    monkeypatch.chdir(tmp_path)
+    services = {
+        **switched_off,
+        "reader": {"type": "inline", "image": "example/reader:1", "depends_on": ["emulator"]},
+        "mailbox": {"type": "inline", "image": "example/mailbox:1"},
+    }
+    (tmp_path / "phlo.yaml").write_text(yaml.safe_dump({"name": "lake", "services": services}))
+
+    result = CliRunner().invoke(init_cmd, ["--no-dev"])
+    assert result.exit_code == 0, result.output
+    compose = tmp_path / ".phlo" / "docker-compose.yml"
+    rendered = yaml.safe_load(compose.read_text())["services"]
+    assert "mailbox" in rendered
+    assert not {"emulator", "reader"} & rendered.keys()
+
+    # `phlo services add` and the others make the stack again in another way.
+    config = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
+    service_utils._regenerate_compose(ServiceDiscovery(), config, tmp_path / ".phlo")
+    again = yaml.safe_load(compose.read_text())["services"]
+    assert "mailbox" in again
+    assert not {"emulator", "reader"} & again.keys()

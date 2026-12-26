@@ -60,6 +60,13 @@ def test_time_grain_where_having_order_and_limit(shop, shop_db) -> None:
     assert rows == [(month, Decimal("100.0"))]
 
 
+def test_having_leaves_out_results_and_a_measure_filter_leaves_out_rows(shop, shop_db) -> None:
+    assert _rows(
+        shop, shop_db, metrics=("revenue",), dimensions=("region",), having=("revenue > 10",)
+    ) == [("EU", Decimal("100.0")), ("US", Decimal("30.0"))]
+    assert _rows(shop, shop_db, metrics=("open_value",)) == [(Decimal("50.0"),)]
+
+
 def test_dimensions_alone_list_their_combinations(shop, shop_db) -> None:
     rows = _rows(shop, shop_db, dimensions=("region", "orders__status"))
     assert rows == [("EU", "done"), ("EU", "open"), ("US", "done"), (None, "done")]

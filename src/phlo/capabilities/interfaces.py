@@ -869,7 +869,10 @@ class VersionedCatalog(Protocol):
         the target at a commit other than the source hash whose content is
         exactly the source's. Such providers also offer
         ``published_source_hash(ref, commit_hash)``, which maps that commit
-        back to the source hash it published.
+        back to the source hash it published, and
+        ``was_published(ref, source_hash=, since_hash=)``, which says whether
+        the ref's history since a commit holds that publication (None when it
+        cannot tell).
         """
         ...
 

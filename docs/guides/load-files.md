@@ -44,7 +44,7 @@ Both tables are in the `raw` schema:
 
 | Table | One row per | Key columns |
 | --- | --- | --- |
-| `documents_files` | file, email attachment or archive member | `file_id`, `path`, `version` (sha256), `media_type`, `parser`, `metadata` (JSON), `status`, `parent_file_id`, `first_seen_at`, `changed_at`, `deleted_at` |
+| `documents_files` | file, email attachment or archive member | `file_id`, `path`, `version` (its sha256 and the parser that read it), `media_type`, `parser`, `metadata` (JSON), `status`, `parent_file_id`, `first_seen_at`, `changed_at`, `deleted_at` |
 | `documents_file_content` | page, paragraph, slide, email body, log line, or table row | `file_id`, `file_version`, `kind` (`text` or `record`), `section`, `position`, `text`, `record` (JSON) |
 
 `status` is `parsed`, `unparsed` (no installed parser reads the format), `error` (the parser failed; `error` says why), `too_large` or `deleted`.
@@ -54,16 +54,16 @@ Both tables are in the `raw` schema:
 select f.path, c.position as page, c.text
 from raw.documents_file_content c
 join raw.documents_files f on c.file_id = f.file_id and c.file_version = f.version
-where f.parser = 'pdf' and c.text like '%BN-%';
+where f.deleted_at is null and f.parser = 'pdf' and c.text like '%BN-%';
 
 -- Rows of every sheet called Orders, one JSON object per row
 select f.path, json_extract_scalar(c.record, '$.order_id') as order_id
 from raw.documents_file_content c
 join raw.documents_files f on c.file_id = f.file_id and c.file_version = f.version
-where c.section = 'sheet:Orders';
+where f.deleted_at is null and c.section = 'sheet:Orders';
 ```
 
-When a file changes, the rows from its earlier version stay in the content table. To get only the current content, join on `file_version = version`, as both queries do. To delete old versions, set a [retention period](retain-data.md).
+When a file changes or is deleted, its earlier rows stay in the content table. To get only the current content, join on `file_version = version` and leave out files with a `deleted_at`, as both queries do. To delete old versions, set a [retention period](retain-data.md).
 
 ## 3. Read from somewhere else
 
@@ -191,8 +191,13 @@ Make `parts` a generator, as here. Phlo asks for `metadata` first and for `parts
 
 Phlo remembers each file's size, modified time and content in `.phlo/state/files/`, and skips a file that has not changed. It reads the file again if another parser, or another version of the parser, now reads it, or if you raised `max_file_bytes` above its size. Files and folders whose name starts with a dot are left out. Phlo updates this record only after the tables were written, so the next run after a failure tries the same files again.
 
-Run a full refresh (`phlo materialize files_documents --full-refresh`, with your own asset's name), which reads every file again without creating duplicates, in two cases: the record is lost, or your project uses [write-audit-publish](../concepts/write-audit-publish.md) and a run was not published.
+If the record is lost, run a full refresh. It reads every file again without creating duplicates. Refresh both tables, one after the other, with the names of your own assets:
 
-With write-audit-publish, both tables are published together. See [scheduled and watched runs](../reference/write-audit-publish.md#scheduled-and-watched-runs).
+```bash
+uv run phlo materialize files_documents --full-refresh
+uv run phlo materialize files_documents_content --full-refresh
+```
+
+With [write-audit-publish](../concepts/write-audit-publish.md), both tables are published together. If a run is not published, the next one reads the same files again. See [scheduled and watched runs](../reference/write-audit-publish.md#scheduled-and-watched-runs).
 
 See [ADR 0110](../architecture/decisions/0110-files-as-a-first-class-source.md) for the design.

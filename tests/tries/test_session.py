@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -12,6 +13,7 @@ from phlo.capabilities.interfaces import PrivateRunAsset
 from phlo.capabilities.lake_copies import LAKE_COPY_DAYS
 from phlo.capabilities.refs import is_try_ref, new_try_ref
 from phlo.capabilities.registry import get_capability_registry
+from phlo.capabilities.specs import PartitionSpec
 from phlo.exceptions import PhloConfigError
 from phlo.tries import (
     TryRecord,
@@ -38,6 +40,22 @@ def _live(project: Path, lake: Lake, orchestrator: Orchestrator) -> None:
     orchestrator.builds = {"clean": f"{CLEAN} WHERE id <> 2", "daily": DAILY}
 
 
+@pytest.mark.parametrize(
+    ("spec", "partition", "says"),
+    [
+        (None, "2026-12-21", "clean is built whole"),
+        (PartitionSpec(kind="daily"), "banana", "'banana' is not a day"),
+    ],
+)
+def test_a_partition_that_cannot_be_built_is_refused_before_a_copy_is_made(
+    lake: Lake, orchestrator: Orchestrator, spec: PartitionSpec | None, partition: str, says: str
+) -> None:
+    assets = [replace(asset, partitions=spec) for asset in ASSETS]
+    with pytest.raises(PhloConfigError, match=says):
+        run_try(plan_try(assets, "clean"), assets, partition=partition)
+    assert (orchestrator.runs, lake.refs) == ([], [])
+
+
 def _live_rows(lake: Lake, table: str) -> int:
     return lake.query(f'SELECT count(*) FROM "{lake.catalog(LIVE)}".raw.{table}').rows[0][0]
 
@@ -45,7 +63,8 @@ def _live_rows(lake: Lake, table: str) -> int:
 def test_a_try_compares_its_models_and_leaves_the_live_tables_alone(
     lake: Lake, orchestrator: Orchestrator
 ) -> None:
-    record = run_try(plan_try(ASSETS, "clean"), ASSETS, partition="2026-12-21")
+    days = [replace(asset, partitions=PartitionSpec(kind="daily")) for asset in ASSETS]
+    record = run_try(plan_try(days, "clean"), days, partition="2026-12-21")
 
     assert (record.name, record.status, record.partition) == ("clean-1", "success", "2026-12-21")
     assert orchestrator.runs == [(["clean", "daily"], record.ref, "2026-12-21")]

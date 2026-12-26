@@ -1,6 +1,11 @@
 /** Everything someone can choose about the lakehouse, in one list, with what a change restarts. */
 import * as React from 'react'
-import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
+import {
+  Link,
+  createFileRoute,
+  useBlocker,
+  useRouter,
+} from '@tanstack/react-router'
 import { z } from 'zod'
 import { AssistantNow, KeyRow, useModelNames } from '@/components/ask/settings'
 import { AdminsOnly } from '@/components/host/admins-only'
@@ -80,14 +85,15 @@ const withTitle = ({ name, manifest }: InstalledExtension): Extension => ({
   title: manifest.ui?.nav?.[0]?.title ?? name,
 })
 
-/** Asks before the browser leaves, while something is not saved. */
+/** Asks before someone leaves, by the menu or by the browser, while something is not saved. */
 function useLeaveGuard(active: boolean) {
-  React.useEffect(() => {
-    if (!active) return
-    const ask = (event: BeforeUnloadEvent) => event.preventDefault()
-    window.addEventListener('beforeunload', ask)
-    return () => window.removeEventListener('beforeunload', ask)
-  }, [active])
+  useBlocker({
+    shouldBlockFn: ({ current, next }) =>
+      active &&
+      next.routeId !== current.routeId &&
+      !window.confirm('Leave Settings without saving your changes?'),
+    enableBeforeUnload: () => active,
+  })
 }
 
 function SettingsPage() {
@@ -145,7 +151,11 @@ function AllSettings() {
                 words={words.trim()}
                 rows={rows}
                 draft={draft}
-                onDraft={setDraft}
+                wrong={save.wrong}
+                onDraft={(next) => {
+                  save.forget()
+                  setDraft(next)
+                }}
               />
             )}
           </div>
@@ -216,6 +226,7 @@ function Choices({
   words: string
   rows: Array<Row>
   draft: Draft
+  wrong: Wrong
   onDraft: (draft: Draft) => void
 }) {
   const { shell, look, readiness } = Route.useLoaderData()
@@ -307,6 +318,9 @@ function useRows() {
   }
 }
 
+/** What is wrong with a setting that someone filled in, by the id of its row. */
+type Wrong = Partial<Record<string, string>>
+
 const valuesOf = (rows: Array<Row>, draft: Draft): Draft =>
   Object.fromEntries(rows.map((row) => [row.id, valueOf(row, draft)]))
 
@@ -328,6 +342,7 @@ function useSave({
   const { app: loaded } = Route.useLoaderData()
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
+  const [wrong, setWrong] = React.useState<Wrong>({})
   const [before, setBefore] = React.useState<Draft | null>(null)
 
   /** What this app would keep, or why it cannot. */
@@ -338,8 +353,21 @@ function useSave({
       withDraft(loaded.data.settings, pages, draft),
     )
     if (settings.success) return settings.data
-    const said = settings.error.issues.map((issue) => issue.message)
-    throw new Error([...new Set(said)].join(' '))
+    const found = Object.fromEntries(
+      settings.error.issues.map(({ path, message }) => [
+        path.join('.'),
+        message,
+      ]),
+    )
+    setWrong(found)
+    throw new Error(
+      Object.entries(found)
+        .map(([id, message]) => {
+          const row = rows.find((one) => one.id === id)
+          return row ? `${row.title}: ${message}` : message
+        })
+        .join(' '),
+    )
   }
   const waiting = unsaved(rows, draft)
   const own = waiting.filter((row) => row.kept === 'app')
@@ -364,13 +392,20 @@ function useSave({
       setDraft({})
     } catch (reason) {
       setError(errorWords(reason))
+      // Someone else may have saved first. What is filled in here stays.
+      await router.invalidate()
     } finally {
       setBusy(false)
     }
   }
+  /** What was wrong may not be any more. */
+  const forget = () => {
+    setError(null)
+    setWrong({})
+  }
   /** Asks first when phlo.yaml changes, once the rest can be saved too. */
   const start = (ask: () => void) => {
-    setError(null)
+    forget()
     try {
       if (own.length) next()
       if (forFile(rows, draft).length) ask()
@@ -402,7 +437,7 @@ function useSave({
       ) : null}
     </Notice>
   ) : null
-  return { app, busy, said, start }
+  return { app, busy, said, start, wrong, forget }
 }
 
 function Groups({
@@ -410,12 +445,14 @@ function Groups({
   rows,
   shown,
   draft,
+  wrong,
   onDraft,
 }: {
   env: string
   rows: Array<Row>
   shown: Array<Row>
   draft: Draft
+  wrong: Wrong
   onDraft: (draft: Draft) => void
 }) {
   const provider = rows.find((row) => row.id === 'assistant.provider')
@@ -466,6 +503,7 @@ function Groups({
                 row={row}
                 draft={draft}
                 suggestions={names[row.id]}
+                wrong={wrong[row.id]}
                 onChoose={(value) => onDraft(choose(rows, draft, row, value))}
               />
               {row === provider ? <KeyRow env={env} /> : null}

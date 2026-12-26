@@ -35,7 +35,7 @@ const kinds: Record<Part, string> = {
   model: 'The table',
   entity: 'What rows are about',
   dimension: 'Way to split',
-  measure: 'Sum',
+  measure: 'Measure',
 }
 const keyOf = ({ part, model, name }: Omit<Described, 'description'>) =>
   JSON.stringify([part, model, name])

@@ -153,4 +153,24 @@ describe('new product review', () => {
         .disabled,
     ).toBe(true)
   })
+
+  it('says beside each field what to do about it', () => {
+    render(
+      <NewProduct
+        env="sandbox"
+        tables={tables}
+        onCancel={() => {}}
+        onCreated={() => {}}
+      />,
+    )
+    fireEvent.change(screen.getByLabelText('Short name for addresses'), {
+      target: { value: 'Daily Sales' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(screen.getByText(/Use small letters, numbers/)).toBeTruthy()
+    expect(screen.getByText('Say who looks after it.')).toBeTruthy()
+    expect(screen.getByText(/Choose at least one table/)).toBeTruthy()
+    expect(document.body.textContent).not.toContain('product_id')
+    expect(createDataProduct).not.toHaveBeenCalled()
+  })
 })

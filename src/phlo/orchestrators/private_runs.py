@@ -21,7 +21,7 @@ from typing import Any
 
 from phlo.capabilities.interfaces import PrivateRunAsset, PrivateRunResult
 from phlo.capabilities.refs import is_try_ref
-from phlo.exceptions import PhloConfigError
+from phlo.exceptions import PhloInfrastructureError
 
 _LAST_LINES = 15
 
@@ -63,7 +63,7 @@ def run_in_child(
         )
         if not result.is_file():
             lines = [line for line in finished.stdout.splitlines() if line.strip()]
-            raise PhloConfigError(
+            raise PhloInfrastructureError(
                 message=f"{orchestrator} could not run the assets:\n"
                 + "\n".join(lines[-_LAST_LINES:]),
                 suggestions=["The live tables were not touched"],

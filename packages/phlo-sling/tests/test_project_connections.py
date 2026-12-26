@@ -269,7 +269,9 @@ class RecordingSling:
     def run(self, print_output: bool = True) -> None:
         if self.fail:
             raise RuntimeError(self.fail)
-        RecordingSling.calls.append(self.kwargs)
+        with pa.OSFile(self.kwargs["src_stream"].removeprefix("file://")) as file:
+            rows = pa.ipc.open_file(file).read_all()
+        RecordingSling.calls.append({**self.kwargs, "rows": rows})
 
 
 @pytest.fixture
@@ -297,8 +299,11 @@ def test_replace_loads_each_table_with_sling(
     assert summary["mode"] == "full-refresh"
     assert summary["tgt_options"] == {"use_bulk": False}
     assert "primary_key" not in summary
-    assert summary["input"].column("tags").to_pylist() == ['["a"]', None]
+    assert summary["rows"].column("tags").to_pylist() == ['["a"]', None]
     assert lines["tgt_object"] == "audit.order_lines"
+    # Sling would otherwise store the text NULL as an empty cell.
+    assert summary["src_options"]["null_if"] == ""
+    assert not Path(summary["src_stream"].removeprefix("file://")).exists()
 
 
 def test_append_tags_rows_with_the_run(
@@ -308,7 +313,7 @@ def test_append_tags_rows_with_the_run(
     first = recording_sling.calls[0]
     assert first["mode"] == "incremental"
     assert first["primary_key"] == ["_phlo_export_run", "_phlo_export_row"]
-    rows = first["input"]
+    rows = first["rows"]
     assert rows.column("_phlo_export_run").to_pylist() == ["2026-12-18_r1"] * 2
     assert rows.column("_phlo_export_row").to_pylist() == [0, 1]
 

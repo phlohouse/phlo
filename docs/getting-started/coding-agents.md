@@ -59,7 +59,7 @@ uv add phlo-mcp
 uv run phlo mcp install claude-code
 ```
 
-The client names are `claude-code`, `cursor`, `vscode` and `amp`. Add `--dry-run` to see the configuration without writing it. The command writes to the client's configuration in your home directory, and the server it starts belongs to the project you ran it in.
+The client names are `claude-code`, `cursor`, `vscode` and `amp`. Add `--dry-run` to see the configuration without writing it. The command adds phlo to the client's configuration in your home directory and keeps your other settings. A settings file with comments stays as it is: the command prints the lines to add. For `vscode` the file is `~/.copilot/mcp-config.json`, which the agents in VS Code share, and the server it starts belongs to the project you ran it in.
 
 Check what the agent will see:
 

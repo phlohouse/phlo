@@ -1,9 +1,9 @@
 /** One data product on a page of its own. */
-import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { getDataProduct } from '@/lib/data/api/data-products'
 import { ProductView } from '@/components/data-products/product'
 import { PageHeader } from '@/components/phlo/page'
-import { PageSkeleton } from '@/components/phlo/states'
+import { Missing, PageSkeleton } from '@/components/phlo/states'
 import { Pane } from '@/components/ui/split'
 
 export const Route = createFileRoute('/_app/data-products/$productId')({
@@ -12,6 +12,14 @@ export const Route = createFileRoute('/_app/data-products/$productId')({
     getDataProduct({ data: { env: deps.env, product_id: params.productId } }),
   head: () => ({ meta: [{ title: 'Data product · phlo' }] }),
   pendingComponent: PageSkeleton,
+  notFoundComponent: () => (
+    <Missing
+      title="There is no such data product"
+      action={<Link to="/data-products">See all data products</Link>}
+    >
+      It was removed, or its address is another one.
+    </Missing>
+  ),
   component: ProductPage,
 })
 

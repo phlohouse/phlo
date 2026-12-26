@@ -12,7 +12,7 @@ import pytest
 
 from phlo.capabilities import AssetSpec
 from phlo.capabilities.interfaces import PrivateRunResult
-from phlo.exceptions import PhloConfigError
+from phlo.exceptions import PhloConfigError, PhloInfrastructureError
 from phlo.orchestrators import private_runs
 from phlo.orchestrators.execution import verify_private_run
 
@@ -64,7 +64,7 @@ def test_a_child_that_dies_says_why(monkeypatch: pytest.MonkeyPatch) -> None:
         "run",
         lambda command, **_: subprocess.CompletedProcess(command, 1, "ImportError: no shop\n", ""),
     )
-    with pytest.raises(PhloConfigError, match="ImportError: no shop"):
+    with pytest.raises(PhloInfrastructureError, match="ImportError: no shop"):
         _run(ref=REF)
 
 

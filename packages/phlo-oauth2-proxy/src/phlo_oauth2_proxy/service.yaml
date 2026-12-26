@@ -96,7 +96,7 @@ env_vars:
     default: openid email profile offline_access
     description: OIDC scopes; include offline_access when the provider issues refresh tokens
   OAUTH2_PROXY_REDIRECT_URL:
-    default: http://api.phlo.localhost/oauth2/callback
+    default: ""
     description: OAuth2 callback URL (must match IdP config); defaults to the API host. Set it to the Observatory host's https callback when browsers sign in there
   OAUTH2_PROXY_EMAIL_DOMAINS:
     default: "*"

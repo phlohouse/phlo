@@ -51,6 +51,7 @@ from pandera.engines import pandas_engine
 from pandera.pandas import DataFrameModel
 from phlo.capabilities.schema import column_annotations
 from phlo.logging import get_logger
+from phlo.operations.arrow_types import declared_decimal
 from pyiceberg.schema import Schema
 from pyiceberg.types import (
     BinaryType,
@@ -65,11 +66,6 @@ from pyiceberg.types import (
 )
 
 logger = get_logger(__name__)
-
-# Pandera's precision and scale for a Decimal column that sets none.
-_UNSET_DECIMAL = (28, 0)
-# What the loader stages for such a column.
-_DEFAULT_DECIMAL = DecimalType(38, 9)
 
 
 class SchemaConversionError(Exception):
@@ -293,10 +289,8 @@ def pandera_to_iceberg(
 
 def _decimal_type(dtype: Any) -> DecimalType:
     """The decimal type for a Pandera column, with the precision and scale it sets."""
-    if not isinstance(dtype, pandas_engine.Decimal):
-        return _DEFAULT_DECIMAL
-    size = (dtype.precision, dtype.scale)
-    return _DEFAULT_DECIMAL if size == _UNSET_DECIMAL else DecimalType(*size)
+    declared = declared_decimal(dtype)
+    return DecimalType(declared.precision, declared.scale)
 
 
 def _map_type(field_name: str, pandera_type: Any) -> Any:
@@ -371,6 +365,6 @@ def _map_scalar(field_name: str, t: Any) -> Any:
     if t in (bytes,):
         return BinaryType()
     if t in (Decimal, pandas_engine.Decimal):
-        return _DEFAULT_DECIMAL
+        return _decimal_type(t)
 
     raise SchemaConversionError(f"Unsupported type for field {field_name}: {t}")

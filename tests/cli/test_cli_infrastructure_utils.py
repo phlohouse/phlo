@@ -55,24 +55,5 @@ def test_get_project_config_reads_mapping_and_falls_back_for_invalid_yaml(
     }
 
 
-def test_resolve_container_name_uses_override_then_pattern(monkeypatch: pytest.MonkeyPatch) -> None:
-    class _Infra:
-        container_naming_pattern = "{project}_{service}"
-
-        def __init__(self, configured: str | None) -> None:
-            self._configured = configured
-
-        def get_container_name(self, _service_name: str, _project_name: str) -> str | None:
-            return self._configured
-
-    monkeypatch.setattr(
-        "phlo.infrastructure.containers.load_infrastructure_config",
-        lambda: _Infra("custom-container"),
-    )
-    assert infra_containers.resolve_container_name("dagster", "demo") == "custom-container"
-
-    monkeypatch.setattr(
-        "phlo.infrastructure.containers.load_infrastructure_config",
-        lambda: _Infra(None),
-    )
-    assert infra_containers.resolve_container_name("dagster", "demo") == "demo_dagster"
+def test_resolve_container_name_is_the_one_compose_gives() -> None:
+    assert infra_containers.resolve_container_name("dagster", "demo") == "demo-dagster-1"

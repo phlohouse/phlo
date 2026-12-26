@@ -72,6 +72,12 @@ export function SaveDialog({
     ),
   }))
   const { change, error } = useChange(env, asks.changes, helperRuns)
+  // The computer calls a setting what phlo.yaml calls it, and this page by its title.
+  const about = rows.find(({ id }) =>
+    error?.toLowerCase().startsWith(`${id.toLowerCase()}: `),
+  )
+  const why =
+    about && error ? about.title + error.slice(about.id.length) : error
   return (
     <HostChangeDialog
       env={env}
@@ -91,9 +97,9 @@ export function SaveDialog({
         done: 'The settings are saved.',
       }}
       after={
-        error ? (
+        why ? (
           <Notice tone="bad" className="whitespace-pre-line">
-            {error}
+            {why}
           </Notice>
         ) : change ? (
           <FileChanges

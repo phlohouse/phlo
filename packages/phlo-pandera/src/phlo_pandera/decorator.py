@@ -655,7 +655,7 @@ def _register_schema_checks(
             asset_key=asset_key_value,
             fn=pandera_contract_check,
             blocking=blocking,
-            description=f"Pandera schema contract for {table}",
+            description="Every row fits the table's description",
             tags=dict(contract_tags),
             table=bind_table,
         )

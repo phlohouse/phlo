@@ -91,7 +91,7 @@ def read_region_snapshot() -> pd.DataFrame:
     add_metadata_columns=True,
     owner="facilities",
     consumers=[Consumer(name="fleet-reporting", usage="site region enrichment")],
-    sla=SLA(freshness_hours=192, quality_threshold=1.0),
+    sla=SLA(freshness_hours=192),
 )
 def delta_regions(partition_date: str) -> object:
     """Merge the replicated regions lookup into Delta."""

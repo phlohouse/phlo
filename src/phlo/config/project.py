@@ -30,7 +30,6 @@ from phlo.config_schema import (
     InfrastructureConfig,
     ProjectConfig,
     SchedulesConfig,
-    ServiceConfig,
     WapConfig,
     validate_environment_targets,
 )
@@ -429,18 +428,14 @@ def get_authentication_provider_config(project_root: Path | None = None) -> str 
 
 
 def get_configured_authentication_provider_name(project_root: Path | None = None) -> str | None:
-    """Return the one runtime authentication provider selection.
+    """Return the one authentication provider that is selected.
 
-    ``PHLO_AUTHENTICATION_METHOD`` is the legacy environment spelling, so it
-    remains supported only when it agrees with the canonical provider setting.
-    Rejecting disagreement here keeps startup validation and every runtime
-    resolver on one authoritative selection.
+    A project and an environment that name different ones are refused, so that
+    the check at startup and every request use the same.
     """
-    method = get_process_settings().get("PHLO_AUTHENTICATION_METHOD", "").strip()
     provider = get_process_settings().get("PHLO_AUTHENTICATION_PROVIDER", "").strip()
     configured = (get_authentication_provider_config(project_root) or "").strip()
     selections = [
-        ("PHLO_AUTHENTICATION_METHOD", method),
         ("PHLO_AUTHENTICATION_PROVIDER", provider),
         ("phlo.yaml authentication.provider", configured),
     ]
@@ -527,30 +522,16 @@ def get_api_authorization_config(project_root: Path | None = None) -> ApiAuthori
     """Return validated phlo-api authorization settings from phlo.yaml.
 
     Precedence inside phlo.yaml is:
-    1. services.phlo-api.authorization
-    2. api.authorization
+    1. infrastructure.services.phlo-api.authorization
+    2. services.phlo-api.authorization
+    3. api.authorization
     """
     project = load_project_model(project_root)
-    service = project.services.overrides.get("phlo-api")
-    if service is not None and service.authorization is not None:
-        return service.authorization
+    for overrides in (project.infrastructure.services, project.services.overrides):
+        service = overrides.get("phlo-api")
+        if service is not None and service.authorization is not None:
+            return service.authorization
     return project.api.authorization if project.api is not None else None
-
-
-def get_service_config(service_key: str, project_root: Path | None = None) -> ServiceConfig | None:
-    """Get configuration for a specific service."""
-    infra = load_infrastructure_config(project_root)
-    return infra.get_service(service_key)
-
-
-def get_container_name(
-    service_key: str,
-    project_name: str,
-    project_root: Path | None = None,
-) -> str | None:
-    """Get container name for a service."""
-    infra = load_infrastructure_config(project_root)
-    return infra.get_container_name(service_key, project_name)
 
 
 def clear_config_cache() -> None:
@@ -577,11 +558,12 @@ def _service_names_from_list(value: object) -> set[str]:
 
 
 def get_enabled_disabled_service_names(config: dict | None) -> tuple[set[str], set[str]]:
-    """Return enabled/disabled service names from top-level service config.
+    """Return the names of the services that phlo.yaml turns on and off.
 
     Supports both state formats:
     - list form: ``services.enabled`` / ``services.disabled``
-    - mapping form: ``services.<name>.enabled: true|false``
+    - mapping form: ``services.<name>.enabled: true|false``, also under
+      ``infrastructure.services``, which wins
 
     A service named both ways is disabled, as in the generated stack.
     """
@@ -595,7 +577,14 @@ def get_enabled_disabled_service_names(config: dict | None) -> tuple[set[str], s
     enabled_names = _service_names_from_list(services_config.get("enabled"))
     disabled_names = _service_names_from_list(services_config.get("disabled"))
 
-    for name, service_config in services_config.items():
+    infrastructure = config.get("infrastructure")
+    wins = infrastructure.get("services") if isinstance(infrastructure, dict) else None
+    mappings = dict(services_config)
+    for name, service_config in (wins if isinstance(wins, dict) else {}).items():
+        if isinstance(service_config, dict) and "enabled" in service_config:
+            mappings[name] = service_config
+
+    for name, service_config in mappings.items():
         if not isinstance(service_config, dict):
             continue
         normalized_name = _clean_service_name(name)

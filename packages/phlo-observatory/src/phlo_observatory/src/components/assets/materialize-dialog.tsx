@@ -57,6 +57,8 @@ type MaterializeDialogProps = {
   /** The places an exported file goes to. Undefined for a table. */
   sendsTo?: Array<string>
   onExplicitPartitions?: () => void
+  /** Told which runs were started. */
+  onStarted?: (runs: Array<string>) => void
 }
 
 /** What the dialog calls the thing it runs, and what it does with it. */
@@ -104,6 +106,7 @@ function useMaterialization({
   env,
   initialMode = 'latest',
   sendsTo,
+  onStarted,
 }: MaterializeDialogProps) {
   const [job, setJob] = React.useState('')
   const [mode, setMode] = React.useState(initialMode)
@@ -306,6 +309,7 @@ function useMaterialization({
         },
       })
       setState({ kind: 'accepted', response })
+      onStarted?.(response.result.run_ids)
     } catch (error) {
       setState({
         kind: 'failed',
@@ -320,6 +324,7 @@ function useMaterialization({
     if (removeKey) sessionStorage.removeItem(storageKey)
     key.current = null
     setConfirmed(false)
+    setDestructive('')
     setEstimate({ kind: 'idle' })
     setState({ kind: 'idle' })
   }
@@ -609,9 +614,7 @@ function EstimatePanel({
             {howItRuns(
               op.ready.job_selection === 'automatic' ? null : op.ready.job_name,
               words,
-            )}{' '}
-            · its code as of{' '}
-            <Mono>{op.ready.job_snapshot_id?.slice(0, 12)}</Mono>
+            )}
           </span>
           <span>Updates: {op.ready.selected_assets.join(', ')}</span>
           <span>
@@ -662,9 +665,9 @@ function OperationResult({
       {result.run_ids.map((run) => (
         <Link
           key={run}
-          to="/pipelines/$jobName"
-          params={{ jobName: result.job_name }}
-          search={{ env, run }}
+          to="/runs/$runId"
+          params={{ runId: run }}
+          search={{ env }}
         >
           See the run {run.slice(0, 8)}
         </Link>
@@ -740,11 +743,17 @@ export function MaterializeDialog(props: MaterializeDialogProps) {
     props
   const words = wordsFor(sendsTo)
   const op = useMaterialization(props)
+  const close = () => {
+    if (op.state.kind === 'pending' || op.branchBusy) return
+    // What has started is over with here: opening this again asks anew.
+    if (op.state.kind === 'accepted') op.reset(true)
+    onClose()
+  }
   return (
     <Dialog
       open={open}
       onOpenChange={(value) => {
-        if (!value && op.state.kind !== 'pending' && !op.branchBusy) onClose()
+        if (!value) close()
       }}
     >
       <DialogContent>
@@ -813,7 +822,7 @@ export function MaterializeDialog(props: MaterializeDialogProps) {
             </CheckLine>
             <OperationResult operation={op} words={words} env={env} />
           </DialogBody>
-          <OperationFooter operation={op} words={words} onClose={onClose} />
+          <OperationFooter operation={op} words={words} onClose={close} />
         </form>
       </DialogContent>
       <NewBranchDialog

@@ -249,3 +249,10 @@ def test_a_full_refresh_takes_no_partition(scheduler):
 
     result = CliRunner().invoke(cli.materialize, ["orders", "--full-refresh", "--dry-run"])
     assert "Every table that orders selects is rebuilt from scratch" in result.output
+
+
+def test_materialize_refuses_an_asset_together_with_a_selection(scheduler):
+    scheduler([])
+    result = CliRunner().invoke(cli.materialize, ["orders", "--select", "stg", "--dry-run"])
+    assert result.exit_code == 2
+    assert "Give ASSET_NAME or --select, not both." in result.output

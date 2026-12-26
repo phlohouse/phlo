@@ -980,7 +980,7 @@ class TestDecoratorConfiguration:
             group="custom_group",
             owner="platform-team",
             consumers=["analytics", Consumer("ml-pipeline", contact="#ml")],
-            sla=SLA(freshness_hours=6, quality_threshold=0.99),
+            sla=SLA(freshness_hours=6),
         )
         def test_asset(partition_date: str):
             """Placeholder asset function used for decorator registration tests."""
@@ -991,12 +991,7 @@ class TestDecoratorConfiguration:
             {"name": "analytics", "contact": None, "usage": None},
             {"name": "ml-pipeline", "contact": "#ml", "usage": None},
         ]
-        assert spec.metadata["sla"] == {
-            "freshness_hours": 6,
-            "quality_threshold": 0.99,
-            "max_failures": None,
-            "notify": None,
-        }
+        assert spec.metadata["sla"] == {"freshness_hours": 6}
 
 
 class TestAutomationConfiguration:

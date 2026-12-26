@@ -74,6 +74,27 @@ def warn_unwatched_freshness(registry: CapabilityRegistry) -> None:
             )
 
 
+def check_publish_approvals(registry: CapabilityRegistry) -> None:
+    """Refuse an approval that cannot hold, and say when one holds nothing yet.
+
+    An engine that moves rows straight to their destination leaves nothing to
+    hold. A table that no asset writes may still get one, such as a dbt model
+    before the first parse.
+    """
+    from phlo.ingest_policies.direct_writes import refuse_direct_writes
+
+    writers = registry.table_writers()
+    assets = {asset.key: asset for asset in registry.list("asset")}
+    for approval in registry.list("publish_approval"):
+        keys = writers.named(approval.table)
+        if not keys:
+            logger.warning(
+                "approve=True holds nothing: no asset writes the table", table=approval.table
+            )
+        for key in keys:
+            refuse_direct_writes(assets[key], "approve=True")
+
+
 def load_workflow_specs(workflows_path: Path | str, *, clear: bool = True) -> WorkflowSpecs:
     """Import the project's workflows and return the specs they registered."""
     from phlo.application.discovery import discover_capabilities
@@ -99,6 +120,7 @@ def load_workflow_specs(workflows_path: Path | str, *, clear: bool = True) -> Wo
     validate_watched_tables(checks, keys)
     _warn_of_checks_without_an_asset(checks, keys)
     warn_unwatched_freshness(registry)
+    check_publish_approvals(registry)
     return WorkflowSpecs(
         assets=assets,
         checks=checks,

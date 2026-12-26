@@ -26,7 +26,7 @@ from phlo_api.api.v1_query import _workspace
 from phlo_api.api.v1_upload_ingestion import _require_load_runtime
 from phlo_api.errors import BackendUnavailableError, UnprocessableInputError
 from phlo_api.observatory_api.observatory_workflow_wizard import file_upload_source_kind
-from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, enforce_http_operation
+from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, may_http_operation
 from phlo_api.v1_contract import Environment, EnvironmentTarget, WireModel
 
 router = APIRouter(tags=["v1 readiness"])
@@ -242,7 +242,11 @@ async def v1_action_availability(
             )
             continue
         try:
-            await enforce_http_operation(scoped, spec, context)
+            if not await may_http_operation(scoped, spec, context):
+                actions[operation] = ActionAvailability(
+                    allowed=False, reason="You are not authorized for this action."
+                )
+                continue
             await asyncio.to_thread(
                 _local_prerequisites, scoped, env, target, operation, upload_kind
             )

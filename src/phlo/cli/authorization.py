@@ -12,7 +12,8 @@ Principal resolution strategy:
 Mutation commands (require authorization):
 - services init/start/stop/add/remove/reset/exec/restart
 - plugin create/install/update
-- authz sync/revert
+- authz sync/sql
+- change live/undo
 - migrate run/write and schema migration write/apply commands
 - init
 
@@ -62,7 +63,9 @@ MUTATION_COMMANDS: frozenset[str] = frozenset(
         "plugin.install",
         "plugin.update",
         "authz.sync",
-        "authz.revert",
+        "authz.sql",
+        "change.live",
+        "change.undo",
         "migrate.decorators_2026_05",
         "migrate.run",
         "schema_migrate.apply",
@@ -166,7 +169,9 @@ COMMAND_RESOURCE_MAP: dict[str, str] = {
     "plugin.install": "plugin",
     "plugin.update": "plugin",
     "authz.sync": "rbac_policy",
-    "authz.revert": "rbac_policy",
+    "authz.sql": "rbac_policy",
+    "change.live": "lakehouse",
+    "change.undo": "lakehouse",
     "migrate.decorators_2026_05": "source_code",
     "migrate.run": "migration",
     "schema_migrate.apply": "schema",
@@ -234,7 +239,9 @@ COMMAND_ACTION_MAP: dict[str, str] = {
     "plugin.install": "plugin.install",
     "plugin.update": "plugin.update",
     "authz.sync": "rbac.sync",
-    "authz.revert": "rbac.revert",
+    "authz.sql": "rbac.change",
+    "change.live": "lakehouse.change",
+    "change.undo": "lakehouse.change",
     "migrate.decorators_2026_05": "source_code.migrate",
     "migrate.run": "migration.run",
     "schema_migrate.apply": "schema.migrate",
@@ -441,12 +448,15 @@ class CliSurfaceAdapter:
     def enforce_mutation(self, command: str, resource_id: str | None = None) -> EnforcementResult:
         """Enforce authorization for a mutation command.
 
-        Non-mutation commands are allowed without enforcement; the command is
-        mapped to its action/resource and checked against the resolved
-        principal. Returns an allow, deny, or error EnforcementResult.
+        Read commands are allowed without enforcement, and a command in neither
+        table is denied. A mutation is mapped to its action/resource and checked
+        against the resolved principal. Returns an allow, deny, or error
+        EnforcementResult.
         """
-        if command not in self.mutation_commands:
+        if command in self.read_commands:
             return EnforcementResult.allow()
+        if command not in self.mutation_commands:
+            return self._deny_unclassified(command)
 
         action = self.command_action_map.get(command, f"{self.default_action_prefix}.{command}")
         resource_type = self.command_resource_map.get(command, self.default_resource_type)
@@ -493,20 +503,17 @@ class CliSurfaceAdapter:
         full enforcement. Commands missing from both tables are denied, so a
         newly added command cannot skip authorization by not being registered.
         """
-        if command_path in self.read_commands:
-            return EnforcementResult.allow()
+        return self.enforce_mutation(command_path)
 
-        if command_path in self.mutation_commands:
-            return self.enforce_mutation(command_path)
-
+    def _deny_unclassified(self, command: str) -> EnforcementResult:
         logger.warning(
             "cli_unknown_command_classification",
             surface=self.surface_name,
-            command=command_path,
+            command=command,
         )
         return EnforcementResult.deny(
             reason_code="unknown_command",
-            explanation=f"Command '{command_path}' is not classified as read or mutation",
+            explanation=f"Command '{command}' is not classified as read or mutation",
         )
 
 

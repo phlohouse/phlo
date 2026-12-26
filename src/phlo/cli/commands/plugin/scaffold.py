@@ -331,6 +331,9 @@ package-dir = {{"" = "src"}}
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"*" = ["*.yaml", "*.sql"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"
@@ -421,4 +424,6 @@ def create_plugin_package(plugin_name: str, plugin_type: str, plugin_path: Path)
     (plugin_path / "README.md").write_text(
         _build_readme_content(plugin_name, plugin_type, module_name, class_name)
     )
-    (plugin_path / "MANIFEST.in").write_text("include README.md\nrecursive-include src *.py\n")
+    (plugin_path / "MANIFEST.in").write_text(
+        "include README.md\nrecursive-include src *.py *.yaml *.sql\n"
+    )

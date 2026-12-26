@@ -4,8 +4,17 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ActionAvailabilityProvider } from './action-availability'
 import { CommandPaletteProvider } from './command-palette'
+import type * as React from 'react'
 
-vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
+const { navigate, saved } = vi.hoisted(() => ({
+  navigate: vi.fn(),
+  saved: vi.fn(),
+}))
+vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }))
+vi.mock('@/lib/data/api/query', () => ({ getSavedQueries: saved }))
+vi.mock('@/lib/data/api/notebooks', () => ({
+  getNotebookPaths: () => Promise.resolve(['notebooks/late-orders.ipynb']),
+}))
 vi.mock('@/lib/data/api/action-availability', () => ({
   getActionAvailability: vi.fn(),
 }))
@@ -41,3 +50,53 @@ it.each([true, false])(
     expect(screen.queryByText('New branch') !== null).toBe(allowed)
   },
 )
+
+const build = [
+  {
+    label: 'Build',
+    Icon: () => null,
+    pages: [
+      { label: 'Query', to: '/query' },
+      { label: 'Notebooks', to: '/notebooks' },
+    ],
+  },
+] as unknown as React.ComponentProps<typeof CommandPaletteProvider>['menu']
+
+const search = (menu: typeof build) => {
+  render(
+    <ActionAvailabilityProvider
+      env="sandbox"
+      initial={{ env: 'sandbox', actions: {} }}
+    >
+      <CommandPaletteProvider env="sandbox" menu={menu}>
+        Page
+      </CommandPaletteProvider>
+    </ActionAvailabilityProvider>,
+  )
+  fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'late' } })
+}
+
+it('finds saved queries and notebooks, and opens them', async () => {
+  saved.mockResolvedValue([{ id: 'q1', name: 'Late orders by day' }])
+  search(build)
+  expect(
+    await screen.findByRole('option', { name: 'notebooks/late-orders.ipynb' }),
+  ).toBeTruthy()
+  fireEvent.click(
+    await screen.findByRole('option', { name: 'Late orders by day' }),
+  )
+  expect(navigate).toHaveBeenCalledWith({
+    to: '/query',
+    search: { env: 'sandbox', query: 'q1' },
+  })
+})
+
+it('says what it could not search, and still finds the rest', async () => {
+  saved.mockRejectedValue(new Error('down'))
+  search(build)
+  expect(
+    await screen.findByText(/Saved queries can’t be searched/),
+  ).toBeTruthy()
+  expect(screen.getByRole('option', { name: /late-orders/ })).toBeTruthy()
+})

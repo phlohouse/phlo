@@ -13,6 +13,7 @@ import {
   hideColumnsSql,
   maybePersonalSql,
   notPersonalSql,
+  showColumnSql,
 } from '@/lib/access-sql'
 import { getAdminIdentity } from '@/lib/data/api/admin'
 import { getPersonalDataOf } from '@/lib/data/api/personal-data'
@@ -27,6 +28,7 @@ type Catalog = AdminAccess['roleCatalog']
 
 export type PersonalAsk =
   | { what: 'hide'; columns: Array<PersonalColumn> }
+  | { what: 'show'; table: string; column: string }
   | { what: 'clear' | 'suggest'; table: string; columns: Array<string> }
 
 export function PersonalDialog({
@@ -34,6 +36,20 @@ export function PersonalDialog({
   ...common
 }: Common & { ask: PersonalAsk }) {
   if (ask.what === 'hide') return <Hide columns={ask.columns} {...common} />
+  if (ask.what === 'show')
+    return (
+      <SqlDialog
+        title={`Show ${ask.column} again`}
+        action="Show it"
+        doing="Showing it"
+        sql={showColumnSql(ask.table, ask.column)}
+        {...common}
+      >
+        <p className="m-0">
+          Everyone who may read {ask.table} then sees {ask.column} as it is.
+        </p>
+      </SqlDialog>
+    )
   const { table, columns } = ask
   const it = columns.length === 1 ? 'it' : 'them'
   return ask.what === 'clear' ? (

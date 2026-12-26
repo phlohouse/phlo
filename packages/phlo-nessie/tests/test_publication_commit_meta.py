@@ -233,3 +233,31 @@ def test_plain_merge_records_authors_and_properties(monkeypatch):
         "authors": ["local:ana"],
         "properties": {"phlo.run_id": "run-1", "phlo.job": "__ASSET_JOB"},
     }
+
+
+def _commit(commit: str, *parents: str, publishes: str | None = None) -> dict[str, object]:
+    properties = {PUBLISHED_SOURCE_PROPERTY: [publishes]} if publishes else {}
+    return {
+        "commitMeta": {
+            "hash": commit,
+            "parentCommitHashes": list(parents),
+            "allProperties": properties,
+        }
+    }
+
+
+@pytest.mark.parametrize(
+    ("history", "found"),
+    [
+        ([_commit("later", "pub"), _commit("pub", "old", "run", publishes="run")], True),
+        ([_commit("later", "run"), _commit("run", "old")], True),
+        ([_commit("later", "old"), _commit("old", "older")], False),
+        # A commit that only claims to publish the run does not count.
+        ([_commit("x", "old", "other", publishes="run"), _commit("old", "older")], False),
+        ([_commit("unrelated", "root")], None),
+    ],
+)
+def test_the_history_says_whether_a_run_was_published(monkeypatch, history, found) -> None:
+    nessie = NessieResource("http://nessie")
+    monkeypatch.setattr(nessie, "_paged", lambda path, key, params: iter(history))
+    assert nessie.was_published("main", source_hash="run", since_hash="old") is found

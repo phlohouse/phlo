@@ -30,6 +30,7 @@ from phlo.capabilities import (
 )
 from phlo.capabilities.asset_roles import (
     ASSET_TYPE_TAG,
+    CONTRACT_METADATA,
     DESCRIPTION_TAG,
     FULL_REFRESH_TAG,
     GENERATED,
@@ -144,13 +145,16 @@ def _check_name(test_name: str) -> str:
     return test_name.replace(".", "_").replace(" ", "_")
 
 
-def _check_words(test_name: str) -> str:
+def _check_words(test_name: str, key: tuple[str, ...]) -> str:
     """What a test looks for. The tests that a contract makes are only named after it."""
     made = test_name.rpartition(".generated.")[2] if ".generated." in test_name else ""
     if made.startswith("not_null_"):
         return f"{made.removeprefix('not_null_')} is never empty"
     if made.startswith("unique_"):
-        return f"No two rows have the same {made.removeprefix('unique_')}"
+        columns = made.removeprefix("unique_")
+        if len(key) > 1 and columns == "_".join(sorted(key)):
+            columns = f"{', '.join(key[:-1])} and {key[-1]}"
+        return f"No two rows have the same {columns}"
     return f"The test {test_name}"
 
 
@@ -162,7 +166,7 @@ def _check_specs(
             name=_check_name(test.name),
             asset_key=key,
             blocking=not test.warns,
-            description=_check_words(test.name),
+            description=_check_words(test.name, model.key),
         )
         for test in workspace.tests_for(model.name)
     ]
@@ -799,11 +803,17 @@ def _said(failure: object) -> object:
 
 
 def _failure_text(
-    status: str, model_report: dict, results: list[MaterializeResult | CheckResult]
+    status: str,
+    model_report: dict,
+    results: list[MaterializeResult | CheckResult],
+    refused: list[str],
 ) -> dict[str, str]:
-    """The failed result's ``error``: the model's own failure, else its failed tests."""
+    """The failed result's ``error``: the model's own failure, else its failed tests.
+
+    ``refused`` is why the engine built nothing, for a model that it does not report.
+    """
     if status not in _DONE:
-        reason = _said(model_report.get("failure"))
+        reason = _said(model_report.get("failure")) or "; ".join(refused[:5])
         return {"error": str(reason or f"the engine reported status {status!r}")}
     failed = [
         f"{result.check_name} failed ({result.metadata.get('error') or result.metadata['status']})"
@@ -914,7 +924,7 @@ def _model_results(
                 "transform_sql_hash": model_report.get("sql_hash"),
                 "transform_counts": payload.get("counts") or {},
                 "transform_failure": model_report.get("failure"),
-                **_failure_text(status, model_report, results),
+                **_failure_text(status, model_report, results, reported_errors(payload)),
                 "transform_duration_ms": model_report.get("duration_ms"),
                 "transform_query_id": model_report.get("query_id"),
                 "transform_tests": len(workspace.tests_for(model.name)),
@@ -1039,6 +1049,11 @@ def build_workspace_asset_specs(
                     "transform_model": model.name,
                     **({"phlo/relation": model.relation} if model.relation else {}),
                     **({UNIQUE_KEY_METADATA: list(model.key)} if model.key else {}),
+                    **(
+                        {CONTRACT_METADATA: workspace.contracts[model.name]}
+                        if model.name in workspace.contracts
+                        else {}
+                    ),
                     **table_checks_metadata(_table_checks(workspace, model)),
                     **({"owner": model.owner} if model.owner else {}),
                     "transform_target": model.target,

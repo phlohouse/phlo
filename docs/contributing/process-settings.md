@@ -50,9 +50,9 @@ Accessors construct a fresh model, so mutations between requests remain visible.
 The existing project-scoped settings caches are unchanged.
 
 Booleans, integers, floats and comma-separated lists use meaningful types where
-parsing cannot fail an unrelated operation. Historical token sets are preserved:
-`PHLO_AUTH_STATIC_ENABLED=false` still selects the static provider because that
-override historically meant any nonempty string. Identity-authority and
+parsing cannot fail an unrelated operation. The switches of the
+sign-in providers, such as `PHLO_AUTH_STATIC_ENABLED`, accept `1`, `true`, `yes`
+and `on`; anything else is off, and unset leaves the choice to `phlo.yaml`. Identity-authority and
 maintenance-execution controls accept only exact `1`. Contract refresh accepts
 stripped `1`, `true` and `yes`, but not `on`.
 

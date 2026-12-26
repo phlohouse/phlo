@@ -227,7 +227,7 @@ fixture=Path(ca).parent
 (fixture/'workspace.yaml').write_text(yaml.safe_dump(workspace))
 document['environments']['denied']={**document['environments'][env],
     'dagster_location':private_ref,'nessie_ref':private_ref,'compose_project':None,'preview':None}
-settings=document['services']['phlo-api']['environment']
+settings=document['services']['phlo-api'].setdefault('environment',{})
 settings.update({'PHLO_AUTHENTICATION_PROVIDER':'jwt','PHLO_AUTH_DEV_MODE':'false',
     'PHLO_AUTH_JWT_SECRET':'',
     'PHLO_AUTH_JWT_ISSUER':issuer,'PHLO_AUTH_JWT_AUDIENCE':'phlo-acceptance',

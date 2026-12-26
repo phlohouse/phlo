@@ -87,6 +87,7 @@ export function useModelText(
     save,
     unsaved: text !== saved,
     different: text !== source.sql,
+    empty: !text.trim(),
     outdated: kept !== null && kept.on !== on,
     reset: () => remember(key, null),
   }
@@ -94,7 +95,7 @@ export function useModelText(
 export type ModelText = ReturnType<typeof useModelText>
 
 export function ModelActions({
-  writing: { unsaved, different, busy, save, reset },
+  writing: { unsaved, different, empty, busy, save, reset },
   hasChange,
 }: {
   writing: ModelText
@@ -110,7 +111,8 @@ export function ModelActions({
           <ActionButton
             operation={hasChange ? 'v1_change_edit' : 'v1_change_create'}
             variant="outline"
-            disabled={busy}
+            disabled={busy || empty}
+            title={empty ? 'Write some SQL first' : undefined}
             onClick={() => void save(false)}
           >
             Save it
@@ -119,8 +121,14 @@ export function ModelActions({
       ) : null}
       <ActionButton
         operation="v1_change_try"
-        disabled={busy || !different}
-        title={different ? undefined : 'Change something first'}
+        disabled={busy || !different || empty}
+        title={
+          empty
+            ? 'Write some SQL first'
+            : different
+              ? undefined
+              : 'Change something first'
+        }
         onClick={() => void save(true)}
       >
         <FlaskConicalIcon /> {busy ? 'Asking…' : 'Try it'}

@@ -16,7 +16,7 @@ Type it as `postgresql://<user>:<password>@<host>:<port>/<database>`, then run `
 
 ## 2. See who did what
 
-Phlo writes down every command that changes something, with who ran it:
+Phlo writes down every command that changes the project or its services, with who ran it and whether it worked:
 
 ```bash
 uv run phlo audit query --since 1h
@@ -24,6 +24,8 @@ uv run phlo audit tail --limit 20
 ```
 
 The first command shows the last hour, the second the last 20 records. Add `--operation` with a name to see only one kind. The records are in `.phlo/audit/operations.jsonl`.
+
+A load is not in this log. It has a run record of its own, which `uv run phlo logs --run <run-id>` shows.
 
 To also record who ran which SQL query, turn on the [Trino query audit log](../reference/trino-settings.md#trino-query-audit-log). Then read it with `uv run phlo audit queries --user <name> --since 7d`.
 
@@ -42,6 +44,8 @@ uv run phlo compliance export-evidence --output evidence.zip --created-by <opera
 ```
 
 `evidence.zip` holds the audit records, the approvals people signed, and a description of the system. If a file with that name exists, it is replaced. Use `--description` to say what the file is for.
+
+The approvals are in the project's PostgreSQL. If phlo can't read them, the command stops. For a project where nobody signs approvals, add `--without-signatures`.
 
 ## 4. Check the file
 

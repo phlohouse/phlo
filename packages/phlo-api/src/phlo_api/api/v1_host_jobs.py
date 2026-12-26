@@ -22,7 +22,7 @@ from phlo.alerts import alerts_by_hand, alerts_setting
 from phlo.config.env import load_project_env
 from phlo.hostjobs import health, store, usage
 from phlo.hostjobs.helper import JOB_ENV
-from phlo.hostjobs.kinds import KINDS, UnknownHostJob, kind_of
+from phlo.hostjobs.kinds import KINDS, UnknownHostJob, checked, kind_of, shown
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDiscovery
 from pydantic import AwareDatetime, Field
@@ -72,6 +72,8 @@ class HostJob(WireModel):
     state: Literal["waiting", "running", "done", "failed", "refused", "interrupted"]
     started_at: datetime | None
     finished_at: datetime | None
+    # It is not over, and nobody is there to finish it: the helper on the host is gone.
+    left_alone: bool
     # Why it did not work, in the command's own words.
     said: str | None
     result: Any
@@ -199,12 +201,17 @@ class NewHostJob(WireModel):
     details: dict[str, Any] = Field(default_factory=dict)
 
 
-def job_wire(job: store.Job) -> dict[str, Any]:
+def job_wire(job: store.Job, helper: store.HelperState | None) -> dict[str, Any]:
     try:
         title = kind_of(job.kind).title
     except UnknownHostJob:
         title = job.kind
-    return {**job.model_dump(exclude={"version"}), "title": title}
+    there = helper is not None and helper.is_there
+    return {
+        **job.model_dump(exclude={"version"}),
+        "title": title,
+        "left_alone": job.state not in store.OVER and not there,
+    }
 
 
 @router.get("/host-services", response_model=HostServices)
@@ -288,7 +295,7 @@ async def v1_host_jobs(
     )
     return {
         "helper": _helper(state),
-        "items": [job_wire(job) for job in jobs],
+        "items": [job_wire(job, state) for job in jobs],
     }
 
 
@@ -410,23 +417,33 @@ async def require_helper() -> None:
         )
 
 
-async def ask_host(auth: dict[str, Any], kind: str, details: dict[str, Any]) -> dict[str, Any]:
-    """Ask the host for something on the list, for someone who may."""
+async def ask_host(
+    auth: dict[str, Any], kind: str, details: dict[str, Any], *, seal: bool = True
+) -> dict[str, Any]:
+    """Ask the host for something on the list, for someone who may.
+
+    ``seal`` is off where the caller puts a fuller event in the audit log itself.
+    """
     enforce_rate_limit(auth["subject"], "host_jobs.ask")
     await require_helper()
     root = project_root()
     try:
-        job = await asyncio.to_thread(store.ask, root, kind, details, auth["subject"])
+        listed, fitting = checked(kind, details)
     except UnknownHostJob as exc:
         raise UnprocessableInputError(str(exc)) from exc
-    audit_operation(
-        operation=f"host_jobs.{job.kind}",
-        target=job.id,
+    # Written down first, so nothing starts that the audit log does not have.
+    await asyncio.to_thread(
+        audit_operation,
+        operation=f"host_jobs.{listed.name}",
+        target=fitting.names_it or "project",
         dry_run=False,
         auth=auth,
-        payload=job.details,
+        payload=shown(fitting),
+        result={"outcome": "asked"},
+        seal=seal and not listed.looks,
     )
-    return job_wire(job)
+    job = await asyncio.to_thread(store.ask, root, kind, details, auth["subject"])
+    return job_wire(job, await asyncio.to_thread(store.helper_state, root))
 
 
 async def finished_on_host(
@@ -480,4 +497,6 @@ async def v1_host_job(
         raise NotFoundError("There is no such request.")
     if job.kind in KINDS and KINDS[job.kind].private:
         await _require_this_computer(request, auth)
-    return {**job_wire(job), "lines": await asyncio.to_thread(store.lines, root, job.id, last)}
+    helper = await asyncio.to_thread(store.helper_state, root)
+    printed = await asyncio.to_thread(store.lines, root, job.id, last)
+    return {**job_wire(job, helper), "lines": printed}

@@ -6,6 +6,7 @@ Pydantic models for phlo.yaml infrastructure section.
 
 from __future__ import annotations
 
+import re
 from typing import Annotated, Any, Literal
 from urllib.parse import urlparse
 
@@ -256,6 +257,15 @@ class LogRotationConfig(BaseModel):
     max_files: int = Field(default=3, ge=1, strict=True, description="Log files kept.")
 
 
+class ServiceLogRotationConfig(BaseModel):
+    """Log rotation of one service; what it leaves out follows the whole stack."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    max_size: ByteSize | None = Field(default=None, description="Size at which a log file rotates.")
+    max_files: int | None = Field(default=None, ge=1, strict=True, description="Log files kept.")
+
+
 class ServiceFileOverride(BaseModel):
     """Read a project-owned overlay or whole-file replacement."""
 
@@ -325,9 +335,9 @@ class ServiceOverride(BaseModel):
             "Memory limit (e.g. 4g) replacing the package default; 'unlimited' removes it."
         ),
     )
-    logging: LogRotationConfig | None = Field(
+    logging: ServiceLogRotationConfig | None = Field(
         default=None,
-        description="Log rotation for this service, replacing the stack-wide setting.",
+        description="Log rotation for this service; what it leaves out follows `infrastructure.logging`.",
     )
     authorization: ApiAuthorizationConfig | None = Field(
         default=None,
@@ -382,86 +392,6 @@ def parse_service_override(payload: dict[str, Any]) -> ServiceOverrideValue:
     return TypeAdapter(ServiceOverrideValue).validate_python({"type": "installed", **payload})
 
 
-class ServiceConfig(ServiceOverride):
-    """Service overrides and infrastructure connection metadata."""
-
-    container_name: str | None = Field(
-        default=None,
-        description="Explicit container name override. If None, uses container_naming_pattern.",
-    )
-    service_name: str = Field(
-        description="Docker compose service name (e.g., 'dagster-webserver', 'postgres')"
-    )
-    host: str | None = Field(
-        default="localhost",
-        description="External hostname for accessing the service",
-    )
-    internal_host: str | None = Field(
-        default=None,
-        description="Internal Docker network hostname. If None, uses service_name.",
-    )
-
-    @field_validator("container_name")
-    @classmethod
-    def validate_container_name(cls, v: str | None) -> str | None:
-        """Validate `container_name` characters and format.
-
-        Raises: ValueError when the name is empty or contains invalid characters.
-        """
-        if v is None:
-            return v
-
-        if not v:
-            raise ValueError("container_name cannot be empty string")
-
-        valid_chars = set("abcdefghijklmnopqrstuvwxyz0123456789-_.")
-        if not all(c in valid_chars for c in v.lower()):
-            raise ValueError(
-                "container_name must contain only alphanumeric characters, hyphens, underscores, and dots"
-            )
-
-        if v.startswith(("-", ".")):
-            raise ValueError("container_name cannot start with hyphen or dot")
-
-        return v
-
-    @field_validator("service_name")
-    @classmethod
-    def validate_service_name(cls, v: str) -> str:
-        """Validate and normalize a service name, returning the trimmed value.
-
-        Raises: ValueError when the service name is empty.
-        """
-        if not v or not v.strip():
-            raise ValueError("service_name cannot be empty")
-        return v.strip()
-
-    def get_container_name(self, project_name: str, pattern: str) -> str:
-        """Get effective container name, applying pattern if needed."""
-        if self.container_name:
-            return self.container_name
-        return pattern.format(project=project_name, service=self.service_name)
-
-    def get_internal_host(self) -> str:
-        """Get effective internal hostname."""
-        return self.internal_host or self.service_name
-
-
-class NetworkConfig(BaseModel):
-    """Docker network configuration."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    name: str | None = Field(
-        default=None,
-        description="Network name. If None, uses docker compose default.",
-    )
-    driver: str = Field(
-        default="bridge",
-        description="Network driver (e.g., 'bridge', 'overlay')",
-    )
-
-
 class InfrastructureConfig(BaseModel):
     """Infrastructure configuration section from phlo.yaml."""
 
@@ -475,19 +405,9 @@ class InfrastructureConfig(BaseModel):
         ),
     )
 
-    container_naming_pattern: str = Field(
-        default="{project}-{service}-1",
-        description="Pattern for generating container names. Available variables: {project}, {service}",
-    )
-
-    services: dict[str, ServiceConfig] = Field(
+    services: dict[str, ServiceOverride] = Field(
         default_factory=dict,
-        description="Service definitions keyed by service identifier",
-    )
-
-    network: NetworkConfig = Field(
-        default_factory=NetworkConfig,
-        description="Docker network configuration",
+        description="Overrides for services, with the same keys as `services`; these win",
     )
 
     logging: LogRotationConfig | StrictBool = Field(
@@ -515,47 +435,6 @@ class InfrastructureConfig(BaseModel):
             "background recorder off."
         ),
     )
-
-    @field_validator("services", mode="before")
-    @classmethod
-    def default_service_names(cls, value: Any) -> Any:
-        """Infer omitted Compose service names without changing the input mapping."""
-        if not isinstance(value, dict):
-            return value
-        return {
-            name: {"service_name": name, **config} if isinstance(config, dict) else config
-            for name, config in value.items()
-        }
-
-    @field_validator("container_naming_pattern")
-    @classmethod
-    def validate_pattern(cls, v: str) -> str:
-        """Validate a container naming pattern.
-
-        Raises: ValueError when the pattern includes neither `{project}` nor `{service}`.
-        """
-        if "{project}" not in v and "{service}" not in v:
-            raise ValueError(
-                "container_naming_pattern must contain at least {project} or {service}"
-            )
-        try:
-            v.format(project="project", service="service")
-        except (KeyError, IndexError, ValueError) as exc:
-            raise ValueError(
-                "container_naming_pattern can name {project} and {service} only"
-            ) from exc
-        return v
-
-    def get_service(self, service_key: str) -> ServiceConfig | None:
-        """Get service configuration by key."""
-        return self.services.get(service_key)
-
-    def get_container_name(self, service_key: str, project_name: str) -> str | None:
-        """Get container name for a service."""
-        service = self.get_service(service_key)
-        if not service:
-            return None
-        return service.get_container_name(project_name, self.container_naming_pattern)
 
 
 class CapabilityDefaultsConfig(BaseModel):
@@ -1291,7 +1170,6 @@ class AssistantConfig(BaseModel):
     address: str = Field(
         default="",
         max_length=2000,
-        pattern=r"^(https?://\S+)?$",
         description=(
             "Where your own server is, as the computer that runs Phlo opens it, such as "
             "`http://localhost:11434/v1`. A hosted provider needs none."
@@ -1361,6 +1239,15 @@ class AssistantConfig(BaseModel):
             "an `ai_` function that nothing uses."
         ),
     )
+
+    @field_validator("address")
+    @classmethod
+    def _is_a_web_address(cls, value: str) -> str:
+        if value and not re.fullmatch(r"https?://\S+", value):
+            raise ValueError(
+                "an address starts with http:// or https://, such as http://localhost:11434/v1"
+            )
+        return value
 
 
 class ProjectConfig(BaseModel):

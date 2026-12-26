@@ -26,6 +26,7 @@ from typing import Any
 
 from fastapi import HTTPException
 from phlo.config.process import get_process_settings as get_core_process_settings
+from phlo.orchestrators.workflows import workflows_folder
 from pydantic import BaseModel
 
 from phlo_api.observatory_api.observatory_cache import ReadModelCache
@@ -184,7 +185,7 @@ def _merge_by_id(records: Iterable[Any]) -> list[Any]:
 
 def _import_project_workflows(project_root: Path) -> None:
     """Import project workflow files so Phlo-native specs enter the registry."""
-    workflows_path = project_root / "workflows"
+    workflows_path = workflows_folder(project_root)
     if not workflows_path.is_dir():
         return
 

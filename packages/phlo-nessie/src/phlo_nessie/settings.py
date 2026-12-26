@@ -30,7 +30,6 @@ from pydantic import Field
 class NessieSettings(BaseConfig):
     """Nessie catalog configuration."""
 
-    nessie_version: str = Field(default="0.108.3", description="Nessie version")
     nessie_port: int = Field(default=19120, description="Nessie REST API port")
     nessie_host: str = Field(default="nessie", description="Nessie service hostname")
     nessie_api_version: str = Field(default="v1", description="Nessie API version")

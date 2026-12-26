@@ -83,7 +83,7 @@ def with_occurred_hour(frame: pd.DataFrame) -> pd.DataFrame:
         Consumer(name="sre", usage="error-rate and latency dashboards"),
         Consumer(name="billing", usage="tenant usage rollups"),
     ],
-    sla=SLA(freshness_hours=2, quality_threshold=0.995, notify=["platform-observability"]),
+    sla=SLA(freshness_hours=2),
     quality_checks=[check_event_types_known],
 )
 def platform_events(partition_date: str) -> object:

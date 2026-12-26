@@ -78,3 +78,16 @@ def test_checks_travel_in_an_assets_metadata():
     assert table_checks_metadata([]) == {}
     with pytest.raises(ValueError):
         read_table_checks("[{}]")
+
+
+@pytest.mark.parametrize(
+    ("operator", "broken"), [(">=", [1]), (">", [1, 2]), ("<=", [3]), ("<", [2, 3])]
+)
+def test_a_bound_finds_the_rows_on_its_wrong_side(operator: str, broken: list[int]) -> None:
+    connection = duckdb.connect()
+    connection.execute("CREATE TABLE amounts AS SELECT unnest([1, 2, 3, NULL]) AS amount")
+    check = compared("amounts", "amount", operator, 2)
+
+    assert check is not None
+    rows = connection.execute(check.failing_rows.replace("1 AS broken", "amount")).fetchall()
+    assert sorted(row[0] for row in rows) == broken

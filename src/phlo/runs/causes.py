@@ -26,7 +26,16 @@ from phlo.runs import normal
 from phlo.runs.tree import Cause, RunTree
 
 ReasonKind = Literal[
-    "unreachable", "refused", "stopped", "table", "column", "check", "row", "code", "error"
+    "unreachable",
+    "refused",
+    "stopped",
+    "table",
+    "column",
+    "new_column",
+    "check",
+    "row",
+    "code",
+    "error",
 ]
 
 _TITLE_LENGTH = 120
@@ -72,6 +81,11 @@ _TABLE = re.compile(
     r"|\b(?:no such|unknown|missing) (?:table|relation|view|source):? [\"'`]?(?P<b>[\w.$-]*\w)"
     r"|\btable (?:does not exist|not found): [\"'`]?(?P<c>[\w.$-]*\w)",
     re.IGNORECASE,
+)
+# What a table store, or a load that keeps to its schema, says about columns it does not know.
+_NEW_COLUMNS = re.compile(
+    r"\bUnexpected columns for \S+: \[(?P<listed>[^\]\n]+)\]"
+    r"|\(on_schema_change='\w+'\): (?:new column|Can't add table column) `(?P<one>[^`\n]+)`"
 )
 _QUOTED = re.compile(r"\"[^\"\n]{1,200}\"|'[^'\n]{1,200}'|`[^`\n]{1,200}`")
 # "SomeError: what happened": tools often put the type in the message.
@@ -179,6 +193,16 @@ def _missing_table(text: str) -> str | None:
     return match["a"] or match["b"] or match["c"]
 
 
+def _new_columns(text: str) -> list[str]:
+    """The columns that the source has and the table does not."""
+    match = _NEW_COLUMNS.search(text)
+    if match is None:
+        return []
+    if match["one"]:
+        return [match["one"]]
+    return [name.strip().strip("'\"") for name in match["listed"].split(",")]
+
+
 def _heart(message: str) -> tuple[str, str | None, str | None]:
     """What went wrong, with the type and file that a tool printed around it."""
     file = None
@@ -229,6 +253,12 @@ def reason_for(cause: Cause, assets: Iterable[str] = ()) -> Reason:
         kind, subject = "refused", unreachable_host(message)
         title = f"{subject} refused access" if subject else title
         key = subject or template(message, assets)
+    elif new := _new_columns(message):
+        kind, subject = "new_column", ", ".join(new)
+        named = f"a new column, {subject}" if len(new) == 1 else f"new columns: {subject}"
+        title = _sentence(f"The source has {named}")
+        # The same new column in another table is put right in that table's own code.
+        key = f"{','.join(sorted(assets))}:{','.join(sorted(new))}"
     elif (column := _missing_column(said)) is not None:
         kind, subject = "column", column
         title = f"The column {column} is missing"

@@ -11,6 +11,7 @@ from phlo.capabilities.asset_roles import (
     DESCRIPTION_TAG,
     GENERATED,
     is_transform,
+    promised_columns,
     supports_full_refresh,
 )
 from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError
@@ -18,6 +19,7 @@ from phlo.helpers.testing import FakeRuntimeContext
 
 from phlo_transform import assets as assets_module
 from phlo_transform.assets import (
+    _check_words,
     _column_lineage_metadata,
     adapter_args,
     adapter_invocation,
@@ -57,6 +59,13 @@ def test_leaf_keys_are_dbt_compatible_and_deps_use_same_map(
     assert specs[1].metadata["transform_test_names"] == ["analytics.orders.generated.not_null_id"]
     assert specs[1].checks[0].name == "analytics_orders_generated_not_null_id"
     assert specs[1].checks[0].description == "id is never empty"
+
+
+def test_a_check_on_several_columns_names_each_of_them() -> None:
+    words = _check_words("gold.sales.generated.unique_city_sold_on", ("sold_on", "city"))
+
+    assert words == "No two rows have the same sold_on and city"
+    assert _check_words("gold.sales.generated.unique_sold_on", ("sold_on",)).endswith("sold_on")
 
 
 def test_logical_keys_keep_the_namespace(
@@ -844,6 +853,24 @@ def test_scheduled_models_carry_their_cron(
     specs = build_workspace_asset_specs(tmp_path, transform_settings)
 
     assert [spec.run.cron for spec in specs] == [None, "0 6 * * *"]
+
+
+def test_a_model_declares_the_columns_its_contract_promises(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, transform_settings, fake_workspace
+) -> None:
+    from dataclasses import replace
+
+    promised = {"id": "bigint"}
+    monkeypatch.setattr(
+        "phlo_transform.assets.load_workspace",
+        lambda *args, **kwargs: replace(
+            fake_workspace, contracts={fake_workspace.models[1].name: promised}
+        ),
+    )
+
+    specs = build_workspace_asset_specs(tmp_path, transform_settings)
+
+    assert [promised_columns(spec) for spec in specs] == [None, promised]
 
 
 def _capture_runs(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:

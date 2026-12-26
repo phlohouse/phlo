@@ -6,6 +6,8 @@ from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Protocol
 
+from phlo.operations.arrow_types import declared_decimal, is_number, to_decimal
+
 if TYPE_CHECKING:
     import pandas as pd
 
@@ -46,6 +48,69 @@ def align_datetime_series(series: pd.Series, column_dtype: Any) -> pd.Series:
         return utc.dt.tz_convert(declared.tz).astype(declared)
     naive = series.dt.tz_convert("UTC").dt.tz_localize(None) if aware else series
     return naive.astype(declared)
+
+
+def with_exact_decimals(df: pd.DataFrame, schema: Any) -> tuple[pd.DataFrame, Any]:
+    """Return the frame and contract with ``Decimal`` columns checked as they are stored.
+
+    Pandera takes a ``Decimal`` field that sets no size to have no decimals, counts a minus
+    sign and trailing zeros as digits, and refuses whole and floating-point numbers. Here a
+    value passes if the column that :func:`~phlo.operations.arrow_types.declared_decimal`
+    names for the field holds every digit of it.
+    """
+    from pandera.engines import pandas_engine
+
+    values: dict[str, pd.Series] = {}
+    dtypes: dict[str, dict[str, Any]] = {}
+    for name, column in schema.columns.items():
+        if name not in df.columns or not isinstance(column.dtype, pandas_engine.Decimal):
+            continue
+        values[name], fits = _as_decimals(df[name], declared_decimal(column.dtype))
+        dtypes[name] = {"dtype": object if fits is None else _fitting(column.dtype, fits)}
+    if not dtypes:
+        return df, schema
+    return df.assign(**values), schema.update_columns(dtypes)
+
+
+def _as_decimals(series: pd.Series, target: Any) -> tuple[pd.Series, list[bool] | None]:
+    """The values as decimals, and which of them fit if some do not."""
+    import pandas as pd
+    import pyarrow as pa
+
+    def held(values: Any) -> list[Any] | None:
+        try:
+            column = pa.chunked_array([pa.array(values, from_pandas=True)])
+            if pa.types.is_null(column.type):
+                return column.to_pylist()
+            return to_decimal(column, target).to_pylist() if is_number(column.type) else None
+        except (pa.ArrowInvalid, pa.ArrowTypeError, pa.ArrowNotImplementedError):
+            return None
+
+    converted = held(series)
+    if converted is not None:
+        return pd.Series(converted, index=series.index, dtype=object), None
+    each = [held([value]) for value in series]
+    kept = [value if one is None else one[0] for one, value in zip(each, series, strict=True)]
+    return (
+        pd.Series(kept, index=series.index, dtype=object),
+        [one is not None for one in each],
+    )
+
+
+def _fitting(declared: Any, fits: list[bool]) -> Any:
+    """The declared dtype with the outcome of the check on one column."""
+    import numpy as np
+    from pandera.engines import pandas_engine
+
+    class FittingDecimal(pandas_engine.Decimal):
+        def check(self, pandera_dtype: Any, data_container: Any = None) -> Any:
+            return True if data_container is None else np.array(fits)
+
+        def __str__(self) -> str:
+            return f"Decimal({self.precision}, {self.scale})"
+
+    column = declared_decimal(declared)
+    return FittingDecimal(column.precision, column.scale)
 
 
 def _validate_batch_contract(schema: Any) -> None:

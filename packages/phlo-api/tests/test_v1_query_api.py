@@ -5,12 +5,14 @@ from __future__ import annotations
 import asyncio
 import json
 import time
+from uuid import uuid4
 
 import pytest
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 from phlo.capabilities import AuthorizationDecision, AuthPrincipal, Principal
+from phlo.capabilities.authentication import NO_AUTH_USER
 
 from phlo_api import security_manifest, trino_read_only
 from phlo_api.api import v1_query
@@ -53,6 +55,11 @@ def query_api(monkeypatch: pytest.MonkeyPatch, tmp_path, data_access):
     monkeypatch.setattr(
         v1_query, "access_of", lambda _request, env, **_kwargs: data_access(env=env)
     )
+
+    async def may(_request, _spec, _params):
+        return True
+
+    monkeypatch.setattr(v1_query, "may_http_operation", may)
     # The selected engine is Trino, whatever other engine plugins this test run has installed.
     monkeypatch.setattr(
         v1_query,
@@ -158,6 +165,7 @@ def test_shared_query_history_is_durable_bounded_ref_scoped_and_keeps_results_pr
                 executed_statement="SELECT 'private value' LIMIT 1",
                 result={"rows": [{"secret": "private result"}]},
                 provider_query_id=None,
+                typed="select 'private value' -- mine",
             )
         v1_query._QUERY_SESSIONS.clear()
         response = client.get("/api/v1/queries/history?env=prod&limit=1")
@@ -174,8 +182,20 @@ def test_shared_query_history_is_durable_bounded_ref_scoped_and_keeps_results_pr
             "engine",
             "sql_hash",
             "completed_at",
+            "asked_by",
+            "sql",
         }
+        assert page["items"][0]["asked_by"] == "bob"
+        assert page["items"][0]["sql"] is None
         assert "private" not in response.text
+        with monkeypatch.context() as as_bob:
+            as_bob.setattr(
+                v1_query,
+                "get_request_principal",
+                lambda _request: AuthPrincipal(subject="bob", principal_type="user", groups=()),
+            )
+            own = client.get("/api/v1/queries/history?env=prod&limit=1").json()["items"][0]
+            assert own["sql"] == "select 'private value' -- mine"
         assert [
             item["id"] for item in client.get("/api/v1/queries/history?env=staging").json()["items"]
         ] == ["staging-1"]
@@ -286,7 +306,8 @@ def test_a_query_may_ask_for_a_thousand_rows_and_the_catalog_lists_thousands_of_
     assert response.status_code == 202, response.text
     _wait_for_result(client, response.json()["id"])
     assert calls[-1][2] == 1000
-    ask["row_limit"] = 1001
+    # A download may ask for more than a page shows.
+    ask["row_limit"] = 100_001
     assert client.post("/api/v1/queries?env=prod", json=ask).status_code == 422
     assert client.get("/api/v1/query/catalog?env=prod").status_code == 200
     assert calls[-1][0].endswith("LIMIT 5001")
@@ -451,6 +472,14 @@ def test_explain_and_saved_query_crud_rejects_stale_versions(query_api):
     assert client.get("/api/v1/queries/saved?env=prod").json()["items"][0]["id"] == query["id"]
     assert client.get("/api/v1/queries/saved?env=staging").json()["items"] == []
 
+    twin = client.post(
+        "/api/v1/queries/saved?env=prod",
+        headers={"Idempotency-Key": "create-twin"},
+        json={"env": "prod", "name": "orders ", "sql": "SELECT 1"},
+    )
+    assert twin.status_code == 409
+    assert twin.json()["detail"]["error"] == "saved_query_name_taken"
+
     update = {
         "env": "prod",
         "expected_version": 1,
@@ -470,14 +499,157 @@ def test_explain_and_saved_query_crud_rejects_stale_versions(query_api):
         json=update,
     )
     assert stale.status_code == 409
+    assert "Someone else changed" in stale.json()["detail"]["message"]
+    # A refused save leaves the query free for the next one.
+    typed = "-- what sold\nSELECT id\nFROM analytics.orders"
+    again = client.put(
+        f"/api/v1/queries/saved/{query['id']}?env=prod",
+        headers={"Idempotency-Key": "update-2"},
+        json={**update, "expected_version": 2, "sql": typed},
+    )
+    assert again.status_code == 200, again.text
+    assert again.json()["sql"] == typed
+    refused = client.request(
+        "DELETE",
+        f"/api/v1/queries/saved/{query['id']}?env=prod",
+        headers={"Idempotency-Key": "delete-stale"},
+        json={"env": "prod", "expected_version": 2},
+    )
+    assert refused.status_code == 409
     deleted = client.request(
         "DELETE",
         f"/api/v1/queries/saved/{query['id']}?env=prod",
         headers={"Idempotency-Key": "delete-1"},
-        json={"env": "prod", "expected_version": 2},
+        json={"env": "prod", "expected_version": 3},
     )
     assert deleted.status_code == 204
     assert client.get("/api/v1/queries/saved?env=prod").json()["items"] == []
+
+
+@pytest.fixture
+def save(query_api, monkeypatch):
+    """Ask the saved query routes as someone. Those in ``writers`` may change shared queries."""
+    client, _ = query_api
+    who = {"subject": "ada"}
+    writers = {"ada", "ben", NO_AUTH_USER}
+    monkeypatch.setattr(
+        v1_query,
+        "get_request_principal",
+        lambda _request: AuthPrincipal(principal_type="user", groups=(), **who),
+    )
+
+    async def enforce(_request, spec, _params):
+        assert spec.action == "object.write"
+        if who["subject"] not in writers:
+            raise HTTPException(status_code=403, detail={"error": "forbidden"})
+
+    async def may(_request, _spec, _params):
+        return who["subject"] in writers
+
+    monkeypatch.setattr(v1_query, "enforce_http_operation", enforce)
+    monkeypatch.setattr(v1_query, "may_http_operation", may)
+
+    def ask(subject, method="GET", query_id=None, *, key=None, **body):
+        who["subject"] = subject
+        path = "/api/v1/queries/saved" + (f"/{query_id}" if query_id else "")
+        given = {"name": "Orders", "sql": "SELECT 1"} if method in {"POST", "PUT"} else {}
+        return client.request(
+            method,
+            f"{path}?env=prod",
+            headers={"Idempotency-Key": key or uuid4().hex},
+            json=None if method == "GET" else {"env": "prod", **given, **body},
+        )
+
+    return ask
+
+
+def _names(response) -> list[str]:
+    return [item["name"] for item in response.json()["items"]]
+
+
+def test_a_saved_query_is_ones_own_until_it_is_shared(save):
+    mine = save("ada", "POST").json()
+    assert (mine["scope"], mine["owner"]) == ("user", "ada")
+    assert _names(save("ada")) == ["Orders"]
+    assert _names(save("ben")) == []
+    for method in ("PUT", "DELETE"):
+        refused = save("ben", method, mine["id"], expected_version=1)
+        assert refused.status_code == 404
+        assert "ada" not in refused.text
+    # The same name in someone else's list neither clashes nor shows.
+    assert save("ben", "POST").status_code == 201
+    assert save("ada", "POST", name="orders").status_code == 409
+
+    shared = save("ada", "PUT", mine["id"], expected_version=1, scope="workspace").json()
+    assert (shared["scope"], shared["owner"], shared["version"]) == ("workspace", "ada", 2)
+    assert _names(save("ben")) == ["Orders", "Orders"]
+    renamed = save("ben", "PUT", mine["id"], expected_version=2, name="All orders")
+    assert (renamed.json()["scope"], renamed.json()["owner"]) == ("workspace", "ada")
+
+    taken = save("ben", "PUT", mine["id"], expected_version=3, scope="user")
+    assert taken.json()["detail"]["error"] == "saved_query_not_yours"
+    assert save("ada", "PUT", mine["id"], expected_version=3, scope="user").status_code == 200
+    assert _names(save("ben")) == ["Orders"]
+
+
+def test_queries_of_the_workspace_take_the_right_to_write(save):
+    ours = save("ada", "POST", scope="workspace").json()
+    page = save("cleo").json()
+    assert (page["personal"], page["can_share"], len(page["items"])) == (True, False, 1)
+    assert save("cleo", "POST", scope="workspace").status_code == 403
+    assert save("cleo", "PUT", ours["id"], expected_version=1).status_code == 403
+    assert save("cleo", "DELETE", ours["id"], expected_version=1).status_code == 403
+
+    own = save("cleo", "POST")
+    assert own.status_code == 201
+    query_id = own.json()["id"]
+    assert save("cleo", "PUT", query_id, expected_version=1, scope="workspace").status_code == 403
+    assert save("cleo", "PUT", query_id, expected_version=1, name="Mine").status_code == 200
+    assert save("cleo", "DELETE", query_id, expected_version=2).status_code == 204
+    assert save("ben", "DELETE", ours["id"], expected_version=1).status_code == 204
+
+
+def test_a_repeated_key_never_answers_with_a_query_of_someone_else(save):
+    assert save("ada", "POST", key="same", name="Pay").status_code == 201
+    other = save("ben", "POST", key="same")
+    assert "Pay" not in other.text
+    assert other.json()["owner"] == "ben"
+
+
+def test_sharing_refuses_a_name_that_the_workspace_has(save):
+    save("ada", "POST", scope="workspace")
+    mine = save("ben", "POST").json()
+    clash = save("ben", "PUT", mine["id"], expected_version=1, scope="workspace")
+    assert clash.json()["detail"]["error"] == "saved_query_name_taken"
+
+
+def test_one_full_list_leaves_room_in_the_others(save, monkeypatch):
+    monkeypatch.setattr(v1_query, "_QUERY_LIMIT", 1)
+    assert save("ada", "POST").status_code == 201
+    full = save("ada", "POST", name="Second")
+    assert full.json()["detail"]["error"] == "saved_query_limit_reached"
+    assert save("ben", "POST").status_code == 201
+    shared = save("ada", "POST", name="Second", scope="workspace").json()
+    back = save("ada", "PUT", shared["id"], expected_version=1, scope="user")
+    assert back.json()["detail"]["error"] == "saved_query_limit_reached"
+
+
+def test_without_sign_in_every_saved_query_is_for_everyone(save):
+    saved = save(NO_AUTH_USER, "POST").json()
+    assert (saved["scope"], saved["owner"]) == ("workspace", None)
+    page = save(NO_AUTH_USER).json()
+    assert (page["personal"], _names(save(NO_AUTH_USER))) == (False, ["Orders"])
+    refused = save(NO_AUTH_USER, "POST", name="Mine", scope="user")
+    assert refused.json()["detail"]["error"] == "saved_query_needs_sign_in"
+
+
+def test_a_query_saved_before_there_were_two_kinds_is_for_everyone(save, tmp_path):
+    from phlo_api.observatory_api.observatory_durable_state import mutate_collection
+
+    kept = save("ada", "POST").json()
+    old = {key: value for key, value in kept.items() if key not in {"scope", "owner"}}
+    mutate_collection(tmp_path, "v1_saved_queries", lambda _items: [old])
+    assert [item["scope"] for item in save("ben").json()["items"]] == ["workspace"]
 
 
 def test_catalog_objects_browse_schemas_tables_views_and_columns(query_api, monkeypatch):
@@ -763,3 +935,35 @@ def test_query_page_runs_on_any_selected_engine(query_api, monkeypatch):
     assert catalog.status_code == 503
     assert "cannot list its tables" in catalog.json()["error"]["message"]
     assert calls == []
+
+
+def test_the_query_routes_answer_looks(query_api):
+    client, calls = query_api
+    asked = client.post("/api/v1/queries?env=prod", json={"sql": "show tables"})
+    assert asked.status_code == 202, asked.text
+    assert "information_schema.tables" in calls[-1][0]
+    client.post("/api/v1/queries?env=prod", json={"sql": "explain select id from a.b"})
+    assert v1_query._QUERY_SESSIONS and any(
+        session.explain for session in v1_query._QUERY_SESSIONS.values()
+    )
+    refused = client.post("/api/v1/queries?env=prod", json={"sql": "show create table a.b"})
+    assert refused.status_code == 422
+    assert "SHOW TABLES" in refused.json()["detail"]["message"]
+
+
+def test_an_answer_that_could_not_be_kept_is_still_shown(query_api, monkeypatch):
+    from phlo_api import incidents
+
+    client, _ = query_api
+
+    class Settings:
+        api_database_url = "postgresql://db"
+
+    def full(**_kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(v1_query, "get_process_settings", Settings)
+    monkeypatch.setattr(incidents, "persist_query_execution", full)
+    asked = client.post("/api/v1/queries?env=prod", json={"sql": "SELECT id FROM a.b"})
+    result = _wait_for_result(client, asked.json()["id"])
+    assert (result["status"], result["evidence_available"]) == ("completed", False)

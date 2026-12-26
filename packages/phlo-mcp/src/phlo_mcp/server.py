@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import ipaddress
-import json
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
+from phlo.audit.operations import append_operation, operations_log
 
 from phlo_mcp._server_prompts import _register_prompts
 from phlo_mcp._server_resources import _register_resources
@@ -84,11 +84,12 @@ def create_server(config: McpConfig | None = None) -> MCPServer:
 
     def _append_audit_record(audit_context: dict[str, Any]) -> None:
         try:
-            audit_dir = Path.cwd() / ".phlo" / "audit"
-            audit_dir.mkdir(parents=True, exist_ok=True)
-            record = {"timestamp": datetime.now(UTC).isoformat(), **audit_context}
-            with (audit_dir / "operations.jsonl").open("a", encoding="utf-8") as handle:
-                handle.write(json.dumps(record, sort_keys=True) + "\n")
+            record = {
+                "timestamp": datetime.now(UTC).isoformat(),
+                "surface": "phlo-mcp",
+                **audit_context,
+            }
+            append_operation(operations_log(Path.cwd()), record)
         except OSError:
             # Audit logging is best-effort: a read-only or missing workspace
             # must never fail the tool call that produced the record.

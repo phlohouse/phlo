@@ -43,7 +43,7 @@ def source_url() -> str:
     retry_delay_seconds=60,
     owner="facilities",
     consumers=[Consumer(name="fleet-reporting", usage="site region enrichment")],
-    sla=SLA(freshness_hours=192, quality_threshold=1.0),
+    sla=SLA(freshness_hours=192),
 )
 def replicate_delta_regions_snapshot(context) -> dict[str, str]:
     """Full-refresh the regions lookup into a Parquet hand-off snapshot."""

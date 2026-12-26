@@ -146,7 +146,7 @@ def status(
     stale: bool,
     output_json: bool,
 ) -> None:
-    """Show the state of assets, jobs and services.
+    """Show the state of assets and services.
 
     Shows asset materialization status and freshness and service health
     (Dagster, Trino, MinIO, Nessie). Options narrow the view to
@@ -187,7 +187,7 @@ def status(
             stale_only=stale,
         )
         if not output_json and not errors:
-            _display_asset_status(asset_status, group=group, stale=stale)
+            _display_asset_status(asset_status)
 
     if show_services:
         service_status = _get_service_status()
@@ -719,11 +719,7 @@ _FRESHNESS_CELLS = {
 }
 
 
-def _display_asset_status(
-    assets: list[dict[str, Any]],
-    group: str | None = None,
-    stale: bool = False,
-) -> None:
+def _display_asset_status(assets: list[dict[str, Any]]) -> None:
     """Display asset status table."""
     if not assets:
         console.print("[yellow]No assets found[/yellow]")

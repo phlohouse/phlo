@@ -92,7 +92,7 @@ def _maybe_inject_transient_failure() -> int:
         Consumer(name="reliability", usage="branch lifecycle demonstrations"),
         Consumer(name="data-quality", usage="blocking check semantics"),
     ],
-    sla=SLA(freshness_hours=30, quality_threshold=1.0),
+    sla=SLA(freshness_hours=30),
 )
 def sensor_batches(partition_date: str) -> object:
     """Append one partition's batches on a WAP branch; promotion stays gated."""
@@ -120,7 +120,7 @@ def sensor_batches(partition_date: str) -> object:
     consumers=[
         Consumer(name="data-quality", usage="warning-only check semantics"),
     ],
-    sla=SLA(freshness_hours=30, quality_threshold=0.95),
+    sla=SLA(freshness_hours=30),
 )
 def sensor_batches_relaxed(partition_date: str) -> object:
     """Append batches without blocking: violations log, main advances anyway."""

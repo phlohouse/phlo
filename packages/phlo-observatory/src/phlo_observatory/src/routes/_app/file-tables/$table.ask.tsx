@@ -12,6 +12,7 @@ import { Bars } from '@/components/ui/bars'
 import { Beside, NextCard, Quiet, StepOf } from '@/components/file-tables/path'
 import { AddToNotebook } from '@/components/notebooks/add-to-notebook'
 import { useAnswer } from '@/components/query/use-answer'
+import { NoFileTable } from '@/components/file-tables/no-table'
 import { PageHeader } from '@/components/phlo/page'
 import { EmptyState, PageSkeleton } from '@/components/phlo/states'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -35,6 +36,7 @@ export const Route = createFileRoute('/_app/file-tables/$table/ask')({
     meta: [{ title: `Ask about ${params.table} · phlo` }],
   }),
   pendingComponent: PageSkeleton,
+  notFoundComponent: NoFileTable,
   component: AskPage,
 })
 

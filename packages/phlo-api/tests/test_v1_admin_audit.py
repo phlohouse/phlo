@@ -79,9 +79,32 @@ def test_search_filters_and_pages_records(monkeypatch) -> None:
     )
 
     assert response.status_code == 200
-    assert [item["sequence_number"] for item in response.json()["items"]] == [1]
-    assert response.json()["next_after"] == 1
-    assert response.json()["scan_truncated"] is False
+    assert [item["sequence_number"] for item in response.json()["items"]] == [3]
+    assert response.json()["next_before"] == 3
+    # How many there are and who else is in the log, whatever is on this page.
+    assert response.json()["total"] == 2
+    assert response.json()["actors"] == ["alice", "bob"]
+    assert response.json()["actions"] == ["dataset.read"]
+
+
+def test_the_newest_are_found_however_long_the_log_is(monkeypatch) -> None:
+    store, previous = InMemoryAuditStore(), GENESIS_HASH
+    for sequence in range(1, 5802):
+        record = _record(sequence, previous, actor="alice" if sequence == 5801 else "bob")
+        store.append(record)
+        previous = record.record_hash
+
+    page = (
+        _client(monkeypatch, store)
+        .get(
+            "/api/v1/admin/audit/records",
+            params={"surface": "phlo-api", "actor_subject": "alice"},
+        )
+        .json()
+    )
+
+    assert [item["sequence_number"] for item in page["items"]] == [5801]
+    assert (page["next_before"], page["total"]) == (None, 1)
 
 
 def test_search_rejects_unbounded_limit_and_invalid_surface(monkeypatch) -> None:
@@ -222,12 +245,10 @@ def test_date_filters_precede_pagination_and_match_export(monkeypatch) -> None:
     }
     page = client.get("/api/v1/admin/audit/records", params=filters).json()
     assert [item["sequence_number"] for item in page["items"]] == [2]
-    assert page["next_after"] == 2
-    next_page = client.get("/api/v1/admin/audit/records", params={**filters, "after": 2}).json()
-    assert next_page["items"] == []
+    assert page["next_before"] is None
     exported = client.get("/api/v1/admin/audit/export", params=filters)
     assert [json.loads(line) for line in exported.text.splitlines()] == page["items"]
-    assert exported.headers["X-Audit-Next-After"] == "2"
+    assert exported.headers["X-Audit-Next-After"] == ""
     for since, until in (
         ("2026-10-01T00:00:00", "2026-10-02T00:00:00Z"),
         ("2026-10-03T00:00:00Z", "2026-10-02T00:00:00Z"),

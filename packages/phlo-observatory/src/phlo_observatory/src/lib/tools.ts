@@ -35,6 +35,10 @@ export function state(tool: Tool): { words: string; tone: Tone } {
 /** One that is no use here can still be taken out. */
 export const canChange = ({ added, no_use: noUse }: Tool) => added || !noUse
 
+/** Where a tool would work that is no use here: "Move it to a pond or a lake". */
+export const wayTo = ({ works_on: stacks }: Tool) =>
+  `Move it to ${stacks.map((stack) => `a ${stack}`).join(' or ')}`
+
 /** What phlo promises about a tool, when that is less than usual. */
 export const caution = ({ support }: Tool) =>
   support === 'preview'
@@ -135,7 +139,7 @@ export const obstacle = ({
       ? taken
           .map(
             ({ service, port }) =>
-              `${sentence(service)} needs port ${port} of the lakehouse’s computer, and another program there uses it.`,
+              `${service} needs port ${port} of the lakehouse’s computer, and another program there uses it.`,
           )
           .join(' ')
       : null

@@ -13,6 +13,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
+import { dayAndClock, useTimeZone } from '@/lib/time'
+import { eventName } from '@/components/incidents/events'
 import { Badge } from '@/components/ui/badge'
 import { Heading } from '@/components/ui/heading'
 import { Said } from '@/components/ui/notice'
@@ -28,25 +30,6 @@ const views: Array<{ value: NotificationView; label: string }> = [
   { value: 'watching', label: 'Watching' },
   { value: 'all', label: 'All' },
 ]
-const eventNames: Record<string, string> = {
-  signal: 'Incident detected',
-  created: 'Incident opened',
-  owner: 'Owner changed',
-  owner_changed: 'Owner changed',
-  status: 'Status changed',
-  status_changed: 'Status changed',
-  comment: 'Comment added',
-  resolution_comment: 'Resolution recorded',
-  schema_decision: 'Schema decision recorded',
-  query_evidence: 'Query evidence pinned',
-  subscription: 'Subscription changed',
-}
-const dateTime = (value: string) =>
-  new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(value))
-
 function useNotificationInbox(env: string) {
   const [view, setView] = React.useState<NotificationView>('for_you')
   const [unreadOnly, setUnreadOnly] = React.useState(false)
@@ -172,6 +155,7 @@ function NotificationRow({
   onRead: () => void
   onOpen: () => void
 }) {
+  const zone = useTimeZone()
   return (
     <li
       className={`relative flex items-start gap-3 border-b border-line-soft px-5 py-4 ${item.read ? '' : 'bg-raised/50'}`}
@@ -187,16 +171,14 @@ function NotificationRow({
       </span>
       <div className="min-w-0 flex-1">
         <p className="m-0 text-[13px] leading-relaxed">
-          <span className="font-medium">
-            {eventNames[item.kind] ?? item.kind.replaceAll('_', ' ')}
-          </span>{' '}
-          · {item.title}
+          <span className="font-medium">{eventName(item.kind)}</span> ·{' '}
+          {item.title}
         </p>
         <p className="mt-1 mb-0 break-all font-mono text-xs text-text-3">
           {item.asset_id}
         </p>
         <p className="mt-1 mb-0 text-xs leading-relaxed text-muted-foreground">
-          {dateTime(item.occurred_at)} · {item.actor}
+          {dayAndClock(item.occurred_at, zone)}, {item.actor}
         </p>
         <div className="mt-2 flex items-center gap-3">
           <Link
@@ -269,10 +251,10 @@ function NotificationList({
           </Heading>
           <p className="m-0 text-[13px] leading-relaxed text-muted-foreground">
             {view === 'for_you'
-              ? 'For you includes incidents whose owner exactly matches your authenticated identity.'
+              ? 'What happens to incidents that you own shows here.'
               : view === 'watching'
-                ? 'Subscribe to an incident to follow its recorded activity.'
-                : 'No authorized incident activity was returned.'}
+                ? 'Follow an incident to see here what happens to it.'
+                : 'Nothing has happened to an incident that you may see.'}
           </p>
         </div>
       ) : null}

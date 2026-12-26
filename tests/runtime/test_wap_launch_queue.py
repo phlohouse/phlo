@@ -3,11 +3,19 @@
 from __future__ import annotations
 
 import json
+import os
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from phlo.orchestrators.wap.serial import STALE_AFTER, WapLaunchQueue
+from phlo.orchestrators.wap.serial import (
+    CLAIM_STALE_AFTER,
+    STALE_AFTER,
+    WapLaunchQueue,
+    waiting_in_line,
+)
 
 NOW = datetime(2026, 12, 17, 13, 0, tzinfo=UTC)
 
@@ -378,3 +386,50 @@ def test_dropping_an_expired_request_gives_it_an_outcome(queue, monkeypatch):
     )
     assert sorted(serial.drop_stale_launches(queue)) == ["cron-1", "request-1"]
     assert failed == ["request-1"]
+
+
+def test_a_waiting_command_whose_computer_slept_does_not_jump_the_queue(queue):
+    """Its record went stale meanwhile, so it was dropped from the line."""
+    _report(queue, "running", "launched", created=datetime.now(UTC))
+    naps: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        naps.append(seconds)
+        if len(naps) == 1:
+            long_ago = datetime.now(UTC).timestamp() - 120
+            os.utime(queue._path("mine"), (long_ago, long_ago))
+            assert queue.get("mine") is None
+        elif len(naps) == 3:
+            _report(queue, "running", "promoted")
+
+    with waiting_in_line("mine", ["orders"], timeout_seconds=600, queue=queue, sleep=sleep):
+        assert len(naps) == 3
+
+
+def test_a_claim_taken_over_is_not_removed_by_its_first_holder(queue):
+    now = datetime.now(UTC)
+    with queue.claim("mine", now=now) as first:
+        assert first
+        with queue.claim("mine", now=now + CLAIM_STALE_AFTER) as second:
+            assert second
+            with queue.claim("mine", now=now) as third:
+                assert not third
+    with queue.claim("mine", now=now) as free:
+        assert free
+
+
+def test_a_claim_is_never_held_twice_at_once(queue):
+    holders: list[int] = []
+    most: list[int] = []
+
+    def launch(_: int) -> None:
+        with queue.claim("mine") as claimed:
+            if claimed:
+                holders.append(1)
+                most.append(len(holders))
+                time.sleep(0.001)
+                holders.pop()
+
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(launch, range(200)))
+    assert set(most) == {1}

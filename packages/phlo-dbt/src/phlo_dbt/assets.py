@@ -31,6 +31,7 @@ from phlo.capabilities import (
 )
 from phlo.capabilities.asset_roles import (
     ASSET_TYPE_TAG,
+    CONTRACT_METADATA,
     EXTERNAL_DEPS_METADATA_KEY,
     FULL_REFRESH_TAG,
     PRIVATE_RUN_TAG,
@@ -507,6 +508,8 @@ def _build_project_asset_specs(
             metadata = {**metadata, "dbt_project": project_name}
         if key_columns := model_unique_key(str(unique_id), props, nodes):
             metadata = {**metadata, UNIQUE_KEY_METADATA: key_columns}
+        if (promised := _contract_columns(props)) is not None:
+            metadata = {**metadata, CONTRACT_METADATA: promised}
         if relation := metadata.get("phlo/relation"):
             tests = dbt_table_checks(str(unique_id), str(relation), nodes)
             metadata = {**metadata, **table_checks_metadata(tests)}
@@ -572,6 +575,20 @@ def _build_project_asset_specs(
         dbt_project_path=str(project_path),
     )
     return specs, asset_keys
+
+
+def _contract_columns(props: Mapping[str, Any]) -> dict[str, str | None] | None:
+    """The columns, with their types, of a model whose dbt contract is enforced."""
+    config = props.get("config")
+    contract = config.get("contract") if isinstance(config, Mapping) else None
+    if not isinstance(contract, Mapping) or contract.get("enforced") is not True:
+        return None
+    columns = props.get("columns")
+    return {
+        str(name): str(column["data_type"]) if column.get("data_type") else None
+        for name, column in (columns.items() if isinstance(columns, Mapping) else ())
+        if isinstance(column, Mapping)
+    }
 
 
 def _model_approval(props: Mapping[str, Any]) -> dict[str, str]:

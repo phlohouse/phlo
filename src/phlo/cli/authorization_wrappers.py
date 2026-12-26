@@ -27,6 +27,7 @@ import functools
 from collections.abc import Callable
 from typing import Any, ParamSpec, TypeVar
 
+from phlo.cli.command_log import record_command
 from phlo.cli.output import user_error
 from phlo.logging import get_logger
 from phlo.security.adapters import EnforcementResult
@@ -45,7 +46,8 @@ def require_mutation_authorization(
     """Decorator that enforces authorization on a mutation Click command.
 
     Resolves the principal from the environment and enforces through core,
-    exiting when denied. ``resource_id`` may be None (command as id), a static
+    exiting when denied. A command that may run is written to the project's audit
+    log, with or without regulated mode. ``resource_id`` may be None (command as id), a static
     string, or a callable receiving the click.Context. ``when`` optionally
     gates enforcement on the callback kwargs; a broken predicate enforces
     rather than bypasses authorization.
@@ -61,9 +63,6 @@ def require_mutation_authorization(
     def decorator(fn: Callable[P, T]) -> Callable[P, T]:
         @functools.wraps(fn)
         def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
-            if not check_cli_surface_active():
-                return fn(*args, **kwargs)
-
             if when is not None:
                 # A broken predicate enforces rather than bypasses authorization.
                 try:
@@ -72,8 +71,6 @@ def require_mutation_authorization(
                     should_enforce = True
                 if not should_enforce:
                     return fn(*args, **kwargs)
-
-            from phlo.cli.authorization import get_cli_adapter
 
             resolved_resource_id: str | None = None
             if resource_id is None:
@@ -85,6 +82,12 @@ def require_mutation_authorization(
                     resolved_resource_id = resource_id(kwargs.get("ctx"))
                 except Exception:
                     resolved_resource_id = command
+
+            if not check_cli_surface_active():
+                record_command(command, resolved_resource_id)
+                return fn(*args, **kwargs)
+
+            from phlo.cli.authorization import get_cli_adapter
 
             adapter = get_cli_adapter()
             result = adapter.enforce_mutation(command, resolved_resource_id)
@@ -101,6 +104,7 @@ def require_mutation_authorization(
                     msg += f": {result.explanation}"
                 raise user_error(msg, reason_code=result.reason_code or "authorization_denied")
 
+            record_command(command, resolved_resource_id)
             return fn(*args, **kwargs)
 
         return wrapper
@@ -113,13 +117,15 @@ def enforce_surface_mutation_authorization(
     adapter_getter: Callable[[], Any],
     resource_id: str | None = None,
 ) -> None:
-    """Enforce a package CLI mutation command when regulated mode is active."""
+    """Enforce a package CLI mutation command when regulated mode is active, and record it."""
     if not check_cli_surface_active():
+        record_command(command, resource_id)
         return
 
     adapter = adapter_getter()
     result = adapter.enforce_mutation(command, resource_id)
     if result.allowed:
+        record_command(command, resource_id)
         return
 
     logger.warning(

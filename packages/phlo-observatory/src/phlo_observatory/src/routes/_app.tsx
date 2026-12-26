@@ -9,8 +9,9 @@ import {
 import { AssistantProvider } from '@/components/ask/assistant'
 import { ChatPanel } from '@/components/ask/chat'
 import { Fold } from '@/components/ui/fold'
-import { getEnvironments, getShell } from '@/lib/data/api/core'
-import { environmentSearchSchema } from '@/lib/data/api/client'
+import { getEnvironments, getShell, nothingKnown } from '@/lib/data/api/core'
+import { environmentSearchSchema, isAway } from '@/lib/data/api/client'
+import { AwayPage, AwayStrip } from '@/components/phlo/away'
 import { RunsProvider } from '@/components/activity/runs'
 import { navAreas } from '@/components/phlo/nav-items'
 import { navBadges } from '@/components/phlo/nav-badges'
@@ -33,6 +34,30 @@ import {
   clearQueryWorkspaces,
   clearQueryWorkspacesForOtherActors,
 } from '@/lib/query-workspace'
+import type { Known } from '@/lib/data/api/core'
+
+/** What this browser heard last. The server answers many people, so it keeps nothing here. */
+let last: Partial<Known> | null = null
+
+/** The answer, or what was known before while nothing answers. The menu then stays. */
+async function orLast<TPart extends keyof Known>(
+  part: TPart,
+  answer: Promise<Known[TPart]>,
+  env: string,
+): Promise<Known[TPart] & { away: boolean }> {
+  const inBrowser = typeof window !== 'undefined'
+  try {
+    const known = await answer
+    if (inBrowser) last = { ...last, [part]: known }
+    return { ...known, away: false }
+  } catch (error) {
+    // The browser says this when Observatory's own server is gone.
+    if (!isAway(error) && !(inBrowser && error instanceof TypeError))
+      throw error
+    const known: Known[TPart] = last?.[part] ?? nothingKnown(env)[part]
+    return { ...known, away: true }
+  }
+}
 
 /**
  * App shell. Desktop: 248px sidebar + rounded main panel. Phones (< lg): top bar,
@@ -41,7 +66,11 @@ import {
 export const Route = createFileRoute('/_app')({
   validateSearch: environmentSearchSchema,
   beforeLoad: async ({ search, location }) => {
-    const discovery = await getEnvironments({ data: search.env })
+    const { away, ...discovery } = await orLast(
+      'environments',
+      getEnvironments({ data: search.env }),
+      search.env,
+    )
     if (discovery.selected !== search.env) {
       const url = new URL(location.href, 'http://route.invalid')
       url.searchParams.set('env', discovery.selected)
@@ -51,20 +80,27 @@ export const Route = createFileRoute('/_app')({
       })
     }
     return {
+      away,
       environments: discovery.items,
       promotionSource: discovery.promotion_source_environment ?? null,
       // Whose clock schedules go by, and whose midnight starts a day.
       projectZone: discovery.timezone,
+      // Whether refusals and changes go into the audit log.
+      audited: discovery.audited,
     }
   },
   loaderDeps: ({ search }) => ({ env: search.env }),
-  loader: ({ deps }) => getShell({ data: deps.env }),
+  loader: ({ deps: { env }, context: { away } }) =>
+    away
+      ? (last?.shell ?? nothingKnown(env).shell)
+      : orLast('shell', getShell({ data: env }), env),
   pendingComponent: PageSkeleton,
   errorComponent: RouteError,
   component: AppLayout,
 })
 
 function AppLayout() {
+  const { away } = Route.useRouteContext()
   const {
     env,
     activity,
@@ -82,6 +118,8 @@ function AppLayout() {
   )
   const actor = JSON.stringify([me.principal_type, me.subject])
   React.useEffect(() => {
+    // Nobody is known yet, so nobody else's work can be told from theirs.
+    if (!me.subject) return
     clearQueryWorkspacesForOtherActors(actor)
     if (typeof window === 'undefined') return
     window.addEventListener('pagehide', clearQueryWorkspaces)
@@ -89,7 +127,7 @@ function AppLayout() {
       window.removeEventListener('pagehide', clearQueryWorkspaces)
       clearQueryWorkspaces()
     }
-  }, [actor])
+  }, [actor, me.subject])
   const apiUnavailable = useRouterState({
     select: (s) => s.matches.some((match) => match.status === 'error'),
   })
@@ -116,7 +154,7 @@ function AppLayout() {
       initial={availability}
     >
       <AssistantProvider env={env}>
-        <TerminalsProvider>
+        <TerminalsProvider role={me.role}>
           <RunsProvider env={env}>
             <CommandPaletteProvider env={env} menu={menu}>
               <div className="flex h-dvh overflow-hidden bg-background">
@@ -165,7 +203,14 @@ function AppLayout() {
                         </div>
                       </Fold>
                     ) : null}
-                    <Outlet key={inRole} />
+                    {away ? (
+                      <AwayPage />
+                    ) : (
+                      <>
+                        <AwayStrip />
+                        <Outlet key={inRole} />
+                      </>
+                    )}
                     <TerminalDock env={env} />
                   </main>
                   <MobileTabBar env={env} menu={menu} badges={badges} />

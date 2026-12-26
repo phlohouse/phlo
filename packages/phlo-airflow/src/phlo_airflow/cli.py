@@ -184,6 +184,8 @@ def materialize(
     selection = select or asset_name
     if not selection:
         raise click.UsageError("Provide ASSET_NAME or --select.")
+    if asset_name and select:
+        raise click.UsageError("Give ASSET_NAME or --select, not both.")
     partitions = parse_partitions(partition, partition_range)
     refuse_full_refresh_of_a_day(full_refresh, partitions)
     if not partitions and not no_default_partition and not full_refresh:

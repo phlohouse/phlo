@@ -25,6 +25,7 @@ vi.mock('@tanstack/react-start', () => ({
 }))
 vi.mock('./client', () => ({
   environmentSchema: z.enum(['prod', 'staging']),
+  orNotFound: (request: unknown) => request,
   phloApi: vi.fn(),
 }))
 vi.mock('./assets', () => ({ getAssetDetail: vi.fn() }))

@@ -1,9 +1,14 @@
 /** Checks what Home says about a lakehouse with hundreds of tables. */
 import { describe, expect, it } from 'vitest'
-import { reasonStory, stillShown } from '@/components/activity/reason'
+import {
+  reasonStory,
+  stillShown,
+  stoppedTables,
+} from '@/components/activity/reason'
 import { fixesFor } from './fixes'
 import { activity, reason } from './activity.fixture'
 import { homeRest, homeTitle, homeView } from './home'
+import { missingWords } from './reasons'
 import { moment, span } from './time'
 import { listed } from './words'
 
@@ -66,7 +71,14 @@ describe('home', () => {
   it('names exported files apart from tables', () => {
     const late = reason({
       stopped_count: 2,
-      teams: [{ team: 'shop', count: 2, files: 1 }],
+      teams: [
+        {
+          team: 'shop',
+          count: 2,
+          files: 1,
+          names: ['gold.daily_sales', 'daily_sales_file'],
+        },
+      ],
       affected: ['gold.daily_sales', 'daily_sales_file'],
     })
     const base = activity()
@@ -90,12 +102,36 @@ describe('home', () => {
   it('says what a problem that only stops a file means for that file', () => {
     const failed = reason({
       stopped_count: 1,
-      teams: [{ team: 'shop', count: 1, files: 1 }],
+      teams: [
+        { team: 'shop', count: 1, files: 1, names: ['daily_sales_file'] },
+      ],
       affected: ['daily_sales_file'],
     })
     expect(reasonStory(failed)).toBe(
       'daily_sales_file could not be written without it. What was written before stays as it is.',
     )
+  })
+
+  it('names only the tables of the teams that are asked for', () => {
+    const failed = reason({
+      stopped_count: 3,
+      teams: [
+        { team: 'shop', count: 2, files: 0, names: ['raw/a', 'raw/b'] },
+        { team: 'finance', count: 1, files: 0, names: ['gold/sales'] },
+      ],
+      affected: ['gold/sales', 'raw/a', 'raw/b'],
+    })
+    const { problems } = homeView(activity({ reasons: [failed] }), ['shop'])
+    const [{ stopped, files, teams }] = problems
+    expect(stoppedTables(failed, stopped, files, teams)).toBe('a and b')
+  })
+
+  it('says which days are still missing', () => {
+    const missing = ['2025-03-10', '2025-03-12']
+    expect(
+      reasonStory(reason({ stopped_count: 1, missing, missing_count: 2 })),
+    ).toContain('Still missing: 2025-03-10 and 2025-03-12.')
+    expect(missingWords({ missing, missing_count: 9 })).toBe('9 days')
   })
 
   it('does not say all is well while a service is down', () => {
@@ -112,6 +148,7 @@ describe('what to do about a reason', () => {
       'refused',
       'stopped',
       'column',
+      'new_column',
       'check',
       'code',
       'error',
@@ -119,6 +156,14 @@ describe('what to do about a reason', () => {
       const fixes = fixesFor(reason({ kind, file: 'workflows/orders.py' }))
       expect(fixes.filter((fix) => fix.run)).toHaveLength(1)
     }
+  })
+
+  it('says how to keep a new column', () => {
+    const says = fixesFor(reason({ kind: 'new_column', subject: 'surprise' }))
+      .map((fix) => fix.says)
+      .join(' ')
+    expect(says).toContain('Add surprise to the schema of the table')
+    expect(says).toContain('on_schema_change="evolve"')
   })
 
   it('points at the line when phlo knows it', () => {

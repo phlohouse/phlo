@@ -41,7 +41,6 @@ def build_trino_dsn(host: str, port: int, catalog: str) -> str:
 class TrinoSettings(BaseConfig):
     """Trino query engine configuration."""
 
-    trino_version: str = Field(default="477", description="Trino version")
     trino_port: int = Field(default=10005, description="Trino HTTP port")
     trino_host: str = Field(default="trino", description="Trino service hostname")
     trino_catalog: str = Field(default="iceberg", description="Trino catalog name for Iceberg")
@@ -56,7 +55,8 @@ class TrinoSettings(BaseConfig):
         default=False, description="Trino accepts only signed-in identities"
     )
     trino_user: str | None = Field(
-        default=None, description="The user that Phlo signs in to Trino as."
+        default=None,
+        description="The user that Phlo signs in to Trino as. In the stack, Dagster and phlo-api have their own: DAGSTER_TRINO_USER and PHLO_API_TRINO_USER.",
     )
     trino_password: SecretStr | None = Field(default=None, description="Password of TRINO_USER.")
     trino_admin_password: SecretStr | None = Field(

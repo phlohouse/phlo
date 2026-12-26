@@ -29,19 +29,19 @@ def kafka_group(ctx: click.Context, kafka_args: tuple[str, ...]) -> None:
 def _status() -> None:
     from phlo_kafka.resource import KafkaResource
 
-    client = KafkaResource()
-    healthy = client.health_check()
-    click.echo(f"Kafka health: {'ok' if healthy else 'unavailable'}")
+    try:
+        KafkaResource().topics()
+    except RuntimeError as exc:
+        raise command_failed_error("kafka status", details=[str(exc)]) from exc
+    click.echo("Kafka health: ok")
 
 
 def _topics() -> None:
     from phlo_kafka.resource import KafkaResource
 
     try:
-        metadata = KafkaResource().admin().list_topics(timeout=10)
-    except Exception as exc:
-        raise command_failed_error(
-            "kafka topics", details=[f"Could not list Kafka topics: {exc}"]
-        ) from exc
-    for topic in sorted(metadata.topics):
+        topics = KafkaResource().topics()
+    except RuntimeError as exc:
+        raise command_failed_error("kafka topics", details=[str(exc)]) from exc
+    for topic in topics:
         click.echo(f"  - {topic}")

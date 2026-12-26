@@ -3,12 +3,16 @@ import { describe, expect, it, vi } from 'vitest'
 import { createSourceWorkflow, getSourceKinds, getSources } from './sources'
 import { phloApi } from './client'
 
+const tables = vi.hoisted(() =>
+  vi.fn(() => Promise.resolve([] as Array<object>)),
+)
 vi.mock('@tanstack/react-start', () => ({
   createServerFn: () => ({
     validator: () => ({ handler: (fn: unknown) => fn }),
     handler: (fn: unknown) => fn,
   }),
 }))
+vi.mock('./tables', () => ({ readAllTables: tables }))
 vi.mock('./client', async () => {
   const { z } = await import('zod')
   return {
@@ -32,6 +36,30 @@ describe('source discovery request selectors', () => {
     expect(vi.mocked(phloApi).mock.calls.map(([path]) => path)).toEqual([
       'api/v1/sources?env=sandbox&limit=100',
       'api/v1/jobs?env=sandbox',
+    ])
+  })
+  it('says when a source loaded by its table, like the page of the table', async () => {
+    const went_back = '2026-12-24T09:00:00Z'
+    const source = { last_materialization_at: went_back }
+    vi.mocked(phloApi).mockResolvedValue({
+      env: 'sandbox',
+      items: [
+        { ...source, id: 'orders' },
+        { ...source, id: 'new' },
+        { ...source, id: 'not_a_table' },
+      ],
+      next_cursor: null,
+    })
+    const loaded = '2026-12-20T09:00:00Z'
+    tables.mockResolvedValueOnce([
+      { asset_id: 'orders', updated_at: loaded },
+      { asset_id: 'new', updated_at: null },
+    ])
+    const { items } = await getSources({ data: { env: 'sandbox' } })
+    expect(items.map((item) => item.loaded_at)).toEqual([
+      loaded,
+      null,
+      went_back,
     ])
   })
   it('reads source options from the installed packages, not a fixed list', async () => {

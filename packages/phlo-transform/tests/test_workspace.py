@@ -91,6 +91,25 @@ def test_source_asset_bindings_are_read_from_the_workspace(tmp_path: Path) -> No
     assert load_source_assets(root) == {"raw.orders": "sling_orders"}
 
 
+def test_enforced_contracts_are_read_with_their_types(tmp_path: Path, fake_workspace) -> None:
+    from phlo_transform.workspace import load_contracts
+
+    stg, orders = (model.name for model in fake_workspace.models)
+    (tmp_path / "phlo.toml").write_text(
+        f'[transform]\n\n[model."{stg}".contract]\nenforced = false\n\n'
+        f'[model.{orders.replace(".", "_")}.columns]\ncity = {{ description = "Where" }}\n'
+    )
+    (tmp_path / "contracts").mkdir()
+    (tmp_path / "contracts" / "orders.toml").write_text(
+        f'[model."{orders}".contract]\nenforced = true\n\n'
+        f'[model."{orders}".columns]\nid = {{ type = "bigint" }}\n'
+    )
+
+    contracts = load_contracts(tmp_path, fake_workspace.models)
+
+    assert contracts == {orders: {"id": "bigint", "city": None}}
+
+
 def _scheduled_workspace(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, list_payload: dict, schedules: str
 ) -> TransformWorkspace | None:

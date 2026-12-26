@@ -14,7 +14,7 @@ Get a message in Slack, by email or in another system when something goes wrong.
 
 ## Before you start
 
-- A project with its services running: `uv run phlo services start`. A [puddle](run-a-puddle-or-pond.md) needs none for step 1 and 2. To be told about late tables, its [worker](run-phlo-on-dbos.md#run-schedules) must run.
+- A project with its services running: `uv run phlo services start`. A [puddle](run-a-puddle-or-pond.md) needs none for step 1 and 2. To be told about late tables and unusual loads, its [worker](run-phlo-on-dbos.md#run-schedules) must run.
 - The address to send to. For Slack, make one at [Slack's page for incoming webhooks](https://api.slack.com/messaging/webhooks): it is a web address that posts to one channel. Email, PagerDuty and other systems work too.
 
 ## 1. Turn alerts on

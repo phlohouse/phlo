@@ -74,6 +74,7 @@ Runs that change different tables do not wait for each other.
 
 - A step that fails and is tried again (`max_retries`) stays in the same run. The run is published once the step works.
 - To try a whole run again, start a new one with `phlo materialize`. **Re-execute** in Dagster is refused.
+- If Dagster's webserver does not answer when a `cron` or `watch` fires, the run waits in line and starts once it does. If Dagster refuses the run, Phlo tries again, five times in all.
 - If the server stops while a run is being published, Phlo looks at the catalogue afterwards and finishes the job, without publishing twice. It asks for a person only if it cannot tell what happened.
 
 ## Start runs from the right place
@@ -87,7 +88,7 @@ Runs that change different tables do not wait for each other.
 
 ## Why a run is held
 
-`uv run phlo wap list` shows the runs that were not published. `--json` and `--wait` give the reason as a code:
+`uv run phlo wap list` shows the runs that were not published, each with its reason. `--json` and `--wait` give the reason as a code:
 
 | Reason | What happened | What to do |
 | --- | --- | --- |
@@ -99,6 +100,8 @@ Runs that change different tables do not wait for each other.
 | `target_hash_drift` | The same table changed in the target after this run started | Start a new run |
 | `audit_candidate_binding_missing` | A check did not say which data it looked at | Fix the check. See [Tie checks to the data](#tie-checks-to-the-data). |
 | `audit_candidate_changed` | The data changed after the checks | Start a new run |
+| `quality_evidence_unavailable` | Phlo could not read how the checks went | Phlo tries again. If it stays, start a new run |
+| `merge_branch_returned_false` | The catalogue refused to publish, three times | Check that it runs. Phlo tries again. |
 | `catalog_hash_unavailable` | The catalogue did not answer | Check that it runs. Phlo tries again. |
 | `launch_rejected` | The run never started | Start a new run |
 | `merge_outcome_unknown` | The target changed while Phlo was publishing, and Phlo cannot tell by whom | Look at the catalogue's history before you do anything. Do not publish by hand until you know. |
@@ -118,7 +121,7 @@ Phlo keeps the branch of a failed or held run for 24 hours, so that you can look
 uv run phlo wap discard RUN_ID --reason "Bad extract, loading it again"
 ```
 
-It is gone within a minute or so. Phlo keeps a record of who deleted it and why. A run that was published, or is still going, cannot be deleted this way.
+It is gone within a minute or so. Phlo keeps a record of who deleted it and why. A run that was published, or is still going, cannot be deleted this way. If a run waits for approval, reject it first.
 
 ## Approve before publishing
 

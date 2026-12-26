@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import dataclasses
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
+from pandera.engines import pandas_engine
+from pandera.pandas import DataFrameModel, Field
 from phlo.capabilities import TableStoreSpec, register_capability
 from phlo.capabilities.interfaces import (
     ArrowSchemaTableStore,
@@ -36,6 +39,7 @@ from phlo_ducklake.connection import (
 )
 from phlo_ducklake.names import TableName
 from phlo_ducklake.resource import DuckLakeResource, _table_snapshots
+from phlo_ducklake.schema import pandera_to_arrow
 
 NOW = datetime(2026, 12, 1, tzinfo=UTC)
 SCHEMA = pa.schema(
@@ -274,7 +278,10 @@ def test_table_revisions_for_observatory(store: DuckLakeResource, tmp_path: Path
     )
     table = store.get_catalog().load_table(("raw", "events"))
     snapshots = table.snapshots()
-    assert [s.summary.additional_properties["total-records"] for s in snapshots] == ["0", "2", "3"]
+    said = [s.summary.additional_properties for s in snapshots]
+    assert [one["total-records"] for one in said] == ["0", "2", "3"]
+    # Rows that are too few for a file of their own do not take "0 bytes".
+    assert [one.get("total-files-size") for one in said] == ["0", None, None]
     assert snapshots[-1].parent_snapshot_id == snapshots[-2].snapshot_id
     assert table.current_snapshot().summary.operation.value == "append"
     assert table.metadata.current_snapshot_id == snapshots[-1].snapshot_id
@@ -506,3 +513,34 @@ def test_a_table_is_described_as_the_lake_keeps_it(store: DuckLakeResource) -> N
     ]
     assert details.partitioning == (("day", "month"),)
     assert details.snapshot_id is not None
+
+
+def test_a_decimal_field_keeps_every_digit(store: DuckLakeResource, tmp_path: Path) -> None:
+    class Prices(DataFrameModel):
+        id: int
+        price: Decimal
+        fee: pandas_engine.Decimal = Field(
+            nullable=True, dtype_kwargs={"precision": 10, "scale": 2}
+        )
+
+    schema = pandera_to_arrow(Prices, add_metadata=False)
+    assert schema.types == [pa.int64(), pa.decimal128(38, 9), pa.decimal128(10, 2)]
+    store.ensure_table(table_name="raw.prices", schema=schema)
+    exact = Decimal("12345678901234567890.123456789")
+    store.append_parquet(
+        table_name="raw.prices",
+        data_path=_parquet(
+            tmp_path,
+            "ok",
+            id=[1, 2],
+            price=pa.array([exact, Decimal(3)], pa.decimal128(38, 9)),
+            fee=[0.1 + 0.2, None],
+        ),
+    )
+    assert _rows(store, "SELECT price, fee FROM lake.raw.prices ORDER BY id") == [
+        (exact, Decimal("0.30")),
+        (Decimal(3), None),
+    ]
+    lossy = _parquet(tmp_path, "lossy", id=[3], price=[1], fee=[1.005])
+    with pytest.raises(ValueError, match=r"Unsafe cast for raw\.prices\.fee"):
+        store.append_parquet(table_name="raw.prices", data_path=lossy)

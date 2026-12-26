@@ -546,7 +546,8 @@ def use_cmd(output_json: bool, provider: str | None, unset: bool) -> None:
     click.echo(f"Active transformation provider: {canonical}")
     click.echo(f"Wrote {path}")
     click.echo(
-        "A running stack reloads its assets after: phlo services restart --service dagster-code"
+        "If the project's services are running, restart them for scheduled runs to use it: "
+        "phlo services restart"
     )
 
 

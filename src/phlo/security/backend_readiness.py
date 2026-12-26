@@ -76,7 +76,7 @@ def observe_policy_convergence(backend_name: str) -> BackendReadinessResult | No
                 ),
                 evidence_source="governance backend",
             )
-    context = CompilerContext(environment="production", backend_name=backend_name)
+    context = CompilerContext(backend_name=backend_name)
 
     def _unobservable(exc: Exception) -> BackendReadinessResult:
         return BackendReadinessResult(

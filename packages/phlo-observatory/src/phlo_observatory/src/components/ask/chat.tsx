@@ -614,7 +614,9 @@ function Composer({
               <SquareIcon className="fill-current" />
             </Button>
           ) : (
+            // Its own key: a click that stops must not become one that sends.
             <Button
+              key="send"
               type="submit"
               size="icon-sm"
               className="ml-auto rounded-full"

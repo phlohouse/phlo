@@ -26,12 +26,17 @@ function operationKey(name: string) {
 const message = (error: unknown) =>
   error instanceof Error ? error.message : 'It could not be started again.'
 
-async function startAgain(env: Env, runId: string) {
+async function startAgain(
+  env: Env,
+  runId: string,
+  status: 'FAILURE' | 'CANCELED' = 'FAILURE',
+) {
   const name = `phlo:retry:${env}:${runId}`
   const { run_id } = await retryRun({
     data: {
       env,
       run_id: runId,
+      expected_status: status,
       idempotency_key: operationKey(name),
       confirmed: true,
     },
@@ -41,7 +46,15 @@ async function startAgain(env: Env, runId: string) {
 }
 
 /** "Run it again" for one run. It opens the new run. */
-export function RetryRunButton({ env, runId }: { env: Env; runId: string }) {
+export function RetryRunButton({
+  env,
+  runId,
+  status,
+}: {
+  env: Env
+  runId: string
+  status: 'FAILURE' | 'CANCELED'
+}) {
   const router = useRouter()
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string>()
@@ -49,7 +62,7 @@ export function RetryRunButton({ env, runId }: { env: Env; runId: string }) {
     setBusy(true)
     setError(undefined)
     try {
-      const started = await startAgain(env, runId)
+      const started = await startAgain(env, runId, status)
       await router.navigate({
         to: '/runs/$runId',
         params: { runId: started },

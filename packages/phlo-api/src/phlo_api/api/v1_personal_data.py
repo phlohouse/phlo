@@ -45,7 +45,7 @@ class PersonalColumn(WireModel):
     mask: str | None
 
 
-class ClearedColumn(WireModel):
+class DecidedColumn(WireModel):
     table: str
     column: str
 
@@ -65,7 +65,9 @@ class PersonalData(WireModel):
     env: Environment
     columns: list[PersonalColumn]
     # What someone said is no personal data.
-    not_personal: list[ClearedColumn]
+    not_personal: list[DecidedColumn]
+    # What a rule hides from someone.
+    hidden: list[DecidedColumn]
     # How many tables there are, and of how many phlo has read values.
     tables: int = Field(ge=0)
     tables_read: int = Field(ge=0)
@@ -108,6 +110,8 @@ async def v1_personal_data_look(
         auth={"subject": _actor(request), "scopes": []},
         payload={"env": env, "table": payload.table},
         result={"asked": True},
+        # A table's own page asks for the one, without anyone pressing anything.
+        seal=payload.table is None,
     )
     if payload.table is not None:
         await personal_data.look_at_one(access, payload.table)
@@ -142,7 +146,8 @@ async def _view(request: Request, env: Environment, table: str | None) -> Person
             )
             for one in known.suggestions
         ],
-        not_personal=[ClearedColumn(table=name, column=column) for name, column in known.cleared],
+        not_personal=[DecidedColumn(table=name, column=column) for name, column in known.cleared],
+        hidden=[DecidedColumn(table=name, column=column) for name, column in known.hidden],
         tables=known.tables,
         tables_read=known.read,
         unread=known.unread,

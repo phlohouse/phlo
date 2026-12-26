@@ -64,6 +64,7 @@ from phlo.capabilities.specs import (
     OperationControlStoreSpec,
     OrchestratorLauncherSpec,
     OrchestratorOperationsSpec,
+    PublishApprovalSpec,
     PublishTargetSpec,
     QualityBackendSpec,
     QueryEngineSpec,
@@ -100,6 +101,11 @@ CAPABILITY_FAMILIES: dict[str, CapabilityFamilyDefinition[Any, Any]] = {
     "freshness_limit": CapabilityFamilyDefinition(
         name="freshness_limit",
         spec_type=FreshnessLimitSpec,
+        key=lambda spec: spec.table.lower(),
+    ),
+    "publish_approval": CapabilityFamilyDefinition(
+        name="publish_approval",
+        spec_type=PublishApprovalSpec,
         key=lambda spec: spec.table.lower(),
     ),
     "resource": CapabilityFamilyDefinition(
@@ -463,6 +469,10 @@ class _TableWriters:
                 keys.append(key)
         return list(dict.fromkeys(keys))
 
+    def named(self, table_or_key: str) -> builtins.list[str]:
+        """Return the asset with this key, else the assets that write this table."""
+        return [table_or_key] if table_or_key in self.keys else self.of(table_or_key)
+
     def check_key(self, asset_key: str, table: str, reader: str | None = None) -> str:
         """Return the key of the asset that writes ``table``, else ``asset_key``.
 
@@ -526,6 +536,21 @@ def _bind_freshness_limits(
     return bind_freshness_limits(
         assets, [(key, limit.hours) for limit in limits for key in writers.of(limit.table)]
     )
+
+
+def _bind_approvals(
+    assets: list[AssetSpec], approvals: list[PublishApprovalSpec], writers: _TableWriters
+) -> list[AssetSpec]:
+    """Tag every asset that writes a table which needs approval, for the adapters to hold."""
+    if not approvals:
+        return assets
+    from phlo.wap_approval import approval_tags
+
+    held = {key for approval in approvals for key in writers.named(approval.table)}
+    return [
+        replace(asset, tags={**asset.tags, **approval_tags(True)}) if asset.key in held else asset
+        for asset in assets
+    ]
 
 
 def _bind_check(check: AssetCheckSpec, writers: _TableWriters) -> AssetCheckSpec:
@@ -624,10 +649,12 @@ class CapabilityRegistry:
         with self._lock:
             specs = self._specs.families[family].list()
             limits = self._specs.families["freshness_limit"].list()
+            approvals = self._specs.families["publish_approval"].list()
         if family == "asset":
             writers = _TableWriters(specs)
             assets = _bind_schedules([_bind_reads(spec, writers) for spec in specs])
-            return _bind_freshness_limits(assets, limits, writers)
+            assets = _bind_freshness_limits(assets, limits, writers)
+            return _bind_approvals(assets, approvals, writers)
         if family == "check":
             writers = self.table_writers()
             return [_bind_check(spec, writers) for spec in specs]

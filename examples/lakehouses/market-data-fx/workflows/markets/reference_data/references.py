@@ -52,7 +52,7 @@ def read_holdings(reference_dir: Path = REFERENCE_DIR) -> pd.DataFrame:
     add_metadata_columns=True,
     owner="reference-data",
     consumers=[Consumer(name="research", usage="instrument metadata")],
-    sla=SLA(freshness_hours=192, quality_threshold=1.0),
+    sla=SLA(freshness_hours=192),
 )
 def security_master(partition_date: str) -> object:
     """Merge the instrument master; currency and timezone drive normalization."""
@@ -81,7 +81,7 @@ def security_master(partition_date: str) -> object:
         Consumer(name="research", usage="calendar-aware session sequencing"),
         Consumer(name="operations", usage="expected-observation coverage"),
     ],
-    sla=SLA(freshness_hours=192, quality_threshold=1.0),
+    sla=SLA(freshness_hours=192),
 )
 def trading_calendar(partition_date: str) -> object:
     """Merge per-market trading-day flags; closures are explicit, not gaps."""
@@ -104,7 +104,7 @@ def trading_calendar(partition_date: str) -> object:
     add_metadata_columns=True,
     owner="portfolio-ops",
     consumers=[Consumer(name="treasury", usage="exposure analytics")],
-    sla=SLA(freshness_hours=744, quality_threshold=1.0),
+    sla=SLA(freshness_hours=744),
 )
 def portfolio_holdings(partition_date: str) -> object:
     """Merge static portfolio positions."""

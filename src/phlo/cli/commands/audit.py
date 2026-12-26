@@ -21,7 +21,9 @@ from typing import Any
 
 import click
 
+from phlo.audit.operations import operations_log, read_operations
 from phlo.cli.output import json_envelope, user_error
+from phlo.config.env import resolve_project_root
 
 
 @click.group(name="audit")
@@ -29,29 +31,21 @@ def audit_group() -> None:
     """Inspect local Phlo audit records."""
 
 
-def _audit_path() -> Path:
-    return Path(".phlo") / "audit" / "operations.jsonl"
-
-
 def _read_records(limit: int | None = None, since: str | None = None) -> list[dict[str, Any]]:
-    path = _audit_path()
-    if not path.exists():
-        return []
-    lines = path.read_text(encoding="utf-8").splitlines()
-    records = []
-    # Malformed lines are kept as records instead of being dropped; an audit
-    # trail must not lose entries it cannot parse.
-    for line in lines:
-        try:
-            records.append(json.loads(line))
-        except json.JSONDecodeError:
-            records.append({"malformed": line})
+    records = read_operations(operations_log(resolve_project_root()))
     if since:
         threshold = _parse_since(since)
         records = [record for record in records if _record_timestamp(record) >= threshold]
     if limit is not None:
         records = records[-limit:]
     return records
+
+
+def _echo_records(records: list[dict[str, Any]]) -> None:
+    if not records:
+        click.echo("No records found.", err=True)
+    for record in records:
+        click.echo(json.dumps(record, sort_keys=True))
 
 
 def _record_timestamp(record: dict[str, Any]) -> datetime:
@@ -99,8 +93,7 @@ def tail_cmd(limit: int, since: str | None, output_json: bool) -> None:
     if output_json:
         click.echo(json_envelope(data={"items": records, "since": since}))
         return
-    for record in records:
-        click.echo(json.dumps(record, sort_keys=True))
+    _echo_records(records)
 
 
 @audit_group.command("query")
@@ -115,8 +108,7 @@ def query_cmd(operation: str | None, since: str | None, output_json: bool) -> No
     if output_json:
         click.echo(json_envelope(data={"items": records}))
         return
-    for record in records:
-        click.echo(json.dumps(record, sort_keys=True))
+    _echo_records(records)
 
 
 def _query_audit_dir() -> Path:

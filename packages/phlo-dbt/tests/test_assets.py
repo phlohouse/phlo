@@ -12,7 +12,7 @@ import json
 import pytest
 from phlo.exceptions import PhloCapabilitySetupError
 
-from phlo_dbt.assets import build_dbt_asset_specs
+from phlo_dbt.assets import _contract_columns, build_dbt_asset_specs
 
 
 def test_build_dbt_asset_specs_returns_empty_when_project_missing(monkeypatch, tmp_path) -> None:
@@ -89,3 +89,13 @@ def test_build_dbt_asset_specs_skips_when_phlo_transform_is_active(monkeypatch) 
     monkeypatch.setenv("PHLO_TRANSFORMATION_PROVIDER", "phlo-transform")
 
     assert build_dbt_asset_specs() == []
+
+
+def test_the_columns_of_an_enforced_contract_are_what_a_model_promises() -> None:
+    model = {
+        "config": {"contract": {"enforced": True}},
+        "columns": {"id": {"name": "id", "data_type": "bigint"}, "city": {"name": "city"}},
+    }
+    assert _contract_columns(model) == {"id": "bigint", "city": None}
+    assert _contract_columns({**model, "config": {"contract": {"enforced": False}}}) is None
+    assert _contract_columns({"columns": model["columns"]}) is None

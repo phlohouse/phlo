@@ -17,6 +17,7 @@ Core enforcement must NOT import FastAPI, Click, or Dagster/Starlette types.
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from phlo.logging import get_logger
@@ -204,23 +205,14 @@ class EnforcementContext:
         return self.identity_bridge.canonicalize(auth_principal)
 
 
-def enforce(
+def _decide(
     principal: Any,
     action: str,
     resource: ResourceRef,
-    context: DecisionContext | None = None,
-    request_id: str | None = None,
-    surface: str = "unknown",
-    correlation_id: str | None = None,
-    require_durable_audit: bool = False,
-) -> EnforcementResult:
-    """Make an authorization decision and emit a canonical audit event.
-
-    Core enforcement entrypoint for surface adapters: canonicalizes the
-    principal, resolves the PDP, and returns an allow, deny, or error
-    EnforcementResult. With ``require_durable_audit``, a permitted operation
-    fails closed unless its audit event persists to a durable sink.
-    """
+    context: DecisionContext | None,
+    otherwise: Callable[[AuthorizationPolicyBackend, Principal], bool] | None = None,
+) -> tuple[EnforcementResult, Principal | None]:
+    """The decision, and who it is about unless that could not be told."""
     ctx = EnforcementContext.get_instance()
 
     try:
@@ -230,7 +222,7 @@ def enforce(
         return EnforcementResult.error(
             reason_code="backend_unavailable",
             explanation="Authorization backend failed",
-        )
+        ), None
 
     try:
         canonical_principal = ctx.canonicalize(principal)
@@ -239,27 +231,70 @@ def enforce(
         return EnforcementResult.error(
             reason_code="canonicalization_failed",
             explanation="Failed to canonicalize principal",
-        )
+        ), None
 
     try:
         decision: AuthorizationDecision = backend.explain_decision(
             canonical_principal, action, resource, context
+        )
+        allowed = decision.allowed or (
+            otherwise is not None
+            and decision.reason_code != "backend_unavailable"
+            and otherwise(backend, canonical_principal)
         )
     except Exception:
         logger.exception("authorization_backend_failed")
         return EnforcementResult.error(
             reason_code="backend_unavailable",
             explanation="Authorization backend failed",
-        )
+        ), None
 
-    if decision.allowed:
-        result = EnforcementResult.allow()
-    else:
-        result = EnforcementResult.deny(
-            reason_code=decision.reason_code or "explicit_deny",
-            policy_id=decision.policy_id,
-            explanation=decision.explanation,
-        )
+    if allowed:
+        return EnforcementResult.allow(), canonical_principal
+    return EnforcementResult.deny(
+        reason_code=decision.reason_code or "explicit_deny",
+        policy_id=decision.policy_id,
+        explanation=decision.explanation,
+    ), canonical_principal
+
+
+def would_allow(
+    principal: Any,
+    action: str,
+    resource: ResourceRef,
+    context: DecisionContext | None = None,
+    otherwise: Callable[[AuthorizationPolicyBackend, Principal], bool] | None = None,
+) -> EnforcementResult:
+    """Say what the decision would be, for someone who only asks. It is not recorded.
+
+    Never let anything happen on this answer alone: what does something calls :func:`enforce`.
+    """
+    return _decide(principal, action, resource, context, otherwise)[0]
+
+
+def enforce(
+    principal: Any,
+    action: str,
+    resource: ResourceRef,
+    context: DecisionContext | None = None,
+    request_id: str | None = None,
+    surface: str = "unknown",
+    correlation_id: str | None = None,
+    require_durable_audit: bool = False,
+    otherwise: Callable[[AuthorizationPolicyBackend, Principal], bool] | None = None,
+) -> EnforcementResult:
+    """Make an authorization decision and emit a canonical audit event.
+
+    Core enforcement entrypoint for surface adapters: canonicalizes the
+    principal, resolves the PDP, and returns an allow, deny, or error
+    EnforcementResult. With ``require_durable_audit``, a permitted operation
+    fails closed unless its audit event persists to a durable sink. ``otherwise`` can
+    still let in someone whom the backend refuses; the event has the final answer.
+    """
+    result, canonical_principal = _decide(principal, action, resource, context, otherwise)
+    if canonical_principal is None:
+        return result
+    ctx = EnforcementContext.get_instance()
 
     try:
         ctx.audit_emitter.emit_authorization(

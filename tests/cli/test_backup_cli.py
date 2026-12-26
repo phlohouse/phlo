@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -89,6 +90,16 @@ def test_restore_with_confirm_runs_and_reports_stopped_stack(engine) -> None:
     assert result.exit_code == 0, result.output
     assert engine.restore == [{"confirm": BACKUP_ID, "restart": False}]
     assert "phlo services start" in result.output
+
+
+def test_restore_of_a_whole_backup_refuses_one_service(engine) -> None:
+    result = CliRunner().invoke(
+        restore_cmd, [BACKUP_ID, "--service", "postgres", "--confirm", BACKUP_ID]
+    )
+
+    assert result.exit_code == 2
+    assert "--service goes with --to" in result.output
+    assert engine.restore == []
 
 
 def test_restore_errors_become_cli_errors(engine, monkeypatch) -> None:
@@ -306,6 +317,31 @@ def test_a_preview_repeats_that_the_current_data_is_to_be_kept(monkeypatch, tmp_
 
     assert f"--confirm {BACKUP_ID} --keep-current" in kept.output
     assert "--keep-current" not in plain.output
+
+
+def test_data_of_a_process_beside_containers_is_not_left_out(
+    engine: SimpleNamespace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression: the backup started an empty container of a database that ran as a process."""
+    from phlo.plugins.discovery.services import ServiceDiscovery
+
+    def service(*volumes: str) -> SimpleNamespace:
+        return SimpleNamespace(compose={"volumes": list(volumes)})
+
+    monkeypatch.setattr(
+        ServiceDiscovery,
+        "discover",
+        lambda _self: {"database": service("data:/var/lib/data"), "web": service("../:/app")},
+    )
+    state = tmp_path / ".phlo" / "native-processes.json"
+    state.write_text(json.dumps({"web": {"pid": os.getpid()}}))
+    assert CliRunner().invoke(backup_group, ["create"]).exit_code == 0
+
+    state.write_text(json.dumps({"database": {"pid": os.getpid()}}))
+    refused = CliRunner().invoke(backup_group, ["create"])
+    assert refused.exit_code == 1
+    assert "cannot back up or restore while database run as processes" in refused.output
+    assert len(engine.create) == 1
 
 
 def test_point_in_time_recovery_without_containers_changes_nothing(tmp_path, monkeypatch) -> None:

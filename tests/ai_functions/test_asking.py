@@ -191,6 +191,14 @@ def test_a_model_that_is_gone_stops_the_query_and_keeps_what_there_is(shop):
     assert (ask.state, ask.why) == ("failed", "Nothing answers.")
 
 
+def test_a_model_that_never_answers_well_is_not_asked_about_everything(shop):
+    shop.lake.execute("INSERT INTO reviews SELECT i, 'text ' || i FROM range(10, 110) t(i)")
+    shop.model.says = {f"text {i}": "Hm, hard to say." for i in range(10, 110)}
+    with pytest.raises(ReadOnlyQueryRejected, match="could not be read"):
+        shop.run()
+    assert len(shop.model.asked) < 20
+
+
 def test_too_many_new_texts_are_refused_before_anything_is_asked(shop):
     shop.settings(most_texts=1)
     with pytest.raises(ReadOnlyQueryInvalid, match="about 2 new texts"):

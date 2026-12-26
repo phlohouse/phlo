@@ -1,8 +1,8 @@
-"""``phlo wap``: review WAP runs held for approval before publish.
+"""``phlo wap``: review WAP runs that were not published.
 
 Assets declared with ``approve=True`` (or every asset, with
 ``wap.require_approval``) are audited on their WAP candidate and then held.
-``pending`` lists the held runs; ``approve`` and ``reject`` record a decision on
+``list`` shows every run that is held or ended unpublished; ``approve`` and ``reject`` record a decision on
 the exact candidate the run is waiting on. The promotion sensor publishes an
 approved run on its next tick and leaves a rejected run unpublished.
 
@@ -20,12 +20,12 @@ from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import confirm_action, json_envelope
 from phlo.config.env import resolve_project_root
-from phlo.wap_approval import ApprovalError, Decision, decide, pending_approvals
+from phlo.wap_approval import ApprovalError, Decision, decide, unpublished_runs
 
 
 @click.group("wap", cls=PhloGroup)
 def wap_group() -> None:
-    """Review Write-Audit-Publish runs held for approval before publish."""
+    """Review Write-Audit-Publish runs that were not published."""
 
 
 def _actor() -> str:
@@ -41,20 +41,28 @@ def _actor() -> str:
 @wap_group.command("list", cls=PhloCommand)
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
 def pending_cmd(output_json: bool = False) -> None:
-    """List runs waiting for a person to approve or reject them."""
-    items = pending_approvals(resolve_project_root())
+    """List the runs that were not published, and why.
+
+    A run that waits for a person to approve or reject it also shows its candidate.
+    """
+    items = unpublished_runs(resolve_project_root())
     if output_json:
         click.echo(json_envelope(data={"items": items}))
         return
     if not items:
-        click.echo("No WAP runs are waiting for approval.")
+        click.echo("No WAP run is held or waiting for approval.")
         return
     for item in items:
         stale = " (changed since an earlier approval)" if item["stale"] else ""
         click.echo(f"{item['run_id']}{stale}")
-        click.echo(f"  staging ref: {item['staging_ref']} -> {item['target_ref']}")
-        click.echo(f"  candidate:   {item['candidate']}")
-        click.echo(f"  required by: {', '.join(item['required_by'])}")
+        click.echo(f"  reason:      {item['reason']}")
+        if item["assets"]:
+            click.echo(f"  assets:      {', '.join(item['assets'])}")
+        if item["staging_ref"]:
+            click.echo(f"  staging ref: {item['staging_ref']} -> {item['target_ref']}")
+        if item["candidate"]:
+            click.echo(f"  candidate:   {item['candidate']}")
+            click.echo(f"  required by: {', '.join(item['required_by'])}")
         click.echo(f"  waiting since {item['waiting_since']}")
 
 
@@ -133,8 +141,8 @@ def discard_cmd(
 ) -> None:
     """Delete an ended, unpublished run's staging branch now, not at retention.
 
-    For runs that failed, were cancelled, never started, failed their checks,
-    were rejected or were held because the same table moved on. The next
+    For runs that failed, were cancelled, never started or are held. Reject a run
+    that waits for approval first. The next
     promotion check (Dagster's sensor or Airflow's DAG)
     deletes the branch and its query catalog, after checking again that
     nothing was published.

@@ -18,6 +18,7 @@ import click
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import (
+    confirm_action,
     echo_forwarded_json,
     json_envelope,
     json_option,
@@ -342,8 +343,7 @@ def clear_cmd(place: str, yes: bool, output_json: bool) -> None:
     found = next((one for one in _places()["places"] if one["id"] == place), None)
     if found is None or not found["runs"]:
         raise user_error(f"there is nothing to delete at {place}", run="phlo storage show")
-    if not yes:
-        click.confirm(f"Run `{found['runs']}`? It cannot be undone.", abort=True, err=True)
+    confirm_action(f"Run `{found['runs']}`? It cannot be undone.", yes=yes, abort=True)
     # A prune asks for itself, and nobody can answer it here.
     words = shlex.split(found["runs"])
     words += ["--force"] if "prune" in words else []

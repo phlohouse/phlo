@@ -1,6 +1,6 @@
 /** One change to a model: its text, what it does to the tables, and the way to live. */
 import * as React from 'react'
-import { createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute } from '@tanstack/react-router'
 import { CheckIcon, TriangleAlertIcon, XIcon } from 'lucide-react'
 import {
   deleteTry,
@@ -8,9 +8,11 @@ import {
   getChange,
   moveChange,
 } from '@/lib/data/api/changes'
+import { getTableMap } from '@/lib/data/api/tables'
 import {
   changeTitle,
   downstreamWords,
+  filesWords,
   headline,
   stateWords,
   tableOf,
@@ -20,6 +22,7 @@ import {
 } from '@/lib/changes'
 import { isOpen } from '@/lib/models'
 import { day, useTimeZone } from '@/lib/time'
+import { useRead } from '@/lib/use-read'
 import { useRefresh } from '@/lib/use-refresh'
 import { cn } from '@/lib/utils'
 import { counted, number } from '@/lib/words'
@@ -32,7 +35,7 @@ import { Talk } from '@/components/changes/talk'
 import { useActs } from '@/components/changes/use-change'
 import { ActionButton } from '@/components/phlo/action-button'
 import { PageHeader } from '@/components/phlo/page'
-import { PageSkeleton } from '@/components/phlo/states'
+import { Missing, PageSkeleton } from '@/components/phlo/states'
 import { TextDiff } from '@/components/phlo/text-diff'
 import { SqlEditor } from '@/components/query/sql-editor'
 import { Badge } from '@/components/ui/badge'
@@ -59,6 +62,12 @@ export const Route = createFileRoute('/_app/changes/$changeId')({
     ],
   }),
   pendingComponent: PageSkeleton,
+  notFoundComponent: () => (
+    <Missing
+      title="There is no such change"
+      action={<Link to="/changes">See all changes</Link>}
+    />
+  ),
   component: ChangePage,
 })
 
@@ -123,7 +132,7 @@ function ChangePage() {
             />
           ) : (
             <>
-              <Found change={change} run={run} />
+              <Found env={env} change={change} run={run} />
               {change.contents.map((file) => (
                 <TextDiff key={file.path} {...file} />
               ))}
@@ -158,45 +167,78 @@ function ChangePage() {
   )
 }
 
-function Title({ change, run }: { change: Change; run: ChangeTry | null }) {
+/** The files that phlo writes from the table of a model, however far on. */
+function useFiles(env: Env, { model, builds, new_model: isNew }: Change) {
+  const map = useRead(
+    ['map', env, model],
+    () => getTableMap({ data: { env, table: model } }),
+    builds && !isNew,
+  ).value
+  if (!map) return []
+  return [...map.direct.tables, ...map.further.tables].flatMap((table) =>
+    table.kind === 'file' ? table.asset_id : [],
+  )
+}
+
+function plainTitle(change: Change) {
   const name = tableOf(change.model)
-  const found =
-    run?.current && run.status !== 'running' && run.tables.length > 0
+  if (change.builds)
+    return change.new_model ? `A new table, ${name}` : `New SQL for ${name}`
+  return name === 'semantic' ? 'The project’s metrics' : `What ${name} is`
+}
+
+/** What is live, and what stays as it was. */
+function whatIsLive(
+  change: Change,
+  run: ChangeTry | null,
+  files: Array<string>,
+) {
+  if (change.state === 'live') return filesWords(files)
+  if (!isOpen(change)) return null
+  if (run?.current && run.status !== 'running' && run.tables.length)
+    return downstreamWords(change, run, files)
+  if (!change.builds)
+    return 'Nothing is live yet. No table is built again for it.'
+  return change.new_model
+    ? 'Nothing is live yet.'
+    : 'Nothing is live yet. The live table carries on as it was.'
+}
+
+function Title({
+  env,
+  change,
+  run,
+}: {
+  env: Env
+  change: Change
+  run: ChangeTry | null
+}) {
+  const files = useFiles(env, change)
   return (
     <PageTitle
-      title={
-        run?.current
-          ? headline(change, run)
-          : !change.builds
-            ? name === 'semantic'
-              ? 'The project’s metrics'
-              : `What ${name} is`
-            : change.new_model
-              ? `A new table, ${name}`
-              : `New SQL for ${name}`
-      }
+      title={run?.current ? headline(change, run) : plainTitle(change)}
     >
-      {!isOpen(change)
-        ? null
-        : found
-          ? downstreamWords(change, run)
-          : !change.builds
-            ? 'Nothing is live yet. No table is built again for it.'
-            : change.new_model
-              ? 'Nothing is live yet.'
-              : 'Nothing is live yet. The live table carries on as it was.'}
+      {whatIsLive(change, run, files)}
     </PageTitle>
   )
 }
 
 /** What the change does, in a sentence, what it is for, and what is wrong with it. */
-function Found({ change, run }: { change: Change; run: ChangeTry | null }) {
+function Found({
+  env,
+  change,
+  run,
+}: {
+  env: Env
+  change: Change
+  run: ChangeTry | null
+}) {
   const why = change.note.split('\n').slice(1).join('\n').trim()
   const sentBack = change.state === 'sent_back' ? change.decision?.said : null
   const errors = (run?.assets ?? []).filter((asset) => asset.error)
   return (
     <>
-      <Title change={change} run={run} />
+      <Title env={env} change={change} run={run} />
       {why ? (
         <p className="m-0 max-w-[90ch] text-[13px] leading-normal whitespace-pre-line text-text-2">
           {why}

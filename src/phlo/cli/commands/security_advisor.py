@@ -374,8 +374,8 @@ def _check_dev_sign_in(ctx: AdvisorContext) -> AdvisorCheck:
         severity,
         "The local Observatory development sign-in is active: anyone who can reach the "
         "UI and API ports is signed in as an administrator.",
-        "Replace the `authentication:` block in phlo.yaml with a real provider and drop "
-        "PHLO_AUTH_DEV_MODE from services.phlo-api.environment, then run "
+        "Replace the `authentication:` block in phlo.yaml with a real provider, drop "
+        "PHLO_AUTH_DEV_MODE wherever you set it, then run "
         f"`phlo services init --force` (see {_SECURE_THE_STACK}).",
     )
 

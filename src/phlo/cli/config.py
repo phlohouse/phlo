@@ -188,16 +188,6 @@ def validate(output_json: bool = False):
         "✓ Valid",
         f"{len(infra_config.services)} services configured",
     )
-    table.add_row(
-        "Naming Pattern",
-        "✓ Valid",
-        f"Pattern: {infra_config.container_naming_pattern}",
-    )
-    table.add_row(
-        "Network Config",
-        "✓ Valid",
-        f"Driver: {infra_config.network.driver}",
-    )
 
     console.print(table)
     console.print("\n[green]✓ Configuration is valid![/green]\n")
@@ -305,4 +295,4 @@ def upgrade(force: bool, plan_only: bool, output_json: bool):
     console.print("Next steps:")
     console.print("  1. Review the infrastructure section in phlo.yaml")
     console.print("  2. Run [cyan]phlo config validate[/cyan] to verify")
-    console.print("  3. Customize service names or container patterns if needed")
+    console.print("  3. Change logging, memory limits or services if needed")

@@ -16,7 +16,7 @@ from phlo.plugins.hooks import HookFilter, HookPlugin, HookRegistration
 class PublishNotice(HookPlugin):
     @property
     def metadata(self) -> PluginMetadata:
-        return PluginMetadata(name="publish_notice", version="0.1.0")
+        return PluginMetadata(name="publish_notice", version="0.1.0", plugin_api=">=1.0,<2")
 
     def get_hooks(self) -> list[HookRegistration]:
         return [

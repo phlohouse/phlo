@@ -42,7 +42,7 @@ def source_url() -> str:
         Consumer(name="identity-resolution", usage="canonical customer dimension"),
         Consumer(name="marketing", usage="audience overlap"),
     ],
-    sla=SLA(freshness_hours=48, quality_threshold=1.0),
+    sla=SLA(freshness_hours=48),
 )
 def replicate_c360_customers(context) -> dict[str, str]:
     """Incremental customer replication keyed on ``updated_at``."""
@@ -67,7 +67,7 @@ def replicate_c360_customers(context) -> dict[str, str]:
         Consumer(name="analytics", usage="order lifecycle reporting"),
         Consumer(name="support", usage="purchase context on tickets"),
     ],
-    sla=SLA(freshness_hours=12, quality_threshold=1.0),
+    sla=SLA(freshness_hours=12),
 )
 def replicate_c360_orders(context) -> dict[str, str]:
     """Frequent incremental order replication keyed on ``updated_at``."""

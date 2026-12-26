@@ -76,7 +76,6 @@ def _register_backfill_tool(
         asset_key_path: str,
         env: Environment,
         job_name: str | None = None,
-        partition_set_name: str | None = None,
         dry_run: bool = True,
         confirmed: bool = False,
         selection: Literal["explicit", "latest", "all"] = "explicit",
@@ -97,8 +96,6 @@ def _register_backfill_tool(
             }
             if job_name:
                 target["job_name"] = job_name
-            if partition_set_name:
-                target["partition_set_name"] = partition_set_name
             if partitions:
                 target["partitions"] = partitions
             if idempotency_key:
@@ -109,7 +106,6 @@ def _register_backfill_tool(
                 asset_key_path,
                 env,
                 job_name=job_name,
-                partition_set_name=partition_set_name,
                 dry_run=dry_run,
                 confirmed=confirmed,
                 selection=selection,

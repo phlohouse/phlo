@@ -87,4 +87,4 @@ To add a feature to Phlo itself, [write a plugin](write-a-plugin.md).
 
 Many guides use a table called `raw.events`. A function called `csv_events` loads it, and Phlo calls that load `dlt_events`. Put your own names in their place. If you would like to run an example exactly as it is written, [this page](../getting-started/first-pipeline.md) makes that table.
 
-The commands are for a [lake](choose-your-stack.md#pick-a-stack), the default stack. On a puddle or a pond, write `phlo query "SELECT ..."` in place of `phlo trino query "SELECT ..."`, and leave `iceberg.` out of table names.
+The commands are for a [lake](choose-your-stack.md#pick-a-stack), the default stack. On a puddle or a pond, write `phlo query "SELECT ..."` in place of `phlo trino query "SELECT ..."`, and leave `iceberg.` out of table names. The commands `phlo tables ...` do not exist there: `phlo duckdb tables` lists the tables, and `phlo query "SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'events'"` shows the columns of one.

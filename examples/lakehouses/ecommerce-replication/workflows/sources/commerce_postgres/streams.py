@@ -53,7 +53,7 @@ def source_url() -> str:
         Consumer(name="marketing", usage="lifecycle campaigns"),
         Consumer(name="support", usage="account lookups"),
     ],
-    sla=SLA(freshness_hours=192, quality_threshold=1.0),
+    sla=SLA(freshness_hours=192),
 )
 def replicate_commerce_customers(context) -> dict[str, str]:
     """Weekly customer snapshot; history accumulates in the lakehouse."""
@@ -78,7 +78,7 @@ def replicate_commerce_customers(context) -> dict[str, str]:
         Consumer(name="finance", usage="revenue recognition"),
         Consumer(name="analytics", usage="order lifecycle reporting"),
     ],
-    sla=SLA(freshness_hours=4, quality_threshold=1.0),
+    sla=SLA(freshness_hours=4),
 )
 def replicate_commerce_orders(context) -> dict[str, str]:
     """Frequent incremental order replication keyed on ``updated_at``."""
@@ -100,7 +100,7 @@ def replicate_commerce_orders(context) -> dict[str, str]:
     retry_delay_seconds=20,
     owner="commerce-fulfillment",
     consumers=[Consumer(name="analytics", usage="basket analysis")],
-    sla=SLA(freshness_hours=4, quality_threshold=1.0),
+    sla=SLA(freshness_hours=4),
 )
 def replicate_commerce_order_lines(context) -> dict[str, str]:
     """Incremental replication with a composite primary key."""
@@ -125,7 +125,7 @@ def replicate_commerce_order_lines(context) -> dict[str, str]:
         Consumer(name="finance", usage="cash reconciliation"),
         Consumer(name="support", usage="refund investigations"),
     ],
-    sla=SLA(freshness_hours=3, quality_threshold=1.0, notify=["commerce-finance"]),
+    sla=SLA(freshness_hours=3),
 )
 def replicate_commerce_payments(context) -> dict[str, str]:
     """Highest-frequency incremental stream; payment corrections are upserts."""
@@ -146,7 +146,7 @@ def replicate_commerce_payments(context) -> dict[str, str]:
     retry_delay_seconds=60,
     owner="commerce-merchandising",
     consumers=[Consumer(name="analytics", usage="category performance")],
-    sla=SLA(freshness_hours=32, quality_threshold=1.0),
+    sla=SLA(freshness_hours=32),
 )
 def replicate_commerce_products(context) -> dict[str, str]:
     """Nightly full refresh of the product catalog."""
@@ -167,7 +167,7 @@ def replicate_commerce_products(context) -> dict[str, str]:
     retry_delay_seconds=30,
     owner="commerce-platform",
     consumers=[Consumer(name="operations", usage="platform settings")],
-    sla=SLA(freshness_hours=180, quality_threshold=1.0),
+    sla=SLA(freshness_hours=180),
 )
 def replicate_commerce_config(context) -> dict[str, str]:
     """Nightly full refresh of source-side configuration key/values."""

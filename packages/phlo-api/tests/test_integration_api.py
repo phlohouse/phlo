@@ -342,6 +342,18 @@ def test_list_contracts_covers_every_declared_ingestion_and_transform_engine(mon
             kinds={"transform"},
             tags={"asset_type": "transform"},
             deps=["sling_orders"],
+            metadata={
+                "phlo/relation": "marts.orders",
+                "phlo/contract": {"id": "bigint", "city": None},
+                "owner": "sales",
+            },
+        ),
+        AssetSpec(
+            key="transform.top_orders",
+            group=None,
+            description=None,
+            tags={"asset_type": "transform"},
+            deps=["transform.orders_mart"],
         ),
         AssetSpec(key="dlt_untagged", group=None, description=None, kinds={"dlt"}),
         AssetSpec(
@@ -365,7 +377,13 @@ def test_list_contracts_covers_every_declared_ingestion_and_transform_engine(mon
 
     contracts = {item["table_name"]: item for item in main._list_contracts()}
 
-    assert set(contracts) == {"raw.orders", "bronze.events"}
+    # A model is there when the project promises its columns.
+    assert set(contracts) == {"raw.orders", "bronze.events", "marts.orders"}
+    model = contracts["marts.orders"]
+    assert model["asset_key"] == "transform.orders_mart"
+    assert model["columns"] == [{"name": "id", "type": "bigint"}, {"name": "city", "type": None}]
+    assert model["contract_metadata"]["owner"] == "sales"
+    assert model["transform_refs"] == ["transform.top_orders"]
     assert contracts["raw.orders"]["asset_key"] == "sling_orders"
     assert contracts["raw.orders"]["transform_refs"] == ["transform.orders_mart"]
     assert contracts["raw.orders"]["contract_metadata"]["owner"] == "ops"

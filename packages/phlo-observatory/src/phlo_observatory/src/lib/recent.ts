@@ -3,6 +3,7 @@ import * as React from 'react'
 import { useRouterState } from '@tanstack/react-router'
 import { z } from 'zod'
 import { remember, useRemembered } from './remembered'
+import { formatJobLabel } from './utils'
 import { tableName } from './words'
 
 const recentSchema = z.array(
@@ -32,7 +33,9 @@ export function recentOf(
   }
   if (area === 'pipelines' && id && !more && id !== 'timeline') {
     const job = decodeURIComponent(id)
-    return job.startsWith('__') ? null : { kind: 'job', id: job, label: job }
+    return job.startsWith('__')
+      ? null
+      : { kind: 'job', id: job, label: formatJobLabel(job) }
   }
   if (area === 'notebooks' && typeof search.path === 'string')
     return {
@@ -70,20 +73,19 @@ export function useRecent(env: string) {
   const file = useRouterState({
     select: ({ matches }) => exportedFile(matches),
   })
+  const missing = useRouterState({
+    select: ({ matches }) =>
+      matches.some(({ status }) => status === 'notFound'),
+  })
   React.useEffect(() => {
     const page = recentOf(location.pathname, location.search)
     if (!page) return
     const opened: Recent = page.id === file ? { ...page, kind: 'file' } : page
-    const before = readRecent(env)
-    remember(
-      keyFor(env),
-      [
-        opened,
-        ...before.filter(
-          (item) => pageOf(item) !== pageOf(opened) || item.id !== opened.id,
-        ),
-      ].slice(0, kept),
+    const others = readRecent(env).filter(
+      (item) => pageOf(item) !== pageOf(opened) || item.id !== opened.id,
     )
-  }, [env, file, location])
+    // There is no way back to what is not there.
+    remember(keyFor(env), missing ? others : [opened, ...others].slice(0, kept))
+  }, [env, file, location, missing])
   return items
 }
