@@ -9,6 +9,7 @@ import subprocess
 import sys
 from copy import deepcopy
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -37,16 +38,37 @@ def _compose_validation(request, monkeypatch):
     for name in ("POSTGRES_PASSWORD", "MINIO_ROOT_PASSWORD", "SUPERSET_ADMIN_PASSWORD"):
         monkeypatch.delenv(name, raising=False)
     # Portable planner contracts do not claim real Compose acceptance.
-    if not request.node.get_closest_marker("integration"):
+    # reason: `compose_says` stands in for Docker so that the real validation runs.
+    if "compose_says" not in request.fixturenames and not request.node.get_closest_marker(
+        "integration"
+    ):
         monkeypatch.setattr(upgrade_module, "_validate_compose", lambda *args, **kwargs: None)
 
 
-def _init(tmp_path: Path, monkeypatch, *options: str) -> Path:
+def _init(tmp_path: Path, monkeypatch, *options: str, release: str = "") -> Path:
+    """Give ``tmp_path`` its own copy of a project that init generates once per worker.
+
+    ``release`` keeps apart projects generated while a test stands in for an older Phlo.
+    """
+    # pytest makes every test's folder under one base folder per worker.
+    generated = tmp_path.parent / f"generated{release}{''.join(options)}" / "project"
+    if not generated.exists():
+        generated.mkdir(parents=True)
+        monkeypatch.chdir(generated)
+        # Real installed provider discovery and templates, not fake service files.
+        result = CliRunner().invoke(init_cmd, ["--no-dev", *options])
+        assert result.exit_code == 0, result.output
+    shutil.copytree(generated, tmp_path, dirs_exist_ok=True)
     monkeypatch.chdir(tmp_path)
-    # Real installed provider discovery and templates, not fake service files.
-    result = CliRunner().invoke(init_cmd, ["--no-dev", *options])
-    assert result.exit_code == 0, result.output
     return tmp_path
+
+
+def _init_before_local_sign_in(tmp_path: Path, monkeypatch) -> None:
+    """An API stack as generated before init set up the local sign-in by itself."""
+    monkeypatch.setattr(
+        "phlo.cli.commands.services.init._wants_local_observatory", lambda *_args: False
+    )
+    _init(tmp_path, monkeypatch, "--profile", "api", release="-before-sign-in")
 
 
 def _review(root: Path, *flags: str) -> GeneratedStackPlan:
@@ -64,28 +86,34 @@ def _apply(root: Path, plan: GeneratedStackPlan, *flags: str):
 
 
 def test_reviewed_plan_is_stable_between_cli_processes(tmp_path, monkeypatch):
+    """--apply runs in another process, so set and hash order must not reach the token."""
     root = _init(tmp_path, monkeypatch)
-    plans = []
-    for seed in ("1", "2", "3"):
-        result = subprocess.run(
+    # Real processes are the only way to vary the hash seed; they run side by side.
+    processes = [
+        subprocess.Popen(
             [
                 sys.executable,
                 "-c",
                 "from phlo.cli.commands.services.upgrade import upgrade_cmd; upgrade_cmd()",
                 "--dry-run",
                 "--output",
-                str(root / "review.json"),
+                str(root / f"review-{seed}.json"),
             ],
             cwd=root,
             env={**os.environ, "PYTHONHASHSEED": seed},
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
-            check=True,
         )
-        assert "Plan token:" in result.stdout
-        assert "Go through with it: phlo services upgrade --apply" in result.stdout
-        plans.append((root / "review.json").read_bytes())
-    assert plans[0] == plans[1] == plans[2]
+        for seed in ("1", "2", "3")
+    ]
+    for process in processes:
+        stdout, stderr = process.communicate(timeout=120)
+        assert process.returncode == 0, stderr
+        assert "Plan token:" in stdout
+        assert "Go through with it: phlo services upgrade --apply" in stdout
+    plans = {(root / f"review-{seed}.json").read_bytes() for seed in ("1", "2", "3")}
+    assert len(plans) == 1
 
 
 @pytest.mark.parametrize("encrypted", [False, True])
@@ -104,6 +132,11 @@ def test_upgrade_preserves_secrets_custom_files_and_volumes(tmp_path, monkeypatc
     assert plan.distributions["phlo"]
     assert not plan.migrations
     assert all(p.read_bytes() == content for p, content in before.items())
+    unconfirmed = CliRunner().invoke(
+        upgrade_cmd, ["--apply", str(root / "review.json"), "--confirm", "0" * 64]
+    )
+    assert unconfirmed.exit_code != 0 and "--confirm must match" in unconfirmed.output
+    assert not (root / ".phlo/upgrade-backups").exists()
     result = _apply(root, plan)
     assert result.exit_code == 0, result.output
     assert secrets.read_bytes() == original_secrets
@@ -162,8 +195,7 @@ def test_upgrade_delegates_minio_storage_migration(tmp_path, monkeypatch):
 @pytest.mark.parametrize("baseline", ["recorded", "previous-generated"])
 def test_recorded_provider_rewrite_keeps_compose_replaceable(tmp_path, monkeypatch, baseline):
     """#1293: after `phlo minio migrate-image`, a replan replaces Compose instead of conflicting."""
-    (tmp_path / "live").mkdir()
-    root = _init(tmp_path / "live", monkeypatch)
+    root = _init(tmp_path, monkeypatch)
     target = root / ".phlo/docker-compose.yml"
     # Output generated by a previous release, with its older MinIO image.
     generated = yaml.safe_load(target.read_text())
@@ -172,7 +204,7 @@ def test_recorded_provider_rewrite_keeps_compose_replaceable(tmp_path, monkeypat
     (root / ".phlo" / BASELINE).write_text(generation_baseline(root, [".phlo/docker-compose.yml"]))
     previous = None
     if baseline == "previous-generated":
-        previous = tmp_path / "previous"
+        previous = tmp_path.parent / f"{tmp_path.name}-previous"
         shutil.copytree(root, previous)
         (root / ".phlo" / BASELINE).unlink()
     before = target.read_bytes()
@@ -285,14 +317,25 @@ def test_template_upgrade_keeps_declared_overrides_and_introduces_companion(tmp_
     ].endswith(":next")
 
 
-def test_failed_file_replacement_restores_originals(tmp_path, monkeypatch):
-    root = _init(tmp_path, monkeypatch)
-    plan = _review(root)
-    before = {
-        root / change.path: (root / change.path).read_bytes()
-        for change in plan.files
-        if change.before
+def _project_files(root: Path) -> dict[str, tuple[bytes, int]]:
+    """Every file of the project with its mode, without the upgrade's own records."""
+    records = (".phlo/upgrade-backups/", ".phlo/upgrade.lock/", ".phlo/audit/")
+    return {
+        name: (path.read_bytes(), path.stat().st_mode & 0o777)
+        for path in root.rglob("*")
+        if path.is_file()
+        and (name := path.relative_to(root).as_posix()) != "review.json"
+        and not name.startswith(records)
     }
+
+
+def test_failed_file_replacement_restores_originals(tmp_path, monkeypatch):
+    """A failure after the last file was written puts back content, modes and absences."""
+    _init_before_local_sign_in(tmp_path, monkeypatch)
+    (tmp_path / "phlo.yaml").chmod(0o640)
+    plan = _review(tmp_path)
+    assert {change.state for change in plan.files} >= {"create", "replace"}
+    before = _project_files(tmp_path)
     write = upgrade_module.write_sensitive_file
     failed = False
 
@@ -304,11 +347,69 @@ def test_failed_file_replacement_restores_originals(tmp_path, monkeypatch):
         write(path, content, **kwargs)
 
     monkeypatch.setattr(upgrade_module, "write_sensitive_file", fail_receipt)
-    result = _apply(root, plan)
+    result = _apply(tmp_path, plan)
     assert result.exit_code != 0 and "Upgrade failed (OSError)" in result.output
-    assert all(path.read_bytes() == content for path, content in before.items())
-    assert not (root / ".phlo/upgrade-backups" / plan.token() / "receipt.json").exists()
-    assert (root / ".phlo/upgrade.lock").is_dir()
+    assert _project_files(tmp_path) == before
+    backup = tmp_path / ".phlo/upgrade-backups" / plan.token()
+    for change in plan.files:
+        if change.state == "replace":
+            assert (backup / change.path).read_bytes() == before[change.path][0]
+    assert not (backup / "receipt.json").exists()
+    assert (tmp_path / ".phlo/upgrade.lock").is_dir()
+
+
+@pytest.fixture
+def compose_says(monkeypatch):
+    """Answer `docker compose config` with a chosen exit code and API/UI bindings."""
+    answer = {"returncode": 0, "service": {}}
+
+    def run(command, **_kwargs):
+        services = dict.fromkeys(("phlo-api", "observatory"), answer["service"])
+        return subprocess.CompletedProcess(
+            command,
+            answer["returncode"],
+            json.dumps({"services": services}).encode(),
+            b"expanded password: never-print-this",
+        )
+
+    monkeypatch.setattr(upgrade_module, "select_project_container_backend", PodmanBackend)
+    monkeypatch.setattr(upgrade_module, "subprocess", SimpleNamespace(run=run))
+    # Building the Compose command exports these; note their absence so that it is restored.
+    for name in ("PHLO_PROJECT_SECRETS", "PHLO_SECRETS_REVISION"):
+        monkeypatch.setenv(name, "")
+        monkeypatch.delenv(name)
+    return answer
+
+
+@pytest.mark.parametrize(
+    ("returncode", "service", "refusal"),
+    [
+        (1, {}, "Candidate Compose validation failed"),
+        (0, {"ports": [{"host_ip": "0.0.0.0"}]}, "requires loopback API/UI bindings"),
+        (0, {"ports": [{"published": "3000"}]}, "requires loopback API/UI bindings"),
+        (0, {"network_mode": "host"}, "requires loopback API/UI bindings"),
+        (0, {"ports": [{"host_ip": "127.0.0.1"}]}, None),
+    ],
+)
+def test_apply_turns_on_sign_in_only_for_a_stack_compose_accepts(
+    tmp_path, monkeypatch, compose_says, returncode, service, refusal
+):
+    """A refused stack is left as it was: the development sign-in must not reach the network."""
+    _init_before_local_sign_in(tmp_path, monkeypatch)
+    plan = _review(tmp_path)
+    compose_says.update(returncode=returncode, service=service)
+    before = _project_files(tmp_path)
+
+    result = _apply(tmp_path, plan)
+
+    assert "never-print-this" not in result.output
+    if refusal:
+        assert result.exit_code != 0 and refusal in result.output
+        assert _project_files(tmp_path) == before
+    else:
+        assert result.exit_code == 0, result.output
+        config = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
+        assert config["authentication"]["provider"] == "static"
 
 
 def test_invalid_private_plan_does_not_print_embedded_credentials(tmp_path, monkeypatch):
@@ -326,14 +427,8 @@ def test_invalid_private_plan_does_not_print_embedded_credentials(tmp_path, monk
 def test_legacy_development_activation_is_reviewed_idempotent_and_preserves_custom_auth(
     tmp_path, monkeypatch, shared
 ):
-    monkeypatch.chdir(tmp_path)
-    # A stack generated before init set up the local sign-in by itself.
-    monkeypatch.setattr(
-        "phlo.cli.commands.services.init._wants_local_observatory", lambda *_args: False
-    )
+    _init_before_local_sign_in(tmp_path, monkeypatch)
     runner = CliRunner()
-    result = runner.invoke(init_cmd, ["--no-dev", "--profile", "api"])
-    assert result.exit_code == 0, result.output
     config_file = tmp_path / "phlo.yaml"
     config = yaml.safe_load(config_file.read_text())
     config["environments"] = {
@@ -422,7 +517,7 @@ def test_upgrade_observatory_dev_in_a_non_development_environment_warns_and_proc
     monkeypatch.setattr(
         "phlo.cli.commands.services.init._wants_local_observatory", lambda *_args: False
     )
-    root = _init(tmp_path, monkeypatch)
+    root = _init(tmp_path, monkeypatch, release="-before-sign-in")
     _stage(root)
     result = CliRunner().invoke(upgrade_cmd, ["--observatory-dev", "--dry-run"])
     assert result.exit_code == 0, result.output
@@ -561,12 +656,7 @@ def test_reviewed_empty_api_bind_repair_and_failure_recovery(tmp_path, monkeypat
 
 def test_upgrade_sets_up_the_local_observatory_a_development_stack_lacks(tmp_path, monkeypatch):
     """Verify a stack from before automatic onboarding gets it, without sign-in, once."""
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(
-        "phlo.cli.commands.services.init._wants_local_observatory", lambda *_args: False
-    )
-    result = CliRunner().invoke(init_cmd, ["--no-dev", "--profile", "api"])
-    assert result.exit_code == 0, result.output
+    _init_before_local_sign_in(tmp_path, monkeypatch)
     assert "authentication" not in yaml.safe_load((tmp_path / "phlo.yaml").read_text())
     plan = _review(tmp_path)
     assert next(change for change in plan.files if change.path == "phlo.yaml").state == "replace"
@@ -581,11 +671,7 @@ def test_upgrade_sets_up_the_local_observatory_a_development_stack_lacks(tmp_pat
 
 def test_upgrade_leaves_an_operators_own_sign_in_alone(tmp_path, monkeypatch):
     """Verify configured authentication is never replaced by the local sign-in."""
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(
-        "phlo.cli.commands.services.init._wants_local_observatory", lambda *_args: False
-    )
-    assert CliRunner().invoke(init_cmd, ["--no-dev", "--profile", "api"]).exit_code == 0
+    _init_before_local_sign_in(tmp_path, monkeypatch)
     config_file = tmp_path / "phlo.yaml"
     config = yaml.safe_load(config_file.read_text())
     config["authentication"] = {"provider": "jwt"}
@@ -597,11 +683,7 @@ def test_upgrade_leaves_an_operators_own_sign_in_alone(tmp_path, monkeypatch):
 @pytest.mark.parametrize("folder", ["access", ".phlo/authorization"])
 def test_upgrade_leaves_hand_written_authorization_alone(tmp_path, monkeypatch, folder):
     """Verify existing roles stop the automatic sign-in instead of failing the upgrade."""
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(
-        "phlo.cli.commands.services.init._wants_local_observatory", lambda *_args: False
-    )
-    assert CliRunner().invoke(init_cmd, ["--no-dev", "--profile", "api"]).exit_code == 0
+    _init_before_local_sign_in(tmp_path, monkeypatch)
     roles = tmp_path / folder / "roles.yaml"
     roles.parent.mkdir(parents=True, exist_ok=True)
     roles.write_text("roles:\n  analyst: {}\n")
@@ -657,12 +739,7 @@ def test_upgrade_with_auth_moves_a_no_login_stack_to_the_local_sign_in(
     """Verify --auth moves the generated dev_user identity to the local account, keeping its rights."""
     from phlo.infrastructure.sign_in import LOCAL_SIGN_IN_SERVICES, local_subject
 
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(
-        "phlo.cli.commands.services.init._wants_local_observatory", lambda *_args: False
-    )
-    result = CliRunner().invoke(init_cmd, ["--no-dev", "--profile", "api"])
-    assert result.exit_code == 0, result.output
+    _init_before_local_sign_in(tmp_path, monkeypatch)
     # A stack without sign-in: every request is dev_user.
     config_file = tmp_path / "phlo.yaml"
     config = yaml.safe_load(config_file.read_text())
@@ -867,7 +944,7 @@ def test_upgrade_adds_new_services_to_older_host_overrides(tmp_path, monkeypatch
     monkeypatch.setattr("platform.system", lambda: "Linux")
     # Host overrides from a release without dagster-code, rewritten since the
     # baseline was recorded (as `phlo services add` does), plus a personal value.
-    root = _init(tmp_path, monkeypatch)
+    root = _init(tmp_path, monkeypatch, release="-linux")
     host = root / ".phlo/overrides/compose.host.yaml"
     data = yaml.safe_load(host.read_text())
     expected = data["services"]["dagster-code"]
