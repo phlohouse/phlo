@@ -272,17 +272,31 @@ def test_metric_archive_restore_capacity_export_and_evidence(metric_setup, tmp_p
     base = "/api/v1/metric-models"
     url = f"{base}/batch_release"
     original = client.post(f"{base}?env=sandbox", json=metric_setup).json()
-    metrics.mutate_collection(
-        metrics.project_root(),
-        metrics._COLLECTION,
-        lambda items: [original] + [{**original, "model_id": f"filler-{i}"} for i in range(499)],
-    )
+    other = client.post(f"{base}?env=sandbox", json={**metric_setup, "model_id": "other"}).json()
+
+    def stored() -> list[dict]:
+        return metrics.load_collection(
+            metrics.project_root(), metrics._COLLECTION, require_known_state=True
+        )
+
+    def listed(query: str = "") -> set[str]:
+        response = client.get(f"{base}?env=sandbox{query}")
+        assert response.status_code == 200, response.text
+        return {item["model_id"] for item in response.json()["items"]}
+
     archived = client.post(f"{url}/archive?env=sandbox", json={"expected_version": 1})
     assert archived.status_code == 200, archived.text
     assert archived.json()["status"] == "archived" and archived.json()["version"] == 2
     assert archived.json()["created_at"] == original["created_at"]
-    assert len(client.get(f"{base}?env=sandbox").json()["items"]) == 499
-    assert len(client.get(f"{base}?env=sandbox&include_archived=true").json()["items"]) == 500
+    assert listed() == {"other"}
+    assert listed("&include_archived=true") == {"batch_release", "other"}
+    # 500 retained, 499 of them active. Listing checks the source of every model, so the
+    # list is only read at full size once, at the end.
+    metrics.mutate_collection(
+        metrics.project_root(),
+        metrics._COLLECTION,
+        lambda items: items + [{**other, "model_id": f"filler-{i}"} for i in range(498)],
+    )
     assert client.get(f"{url}?env=sandbox").json()["status"] == "archived"
     assert (
         client.post(f"{url}/archive?env=sandbox", json={"expected_version": 1}).status_code == 409
@@ -311,7 +325,7 @@ def test_metric_archive_restore_capacity_export_and_evidence(metric_setup, tmp_p
         ).status_code
         == 201
     )
-    assert len(client.get(f"{base}?env=sandbox&include_archived=true").json()["items"]) == 501
+    assert len(stored()) == 501
     assert (
         client.post(f"{url}/restore?env=sandbox", json={"expected_version": 2}).status_code == 409
     )
@@ -355,13 +369,13 @@ def test_metric_archive_restore_capacity_export_and_evidence(metric_setup, tmp_p
         ).status_code
         == 200
     )
+    at_the_ceiling = stored()
     for index in range(3):
         rejected = client.post(
             f"{base}?env=sandbox", json={**metric_setup, "model_id": f"overflow-{index}"}
         )
         assert rejected.status_code == 409 and "retained" in rejected.text
-    retained = client.get(f"{base}?env=sandbox&include_archived=true")
-    assert retained.status_code == 200 and len(retained.json()["items"]) == 1000
+    assert len(at_the_ceiling) == 1000 and stored() == at_the_ceiling
     assert client.get(f"{url}/export?env=sandbox").json()["version"] == 4
     # Restore does not add a retained record and remains possible at the total ceiling.
     assert (
@@ -382,7 +396,9 @@ def test_metric_archive_restore_capacity_export_and_evidence(metric_setup, tmp_p
         ).status_code
         == 201
     )
-    assert len(client.get(f"{base}?env=sandbox&include_archived=true").json()["items"]) == 1000
+    # The largest list there can be: all of it, with the replacement and without the reclaimed.
+    every = listed("&include_archived=true")
+    assert len(every) == 1000 and "replacement" in every and "batch_release" not in every
     assert client.post(f"{base}?env=sandbox", json=metric_setup).status_code == 409
     gone = client.get(f"{url}?env=sandbox")
     assert gone.status_code == 410 and "permanently reserved" in gone.json()["error"]["message"]
