@@ -1,5 +1,5 @@
 {
-  "command_count": 305,
+  "command_count": 309,
   "commands": [
     {
       "capabilities": {
@@ -16116,7 +16116,7 @@
         "json": false
       },
       "command": "phlo storage",
-      "description": "See what takes up space, and get some back.",
+      "description": "See what takes up space, and choose where tables are kept.",
       "kind": "group",
       "package": "phlo",
       "parameters": [
@@ -16498,6 +16498,362 @@
           "nargs": 1,
           "options": [
             "--local"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo storage use",
+      "description": "Choose where the files of the tables are: in a bucket, or in the project.",
+      "kind": "group",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Never prompt; fail when an action needs confirmation.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "non_interactive",
+          "nargs": 1,
+          "options": [
+            "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": true,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo storage use here",
+      "description": "Keep the tables' files in the project again.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Try the place, and move nothing.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "check",
+          "nargs": 1,
+          "options": [
+            "--check"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Move the files without asking.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "yes",
+          "nargs": 1,
+          "options": [
+            "--yes"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": true,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo storage use r2",
+      "description": "Keep the tables' files in a Cloudflare R2 bucket.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "The bucket's S3 API address: https://ACCOUNT_ID.r2.cloudflarestorage.com/BUCKET.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "address",
+          "nargs": 1,
+          "options": [
+            "--address"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "The folder in the bucket. The project's name when left out.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "folder",
+          "nargs": 1,
+          "options": [
+            "--folder"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Read the access key and the secret key from standard input, a line each.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "from_stdin",
+          "nargs": 1,
+          "options": [
+            "--stdin"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Try the place, and move nothing.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "check",
+          "nargs": 1,
+          "options": [
+            "--check"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Move the files without asking.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "yes",
+          "nargs": 1,
+          "options": [
+            "--yes"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": true,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo storage use s3",
+      "description": "Keep the tables' files in a bucket on Amazon S3, or another S3 service.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "The bucket, as s3://BUCKET.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "address",
+          "nargs": 1,
+          "options": [
+            "--address"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "The bucket's region, such as eu-west-2.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "region",
+          "nargs": 1,
+          "options": [
+            "--region"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "The service's address, when the bucket is not on Amazon S3.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "endpoint",
+          "nargs": 1,
+          "options": [
+            "--endpoint"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "The folder in the bucket. The project's name when left out.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "folder",
+          "nargs": 1,
+          "options": [
+            "--folder"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Read the access key and the secret key from standard input, a line each.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "from_stdin",
+          "nargs": 1,
+          "options": [
+            "--stdin"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Try the place, and move nothing.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "check",
+          "nargs": 1,
+          "options": [
+            "--check"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Move the files without asking.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "yes",
+          "nargs": 1,
+          "options": [
+            "--yes"
           ],
           "required": false,
           "secondary_options": [],

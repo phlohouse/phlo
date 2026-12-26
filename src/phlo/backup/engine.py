@@ -55,6 +55,7 @@ from phlo.backup.stack import (
 from phlo.config.project_file import settings_or_empty
 from phlo.installed_packages import installed_phlo_packages
 from phlo.plugins.compose.git_source import use_installed_phlo
+from phlo.storage.home import files_home
 
 FORMAT = "phlo-backup"
 FORMAT_VERSION = 1
@@ -569,11 +570,12 @@ def _remove_unfinished(project_dir: Path, progress: Progress) -> None:
 
 
 def _object_store_outside_stack(project_dir: Path) -> str | None:
-    """The location of a project object store that runs outside the stack, if any."""
+    """Where table files are that no backup of the project copies, if any."""
     block = settings_or_empty(project_dir).get("object_store")
     if isinstance(block, dict) and isinstance(block.get("location"), str):
         return block["location"].strip() or None
-    return None
+    home = files_home()
+    return home.url if home and not home.in_project and home.endpoint else None
 
 
 def _volume_writers(stack: ComposeStack, key: str) -> set[str]:

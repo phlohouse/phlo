@@ -196,7 +196,7 @@ _BUILTIN_COMMANDS = {
     ),
     "storage": (
         "phlo.cli.commands.storage:storage_group",
-        "See what takes up space, and get some back.",
+        "See what takes up space, and choose where tables are kept.",
     ),
     "settings": (
         "phlo.cli.commands.settings:settings_group",

@@ -432,8 +432,7 @@ class DuckLakeSettings(BaseConfig):
             suggestions=[
                 "Keep the data on disk: set DUCKLAKE_DATA_PATH: .phlo/ducklake/data "
                 "under env: in phlo.yaml, then run `phlo services init`",
-                f"Or move it: copy the contents of {local} to {self.data_path()} with the "
-                "same folders, then remove the local copy",
+                "Or move it: do that first, and then run `phlo storage use here`",
             ],
         )
 

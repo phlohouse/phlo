@@ -14,7 +14,7 @@ import pytest
 from click.testing import CliRunner
 
 import phlo.cli.commands.storage as storage
-from phlo.capabilities.interfaces import TableNameTaken
+from phlo.capabilities.interfaces import FilesHome, TableNameTaken
 from phlo.exceptions import PhloConfigError
 
 TABLE = {
@@ -87,6 +87,28 @@ def test_a_store_that_cannot_say_is_told_and_not_an_error(monkeypatch: pytest.Mo
     monkeypatch.setattr("phlo.storage.lake.lake_report", refuse)
     result = CliRunner().invoke(storage.storage_group, ["show"])
     assert (result.exit_code, "shelf cannot say" in result.output) == (0, True)
+
+
+def test_a_store_that_can_move_its_files_says_where_they_are(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Shelf:
+        def files_home(self) -> FilesHome:
+            return FilesHome("s3://lake/shop/", "https://nas:9000", in_project=False)
+
+        def plan_files_move(self, bucket: Any) -> Any:
+            raise AssertionError
+
+    _container(monkeypatch, json.dumps({"data": {"lake": LAKE}}))
+    monkeypatch.setattr(
+        "phlo.capabilities.resolver.resolve_capability",
+        lambda _kind: SimpleNamespace(name="shelf", provider=Shelf()),
+    )
+    monkeypatch.setattr("phlo.application.discovery.discover_capabilities", lambda: None)
+    data = json.loads(CliRunner().invoke(storage.storage_group, ["show", "--json"]).output)["data"]
+    assert data["home"] == {"place": "s3://lake/shop/ at https://nas:9000", "in_project": False}
+    result = CliRunner().invoke(storage.storage_group, ["show"])
+    assert "The files of the tables are in s3://lake/shop/ at https://nas:9000" in result.output
 
 
 def _tidied(status: str, *notes: str) -> dict[str, Any]:

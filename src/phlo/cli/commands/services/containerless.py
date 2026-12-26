@@ -388,9 +388,7 @@ def start(
     _move_access_files(root)
     if _is_set_up(root, services):
         # What phlo.yaml says now, such as another port, without a separate step.
-        stack = container_tools.plan(root, _selected(_enabled(root)), project_settings(root))
-        env_defaults_path(root / ".phlo").write_text(stack.env, encoding="utf-8")
-        container_tools.write(root, stack)
+        write_defaults(root)
     else:
         set_up()
     _preflight_required_env_vars(phlo_dir=root / ".phlo", project_root=root, services=services)
@@ -432,6 +430,13 @@ def start(
             root,
             stop_others=lambda: container_tools.stop(root, tools) if tools else None,
         )
+
+
+def write_defaults(root: Path) -> None:
+    """Make the generated settings again from what phlo.yaml says now."""
+    stack = container_tools.plan(root, _selected(_enabled(root)), project_settings(root))
+    env_defaults_path(root / ".phlo").write_text(stack.env, encoding="utf-8")
+    container_tools.write(root, stack)
 
 
 def _move_access_files(root: Path) -> None:

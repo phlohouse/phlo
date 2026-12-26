@@ -89,3 +89,82 @@ export function tidying(
     }`,
   }
 }
+
+export type FilesPlace = 'r2' | 's3' | 'other' | 'here'
+
+export type FilesForm = {
+  address: string
+  region: string
+  endpoint: string
+  folder: string
+  access: string
+  secret: string
+}
+
+const needs: Record<FilesPlace, Array<keyof FilesForm>> = {
+  r2: ['address', 'access', 'secret'],
+  s3: ['address', 'region', 'access', 'secret'],
+  other: ['address', 'region', 'endpoint', 'access', 'secret'],
+  here: [],
+}
+
+/** Whether enough is filled in to try the place. */
+export const isFilledIn = (to: FilesPlace, form: FilesForm) =>
+  needs[to].every((name) => form[name] && !/\s/.test(form[name])) &&
+  !/\s/.test(form.folder)
+
+/** Moving the files of all tables to a bucket, or back into the project. */
+export function movingFiles(
+  to: FilesPlace,
+  form: FilesForm,
+  from: string,
+): HostChange {
+  const shared = {
+    title: 'Choose where the files of the tables are',
+    action: 'Try it and move the files',
+    doing: 'Moving the files',
+    done: `The tables use the files in the new place. The old ones are still in ${from}. Delete them when you no longer want them.`,
+    stays: [
+      'Every table, with its rows and its history.',
+      `The files in ${from}. phlo does not delete them.`,
+    ],
+  }
+  const pause =
+    'The files are copied while everything runs. For the last part, loads stop and these pages lose their data for a moment.'
+  if (to === 'here')
+    return {
+      ...shared,
+      kind: 'storage.use.here',
+      details: {},
+      changes: [pause, 'phlo forgets the keys of the bucket.'],
+      command: 'phlo storage use here',
+    }
+  const service = to === 'r2' ? 'r2' : 's3'
+  const s3 = {
+    region: form.region,
+    endpoint: to === 'other' ? form.endpoint : null,
+  }
+  return {
+    ...shared,
+    kind: `storage.use.${service}`,
+    details: {
+      address: form.address,
+      ...(to === 'r2' ? {} : s3),
+      folder: form.folder || null,
+      access_key: form.access,
+      secret_key: form.secret,
+    },
+    changes: [
+      'phlo tries the bucket first. If that does not work, nothing changes.',
+      pause,
+      'phlo keeps the keys with the project’s passwords.',
+    ],
+    command: [
+      `phlo storage use ${service}`,
+      `--address ${form.address || 'ADDRESS'}`,
+      ...(to === 'r2' ? [] : [`--region ${form.region || 'REGION'}`]),
+      ...(to === 'other' ? [`--endpoint ${form.endpoint || 'ADDRESS'}`] : []),
+      ...(form.folder ? [`--folder ${form.folder}`] : []),
+    ].join(' '),
+  }
+}

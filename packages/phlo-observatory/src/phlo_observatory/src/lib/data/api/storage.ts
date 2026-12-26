@@ -46,6 +46,8 @@ const storageSchema = z.object({
   }),
   places: z.array(placeSchema),
   problems: z.array(z.string()),
+  // Where the files of the tables are, or null when they cannot move.
+  home: z.object({ place: z.string(), in_project: z.boolean() }).nullable(),
   // Why there are no tables to show, or the tables.
   lake: z.union([
     z.object({

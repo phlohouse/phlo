@@ -108,6 +108,7 @@ const disk = {
   free_bytes: 31_000_000_000,
   mark: 'warn',
 }
+const inProject = { place: '.phlo/ducklake/data/', in_project: true }
 const place = (id, kind, title, bytes, more = {}) => ({
   id,
   kind,
@@ -286,6 +287,7 @@ export function hostAnswers() {
       },
     ),
   ]
+  const home = { ...inProject }
   const lake = {
     problem: null,
     keep_days: 7,
@@ -300,7 +302,7 @@ export function hostAnswers() {
     problems: [],
   }
   const looks = {
-    'storage.look': () => ({ lake, disk, places, problems: [] }),
+    'storage.look': () => ({ lake, disk, places, home, problems: [] }),
     'settings.look': () => ({ settings, branches: true }),
     'settings.set.look': () => ({
       restarts: ['dagster', 'phlo-api'],
@@ -345,6 +347,12 @@ export function hostAnswers() {
   const does = {
     'services.stop': ({ services: names }) => turn(names, down),
     'services.start.chosen': ({ services: names }) => turn(names, running),
+    'storage.use.r2': ({ address, folder }) =>
+      Object.assign(home, {
+        place: `s3://${address.split('/').at(-1)}/${folder ?? 'shop'}/`,
+        in_project: false,
+      }),
+    'storage.use.here': () => Object.assign(home, inProject),
     'storage.tidy': ({ tables }) =>
       lake.tables
         .filter(({ table }) => tables.includes(table))

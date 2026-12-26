@@ -187,6 +187,110 @@ class TableSize:
 
 
 @dataclass(frozen=True, slots=True)
+class FilesHome:
+    """Where a table store keeps its files.
+
+    ``url`` is a folder on disk or an address such as ``s3://bucket/folder/``, and
+    ``endpoint`` the service that bucket is at, or None for a folder.
+    ``in_project`` says that the project's own disk or services hold it.
+    """
+
+    url: str
+    endpoint: str | None = None
+    in_project: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class BucketAddress:
+    """A folder in an S3-compatible bucket outside the project, and the keys to it."""
+
+    url: str
+    region: str
+    endpoint: str
+    access_key: str = field(repr=False)
+    secret_key: str = field(repr=False)
+
+
+@dataclass(frozen=True, slots=True)
+class CopiedFiles:
+    """What was copied, and what was there already from an attempt before."""
+
+    files: int
+    bytes: int
+    already_there: int = 0
+
+
+class FilesMoveError(RuntimeError):
+    """The files cannot go there; the message says why, for a person."""
+
+
+class FilesMove(Protocol):
+    """A planned move of a store's files. Until its settings are written, nothing changed."""
+
+    @property
+    def source(self) -> FilesHome:
+        """Where the files are."""
+        ...
+
+    @property
+    def target(self) -> FilesHome:
+        """Where they go."""
+        ...
+
+    @property
+    def settings(self) -> Mapping[str, str | None]:
+        """The entries of ``env:`` in phlo.yaml that make the store look there; None removes one."""
+        ...
+
+    @property
+    def secrets(self) -> Mapping[str, str | None]:
+        """The project secrets that go with them; None removes one."""
+        ...
+
+    def check(self) -> None:
+        """Write, read, list and delete at the target, and refuse one that is in use.
+
+        Raises :class:`FilesMoveError`.
+        """
+        ...
+
+    def copy(self, *, progress: Callable[[str], None]) -> CopiedFiles:
+        """Copy every file that is not at the target yet; the source is only read.
+
+        Done again, it copies only what came since. Raises :class:`FilesMoveError`.
+        """
+        ...
+
+    def try_tables(self) -> int:
+        """Read from every table at the target, and return how many there are.
+
+        Raises :class:`FilesMoveError`.
+        """
+        ...
+
+    def finish(self) -> None:
+        """Note the new place wherever the store wrote down the old one."""
+        ...
+
+
+@runtime_checkable
+class MovableFilesStore(Protocol):
+    """Optional table-store capability: its files can move to a bucket and back.
+
+    For a store whose tables stay the same, with their history, when all of their files
+    are in another place (``phlo storage use``).
+    """
+
+    def files_home(self) -> FilesHome:
+        """Where the files are now."""
+        ...
+
+    def plan_files_move(self, bucket: BucketAddress | None) -> FilesMove:
+        """Plan the move to ``bucket``, or with None to the project's own disk or services."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
 class LakeSize:
     """What the tables take up, and what is in storage beside them.
 
