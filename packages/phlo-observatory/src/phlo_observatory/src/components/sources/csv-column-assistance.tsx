@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Fold } from '@/components/ui/fold'
 import { Labelled } from '@/components/ui/field'
 import { Notice } from '@/components/ui/notice'
+import { are, counted } from '@/lib/words'
 import type { CsvUpload, UploadColumn } from '@/lib/data/api/uploads'
 
 type ColumnProfile = NonNullable<CsvUpload['column_assistance']>[number]
@@ -25,14 +26,12 @@ export function CsvColumnAssistance({
   const profiles = upload.column_assistance ?? []
   if (!profiles.length) return null
   return (
-    <section aria-label="Detected column formats" className="min-w-0 space-y-2">
+    <section aria-label="Columns to look at" className="min-w-0 space-y-2">
       <Heading level={3}>
-        {profiles.length} column {profiles.length === 1 ? 'format' : 'formats'}{' '}
-        to review
+        {counted(profiles.length, 'column')} to look at
       </Heading>
       <p className="text-xs text-muted-foreground">
-        Detected across the full file. You choose; validate all rows to save
-        these choices.
+        phlo cannot tell what these are. Choose, then check all rows.
       </p>
       {profiles.map((profile) => {
         const index = columns.findIndex(
@@ -83,15 +82,14 @@ function DateAssistance({
       <p className="flex items-start gap-2 text-[13px]">
         <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
         <span>
-          <code>{profile.column}</code> contains{' '}
-          {dates.day_first.toLocaleString()} day-first,{' '}
-          {dates.month_first.toLocaleString()} month-first and{' '}
-          {dates.iso.toLocaleString()} ISO dates.
+          <code>{profile.column}</code> has {dates.day_first.toLocaleString()}{' '}
+          dates with the day first, {dates.month_first.toLocaleString()} with
+          the month first and {dates.iso.toLocaleString()} with the year first.
           {dates.ambiguous
-            ? ` ${dates.ambiguous.toLocaleString()} dates are ambiguous between UK and US order.`
+            ? ` ${counted(dates.ambiguous, 'date')} can be read either way.`
             : ''}
           {dates.invalid
-            ? ` ${dates.invalid.toLocaleString()} values are not recognized dates.`
+            ? ` ${counted(dates.invalid, 'value')} ${are(dates.invalid, 'is no date', 'are no dates')}.`
             : ''}
         </span>
       </p>
@@ -109,7 +107,7 @@ function DateAssistance({
             })
           }
         >
-          Day first (UK)
+          Day first
         </Button>
         <Button
           size="sm"
@@ -124,7 +122,7 @@ function DateAssistance({
             })
           }
         >
-          Month first (US)
+          Month first
         </Button>
         <Button
           size="sm"
@@ -135,20 +133,19 @@ function DateAssistance({
             onChange({ type: 'date', date_format: 'iso', qualifiers: null })
           }
         >
-          ISO only
+          Year first
         </Button>
       </div>
       <p className="text-xs">
         {selected
-          ? 'Proposed conversion; saved preview updates after validation.'
-          : 'Choose a date order to preview the normalized values. Original file text is retained.'}
+          ? 'This is how they will be read.'
+          : 'Choose one to see how the dates will be read.'}
       </p>
       {selected ? (
         <ul className="flex flex-wrap gap-x-5 gap-y-1 font-mono text-xs">
           {dates.examples.map((example) => (
             <li key={example.original}>
-              {example.original} →{' '}
-              {example[selected] ?? 'does not match chosen order'}
+              {example.original} → {example[selected] ?? 'is no date that way'}
             </li>
           ))}
         </ul>
@@ -197,11 +194,10 @@ function QualifierAssistance({
       <p className="flex items-start gap-2 text-[13px]">
         <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
         <span>
-          <code>{profile.column}</code> has {found.numbers.toLocaleString()}{' '}
-          numeric values and {(found.nd + found.below_loq).toLocaleString()}{' '}
-          rows marked ND or &lt;LOQ.
+          <code>{profile.column}</code> has {counted(found.numbers, 'number')}{' '}
+          and {counted(found.nd + found.below_loq, 'row')} marked ND or &lt;LOQ.
           {found.other
-            ? ` ${found.other} other text values need review before splitting.`
+            ? ` ${counted(found.other, 'other text')} ${are(found.other, 'has', 'have')} to be changed in the file before it can be split.`
             : ''}
         </span>
       </p>
@@ -233,11 +229,11 @@ function QualifierAssistance({
       {column.qualifiers ? (
         <>
           <p className="text-xs">
-            Numbers produce a numeric value and no flag. ND and &lt;LOQ produce
-            a null value and a flag. The original text stays in{' '}
-            <code>{column.name}</code>; other text raises a validation error.
+            A number goes in the first column. ND and &lt;LOQ leave that one
+            empty and go in the second. <code>{column.name}</code> keeps the
+            text as it is in the file.
           </p>
-          <Fold title="Edit derived column names">
+          <Fold title="Change the names of the new columns">
             <div className="mt-2 grid min-w-0 gap-2 sm:grid-cols-2">
               <Labelled label="Numeric column">
                 <Input

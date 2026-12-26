@@ -192,3 +192,29 @@ def test_a_user_without_a_name_can_query(engine: Engine, monkeypatch: pytest.Mon
     monkeypatch.setattr("getpass.getuser", nameless)
     result = _run("select day from marts.orders", "--json")
     assert result.exit_code == 0, result.output
+
+
+def test_a_client_service_that_is_a_process_here_runs_the_query_here(monkeypatch, tmp_path) -> None:
+    from phlo.cli.commands import _query_client as query_client
+
+    started: list[list[str]] = []
+
+    def run(argv, check):
+        started.append(argv)
+        return query_client.subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr("phlo.cli.commands.services.utils.ensure_phlo_dir", lambda: tmp_path)
+    monkeypatch.setattr(query_client, "query_client_service", lambda _dir: "phlo-api")
+    monkeypatch.setattr("phlo.cli.commands.as_process.runs_as_process", lambda *_args: True)
+    monkeypatch.setattr(query_client.subprocess, "run", run)
+
+    assert query_client.run_in_query_client(["query"], ["--", "SELECT 1"]) == 0
+    assert started[0][2:] == [
+        "phlo.cli.commands.as_process",
+        "phlo-api",
+        "phlo",
+        "query",
+        "--local",
+        "--",
+        "SELECT 1",
+    ]

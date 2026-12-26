@@ -47,6 +47,8 @@ const timelineSchema = z.object({
     z.object({
       id: z.string(),
       actor: z.string(),
+      /** Their email address, or their id where phlo knows no other name. */
+      actor_name: z.string(),
       kind: z.string(),
       payload: z.record(z.string(), z.json()),
       occurred_at: z.string().datetime({ offset: true }),
@@ -132,6 +134,7 @@ const schemaDecision = schemaDecisionInput.extend({
   incident_id: z.string(),
   env: environmentSchema,
   actor: z.string(),
+  actor_name: z.string(),
   created_at: z.string(),
 })
 export const getSchemaDecisions = createServerFn({ method: 'GET' })

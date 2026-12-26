@@ -21,7 +21,7 @@ from phlo.logging import get_logger
 from phlo.run_evidence.redaction import redact_payload
 from pydantic import Field, field_validator
 
-from phlo_api.api.authentication import get_request_principal
+from phlo_api.api.authentication import get_request_principal, name_of
 from phlo_api.errors import BackendUnavailableError, PhloApiError
 from phlo_api.v1_contract import Environment, WireModel
 
@@ -146,7 +146,9 @@ class SchemaDecision(SchemaDecisionInput):
     id: str
     incident_id: str
     env: Environment
+    # The id of who decided, and what they are called where phlo knows.
     actor: str
+    actor_name: str
     created_at: datetime
 
 
@@ -218,7 +220,9 @@ class IncidentStatsResponse(WireModel):
 
 class IncidentTimelineEvent(WireModel):
     id: str
+    # The id of who did it, and what they are called where phlo knows.
     actor: str
+    actor_name: str
     kind: str
     payload: dict[str, Any]
     occurred_at: datetime
@@ -401,6 +405,7 @@ def _schema_decision_row(row: tuple[Any, ...]) -> SchemaDecision:
                     "table_key",
                     "columns",
                     "actor",
+                    "actor_name",
                     "justification",
                     "created_at",
                 ),
@@ -423,16 +428,27 @@ def _event(
     )
 
 
+def _remember_name(cursor: Any, subject: str, name: str | None) -> None:
+    if name:
+        cursor.execute(
+            "INSERT INTO phlo.person(subject,name) VALUES (%s,%s) ON CONFLICT (subject)"
+            " DO UPDATE SET name=EXCLUDED.name WHERE phlo.person.name<>EXCLUDED.name",
+            (subject, name),
+        )
+
+
 def _idempotent(
     cursor: Any,
     env: Environment,
-    actor: str,
+    request: Request,
     action_target: str,
     key: str,
     payload: dict[str, Any],
 ) -> dict[str, Any] | None:
     if not key.strip():
         raise HTTPException(status_code=422, detail="Idempotency-Key cannot be blank.")
+    actor = _actor(request)
+    _remember_name(cursor, actor, name_of(get_request_principal(request)))
     digest = _digest(payload)
     cursor.execute(
         "INSERT INTO phlo.incident_command(env,actor,action_target,key,payload_sha256) VALUES (%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING",
@@ -476,9 +492,11 @@ def persist_query_execution(
     provider_query_id: str | None,
     engine: str = "trino",
     typed: str | None = None,
+    name: str | None = None,
 ) -> None:
     """Record server-produced execution identity, never a browser result snapshot."""
     with _transaction() as connection, connection.cursor() as cur:
+        _remember_name(cur, actor, name)
         cur.execute(
             """INSERT INTO phlo.query_execution(query_id,env,actor,nessie_ref,engine,statement,
                statement_sha256,executed_statement,result,result_sha256,provider_query_id,typed,
@@ -507,9 +525,10 @@ def list_query_executions(
     """List who asked something and when, with the SQL of ``reader`` and of nobody else."""
     with _transaction() as connection, connection.cursor() as cur:
         cur.execute(
-            """SELECT query_id,env,nessie_ref,engine,statement_sha256,completed_at,actor,
+            """SELECT query_id,env,nessie_ref,engine,statement_sha256,completed_at,
+               coalesce(p.name,actor),
                CASE WHEN actor=%s THEN coalesce(typed,statement) END
-               FROM phlo.query_execution WHERE env=%s AND nessie_ref=%s
+               FROM phlo.query_execution LEFT JOIN phlo.person p ON p.subject=actor WHERE env=%s AND nessie_ref=%s
                ORDER BY completed_at DESC,query_id DESC LIMIT %s""",
             (reader, env, nessie_ref, limit),
         )
@@ -942,7 +961,7 @@ def create_incident(
     payload = body.model_dump(mode="json", exclude_defaults=True)
     with _transaction() as connection, connection.cursor() as cur:
         action_target = f"asset:{body.asset_id}:kind:{body.kind}"
-        replay = _idempotent(cur, env, actor, action_target, idempotency_key, payload)
+        replay = _idempotent(cur, env, request, action_target, idempotency_key, payload)
         if replay:
             return _deliver_and_view(request, env, _view_from_json(replay))
         cur.execute(
@@ -1065,13 +1084,20 @@ def incident_timeline(
     _actor(request)
     with _transaction() as connection, connection.cursor() as cur:
         cur.execute(
-            "SELECT event_id,actor,kind,payload,occurred_at FROM phlo.incident_event WHERE incident_id=%s AND env=%s ORDER BY occurred_at,event_id",
+            """SELECT e.event_id,e.actor,coalesce(p.name,e.actor),e.kind,e.payload,e.occurred_at
+               FROM phlo.incident_event e LEFT JOIN phlo.person p ON p.subject=e.actor
+               WHERE e.incident_id=%s AND e.env=%s ORDER BY e.occurred_at,e.event_id""",
             (incident_id, env),
         )
         return IncidentTimelineResponse(
             items=[
                 IncidentTimelineEvent(
-                    id=r[0], actor=r[1], kind=r[2], payload=r[3], occurred_at=r[4]
+                    id=r[0],
+                    actor=r[1],
+                    actor_name=r[2],
+                    kind=r[3],
+                    payload=r[4],
+                    occurred_at=r[5],
                 )
                 for r in cur.fetchall()
             ]
@@ -1079,7 +1105,9 @@ def incident_timeline(
 
 
 _SCHEMA_DECISION_COLUMNS = """decision_id,incident_id,env,source_ref,target_ref,source_hash,
-target_hash,table_key,columns,actor,justification,created_at"""
+target_hash,table_key,columns,actor,
+coalesce((SELECT p.name FROM phlo.person p WHERE p.subject=actor),actor),
+justification,created_at"""
 
 
 def load_schema_decisions(
@@ -1141,7 +1169,7 @@ def create_schema_decision(
     payload = body.model_dump(mode="json")
     action_target = f"incident:{incident_id}:schema-decision"
     with _transaction() as connection, connection.cursor() as cur:
-        replay = _idempotent(cur, env, actor, action_target, idempotency_key, payload)
+        replay = _idempotent(cur, env, request, action_target, idempotency_key, payload)
         if replay:
             return _schema_decision_from_json(replay)
         cur.execute(
@@ -1183,6 +1211,7 @@ def create_schema_decision(
             incident_id=incident_id,
             env=env,
             actor=actor,
+            actor_name=name_of(get_request_principal(request)) or actor,
             created_at=inserted[0],
             **body.model_dump(),
         )
@@ -1236,7 +1265,7 @@ def update_incident(
         replay = _idempotent(
             cur,
             env,
-            actor,
+            request,
             action_target,
             idempotency_key,
             {
@@ -1412,7 +1441,7 @@ def subscribe_incident(
     action_target = f"incident:{incident_id}:subscription"
     payload = {"incident_id": incident_id, "subscribed": subscribed}
     with _transaction() as connection, connection.cursor() as cur:
-        replay = _idempotent(cur, env, actor, action_target, idempotency_key, payload)
+        replay = _idempotent(cur, env, request, action_target, idempotency_key, payload)
         if replay:
             return replay
         cur.execute(
@@ -1478,7 +1507,7 @@ def create_follow_up(
     action_target = f"incident:{incident_id}:follow-up"
     with _transaction() as connection, connection.cursor() as cur:
         replay = _idempotent(
-            cur, env, actor, action_target, idempotency_key, body.model_dump(mode="json")
+            cur, env, request, action_target, idempotency_key, body.model_dump(mode="json")
         )
         if replay:
             return CreatedFollowUpView.model_validate_json(json.dumps(replay)).model_dump()
@@ -1519,7 +1548,7 @@ def update_follow_up(
     action_target = f"incident:{incident_id}:follow-up:{follow_up_id}"
     payload = {"follow_up_id": follow_up_id, "completed": body.completed}
     with _transaction() as connection, connection.cursor() as cur:
-        replay = _idempotent(cur, env, actor, action_target, idempotency_key, payload)
+        replay = _idempotent(cur, env, request, action_target, idempotency_key, payload)
         if replay:
             return FollowUpView.model_validate_json(json.dumps(replay)).model_dump()
         cur.execute(
@@ -1622,7 +1651,7 @@ def put_asset_incident_policy(
         replay = _idempotent(
             cur,
             env,
-            actor,
+            request,
             action_target,
             idempotency_key,
             {"version": expected_version, **body.model_dump(mode="json")},

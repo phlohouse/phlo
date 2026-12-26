@@ -44,7 +44,7 @@ export function ReclaimAction({
       setError(
         cause instanceof Error
           ? cause.message
-          : 'Reclamation was not confirmed. Refresh before retrying.',
+          : 'That did not work. Read the page again before you try once more.',
       )
     } finally {
       setBusy(false)
@@ -73,11 +73,10 @@ export function ReclaimAction({
           <DialogBody>
             <p className="text-[13px]">{description}</p>
             <p className="text-[13px] font-medium text-bad-text">
-              This is permanent. Export anything you need before continuing.
-              Restoration will no longer be available.
+              This can’t be undone.
             </p>
             <p className="break-all font-mono text-xs">{identity}</p>
-            <Labelled label="Confirmation identity">
+            <Labelled label="Type the text above">
               <Input
                 value={confirmation}
                 onChange={(event) => setConfirmation(event.target.value)}
@@ -86,10 +85,8 @@ export function ReclaimAction({
               />
             </Labelled>
             <p className="text-xs text-muted-foreground">
-              Type the exact identity above. Authorization and active or
-              unresolved operation checks still apply on the server. Archiving
-              does not guarantee reclamation: configured minimum audit retention
-              must also have elapsed.
+              phlo says no while something still works on it, or while the
+              project has to keep it for longer.
             </p>
             <Labelled label="Reason">
               <Textarea
@@ -115,7 +112,7 @@ export function ReclaimAction({
               disabled={busy || confirmation !== identity || !reason.trim()}
               onClick={() => void reclaim()}
             >
-              {busy ? 'Reclaiming…' : 'Permanently reclaim'}
+              {busy ? 'Deleting…' : 'Delete for good'}
             </ActionButton>
           </DialogFooter>
         </DialogContent>

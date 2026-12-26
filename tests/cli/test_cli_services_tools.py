@@ -10,6 +10,9 @@ import pytest
 from click.testing import CliRunner
 
 from phlo.cli.commands.services import tools as tools_module
+from phlo.cli.commands.services.add import add_cmd
+from phlo.cli.commands.services.tool_use import why_no_use
+from phlo.cli.templates.stacks import STACKS
 from phlo.plugins.discovery.services import ServiceDiscovery
 from phlo.plugins.discovery.tool_card import ToolCard
 from phlo.plugins.registry_client import list_registry_plugins
@@ -81,7 +84,9 @@ def test_the_list_in_words(project: Path) -> None:
 def test_a_lakehouse_without_containers_says_which_tools_do_not_work_there(
     project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    (project / "phlo.yaml").write_text("infrastructure: {container_backend: none}\n")
+    (project / "phlo.yaml").write_text(
+        "infrastructure: {container_backend: none}\n" + STACKS["puddle"].capabilities_block()
+    )
     tools = _listed()
     assert all(tool["in_container"] for tool in tools.values())
     works = {name for name, tool in tools.items() if tool["no_use"] is None}
@@ -95,6 +100,34 @@ def test_a_lakehouse_without_containers_says_which_tools_do_not_work_there(
     said = CliRunner().invoke(tools_module.tools_cmd, []).output
     assert f"Hasura does not work here. {tools['hasura']['no_use']}" in said
     assert "The others run in a container here, which needs Docker or Podman." in said
+
+
+def test_a_stack_in_containers_offers_only_the_tools_that_work_with_its_providers(
+    project: Path,
+) -> None:
+    pond = "name: shop\n" + STACKS["pond"].capabilities_block()
+    (project / "phlo.yaml").write_text(pond)
+    tools = _listed()
+    assert {name for name, tool in tools.items() if tool["no_use"]} == {"superset", "openmetadata"}
+    assert "Trino" in tools["superset"]["no_use"]
+    assert tools["superset"]["works_on"] == ["lake"]
+    refused = CliRunner().invoke(add_cmd, ["superset", "--check"])
+    assert refused.exit_code != 0
+    assert f"Superset does not work in this lakehouse. {tools['superset']['no_use']}" in str(
+        refused.output
+    )
+    assert "phlo services tools" in refused.output
+    # Someone who chose the engine as a service of its own can use the tool.
+    (project / "phlo.yaml").write_text(pond + "services:\n  enabled: [trino]\n")
+    assert _listed()["superset"]["no_use"] is None
+
+
+def test_a_tool_without_a_sentence_names_what_the_lakehouse_lacks() -> None:
+    card = ToolCard(title="Charts", does="Draw.", group="look", needs={"query_engine": "fast"})
+    said = why_no_use(card, {}, containers=True)
+    assert said == "It needs fast, which this lakehouse does not have."
+    picked = {"capabilities": {"defaults": {"query_engine": "fast"}}}
+    assert why_no_use(card, picked, containers=True) is None
 
 
 def test_the_registry_describes_tools_as_their_packages_do() -> None:

@@ -382,7 +382,7 @@ function SchemaDecisionWorkspace({
             </ul>
             <p>{recorded.justification}</p>
             <p className="text-xs text-muted-foreground">
-              {recorded.actor} · {recorded.created_at}
+              {recorded.actor_name} · {recorded.created_at}
             </p>
             <p className="break-all font-mono text-xs text-muted-foreground">
               {recorded.source_ref}@{recorded.source_hash.slice(0, 12)} →{' '}
@@ -420,7 +420,7 @@ function SchemaDecisionWorkspace({
                 >
                   <p className="break-all font-mono">{decision.table_key}</p>
                   <p className="text-muted-foreground">
-                    {decision.actor} · {decision.created_at}
+                    {decision.actor_name} · {decision.created_at}
                   </p>
                   <p className="break-all font-mono text-muted-foreground">
                     {decision.source_ref}@{decision.source_hash.slice(0, 12)} →{' '}

@@ -12,6 +12,7 @@ const timeline = (payload: IncidentTimelineEvent['payload']) => [
     id: 'signal',
     kind: 'signal',
     actor: 'sensor',
+    actor_name: 'sensor',
     occurred_at: '2026-10-22T12:00:00Z',
     payload,
   },

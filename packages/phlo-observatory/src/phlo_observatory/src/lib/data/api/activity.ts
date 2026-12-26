@@ -291,6 +291,7 @@ const logsSchema = z.object({
       text: z.string(),
       count,
       run_id: z.string().nullable(),
+      dated: z.boolean(),
       reason_id: z.string().nullable(),
       // What a failure stopped: a few of the tables, and how many there are.
       tables: z.array(z.string()),
@@ -311,6 +312,8 @@ const logsSchema = z.object({
       count,
       run_id: z.string().nullable(),
       teams: z.array(z.string()),
+      /** Its line says when it was written. Otherwise the time is a guess. */
+      dated: z.boolean(),
     }),
   ),
   entry_count: count,

@@ -110,7 +110,11 @@ def test_incident_mutation_openapi_matches_nullable_and_replayed_http_results(mo
     with PostgresContainer("postgres:18-alpine", password="test") as postgres:
         monkeypatch.setenv("PHLO_RUN_EVIDENCE_DB_URL", postgres.get_connection_url(driver=None))
         monkeypatch.setattr(
-            incidents, "get_request_principal", lambda _request: SimpleNamespace(subject="operator")
+            incidents,
+            "get_request_principal",
+            lambda _request: SimpleNamespace(
+                subject="operator", principal_type="user", email="operator@example.com"
+            ),
         )
         incidents.initialize_incidents()
         app = FastAPI()
@@ -201,7 +205,9 @@ def test_incident_transactions_group_concurrent_signals_and_isolate_environments
         monkeypatch.setattr(
             incidents,
             "get_request_principal",
-            lambda _request: SimpleNamespace(subject="operator"),
+            lambda _request: SimpleNamespace(
+                subject="operator", principal_type="user", email="operator@example.com"
+            ),
         )
         incidents.initialize_incidents()
         request = SimpleNamespace()
@@ -302,6 +308,10 @@ def test_incident_transactions_group_concurrent_signals_and_isolate_environments
         assert (back.id, back.status, back.version) == (first.id, "open", 3)
         timeline = incidents.incident_timeline(request, first.id, "prod")
         assert [event.kind for event in timeline.items][-1] == "reopened"
+        assert (timeline.items[0].actor, timeline.items[0].actor_name) == (
+            "operator",
+            "operator@example.com",
+        )
 
         subscription = incidents.subscribe_incident(request, first.id, "sub-1", "prod", True)
         assert subscription == {"incident_id": first.id, "subscribed": True}
@@ -375,6 +385,7 @@ def test_incident_transactions_group_concurrent_signals_and_isolate_environments
         )
         assert replayed_decision == decision
         assert decision.actor == "operator"
+        assert decision.actor_name == "operator@example.com"
 
         # Reapplying the additive migration simulates a new process using the durable records.
         incidents.initialize_incidents()

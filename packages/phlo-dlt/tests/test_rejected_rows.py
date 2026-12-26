@@ -130,7 +130,7 @@ def test_too_many_bad_rows_write_nothing(monkeypatch, tmp_path, policy, rows) ->
     store = Store()
     paths = _staged(tmp_path, [{"id": i, "status": status} for i, status in rows])
 
-    with pytest.raises(RejectedRowsLimitError, match="nothing was loaded: status: fails isin"):
+    with pytest.raises(RejectedRowsLimitError, match="nothing was loaded: status: is not one of"):
         _ingest(monkeypatch, paths, store, policy=policy)
 
     assert store.writes == []

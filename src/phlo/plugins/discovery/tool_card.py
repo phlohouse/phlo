@@ -15,7 +15,17 @@ from typing import Any, Literal, get_args
 # share it with programs, or run the lakehouse itself.
 ToolGroup = Literal["look", "bring_in", "find", "share", "run"]
 
-_KEYS = {"title", "does", "group", "keeps", "add_as", "opens", "no_use_without_containers", "needs"}
+_KEYS = {
+    "title",
+    "does",
+    "group",
+    "keeps",
+    "add_as",
+    "opens",
+    "no_use_without_containers",
+    "needs",
+    "no_use_without_needs",
+}
 
 
 def _all_texts(values: Iterable[Any]) -> bool:
@@ -40,9 +50,11 @@ class ToolCard:
     # Why it is no use in a lakehouse whose own services run without containers. A tool that
     # leaves this out runs in a container there, beside them.
     no_use_without_containers: str | None = None
-    # The providers it cannot work without, such as {"query_engine": "trino"}, so that phlo
-    # can name the stacks where it does work.
+    # The providers it cannot work without, such as {"query_engine": "trino"}. A lakehouse
+    # that picks others is not offered the tool, and reads which stacks have them.
     needs: Mapping[str, str] = field(default_factory=dict)
+    # Why it is no use in a lakehouse without those providers.
+    no_use_without_needs: str | None = None
 
     @property
     def page(self) -> str | None:

@@ -108,6 +108,7 @@ beforeEach(() => {
     columns: { do_sat_pct: 'source' },
     justification: 'Reviewed actual source field',
     actor: 'reviewer',
+    actor_name: 'reviewer',
     created_at: '2026-10-02T12:00:00Z',
   })
 })
@@ -191,6 +192,7 @@ describe('observed schema choices', () => {
             columns: { do_sat_pct: 'source' },
             justification: 'Reviewed actual source field',
             actor: 'dev_user',
+            actor_name: 'dev_user',
             created_at: '2026-10-22T19:19:36Z',
           },
         ],

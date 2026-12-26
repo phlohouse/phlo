@@ -103,11 +103,11 @@ describe('reviewed CSV candidate destination', () => {
     expect(
       (
         await screen.findByRole<HTMLButtonElement>('button', {
-          name: 'Prepare candidate destination',
+          name: 'Make the table on a branch',
         })
       ).disabled,
     ).toBe(true)
-    expect(screen.queryByText('Candidate loaded')).toBeNull()
+    expect(screen.queryByText('The table is loaded')).toBeNull()
   })
   it('requires actual preparation, estimate and confirmation before showing observed candidate rows', async () => {
     vi.mocked(getUploadCandidate).mockRejectedValue(new Error('not prepared'))
@@ -148,7 +148,7 @@ describe('reviewed CSV candidate destination', () => {
     const user = userEvent.setup()
     await user.click(
       await screen.findByRole('button', {
-        name: 'Prepare candidate destination',
+        name: 'Make the table on a branch',
       }),
     )
     expect(prepareUploadDestination).toHaveBeenCalledWith({
@@ -159,11 +159,9 @@ describe('reviewed CSV candidate destination', () => {
         table: prepared.table,
       },
     })
+    await user.click(screen.getByRole('button', { name: 'Get ready to load' }))
     await user.click(
-      screen.getByRole('button', { name: 'Estimate one-off load' }),
-    )
-    await user.click(
-      screen.getByRole('button', { name: 'Confirm load into candidate' }),
+      screen.getByRole('button', { name: 'Load it on the branch' }),
     )
     expect(loadUploadCandidate).toHaveBeenCalledWith({
       data: expect.objectContaining({
@@ -173,14 +171,16 @@ describe('reviewed CSV candidate destination', () => {
         confirmed: true,
       }),
     })
-    expect(screen.queryByText('Candidate loaded')).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Check load status' }))
-    expect(await screen.findByText('Candidate loaded')).toBeTruthy()
+    expect(screen.queryByText('The table is loaded')).toBeNull()
+    await user.click(
+      screen.getByRole('button', { name: 'See how the load is doing' }),
+    )
+    expect(await screen.findByText('The table is loaded')).toBeTruthy()
     expect(screen.getByText('ND')).toBeTruthy()
     expect(screen.getByText(/9223372036854775801/)).toBeTruthy()
     expect(
-      screen.getByText(/Base reference release_test is unchanged/),
-    ).toBeTruthy()
+      screen.getByText(/The new table is only on its own branch/).textContent,
+    ).toContain('The branch release_test is as it was.')
   })
 })
 
@@ -219,12 +219,10 @@ it('refreshes a failed receipt and requires an explicit retry confirmation for t
   render(<CsvDestination env="sandbox" upload={upload} dirty={false} />)
   const user = userEvent.setup()
   await user.click(
-    await screen.findByRole('button', { name: 'Prepare verified retry plan' }),
+    await screen.findByRole('button', { name: 'Get ready to try again' }),
   )
-  expect(screen.queryByText('Candidate loaded')).toBeNull()
-  await user.click(
-    screen.getByRole('button', { name: 'Confirm retry into candidate' }),
-  )
+  expect(screen.queryByText('The table is loaded')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Try the load again' }))
   expect(loadUploadCandidate).toHaveBeenCalledWith({
     data: expect.objectContaining({
       confirmed: true,
@@ -232,7 +230,7 @@ it('refreshes a failed receipt and requires an explicit retry confirmation for t
       plan_hash: 'retry-plan',
     }),
   })
-  await user.click(screen.getByText('Prior attempts (1)'))
+  await user.click(screen.getByText('Earlier tries (1)'))
   expect(screen.getByText('failed-run')).toBeTruthy()
 })
 
@@ -323,19 +321,21 @@ it('opens a loaded candidate with the observed result first and hides preparatio
   }
   render(<CsvDestination env="sandbox" upload={reviewed} dirty={false} />)
   expect(
-    await screen.findByRole('heading', { name: 'Candidate loaded' }),
+    await screen.findByRole('heading', { name: 'The table is loaded' }),
   ).toBeTruthy()
-  expect(screen.getByText('3 actual rows')).toBeTruthy()
+  expect(screen.getByText('3 rows')).toBeTruthy()
   expect(screen.getByText('bronze.upload_aaaaaaaaaaaa')).toBeTruthy()
   expect(
-    screen.getByText(/Base reference release_test is unchanged/),
-  ).toBeTruthy()
-  expect(screen.queryByRole('textbox', { name: 'New bronze table' })).toBeNull()
+    screen.getByText(/The new table is only on its own branch/).textContent,
+  ).toContain('The branch release_test is as it was.')
+  expect(screen.queryByRole('textbox', { name: 'Call the table' })).toBeNull()
   expect(
-    screen.queryByRole('button', { name: /Confirm|Estimate|Prepare/ }),
+    screen.queryByRole('button', {
+      name: /Get ready|Make the table|Load it|Try the load/,
+    }),
   ).toBeNull()
   const table = await screen.findByRole('table', {
-    name: 'Candidate table preview',
+    name: 'The rows in it',
   })
   expect(
     within(table)
@@ -344,29 +344,29 @@ it('opens a loaded candidate with the observed result first and hides preparatio
   ).toEqual(['upload_record_id', 'result', 'numeric_result'])
   expect(within(table).getByText('user-record')).toBeTruthy()
   expect(within(table).queryByText('generated-key')).toBeNull()
-  const evidence = screen.getByText('Evidence').closest('details')!
-  const attempts = screen.getByText('Prior attempts (1)').closest('details')!
+  const evidence = screen.getByText('What phlo wrote down').closest('details')!
+  const attempts = screen.getByText('Earlier tries (1)').closest('details')!
   expect(evidence.open).toBe(false)
   expect(attempts.open).toBe(false)
   expect(
-    screen.getByText('3 actual rows').compareDocumentPosition(evidence) &
+    screen.getByText('3 rows').compareDocumentPosition(evidence) &
       Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy()
   const user = userEvent.setup()
-  await user.click(screen.getByText('Evidence'))
+  await user.click(screen.getByText('What phlo wrote down'))
   expect(evidence.open).toBe(true)
   expect(within(evidence).getByText('9223372036854775801')).toBeTruthy()
   expect(within(evidence).getByText('verified-plan')).toBeTruthy()
-  await user.click(screen.getByText('Prior attempts (1)'))
+  await user.click(screen.getByText('Earlier tries (1)'))
   expect(within(attempts).getByText('failed-run')).toBeTruthy()
   await user.click(
-    screen.getByRole('checkbox', { name: 'Show technical columns (3)' }),
+    screen.getByRole('checkbox', { name: 'Show phlo’s own columns (3)' }),
   )
   expect(
     within(table).getByRole('columnheader', { name: 'upload_record_id_key' }),
   ).toBeTruthy()
   expect(within(table).getByText('generated-key')).toBeTruthy()
-  await user.click(screen.getByRole('button', { name: 'Refresh preview' }))
+  await user.click(screen.getByRole('button', { name: 'Read the rows again' }))
   expect(previewUploadCandidate).toHaveBeenCalledTimes(2)
   expect(loadUploadCandidate).not.toHaveBeenCalled()
   expect(planUploadCandidate).not.toHaveBeenCalled()
@@ -381,8 +381,8 @@ it.each(['queued', 'running'] as const)(
       run_id: 'pending-run',
     })
     render(<CsvDestination env="sandbox" upload={upload} dirty={false} />)
-    await screen.findByRole('button', { name: 'Check load status' })
-    expect(screen.queryByText('Candidate loaded')).toBeNull()
+    await screen.findByRole('button', { name: 'See how the load is doing' })
+    expect(screen.queryByText('The table is loaded')).toBeNull()
     expect(screen.queryByText(/actual rows/)).toBeNull()
     expect(
       screen.queryByRole('button', { name: /Confirm|Prepare|Estimate/ }),
@@ -417,7 +417,7 @@ it('ignores a late loaded preview after the user switches uploads', async () => 
       dirty={false}
     />,
   )
-  await screen.findByRole('button', { name: 'Prepare candidate destination' })
+  await screen.findByRole('button', { name: 'Make the table on a branch' })
   resolvePreview({
     receipt,
     columns: ['result'],
@@ -430,7 +430,7 @@ it('ignores a late loaded preview after the user switches uploads', async () => 
     query_id: null,
   })
   await waitFor(() => expect(screen.queryByText('OLD')).toBeNull())
-  expect(screen.queryByText('Candidate loaded')).toBeNull()
+  expect(screen.queryByText('The table is loaded')).toBeNull()
 })
 
 it('immediately removes a previous upload preview when identity changes and uses review columns when output columns are empty', async () => {
@@ -477,6 +477,8 @@ it('immediately removes a previous upload preview when identity changes and uses
     />,
   )
   expect(screen.queryByText('PRIVATE-PREVIOUS-UPLOAD')).toBeNull()
-  expect(screen.queryByRole('heading', { name: 'Candidate loaded' })).toBeNull()
-  await screen.findByRole('button', { name: 'Prepare candidate destination' })
+  expect(
+    screen.queryByRole('heading', { name: 'The table is loaded' }),
+  ).toBeNull()
+  await screen.findByRole('button', { name: 'Make the table on a branch' })
 })

@@ -24,6 +24,7 @@ API = SchemaComponent(
             ready=configurable_environments_ready,
         ),
         sql_step(__file__, 6, "005_query_as_typed.sql", name="query_as_typed"),
+        sql_step(__file__, 7, "006_people.sql", name="people"),
     ),
 )
 

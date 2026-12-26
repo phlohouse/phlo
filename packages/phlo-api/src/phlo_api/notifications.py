@@ -23,7 +23,9 @@ class NotificationItem(WireModel):
     incident_id: str
     title: str
     asset_id: str
+    # The id of who did it, and what they are called where phlo knows.
     actor: str
+    actor_name: str
     kind: str
     occurred_at: datetime
     read: bool
@@ -88,9 +90,10 @@ def _notification_candidates(
     with incidents._transaction() as connection, connection.cursor() as cur:
         cur.execute(
             f"""SELECT e.event_id,e.incident_id,i.title,i.asset_id,e.actor,e.kind,e.occurred_at,
-                       (r.event_id IS NOT NULL)
+                       (r.event_id IS NOT NULL),coalesce(p.name,e.actor)
                 FROM phlo.incident_event e
                 JOIN phlo.incident i ON i.incident_id=e.incident_id AND i.env=e.env
+                LEFT JOIN phlo.person p ON p.subject=e.actor
                 LEFT JOIN phlo.incident_notification_read r ON r.env=e.env
                     AND r.event_id=e.event_id AND r.subject=%s
                 LEFT JOIN phlo.incident_subscription s ON s.env=e.env
@@ -137,6 +140,7 @@ def v1_notifications(
                     title=row[2],
                     asset_id=row[3],
                     actor=row[4],
+                    actor_name=row[8],
                     kind=row[5],
                     occurred_at=row[6],
                     read=row[7],

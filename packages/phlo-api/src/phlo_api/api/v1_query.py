@@ -43,7 +43,7 @@ from phlo.sql_changes import read_change, tables_read
 from pydantic import Field
 
 from phlo_api.access_sql import AccessView, AccessWork, try_hiding
-from phlo_api.api.authentication import CURRENT_ROLE, get_request_principal
+from phlo_api.api.authentication import CURRENT_ROLE, get_request_principal, name_of
 from phlo_api.api.operation_controls import (
     MutationDeferred,
     audit_operation,
@@ -377,6 +377,7 @@ class QuerySession:
         change: PlannedChange | None = None,
         access: OwnWork | None = None,
         typed: str | None = None,
+        name: str | None = None,
     ) -> None:
         self.id = query_id
         # What someone wrote. ``sql`` is what the engine made of it.
@@ -386,6 +387,8 @@ class QuerySession:
         # What was kept about a change that an earlier process of the API made.
         self.kept: dict[str, Any] = {}
         self.actor = actor
+        # What the actor is called, for the others who see that they asked.
+        self.name = name
         self.env = env
         self.nessie_ref = nessie_ref
         self.sql = sql
@@ -622,6 +625,7 @@ def start_exact_asset_count(
     session = QuerySession(
         query_id=uuid4().hex,
         actor=_actor(request),
+        name=name_of(get_request_principal(request)),
         env=env,
         nessie_ref=workspace.nessie_ref,
         sql=sql,
@@ -790,6 +794,7 @@ async def _keep_execution(session: QuerySession, workspace: Workspace, executed:
             provider_query_id=session.provider_query_id,
             engine=workspace.engine_name,
             typed=session.typed,
+            name=session.name,
         )
     except Exception:
         # The answer is there, or the change is made. It only cannot be shown again later, which
@@ -1430,6 +1435,7 @@ async def v1_query_submit(
     session = QuerySession(
         query_id=query_id,
         actor=_actor(request),
+        name=name_of(get_request_principal(request)),
         env=env,
         nessie_ref=nessie_ref,
         sql=sql,
@@ -1474,6 +1480,7 @@ async def v1_query_explain(
     session = QuerySession(
         query_id=query_id,
         actor=_actor(request),
+        name=name_of(get_request_principal(request)),
         env=env,
         nessie_ref=nessie_ref,
         sql=sql,

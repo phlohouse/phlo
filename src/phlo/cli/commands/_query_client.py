@@ -1,7 +1,8 @@
 """Run a query command where the query engine's credentials are.
 
 A Docker stack keeps them in one of its services, so ``phlo query`` and
-``phlo semantic query`` run again inside that service. A stack without services
+``phlo semantic query`` run again inside that service, or with what it gets when
+it is a process here. A stack without services
 has no such place and the command runs in the caller's process.
 """
 
@@ -52,6 +53,7 @@ def run_in_query_client(command: list[str], options: list[str]) -> int | None:
     Returns its exit status, or None when the project renders no such service
     and the caller should run in this process.
     """
+    from phlo.cli.commands.as_process import command_as, runs_as_process
     from phlo.cli.commands.services.utils import ensure_phlo_dir
     from phlo.cli.infrastructure.compose import compose_base_cmd, host_identity_exec_args
     from phlo.cli.infrastructure.utils import get_project_name
@@ -64,16 +66,18 @@ def run_in_query_client(command: list[str], options: list[str]) -> int | None:
     service = query_client_service(phlo_dir)
     if not service:
         return None
-    argv = [
-        *compose_base_cmd(phlo_dir=phlo_dir, project_name=get_project_name()),
-        "exec",
-        "-T",
-        *host_identity_exec_args(service),
-        service,
-        *with_secret_env(
-            ["/bin/sh", "-c", _WORKSPACE_PHLO, "phlo-query", "phlo", *command, "--local", *options]
-        ),
-    ]
+    child = ["phlo", *command, "--local", *options]
+    if runs_as_process(phlo_dir.parent, service):
+        argv = command_as(service, child)
+    else:
+        argv = [
+            *compose_base_cmd(phlo_dir=phlo_dir, project_name=get_project_name()),
+            "exec",
+            "-T",
+            *host_identity_exec_args(service),
+            service,
+            *with_secret_env(["/bin/sh", "-c", _WORKSPACE_PHLO, "phlo-query", *child]),
+        ]
     try:
         if "--json" not in options:
             return subprocess.run(argv, check=False).returncode

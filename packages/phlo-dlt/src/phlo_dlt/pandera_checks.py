@@ -47,6 +47,8 @@ from phlo.operations.parquet_validation import (
     with_exact_decimals,
 )
 
+from phlo_dlt.rule_words import rule_words
+
 if TYPE_CHECKING:
     import pyarrow as pa
 
@@ -92,11 +94,6 @@ def _dlt_normalization_hint(failure_cases: pd.DataFrame, schema: Any) -> str | N
 
 _DLT_VARIANT = re.compile(r"__v_[a-z]+$")
 _MAX_FAILED_RULES = 5
-# Pandera's names for its own checks, in words.
-_RULE_WORDS = {
-    "not_nullable": "has empty values",
-    "field_uniqueness": "has repeated values",
-}
 
 
 def _failed_rules(evaluation: PanderaContractEvaluation) -> list[str]:
@@ -113,9 +110,11 @@ def _failed_rules(evaluation: PanderaContractEvaluation) -> list[str]:
         if check == "column_in_dataframe":
             # The "failing value" of this check is the missing column's name.
             rule = f"column {case.get('failure_case')} is missing"
+        elif check == "column_in_schema":
+            rule = f"column {case.get('failure_case')} is not in the contract"
         else:
             column = case.get("column")
-            words = _RULE_WORDS.get(check, f"fails {check}")
+            words = rule_words(check)
             rule = f"{column} {words}" if column else words
         counts[rule] = counts.get(rule, 0) + 1
     counted = evaluation.failed_count <= len(evaluation.sample)
@@ -475,8 +474,9 @@ def reject_failing_rows(
                 # A rule over the whole frame reports every column of the row.
                 whole_row = case["schema_context"] == "DataFrameSchema"
                 column = None if whole_row or pd.isna(case["column"]) else str(case["column"])
-                rule = _RULE_WORDS.get(str(case["check"]), f"fails {case['check']}")
-                broken.setdefault(int(case["index"]), []).append((column, rule))
+                broken.setdefault(int(case["index"]), []).append(
+                    (column, rule_words(str(case["check"])))
+                )
         except Exception:  # noqa: BLE001,S112 # reason: the contract check that follows reports it
             continue
     if not broken:
@@ -535,7 +535,7 @@ def _name_wrong_types(
             continue
         broken[row] = [
             (column, "has the wrong type")
-            if rule == _RULE_WORDS["not_nullable"]
+            if rule == rule_words("not_nullable")
             and any(
                 table[name][row - first_row].is_valid for name in variants.get(column or "", ())
             )

@@ -40,10 +40,13 @@ export function UploadInventory({
   items,
   total,
   archived,
+  branches,
   onArchived,
   onReclaimed,
 }: {
   env: string
+  /** A file can be loaded on a branch of its own. */
+  branches: boolean
   items: Array<CsvUploadSummary>
   total: number
   archived: boolean
@@ -88,6 +91,7 @@ export function UploadInventory({
           <UploadPane
             key={picking.row.upload_id}
             env={env}
+            branches={branches}
             upload={picking.row}
             zone={zone}
             onReclaimed={onReclaimed}
@@ -157,12 +161,14 @@ const uploadColumns = (
 
 function UploadPane({
   env,
+  branches,
   upload,
   zone,
   onReclaimed,
   ...steps
 }: Steps & {
   env: string
+  branches: boolean
   upload: CsvUploadSummary
   zone: string
   onReclaimed: () => void
@@ -176,13 +182,26 @@ function UploadPane({
         {...steps}
         actions={
           gone ? null : (
-            <Link
-              to="/sources"
-              search={{ env, tab: 'upload', upload: upload.upload_id }}
-              className={buttonVariants({ variant: 'outline' })}
-            >
-              Open
-            </Link>
+            <>
+              {branches ? (
+                <Link
+                  to="/sources"
+                  search={{ env, tab: 'upload', upload: upload.upload_id }}
+                  className={buttonVariants({ variant: 'outline' })}
+                >
+                  Load on a branch
+                </Link>
+              ) : null}
+              {upload.archived_at ? null : (
+                <Link
+                  to="/file-tables/new"
+                  search={{ env, upload: upload.upload_id }}
+                  className={buttonVariants({ variant: 'outline' })}
+                >
+                  Make a table
+                </Link>
+              )}
+            </>
           )
         }
       >
@@ -198,13 +217,12 @@ function UploadPane({
           items={[
             ['State', uploadState(upload)],
             ['Uploaded', dayAndClock(upload.created_at, zone)],
-            ['By', upload.actor],
             ['Size', `${number(upload.byte_count)} bytes`],
             ...(upload.archived_at
               ? ([
                   [
                     'Archived',
-                    `${dayAndClock(upload.archived_at, zone)} by ${upload.archived_by}. ${upload.archive_reason ?? ''}`,
+                    `${dayAndClock(upload.archived_at, zone)}. ${upload.archive_reason ?? ''}`,
                   ],
                 ] as const)
               : []),
@@ -212,7 +230,7 @@ function UploadPane({
               ? ([
                   [
                     'Deleted',
-                    `${dayAndClock(upload.reclaimed_at, zone)} by ${upload.reclaimed_by}. ${upload.reclaim_reason ?? ''}`,
+                    `${dayAndClock(upload.reclaimed_at, zone)}. ${upload.reclaim_reason ?? ''}`,
                   ],
                 ] as const)
               : []),
@@ -329,8 +347,8 @@ export function UploadRetention({
       {upload.archived_at ? (
         <Said>
           Archived {new Date(upload.archived_at).toLocaleString()} by{' '}
-          {upload.archived_by}. {upload.archive_reason} Restore before changing
-          columns or loading a candidate.
+          {upload.archived_by}. {upload.archive_reason} Bring it back before you
+          change its columns or load it.
         </Said>
       ) : null}
     </div>

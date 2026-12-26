@@ -29,7 +29,7 @@ export function EvidenceStatus({
   if (!evidence)
     return (
       <p className="m-0 text-xs text-muted-foreground">
-        Current release evidence has not been verified.
+        Nobody has looked at whether it can be merged.
       </p>
     )
   return (
@@ -37,17 +37,17 @@ export function EvidenceStatus({
       <p
         role="status"
         className={
-          evidence.stale ? 'm-0 text-warn-text' : 'm-0 text-muted-foreground'
+          evidence.stale ? 'm-0 text-warn-ink' : 'm-0 text-muted-foreground'
         }
       >
         {evidence.stale
-          ? 'Historical evidence · reference drift detected. Recorded results are not current release approval.'
+          ? 'A branch has changed since this was written down, so it says nothing about now.'
           : evidence.eligible_for_release
-            ? 'Candidate evidence verified. Source review and signed release are still required.'
-            : 'Candidate is not eligible for release.'}{' '}
+            ? 'It is as it was loaded. Someone still has to review and sign it before the merge.'
+            : 'It can’t be merged.'}{' '}
         {evidence.reason}
       </p>
-      <Fold title="Pinned reference evidence">
+      <Fold title="The commits it is about">
         <FactGrid
           className="mt-2"
           items={Object.entries(evidence)
@@ -87,11 +87,7 @@ export function ArchiveEvidenceAction({
       setOpen(false)
       setNote('')
     } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : 'The archive state was not changed.',
-      )
+      setError(cause instanceof Error ? cause.message : 'That did not work.')
     } finally {
       setBusy(false)
     }
@@ -107,28 +103,24 @@ export function ArchiveEvidenceAction({
           setOpen(true)
         }}
       >
-        {archived ? 'Restore evidence' : 'Archive evidence'}
+        {archived ? 'Bring it back' : 'Archive'}
       </ActionButton>
       <Dialog open={open} onOpenChange={(value) => !busy && setOpen(value)}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {archived
-                ? 'Restore retained evidence'
-                : 'Archive retained evidence'}
+              {archived ? 'Bring it back' : 'Archive it'}
             </DialogTitle>
           </DialogHeader>
           <DialogBody>
             <p className="text-[13px]">
               {archived
-                ? 'Return this record to the active inventory.'
-                : 'Hide this record from the active inventory without deleting its bytes, source or receipts.'}{' '}
-              This does not retry an execution, release mutation fences or
-              approve a release.
+                ? 'It shows up in the list of files again.'
+                : 'It leaves the list of files. phlo still keeps it, and you can bring it back.'}
             </p>
             {reason ? (
               <p className="text-xs text-muted-foreground">
-                Previous archive reason: {reason}
+                Why it was archived: {reason}
               </p>
             ) : null}
             <Labelled label="Reason">
@@ -154,11 +146,7 @@ export function ArchiveEvidenceAction({
               disabled={busy || !note.trim()}
               onClick={() => void apply()}
             >
-              {busy
-                ? 'Applying…'
-                : archived
-                  ? 'Confirm restore'
-                  : 'Confirm archive'}
+              {busy ? 'Working…' : archived ? 'Bring it back' : 'Archive it'}
             </ActionButton>
           </DialogFooter>
         </DialogContent>
@@ -187,9 +175,7 @@ export function SourceHandoffPanel({
       setHandoff(await load())
     } catch (cause) {
       setError(
-        cause instanceof Error
-          ? cause.message
-          : 'Source handoff is unavailable.',
+        cause instanceof Error ? cause.message : 'The files could not be read.',
       )
     } finally {
       setBusy(false)
@@ -207,7 +193,7 @@ export function SourceHandoffPanel({
   }
   return (
     <section
-      aria-label="Source review handoff"
+      aria-label="Files for a review"
       className="grid min-w-0 gap-3 rounded-lg border border-line p-3 text-xs"
     >
       <ActionGroup>
@@ -218,15 +204,15 @@ export function SourceHandoffPanel({
           onClick={() => void read()}
         >
           {busy
-            ? 'Reading source…'
+            ? 'Reading them…'
             : handoff
-              ? 'Refresh source handoff'
-              : 'Prepare source handoff'}
+              ? 'Read them again'
+              : 'Get the files for a review'}
         </ActionButton>
       </ActionGroup>
       <p className="m-0 text-muted-foreground">
-        Review source files in your project before release. Export does not
-        publish, apply source changes or grant access.
+        These are the files that load the table, for someone to look at before
+        the merge. Reading them changes nothing.
       </p>
       {error ? <Said tone="bad">{error}</Said> : null}
       {handoff ? (
@@ -252,19 +238,18 @@ export function SourceHandoffPanel({
             ))}
           </ul>
           <p className="m-0 text-muted-foreground">
-            Release target:{' '}
+            It would be merged into{' '}
             <span className="break-all font-mono">
               {handoff.release.target_ref}
             </span>
-            . A fresh signature is required; candidate evidence is not release
-            approval.
+            . Someone has to sign that merge.
           </p>
           {handoff.release.blocked_reason ? (
             <Said tone="warn">{handoff.release.blocked_reason}</Said>
           ) : null}
           <div className="flex flex-wrap items-center gap-3">
             <ActionButton variant="outline" onClick={() => download(handoff)}>
-              Download review bundle
+              Download them
             </ActionButton>
             {handoff.release.source_ref ? (
               <Link
@@ -275,7 +260,7 @@ export function SourceHandoffPanel({
                 }}
                 className="text-link"
               >
-                Review branch checks and signed release
+                See the branch and its checks
               </Link>
             ) : null}
           </div>

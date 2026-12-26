@@ -94,6 +94,7 @@
             "add_as": { "type": "string", "minLength": 1 },
             "opens": { "type": "string", "pattern": "^(/.*|[0-9]+)$" },
             "no_use_without_containers": { "type": "string", "minLength": 1 },
+            "no_use_without_needs": { "type": "string", "minLength": 1 },
             "needs": {
               "type": "object",
               "additionalProperties": { "type": "string", "minLength": 1 }

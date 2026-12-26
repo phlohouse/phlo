@@ -47,6 +47,7 @@ from phlo_api.api.authentication import (
     CURRENT_PRINCIPAL,
     CURRENT_ROLE,
     get_request_principal,
+    name_of,
 )
 from phlo_api.api.authorization import get_authorization_mode
 from phlo_api.errors import BackendUnavailableError
@@ -277,7 +278,12 @@ def require_scope(request: Request, required_scope: str) -> dict[str, Any]:
                 # count too: an identity provider need not issue groups.
                 scopes |= _role_scopes(request)
         if required_scope in scopes or "admin" in scopes:
-            return {"subject": principal.subject, "scopes": sorted(scopes)}
+            return {
+                "subject": principal.subject,
+                # What they are called on the pages that tell others who did something.
+                "name": name_of(principal) or principal.subject,
+                "scopes": sorted(scopes),
+            }
         raise HTTPException(
             status_code=403, detail={"error": "forbidden", "required_scope": required_scope}
         )

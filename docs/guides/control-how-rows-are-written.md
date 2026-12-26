@@ -149,7 +149,7 @@ uv run phlo query "SELECT rejected_row, reasons FROM raw.orders_rejected"
 ```
 
 ```text
-{"amount": -4.0, "id": 2, "status": "stolen"}	[{"column": "status", "rule": "fails isin(['paid', 'open'])"}, ...]
+{"amount": -4.0, "id": 2, "status": "stolen"}	[{"column": "status", "rule": "is not one of 'paid', 'open'"}, ...]
 ```
 
 The run succeeds, reports `rows_rejected`, and its `rejected_rows` check shows a warning with the number of rows per rule.

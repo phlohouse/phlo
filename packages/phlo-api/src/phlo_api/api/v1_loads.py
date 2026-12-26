@@ -128,7 +128,7 @@ async def _csv_observations(request: Request, env: Environment) -> list[LoadObse
             "recipe_digest": receipt.recipe_digest,
             "upload_filename": upload.filename,
             "upload_created_at": datetime.fromisoformat(upload.created_at),
-            "upload_actor": upload.actor,
+            "upload_actor": upload.actor_name or upload.actor,
         }
         if receipt.run_id is None or await _visible(request, "v1_run", run_id=receipt.run_id):
             items.append(

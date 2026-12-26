@@ -28,6 +28,7 @@ from phlo.cli.commands.services.tool_containers import (
     is_process,
     reached_from_here,
 )
+from phlo.cli.commands.services.tool_use import refuse_no_use
 from phlo.cli.commands.services.utils import (
     _emit_service_lifecycle_events,
     _get_service_overrides,
@@ -47,7 +48,6 @@ from phlo.config.project_secrets import (
 )
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
-from phlo.plugins.discovery.tool_card import ToolCard
 
 if TYPE_CHECKING:
     from phlo.plugins.compose.native import NativeProcessManager
@@ -86,7 +86,7 @@ def _refuse_container(service: ServiceDefinition, wanted_by: ServiceDefinition |
     """
     card = service.tool
     if card is not None:
-        refuse_no_use(card)
+        refuse_no_use(card, containers=False)
     if card is None and (wanted_by is None or is_process(wanted_by) or service.default):
         why = f"{service.name} only runs in a container"
         why += f", and {wanted_by.name} needs it" if wanted_by else ""
@@ -96,14 +96,6 @@ def _refuse_container(service: ServiceDefinition, wanted_by: ServiceDefinition |
     else:
         return
     raise _containers_required(why)
-
-
-def refuse_no_use(card: ToolCard) -> None:
-    """Refuse a tool that has nothing to do beside processes."""
-    if card.no_use_without_containers:
-        raise _containers_required(
-            f"{card.title} does not work in this lakehouse. {card.no_use_without_containers}"
-        )
 
 
 def _containers_required(why: str) -> click.ClickException:

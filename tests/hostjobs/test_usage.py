@@ -190,6 +190,18 @@ def test_containers_show_their_memory_and_how_long_they_are_up(
     assert (trino.cpu_percent, trino.mark, superset.mark) == (1.0, "ok", "off")
     assert (superset.running, superset.since, superset.memory_bytes) == (False, None, None)
 
+    # Some of the services can be processes beside the containers.
+    (tmp_path / ".phlo").mkdir()
+    pid = os.getpid()
+    state = {"superset": {"pid": pid}, "trino": {"pid": 2**30}, "api": {"pid": 2**30}}
+    (tmp_path / ".phlo" / "native-processes.json").write_text(json.dumps(state))
+    listed = [processes.Process(pid=pid, group=pid, memory_bytes=2048, seconds=1.0)]
+    monkeypatch.setattr(usage, "list_processes", lambda: listed)
+    found = {item.service: item for item in usage._reader(tmp_path)()}
+    assert (found["superset"].mark, found["superset"].memory_bytes) == ("ok", 2048)
+    assert found["trino"] == trino  # Its process ended, and the container took over.
+    assert (found["api"].running, found["api"].mark) == (False, "bad")
+
 
 TOOLS_BESIDE_PROCESSES = (
     "services:\n"

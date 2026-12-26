@@ -18,6 +18,7 @@ from phlo.cli.commands.services import processes, tool_containers
 from phlo.cli.commands.services.change_plan import chosen
 from phlo.cli.commands.services.ports import _load_environment, _requested_host_ports
 from phlo.cli.commands.services.running import broken_among, running_services
+from phlo.cli.commands.services.tool_use import why_no_use
 from phlo.cli.commands.services.utils import (
     _get_service_overrides,
     get_phlo_dir,
@@ -149,8 +150,8 @@ def tools_of(root: Path) -> list[Tool]:
             installed=name in services,
             in_container=not containers
             and not (name in services and tool_containers.is_process(services[name])),
-            no_use=None if containers else card.no_use_without_containers,
-            works_on=[] if containers or not card.no_use_without_containers else _works_on(card),
+            no_use=no_use,
+            works_on=_works_on(card) if no_use else [],
             support=support.get(name),
             port=_port(services[name], card, overrides.get(name, {}), env)
             if name in services
@@ -159,6 +160,7 @@ def tools_of(root: Path) -> list[Tool]:
             page=card.page,
         )
         for name, card in sorted(cards.items(), key=lambda item: item[1].title.lower())
+        for no_use in [why_no_use(card, config, containers=containers, added=enabled)]
     ]
 
 

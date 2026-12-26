@@ -19,7 +19,7 @@ The run ends like this:
 
 ```text
 Did not materialize *
-  dlt_order_items: PanderaContractValidationError: Pandera contract validation failed: 1 of 44 rows failed: quantity fails greater_than(0) (1) (not retried: the same input fails the same way on every attempt)
+  dlt_order_items: PanderaContractValidationError: Pandera contract validation failed: 1 of 44 rows failed: quantity is not more than 0 (1) (not retried: the same input fails the same way on every attempt)
   dlt_payments: FileNotFoundError: [Errno 2] No such file or directory: 'source/payments/2025-03-17.csv' (not retried: the same input fails the same way on every attempt)
   More: phlo logs --run 6fc7d0df
 ```
@@ -74,7 +74,7 @@ uv run phlo why dlt_order_items
 ```text
 dlt_order_items has failed since 2026-12-23 15:19 (1 attempt in the last run, 1 run).
 
-  Cause     NonRetryableRunError: PanderaContractValidationError: Pandera contract validation failed: 1 of 44 rows failed: quantity fails greater_than(0) (1) (not retried: the same input fails the same way on every attempt)
+  Cause     NonRetryableRunError: PanderaContractValidationError: Pandera contract validation failed: 1 of 44 rows failed: quantity is not more than 0 (1) (not retried: the same input fails the same way on every attempt)
   Probably  the code is 0a004a6e71 with uncommitted changes, and the last good run was on 0a004a6e71
   Not       as in the last good run: dlt_order_items > extract ok
   Effect    dlt_order_items: no table commit was recorded in this run

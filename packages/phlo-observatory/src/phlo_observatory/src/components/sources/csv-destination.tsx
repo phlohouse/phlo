@@ -20,6 +20,7 @@ import { FactGrid } from '@/components/ui/facts'
 import { Mono } from '@/components/phlo/status'
 import { Labelled } from '@/components/ui/field'
 import { Fold } from '@/components/ui/fold'
+import { counted } from '@/lib/words'
 import type { Column } from '@/components/ui/table'
 import type {
   UploadCandidate,
@@ -75,7 +76,7 @@ function useCandidate({ env, upload }: { env: string; upload: CsvUpload }) {
       if (!live) return
       setCheckingDestination(false)
       if (!matches(value)) {
-        setError('The destination response does not match this upload.')
+        setError('phlo answered about another file. Read the page again.')
         return
       }
       setReceipt(value)
@@ -88,7 +89,9 @@ function useCandidate({ env, upload }: { env: string; upload: CsvUpload }) {
         })
         if (!live) return
         if (!matches(result.receipt))
-          throw new Error('The preview response does not match this upload.')
+          throw new Error(
+            'phlo answered about another file. Read the page again.',
+          )
         setReceipt(result.receipt)
         setPreview(isLoaded(result.receipt) ? result : null)
       } catch (cause) {
@@ -96,7 +99,7 @@ function useCandidate({ env, upload }: { env: string; upload: CsvUpload }) {
           setError(
             cause instanceof Error
               ? cause.message
-              : 'Candidate preview is unavailable. Refresh the preview to try again.',
+              : 'The rows could not be read. Try again.',
           )
       } finally {
         if (live) setBusy(false)
@@ -108,7 +111,7 @@ function useCandidate({ env, upload }: { env: string; upload: CsvUpload }) {
   }, [env, upload.upload_id])
   function accept(value: UploadCandidate) {
     if (value.env !== env || value.upload_id !== upload.upload_id)
-      throw new Error('The destination response does not match this upload.')
+      throw new Error('phlo answered about another file. Read the page again.')
     setReceipt(value)
   }
   async function action(work: () => Promise<UploadCandidate>) {
@@ -121,11 +124,7 @@ function useCandidate({ env, upload }: { env: string; upload: CsvUpload }) {
       setPreview(null)
     } catch (cause) {
       if (currentIdentity.current === identityKey)
-        setError(
-          cause instanceof Error
-            ? cause.message
-            : 'Candidate operation failed.',
-        )
+        setError(cause instanceof Error ? cause.message : 'That did not work.')
     } finally {
       if (currentIdentity.current === identityKey) setBusy(false)
     }
@@ -141,9 +140,7 @@ function useCandidate({ env, upload }: { env: string; upload: CsvUpload }) {
     } catch (cause) {
       if (currentIdentity.current !== identityKey) return
       setError(
-        cause instanceof Error
-          ? cause.message
-          : 'Candidate readback is unavailable.',
+        cause instanceof Error ? cause.message : 'The rows could not be read.',
       )
       try {
         const result = await getUploadCandidate({ data: identity })
@@ -172,21 +169,21 @@ type CandidateState = ReturnType<typeof useCandidate>
 type DestinationProps = { env: string; upload: CsvUpload; dirty: boolean }
 
 function stageHeading(receipt: UploadCandidate | null) {
-  if (isLoaded(receipt)) return 'Candidate loaded'
-  if (!receipt || receipt.status === 'preparing') return 'Destination and load'
+  if (isLoaded(receipt)) return 'The table is loaded'
+  if (!receipt || receipt.status === 'preparing') return 'Load it on a branch'
   const headings = {
-    queued: 'Load queued',
-    running: 'Load running',
-    failed: 'Load failed',
-    prepared: 'Review and load',
-    planned: 'Review and load',
-    loaded: 'Check load status',
+    queued: 'Waiting to load',
+    running: 'Loading',
+    failed: 'The load failed',
+    prepared: 'Ready to load',
+    planned: 'Ready to load',
+    loaded: 'See how the load is doing',
   }
   return headings[receipt.status]
 }
 function refreshLabel(busy: boolean, completed: boolean) {
-  if (completed) return busy ? 'Refreshing preview…' : 'Refresh preview'
-  return busy ? 'Checking load…' : 'Check load status'
+  if (completed) return busy ? 'Reading the rows…' : 'Read the rows again'
+  return busy ? 'Looking…' : 'See how the load is doing'
 }
 
 export function CsvDestination(props: DestinationProps) {
@@ -206,7 +203,7 @@ function CsvDestinationPanel({ env, upload, dirty }: DestinationProps) {
   return (
     <section
       className="min-w-0 max-w-full space-y-5 rounded-xl border border-line p-5"
-      aria-label="CSV destination and load"
+      aria-label="Load it on a branch"
       aria-busy={busy || checkingDestination}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -219,7 +216,7 @@ function CsvDestinationPanel({ env, upload, dirty }: DestinationProps) {
           ) : null}
           {stageHeading(receipt)}
         </Heading>
-        <Badge variant={completed ? 'ok' : 'neutral'}>Separate candidate</Badge>
+        <Badge variant={completed ? 'ok' : 'neutral'}>On a branch</Badge>
       </div>
       <CandidateStage state={state} env={env} upload={upload} valid={valid} />
       {error ? (
@@ -259,12 +256,12 @@ function CandidateStage({
   valid: boolean
 }) {
   const { receipt, checkingDestination, busy, action } = state
-  if (checkingDestination) return <Said>Checking destination…</Said>
+  if (checkingDestination) return <Said>Looking for its table…</Said>
   if (isLoaded(receipt) && receipt)
     return (
       <div className="space-y-2">
         <p className="text-[13px]">
-          <strong>{receipt.row_count?.toLocaleString()} actual rows</strong> in{' '}
+          <strong>{counted(receipt.row_count ?? 0, 'row')}</strong> in{' '}
           <span className="break-all font-mono">{receipt.relation}</span>.
         </p>
         <BaseReference receipt={receipt} />
@@ -301,13 +298,12 @@ function DestinationSetup({
   return (
     <div className="space-y-4">
       <p className="text-[13px] text-muted-foreground">
-        Prepare a new bronze table on a separate candidate branch. Your saved
-        column review will be locked for this load. The base reference stays
-        separate; nothing is scheduled or merged.
+        phlo makes a new table on a branch of its own. The columns can’t be
+        changed after this. Nobody else’s tables change, and nothing is merged.
       </p>
-      <Labelled label="New table in bronze" className="max-w-lg">
+      <Labelled label="Call the table" className="max-w-lg">
         <Input
-          aria-label="New bronze table"
+          aria-label="Call the table"
           value={table}
           disabled={busy || Boolean(receipt)}
           onChange={(event) => setTable(event.target.value)}
@@ -331,11 +327,11 @@ function DestinationSetup({
           )
         }
       >
-        {busy ? 'Preparing…' : 'Prepare candidate destination'}
+        {busy ? 'Making it…' : 'Make the table on a branch'}
       </ActionButton>
       {!valid ? (
         <p className="text-[13px] text-muted-foreground">
-          Save a valid column review before preparing a destination.
+          Check all rows first. Every value has to fit its column.
         </p>
       ) : null}
     </div>
@@ -345,13 +341,13 @@ function DestinationSetup({
 function BaseReference({ receipt }: { receipt: UploadCandidate }) {
   return (
     <p className="text-[13px] text-muted-foreground">
-      Base reference {receipt.base_ref}{' '}
+      The branch <Mono>{receipt.base_ref}</Mono>{' '}
       {receipt.main_unchanged === true
-        ? 'is unchanged from preparation.'
+        ? 'is as it was.'
         : receipt.main_unchanged === false
-          ? 'changed independently since preparation; no merge was performed here.'
-          : 'has not been checked for changes since preparation.'}{' '}
-      The candidate remains separate.
+          ? 'changed since, but not by this load.'
+          : 'was not looked at since.'}{' '}
+      The new table is only on its own branch until someone merges it.
     </p>
   )
 }
@@ -377,28 +373,27 @@ function CandidateProgress({
       <FactGrid
         className="sm:grid-cols-2"
         items={[
-          ['Destination', <Mono>{receipt.relation}</Mono>],
-          ['Based on', <Mono>{receipt.base_ref}</Mono>],
+          ['Table', <Mono>{receipt.relation}</Mono>],
+          ['Branched from', <Mono>{receipt.base_ref}</Mono>],
         ]}
       />
       {waiting ? (
         <Said>
           {receipt.status === 'queued'
-            ? 'The load has been submitted.'
+            ? 'The load is waiting for its turn.'
             : 'The load is running.'}{' '}
-          Check its status to read the candidate rows after the run succeeds.
+          Look again in a moment to see the rows.
         </Said>
       ) : receipt.status === 'failed' ? (
         <p className="text-[13px] text-bad-ink">
-          The previous run failed. Prepare a new verified plan, then confirm the
-          retry. No retry starts automatically.
+          The last try failed. phlo does not try again by itself.
         </p>
       ) : (
         <p className="text-[13px] text-muted-foreground">
           {receipt.plan_hash
-            ? 'The load plan is ready for your confirmation.'
-            : 'The destination is prepared. Estimate the one-off load before confirming it.'}{' '}
-          The load writes only to this separate candidate.
+            ? 'phlo is ready to load it.'
+            : 'The table is there, still empty.'}{' '}
+          The load changes only this branch.
         </p>
       )}
       <CandidateActions
@@ -411,15 +406,15 @@ function CandidateProgress({
       />
       {receipt.status === 'planned' && receipt.plan_hash ? (
         <p className="text-[13px]">
-          One unpartitioned asset
+          One table
           {upload.row_count !== null
-            ? ` · ${upload.row_count.toLocaleString()} reviewed source rows`
+            ? `, ${counted(upload.row_count, 'row')}`
             : ''}
         </p>
       ) : null}
       {!valid && receipt.status === 'planned' ? (
         <p className="text-[13px] text-muted-foreground">
-          Save a valid column review before confirming the load.
+          Check all rows first. Every value has to fit its column.
         </p>
       ) : null}
     </div>
@@ -456,10 +451,10 @@ function CandidateActions({
             }
           >
             {receipt.status === 'failed'
-              ? 'Prepare verified retry plan'
+              ? 'Get ready to try again'
               : receipt.plan_hash
-                ? 'Refresh verified load plan'
-                : 'Estimate one-off load'}
+                ? 'Get ready again'
+                : 'Get ready to load'}
           </ActionButton>
           {receipt.status === 'planned' && receipt.plan_hash ? (
             <ActionButton
@@ -482,8 +477,8 @@ function CandidateActions({
               }
             >
               {receipt.attempts.length
-                ? 'Confirm retry into candidate'
-                : 'Confirm load into candidate'}
+                ? 'Try the load again'
+                : 'Load it on the branch'}
             </ActionButton>
           ) : null}
         </ActionGroup>
@@ -500,9 +495,9 @@ function CandidateEvidence({
   preview: UploadCandidatePreview | null
 }) {
   const fields = [
-    ['Candidate ref', receipt.candidate_ref],
-    ['Candidate hash', receipt.candidate_hash],
-    ['Base hash at preparation', receipt.base_hash],
+    ['Branch', receipt.candidate_ref],
+    ['Commit of the branch', receipt.candidate_hash],
+    ['Commit it branched from', receipt.base_hash],
     ['Run ID', receipt.run_id],
     ['Snapshot ID', receipt.snapshot_id],
     ['Query ID', preview?.query_id],
@@ -520,7 +515,7 @@ function CandidateEvidence({
   ]
   return (
     <div className="space-y-3 border-t border-line pt-4 text-xs">
-      <Fold title="Evidence">
+      <Fold title="What phlo wrote down">
         <FactGrid
           className="mt-4 sm:grid-cols-2"
           items={fields
@@ -529,7 +524,7 @@ function CandidateEvidence({
         />
       </Fold>
       {receipt.attempts.length ? (
-        <Fold title={<>Prior attempts ({receipt.attempts.length})</>}>
+        <Fold title={<>Earlier tries ({receipt.attempts.length})</>}>
           <ul className="mt-4 space-y-4">
             {receipt.attempts.map((attempt) => (
               <li key={attempt.run_id} className="space-y-2">
@@ -584,19 +579,19 @@ function CandidatePreview({
   return (
     <div className="min-w-0 max-w-full space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Heading level={3}>Loaded data</Heading>
+        <Heading level={3}>The rows in it</Heading>
         {technicalCount > 0 ? (
           <CheckLine
             checked={showTechnical}
             onCheckedChange={(on) => setShowTechnical(on)}
           >
-            Show technical columns ({technicalCount})
+            Show phlo’s own columns ({technicalCount})
           </CheckLine>
         ) : null}
       </div>
       {columns.length ? (
         <DataTable
-          label="Candidate table preview"
+          label="The rows in it"
           rows={preview.rows}
           columns={columns.map(
             (name): Column<(typeof preview.rows)[number]> => ({
@@ -615,14 +610,13 @@ function CandidatePreview({
         />
       ) : (
         <p className="text-[13px] text-muted-foreground">
-          No reviewed user columns are available in this preview. Show technical
-          columns to inspect the returned fields.
+          None of the file’s columns are here. Show phlo’s own columns to see
+          the others.
         </p>
       )}
       <p className="text-xs text-muted-foreground">
         Showing {preview.rows.length.toLocaleString()} of{' '}
-        {preview.row_count.toLocaleString()} actual rows from the pinned
-        candidate table.
+        {counted(preview.row_count, 'row')}.
       </p>
     </div>
   )

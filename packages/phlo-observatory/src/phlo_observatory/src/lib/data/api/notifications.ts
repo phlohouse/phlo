@@ -10,6 +10,8 @@ const itemSchema = z.object({
   title: z.string(),
   asset_id: z.string(),
   actor: z.string(),
+  /** Their email address, or their id where phlo knows no other name. */
+  actor_name: z.string(),
   kind: z.string(),
   occurred_at: z.string(),
   read: z.boolean(),

@@ -50,6 +50,7 @@ def _storage_readiness() -> dict[str, list[ReadinessCheck]]:
         "incidents": (
             "SELECT incident_id, env, asset_id, kind, title, status, owner, version, created_at, updated_at, severity, asset_ids, description, notify_qa, pause_downstream, origin FROM phlo.incident LIMIT 0",
             "SELECT * FROM phlo.incident_event LIMIT 0",
+            "SELECT subject, name FROM phlo.person LIMIT 0",
             "SELECT * FROM phlo.incident_signal LIMIT 0",
             "SELECT * FROM phlo.incident_command LIMIT 0",
             "SELECT * FROM phlo.incident_subscription LIMIT 0",

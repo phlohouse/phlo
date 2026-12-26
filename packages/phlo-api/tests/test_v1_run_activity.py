@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import sys
 from collections import Counter
 from dataclasses import replace
@@ -684,11 +685,60 @@ def test_a_warning_in_the_file_of_a_process_is_a_problem(lakehouse) -> None:
     (phlo / "native-logs" / "worker.log").write_text(
         "".join(f"{stamp} WARNING killed (signal 9)\n" for stamp in stamps)
         + f"{stamps[-1]} ready\nWARNING without a time\n"
+        "ERROR no such table\n"
     )
-    [seen] = _get(http, "run-activity/logs?level=problems")["entries"]
+    found = _get(http, "run-activity/logs?level=problems")
+    unusual = [item for item in found["unusual"] if item["subject"] == "worker"]
+    assert [(item["text"], item["dated"]) for item in unusual] == [("ERROR no such table", False)]
+    entries = [entry for entry in found["entries"] if entry["level"] == "warning"]
+    [seen] = [entry for entry in entries if entry["dated"]]
     assert (seen["source"], seen["level"], seen["count"]) == ("worker", "warning", 2)
     assert seen["text"].endswith("WARNING killed (signal 9)")
-    assert len(_get(http, "run-activity/logs?service=worker")["file_lines"]) == 5
+    # One without a date is about as old as the line above it.
+    [guessed] = [entry for entry in entries if not entry["dated"]]
+    assert (guessed["text"], guessed["at"]) == ("WARNING without a time", seen["at"])
+    assert len(_get(http, "run-activity/logs?service=worker")["file_lines"]) == 6
+
+
+def test_a_line_without_a_date_is_as_old_as_those_around_it(lakehouse) -> None:
+    _, house = lakehouse
+    phlo = house.root.parents[1]
+    (phlo / "native-logs").mkdir()
+    file = phlo / "native-logs" / "worker.log"
+    now = datetime.now(UTC).replace(microsecond=0)
+    old, new = now - timedelta(days=3), now - timedelta(minutes=5)
+    file.write_text(
+        "WARNING first\n"
+        f"{old:%Y-%m-%d %H:%M:%S} UTC ready\n"
+        "WARNING second\n"
+        f"{new:%Y-%m-%d %H:%M:%S} UTC ready\n"
+        "Traceback (most recent call last):\n"
+        '  File "worker.py", line 1, in <module>\n'
+        "ValueError: no such table\n"
+    )
+
+    def found(since: datetime) -> dict[str, datetime]:
+        problems = v1_activity_logs._file_problems(phlo.parent, "worker", since)
+        assert not any(problem.dated for problem in problems)
+        return {problem.text: problem.at for problem in problems}
+
+    # The second can be from any moment between the lines around it.
+    assert found(now - timedelta(days=1)) == {
+        "WARNING second": new,
+        "ERROR ValueError: no such table": new,
+    }
+    assert found(now - timedelta(days=4))["WARNING second"] == old
+    # A traceback after a date shows its error too.
+    file.write_text(
+        f"{new:%Y-%m-%d %H:%M:%S} UTC Traceback (most recent call last):\n  x\nKeyError: 1\n"
+    )
+    [dated] = v1_activity_logs._file_problems(phlo.parent, "worker", old)
+    assert (dated.text, dated.at, dated.dated) == ("ERROR KeyError: 1", new, True)
+    # With no date in it at all, the file's own is what is known.
+    file.write_text("WARNING third\n")
+    os.utime(file, (old.timestamp(), old.timestamp()))
+    assert found(now - timedelta(days=1)) == {}
+    assert found(now - timedelta(days=4)) == {"WARNING third": old}
 
 
 def test_the_journal_of_another_environment_is_not_shown(lakehouse) -> None:
