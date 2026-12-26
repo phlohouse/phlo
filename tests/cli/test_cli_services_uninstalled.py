@@ -1,6 +1,6 @@
 """A service phlo.yaml enables after its package stopped shipping it.
 
-phlo-airbyte used to ship Compose services and no longer does, so projects
+phlo-retired used to ship Compose services and no longer does, so projects
 that enabled them must get a clear way out instead of an unknown-name error.
 """
 
@@ -33,7 +33,7 @@ def project(monkeypatch: pytest.MonkeyPatch, tmp_path):
     (phlo_dir / "docker-compose.yml").write_text("services:\n  rustfs: {}\n")
     config_file = tmp_path / "phlo.yaml"
     config_file.write_text(
-        yaml.dump({"name": "demo", "services": {"enabled": ["airbyte"], "disabled": []}})
+        yaml.dump({"name": "demo", "services": {"enabled": ["retired"], "disabled": []}})
     )
     return phlo_dir, config_file
 
@@ -53,11 +53,11 @@ def test_start_names_the_enabled_service_no_package_provides(
         lambda *_a, **_kw: pytest.fail("must fail before contacting the backend"),
     )
 
-    result = CliRunner().invoke(start_module.start_cmd, ["--service", "rustfs,airbyte"])
+    result = CliRunner().invoke(start_module.start_cmd, ["--service", "rustfs,retired"])
 
     assert result.exit_code != 0
-    assert "phlo.yaml enables airbyte, which no installed package provides" in result.output
-    assert "Run: phlo services remove airbyte --yes" in result.output
+    assert "phlo.yaml enables retired, which no installed package provides" in result.output
+    assert "Run: phlo services remove retired --yes" in result.output
 
 
 def test_remove_forgets_the_enabled_service_no_package_provides(
@@ -72,15 +72,15 @@ def test_remove_forgets_the_enabled_service_no_package_provides(
         remove_module, "_regenerate_compose", lambda _d, config, _p: regenerated.append(config)
     )
 
-    refused = CliRunner().invoke(remove_module.remove_cmd, ["airbyte", "--keep-running"])
+    refused = CliRunner().invoke(remove_module.remove_cmd, ["retired", "--keep-running"])
     assert refused.exit_code == 2, refused.output
     assert regenerated == []
-    result = CliRunner().invoke(remove_module.remove_cmd, ["airbyte", "--keep-running", "--yes"])
+    result = CliRunner().invoke(remove_module.remove_cmd, ["retired", "--keep-running", "--yes"])
     assert result.exit_code == 0, result.output
-    assert "Removed 'airbyte' from phlo.yaml" in result.output
+    assert "Removed 'retired' from phlo.yaml" in result.output
     services = yaml.safe_load(config_file.read_text())["services"]
-    assert "airbyte" not in services.get("enabled", [])
-    assert "airbyte" not in services.get("disabled", [])
+    assert "retired" not in services.get("enabled", [])
+    assert "retired" not in services.get("disabled", [])
     assert len(regenerated) == 1
 
 

@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
 from click.testing import CliRunner, Result
 
-from phlo.cli.commands.services import containerless, package_tools, processes
+from phlo.cli.commands.services import containerless, package_tools, processes, uninstalled
+from phlo.cli.commands.services import running as running_module
 from phlo.cli.commands.services.add import add_cmd
 from phlo.cli.commands.services.change_plan import Part
 from phlo.cli.commands.services.remove import remove_cmd
 from phlo.cli.commands.services.tools import tools_of
 from phlo.plugins import project_install
+from phlo.plugins.compose.artifacts import HOST_IDENTITY_LABEL
 
 _PYPROJECT = '[project]\nname = "shop"\ndependencies = ["phlo[puddle]"{more}]\n'
 
@@ -134,3 +137,25 @@ def test_taking_out_a_package_that_another_one_needs_is_refused(
     monkeypatch.setattr(project_install.shutil, "which", lambda _name: "true")
     with pytest.raises(project_install.PluginInstallError, match="Another package"):
         project_install.drop_from_project(tmp_path, "phlo-sling")
+
+
+def test_with_containers_those_that_read_the_projects_packages_start_again(
+    project: _Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (project.root / "phlo.yaml").write_text("name: shop\n")
+    home = {"labels": {HOST_IDENTITY_LABEL: "/opt/dagster"}}
+    compose = {"services": {"dagster": home, "dagster-code": home, "trino": {"image": "x"}}}
+    (project.root / ".phlo" / "docker-compose.yml").write_text(json.dumps(compose))
+    monkeypatch.setattr(uninstalled, "running_services", lambda *_args: ["dagster", "trino"])
+    commands: list[list[str]] = []
+
+    def compose_ran(command: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        commands.append(command)
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(running_module, "compose_base_cmd", lambda **_kwargs: ["compose"])
+    monkeypatch.setattr(running_module, "run_compose", compose_ran)
+    change = _data(_run(add_cmd, "sling", "--check", "--json"))
+    assert [part["name"] for part in change["restarts"]] == ["dagster"]
+    assert _run(add_cmd, "sling").exit_code == 0
+    assert commands == [["compose", "restart", "dagster", "dagster-code"]]

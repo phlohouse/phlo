@@ -24,7 +24,7 @@ type KindsRead =
 /** Where the packages are that add more kinds to this list. */
 const MoreKinds = () => (
   <>
-    Files, Sling, Fivetran and others are under{' '}
+    More ways to load data, such as Files, Sling and Fivetran, are under{' '}
     <Link
       to="/tools"
       search={(before) => ({ env: before.env })}
@@ -32,7 +32,7 @@ const MoreKinds = () => (
     >
       Tools
     </Link>
-    . Once added, they are on this list too.
+    .
   </>
 )
 
