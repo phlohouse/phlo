@@ -128,6 +128,35 @@ const places = [
   place('minio', 'service', 'minio', 21_000_000_000),
 ]
 
+const running = {
+  running: true,
+  mark: 'ok',
+  stopped: false,
+  can_stop: true,
+  since: '2026-10-19T09:00:00Z',
+  memory_bytes: 2147483648,
+  cpu_percent: 12.5,
+}
+const down = {
+  running: false,
+  mark: 'off',
+  stopped: true,
+  can_stop: false,
+  since: null,
+  memory_bytes: null,
+  cpu_percent: null,
+}
+const onHost = (name, about, needs) => ({
+  service: name,
+  about,
+  needs,
+  carries_pages: false,
+  close_to_limit: false,
+  memory_limit_bytes: 4294967296,
+  history: [],
+  ...running,
+})
+
 const service = (name) => ({ name, description: `What ${name} does` })
 
 export function hostAnswers() {
@@ -305,7 +334,17 @@ export function hostAnswers() {
       }),
     'tools.remove.look': () => change({ stops: [service('superset')] }),
   }
+  const services = [
+    onHost('warehouse', 'Answers queries on your tables', []),
+    onHost('reports', 'Draws charts from your tables', ['warehouse']),
+  ]
+  const turn = (names, to) =>
+    services
+      .filter((one) => names.includes(one.service))
+      .forEach((one) => Object.assign(one, to))
   const does = {
+    'services.stop': ({ services: names }) => turn(names, down),
+    'services.start.chosen': ({ services: names }) => turn(names, running),
     'storage.tidy': ({ tables }) =>
       lake.tables
         .filter(({ table }) => tables.includes(table))
@@ -414,6 +453,7 @@ export function hostAnswers() {
       })
       return { ...jobs[0], state: 'running', finished_at: null }
     }
+    if (about === '/host-services') return { seen_at: now(), items: services }
     if (about === '/host-jobs') return { helper, items: jobs }
     const job = jobs.find(({ id }) => about === `/host-jobs/${id}`)
     return job ? { ...job, lines: ['Doing it'] } : undefined

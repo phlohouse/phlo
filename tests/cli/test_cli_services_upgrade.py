@@ -345,7 +345,11 @@ def test_legacy_development_activation_is_reviewed_idempotent_and_preserves_cust
         (tmp_path / ".phlo/overrides/compose.yaml").write_text(
             "services:\n  phlo-api:\n    network_mode: host\n"
         )
-    before = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+    before = {
+        p: p.read_bytes()
+        for p in tmp_path.rglob("*")
+        if p.is_file() and p.parent.name != "audit"  # It also keeps what was refused.
+    }
     options = ["--observatory-dev", "--auth", "--output", str(tmp_path / "review.json")]
     result = runner.invoke(upgrade_cmd, [*options, "--dry-run"])
     assert result.exit_code == 0, result.output

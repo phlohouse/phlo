@@ -17,7 +17,7 @@ from phlo.capabilities.support_status import load_support_manifest
 from phlo.cli.commands.services import processes, tool_containers
 from phlo.cli.commands.services.change_plan import chosen
 from phlo.cli.commands.services.ports import _load_environment, _requested_host_ports
-from phlo.cli.commands.services.running import broken_among, running_services
+from phlo.cli.commands.services.running import broken_among, running_services, stopped_among
 from phlo.cli.commands.services.tool_use import why_no_use
 from phlo.cli.commands.services.utils import (
     _get_service_overrides,
@@ -135,7 +135,8 @@ def tools_of(root: Path) -> list[Tool]:
     cards |= {name: service.tool for name, service in services.items() if service.tool}
     here = sorted(added & cards.keys())
     looked_at = here if containers else sorted(set(here) & set(tool_containers.names(root)))
-    failing = broken_among(get_project_name(), looked_at) if looked_at else []
+    failing = set(broken_among(get_project_name(), looked_at)) if looked_at else set()
+    failing -= stopped_among(get_project_name(), failing)
     return [
         Tool(
             name=card.add_as or name,

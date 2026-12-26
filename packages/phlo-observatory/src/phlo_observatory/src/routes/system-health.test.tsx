@@ -87,6 +87,9 @@ const service = (name: string, memory: number, cpu: number | null) => ({
   close_to_limit: false,
   cpu_percent: cpu,
   needs: [],
+  stopped: false,
+  can_stop: true,
+  carries_pages: false,
   history: [],
 })
 const services: HostServices = {

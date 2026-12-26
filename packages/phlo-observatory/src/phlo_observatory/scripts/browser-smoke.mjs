@@ -233,6 +233,21 @@ async function lookAfter() {
   await browser('wait', '--text', 'Superset is in.')
   await browser('wait', '--text', '1 added, 1 more to choose from')
   await capture('01u-tool-added')
+  await browser('open', `${base}/services?env=staging&pick=warehouse`)
+  await browser('wait', '--text', '2 of 2 working')
+  await press('Stop')
+  await browser('wait', '--text', 'reports needs it')
+  await capture('01ta-stop-a-service')
+  await confirm('Stop warehouse')
+  await browser('wait', '--text', 'warehouse is stopped')
+  await press('Close')
+  await browser('wait', '--text', '1 of 2 working, 1 stopped')
+  await capture('01tb-stopped-service')
+  await press('Start')
+  await confirm('Start warehouse')
+  await browser('wait', '--text', 'warehouse started')
+  await press('Close')
+  await browser('wait', '--text', '2 of 2 working')
   await browser('open', `${base}/passwords?env=staging`)
   await browser('wait', '--text', 'older than 90 days')
   await capture('01x-passwords')
@@ -292,6 +307,8 @@ async function lookAfter() {
     'upgrades.apply',
     'moves.go',
     'tools.add',
+    'services.stop',
+    'services.start.chosen',
     'secrets.swap',
     'secrets.set',
     'settings.set',

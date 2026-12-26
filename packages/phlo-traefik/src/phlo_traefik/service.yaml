@@ -14,6 +14,9 @@ image: traefik:v3.7.9@sha256:652929a140a32d7cafafb13c6cdfab5376cfeff800f51397b87
 
 depends_on:
   - traefik-docker
+
+carries_pages: true
+
 # Sign-in is the project's choice (`phlo services init --auth`). When the
 # stack has it, the generator makes every route require sign-in and makes the
 # ingress wait for the sign-in service; without it the ingress runs open, like

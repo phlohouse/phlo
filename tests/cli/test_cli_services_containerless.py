@@ -201,6 +201,28 @@ def test_stopped_services_are_listed_and_start_again(project: Path) -> None:
     assert listed["store"] == "running" and "boxed" not in listed
 
 
+def test_a_service_that_is_stopped_alone_stays_known_until_it_starts(project: Path) -> None:
+    _phlo("services", "add", "screen")
+    assert _phlo("services", "stop", "--service", "screen").exit_code == 0
+    assert native.stopped_processes(project) == ["screen"]
+    assert _running() == {"store", "runner"}
+
+    # What it needs starts with it, and what runs keeps running.
+    _phlo("services", "stop", "--service", "store")
+    before = _pids(project)["runner"]
+    assert _phlo("services", "start", "--service", "screen").exit_code == 0
+    assert _running() == {"store", "screen", "runner"}
+    assert (native.stopped_processes(project), _pids(project)["runner"]) == ([], before)
+
+    # A restart is no stop, and neither is a removal.
+    assert _phlo("services", "restart", "--service", "screen").exit_code == 0
+    assert native.stopped_processes(project) == []
+    _phlo("services", "stop")
+    assert native.stopped_processes(project) == ["runner", "screen", "store"]
+    _phlo("services", "remove", "screen", "--yes")
+    assert native.stopped_processes(project) == []
+
+
 def test_a_clone_starts_from_what_git_keeps(project: Path) -> None:
     """The secrets are committed encrypted; the settings beside them are not."""
     _phlo("services", "add", "screen", "--no-start")
@@ -509,8 +531,14 @@ def test_a_tool_runs_in_a_container_beside_the_processes(project: Path, engine: 
 
     assert _phlo("services", "stop").exit_code == 0
     assert _running() == set()
+    assert "notes" in native.stopped_processes(project)
     assert _phlo("services", "start").exit_code == 0
     assert _running() == {"store", "screen", "runner", "notes"}
+    assert native.stopped_processes(project) == []
+    _phlo("services", "stop", "--service", "notes")
+    assert native.stopped_processes(project) == ["notes"]
+    _phlo("services", "start", "--service", "notes")
+    assert native.stopped_processes(project) == []
 
     removed = _phlo("services", "remove", "notebook", "--yes")
     assert removed.exit_code == 0, removed.output

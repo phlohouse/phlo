@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import replace
 from pathlib import Path
 from time import monotonic as _readiness_monotonic
@@ -23,6 +23,7 @@ import click
 import yaml
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
+from phlo.cli.commands.services import processes
 from phlo.cli.commands.services.common import (
     default_compose_profiles,
     default_compose_service_names,
@@ -77,6 +78,7 @@ from phlo.config.project_secrets import (
 from phlo.logging import get_logger
 from phlo.plugins.compose.env import missing_generated_secrets, update_env_settings
 from phlo.plugins.compose.git_source import git_source_env
+from phlo.plugins.compose.native import forget_stopped, stopped_processes
 from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.yaml_reader import load_yaml
@@ -841,13 +843,15 @@ def start_cmd(
     )
 
     environment = _resolve_start_environment(phlo_dir, Path.cwd())
+    resolved_services, as_processes = _beside_processes(services_list, resolved_services)
 
     # If native dev services are enabled, start Docker services excluding native ones,
     # then start native processes for the excluded services.
     skip_docker_compose, docker_services_list, native_to_start = _plan_start_modes(
-        native, project_name, resolved_services
+        native, project_name, resolved_services, as_processes
     )
     native = bool(native_to_start)
+    _forget_stopped(services_list, native_to_start)
 
     docker_service_names: list[str] = []
     if not skip_docker_compose:
@@ -901,7 +905,8 @@ def start_cmd(
             # Activating an enabled service's profile must not start the rest of
             # that profile, so a plain start with profiles names its targets.
             docker_services_list if services_list or native or compose_profiles else [],
-            no_deps=native,
+            # Nor may a container start for what runs as a process already.
+            no_deps=native or bool(services_list and processes.running(Path.cwd())),
         )
 
     from phlo.runs.recorder import Asked
@@ -1226,6 +1231,53 @@ def _start_beside(services: list[str]) -> None:
     start_with_services(Path.cwd(), services)
 
 
+def _beside_processes(
+    names: list[str], services: list[ServiceDefinition]
+) -> tuple[list[ServiceDefinition], set[str]]:
+    """What starts for ``names`` in a project that runs some of its services as processes.
+
+    A service that is a process here stays one, and one that is only needed and runs is left
+    alone. Returns what to start, and which of that are processes. Without names it is all as
+    asked for.
+    """
+    if not names:
+        return services, set()
+    root = Path.cwd()
+    up, own = set(processes.running(root)), set(processes.own(root))
+    known = {service.name: service for service in services}
+    needed, waiting = set[str](), [name for name in names if name in known]
+    while waiting:
+        name = waiting.pop()
+        if name not in needed:
+            needed.add(name)
+            waiting.extend(need for need in known[name].depends_on if need in known.keys() - up)
+
+    def prepares_a_process(service: ServiceDefinition) -> bool:
+        """It cannot reach one from a container, and what a process needs is there already."""
+        return not own.isdisjoint(service.depends_on) or any(
+            service.name in known[name].depends_on for name in own & known.keys()
+        )
+
+    chosen = [
+        service
+        for service in services
+        if service.name in needed or (service.name not in up and not prepares_a_process(service))
+    ]
+    return chosen, {service.name for service in chosen} & own
+
+
+def _forget_stopped(names: list[str], native: list[ServiceDefinition]) -> None:
+    """What starts in a container is no process that someone stopped any more.
+
+    The processes among them forget it themselves, once they run.
+    """
+    root = Path.cwd()
+    waiting = {service.name for service in native}
+    gone = {name for name in stopped_processes(root) if name not in waiting}
+    if gone := gone.intersection(names) if names else gone:
+        forget_stopped(root, gone)
+
+
 def _needed_in_containers(services: list[ServiceDefinition], native: set[str]) -> set[str]:
     """Those of ``native`` that a container needs, which looks for them on the containers' network."""
     needed: set[str] = set()
@@ -1242,9 +1294,13 @@ def _plan_start_modes(
     native: bool,
     project_name: str,
     resolved_services: list[ServiceDefinition],
+    as_processes: Collection[str] = (),
 ) -> tuple[bool, list[str], list[ServiceDefinition]]:
-    """Partition the complete ordered selection without rediscovery or re-expansion."""
-    native_service_names: set[str] = set()
+    """Partition the complete ordered selection without rediscovery or re-expansion.
+
+    ``as_processes`` are processes also without ``--native``, because they were before.
+    """
+    native_service_names: set[str] = set(as_processes)
     if native:
         from phlo.plugins.compose.native import NativeProcessManager
 

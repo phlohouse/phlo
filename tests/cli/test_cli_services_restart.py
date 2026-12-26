@@ -11,6 +11,7 @@ from subprocess import CompletedProcess
 from click.testing import CliRunner
 
 from phlo.cli.commands.services.restart import restart_cmd
+from phlo.plugins.compose.native import note_stopped
 
 
 def test_services_restart_requires_initialized_services(monkeypatch, tmp_path) -> None:
@@ -186,3 +187,16 @@ def test_processes_and_containers_restart_together(monkeypatch, tmp_path) -> Non
     CliRunner().invoke(restart_cmd, ["--backend", "docker", "--service", "postgres"])
     assert again == [[]]
     assert calls[-1][-3:] == ["up", "-d", "postgres"]
+
+
+def test_a_process_that_someone_stopped_restarts_as_a_process(monkeypatch, tmp_path) -> None:
+    calls, _ = _restart_project(monkeypatch, tmp_path)
+    module = "phlo.cli.commands.services.restart"
+    again: list[list[str]] = []
+    monkeypatch.setattr(f"{module}.processes.restart", again.append)
+    note_stopped(tmp_path, ["notebooks"])
+
+    result = CliRunner().invoke(restart_cmd, ["--service", "notebooks"])
+
+    assert result.exit_code == 0, result.output
+    assert (again, calls) == ([["notebooks"]], [])

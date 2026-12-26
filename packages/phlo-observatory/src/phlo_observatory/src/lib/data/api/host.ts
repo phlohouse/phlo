@@ -74,6 +74,12 @@ const servicesSchema = z.object({
       /** Of one processor core, so two busy cores are 200. */
       cpu_percent: z.number().nullable(),
       needs: z.array(z.string()),
+      /** Someone stopped it, so nothing is wrong with it. */
+      stopped: z.boolean(),
+      /** It runs, and a page may stop it. */
+      can_stop: z.boolean(),
+      /** The pages themselves need it, so they do not stop it. */
+      carries_pages: z.boolean(),
       /** The last 24 hours by half hour, oldest first. */
       history: z.array(
         z.object({

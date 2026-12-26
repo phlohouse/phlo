@@ -228,6 +228,7 @@ def test_the_services_are_read_once_someone_looks(root):
     store.write_private(root / store.RECORDS / "services-history.jsonl", json.dumps(reading))
     [trino] = client.get("/api/v1/host-services").json()["items"]
     assert (trino["memory_bytes"], trino["close_to_limit"]) == (5, False)
+    assert (trino["stopped"], trino["can_stop"], trino["carries_pages"]) == (False, False, False)
     [point] = trino["history"]
     assert (point["mark"], point["memory_bytes"], point["cpu_percent"]) == ("bad", 5, 1.5)
     seen.seen_at = now - timedelta(hours=1)

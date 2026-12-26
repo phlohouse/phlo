@@ -47,6 +47,7 @@ from phlo.config.project_secrets import (
     project_env_layers,
 )
 from phlo.logging import get_logger
+from phlo.plugins.compose.native import forget_stopped, note_stopped, stopped_processes
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 
 if TYPE_CHECKING:
@@ -159,8 +160,11 @@ def _running(state: Mapping[str, dict]) -> list[str]:
     return [name for name, entry in state.items() if _pid_running(entry.get("pid"))]
 
 
-def stop(names: Iterable[str] = ()) -> list[str]:
-    """Stop the named services, or all; what others need stops last. Returns the stopped ones."""
+def stop(names: Iterable[str] = (), *, asked: bool = False) -> list[str]:
+    """Stop the named services, or all; what others need stops last. Returns the stopped ones.
+
+    ``asked`` is for someone who wants them down, and not for a command that starts them again.
+    """
     names = list(names)
     # Kept in the order they started, so the reverse is safe.
     state = _load_native_state(Path.cwd())
@@ -169,12 +173,19 @@ def stop(names: Iterable[str] = ()) -> list[str]:
     if targets:
         click.echo(f"Stopping {', '.join(targets)}...")
         _stop_native_services(Path.cwd(), tuple(targets), uuid4().hex)
+    if asked:
+        note_stopped(Path.cwd(), set(targets) - set(running(Path.cwd())))
     return targets
 
 
 def running(root: Path) -> list[str]:
     """The services that are processes now, also in a project that can use containers."""
     return sorted(_running(_load_native_state(root)))
+
+
+def own(root: Path) -> list[str]:
+    """The services that are processes here: those that run, and those someone stopped."""
+    return sorted({*running(root), *stopped_processes(root)})
 
 
 def _in_order(names: Collection[str]) -> list[ServiceDefinition]:
@@ -510,6 +521,7 @@ async def _launch_native_services(
             invocation_started_names.add(svc.name)
             state.update({svc.name: started[svc.name]})
             _save_native_state(project_root, state)
+            forget_stopped(project_root, [svc.name])
             _emit_service_lifecycle_events(
                 "post_start",
                 [svc.name],

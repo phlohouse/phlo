@@ -25,6 +25,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(tools_module, "running_services", lambda *_args: ["grafana", "loki"])
     monkeypatch.setattr(tools_module, "broken_among", lambda *_args: ["loki"])
+    monkeypatch.setattr(tools_module, "stopped_among", lambda *_args: set())
     return tmp_path
 
 
@@ -55,6 +56,13 @@ def test_each_tool_says_how_it_stands(project: Path) -> None:
     assert not any(tool["in_container"] or tool["no_use"] for tool in tools.values())
     # What a lakehouse cannot do without is no tool.
     assert not {"postgres", "minio", "trino", "dagster"} & tools.keys()
+
+
+def test_a_tool_that_someone_stopped_is_not_failing(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tools_module, "stopped_among", lambda _project, names: {"loki"} & names)
+    assert not _listed()["loki"]["failing"]
 
 
 def test_a_tool_whose_package_is_not_installed_is_listed_too(

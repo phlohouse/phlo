@@ -1061,26 +1061,15 @@ export function startApiFixture({
       },
       '/api/v1/services': {
         ...page,
+        items: ['warehouse', 'reports'].map((id) => ({
+          id,
+          status: 'healthy',
+          observed_at: new Date().toISOString(),
+          response_time_seconds: 0.012,
+          definition_state: 'configured',
+        })),
         dagster_location: 'fixture-location',
         nessie_ref: ref,
-      },
-      '/api/v1/host-services': {
-        seen_at: '2026-10-19T11:00:00Z',
-        items: [
-          {
-            service: 'warehouse',
-            running: true,
-            mark: 'ok',
-            close_to_limit: false,
-            cpu_percent: 12.5,
-            needs: [],
-            history: [],
-            about: 'Answers queries on your tables',
-            since: '2026-10-19T09:00:00Z',
-            memory_bytes: 2147483648,
-            memory_limit_bytes: 4294967296,
-          },
-        ],
       },
       '/api/v1/host-health': {
         seen_at: '2026-10-19T11:00:00Z',

@@ -5,6 +5,7 @@ import { PlusIcon, SquareTerminalIcon } from 'lucide-react'
 import { z } from 'zod'
 import { getUpcoming } from '@/lib/data/api/activity'
 import { getWapRuns } from '@/lib/data/api/branches'
+import { environmentServices, serviceHealthLabel } from '@/lib/data/api/client'
 import { getHostJobs, getHostServices } from '@/lib/data/api/host'
 import { homeTitle, homeView } from '@/lib/home'
 import { failureMarks } from '@/lib/marks'
@@ -26,7 +27,7 @@ import { Start } from '@/components/file-tables/start'
 import { Day, DayInFull, DaySide, useDay } from '@/components/home/day'
 import { Later } from '@/components/home/later'
 import { AlertsDialog } from '@/components/host/alerts'
-import { useRestart } from '@/components/host/restart'
+import { useServiceChange } from '@/components/host/service-change'
 import { HealthPane } from '@/components/host/health-pane'
 import { LastDay, ServicePane } from '@/components/host/service-pane'
 import { servicesDown } from '@/components/phlo/nav-badges'
@@ -149,6 +150,19 @@ const isNew = ({ tables, reasons, running }: Activity) =>
   !running.length &&
   (!tables.total || (tables.never_loaded === tables.total && !reasons.length))
 
+function ServicesBadge({ services }: { services: Services }) {
+  const down = servicesDown(services).length
+  if (down) return <Badge variant="bad">{counted(down, 'service')} down</Badge>
+  const stopped = environmentServices(services).filter(
+    (service) => serviceHealthLabel(service) === 'stopped',
+  ).length
+  return stopped ? (
+    <Badge>{counted(stopped, 'service')} stopped</Badge>
+  ) : (
+    <Badge variant="ok">All services running</Badge>
+  )
+}
+
 function NewProject({
   env,
   activity,
@@ -161,7 +175,6 @@ function NewProject({
   health: HostHealth | null
 }) {
   useRefresh(30)
-  const down = services ? servicesDown(services) : []
   const short = health ? runningShort(health) : []
   const described = activity.tables.total
   return (
@@ -178,11 +191,7 @@ function NewProject({
             ))}
             {services ? (
               <Link to="/services" search={{ env }}>
-                <Badge variant={down.length ? 'bad' : 'ok'}>
-                  {down.length
-                    ? `${counted(down.length, 'service')} down`
-                    : 'All services running'}
-                </Badge>
+                <ServicesBadge services={services} />
               </Link>
             ) : null}
           </>
@@ -266,11 +275,11 @@ function Home({
   const navigate = Route.useNavigate()
   const zone = useTimeZone()
   const now = activity.observed_at
-  const { restart, dialog, going } = useRestart(env, host)
+  const all = services ? servicesNow(services, seen) : []
+  const { onChange, dialog, going } = useServiceChange(env, host, all)
   useRefresh(30, !going)
   const teams = useTeams(env, activity)
   const view = homeView(activity, teams.shown)
-  const all = services ? servicesNow(services, seen) : []
   const wrong = troubled(all)
   const down = wrong.filter(({ mark }) => mark === 'bad').length
   const short = health ? runningShort(health) : []
@@ -314,7 +323,7 @@ function Home({
           all={all}
           jobs={host?.items ?? []}
           now={now}
-          onRestart={restart}
+          onChange={onChange}
           onPick={(id) =>
             void navigate({ to: '/services', search: { env, pick: id } })
           }

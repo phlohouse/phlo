@@ -74,12 +74,26 @@ class DockerContainerState(BaseModel):
     finished_at: str | None = Field(default=None, alias="FinishedAt")
     exit_code: int | None = Field(default=None, alias="ExitCode")
     oom_killed: bool | None = Field(default=None, alias="OOMKilled")
+    status: str = Field(default="", alias="Status")
+    error: str = Field(default="", alias="Error")
     health: DockerHealth = Field(default_factory=DockerHealth, alias="Health")
 
 
 class DockerContainerConfig(BaseModel):
     model_config = ConfigDict(strict=True, frozen=True)
     labels: dict[str, str] = Field(default_factory=dict, alias="Labels")
+
+
+class DockerRestartPolicy(BaseModel):
+    model_config = ConfigDict(strict=True, frozen=True)
+    name: str = Field(default="", alias="Name")
+
+
+class DockerHostConfig(BaseModel):
+    model_config = ConfigDict(strict=True, frozen=True)
+    restart_policy: DockerRestartPolicy = Field(
+        default_factory=DockerRestartPolicy, alias="RestartPolicy"
+    )
 
 
 class DockerInspectContainer(BaseModel):
@@ -89,6 +103,7 @@ class DockerInspectContainer(BaseModel):
     restart_count: int | None = Field(default=None, alias="RestartCount", ge=0)
     state: DockerContainerState = Field(alias="State")
     config: DockerContainerConfig = Field(default_factory=DockerContainerConfig, alias="Config")
+    host_config: DockerHostConfig = Field(default_factory=DockerHostConfig, alias="HostConfig")
 
 
 def parse_docker_payload[T: BaseModel](model: type[T], payload: object) -> T:

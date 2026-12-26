@@ -60,6 +60,28 @@ def _detail(**changes: Any) -> ContainerDetail:
         ({"status": "exited"}, "completed", None),
         ({"status": "exited", "exit_code": 143}, "stopped", None),
         ({"status": "exited", "exit_code": 2}, "failed", "exited with code 2"),
+        # The runtime starts it again after any other end, so someone stopped it.
+        (
+            {"status": "exited", "exit_code": 2, "restart_policy": "unless-stopped"},
+            "stopped",
+            None,
+        ),
+        ({"status": "exited", "restart_policy": "always"}, "stopped", None),
+        (
+            {
+                "status": "exited",
+                "exit_code": 127,
+                "restart_policy": "unless-stopped",
+                "start_error": "no such file",
+            },
+            "failed",
+            "exited with code 127",
+        ),
+        (
+            {"status": "exited", "exit_code": 2, "restart_policy": "on-failure"},
+            "failed",
+            "exited with code 2",
+        ),
         (
             {"status": "exited", "exit_code": 137, "out_of_memory": True},
             "failed",

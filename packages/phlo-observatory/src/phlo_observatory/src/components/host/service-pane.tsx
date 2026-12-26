@@ -25,6 +25,7 @@ import {
   PickHeader,
 } from '@/components/ui/split'
 import type { Steps } from '@/components/activity/cause'
+import type { ServiceChange } from '@/components/host/service-change'
 import type { HostJob } from '@/lib/data/api/host'
 import type { OnHost, ServiceNow } from '@/lib/services'
 import type { Env } from '@/lib/data/types'
@@ -53,7 +54,7 @@ export function ServicePane({
   all,
   jobs,
   now,
-  onRestart,
+  onChange,
   onPick,
   ...steps
 }: Steps & {
@@ -63,7 +64,7 @@ export function ServicePane({
   /** What the computer did lately. */
   jobs: Array<HostJob>
   now: string
-  onRestart: ((id: string) => void) | null
+  onChange: ((what: ServiceChange, id: string) => void) | null
   /** Shows another service. */
   onPick: (id: string) => void
 }) {
@@ -76,42 +77,73 @@ export function ServicePane({
         title={id}
         {...steps}
         actions={
-          ours && onRestart ? (
-            <Button onClick={() => onRestart(id)}>Restart</Button>
+          ours && onChange ? (
+            <ChangeIt service={service} onChange={onChange} />
           ) : null
         }
       >
         {service.about ?? 'A service of this lakehouse.'}
+        {onChange && host?.carries_pages
+          ? ' These pages need it, so they cannot stop it.'
+          : null}
       </PickHeader>
       {service.detail ? (
         <Notice tone={service.mark === 'bad' ? 'bad' : 'warn'} strip>
           {service.detail}
         </Notice>
       ) : null}
-      <FactStrip
-        items={[
-          ['State', service.says],
-          [
-            'Memory',
-            host?.memory_bytes
-              ? memory(host.memory_bytes, host.memory_limit_bytes)
-              : 'Not known',
-          ],
-          [
-            'Answers in',
-            service.answers_in === null
-              ? 'Not measured'
-              : service.answers_in < 1
-                ? `${Math.max(1, Math.round(service.answers_in * 1000))} ms`
-                : span(service.answers_in),
-          ],
-          ['Up for', host?.since ? lasting(host.since, now) : 'Not known'],
-        ]}
-      />
+      <HowItIs service={service} now={now} />
       {host ? <Day host={host} zone={zone} now={now} /> : null}
       {host ? <Around service={id} all={all} onPick={onPick} /> : null}
       <Changes service={id} jobs={jobs} zone={zone} now={now} />
       <ServiceLog env={env} service={id} zone={zone} />
+    </>
+  )
+}
+
+function HowItIs({ service, now }: { service: ServiceNow; now: string }) {
+  const { host } = service
+  return (
+    <FactStrip
+      items={[
+        ['State', service.says],
+        [
+          'Memory',
+          host?.memory_bytes
+            ? memory(host.memory_bytes, host.memory_limit_bytes)
+            : 'Not known',
+        ],
+        [
+          'Answers in',
+          service.answers_in === null
+            ? 'Not measured'
+            : service.answers_in < 1
+              ? `${Math.max(1, Math.round(service.answers_in * 1000))} ms`
+              : span(service.answers_in),
+        ],
+        ['Up for', host?.since ? lasting(host.since, now) : 'Not known'],
+      ]}
+    />
+  )
+}
+
+function ChangeIt({
+  service: { id, stopped, host },
+  onChange,
+}: {
+  service: ServiceNow
+  onChange: (what: ServiceChange, id: string) => void
+}) {
+  if (stopped)
+    return <Button onClick={() => onChange('start', id)}>Start</Button>
+  return (
+    <>
+      {host?.can_stop ? (
+        <Button variant="outline" onClick={() => onChange('stop', id)}>
+          Stop
+        </Button>
+      ) : null}
+      <Button onClick={() => onChange('restart', id)}>Restart</Button>
     </>
   )
 }
