@@ -39,11 +39,22 @@ def python_suppressions(text: str) -> tuple[set[int], set[int]]:
 
 def real_sleeps(text: str) -> set[int]:
     """Locate calls that wait on the real clock; ``sleep(0)`` only gives up its turn."""
+    nodes = list(ast.walk(ast.parse(text)))
+    names = set()
+    for node in nodes:
+        if isinstance(node, ast.Import):
+            names |= {
+                f"{alias.asname or alias.name}.sleep"
+                for alias in node.names
+                if alias.name in {"time", "asyncio"}
+            }
+        elif isinstance(node, ast.ImportFrom) and node.module in {"time", "asyncio"}:
+            names |= {alias.asname or alias.name for alias in node.names if alias.name == "sleep"}
     return {
         node.lineno
-        for node in ast.walk(ast.parse(text))
+        for node in nodes
         if isinstance(node, ast.Call)
-        and ast.unparse(node.func) in {"sleep", "time.sleep", "asyncio.sleep"}
+        and ast.unparse(node.func) in names
         and not (node.args and isinstance(node.args[0], ast.Constant) and node.args[0].value == 0)
     }
 
@@ -67,7 +78,11 @@ def added_suppressions(diff: str, root: Path) -> list[str]:
             if path.endswith(".py"):
                 with contextlib.suppress(tokenize.TokenError):
                     comments, skips = python_suppressions("\n".join(lines))
-                if file.name.startswith("test_") or file.name == "conftest.py":
+                if (
+                    file.name.startswith("test_")
+                    or file.name == "conftest.py"
+                    or "tests" in Path(path).parts
+                ):
                     skips |= real_sleeps("\n".join(lines))
         elif match := HUNK.match(line):
             line_no = int(match[1])

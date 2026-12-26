@@ -34,7 +34,17 @@ def test_the_file_that_leaves_something_behind_is_named(tmp_path: Path) -> None:
         "def test_last():\n"
         "    pass\n"
     )
-    (tmp_path / "test_c_tidy.py").write_text("def test_case():\n    pass\n")
+    (tmp_path / "test_c_broken_teardown.py").write_text(
+        "import os, pytest\n"
+        "@pytest.fixture\n"
+        "def broken():\n"
+        "    yield\n"
+        "    os.environ['LEFT_BY_BROKEN'] = '1'\n"
+        "    raise RuntimeError('teardown failed')\n"
+        "def test_case(broken):\n"
+        "    pass\n"
+    )
+    (tmp_path / "test_d_tidy.py").write_text("def test_case():\n    pass\n")
     result = subprocess.run(
         [sys.executable, "-m", "pytest", "-p", "scripts.pytest_leaks", "-q", str(tmp_path)],
         cwd=tmp_path,
@@ -48,8 +58,10 @@ def test_the_file_that_leaves_something_behind_is_named(tmp_path: Path) -> None:
         text=True,
         check=False,
     )
-    assert "4 passed, 1 error" in result.stdout, result.stdout + result.stderr
+    assert "5 passed, 2 errors" in result.stdout, result.stdout + result.stderr
     assert "test_b_leaky.py leaves the process changed" in result.stdout
+    assert "teardown failed" in result.stdout
+    assert "test_d_tidy.py leaves" not in result.stdout
     for change in (
         "environment LEFT_SECRET: added",
         "working directory cwd: changed",

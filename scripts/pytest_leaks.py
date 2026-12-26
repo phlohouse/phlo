@@ -68,12 +68,14 @@ def pytest_runtest_setup(item: pytest.Item) -> Generator[None]:
 
 @pytest.hookimpl(wrapper=True, tryfirst=True)
 def pytest_runtest_teardown(item: pytest.Item, nextitem: pytest.Item | None) -> Generator[None]:
+    if nextitem is not None and nextitem.path == item.path:
+        return (yield)
+    before = item.session.stash[_BEFORE]
+    # Dropped first: a teardown that raises must not leave it for the next file.
+    del item.session.stash[_BEFORE]
     result = yield
-    if nextitem is None or nextitem.path != item.path:
-        left = changes(item.session.stash[_BEFORE], process_state())
-        del item.session.stash[_BEFORE]
-        if left:
-            pytest.fail(
-                f"{item.path.name} leaves the process changed:\n" + "\n".join(left), pytrace=False
-            )
+    if left := changes(before, process_state()):
+        pytest.fail(
+            f"{item.path.name} leaves the process changed:\n" + "\n".join(left), pytrace=False
+        )
     return result
