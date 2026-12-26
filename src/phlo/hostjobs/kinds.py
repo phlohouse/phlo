@@ -186,7 +186,7 @@ class AMotherDuckDatabase(_Details):
     share_keys: bool = True
 
     @property
-    def names_it(self) -> str | None:
+    def names_it(self) -> str:
         return self.database or ""
 
 
