@@ -80,7 +80,8 @@ def _discover_table_store_assets(
     facts = facts or {}
     cap = resolve_capability("table_store")
     provider = getattr(cap, "provider", None)
-    if not callable(getattr(provider, "list_table_names", None)):
+    list_table_names = getattr(provider, "list_table_names", None)
+    if not callable(list_table_names):
         raise user_error(
             "the project's table store cannot list its tables",
             run="phlo plugin list",
@@ -89,7 +90,7 @@ def _discover_table_store_assets(
     seen = seen_urns if seen_urns is not None else set()
     store_name = str(getattr(cap, "name", "") or "")
     try:
-        names = provider.list_table_names(override_ref=ref)
+        names = list_table_names(override_ref=ref)
     except Exception as exc:
         # An empty list here would make --prune hide every table in the catalogue.
         raise user_error(

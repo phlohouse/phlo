@@ -6,7 +6,7 @@ This guide copies a table from a database that you already have into your lakeho
 
 ## Before you start
 
-- A project. A puddle, a pond and a lake all work. 
+- A project. A puddle, a pond and a lake all work.
 - The address, user name and password of the database. A user that can only read is enough.
 
 Add the package:
