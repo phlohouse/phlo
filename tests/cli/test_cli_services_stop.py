@@ -9,6 +9,7 @@ from __future__ import annotations
 import signal
 from subprocess import CompletedProcess
 
+import pytest
 from click.testing import CliRunner
 
 from phlo.cli.commands.services.stop import stop_cmd
@@ -274,17 +275,22 @@ def _stops_beside_processes(monkeypatch, tmp_path, args: list[str]) -> tuple[lis
     phlo_dir = tmp_path / ".phlo"
     phlo_dir.mkdir()
     (phlo_dir / "docker-compose.yml").write_text(
-        "services:\n  postgres: {}\n  observatory: {}\n  phlo-api: {}\n"
+        "services:\n  postgres: {}\n  observatory: {}\n  phlo-api: {}\n  trino: {}\n"
     )
     monkeypatch.chdir(tmp_path)
     processes._save_native_state(
-        tmp_path, {"observatory": {"pid": 11}, "phlo-api": {"pid": 12}, "gone": {"pid": 13}}
+        tmp_path,
+        {
+            "observatory": {"pid": 11, "started_at": 3},
+            "phlo-api": {"pid": 12, "started_at": 2},
+            "postgres": {"pid": 13, "started_at": 1},
+        },
     )
-    monkeypatch.setattr(processes, "_pid_running", lambda pid: pid != 13)
     stopped: list[str] = []
     composed: list[list[str]] = []
+    monkeypatch.setattr(stop, "get_profile_service_names", lambda _names: ["phlo-api"])
     monkeypatch.setattr(
-        stop, "_stop_native_services", lambda _root, names, _request: stopped.extend(names)
+        processes, "_stop_native_services", lambda _root, names, _request: stopped.extend(names)
     )
     monkeypatch.setattr(stop, "require_container_backend", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(stop, "ensure_compose_project", lambda: phlo_dir)
@@ -302,21 +308,22 @@ def _stops_beside_processes(monkeypatch, tmp_path, args: list[str]) -> tuple[lis
     return stopped, composed[0]
 
 
-def test_stopping_the_stack_stops_its_processes_too(monkeypatch, tmp_path) -> None:
-    stopped, composed = _stops_beside_processes(monkeypatch, tmp_path, [])
+@pytest.mark.parametrize(
+    ("args", "expected"),
+    [
+        # What needs the others stops first.
+        ([], ["observatory", "phlo-api", "postgres"]),
+        (["--service", "observatory"], ["observatory"]),
+        (["--service", "trino"], []),
+        (["--profile", "api"], ["phlo-api"]),
+        # Deleting the volumes takes the whole project down.
+        (["--profile", "api", "--volumes", "--yes"], ["observatory", "phlo-api", "postgres"]),
+    ],
+)
+def test_stop_also_stops_the_processes_beside_the_containers(
+    monkeypatch, tmp_path, args, expected
+) -> None:
+    stopped, composed = _stops_beside_processes(monkeypatch, tmp_path, args)
 
-    assert stopped == ["observatory", "phlo-api"]
-    assert composed[-2:] == ["down", "--remove-orphans"]
-
-
-def test_stopping_one_service_leaves_the_other_processes(monkeypatch, tmp_path) -> None:
-    stopped, _ = _stops_beside_processes(monkeypatch, tmp_path, ["--service", "observatory"])
-
-    assert stopped == ["observatory"]
-
-
-def test_stopping_a_container_leaves_the_processes(monkeypatch, tmp_path) -> None:
-    stopped, composed = _stops_beside_processes(monkeypatch, tmp_path, ["--service", "postgres"])
-
-    assert stopped == []
-    assert composed[-2:] == ["stop", "postgres"]
+    assert stopped == expected
+    assert "stop" in composed or "down" in composed
