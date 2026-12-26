@@ -689,7 +689,7 @@ def test_a_warning_in_the_file_of_a_process_is_a_problem(lakehouse) -> None:
     )
     found = _get(http, "run-activity/logs?level=problems")
     unusual = [item for item in found["unusual"] if item["subject"] == "worker"]
-    assert [(item["kind"], item["text"]) for item in unusual] == [("error", "ERROR no such table")]
+    assert [(item["text"], item["dated"]) for item in unusual] == [("ERROR no such table", False)]
     entries = [entry for entry in found["entries"] if entry["level"] == "warning"]
     [seen] = [entry for entry in entries if entry["dated"]]
     assert (seen["source"], seen["level"], seen["count"]) == ("worker", "warning", 2)
@@ -728,6 +728,12 @@ def test_a_line_without_a_date_is_as_old_as_those_around_it(lakehouse) -> None:
         "ERROR ValueError: no such table": new,
     }
     assert found(now - timedelta(days=4))["WARNING second"] == old
+    # A traceback after a date shows its error too.
+    file.write_text(
+        f"{new:%Y-%m-%d %H:%M:%S} UTC Traceback (most recent call last):\n  x\nKeyError: 1\n"
+    )
+    [dated] = v1_activity_logs._file_problems(phlo.parent, "worker", old)
+    assert (dated.text, dated.at, dated.dated) == ("ERROR KeyError: 1", new, True)
     # With no date in it at all, the file's own is what is known.
     file.write_text("WARNING third\n")
     os.utime(file, (old.timestamp(), old.timestamp()))

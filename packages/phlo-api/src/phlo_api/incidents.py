@@ -146,7 +146,9 @@ class SchemaDecision(SchemaDecisionInput):
     id: str
     incident_id: str
     env: Environment
+    # The id of who decided, and what they are called where phlo knows.
     actor: str
+    actor_name: str
     created_at: datetime
 
 
@@ -403,6 +405,7 @@ def _schema_decision_row(row: tuple[Any, ...]) -> SchemaDecision:
                     "table_key",
                     "columns",
                     "actor",
+                    "actor_name",
                     "justification",
                     "created_at",
                 ),
@@ -1102,7 +1105,9 @@ def incident_timeline(
 
 
 _SCHEMA_DECISION_COLUMNS = """decision_id,incident_id,env,source_ref,target_ref,source_hash,
-target_hash,table_key,columns,actor,justification,created_at"""
+target_hash,table_key,columns,actor,
+coalesce((SELECT p.name FROM phlo.person p WHERE p.subject=actor),actor),
+justification,created_at"""
 
 
 def load_schema_decisions(
@@ -1206,6 +1211,7 @@ def create_schema_decision(
             incident_id=incident_id,
             env=env,
             actor=actor,
+            actor_name=name_of(get_request_principal(request)) or actor,
             created_at=inserted[0],
             **body.model_dump(),
         )

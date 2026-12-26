@@ -151,8 +151,8 @@ def _keeps_rejected_rows(project: LiveProject) -> None:
     assert loaded == [{"id": 1}, {"id": 4}]
     kept = project.phlo_json("query", "select reasons from raw.orders_rejected")["rows"]
     assert sorted(json.loads(row["reasons"])[0]["rule"] for row in kept) == [
-        "fails isin(['paid', 'open'])",
         "has the wrong type",
+        "is not one of 'paid', 'open'",
     ]
 
 

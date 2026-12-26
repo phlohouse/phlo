@@ -385,6 +385,7 @@ def test_incident_transactions_group_concurrent_signals_and_isolate_environments
         )
         assert replayed_decision == decision
         assert decision.actor == "operator"
+        assert decision.actor_name == "operator@example.com"
 
         # Reapplying the additive migration simulates a new process using the durable records.
         incidents.initialize_incidents()

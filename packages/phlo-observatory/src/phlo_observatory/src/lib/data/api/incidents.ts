@@ -134,6 +134,7 @@ const schemaDecision = schemaDecisionInput.extend({
   incident_id: z.string(),
   env: environmentSchema,
   actor: z.string(),
+  actor_name: z.string(),
   created_at: z.string(),
 })
 export const getSchemaDecisions = createServerFn({ method: 'GET' })

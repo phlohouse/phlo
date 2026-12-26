@@ -109,6 +109,7 @@ export const unusualRows = ({ unusual }: ActivityLogs) =>
     unusual.map((item) => ({
       ...(kinds[item.kind] ?? { what: item.kind, tone: 'warn' }),
       at: item.at,
+      about: !item.dated,
       ...whatFailed(item),
       count: item.count,
       runId: item.run_id,

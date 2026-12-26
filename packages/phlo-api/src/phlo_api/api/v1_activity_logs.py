@@ -65,6 +65,8 @@ class UnusualEntry(WireModel):
     text: str
     count: int = Field(ge=1)
     run_id: str | None = None
+    # Whether the line says when it was written. Otherwise ``at`` is the closest moment known.
+    dated: bool = True
     reason_id: str | None = None
     # What a failure stopped: a few of the tables, and how many there are.
     tables: list[str] = Field(default_factory=list)
@@ -140,7 +142,7 @@ def _written_at(line: str) -> datetime | None:
 def _with_reasons(lines: Sequence[str]) -> Iterator[tuple[int, str]]:
     """Each line with its number. The start of a traceback is given as the error it ends with."""
     for number, line in enumerate(lines):
-        if line.startswith(_TRACEBACK):
+        if _DATED.sub("", line, count=1).lstrip().startswith(_TRACEBACK):
             line = next((after for after in lines[number + 1 :] if not after[0].isspace()), line)
             line = f"ERROR {line}"
         yield number, line
@@ -274,6 +276,7 @@ def _as_unusual(entries: Sequence[LogEntry]) -> list[UnusualEntry]:
             text=entry.text,
             count=entry.count,
             run_id=entry.run_id,
+            dated=entry.dated,
             teams=entry.teams,
         )
         for entry in entries
