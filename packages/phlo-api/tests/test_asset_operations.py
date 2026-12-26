@@ -3,6 +3,10 @@
 import asyncio
 import copy
 import os
+import signal
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -473,25 +477,80 @@ def test_duplicate_keys_keep_estimate_materialize_and_latest_backfill_scoped(ope
     assert len(calls) == 2
 
 
+@contextmanager
+def _native_dagster(monkeypatch, tmp_path, files):
+    """A real Dagster instance and workspace that load and run ``files`` in this process.
+
+    ``files`` maps each code location to its definitions file. Code servers and run
+    processes are left out: they take seconds to start and the API never sees them.
+    """
+    import dagster as dg
+    from dagster._core.launcher.sync_in_memory_run_launcher import SyncInMemoryRunLauncher
+    from dagster._core.remote_origin import InProcessCodeLocationOrigin
+    from dagster._core.types.loadable_target_origin import LoadableTargetOrigin
+    from dagster._core.workspace.context import WorkspaceProcessContext
+    from dagster._core.workspace.load_target import InProcessWorkspaceLoadTarget
+
+    launch = SyncInMemoryRunLauncher.launch_run
+
+    def launch_outside_the_event_loop(launcher, context):
+        # The GraphQL request runs an event loop, and Dagster cannot execute a run inside one.
+        with ThreadPoolExecutor(max_workers=1) as thread:
+            thread.submit(launch, launcher, context).result()
+
+    monkeypatch.setattr(SyncInMemoryRunLauncher, "launch_run", launch_outside_the_event_loop)
+    origins = [
+        InProcessCodeLocationOrigin(
+            LoadableTargetOrigin(
+                executable_path=sys.executable,
+                python_file=str(definitions),
+                attribute="defs",
+                working_directory=str(definitions.parent),
+            ),
+            location_name=location,
+        )
+        for location, definitions in files.items()
+    ]
+    instance_dir = tmp_path / "dagster"
+    instance_dir.mkdir()
+    overrides = {
+        "run_coordinator": {
+            "module": "dagster._core.run_coordinator.default_run_coordinator",
+            "class": "DefaultRunCoordinator",
+        },
+        "run_launcher": {
+            "module": "dagster._core.launcher.sync_in_memory_run_launcher",
+            "class": "SyncInMemoryRunLauncher",
+        },
+    }
+    # Loading in this process points SIGTERM at Dagster's interrupt handler.
+    sigterm = signal.getsignal(signal.SIGTERM)
+    try:
+        with (
+            dg.instance_for_test(temp_dir=str(instance_dir), overrides=overrides) as instance,
+            WorkspaceProcessContext(instance, InProcessWorkspaceLoadTarget(origins)) as workspace,
+        ):
+            yield instance, workspace.create_request_context()
+    finally:
+        signal.signal(signal.SIGTERM, sigterm)
+
+
 def test_duplicate_definitions_execute_in_requested_repository(operations, monkeypatch, tmp_path):
     import asyncio
     import json
-    import time
 
     import dagster as dg
-    from dagster._core.workspace.context import WorkspaceProcessContext
-    from dagster._core.workspace.load_target import CompositeTarget, PythonFileTarget
     from dagster_graphql.test.utils import execute_dagster_graphql
     from phlo_dagster import operations as provider
 
     from phlo_api.observatory_api import dagster as adapter
 
     http, *_ = operations
-    targets = []
+    files = {}
     for location, factor in [("production_jobs", 1), ("testing_jobs", 5)]:
         directory = tmp_path / location
         directory.mkdir()
-        definitions = directory / "definitions.py"
+        definitions = directory / f"{location}_definitions.py"
         definitions.write_text(
             f"""
 import json
@@ -500,7 +559,7 @@ import dagster as dg
 parts = dg.DailyPartitionsDefinition(start_date="2026-09-24")
 @dg.asset(key_prefix="warehouse", partitions_def=parts, config_schema={{"count": int}})
 def orders(context):
-    count = context.op_config["count"]
+    count = context.op_execution_context.op_config["count"]
     Path(__file__).with_name("executed.json").write_text(json.dumps({{"count": count, "partition": context.partition_key, "ref": context.run.tags["phlo/ref"]}}))
     return count
 @dg.asset(key_prefix="warehouse", partitions_def=parts, ins={{"orders": dg.AssetIn(key=["warehouse", "orders"])}})
@@ -510,24 +569,12 @@ def summary(orders):
 def partition_config(key):
     return dict(ops=dict(warehouse__orders=dict(config=dict(count=int(key[-2:]) * {factor}))))
 config = dg.PartitionedConfig(partitions_def=parts, run_config_for_partition_key_fn=partition_config)
-defs = dg.Definitions(assets=[orders, summary], jobs=[dg.define_asset_job("warehouse_job", config=config)])
+defs = dg.Definitions(assets=[orders, summary], jobs=[dg.define_asset_job("warehouse_job", config=config)], executor=dg.in_process_executor)
 """,
             encoding="utf-8",
         )
-        targets.append(PythonFileTarget(str(definitions), "defs", str(directory), location))
-    instance_dir = tmp_path / "dagster"
-    instance_dir.mkdir()
-    overrides = {
-        "run_coordinator": {
-            "module": "dagster._core.run_coordinator.default_run_coordinator",
-            "class": "DefaultRunCoordinator",
-        }
-    }
-    with (
-        dg.instance_for_test(temp_dir=str(instance_dir), overrides=overrides) as instance,
-        WorkspaceProcessContext(instance, CompositeTarget(targets)) as workspace,
-    ):
-        context = workspace.create_request_context()
+        files[location] = definitions
+    with _native_dagster(monkeypatch, tmp_path, files) as (instance, context):
 
         async def graphql(query, variables=None):
             result = await asyncio.to_thread(execute_dagster_graphql, context, query, variables)
@@ -566,12 +613,6 @@ defs = dg.Definitions(assets=[orders, summary], jobs=[dg.define_asset_job("wareh
         )
         run_ids = response.json()["result"]["run_ids"]
         assert len(run_ids) == 2
-        deadline = time.monotonic() + 60
-        while (
-            not all(instance.get_run_by_id(run_id).is_finished for run_id in run_ids)
-            and time.monotonic() < deadline
-        ):
-            time.sleep(0.2)
         for run_id in run_ids:
             run = instance.get_run_by_id(run_id)
             assert run.status == dg.DagsterRunStatus.SUCCESS
@@ -696,18 +737,15 @@ def test_native_implicit_job_executes_only_selected_asset(
     operations, monkeypatch, tmp_path, partitioned
 ):
     import asyncio
-    import time
 
     import dagster as dg
-    from dagster._core.workspace.context import WorkspaceProcessContext
-    from dagster._core.workspace.load_target import PythonFileTarget
     from dagster_graphql.test.utils import execute_dagster_graphql
     from phlo_dagster import operations as provider
 
     from phlo_api.observatory_api import dagster as adapter
 
     http, *_ = operations
-    definitions = tmp_path / "definitions.py"
+    definitions = tmp_path / f"implicit_{partitioned}_definitions.py"
     definitions.write_text(
         f"""
 from pathlib import Path
@@ -720,86 +758,72 @@ def orders(context):
 @dg.asset(key_prefix="warehouse", deps=[orders], partitions_def=parts)
 def summary():
     raise AssertionError("Unselected asset must not execute")
-defs = dg.Definitions(assets=[orders, summary])
+defs = dg.Definitions(assets=[orders, summary], executor=dg.in_process_executor)
 """,
         encoding="utf-8",
     )
-    instance_dir = tmp_path / "dagster"
-    instance_dir.mkdir()
-    overrides = {
-        "run_coordinator": {
-            "module": "dagster._core.run_coordinator.default_run_coordinator",
-            "class": "DefaultRunCoordinator",
-        }
-    }
-    with dg.instance_for_test(temp_dir=str(instance_dir), overrides=overrides) as instance:
-        target = PythonFileTarget(str(definitions), "defs", str(tmp_path), "production_jobs")
-        with WorkspaceProcessContext(instance, target) as workspace:
-            context = workspace.create_request_context()
+    with _native_dagster(monkeypatch, tmp_path, {"production_jobs": definitions}) as (
+        instance,
+        context,
+    ):
 
-            async def graphql(query, variables=None):
-                result = await asyncio.to_thread(execute_dagster_graphql, context, query, variables)
-                assert not result.errors, result.errors
-                return {"data": result.data}
+        async def graphql(query, variables=None):
+            result = await asyncio.to_thread(execute_dagster_graphql, context, query, variables)
+            assert not result.errors, result.errors
+            return {"data": result.data}
 
-            async def transport(url, query, variables, **kwargs):
-                return await graphql(query, variables)
+        async def transport(url, query, variables, **kwargs):
+            return await graphql(query, variables)
 
-            monkeypatch.setattr(v1_assets, "_graphql", graphql)
-            monkeypatch.setattr(adapter, "graphql_request", transport)
-            monkeypatch.setattr(provider, "_graphql", transport)
-            monkeypatch.setattr(
-                orchestrator_operations,
-                "resolve_orchestrator_operations",
-                lambda: orchestrator_operations.LegacyDagsterOrchestratorOperationsProvider(),
-            )
-            mode = "backfill" if partitioned else "latest"
-            start = "2026-09-25T00:00:00Z" if partitioned else None
-            end = "2026-09-27T00:00:00Z" if partitioned else None
-            response = estimate(
-                http,
-                job_name=None,
-                mode=mode,
-                from_time=start,
-                to_time=end,
-                rebuild_downstream=False,
-            )
-            assert response.status_code == 200, response.text
-            plan = response.json()
-            assert plan["job_name"] == "__ASSET_JOB"
-            assert plan["selected_assets"] == ["warehouse/orders"]
-            assert plan["partition_keys"] == (["2026-09-25", "2026-09-26"] if partitioned else [])
-            body = action(
-                plan["plan_hash"],
-                mode=mode,
-                from_time=start,
-                to_time=end,
-                rebuild_downstream=False,
-            )
-            body.pop("job_name")
-            response = http.post("/api/v1/assets/warehouse/orders/materialize?env=prod", json=body)
-            assert response.status_code == 200, response.text
-            result = response.json()["result"]
-            assert result["accepted"] is True
-            run_ids = result["run_ids"]
-            assert len(run_ids) == (2 if partitioned else 1)
-            deadline = time.monotonic() + 60
-            while (
-                not all(instance.get_run_by_id(run_id).is_finished for run_id in run_ids)
-                and time.monotonic() < deadline
-            ):
-                time.sleep(0.2)
-            for run_id in run_ids:
-                run = instance.get_run_by_id(run_id)
-                assert run.status == dg.DagsterRunStatus.SUCCESS
-                assert run.job_name == "__ASSET_JOB"
-                assert run.asset_selection == {dg.AssetKey(["warehouse", "orders"])}
-                assert run.tags["phlo/plan"] == plan["plan_hash"]
-            if partitioned:
-                assert {
-                    instance.get_run_by_id(run_id).tags["dagster/partition"] for run_id in run_ids
-                } == {"2026-09-25", "2026-09-26"}
-            assert (tmp_path / "executed.txt").read_text(encoding="utf-8") == "prod-work"
+        monkeypatch.setattr(v1_assets, "_graphql", graphql)
+        monkeypatch.setattr(adapter, "graphql_request", transport)
+        monkeypatch.setattr(provider, "_graphql", transport)
+        monkeypatch.setattr(
+            orchestrator_operations,
+            "resolve_orchestrator_operations",
+            lambda: orchestrator_operations.LegacyDagsterOrchestratorOperationsProvider(),
+        )
+        mode = "backfill" if partitioned else "latest"
+        start = "2026-09-25T00:00:00Z" if partitioned else None
+        end = "2026-09-27T00:00:00Z" if partitioned else None
+        response = estimate(
+            http,
+            job_name=None,
+            mode=mode,
+            from_time=start,
+            to_time=end,
+            rebuild_downstream=False,
+        )
+        assert response.status_code == 200, response.text
+        plan = response.json()
+        assert plan["job_name"] == "__ASSET_JOB"
+        assert plan["selected_assets"] == ["warehouse/orders"]
+        assert plan["partition_keys"] == (["2026-09-25", "2026-09-26"] if partitioned else [])
+        body = action(
+            plan["plan_hash"],
+            mode=mode,
+            from_time=start,
+            to_time=end,
+            rebuild_downstream=False,
+        )
+        body.pop("job_name")
+        response = http.post("/api/v1/assets/warehouse/orders/materialize?env=prod", json=body)
+        assert response.status_code == 200, response.text
+        result = response.json()["result"]
+        assert result["accepted"] is True
+        run_ids = result["run_ids"]
+        assert len(run_ids) == (2 if partitioned else 1)
+        for run_id in run_ids:
+            run = instance.get_run_by_id(run_id)
+            assert run.status == dg.DagsterRunStatus.SUCCESS
+            assert run.job_name == "__ASSET_JOB"
+            assert run.asset_selection == {dg.AssetKey(["warehouse", "orders"])}
+            assert run.tags["phlo/plan"] == plan["plan_hash"]
+        if partitioned:
+            assert {
+                instance.get_run_by_id(run_id).tags["dagster/partition"] for run_id in run_ids
+            } == {"2026-09-25", "2026-09-26"}
+        assert (tmp_path / "executed.txt").read_text(encoding="utf-8") == "prod-work"
 
 
 def test_under_wap_materialize_queues_a_wap_launch_per_planned_run(operations, monkeypatch):
