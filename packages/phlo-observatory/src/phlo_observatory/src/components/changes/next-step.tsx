@@ -12,6 +12,7 @@ import { dayAndClock, useTimeZone } from '@/lib/time'
 import { sentence } from '@/lib/words'
 import { Panel } from '@/components/activity/panel'
 import { HostProgress } from '@/components/host/change-dialog'
+import { useActionPermission } from '@/components/phlo/action-availability'
 import { ActionButton } from '@/components/phlo/action-button'
 import { Button } from '@/components/ui/button'
 import { Heading } from '@/components/ui/heading'
@@ -105,10 +106,11 @@ function SendBack({
   )
 }
 
-function Try({ env, change, acts }: Props) {
+function Try({ env, change, acts, second }: Props & { second?: boolean }) {
   return (
     <ActionButton
       operation="v1_change_try"
+      variant={second ? 'outline' : 'default'}
       disabled={acts.busy}
       onClick={() =>
         void acts.act(() =>
@@ -185,6 +187,9 @@ function InReview(props: Props) {
       ) : (
         <>
           <PutLive {...props} step="approve" />
+          {change.builds && !change.tries.some((run) => run.current) ? (
+            <Try {...props} second />
+          ) : null}
           <Button variant="outline" onClick={() => setSending(true)}>
             Ask for a change
           </Button>
@@ -199,6 +204,7 @@ function InWriting(props: Props) {
   const { change } = props
   const run = change.tries.find((item) => item.current)
   const required = change.review_required
+  const mayTry = useActionPermission('v1_change_try').allowed
   if (!change.builds)
     return (
       <Card
@@ -207,6 +213,15 @@ function InWriting(props: Props) {
       >
         {required ? null : <PutLive {...props} />}
         <Ask {...props} first={required} />
+      </Card>
+    )
+  if (!mayTry && run?.status !== 'success')
+    return (
+      <Card
+        title="Ask someone to try it"
+        about="Trying it runs its SQL as your pipelines do, so that takes someone who may run them."
+      >
+        <Ask {...props} first />
       </Card>
     )
   if (!run)

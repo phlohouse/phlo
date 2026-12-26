@@ -70,6 +70,7 @@ from phlo_api.api.v1_git_review import (
     publish_project_draft_pr,
 )
 from phlo_api.api.v1_query import QuerySessionView, start_exact_asset_count
+from phlo_api.check_details import may_see_rows, without_values
 from phlo_api.data_changes import DeclaredTable
 from phlo_api.errors import (
     BackendUnavailableError,
@@ -4155,12 +4156,26 @@ async def v1_asset_checks(
         env=env,
         asset_id=asset_id,
         definitions=definitions,
-        executions=executions,
+        executions=for_caller(request, env, matches[0].relation, executions),
         history=CheckHistoryEvidence(
             status="partial" if unverifiable_checks else "complete",
             unverifiable_checks=sorted(unverifiable_checks),
         ),
     )
+
+
+def for_caller(
+    request: Request, env: Environment, relation: str | None, executions: list[CheckExecution]
+) -> list[CheckExecution]:
+    """The results of checks, without values from rows that the caller could not read."""
+    if not any(execution.metadata for execution in executions) or may_see_rows(
+        request, env, relation
+    ):
+        return executions
+    return [
+        execution.model_copy(update={"metadata": without_values(execution.metadata)})
+        for execution in executions
+    ]
 
 
 async def _asset_check_definitions(

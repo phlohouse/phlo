@@ -73,6 +73,7 @@ from phlo_api.errors import (
 )
 from phlo_api.observatory_api.observatory_workflow_wizard import source_kind_for_flow
 from phlo_api.orchestrator_reads import active_read_model
+from phlo_api.sql_access import hidden_from, reader_of
 from phlo_api.v1_contract import Environment, EnvironmentTarget, WireModel
 
 logger = get_logger(__name__)
@@ -375,7 +376,7 @@ def _view(request: Request, env: Environment, spec: CsvTable) -> FileTable:
     provider = kind["provider"] if kind else ""
     contract = contract_path(spec.table)
     names = {file.name for file in contents.files}
-    may_read = _may_read_rows(request, env)
+    may_read = _may_read_rows(request, env) and not hidden_from(reader_of(request), spec.table)
     sample = _is_sample(contents)
     return FileTable(
         env=env,
