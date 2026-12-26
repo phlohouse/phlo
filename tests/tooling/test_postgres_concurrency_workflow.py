@@ -10,11 +10,7 @@ an incorrect transferred image cannot pass. The nightly cron stays unchanged.
 
 from __future__ import annotations
 
-import os
 import re
-import subprocess
-import sys
-import textwrap
 from pathlib import Path
 from typing import Any
 
@@ -80,13 +76,22 @@ def _make_recipe(target: str) -> str:
 
 def test_core_regression_lane_selects_tests_through_the_marker_filter() -> None:
     ci = _parse_yaml(WORKFLOW_ROOT / CI_WORKFLOW)
-    workspace = ci["jobs"]["python-coverage-workspace"]
+    unit = ci["jobs"]["python-tests"]
+    step = _step_named(
+        unit, "Run non-integration unit tests (affected on PRs, full in merge queue)"
+    )
+    assert "make test-unit-shard" in (step.get("run") or "")
+    unit_tokens = _make_recipe("test-unit-shard").split()
+    assert "'not" in unit_tokens, "PR/queue CI must run non-integration tests via marker filter"
+
+    coverage = _parse_yaml(WORKFLOW_ROOT / "coverage.yml")
+    workspace = coverage["jobs"]["python-coverage-workspace"]
     measured = _step_named(
         workspace, "Measure the complete workspace with module-preserving shards"
     )
     assert "make test-coverage-workspace" in (measured.get("run") or "")
     workspace_tokens = _make_recipe("test-coverage-workspace").split()
-    assert "'not" in workspace_tokens, "PR CI must run every non-integration test once"
+    assert "'not" in workspace_tokens, "Coverage CI must run every non-integration test once"
 
     recipe_tokens = _make_recipe(CORE_REGRESSION_TARGET).split()
     marker_indexes = [index for index, token in enumerate(recipe_tokens) if token == "-m"]
@@ -101,8 +106,6 @@ def test_postgres_gate_is_required_and_runs_the_lock_guard_suites() -> None:
     assert caller.get("uses") == f"./.github/workflows/{INTEGRATION_WORKFLOW}"
     selection = caller.get("if") or ""
     assert "needs.changes.outputs.integration == 'true'" in selection
-    assert "needs.changes.outputs.python == 'true'" in selection
-    assert "||" in selection, "Python-only changes must also run the integration contracts"
 
     integration = _parse_yaml(WORKFLOW_ROOT / INTEGRATION_WORKFLOW)
     gate = integration["jobs"][OPERATIONS_JOB]
@@ -140,44 +143,31 @@ def test_postgres_gate_is_required_and_runs_the_lock_guard_suites() -> None:
     assert re.search(r"skipped\s*!=\s*0\b", gate_script), "gate must reject skipped guards"
 
 
-@pytest.mark.parametrize("job_id", ["contracts", "api", OPERATIONS_JOB])
+@pytest.mark.parametrize("job_id", ["contracts", OPERATIONS_JOB])
 def test_execution_jobs_share_locked_workspace_setup(job_id: str) -> None:
     integration = _parse_yaml(WORKFLOW_ROOT / INTEGRATION_WORKFLOW)
     job = integration["jobs"][job_id]
     steps = _steps(job)
     assert sum("actions/checkout@" in step.get("uses", "") for step in steps) == 1
-    assert _step_named(job, "Sync complete workspace")["run"] == (
-        "uv sync --all-packages --dev --locked"
-    )
+    assert any(step.get("uses") == "./.github/actions/python-workspace" for step in steps)
     assert job["env"]["UV_PYTHON"] == "3.12"
     assert not job.get("continue-on-error", False)
     assert all(not step.get("continue-on-error", False) for step in steps)
 
 
-@pytest.mark.parametrize("job_id", ["contracts", "api"])
-def test_named_contract_jobs_require_the_transferred_image_and_preserve_results(
-    job_id: str,
-) -> None:
-    job = _parse_yaml(WORKFLOW_ROOT / INTEGRATION_WORKFLOW)["jobs"][job_id]
-    assert job["needs"] == "minio-image"
+def test_named_contract_jobs_preserve_results() -> None:
+    job = _parse_yaml(WORKFLOW_ROOT / INTEGRATION_WORKFLOW)["jobs"]["contracts"]
     assert job["env"]["MINIO_IMAGE"] == MINIO_IMAGE
-    download = _step_named(job, "Download the checkout-built MinIO image")
-    assert download["with"]["name"] == "integration-minio-image"
-    assert download["with"]["path"] == "${{ runner.temp }}"
-    load = _step_named(job, "Load and verify the checkout-built MinIO image")
-    assert load["id"] == "minio"
-    assert load["env"]["EXPECTED_MINIO_ID"] == "${{ needs.minio-image.outputs.image_id }}"
-
-    run = _step_named(job, "Run named behavioral contracts")
-    assert "!cancelled()" in run["if"]
-    assert "steps.workspace.outcome == 'success'" in run["if"]
-    assert "steps.minio.outcome == 'success'" in run["if"]
-    group = "storage" if job_id == "contracts" else '"$CONTRACT_GROUP"'
-    assert run["run"] == f"uv run --locked python scripts/run_integration.py --group {group}"
+    assert "needs" not in job
+    storage = _step_named(job, "Run storage behavioral contracts")
+    assert "!cancelled()" in storage["if"]
+    assert storage["run"] == "uv run --locked python scripts/run_integration.py --group storage"
+    api_query = _step_named(job, "Run API query contracts")
+    assert "!cancelled()" in api_query["if"]
+    assert api_query["run"] == "uv run --locked python scripts/run_integration.py --group api-query"
     upload = _step_named(job, "Upload required suite results")
-    suffix = "storage" if job_id == "contracts" else "${{ matrix.group }}"
     assert upload["if"] == "always()"
-    assert upload["with"]["name"] == f"integration-results-{suffix}"
+    assert upload["with"]["name"] == "integration-results-contracts"
     assert upload["with"]["path"] == "test-results/integration/"
     assert upload["with"]["if-no-files-found"] == "error"
     summary = _step_named(job, "Publish designated suite execution and skip reasons")
@@ -186,13 +176,12 @@ def test_named_contract_jobs_require_the_transferred_image_and_preserve_results(
 
 def test_operations_keep_independent_guards_and_failure_artifacts() -> None:
     job = _parse_yaml(WORKFLOW_ROOT / INTEGRATION_WORKFLOW)["jobs"][OPERATIONS_JOB]
-    assert job["needs"] == "minio-image"
+    assert "needs" not in job
     assert job["env"]["MINIO_IMAGE"] == MINIO_IMAGE
-    download = _step_named(job, "Download the checkout-built MinIO image")
-    assert download["with"]["name"] == "integration-minio-image"
-    assert download["with"]["path"] == "${{ runner.temp }}"
-    load = _step_named(job, "Load and verify the checkout-built MinIO image")
-    assert load["env"]["EXPECTED_MINIO_ID"] == "${{ needs.minio-image.outputs.image_id }}"
+    api_contracts = _step_named(job, "Run API behavioral contracts")
+    assert api_contracts["run"] == (
+        "uv run --locked python scripts/run_integration.py --group api-contracts"
+    )
     for name in (
         "Preflight PostgreSQL gate dependencies",
         GATE_STEP,
@@ -201,7 +190,6 @@ def test_operations_keep_independent_guards_and_failure_artifacts() -> None:
     ):
         step = _step_named(job, name)
         assert "!cancelled()" in step.get("if", "")
-        assert "outcome == 'success'" in step["if"]
         assert not step.get("continue-on-error", False)
     uploads = [step for step in _steps(job) if "actions/upload-artifact@" in step.get("uses", "")]
     assert all(step["if"] == "always()" for step in uploads)
@@ -222,25 +210,20 @@ def test_operations_keep_independent_guards_and_failure_artifacts() -> None:
     assert "--cov=phlo --cov-report=" in quickstart["run"]
 
 
-def test_minio_build_preserves_checkout_source_and_exports_one_local_image() -> None:
+def test_minio_build_preserves_checkout_source_in_shared_action() -> None:
     jobs = _parse_yaml(WORKFLOW_ROOT / INTEGRATION_WORKFLOW)["jobs"]
-    image = jobs["minio-image"]
-    assert not image.get("needs")
-    assert image["env"]["MINIO_IMAGE"] == MINIO_IMAGE
     builds = [
         (job_id, step)
         for job_id, job in jobs.items()
         for step in _steps(job)
         if step.get("uses") == "./.github/actions/build-minio-image"
     ]
-    assert len(builds) == 1
-    assert builds[0][0] == "minio-image"
+    assert {job_id for job_id, _ in builds} == {"contracts", OPERATIONS_JOB}
     assert not any(
         "docker/build-push-action@" in step.get("uses", "")
         for job in jobs.values()
         for step in _steps(job)
     ), "MinIO builds must use the shared action instead of a second inline recipe"
-    assert builds[0][1]["with"] == {"image": "${{ env.MINIO_IMAGE }}"}
     action = _parse_yaml(REPO_ROOT / ".github/actions/build-minio-image/action.yml")
     assert action["inputs"]["image"]["required"] is True
     assert action["runs"]["using"] == "composite"
@@ -267,86 +250,18 @@ def test_minio_build_preserves_checkout_source_and_exports_one_local_image() -> 
     }
     assert "scope=integration-minio-amd64" in build["cache-to"]
     assert "ignore-error=true" in build["cache-to"]
-    # A cache written by another branch is read by nobody and evicts main's.
     assert build["cache-to"].startswith("${{ github.ref == 'refs/heads/main' &&")
     services = (WORKFLOW_ROOT / "build-service-images.yml").read_text(encoding="utf-8")
     assert "cache-to: ${{ github.ref == 'refs/heads/main' &&" in services
-    assert image["outputs"]["image_id"] == "${{ steps.export.outputs.image_id }}"
-    upload = _step_named(image, "Upload the checkout-built MinIO image")["with"]
-    assert upload["name"] == "integration-minio-image"
-    assert upload["path"] == "${{ runner.temp }}/integration-minio.tar"
-    assert upload["if-no-files-found"] == "error"
-    assert upload["compression-level"] == 0
-    assert 0 < upload["retention-days"] <= 3
-
-
-@pytest.mark.parametrize("job_id", ["contracts", "api", OPERATIONS_JOB])
-@pytest.mark.parametrize(
-    ("actual_id", "expected_id", "load_status", "inspect_status", "accepted"),
-    [
-        (MINIO_IMAGE_ID, MINIO_IMAGE_ID, 0, 0, True),
-        ("sha256:" + "b" * 64, MINIO_IMAGE_ID, 0, 0, False),
-        (MINIO_IMAGE_ID, MINIO_IMAGE_ID, 7, 0, False),
-        (MINIO_IMAGE_ID, MINIO_IMAGE_ID, 0, 7, False),
-        (MINIO_IMAGE_ID, "", 0, 0, False),
-    ],
-)
-def test_image_consumer_requires_successful_load_and_exact_image_id(
-    tmp_path: Path,
-    job_id: str,
-    actual_id: str,
-    expected_id: str,
-    load_status: int,
-    inspect_status: int,
-    accepted: bool,
-) -> None:
-    job = _parse_yaml(WORKFLOW_ROOT / INTEGRATION_WORKFLOW)["jobs"][job_id]
-    load = _step_named(job, "Load and verify the checkout-built MinIO image")
-    docker = tmp_path / "docker"
-    docker.write_text(
-        f"#!{sys.executable}\n"
-        + textwrap.dedent(
-            """\
-            import os
-            import sys
-
-            args = sys.argv[1:]
-            if args[:2] == ["image", "load"]:
-                raise SystemExit(int(os.environ["DOCKER_LOAD_STATUS"]))
-            if args[:2] == ["image", "inspect"] and args[-1] == os.environ["MINIO_IMAGE"]:
-                print(os.environ["ACTUAL_MINIO_ID"])
-                raise SystemExit(int(os.environ["DOCKER_INSPECT_STATUS"]))
-            raise SystemExit(99)
-            """
-        ),
-        encoding="utf-8",
-    )
-    docker.chmod(0o755)
-    env = dict(
-        os.environ,
-        PATH=f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
-        RUNNER_TEMP=str(tmp_path),
-        MINIO_IMAGE=MINIO_IMAGE,
-        EXPECTED_MINIO_ID=expected_id,
-        ACTUAL_MINIO_ID=actual_id,
-        DOCKER_LOAD_STATUS=str(load_status),
-        DOCKER_INSPECT_STATUS=str(inspect_status),
-    )
-    result = subprocess.run(["bash", "-c", load["run"]], env=env, capture_output=True, timeout=5)
-    assert (result.returncode == 0) == accepted, result.stderr.decode()
 
 
 def test_integration_suites_all_run_and_keep_their_reports() -> None:
     # The PR gate reads this workflow's own result, which any failed job fails
     # (tests/tooling/test_pr_validation.py checks that none can hide a failure).
     jobs = _parse_yaml(WORKFLOW_ROOT / INTEGRATION_WORKFLOW)["jobs"]
-    assert set(jobs) == {"minio-image", "contracts", "api", "operations"}
-    assert jobs["api"]["strategy"]["fail-fast"] is False
-    assert jobs["api"]["strategy"]["matrix"] == {"group": list(API_GROUPS)}
-    assert jobs["api"]["env"]["CONTRACT_GROUP"] == "${{ matrix.group }}"
-    for name in ("contracts", "api"):
-        upload = _step_named(jobs[name], "Upload required suite results")
-        assert upload["with"]["if-no-files-found"] == "error"
+    assert set(jobs) == {"contracts", "operations"}
+    upload = _step_named(jobs["contracts"], "Upload required suite results")
+    assert upload["with"]["if-no-files-found"] == "error"
 
 
 def test_nightly_keeps_its_scheduled_cron_trigger() -> None:

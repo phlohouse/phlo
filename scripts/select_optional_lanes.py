@@ -47,6 +47,32 @@ REHEARSED_SERVICES = (
 )
 # The changes that make optional-checks.yml run each lane; names are workflow files.
 LANE_PATHS = {
+    "coverage": (
+        "src/phlo/**",
+        "packages/*/src/**",
+        "packages/*/tests/**",
+        "tests/**",
+        "scripts/**",
+        "Makefile",
+        "pyproject.toml",
+        "uv.lock",
+        ".github/workflows/coverage.yml",
+    ),
+    "provider-artifacts": (
+        "src/phlo/**",
+        "packages/*/pyproject.toml",
+        "packages/*/setup.py",
+        "packages/*/src/**service.yaml",
+        "packages/phlo-monitor/go/**",
+        "packages/phlo-observatory/build_backend.py",
+        "**Dockerfile*",
+        "pyproject.toml",
+        "uv.lock",
+        "scripts/verify_installed_provider_artifacts.py",
+        ".github/actions/build-minio-image/action.yml",
+        ".github/actions/docker-mirror/action.yml",
+        ".github/workflows/provider-artifacts.yml",
+    ),
     # The pages, the project they start from, and what an install from GitHub builds.
     "course": (
         "docs/learn/*",

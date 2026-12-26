@@ -109,24 +109,40 @@ WORKFLOWS = ROOT / ".github/workflows"
 @pytest.mark.parametrize(
     "paths,expected",
     [
-        ({"docs/index.md", "src/phlo/cli/main.py"}, []),
-        ({"src/phlo/orchestrators/wap/deep/er/manifest.py"}, ["wap-matrix"]),
-        ({"packages/phlo-dagster/src/phlo_dagster/wap_runs.py"}, ["wap-matrix"]),
-        ({"packages/phlo-dagster/src/phlo_dagster/deeper/wap_runs.py"}, []),
-        ({"packages/phlo-hasura/tests/test_live_hasura.py"}, ["live-packages"]),
-        ({"packages/phlo-api/src/phlo_api/errors.py"}, ["live-packages"]),
-        ({"scripts/run_golden_path.py"}, ["ducklake-stack", "release-build"]),
+        ({"docs/index.md"}, []),
+        ({"src/phlo/cli/main.py"}, ["coverage", "provider-artifacts"]),
+        (
+            {"src/phlo/orchestrators/wap/deep/er/manifest.py"},
+            ["coverage", "provider-artifacts", "wap-matrix"],
+        ),
+        (
+            {"packages/phlo-dagster/src/phlo_dagster/wap_runs.py"},
+            ["coverage", "wap-matrix"],
+        ),
+        ({"packages/phlo-dagster/src/phlo_dagster/deeper/wap_runs.py"}, ["coverage"]),
+        (
+            {"packages/phlo-hasura/tests/test_live_hasura.py"},
+            ["coverage", "live-packages"],
+        ),
+        ({"packages/phlo-api/src/phlo_api/errors.py"}, ["coverage", "live-packages"]),
+        (
+            {"scripts/run_golden_path.py"},
+            ["coverage", "ducklake-stack", "release-build"],
+        ),
         ({"docs/learn/load-the-shop.md", "docs/index.md"}, ["course"]),
         ({"docs/learn/meta.json"}, ["course"]),
-        ({"packages/phlo-observatory/setup.py"}, ["course"]),
-        ({"packages/phlo-observatory/src/phlo_observatory/src/lib/marks.ts"}, ["course"]),
+        ({"packages/phlo-observatory/setup.py"}, ["provider-artifacts", "course"]),
+        (
+            {"packages/phlo-observatory/src/phlo_observatory/src/lib/marks.ts"},
+            ["coverage", "course"],
+        ),
         (
             {"packages/phlo-observatory/src/phlo_observatory/src/components/query/answer.tsx"},
-            ["course", "ducklake-stack"],
+            ["coverage", "course", "ducklake-stack"],
         ),
         (
             {"src/phlo/backup/plan.py", "packages/phlo-duckdb/README.md"},
-            ["ducklake-stack", "transform-stack"],
+            ["coverage", "provider-artifacts", "ducklake-stack", "transform-stack"],
         ),
     ],
 )
@@ -162,7 +178,7 @@ def test_optional_lanes_leave_runners_for_the_next_pull_request() -> None:
     for lane in LANES.LANE_PATHS:
         rounds.setdefault(tuple(jobs[lane]["needs"][2:]), set()).add(lane)
     before: tuple[str, ...] = ()
-    for _ in range(4):
+    for _ in range(5):
         before = tuple(sorted(rounds.pop(before)))
         assert len(before) <= 3
     assert not rounds
@@ -177,7 +193,7 @@ def test_rehearsal_starts_for_every_local_action_a_release_uses() -> None:
     }
     assert used
     for action in used:
-        assert LANES.optional_lanes({f"{action}/action.yml"}) == ["release-build"], action
+        assert "release-build" in LANES.optional_lanes({f"{action}/action.yml"}), action
     assert not LANES.optional_lanes({".github/actions/python-workspace/action.yml"})
 
 

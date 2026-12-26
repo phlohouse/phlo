@@ -288,7 +288,7 @@ def test_zizmor_audit_runs_in_scheduled_security_and_required_quality() -> None:
     quality = ci["jobs"]["python-quality"]
     assert sum(step.get("run") == "make zizmor" for step in quality["steps"]) == 1
     pr = _load_workflow("pr.yml")
-    assert all(step.get("run") != "make zizmor" for step in pr["jobs"]["security"]["steps"])
+    assert all(step.get("run") != "make zizmor" for step in pr["jobs"]["changes"]["steps"])
 
 
 @pytest.mark.parametrize("state", ["published", "not-published", "registry-failure", "bad-digest"])

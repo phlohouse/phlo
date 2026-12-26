@@ -29,9 +29,10 @@ every PR: each import must come with the package's own requirements or extras,
 unless the code handles its absence. Nightly also runs each package's tests on
 their own, to find a test that only passes after another package's tests ran.
 
-Required lanes cover Python quality and behaviour, installed provider artifacts,
+Required lanes cover Python quality and behaviour,
 PostgreSQL concurrency, quickstart and recovery, Observatory, documentation,
-dependency risk and container policy.
+dependency risk and container policy. Installed provider artifacts and workspace
+line/branch coverage floors run post-merge in `optional-checks.yml` and nightly.
 A selected lane that is skipped, cancelled or failed cannot satisfy the
 aggregate.
 
@@ -44,14 +45,20 @@ caught a PR-specific regression that the remaining lanes missed.
 ### Runner limit
 
 GitHub runs at most 20 jobs at once for the whole `phlohouse` organisation on
-its Free plan, and one complete PR run alone has 22. When several PRs are open,
-jobs queue. Two rules keep that wait short:
+its Free plan. To keep several PRs and the merge queue running concurrently
+without runner starvation:
 
 - Every job waits for a runner of its own, so each link in a chain of jobs adds
-  one queue wait. `pr / required` waits for at most four in a row, and a test
-  holds it there. Do not add a job that only collects the results of others: a
-  reusable workflow already fails when any of its jobs fails.
-- The slow live-stack lanes run on `main` after a merge, not on the pull request.
+  one queue wait. `pr / required` waits for at most three in a row, and a test
+  holds it there. Commit identity and introduced dependency risk run inside
+  `pr / changed lanes`, and workflow checks share `quality / source and file contracts`.
+- Pull requests run unit tests for only the affected packages and their reverse
+  dependents without `--cov-branch` overhead; the merge queue runs the full
+  non-integration unit suite across two shards and the two parallel integration
+  jobs.
+- Workspace branch-coverage floors (`coverage.yml`), installed-provider Docker
+  builds (`provider-artifacts.yml`), and the slow live-stack lanes run on `main`
+  after a merge via `optional-checks.yml` (and nightly), not on the pull request.
   See [checks after a merge](#checks-after-a-merge).
 
 Image build caches are written on `main` only: by Nightly, and by image
@@ -81,7 +88,7 @@ Merge when `pr / required` passes; turn on auto-merge when you open the pull req
   [release rehearsal](#release-rehearsal) on amd64, without its signing.
 - It starts when no pull request or merge queue entry is running its required
   checks, or after an hour, and never while a release is publishing. The lanes run
-  in four rounds of about six jobs, so the next pull request finds free runners.
+  in five rounds of up to three lanes, so the next pull request finds free runners.
 - A red run opens the issue `ci: main is broken`, or comments on it, with the failed
   jobs and the merges since the last green run. Fix it or revert the merge at once.
   The next green run closes the issue.
@@ -106,23 +113,24 @@ environments.
 | Bucket | Execution layout |
 | --- | --- |
 | Quality and contracts | File hooks, workflow hardening and Python lint, format, types and reference checks share one job. Documentation builds retain their Node-based job and retry the npm install twice. |
-| Behaviour | The measured workspace shards run every non-integration test once. Each shard skips the other shards' files before importing them (`scripts/ci_shard.py`), and keeps each package's tests in one shard, so a test that fails next to its package's other tests fails in the pull request too. The coverage job fails unless all shards used the same split. Nightly also runs each package's tests alone. Observatory runs in its own Node job. Observatory uses pinned agent-browser with the runner's preinstalled Google Chrome, without browser or OS package installation. Missing Chrome fails the job. |
-| Integration and portability | Storage/catalog contracts and two API groups run on separate Linux runners with the same checkout-built MinIO image. PostgreSQL concurrency, quickstart and recovery share an independent workspace. Windows launcher and shared-layout checks run nightly in one native Windows job. |
-| Artifact and dependency safety | Preparation builds wheels once for provider shards. Container waiver, Dockerfile lint and generated Compose checks share one job. Dependency assessments remain independent. |
+| Behaviour | Pull requests run affected packages' non-integration tests across two shards (`scripts/ci_shard.py`) without coverage overhead; the merge queue runs the full non-integration suite across two shards. Post-merge (`coverage.yml`) and Nightly enforce workspace line/branch coverage floors across four module-preserving shards plus PostgreSQL coverage. Nightly also runs each package's tests alone. Observatory runs in its own Node job using pinned agent-browser with the runner's preinstalled Google Chrome. |
+| Integration and portability | Storage/query contracts and API/operations run in two parallel Linux jobs. Unchanged-MinIO PRs pull the pinned `phlo-minio` image; `phlo-minio` changes, broad PRs, and merge-queue runs build MinIO from checked-in sources. Windows launcher and shared-layout checks run nightly in one native Windows job. |
+| Artifact and dependency safety | Installed-provider wheel and Docker verification (`provider-artifacts.yml`) runs post-merge and nightly. Container waiver, Dockerfile lint and generated Compose checks share one job. Dependency risk and commit identity run inside `pr / changed lanes`. |
 
 | Stage | Scope |
 | --- | --- |
 | Pull request | Affected checks and reverse dependencies, introduced dependency risk, conservative full coverage for unknown changes. |
-| Merge queue | All buckets on the exact prospective merge SHA, including the full dependency policy, unless a complete green PR run tested the identical tree; then only dependency risk and container policy run. |
+| Merge queue | Full unit tests, quality, containers, integration, docs, and frontend on the exact prospective merge SHA (batched up to 5 PRs), unless a complete broad green PR run tested the identical tree; then only dependency risk and container policy run. |
 | Main and beta | Authenticate and reuse full queue evidence. Run the full fallback only when evidence cannot be reused. |
-| After a merge | The slow live-stack lanes, and the release build, that the merged changes can break. A red run opens an issue. |
+| After a merge | Workspace line/branch coverage floors (`coverage.yml`), installed-provider Docker verification (`provider-artifacts.yml`), the slow live-stack lanes, and the release build that the merged changes can break. A red run opens an issue. |
 | Scheduled maintenance | Nightly: full integration, the source golden path, Python 3.13 and 3.14, Windows portability, the course and the release rehearsal with image scans. Weekly: mutation report. Red scheduled runs open a tracking issue. |
 | Release Rehearsal | On the ReleaseX PR and nightly: build the distributions and images once and run the artifact golden path against them. Publishes nothing. |
 | Release | On the ReleaseX merge commit: the release-mode dependency assessment, the same build and smoke, then publish the tested bytes. |
 
 `pr / required` records queue evidence after every selected lane finishes. The
-line and branch coverage gate runs the complete workspace in four
-module-preserving shards, alongside a required PostgreSQL coverage job. A final
+post-merge and nightly line and branch coverage gate (`coverage.yml`) runs the
+complete workspace in four module-preserving shards, alongside a required
+PostgreSQL coverage job. A final
 job verifies every producer and combines their data before enforcing the existing
 per-source floors. A source tree without a committed floor must meet the
 default floor in `scripts/coverage_report.py` (70% line, 50% branch). The
@@ -157,24 +165,15 @@ These runners store built images uncompressed, with Docker's `overlay2` store
 (`builds-images` in `.github/actions/docker-mirror`). Docker's default store
 compresses and unpacks every image, which took longer than building it.
 
-Integration builds the checked-in MinIO image once, then transfers it to the
-storage/catalog job, two API groups, and the operations job. Each consumer verifies the loaded image
-ID before running tests. BuildKit imports the default-branch publisher's MinIO
-cache and the integration cache. A separate artifact stage caches the finished
-binaries, licences and source bundle for the runtime image to copy. Intermediate
-compilation caching is retained, and the runtime stage still applies fresh
-operating system updates. A cache miss rebuilds the same sources. To measure
-remote-cache performance, first populate the artifact stage's cache, then run
-another build on a fresh runner. Scheduled and manual Nightly runs on
-`phlohouse/phlo`'s `main` branch refresh the integration cache
-through the same build-only action, making it available to other PR and queue
-refs. This optional maintenance result is reported separately from the required
-nightly checks and release qualification.
-
-The API groups keep whole test modules together and provision their own services.
-PostgreSQL concurrency, quickstart and recovery run in the `operations` job
-using the same checkout-built MinIO image. The integration workflow fails when
-any of them fails, and each keeps its own `integration-results-*` artifact.
+Integration runs in two parallel jobs (`contracts` for storage and API query
+contracts; `operations` for API contracts, PostgreSQL concurrency, quickstart
+smoke, and the recovery drill). Pull requests whose diff does not touch
+`packages/phlo-minio` pull the pinned published MinIO image; `phlo-minio`
+changes, broad PRs, and merge-queue runs build MinIO from checked-in sources
+via `.github/actions/build-minio-image`, importing the default-branch
+publisher's MinIO cache and the integration cache. Scheduled and manual Nightly
+runs on `phlohouse/phlo`'s `main` branch refresh the integration cache through
+the same build-only action.
 
 Integration provisions disposable PostgreSQL, MinIO and Nessie. Named contract
 suites reject missing tests, skips and expected failures through
@@ -216,28 +215,31 @@ and merges that produce a different SHA.
 
 ## Queue throughput
 
-Lane selection uses a shallow checkout. For pull requests, it fetches the exact
+Lane selection, commit identity, and dependency-risk checks share `pr / changed lanes`,
+which uses `fetch-depth: 0` with `filter: blob:none` to retain commit ancestry
+without downloading historical file blobs. For pull requests, it fetches the exact
 event base and head commits before comparing their trees; it does not assume the
 event base is the test merge's first parent. Queue and full-fallback runs select
-the complete contract without fetching comparison commits. Core tests and coverage
-also use shallow checkouts; their Git-history tests create isolated repositories.
-Quality and dependency checks retain the history needed for the pinned header
-baseline, release versions and reviewed dependency exceptions. Those checkouts
-and PR container selection use `filter: blob:none`: they retain commit ancestry
-and tags while fetching historical file contents only when needed. Container
-selection still uses a full history for its PR merge-base comparison.
+the complete contract without fetching comparison commits. Unit tests and coverage
+use shallow checkouts; their Git-history tests create isolated repositories.
+Quality checks retain the history needed for the pinned header baseline and
+release versions using `filter: blob:none`. Container selection still uses full
+history for its PR merge-base comparison.
 
 The checked-in [ruleset](../../security/release-candidate-ruleset.json) sets build
-concurrency to two, with one pull request merged at a time. GitHub can validate a
-later candidate while the preceding one runs. Watch runner waiting times before
-increasing concurrency further: additional builds still need available runners.
+concurrency to two and batches up to five pull requests per merge-queue run
+(`max_entries_to_merge: 5`, `min_entries_to_merge: 1`,
+`min_entries_to_merge_wait_minutes: 1`). Batching lets multiple ready PRs share
+a single queue validation run instead of invalidating tree-reuse one PR at a time.
+Watch runner waiting times before increasing concurrency further: additional builds
+still need available runners.
 
 Merging this file does not update GitHub's live ruleset. After the workflow change
-lands, a repository administrator must set **Build concurrency** to **2** in the
-existing **PR validation and merge queue** ruleset. Apply only that setting;
-importing the complete example can also change review requirements. Verify the
-live queue starts two candidate builds when at least two eligible pull requests
-are waiting. To restore serial builds, set Build concurrency back to **1**.
+lands, a repository administrator must update **PR validation and merge queue** in
+GitHub Settings → Rules → Rulesets to set **Build concurrency** to **2**,
+**Maximum pull requests to merge** to **5**, and **Wait time** to **1 minute**.
+Apply only those settings; importing the complete example can also change review
+requirements.
 GitHub's [merge queue documentation](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue)
 explains how build concurrency differs from merge limits.
 

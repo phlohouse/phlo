@@ -3,6 +3,12 @@ name: Integration Lane
 on:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      build_minio:
+        description: Build MinIO from checked-in sources instead of pulling the pinned image
+        type: boolean
+        required: false
+        default: true
     # Retained for existing release callers; disposable tests do not use secrets.
     secrets:
       POSTGRES_PASSWORD:
@@ -16,82 +22,41 @@ permissions:
   contents: read
 
 jobs:
-  minio-image:
-    name: integration / MinIO source image
+  contracts:
+    name: integration / storage and query contracts
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    outputs:
-      image_id: ${{ steps.export.outputs.image_id }}
+    timeout-minutes: 20
     env:
+      UV_PYTHON: "3.12"
       MINIO_IMAGE: ghcr.io/phlohouse/phlo-minio:0.17.6
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
+      - uses: ./.github/actions/docker-mirror
+      - name: Pull published MinIO image on PRs when phlo-minio is unchanged
+        id: minio_pull
+        if: github.event_name == 'pull_request' && !inputs.build_minio
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull "$MINIO_IMAGE"
       - name: Build MinIO from checked-in sources
+        id: minio_build
+        if: github.event_name != 'pull_request' || inputs.build_minio || steps.minio_pull.outcome != 'success'
         uses: ./.github/actions/build-minio-image
         with:
           image: ${{ env.MINIO_IMAGE }}
-      - name: Export the checkout-built MinIO image
-        id: export
-        shell: bash
-        run: |
-          set -euo pipefail
-          image_id="$(docker image inspect --format '{{.Id}}' "$MINIO_IMAGE")"
-          test -n "$image_id"
-          docker image save --output "$RUNNER_TEMP/integration-minio.tar" "$MINIO_IMAGE"
-          echo "image_id=$image_id" >> "$GITHUB_OUTPUT"
-      - name: Upload the checkout-built MinIO image
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+      - id: workspace
+        uses: ./.github/actions/python-workspace
         with:
-          name: integration-minio-image
-          path: ${{ runner.temp }}/integration-minio.tar
-          compression-level: 0
-          retention-days: 1
-          if-no-files-found: error
-
-  contracts:
-    name: integration / storage contracts
-    needs: minio-image
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      UV_PYTHON: "3.12"
-      MINIO_IMAGE: ghcr.io/phlohouse/phlo-minio:0.17.6
-    steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/docker-mirror
-      - name: Download the checkout-built MinIO image
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
-        with:
-          name: integration-minio-image
-          path: ${{ runner.temp }}
-      - name: Load and verify the checkout-built MinIO image
-        id: minio
-        env:
-          EXPECTED_MINIO_ID: ${{ needs.minio-image.outputs.image_id }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -n "$EXPECTED_MINIO_ID"
-          docker image load --input "$RUNNER_TEMP/integration-minio.tar"
-          actual_id="$(docker image inspect --format '{{.Id}}' "$MINIO_IMAGE")"
-          test "$actual_id" = "$EXPECTED_MINIO_ID"
-      - name: Install uv
-        uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
-        with:
-          version: "0.14.0"
-          cache-suffix: workspace-dev-3.12
-      - name: Install Python 3.12
-        run: uv python install 3.12
-      - name: Sync complete workspace
-        id: workspace
-        run: uv sync --all-packages --dev --locked
-      - name: Run named behavioral contracts
-        if: ${{ !cancelled() && steps.workspace.outcome == 'success' && steps.minio.outcome == 'success' }}
+          python-version: "3.12"
+      - name: Run storage behavioral contracts
+        if: ${{ !cancelled() && steps.workspace.outcome == 'success' && (steps.minio_pull.outcome == 'success' || steps.minio_build.outcome == 'success') }}
         run: uv run --locked python scripts/run_integration.py --group storage
+      - name: Run API query contracts
+        if: ${{ !cancelled() && steps.workspace.outcome == 'success' && (steps.minio_pull.outcome == 'success' || steps.minio_build.outcome == 'success') }}
+        run: uv run --locked python scripts/run_integration.py --group api-query
       - name: Publish designated suite execution and skip reasons
         if: always()
         run: python3 scripts/test_summary.py test-results/integration >> "$GITHUB_STEP_SUMMARY"
@@ -99,73 +64,14 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: integration-results-storage
-          path: test-results/integration/
-          if-no-files-found: error
-
-  api:
-    name: integration / ${{ matrix.group }}
-    needs: minio-image
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        group: [api-contracts, api-query]
-    env:
-      UV_PYTHON: "3.12"
-      MINIO_IMAGE: ghcr.io/phlohouse/phlo-minio:0.17.6
-      CONTRACT_GROUP: ${{ matrix.group }}
-    steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/docker-mirror
-      - name: Download the checkout-built MinIO image
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
-        with:
-          name: integration-minio-image
-          path: ${{ runner.temp }}
-      - name: Load and verify the checkout-built MinIO image
-        id: minio
-        env:
-          EXPECTED_MINIO_ID: ${{ needs.minio-image.outputs.image_id }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -n "$EXPECTED_MINIO_ID"
-          docker image load --input "$RUNNER_TEMP/integration-minio.tar"
-          actual_id="$(docker image inspect --format '{{.Id}}' "$MINIO_IMAGE")"
-          test "$actual_id" = "$EXPECTED_MINIO_ID"
-      - name: Install uv
-        uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
-        with:
-          version: "0.14.0"
-          cache-suffix: workspace-dev-3.12
-      - name: Install Python 3.12
-        run: uv python install 3.12
-      - name: Sync complete workspace
-        id: workspace
-        run: uv sync --all-packages --dev --locked
-      - name: Run named behavioral contracts
-        if: ${{ !cancelled() && steps.workspace.outcome == 'success' && steps.minio.outcome == 'success' }}
-        run: uv run --locked python scripts/run_integration.py --group "$CONTRACT_GROUP"
-      - name: Publish designated suite execution and skip reasons
-        if: always()
-        run: python3 scripts/test_summary.py test-results/integration >> "$GITHUB_STEP_SUMMARY"
-      - name: Upload required suite results
-        if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: integration-results-${{ matrix.group }}
+          name: integration-results-contracts
           path: test-results/integration/
           if-no-files-found: error
 
   operations:
-    name: integration / operations
-    needs: minio-image
+    name: integration / api and operations
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     services:
       postgres:
         image: mirror.gcr.io/library/postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
@@ -190,32 +96,26 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/docker-mirror
-      - name: Download the checkout-built MinIO image
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
-        with:
-          name: integration-minio-image
-          path: ${{ runner.temp }}
-      - name: Load and verify the checkout-built MinIO image
-        id: minio
-        env:
-          EXPECTED_MINIO_ID: ${{ needs.minio-image.outputs.image_id }}
+      - name: Pull published MinIO image on PRs when phlo-minio is unchanged
+        id: minio_pull
+        if: github.event_name == 'pull_request' && !inputs.build_minio
         shell: bash
         run: |
           set -euo pipefail
-          test -n "$EXPECTED_MINIO_ID"
-          docker image load --input "$RUNNER_TEMP/integration-minio.tar"
-          actual_id="$(docker image inspect --format '{{.Id}}' "$MINIO_IMAGE")"
-          test "$actual_id" = "$EXPECTED_MINIO_ID"
-      - name: Install uv
-        uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
+          docker pull "$MINIO_IMAGE"
+      - name: Build MinIO from checked-in sources
+        id: minio_build
+        if: github.event_name != 'pull_request' || inputs.build_minio || steps.minio_pull.outcome != 'success'
+        uses: ./.github/actions/build-minio-image
         with:
-          version: "0.14.0"
-          cache-suffix: workspace-dev-3.12
-      - name: Install Python 3.12
-        run: uv python install 3.12
-      - name: Sync complete workspace
-        id: workspace
-        run: uv sync --all-packages --dev --locked
+          image: ${{ env.MINIO_IMAGE }}
+      - id: workspace
+        uses: ./.github/actions/python-workspace
+        with:
+          python-version: "3.12"
+      - name: Run API behavioral contracts
+        if: ${{ !cancelled() && steps.workspace.outcome == 'success' && (steps.minio_pull.outcome == 'success' || steps.minio_build.outcome == 'success') }}
+        run: uv run --locked python scripts/run_integration.py --group api-contracts
       - name: Preflight PostgreSQL gate dependencies
         if: ${{ !cancelled() && steps.workspace.outcome == 'success' }}
         id: postgres_preflight
@@ -298,7 +198,7 @@ jobs:
           if-no-files-found: error
 
       - name: Run quickstart smoke test
-        if: ${{ !cancelled() && steps.workspace.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.workspace.outcome == 'success' && (steps.minio_pull.outcome == 'success' || steps.minio_build.outcome == 'success') }}
         shell: bash
         env:
           COVERAGE_FILE: quickstart-artifacts/.coverage.quickstart
@@ -318,7 +218,7 @@ jobs:
           include-hidden-files: true
 
       - name: Run owned backup and restore drill
-        if: ${{ !cancelled() && steps.workspace.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.workspace.outcome == 'success' && (steps.minio_pull.outcome == 'success' || steps.minio_build.outcome == 'success') }}
         shell: bash
         run: |
           set -euo pipefail

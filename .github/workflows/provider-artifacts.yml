@@ -1,0 +1,104 @@
+name: Installed Provider Artifacts
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: provider-artifacts-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  wheels:
+    name: providers / build wheels
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
+        with:
+          version: "0.14.0"
+          cache-suffix: wheel-build
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version-file: packages/phlo-monitor/go/go.mod
+          cache-dependency-path: packages/phlo-monitor/go/go.sum
+      - name: Build wheels and export locked external constraints once
+        run: |
+          uv build --all-packages --wheel --out-dir provider-wheelhouse
+          python3 scripts/check_monitor_wheel.py provider-wheelhouse
+          python3 scripts/check_observatory_wheel.py provider-wheelhouse
+          uv export --all-packages --no-dev --locked --no-emit-workspace --no-hashes \
+            --output-file provider-wheelhouse/constraints.txt
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: provider-wheelhouse
+          path: provider-wheelhouse/
+          if-no-files-found: error
+
+  installed-provider-artifacts:
+    name: providers / installed artifacts (${{ matrix.docker-shard }})
+    needs: wheels
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        docker-shard: [0, 1]
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
+          filter: blob:none
+
+      - uses: ./.github/actions/docker-mirror
+        with:
+          builds-images: "true"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
+        with:
+          version: "0.14.0"
+          cache-suffix: installed-providers
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: provider-wheelhouse
+          path: provider-wheelhouse
+
+      - name: Build the MinIO image
+        uses: ./.github/actions/build-minio-image
+        with:
+          image: phlo-minio:checkout
+
+      - name: Verify installed provider artifacts
+        id: installed_provider_artifacts
+        shell: bash
+        env:
+          BUILDX_BUILDER: default
+        run: |
+          mkdir -p provider-artifacts
+          python3 scripts/verify_installed_provider_artifacts.py \
+            --wheelhouse provider-wheelhouse \
+            --constraints provider-wheelhouse/constraints.txt \
+            --include-docker-builds \
+            --include-docker-health \
+            --docker-shard-index ${{ matrix.docker-shard }} \
+            --docker-shard-count 2 \
+            --prebuilt-image minio=phlo-minio:checkout=packages/phlo-minio/src/phlo_minio \
+            --output provider-artifacts/installed-provider-artifacts.json
+
+      - name: Upload installed provider artifact evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: installed-provider-artifacts-${{ matrix.docker-shard }}
+          path: provider-artifacts/
+          if-no-files-found: warn

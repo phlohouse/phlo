@@ -44,7 +44,11 @@ COVERAGE_SHARD_COUNT ?= 4
 COVERAGE_SHARD_INDEX ?= 0
 COVERAGE_SOURCE_ARGS := --cov=src/phlo --cov=scripts $(addprefix --cov=,$(wildcard packages/*/src))
 
-.PHONY: setup setup-js install test test-coverage test-coverage-workspace \
+UNIT_SHARD_COUNT ?= 2
+UNIT_SHARD_INDEX ?= 0
+UNIT_TEST_PATHS ?=
+
+.PHONY: setup setup-js install test test-unit-shard test-coverage test-coverage-workspace \
 	test-coverage-postgres test-coverage-combine \
 	dagster superset hub minio pgweb trino nessie grafana prometheus api hasura openmetadata catalog docs-open \
 	check lint lint-sql lint-python format-python typecheck-python \
@@ -77,6 +81,14 @@ install:
 
 test:
 	uv run --locked pytest $(PYTEST_PARALLEL_ARGS)
+
+test-unit-shard:
+	@mkdir -p "test-results/unit-$(UNIT_SHARD_INDEX)"
+	uv run --locked python -m pytest -p scripts.ci_shard -m 'not integration' $(PYTEST_PARALLEL_ARGS) \
+		--ci-shard-index=$(UNIT_SHARD_INDEX) --ci-shard-count=$(UNIT_SHARD_COUNT) \
+		-o junit_suite_name=unit-$(UNIT_SHARD_INDEX)-of-$(UNIT_SHARD_COUNT) \
+		--junitxml="test-results/unit-$(UNIT_SHARD_INDEX)/results.xml" \
+		--tb=short -ra $(UNIT_TEST_PATHS)
 
 test-coverage:
 	@mkdir -p $(COVERAGE_DIR)

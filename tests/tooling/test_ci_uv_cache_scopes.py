@@ -75,11 +75,9 @@ def _pr_consumers(python_selected=True):
 def test_partial_installs_cannot_win_the_full_workspace_cache(python_selected):
     consumers = _pr_consumers(python_selected)
     workspace_jobs = {
-        ("ci.yml", "python-coverage-workspace"),
-        ("ci.yml", "python-coverage-postgres"),
+        ("ci.yml", "python-tests"),
         ("ci.yml", "frontend"),
         ("integration.yml", "contracts"),
-        ("integration.yml", "api"),
         ("integration.yml", "operations"),
     }
     if python_selected:

@@ -17,13 +17,10 @@ SPEC.loader.exec_module(evidence)
 SHA = "a" * 40
 NOW = datetime(2026, 10, 6, 12, tzinfo=UTC)
 INTEGRATION_JOBS = {
-    "integration / integration / MinIO source image",
-    "integration / integration / storage contracts",
-    "integration / integration / api-contracts",
-    "integration / integration / api-query",
-    "integration / integration / operations",
+    "integration / integration / storage and query contracts",
+    "integration / integration / api and operations",
 }
-PROVIDER_JOBS = {f"ci / python / installed provider artifacts ({index})" for index in range(2)}
+UNIT_TEST_JOBS = {f"ci / python / unit tests (shard {index})" for index in range(2)}
 NODE_JOBS = {"ci / behaviour / JavaScript"}
 
 
@@ -151,27 +148,24 @@ def test_missing_queue_artifact_uses_full_fallback(tmp_path, monkeypatch):
 def test_full_graph_has_every_matrix_entry_and_new_required_lane():
     jobs = evidence.expected_jobs()
     assert not any("core tests" in name or "3.13" in name for name in jobs)
-    assert {name for name in jobs if "installed provider artifacts" in name} == PROVIDER_JOBS
-    assert {f"ci / python / workspace coverage (shard {i})" for i in range(4)} <= jobs
+    assert {name for name in jobs if "unit tests" in name} == UNIT_TEST_JOBS
     assert jobs >= NODE_JOBS
     assert {
         "docs / docs / build",
         "ci / quality / source and file contracts",
         "containers / safety / container contracts",
-        "ci / python / PostgreSQL coverage",
-        "ci / python / measured coverage floors",
     } <= jobs
     assert {name for name in jobs if name.startswith("integration / ")} == INTEGRATION_JOBS
     assert not any("${{" in name for name in jobs)
 
 
-@pytest.mark.parametrize("job_name", sorted(INTEGRATION_JOBS | PROVIDER_JOBS | NODE_JOBS))
+@pytest.mark.parametrize("job_name", sorted(INTEGRATION_JOBS | UNIT_TEST_JOBS | NODE_JOBS))
 @pytest.mark.parametrize("result", ["missing", "failure", "skipped", "cancelled"])
 def test_queue_evidence_requires_each_parallel_integration_provider_and_node_job(job_name, result):
     """A green aggregate cannot replace an independently required producer."""
     run, _, _, manifest = example()
     expected = evidence.expected_jobs()
-    assert expected >= INTEGRATION_JOBS | PROVIDER_JOBS | NODE_JOBS
+    assert expected >= INTEGRATION_JOBS | UNIT_TEST_JOBS | NODE_JOBS
     jobs = [
         {"name": name, "status": "completed", "conclusion": "success", "head_sha": SHA}
         for name in sorted(expected)
