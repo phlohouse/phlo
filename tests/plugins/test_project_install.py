@@ -80,6 +80,8 @@ def test_a_plugin_is_added_to_the_project_and_synced(
     assert install_packages(["phlo-trino"], cwd=root / ".") == "project-env"
     assert calls == [
         ["/bin/uv", "add", "--no-sync", "phlo-trino==0.18.0"],
+        # Pinned in the project, it would stay behind, or stop the update, when phlo moves on.
+        ["/bin/uv", "add", "--no-sync", "phlo-trino>=0.18.0"],
         ["/bin/uv", "sync", "--inexact"],
     ]
 

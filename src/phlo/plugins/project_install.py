@@ -5,9 +5,11 @@ A generated project is a uv project, so a plugin belongs in its
 version is held fixed: a plugin whose published release needs another Phlo
 version is refused rather than silently changing the Phlo the project runs.
 
-A first-party package is pinned to the version released with this Phlo. One
+A first-party package is installed at the version released with this Phlo. One
 that is not part of the release is refused, because the resolver would
-otherwise settle on an old release written for a different Phlo.
+otherwise settle on an old release written for a different Phlo. The project
+then asks for that version or a later one and its lock holds the exact one, so
+that an update moves the package together with Phlo.
 ``allow_unreleased=True`` is the user's explicit opt-out: the requested
 specifier is installed as given, Phlo itself is no longer held fixed, and
 the risk is logged as a warning.
@@ -85,6 +87,18 @@ def pin_to_release(packages: list[str], version: str) -> list[str]:
     return pinned
 
 
+def _or_later(spec: str) -> str:
+    """A pinned first-party requirement that also allows later versions; others unchanged."""
+    try:
+        requirement = Requirement(spec)
+    except InvalidRequirement:
+        return spec
+    first_party, _ = release_versions()
+    if canonicalize_name(requirement.name) not in first_party:
+        return spec
+    return spec.replace("==", ">=", 1)
+
+
 def _locked_version(lock: Path, name: str) -> str | None:
     try:
         document = tomllib.loads(lock.read_text(encoding="utf-8"))
@@ -134,9 +148,12 @@ def _add_to_project(
     pyproject, lock = root / "pyproject.toml", root / "uv.lock"
     saved = {path: path.read_bytes() for path in (pyproject, lock) if path.is_file()}
     # Resolve and lock first; only sync once the lock keeps this phlo.
-    result = subprocess.run(
-        [uv, "add", "--no-sync", *packages], cwd=root, capture_output=True, text=True
-    )
+    add = [uv, "add", "--no-sync"]
+    result = subprocess.run([*add, *packages], cwd=root, capture_output=True, text=True)
+    later = [_or_later(spec) for spec in packages] if hold_phlo else packages
+    if result.returncode == 0 and later != packages:
+        # uv keeps the versions that the lock has now.
+        result = subprocess.run([*add, *later], cwd=root, capture_output=True, text=True)
     locked = _locked_version(lock, "phlo") if result.returncode == 0 else None
     if result.returncode != 0 or (hold_phlo and locked != version):
         for path, content in saved.items():
