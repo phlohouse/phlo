@@ -321,7 +321,7 @@ def test_api_tables_from_before_the_ledger_need_the_offline_environment_step(
         )
         cursor.execute("SELECT incident_id FROM phlo.incident ORDER BY incident_id")
         assert cursor.fetchall() == [("kept",), ("new",)]
-    assert _rows(dsn, "phlo-api")[-1] == (7, "people", "applied")
+    assert _rows(dsn, "phlo-api")[-1] == (8, "failed_load_read", "applied")
 
 
 def test_search_path_tables_an_earlier_release_put_in_public_are_kept(dsn: str) -> None:
