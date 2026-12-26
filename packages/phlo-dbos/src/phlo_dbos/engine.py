@@ -56,6 +56,8 @@ DEFAULT_RETRY_DELAY_SECONDS = 30
 SUCCESS, FAILED, SKIPPED, CANCELLED = "success", "failed", "skipped", "cancelled"
 # How soon a launch notices that someone asked for it to be cancelled.
 CANCEL_CHECK_SECONDS = 1.0
+# How often a resumed launch polls DBOS for a recovered workflow's result.
+RESULT_POLL_SECONDS = 0.2
 # How often a launch waiting for its staging ref judges what is in its way.
 SETTLE_SECONDS = 15.0
 EXIT_CANCELLED = 130
@@ -530,7 +532,7 @@ def launch_workflow(launch_id: str) -> str:
         for unit in range(len(run["units"])):
             with SetWorkflowID(f"{run['run_id']}:{unit}"):
                 handles.append(DBOS.start_workflow(unit_workflow, launch_id, number, unit))
-        states = [handle.get_result() for handle in handles]
+        states = [handle.get_result(polling_interval_sec=RESULT_POLL_SECONDS) for handle in handles]
         # A unit is skipped after a failure in this run, or because a group left
         # out what it needs; only the first makes the run a failed one.
         state = FAILED if FAILED in states else SUCCESS
@@ -556,6 +558,11 @@ def _config(settings: DbosSettings, launch: Mapping[str, Any]) -> DBOSConfig:
         # Every unit of a run waits on a thread of its own; fewer threads than
         # units could leave no thread for the unit the others wait for.
         "max_executor_threads": units + 8,
+        # SQLite's notification listener sleeps on this interval rather than a
+        # stop event, so DBOS.destroy() waits out the rest of it. phlo does
+        # not use DBOS notifications, events or streams, so waking every 50 ms
+        # runs no extra queries and avoids up to a 1 s pause on every launch.
+        "notification_listener_polling_interval_sec": 0.05,
     }
 
 
@@ -812,7 +819,7 @@ def _execute(session: Session, config: DBOSConfig, requested: list[int]) -> tupl
 
     def follow(handle: Any) -> None:
         try:
-            result["state"] = handle.get_result()
+            result["state"] = handle.get_result(polling_interval_sec=RESULT_POLL_SECONDS)
         except BaseException as error:  # noqa: BLE001  # reason: reported as the launch's error
             result["error"] = error
         ended.set()
