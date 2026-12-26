@@ -6,6 +6,7 @@ override_ref="main" for interface parity, and fail fast with
 PhloConfigError on anything else.
 """
 
+from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -13,7 +14,11 @@ from unittest.mock import MagicMock, patch
 import pyarrow as pa
 import pytest
 from deltalake import write_deltalake
-from phlo.capabilities.interfaces import ArrowSchemaTableStore, TableStateObserver
+from phlo.capabilities.interfaces import (
+    ArrowSchemaTableStore,
+    TableStateObserver,
+    TableTransferStore,
+)
 from phlo.exceptions import PhloConfigError
 
 from phlo_delta.resource import DeltaResource
@@ -239,3 +244,66 @@ def test_the_tables_are_the_folders_with_a_delta_log(tmp_path: Path, monkeypatch
     ]
     assert details.partitioning == (("day", "identity"),)
     assert details.snapshot_id == 0
+
+
+def test_a_table_goes_to_files_and_comes_back_as_it_was(tmp_path: Path, monkeypatch) -> None:
+    warehouse = tmp_path / "delta"
+    settings = SimpleNamespace(delta_warehouse_path=str(warehouse), get_storage_options=dict)
+    monkeypatch.setattr("phlo_delta.resource.get_settings", lambda: settings)
+    monkeypatch.setattr("phlo_delta.tables.get_settings", lambda: settings)
+    announced: list[str] = []
+    monkeypatch.setattr(DeltaResource, "_announce", lambda _self, name: announced.append(name))
+    resource = DeltaResource()
+    assert isinstance(resource, TableTransferStore)
+    uri = str(warehouse / "raw" / "orders")
+    price = pa.array([Decimal("1.10"), None], pa.decimal128(10, 2))
+    write_deltalake(uri, pa.table({"day": ["a", None], "price": price}), partition_by=["day"])
+
+    export = resource.export_table(table_name="raw.orders", directory=tmp_path / "files")
+    write_deltalake(
+        uri,
+        pa.table({"other": [1, 2, 3]}),
+        mode="overwrite",
+        schema_mode="overwrite",
+        partition_by=[],
+    )
+    with pytest.raises(PhloConfigError, match="already has 3 rows"):
+        resource.import_table(export=export)
+    done = resource.import_table(export=export, replace=True)
+
+    assert done == {"rows_inserted": 2, "rows_deleted": 3} and announced == ["raw.orders"]
+    back = resource.get_table("raw.orders")
+    assert back.to_pyarrow_dataset().to_table().sort_by("day").to_pydict() == {
+        "day": ["a", None],
+        "price": price.to_pylist(),
+    }
+    assert (back.metadata().partition_columns, back.version()) == (["day"], 2)
+    # An empty table is a table too, and replacing with it empties the one there.
+    write_deltalake(
+        uri,
+        pa.table({"id": pa.array([], pa.int64())}),
+        mode="overwrite",
+        schema_mode="overwrite",
+        partition_by=[],
+    )
+    empty = resource.export_table(table_name="raw.orders", directory=tmp_path / "empty")
+    assert (empty.rows, len(empty.files)) == (0, 1)
+
+
+@pytest.mark.parametrize(
+    ("path", "endpoint", "inside"),
+    [
+        ("s3://lake/delta", "http://localhost:9000", True),
+        ("s3://mine/delta", "https://s3.eu-west-2.amazonaws.com", False),
+        ("s3://mine/delta", None, False),
+        ("abfss://lake@acme.dfs.core.windows.net/x", None, False),
+        (".phlo/delta", None, True),
+        ("/srv/delta", None, False),
+    ],
+)
+def test_a_warehouse_elsewhere_is_in_no_backup(
+    path: str, endpoint: str | None, inside: bool, monkeypatch
+) -> None:
+    settings = SimpleNamespace(delta_warehouse_path=path, delta_s3_endpoint=endpoint)
+    monkeypatch.setattr("phlo_delta.resource.get_settings", lambda: settings)
+    assert DeltaResource().outside_backup() == (None if inside else path)

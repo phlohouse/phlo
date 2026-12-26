@@ -48,7 +48,7 @@ _BASELINE = Path(".phlo/upgrade-baseline.json")
 _EXCLUDED = (Path(".phlo/logs"), Path(".phlo/backups"))
 _SECRETS_DIR = Path(".phlo/secrets")
 _ENCRYPTED_SECRETS = Path(".phlo") / ENCRYPTED_SECRETS_FILE
-_PERSONAL_COMPOSE = (Path(".phlo/overrides/compose.yaml"), Path(".phlo/compose.local.yaml"))
+PERSONAL_COMPOSE = (Path(".phlo/overrides/compose.yaml"), Path(".phlo/compose.local.yaml"))
 # Tool caches and tool state inside a mounted directory are not project state.
 # Containers that run as root leave them root-owned where the operator cannot
 # remove them (0.18's uv cache in .phlo/dagster/.cache, uv's credentials store in
@@ -112,7 +112,7 @@ def state_paths(stack: ComposeStack) -> list[Path]:
         paths.add(env_path.relative_to(project_dir))
     paths.update(settings_files.paths(project_dir))
     # Personal Compose overrides are git-ignored, so only a backup keeps them.
-    paths.update(_PERSONAL_COMPOSE)
+    paths.update(PERSONAL_COMPOSE)
     for service in stack.model().services.values():
         for declared in declared_state_paths(service):
             if not any(_overlaps(declared, excluded) for excluded in _EXCLUDED):

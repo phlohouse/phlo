@@ -910,6 +910,14 @@ class DuckLakeResource:
                     )
                 conn.execute(f"INSERT INTO {qualified} ({into}) SELECT {values} FROM phlo_rollback")
 
+    def outside_backup(self) -> str | None:
+        """The catalogue, when it is not the project's own (``OutsideTableStore``).
+
+        A bucket elsewhere is no hindrance: the catalogue in the backup says which files
+        each table had.
+        """
+        return self.settings.outside_catalog()
+
     # -- Copying between stores (TableTransferStore) -----------------------
 
     def list_table_names(self, *, override_ref: str | None = None) -> list[str]:

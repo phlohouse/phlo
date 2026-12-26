@@ -39,17 +39,21 @@ from phlo.capabilities.interfaces import (
     QueryPreviewResult,
     QueryRows,
     TableDetails,
+    TableExport,
     TableStateObservation,
     TableStore,
 )
 from phlo.capabilities.interfaces import TableColumn as DescribedColumn
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
+from phlo.plugins.stack_hosts import is_stack_host
 
+from phlo_clickhouse import transfer
 from phlo_clickhouse.columns import (
     TableColumn,
     column_definitions,
     fitted,
+    insert_rows,
     partition_key,
     quote_identifier,
     unwrapped,
@@ -490,7 +494,7 @@ class ClickHouseResource(TableStore):
             return
         client = self.get_client()
         try:
-            client.insert_arrow(target, data, settings=_INSERT_SETTINGS)
+            insert_rows(client, target, data, _INSERT_SETTINGS)
         finally:
             client.close()
 
@@ -605,6 +609,35 @@ class ClickHouseResource(TableStore):
         from phlo_clickhouse.schema_conversion import pandera_to_arrow
 
         return pandera_to_arrow(validation_schema)
+
+    # -- Copying between stores (TableTransferStore) and out of backups ------
+
+    def count_rows(self, *, table_name: str, override_ref: str | None = None) -> int:
+        """Return the table's exact row count."""
+        _refuse_ref(override_ref)
+        return int(self.command(f"SELECT count() FROM {'.'.join(self.escaped_name(table_name))}"))
+
+    def export_table(
+        self, *, table_name: str, directory: Path, override_ref: str | None = None
+    ) -> TableExport:
+        """Write the table's rows as Parquet files, with its own definition in their schema."""
+        _refuse_ref(override_ref)
+        return transfer.export_table(self, table_name, directory)
+
+    def import_table(
+        self, *, export: TableExport, replace: bool = False, override_ref: str | None = None
+    ) -> dict[str, int]:
+        """Create the table from the export, or replace the one that is there in one step.
+
+        One that came from ClickHouse gets back its engine, keys and types.
+        """
+        _refuse_ref(override_ref)
+        return transfer.import_table(self, export, replace=replace, staging=STAGING_PREFIX)
+
+    def outside_backup(self) -> str | None:
+        """The server, when it is not the project's own (``OutsideTableStore``)."""
+        host = self.host or self._settings().clickhouse_host
+        return None if is_stack_host(host) else f"the ClickHouse server {host}"
 
     # -- Bringing back dropped tables (DroppedTableStore) -------------------
 

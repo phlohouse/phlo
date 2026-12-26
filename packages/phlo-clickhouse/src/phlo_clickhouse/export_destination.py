@@ -33,7 +33,7 @@ from phlo.capabilities.export_destinations import (
     table_loads,
 )
 
-from phlo_clickhouse.columns import clickhouse_type, insert_ready, quote_identifier
+from phlo_clickhouse.columns import clickhouse_type, insert_ready, insert_rows, quote_identifier
 
 _SETTINGS = ("password",)
 _LEDGER = "phlo_export_deliveries"
@@ -83,13 +83,13 @@ def _load(client: Any, database: str, table: str, data: Any, mode: str) -> int:
         )
     )
     if mode == "append" and exists:
-        client.insert_arrow(table, data, database=database)
+        insert_rows(client, target, data)
         return data.num_rows
     staging = f"{table}__phlo_{hashlib.sha256(table.encode()).hexdigest()[:8]}"
     staged = f"{quote_identifier(database)}.{quote_identifier(staging)}"
     client.command(f"DROP TABLE IF EXISTS {staged}")
     client.command(f"CREATE TABLE {staged} ({columns}) ENGINE = MergeTree ORDER BY tuple()")
-    client.insert_arrow(staging, data, database=database)
+    insert_rows(client, staged, data)
     if exists:
         client.command(f"EXCHANGE TABLES {staged} AND {target}")
         client.command(f"DROP TABLE {staged}")

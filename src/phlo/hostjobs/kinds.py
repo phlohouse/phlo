@@ -16,6 +16,10 @@ _NAME = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,
 _ASSET = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_][A-Za-z0-9_./-]{0,511}$")]
 
 
+# A table as the catalog names it: its schema, a dot and its own name.
+_TABLE = Annotated[str, StringConstraints(pattern=r"^[^\s\x00-\x1f-][^\x00-\x1f]{0,254}$")]
+
+
 class UnknownHostJob(ValueError):
     """Someone asked for work that is not on the list, or with details that do not fit."""
 
@@ -104,6 +108,18 @@ class ARestore(ABackup):
     """A backup to go back to, and whether to keep a backup of what is there now."""
 
     keep_current: bool = True
+
+
+class ARestoredTable(ABackup):
+    """A table to bring back from a backup, in its place or under another name beside it."""
+
+    table: _TABLE
+    as_name: _TABLE | None = None
+    keep_current: bool = False
+
+    @property
+    def names_it(self) -> str:
+        return f"{self.as_name or self.table} from {self.backup}"
 
 
 class ABackupSchedule(_Details):
@@ -219,10 +235,6 @@ class SettingChanges(_Details):
     @property
     def names_it(self) -> str:
         return ", ".join(change.partition("=")[0] for change in self.changes)
-
-
-# A table as the catalog names it: its schema, a dot and its own name.
-_TABLE = Annotated[str, StringConstraints(pattern=r"^[^\s\x00-\x1f-][^\x00-\x1f]{0,254}$")]
 
 
 class TablesToTidy(_Details):
@@ -348,6 +360,13 @@ def _restart(details: Services) -> Command:
 def _restore(details: ARestore) -> Command:
     keep = ["--keep-current"] if details.keep_current else []
     return Command(["restore", details.backup, "--confirm", details.backup, *keep, "--json"])
+
+
+def _restore_table(details: ARestoredTable) -> Command:
+    other = ["--as", details.as_name] if details.as_name else []
+    keep = ["--keep-current"] if details.keep_current else []
+    chosen = ["--table", details.table, *other, "--confirm", details.backup]
+    return Command(["restore", details.backup, *chosen, *keep, "--json"])
 
 
 def _bucket(details: ABucket) -> Command:
@@ -481,6 +500,12 @@ KINDS: dict[str, HostJobKind] = {
             title="Go back to a backup",
             details=ARestore,
             command=_restore,
+        ),
+        HostJobKind(
+            name="backups.table",
+            title="Get one table from a backup",
+            details=ARestoredTable,
+            command=_restore_table,
         ),
         HostJobKind(
             name="backups.schedule.on",

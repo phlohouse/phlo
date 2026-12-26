@@ -222,7 +222,8 @@ A table store can also do these jobs. Add the methods, and the feature works wit
 | `TableInventory` | `list_table_names`, `describe_table` | `phlo tables`: the tables there are, and what each is made of |
 | `TableHistoryStore` | `table_snapshots` | The versions under **History** on a table's page |
 | `TableRevisionStore` | `get_catalog`, `rollback_table` | Reading a table on a branch, and going back to an earlier version |
-| `TableTransferStore` | `list_table_names`, `export_table`, `import_table`, `count_rows` | [Moving to another stack](../guides/move-between-stacks.md) |
+| `TableTransferStore` | `list_table_names`, `export_table`, `import_table`, `count_rows` | [Moving to another stack](../guides/move-between-stacks.md), and [bringing back one table from a backup](../guides/back-up-and-restore.md#bring-back-one-table) |
+| `OutsideTableStore` | `outside_backup` | Saying where the tables are when that is outside the project, so that no backup has them |
 | `LakeCopyStore` | `create_lake_copy`, `list_lake_copies`, `drop_lake_copy` | [Trying a change to a model](../guides/try-a-model-change.md) on a private copy |
 | `TableFolderStore` | `table_root` | [Rules for people who read the files](auth-and-access.md#what-each-service-does-with-the-rules) in the bucket |
 | `TableRemovalStore` | `drop_table` | Taking back a file that somebody loaded |

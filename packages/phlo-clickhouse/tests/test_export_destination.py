@@ -98,10 +98,11 @@ class _Server:
     def insert(self, table: str, rows: list, *, column_names: list, database: str) -> None:
         self.ledger += rows
 
-    def insert_arrow(self, table: str, data: pa.Table, *, database: str) -> None:
-        if table == self.fail_on:
+    def raw_insert(self, table: str, *_: object) -> None:
+        name = table.rpartition(".")[2].strip("`")
+        if name == self.fail_on:
             raise RuntimeError("connection lost")
-        self.inserted.append(table)
+        self.inserted.append(name)
 
     def close(self) -> None: ...
 

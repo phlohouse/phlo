@@ -153,6 +153,19 @@ def test_a_tool_is_named_and_only_looked_at_with_a_check(kind: str, words: list[
         entry.details(name="--yes")
 
 
+def test_one_table_of_a_backup_is_named_and_never_an_option() -> None:
+    entry = kinds.KINDS["backups.table"]
+    details = entry.details(backup="b1", table="raw.orders", as_name="raw.old", keep_current=False)
+    assert entry.command(details).arguments == (
+        ["restore", "b1", "--table", "raw.orders", "--as", "raw.old", "--confirm", "b1", "--json"]
+    )
+    assert details.names_it == "raw.old from b1"
+    replaced = entry.details(backup="b1", table="raw.orders", keep_current=True)
+    assert "--keep-current" in entry.command(replaced).arguments
+    with pytest.raises(ValueError):
+        entry.details(backup="b1", table="--to")
+
+
 def test_tables_to_tidy_are_named_and_never_an_option() -> None:
     entry = kinds.KINDS["storage.tidy"]
     details = entry.details(tables=["raw.orders", "gold.sales by day"], keep_days=30)
