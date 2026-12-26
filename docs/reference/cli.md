@@ -4706,6 +4706,7 @@ Examples:
     phlo services add --profile api
     phlo services add observability
     phlo services add superset --check
+    phlo services add fivetran
     phlo services add --service phlo-api --service observatory --no-start
 ```
 
@@ -5016,6 +5017,7 @@ Examples:
     phlo services remove notebooks --check
     phlo services remove grafana --keep-running
     phlo services remove prometheus --yes
+    phlo services remove fivetran
 ```
 
 ```console

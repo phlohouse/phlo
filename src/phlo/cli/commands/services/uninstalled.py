@@ -43,11 +43,12 @@ def check_uninstalled(unknown: list[str], asked: list[str], phlo_dir: Path) -> S
         PluginInstallError,
         installed_phlo_version,
         pin_to_release,
+        with_phlo,
     )
 
     packages = packages_of(unknown)
     try:
-        pinned = pin_to_release(packages, installed_phlo_version())
+        pinned = with_phlo(pin_to_release(packages, installed_phlo_version()), exact=True)
     except PluginInstallError as exc:
         raise click.ClickException(str(exc)) from exc
     change = _check_with(pinned, asked, phlo_dir.parent)
@@ -55,7 +56,7 @@ def check_uninstalled(unknown: list[str], asked: list[str], phlo_dir: Path) -> S
         return ServiceChange(starts=_starting(asked, phlo_dir), packages=packages, complete=False)
     change.packages = packages
     known = {part.name for part in [*change.starts, *change.restarts]}
-    change.restarts += [part for part in _load_packages(phlo_dir) if part.name not in known]
+    change.restarts += [part for part in package_readers(phlo_dir) if part.name not in known]
     return change
 
 
@@ -70,7 +71,7 @@ def _starting(asked: list[str], phlo_dir: Path) -> list[Part]:
     ]
 
 
-def _load_packages(phlo_dir: Path) -> list[Part]:
+def package_readers(phlo_dir: Path) -> list[Part]:
     """The running services that start again to load a new package."""
     running = running_services(phlo_dir, get_project_name())
     known = ServiceDiscovery().discover()
@@ -87,11 +88,14 @@ def _check_with(packages: list[str], asked: list[str], root: Path) -> ServiceCha
     if uv is None or not (root / "uv.lock").is_file():
         return None
     # With the versions the project has: left open, a newer phlo would do the check.
+    from phlo.plugins.project_install import with_phlo
+
     present = [
         f"{name}=={version}"
         for name, version in sorted(installed_packages().items())
         if name == "phlo" or name.startswith("phlo-")
     ]
+    present = with_phlo(present, exact=True)
     extra = [word for package in [*packages, *present] for word in ("--with", package)]
     named = [word for name in asked for word in ("--service", name)]
     command = [uv, "run", "--frozen", "--no-sync", *extra, "phlo", "services", "add", *named]

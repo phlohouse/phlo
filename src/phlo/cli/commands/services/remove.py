@@ -11,6 +11,7 @@ from pathlib import Path
 import click
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
+from phlo.cli.commands.services import package_tools
 from phlo.cli.commands.services.change_plan import (
     ServiceChange,
     chosen,
@@ -75,7 +76,18 @@ def remove_cmd(
         phlo services remove notebooks --check
         phlo services remove grafana --keep-running
         phlo services remove prometheus --yes
+        phlo services remove fivetran
     """
+    if tools := package_tools.named([service_name]):
+        if not get_phlo_dir().exists():
+            raise missing_phlo_project_error()
+        if check_only:
+            _say(package_tools.check_remove(tools[0]), output_json)
+            return
+        with progress_on_stderr(output_json):
+            removed = package_tools.remove(tools[0], yes=yes, restart=not keep_running)
+        report(f"Removed {', '.join(removed)}.", output_json=output_json, removed=removed)
+        return
     if runs_without_containers(Path.cwd()):
         from phlo.cli.commands.services import containerless
 

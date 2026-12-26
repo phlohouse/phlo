@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { FactStrip } from '@/components/ui/facts'
 import { StateMark } from '@/components/ui/marks'
 import { Notice } from '@/components/ui/notice'
-import { ListPad, PickHeader } from '@/components/ui/split'
+import { Block, ListPad, PickHeader } from '@/components/ui/split'
 import { markOf } from '@/lib/marks'
 import {
   canChange,
@@ -95,16 +95,22 @@ function Facts({ tool }: { tool: Tool }) {
       items={[
         ['Here', state(tool).words],
         ['For', groupTitle(tool)],
-        ['Service', tool.service],
+        tool.only_package
+          ? ['Runs', 'Nothing of its own']
+          : ['Service', tool.service],
         [
           'Where it opens',
-          tool.page
-            ? 'In these pages'
-            : tool.port
-              ? (tool.running && address) || `Port ${tool.port}`
-              : tool.web_page
-                ? 'In the browser, once it is added'
-                : 'It works in the background',
+          tool.only_package
+            ? tool.page
+              ? 'In these pages, under Sources'
+              : 'In the project’s pipelines and settings'
+            : tool.page
+              ? 'In these pages'
+              : tool.port
+                ? (tool.running && address) || `Port ${tool.port}`
+                : tool.web_page
+                  ? 'In the browser, once it is added'
+                  : 'It works in the background',
         ],
       ]}
     />
@@ -178,6 +184,25 @@ function Work({
   ) : null
 }
 
+/** What to do next with a tool that has no page of its own to open. */
+function Guide({ tool }: { tool: Tool }) {
+  if (!tool.guide) return null
+  return (
+    <Block title={tool.added ? 'What to do next' : 'Once it is in'}>
+      <p className="m-0 text-text-2">
+        <a
+          href={tool.guide}
+          target="_blank"
+          rel="noreferrer"
+          className="underline"
+        >
+          How to use {tool.title}
+        </a>
+      </p>
+    </Block>
+  )
+}
+
 function Change({
   env,
   tool,
@@ -191,6 +216,15 @@ function Change({
   work: Asked
   helperRuns: boolean
 }) {
+  if (tool.comes_along)
+    return (
+      <>
+        <Notice strip>
+          Another package of this project brought it, so it stays.
+        </Notice>
+        <Guide tool={tool} />
+      </>
+    )
   if (!canChange(tool))
     return (
       <Notice strip>
@@ -217,6 +251,7 @@ function Change({
     )
   return (
     <>
+      <Guide tool={tool} />
       <ToolChanges tool={tool} change={change.result} />
       <ByAdmins
         command={`phlo services ${tool.added ? 'remove' : 'add'} ${tool.name}`}

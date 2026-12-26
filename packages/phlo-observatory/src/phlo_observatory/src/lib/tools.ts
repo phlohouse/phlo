@@ -1,5 +1,5 @@
 /** Says in words how a tool stands, and what adding or removing it changes. */
-import { are, counted, listed, sentence } from './words'
+import { are, counted, listed, number, sentence } from './words'
 import type { Tone } from './data/types'
 import type { Tool, ToolChange } from './data/api/tools'
 
@@ -25,6 +25,7 @@ export const groupTitle = ({ group }: Tool) =>
   groups.find(({ key }) => key === group)?.title ?? group
 
 export function state(tool: Tool): { words: string; tone: Tone } {
+  if (tool.only_package && tool.added) return { words: 'Added', tone: 'ok' }
   if (tool.failing) return { words: 'Failing', tone: 'bad' }
   if (tool.running) return { words: 'Running', tone: 'ok' }
   if (tool.added) return { words: 'Not running', tone: 'warn' }
@@ -32,8 +33,26 @@ export function state(tool: Tool): { words: string; tone: Tone } {
   return { words: 'Not added', tone: 'neutral' }
 }
 
-/** One that is no use here can still be taken out. */
-export const canChange = ({ added, no_use: noUse }: Tool) => added || !noUse
+/** One that is no use here can still be taken out, unless another package brought it. */
+export const canChange = ({
+  added,
+  no_use: noUse,
+  comes_along: comesAlong,
+}: Tool) => (added ? !comesAlong : !noUse)
+
+/** How many are in, can be added, and cannot work here: "2 added, 14 more you can add". */
+export function tally(tools: Array<Tool>) {
+  const added = tools.filter((tool) => tool.added).length
+  const more = tools.filter((tool) => !tool.added && canChange(tool)).length
+  const not = tools.length - added - more
+  return [
+    `${number(added)} added`,
+    `${number(more)} more you can add`,
+    ...(not
+      ? [`${number(not)} that ${are(not, 'doesn’t', 'don’t')} work here`]
+      : []),
+  ].join(', ')
+}
 
 /** Where a tool would work that is no use here: "Move it to a pond or a lake". */
 export const wayTo = ({ works_on: stacks }: Tool) =>
@@ -105,6 +124,12 @@ const container = (tool: Tool): Array<Point> =>
 export function points(tool: Tool, change: ToolChange): Array<Point> {
   return [
     ...container(tool),
+    ...change.removes_packages.map((name) => ({
+      key: `removes ${name}`,
+      words: `The project no longer has the package ${name}`,
+      more: 'Pipelines that use it stop working.',
+      tone: 'bad' as const,
+    })),
     ...change.packages.map((name) => ({
       key: `package ${name}`,
       words: `The project gets the package ${name}`,

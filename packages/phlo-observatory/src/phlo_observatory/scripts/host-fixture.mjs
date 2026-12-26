@@ -69,6 +69,9 @@ const tool = (name, title, does, more = {}) => ({
   port: null,
   web_page: false,
   page: null,
+  only_package: false,
+  comes_along: false,
+  guide: null,
   ...more,
 })
 
@@ -78,6 +81,7 @@ const change = (more) => ({
   stops: [],
   restarts: [],
   packages: [],
+  removes_packages: [],
   passwords: [],
   needs: [],
   taken_ports: [],
@@ -171,6 +175,13 @@ export function hostAnswers() {
       group: 'bring_in',
       support: 'preview',
       installed: false,
+    }),
+    tool('fivetran', 'Fivetran', 'Start the syncs of your Fivetran account.', {
+      group: 'bring_in',
+      only_package: true,
+      installed: false,
+      page: '/sources?tab=add',
+      guide: 'https://phlohouse.com/docs/guides/sync-fivetran-connections',
     }),
   ]
   const backups = {

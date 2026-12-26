@@ -9,16 +9,10 @@ This guide copies a table from a database that you already have into your lakeho
 - A project. A puddle, a pond and a lake all work.
 - The address, user name and password of the database. A user that can only read is enough.
 
-Add the package:
+Add Sling to the project:
 
 ```bash
-uv add phlo-sling
-```
-
-On a pond or a lake, restart the services, so that they install it too:
-
-```bash
-uv run phlo services restart
+uv run phlo services add sling
 ```
 
 ## 1. Store the address

@@ -96,7 +96,7 @@ def test_a_lakehouse_without_containers_says_which_tools_do_not_work_there(
         "infrastructure: {container_backend: none}\n" + STACKS["puddle"].capabilities_block()
     )
     tools = _listed()
-    assert all(tool["in_container"] for tool in tools.values())
+    assert all(tool["in_container"] for tool in tools.values() if not tool["only_package"])
     works = {name for name, tool in tools.items() if tool["no_use"] is None}
     assert {"notebooks", "clickhouse", "clickstack", "kafka", "pgweb", "postgrest"} <= works
     assert not {"superset", "hasura", "catalog", "grafana", "openmetadata"} & works
@@ -107,7 +107,7 @@ def test_a_lakehouse_without_containers_says_which_tools_do_not_work_there(
     assert tools["pgweb"]["web_page"] and not tools["kafka"]["web_page"]
     said = CliRunner().invoke(tools_module.tools_cmd, []).output
     assert f"Hasura does not work here. {tools['hasura']['no_use']}" in said
-    assert "The others run in a container here, which needs Docker or Podman." in said
+    assert "The other services run in a container here, which needs Docker or Podman." in said
 
 
 def test_a_stack_in_containers_offers_only_the_tools_that_work_with_its_providers(
@@ -146,6 +146,7 @@ def test_the_registry_describes_tools_as_their_packages_do() -> None:
         if service.tool is not None
     }
     published = {plugin.name: plugin.tool for plugin in list_registry_plugins()}
+    assert not any(card.only_package for card in installed.values())
     # The notebooks come with the API, which every lakehouse with these pages has.
     assert installed.keys() - published.keys() == {"phlo-notebook-kernels"}
     assert {name: published[name] for name in installed.keys() & published.keys()} == {
@@ -187,9 +188,35 @@ def test_a_tool_card_is_read_from_its_manifest() -> None:
         {**_GOOD, "opens": 8088},
         {**_GOOD, "opens": "https://example.com"},
         {**_GOOD, "group": "other"},
+        {**_GOOD, "only_package": "yes"},
+        {**_GOOD, "guide": "http://example.com"},
         {"title": "Charts", "group": "look"},
     ],
 )
 def test_a_tool_card_with_a_mistake_names_its_service(block: object) -> None:
     with pytest.raises(ValueError, match="^charts: "):
         ToolCard.parse("charts", block)
+
+
+def test_a_first_party_package_that_someone_adds_by_hand_is_on_the_list() -> None:
+    """One that is missing here cannot be found by anyone who only sees Observatory."""
+    listed = {plugin.package for plugin in list_registry_plugins() if plugin.tool}
+    packages = {
+        path.parent.name
+        for path in (Path(__file__).parents[2] / "packages").glob("*/pyproject.toml")
+    }
+    # The parts of a stack, chosen with it or in its settings.
+    stack = {
+        *("phlo-airflow", "phlo-dagster", "phlo-dbos", "phlo-dbt", "phlo-transform"),
+        *("phlo-nessie", "phlo-polaris", "phlo-iceberg", "phlo-delta", "phlo-ducklake"),
+        *("phlo-minio", "phlo-rustfs", "phlo-seaweedfs", "phlo-s3", "phlo-gcs", "phlo-azure"),
+        *("phlo-duckdb", "phlo-trino", "phlo-postgres"),
+    }
+    # These come with every stack.
+    always = {
+        *("phlo-api", "phlo-observatory", "phlo-monitor", "phlo-core-plugins", "phlo-dlt"),
+        *("phlo-pandera", "phlo-alerting", "phlo-openbao", "phlo-oauth2-proxy"),
+    }
+    # Lineage is a part of the API. The others are for people who work on phlo.
+    not_for_a_lakehouse = {"phlo-lineage", "phlo-testing", "phlo-observatory-example"}
+    assert packages - listed == stack | always | not_for_a_lakehouse

@@ -7,10 +7,11 @@ Phlo can copy tables from Snowflake, BigQuery or Databricks into your lakehouse,
 - A project with its services running.
 - A user or service account in the warehouse for Phlo to sign in as. It needs to read the tables you copy from, and create tables in the schema you copy to.
 
-Add the package for your warehouse, and `phlo-sling`, which does the copying:
+Add Sling, which does the copying, and your warehouse:
 
 ```bash
-uv add phlo-snowflake phlo-sling     # or phlo-bigquery, or phlo-databricks
+uv run phlo services add sling
+uv run phlo services add snowflake     # or bigquery, or databricks
 ```
 
 ## 1. Store the password or key
