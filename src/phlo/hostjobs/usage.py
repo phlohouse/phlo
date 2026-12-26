@@ -20,7 +20,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, ValidationError
 
 from phlo.config.project import runs_without_containers
-from phlo.hostjobs import health, store
+from phlo.hostjobs import health, pages, store
 from phlo.hostjobs.processes import Process, list_processes, service_processes
 from phlo.hostjobs.reach import UNKNOWN, why_others_can
 from phlo.infrastructure.container_activity import ContainerActivity
@@ -30,8 +30,9 @@ from phlo.infrastructure.service_states import State, service_states
 from phlo.infrastructure.utils import get_project_name
 from phlo.logging import get_logger
 from phlo.plugins.compose import beside_processes
-from phlo.plugins.compose.native import read_native_state
+from phlo.plugins.compose.native import read_native_state, stopped_processes
 from phlo.plugins.discovery.services import ServiceDiscovery
+from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 
@@ -79,6 +80,12 @@ class ServiceUsage(BaseModel):
     cpu_percent: float | None = None
     # The services here that it cannot work without.
     needs: list[str] = Field(default_factory=list)
+    # Someone stopped it, so nothing is wrong with it. A job that is done was not stopped.
+    stopped: bool = False
+    # It runs, or keeps trying to, and a page may stop it.
+    can_stop: bool = False
+    # These pages need it, so a page does not stop it.
+    carries_pages: bool = False
 
     @property
     def close_to_limit(self) -> bool:
@@ -244,6 +251,11 @@ class Watch:
             self._keep(kept)
             self._kept_at = self._read_at
 
+    def look_again(self) -> None:
+        """Read them now for whoever looks: something changed the services."""
+        self._read_at = float("-inf")
+        self.look()
+
     def _someone_looked(self) -> bool:
         try:
             return time.time() - (self._root / _MARK).lstat().st_mtime <= _LOOKED_WITHIN
@@ -253,7 +265,7 @@ class Watch:
     def _look_at_services(self) -> dict[str, tuple[ServiceMark, int | None, float | None]]:
         self._reader = self._reader or _reader(self._root)
         services = self._reader()
-        _describe(services)
+        _describe(services, _needs_in_containers(self._root))
         usage = Usage(
             seen_at=datetime.now(UTC),
             services=services,
@@ -300,14 +312,31 @@ class Watch:
         store.write_private(self._root / store.RECORDS / _HISTORY, "\n".join(lines) + "\n")
 
 
-def _describe(services: list[ServiceUsage]) -> None:
+def _needs_in_containers(root: Path) -> dict[str, set[str]]:
+    """What each container waits for, with what this project chose, such as its object store."""
+    if runs_without_containers(root):
+        found = beside_processes.rendered(root)
+    else:
+        try:
+            text = (root / ".phlo" / "docker-compose.yml").read_text(encoding="utf-8")
+        except OSError:
+            return {}
+        found = (load_yaml(text) or {}).get("services") or {}
+    return {name: set(service.get("depends_on") or ()) for name, service in found.items()}
+
+
+def _describe(services: list[ServiceUsage], in_containers: Mapping[str, set[str]]) -> None:
     """Add what is known of each service without looking at it."""
     known = ServiceDiscovery().discover()
     here = {service.service for service in services}
+    carriers = pages.carriers(known)
     for service in services:
+        service.carries_pages = service.service in carriers
+        service.can_stop = service.can_stop and not service.carries_pages
         if definition := known.get(service.service):
             service.about = definition.description or None
-            service.needs = sorted(here.intersection(definition.depends_on))
+            needs = in_containers.get(service.service, set()).union(definition.depends_on)
+            service.needs = sorted(here & needs)
         if service.mark == "ok" and service.close_to_limit:
             service.mark = "warn"
 
@@ -343,7 +372,7 @@ def _tools_beside(root: Path) -> list[ServiceUsage]:
     except (OSError, subprocess.SubprocessError):
         logger.warning("tool_usage_unreadable", exc_info=True)
         seen = {}
-    lasting = beside_processes.lasting(root)
+    lasting, stopped = beside_processes.lasting(root), stopped_processes(root)
     return [
         # A job that prepared a tool and ended well is nothing to show.
         *(
@@ -353,7 +382,12 @@ def _tools_beside(root: Path) -> list[ServiceUsage]:
         ),
         # One that no container engine knows does not run now.
         *(
-            ServiceUsage(service=name, running=False, mark="bad")
+            ServiceUsage(
+                service=name,
+                running=False,
+                mark="off" if name in stopped else "bad",
+                stopped=name in stopped,
+            )
             for name in lasting
             if name not in seen
         ),
@@ -376,12 +410,14 @@ def _containers() -> list[ServiceUsage]:
         else None
     )
     used = {sample.container: sample for sample in samples or []}
-    marks = {state.service: _MARKS[state.state] for state in service_states(details)}
+    states = {state.service: state.state for state in service_states(details)}
     return [
         ServiceUsage(
             service=detail.service,
             running=detail.name in running,
-            mark=marks[detail.service],
+            mark=_MARKS[states[detail.service]],
+            stopped=states[detail.service] == "stopped",
+            can_stop=detail.status in {"running", "restarting"},
             since=_moment(detail.started_at) if detail.name in running else None,
             memory_bytes=sample.memory_bytes if (sample := used.get(detail.name)) else None,
             memory_limit_bytes=detail.memory_limit
@@ -414,12 +450,18 @@ def service_usage(root: Path, processors: Processors, listed: list[Process]) -> 
                 service=name,
                 running=running,
                 mark="ok" if running else "bad",
+                can_stop=running,
                 since=datetime.fromtimestamp(started, UTC) if running and started else None,
                 memory_bytes=memory.get(pid) if running and isinstance(pid, int) else None,
                 cpu_percent=cpu.get(pid) if running and isinstance(pid, int) else None,
             )
         )
-    return services
+    known = {item.service for item in services}.union(beside_processes.names(root))
+    return services + [
+        ServiceUsage(service=name, running=False, mark="off", stopped=True)
+        for name in stopped_processes(root)
+        if name not in known
+    ]
 
 
 class Processors:

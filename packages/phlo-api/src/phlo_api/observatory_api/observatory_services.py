@@ -25,6 +25,7 @@ from typing import Any
 import yaml
 from phlo.config.env import load_project_env
 from phlo.infrastructure.config import get_project_name_from_config
+from phlo.infrastructure.container_activity import ended_on_request
 from phlo.plugins.registry_models import RegistryPayloadError, RegistryServiceEntry, parse_registry
 from phlo.yaml_reader import load_yaml
 
@@ -317,6 +318,9 @@ def docker_runtime_metadata(
         "exit_code": state.exit_code,
         "oom_killed": state.oom_killed,
         "health_status": health.status,
+        "ended_on_request": ended_on_request(
+            state.status, inspected.host_config.restart_policy.name, state.error
+        ),
         "recent_health_exit_codes": recent_health_exits,
     }
     return safe_metadata(
@@ -367,7 +371,9 @@ def scoped_service_observations(
         status, health = docker_status_from_container(container)
         metadata = docker_runtime_metadata(container)
         health = health_with_runtime_evidence(health, metadata)
-        if status == "stopped" and (
+        if status == "stopped" and metadata.get("ended_on_request"):
+            health = ObservatoryHealth(state="ok", message=health.message)
+        elif status == "stopped" and (
             metadata.get("oom_killed") is True
             or metadata.get("exit_code") not in {None, 0}
             or health.state == "warning"

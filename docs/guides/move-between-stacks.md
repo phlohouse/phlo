@@ -4,7 +4,7 @@ One command moves a project between a puddle, a pond and a lake, in any directio
 
 The examples move a project to a lake. Use `puddle` or `pond` in the same place to move to one of those.
 
-Administrators can also do this in Observatory: open **Lakehouse**, then **Upgrades**, then **Move to another stack**. The page shows what would be different on each stack and which SQL to change, and has the button to move and to go back. It needs [Phlo's helper](monitor-and-debug.md#restart-a-service-from-the-browser) on the lakehouse's computer.
+Administrators can also do this in Observatory: open **Lakehouse**, then **Upgrades**, then **Move to another stack**. The page shows what would be different on each stack and which SQL to change, and has the button to move and to go back. It needs [Phlo's helper](monitor-and-debug.md#start-stop-or-restart-a-service-from-the-browser) on the lakehouse's computer.
 
 ## Before you start
 

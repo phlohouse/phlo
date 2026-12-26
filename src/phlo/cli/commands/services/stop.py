@@ -36,6 +36,7 @@ from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import confirm_action, json_option, report
 from phlo.config.project import runs_without_containers
 from phlo.logging import get_logger
+from phlo.plugins.compose.native import note_stopped
 from phlo.plugins.discovery.services import ServiceDiscovery
 
 logger = get_logger(__name__)
@@ -111,7 +112,7 @@ def stop_cmd(
         processes.refuse_container_options(
             {"--volumes": volumes, "--profile": profile, "--backend": backend_name}
         )
-        stopped = containerless.stop(parse_service_args(service))
+        stopped = containerless.stop(parse_service_args(service), asked=True)
         if not parse_service_args(service):
             stop_with_services(project_root)
         report(
@@ -152,7 +153,9 @@ def stop_cmd(
         service_args_count=len(service),
     )
     if stop_native:
+        before = set(processes.running(project_root))
         _stop_native_services(project_root, service, lifecycle_request_id)
+        note_stopped(project_root, before - set(processes.running(project_root)))
     else:
         _stop_processes_beside(volumes, profile, service)
 
@@ -177,7 +180,7 @@ def _stop_processes_beside(
         if not names:
             return
     # Deleting the volumes takes the whole project down, whatever the profile.
-    processes.stop(names)
+    processes.stop(names, asked=True)
 
 
 def _stop_compose_services(

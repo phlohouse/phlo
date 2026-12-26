@@ -64,7 +64,7 @@ from phlo.config.project_file import (
 from phlo.installed_packages import installed_packages
 from phlo.logging import get_logger
 from phlo.plugins.compose.beside_processes import is_job
-from phlo.plugins.compose.native import NativeProcessManager
+from phlo.plugins.compose.native import NativeProcessManager, forget_stopped, stopped_processes
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.plugins.discovery.tool_card import ToolCard
 from phlo.plugins.registry_client import list_registry_plugins
@@ -101,10 +101,13 @@ def stopped(names: Iterable[str] = ()) -> list[str]:
     ]
 
 
-def stop(names: Iterable[str] = ()) -> list[str]:
+def stop(names: Iterable[str] = (), *, asked: bool = False) -> list[str]:
     """Stop the named services, or all; what others need stops last. Returns the stopped ones."""
     names = list(names)
-    return [*container_tools.stop(Path.cwd(), names), *processes.stop(names)]
+    return [
+        *container_tools.stop(Path.cwd(), names, asked=asked),
+        *processes.stop(names, asked=asked),
+    ]
 
 
 def _named(names: Iterable[str]) -> list[str]:
@@ -386,6 +389,10 @@ def start(
     else:
         set_up()
     _preflight_required_env_vars(phlo_dir=root / ".phlo", project_root=root, services=services)
+    if not names:
+        gone = set(stopped_processes(root)) - {service.name for service in services}
+        if gone:  # No names would mean all of them.
+            forget_stopped(root, gone)
     if names:
         # What the named services need keeps running when it already does.
         running = set(_running(_load_native_state(root)))
@@ -528,6 +535,7 @@ def remove(name: str, *, keep_running: bool, yes: bool) -> list[str]:
     confirm_action(f"Remove {name}?", yes=yes, abort=True)
     if not keep_running:
         processes.stop(going)
+    forget_stopped(root, going)
     write_settings(root, change.settings)
     clear_config_cache()
     if stack.compose or tools:

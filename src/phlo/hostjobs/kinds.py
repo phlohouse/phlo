@@ -8,6 +8,8 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints
 
+from phlo.hostjobs import pages
+
 # Never starts with a dash, so a name cannot become an option of the command.
 _NAME = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")]
 
@@ -336,13 +338,24 @@ class HostJobKind:
     only_here: bool = False
     # What it prints is a password, so it is deleted soon after.
     private: bool = False
+    # Why a page may not have this done, or None when it may.
+    refuses: Callable[[Any], str | None] | None = None
     # Has a route of its own, which checks more than whether an administrator asks.
     own_route: bool = False
 
 
-def _restart(details: Services) -> Command:
-    chosen = [word for name in details.services for word in ("--service", name)]
-    return Command(["services", "restart", *chosen, "--json"])
+# Some take minutes to answer, and a page is not in a hurry.
+_READY_WITHIN = "180"
+
+
+def _chosen(details: Services) -> list[str]:
+    return [word for name in details.services for word in ("--service", name)]
+
+
+def _start(details: Services) -> Command:
+    return Command(
+        ["services", "start", *_chosen(details), "--ready-timeout", _READY_WITHIN, "--json"]
+    )
 
 
 def _restore(details: ARestore) -> Command:
@@ -400,7 +413,20 @@ KINDS: dict[str, HostJobKind] = {
             name="services.restart",
             title="Restart services",
             details=Services,
-            command=_restart,
+            command=lambda details: Command(["services", "restart", *_chosen(details), "--json"]),
+        ),
+        HostJobKind(
+            name="services.stop",
+            title="Stop services",
+            details=Services,
+            command=lambda details: Command(["services", "stop", *_chosen(details), "--json"]),
+            refuses=lambda details: pages.why_not_stop(details.services),
+        ),
+        HostJobKind(
+            name="services.start.chosen",
+            title="Start services",
+            details=Services,
+            command=_start,
         ),
         HostJobKind(
             name="alerts.on",
@@ -847,7 +873,7 @@ KINDS: dict[str, HostJobKind] = {
         ),
         HostJobKind(
             name="services.start",
-            title="Start the services",
+            title="Start the lakehouse",
             details=Nothing,
             command=lambda _details: Command(["services", "start"]),
             prints=True,

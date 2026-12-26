@@ -16,6 +16,8 @@ depends_on:
 # and only after sign-in.
 sign_in: [3000]
 
+carries_pages: true
+
 compose:
   mem_limit: 256m
   restart: unless-stopped

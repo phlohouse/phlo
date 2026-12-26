@@ -113,6 +113,12 @@ class ServiceUsage(WireModel):
     cpu_percent: float | None
     # The services beside it that it cannot work without.
     needs: list[str]
+    # Someone stopped it, so nothing is wrong with it.
+    stopped: bool
+    # It runs, and a page may stop it.
+    can_stop: bool
+    # The pages themselves need it, so they do not stop it.
+    carries_pages: bool
     # The last 24 hours, oldest first. A half hour nobody looked at is left out.
     history: list[ServicePoint]
 

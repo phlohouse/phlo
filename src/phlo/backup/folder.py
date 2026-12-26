@@ -29,6 +29,7 @@ _LEFT_OUT = frozenset(
         "logs",
         "native-logs",
         "native-processes.json",
+        "native-stopped.json",
         "deploy",
         # The helper keeps running, and holds a lock in here.
         "host-jobs",

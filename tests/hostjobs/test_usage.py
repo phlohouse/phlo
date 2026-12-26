@@ -11,13 +11,14 @@ import threading
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
 from phlo.hostjobs import processes, usage
 from phlo.infrastructure.container_activity import ContainerDetail
 from phlo.infrastructure.container_usage import ContainerUsageSample
+from phlo.plugins.compose import native
+from phlo.plugins.discovery.services import ServiceDefinition
 
 TRINO = usage.ServiceUsage(service="trino", running=True, mark="ok")
 
@@ -86,16 +87,72 @@ def test_a_service_that_is_close_to_its_limit_has_a_problem(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     known = {
-        "superset": SimpleNamespace(description="Dashboards", depends_on=["postgres", "redis"]),
+        "superset": ServiceDefinition(
+            name="superset", description="Dashboards", depends_on=["postgres", "redis"]
+        ),
     }
     monkeypatch.setattr(usage.ServiceDiscovery, "discover", lambda _self: known)
     superset = usage.ServiceUsage(
         service="superset", running=True, mark="ok", memory_bytes=95, memory_limit_bytes=100
     )
     postgres = usage.ServiceUsage(service="postgres", running=True, mark="ok")
-    usage._describe([superset, postgres])
+    usage._describe(
+        [superset, postgres], {"superset": {"postgres", "store"}, "other": {"postgres"}}
+    )
     assert (superset.mark, superset.needs, superset.about) == ("warn", ["postgres"], "Dashboards")
     assert postgres.mark == "ok"
+
+
+def test_a_page_may_stop_what_runs_and_what_the_pages_do_not_need(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    known = {
+        "web": ServiceDefinition(
+            name="web", description="", carries_pages=True, dev={"depends_on": ["api"]}
+        ),
+        "api": ServiceDefinition(name="api", description="", depends_on=["store"]),
+        "store": ServiceDefinition(name="store", description=""),
+        "engine": ServiceDefinition(name="engine", description="", depends_on=["store"]),
+    }
+    monkeypatch.setattr(usage.ServiceDiscovery, "discover", lambda _self: known)
+    seen = [
+        usage.ServiceUsage(service=name, running=True, mark="ok", can_stop=True)
+        for name in (*known, "own")
+    ]
+    seen.append(usage.ServiceUsage(service="job", running=False, mark="off"))
+    usage._describe(seen, {})
+    assert {item.service for item in seen if item.carries_pages} == {"web", "api", "store"}
+    assert {item.service for item in seen if item.can_stop} == {"engine", "own"}
+
+
+def test_what_someone_stopped_is_told_from_what_broke(tmp_path: Path) -> None:
+    (tmp_path / ".phlo").mkdir()
+    (tmp_path / ".phlo" / "native-processes.json").write_text(json.dumps({"api": {"pid": 2**30}}))
+    native.note_stopped(tmp_path, ["web", "api"])
+    api, web = usage.service_usage(tmp_path, usage.Processors(), [])
+    assert (api.service, api.mark, api.stopped, api.can_stop) == ("api", "bad", False, False)
+    assert (web.service, web.mark, web.stopped, web.can_stop) == ("web", "off", True, False)
+
+
+def test_a_service_needs_what_the_project_chose_for_it_too(tmp_path: Path) -> None:
+    (tmp_path / ".phlo").mkdir()
+    assert usage._needs_in_containers(tmp_path) == {}
+    (tmp_path / ".phlo" / "docker-compose.yml").write_text(
+        "services:\n"
+        "  trino: {depends_on: {minio: {condition: service_healthy}}}\n"
+        "  api: {depends_on: [postgres]}\n"
+        "  minio: {}\n"
+    )
+    assert usage._needs_in_containers(tmp_path) == {
+        "trino": {"minio"},
+        "api": {"postgres"},
+        "minio": set(),
+    }
+    seen = [
+        usage.ServiceUsage(service=name, running=True, mark="ok") for name in ("trino", "minio")
+    ]
+    usage._describe(seen, usage._needs_in_containers(tmp_path))
+    assert "minio" in seen[0].needs
 
 
 def test_a_reading_that_fails_does_not_end_the_helper(
@@ -149,7 +206,9 @@ def test_processor_time_is_read_as_macos_and_linux_write_it(spent: str, seconds:
 def test_containers_show_their_memory_and_how_long_they_are_up(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def container(service: str, status: str, started_at: str, limit: int | None = None):
+    def container(
+        service: str, status: str, started_at: str, limit: int | None = None, policy: str = "no"
+    ):
         return ContainerDetail(
             service=service,
             name=f"shop-{service}-1",
@@ -162,10 +221,12 @@ def test_containers_show_their_memory_and_how_long_they_are_up(
             out_of_memory=False,
             restart_count=0,
             memory_limit=limit,
+            restart_policy=policy,
         )
 
     up = container("trino", "running", "2026-12-23T10:00:00.123456789Z", 4 * 1024**3)
-    down = container("superset", "exited", "2026-12-23T09:00:00Z")
+    down = container("superset", "exited", "2026-12-23T09:00:00Z", policy="unless-stopped")
+    done = container("setup", "exited", "2026-12-23T09:00:00Z")
 
     class Runtime:
         def project_events(self, *_a, **_k): ...
@@ -175,7 +236,7 @@ def test_containers_show_their_memory_and_how_long_they_are_up(
 
         def project_container_details(self, project: str) -> list[ContainerDetail]:
             assert project == "shop"
-            return [up, down]
+            return [up, down, done]
 
         def container_usage(self, containers: list[str]) -> list[ContainerUsageSample]:
             assert containers == ["shop-trino-1"]
@@ -184,7 +245,9 @@ def test_containers_show_their_memory_and_how_long_they_are_up(
     monkeypatch.setattr(usage, "runs_without_containers", lambda _root: False)
     monkeypatch.setattr(usage, "select_project_container_backend", Runtime)
     monkeypatch.setattr(usage, "get_project_name", lambda: "shop")
-    trino, superset = usage._reader(tmp_path)()
+    trino, superset, setup = usage._reader(tmp_path)()
+    assert (trino.stopped, superset.stopped, setup.stopped) == (False, True, False)
+    assert (trino.can_stop, superset.can_stop, setup.can_stop) == (True, False, False)
     assert trino.since == datetime(2026, 12, 23, 10, tzinfo=UTC)
     assert (trino.memory_bytes, trino.memory_limit_bytes) == (1024, 4 * 1024**3)
     assert (trino.cpu_percent, trino.mark, superset.mark) == (1.0, "ok", "off")
@@ -237,6 +300,22 @@ def test_tools_in_containers_are_counted_beside_the_processes(
     monkeypatch.setattr(usage, "_containers", no_answer)
     found = {item.service: item.mark for item in usage._reader(tmp_path)()}
     assert found == {"trino": "ok", "phlo-notebook-kernels": "bad", "pgweb": "bad"}
+
+
+def test_a_tool_that_someone_stopped_has_no_container_left(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "phlo.yaml").write_text("infrastructure: {container_backend: none}\n")
+    (tmp_path / ".phlo").mkdir()
+    (tmp_path / ".phlo" / "docker-compose.yml").write_text(TOOLS_BESIDE_PROCESSES)
+    monkeypatch.setattr(usage, "_containers", list)
+    native.note_stopped(tmp_path, ["pgweb", "worker"])
+    found = usage._reader(tmp_path)()
+    assert sorted((item.service, item.mark, item.stopped) for item in found) == [
+        ("pgweb", "off", True),
+        ("phlo-notebook-kernels", "bad", False),
+        ("worker", "off", True),
+    ]
 
 
 def test_what_a_password_depends_on_is_never_an_old_reading(

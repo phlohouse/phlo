@@ -36,7 +36,7 @@ from phlo.identity.bridge import ROLE_IN_USE, RoleNotHeldError
 from phlo.infrastructure.service_states import State
 from phlo.infrastructure.utils import stack_name
 from phlo.plugins.compose import beside_processes
-from phlo.plugins.compose.native import read_native_state
+from phlo.plugins.compose.native import read_native_state, stopped_processes
 from phlo.plugins.discovery import ServiceDiscovery
 from phlo.runs import journal, recorder
 from phlo.security import enforce, is_regulated, would_allow
@@ -408,7 +408,19 @@ def _process_snapshots(target: EnvironmentTarget) -> dict[str, ServiceSnapshot]:
         return {}
     if not runs_without_containers(root) and not _is_a_process_itself(root):
         return {}
-    return {
+    stopped = {
+        name: ServiceSnapshot(
+            id=name,
+            status="inactive",
+            observed_at=datetime.now(UTC),
+            response_time_seconds=None,
+            runtime_state="stopped",
+            definition_state="configured",
+            reason="stopped",
+        )
+        for name in stopped_processes(root)
+    }
+    return stopped | {
         name: ServiceSnapshot(
             id=name,
             status="healthy" if running else "unhealthy",
@@ -459,7 +471,9 @@ async def _service_snapshots(target: EnvironmentTarget) -> list[ServiceSnapshot]
             # A container with the name of a process only leads to that process.
             tools = set(beside_processes.names(root))
             observations = {name: seen for name, seen in observations.items() if name in tools}
-            for name in set(beside_processes.lasting(root)) - observations.keys():
+            # Someone who stops a tool takes its container away.
+            seen_or_stopped = observations.keys() | processes.keys()
+            for name in set(beside_processes.lasting(root)) - seen_or_stopped:
                 items[name] = ServiceSnapshot(
                     id=name,
                     status="unhealthy",
@@ -471,9 +485,9 @@ async def _service_snapshots(target: EnvironmentTarget) -> list[ServiceSnapshot]
                 )
         for name, (runtime, health) in observations.items():
             known = items.get(name)
-            finished = known is not None and known.reason == "completed"
+            finished = known is not None and known.reason in {"completed", "stopped"}
             if runtime == "stopped" and (name in processes or finished):
-                # It runs as a process instead, or did all it is for.
+                # It runs as a process instead, did all it is for, or was stopped by someone.
                 continue
             status = (
                 "unhealthy"
@@ -496,10 +510,24 @@ async def _service_snapshots(target: EnvironmentTarget) -> list[ServiceSnapshot]
                 reason=f"docker_{runtime}_{health.state}",
             )
     runtime_failures = {name: item for name, item in items.items() if item.status == "unhealthy"}
+    # What someone stopped does not answer, and that is no failure.
+    stopped = {
+        name: item
+        for name, item in items.items()
+        if item.status == "inactive" and item.runtime_state == "stopped"
+    }
     items.update(await _bound_service_health_snapshots(target, definitions))
     for service_id, snapshot in (await _event_source_snapshots(target)).items():
         if items.get(service_id) is None or items[service_id].status != "unhealthy":
             items[service_id] = snapshot
+    items.update(
+        {
+            name: item
+            for name, item in stopped.items()
+            # The record of a container can be older than an answer; that of a process is not.
+            if name in processes or items[name].status != "healthy"
+        }
+    )
     items.update(runtime_failures)
     if len(items) > 500:
         raise BackendUnavailableError("Service inventory exceeds the v1 page limit.")

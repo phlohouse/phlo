@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import time
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +14,7 @@ from phlo.cli.commands.services.common import load_compose_services, run_compose
 from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.container_backend import select_project_container_backend
 from phlo.cli.output import user_error
+from phlo.infrastructure.container_activity import ContainerActivity
 from phlo.logging import get_logger
 from phlo.runs.recorder import Asked
 
@@ -135,6 +136,15 @@ def broken_among(project_name: str, services: Sequence[str]) -> list[str]:
         and _times_restarted(backend.name, container.name) >= _RESTARTS_TOO_MANY
     }
     return sorted(down & set(services))
+
+
+def stopped_among(project_name: str, services: Collection[str]) -> set[str]:
+    """Those that someone stopped, which can end with an error of their own."""
+    backend = select_project_container_backend() if services else None
+    if not isinstance(backend, ContainerActivity):
+        return set()
+    details = backend.project_container_details(project_name)
+    return {detail.service for detail in details if detail.was_stopped}.intersection(services)
 
 
 def _times_restarted(engine: str, container: str) -> int:

@@ -95,6 +95,9 @@ const onHost = (
   close_to_limit: false,
   cpu_percent: null,
   needs: [],
+  stopped: false,
+  can_stop: true,
+  carries_pages: false,
   history: [],
   ...more,
 })
@@ -349,9 +352,24 @@ describe('Home', () => {
     }
     show(HomeRoute)
     expect(screen.getByText('New project')).toBeTruthy()
+    expect(screen.getByText('All services running')).toBeTruthy()
     expect(
       screen.getByText('The disk of the lakehouse’s computer is nearly full'),
     ).toBeTruthy()
+  })
+
+  it('does not say that all services run when someone stopped one', () => {
+    const none = activity({ reasons: [], running: [] })
+    state.app = {
+      ...state.app,
+      activity: { ...none, tables: { ...none.tables, total: 0 } },
+      services: [
+        service('trino'),
+        service('minio', { status: 'inactive', reason: 'stopped' }),
+      ],
+    }
+    show(HomeRoute)
+    expect(screen.getByText('1 service stopped')).toBeTruthy()
   })
 
   it('leaves the metrics out for someone who may not query', async () => {
@@ -405,5 +423,109 @@ describe('Services', () => {
       'second',
       'first',
     ])
+  })
+  /** A lake where someone stopped the query engine and the store it needs. */
+  const lake = () => {
+    state.app = {
+      ...state.app,
+      services: [
+        service('dagster'),
+        service('postgres'),
+        // Its check has not run since.
+        service('trino', { status: 'unhealthy', detail: 'connection refused' }),
+        service('minio', { status: 'inactive', reason: 'stopped' }),
+        service('dashboards'),
+        service('elsewhere', { status: 'inactive', reason: 'stopped' }),
+      ],
+    }
+    state.data = {
+      ...state.data,
+      host: { helper: { running: true, version: '1' }, items: [] },
+      seen: {
+        seen_at: null,
+        items: [
+          onHost('dagster', { needs: ['postgres'] }),
+          onHost('postgres', { can_stop: false, carries_pages: true }),
+          onHost('trino', {
+            running: false,
+            mark: 'off',
+            stopped: true,
+            can_stop: false,
+            needs: ['minio'],
+          }),
+          onHost('minio', {
+            running: false,
+            mark: 'off',
+            stopped: true,
+            can_stop: false,
+          }),
+          onHost('dashboards', { needs: ['dagster'] }),
+        ],
+      },
+    }
+  }
+  const buttons = () =>
+    ['Start', 'Stop', 'Restart'].filter((name) =>
+      screen.queryByRole('button', { name }),
+    )
+
+  it('stops a service once it said what needs it', async () => {
+    lake()
+    state.search = { env: 'prod', pick: 'dagster' }
+    show(ServicesRoute)
+    expect(screen.getByText('3 of 6 working, 3 stopped')).toBeTruthy()
+    expect(buttons()).toEqual(['Stop', 'Restart'])
+    await userEvent.click(screen.getByRole('button', { name: 'Stop' }))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.textContent).toMatch(/stays stopped until someone starts it/)
+    expect(dialog.textContent).toMatch(
+      /dashboards needs it\. What it does with it waits/,
+    )
+    expect(dialog.textContent).toMatch(/phlo services stop --service dagster/)
+    expect(screen.getByRole('button', { name: 'Stop dagster' })).toBeTruthy()
+    expect(await axe(dialog)).toHaveProperty('violations', [])
+  })
+
+  it('starts a stopped one with what it needs, and calls it stopped', async () => {
+    lake()
+    state.search = { env: 'prod', pick: 'trino' }
+    show(ServicesRoute)
+    expect(screen.queryByText(/onnection refused/)).toBeNull()
+    expect(screen.getAllByText('Stopped').length).toBeGreaterThan(2)
+    expect(buttons()).toEqual(['Start'])
+    await userEvent.click(screen.getByRole('button', { name: 'Start' }))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.textContent).toMatch(/minio starts too, because trino needs/)
+    expect(dialog.textContent).toMatch(/phlo services start --service trino/)
+  })
+
+  it('does not stop what the pages need', () => {
+    lake()
+    state.search = { env: 'prod', pick: 'postgres' }
+    show(ServicesRoute)
+    expect(buttons()).toEqual(['Restart'])
+    expect(screen.getByText(/These pages need it/)).toBeTruthy()
+  })
+
+  it('trusts the computer when a stopped one runs again', () => {
+    state.app = {
+      ...state.app,
+      services: [service('trino', { status: 'inactive', reason: 'stopped' })],
+    }
+    state.data = {
+      ...state.data,
+      seen: { seen_at: null, items: [onHost('trino', { mark: 'warn' })] },
+    }
+    show(ServicesRoute)
+    expect(screen.getAllByText('Starting').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Stopped')).toBeNull()
+  })
+
+  it('changes nothing for someone who may not', () => {
+    lake()
+    state.data = { ...state.data, host: null }
+    state.search = { env: 'prod', pick: 'dagster' }
+    show(ServicesRoute)
+    expect(buttons()).toEqual([])
   })
 })

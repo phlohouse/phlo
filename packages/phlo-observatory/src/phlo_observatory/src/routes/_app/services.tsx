@@ -11,7 +11,7 @@ import { memory, number } from '@/lib/words'
 import { LogLines } from '@/components/activity/run-lines'
 import { GoingOn } from '@/components/host/going-on'
 import { HelperGone } from '@/components/host/not-seen'
-import { useRestart } from '@/components/host/restart'
+import { useServiceChange } from '@/components/host/service-change'
 import {
   ChangeFacts,
   LastDay,
@@ -63,10 +63,10 @@ function ServicesPage() {
   const { env, pick } = Route.useSearch()
   const navigate = Route.useNavigate()
   const zone = useTimeZone()
-  const { restart, dialog, going } = useRestart(env, host)
+  const listed = services ? servicesNow(services, seen) : []
+  const { onChange, dialog, going } = useServiceChange(env, host, listed)
   // The first look asks the computer to look, and the next one has the answer.
   useRefresh(host?.helper.running && !seen.seen_at ? 4 : 20, !going)
-  const listed = services ? servicesNow(services, seen) : []
   const open = (id: string) =>
     void navigate({
       search: (previous) => ({ ...previous, pick: id }),
@@ -90,18 +90,10 @@ function ServicesPage() {
         </PageBody>
       </>
     )
-  const working = listed.filter(({ mark }) => mark === 'ok').length
   const jobs = host?.items ?? []
   return (
     <>
-      <PageHeader
-        title="Services"
-        meta={
-          listed.length
-            ? `${number(working)} of ${number(listed.length)} working`
-            : undefined
-        }
-      />
+      <PageHeader title="Services" meta={counted(listed)} />
       <Split
         picked={pick !== undefined}
         list={
@@ -138,7 +130,7 @@ function ServicesPage() {
               all={listed}
               jobs={jobs}
               now={now}
-              onRestart={restart}
+              onChange={onChange}
               onPick={open}
               previous={picking.previous}
               next={picking.next}
@@ -159,6 +151,15 @@ function ServicesPage() {
       {dialog}
     </>
   )
+}
+
+/** Like "7 of 9 working, 1 stopped". */
+function counted(services: Array<ServiceNow>) {
+  if (!services.length) return undefined
+  const working = services.filter(({ mark }) => mark === 'ok').length
+  const stopped = services.filter((service) => service.stopped).length
+  const says = `${number(working)} of ${number(services.length)} working`
+  return stopped ? `${says}, ${number(stopped)} stopped` : says
 }
 
 const columns = (

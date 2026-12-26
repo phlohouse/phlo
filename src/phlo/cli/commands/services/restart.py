@@ -64,7 +64,7 @@ def _restart_processes(names: list[str], refused: Mapping[str, object]) -> list[
 
 def _only_processes(names: list[str]) -> bool:
     """Whether all that is to restart runs as a process, after ``phlo services start --native``."""
-    here = set(processes.running(Path.cwd()))
+    here = set(processes.own(Path.cwd()) if names else processes.running(Path.cwd()))
     if not here or names:
         return bool(here) and here.issuperset(names)
     return not running_services(Path.cwd() / ".phlo", get_project_name())
@@ -72,7 +72,10 @@ def _only_processes(names: list[str]) -> bool:
 
 def _processes_among(names: list[str]) -> list[str]:
     """Those of ``names``, or of all services, that ``phlo services start --native`` runs."""
-    return [name for name in processes.running(Path.cwd()) if not names or name in names]
+    if names:
+        # One that someone stopped comes back as what it was.
+        return [name for name in processes.own(Path.cwd()) if name in names]
+    return processes.running(Path.cwd())
 
 
 def _without(names: list[str], native: list[str]) -> list[str]:

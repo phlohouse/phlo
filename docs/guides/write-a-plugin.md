@@ -244,6 +244,16 @@ internal: true
 
 `phlo services init --production` then publishes none of its ports and removes its Traefik route. A production or regulated stack that still does fails its checks.
 
+### Keep Observatory within reach
+
+Administrators can stop a service from Observatory. If your service is one that Observatory's pages come through, such as a proxy in front of it, nobody could start it again from there. Say so:
+
+```yaml
+carries_pages: true
+```
+
+Observatory then does not offer to stop it, or anything it needs.
+
 ### Say how a credential rotates
 
 `phlo secrets rotate` replaces generated credentials, and it rotates only those

@@ -17,7 +17,7 @@ import socket
 import subprocess
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -34,6 +34,8 @@ from phlo.plugins.discovery.services import ServiceDefinition
 logger = get_logger(__name__)
 
 NATIVE_STATE_FILE = "native-processes.json"
+#: The services that someone stopped, of which no process or container is left to tell.
+NATIVE_STOPPED_FILE = "native-stopped.json"
 
 
 def native_state_path(project_root: Path) -> Path:
@@ -45,6 +47,38 @@ def read_native_state(project_root: Path) -> dict[str, dict]:
     """The services that were started as processes; empty when none were."""
     path = native_state_path(project_root)
     return (json.loads(path.read_text(encoding="utf-8")) or {}) if path.exists() else {}
+
+
+def stopped_processes(project_root: Path) -> list[str]:
+    """The services someone stopped, and whose process or container is gone, until they start."""
+    try:
+        found = json.loads(_stopped_path(project_root).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return sorted(map(str, found)) if isinstance(found, list) else []
+
+
+def note_stopped(project_root: Path, names: Iterable[str]) -> None:
+    """Keep that someone stopped these, so that they do not look broken or gone."""
+    _keep_stopped(project_root, {*stopped_processes(project_root), *names})
+
+
+def forget_stopped(project_root: Path, names: Iterable[str] = ()) -> None:
+    """These start again or are removed; without names, all of them."""
+    names = set(names)
+    _keep_stopped(project_root, set(stopped_processes(project_root)) - names if names else set())
+
+
+def _stopped_path(project_root: Path) -> Path:
+    return project_root / ".phlo" / NATIVE_STOPPED_FILE
+
+
+def _keep_stopped(project_root: Path, names: set[str]) -> None:
+    path = _stopped_path(project_root)
+    if names:
+        path.write_text(json.dumps(sorted(names)), encoding="utf-8")
+    else:
+        path.unlink(missing_ok=True)
 
 
 @dataclass

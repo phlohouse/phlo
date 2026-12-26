@@ -68,6 +68,8 @@ def container_state(detail: ContainerDetail, *, now: datetime | None = None) -> 
         return ServiceState(detail.service, "restarting", _restarts(detail))
     if detail.status == "created":
         return ServiceState(detail.service, "starting")
+    if detail.was_stopped:
+        return ServiceState(detail.service, "stopped")
     if detail.status != "running":
         if detail.out_of_memory:
             return ServiceState(detail.service, "failed", "ran out of memory")
