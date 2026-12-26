@@ -8,8 +8,7 @@ ignores the upper end, so the commands in the docs name a Python
 (``uvx --python 3.14``). The other phlo packages stay open-ended (``>=3.12``).
 
 Python 3.15 is not supported yet: pyiceberg, lz4 and clickhouse-driver publish
-no 3.15 wheels (they need a C compiler to build), and the orjson releases below
-PYSEC-2026-4404, which projects hold back to, have none either (they need Rust).
+no 3.15 wheels, so they need a C compiler to build.
 """
 
 from __future__ import annotations

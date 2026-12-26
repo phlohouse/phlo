@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import time
 from typing import Any
 from urllib.parse import urlencode
 from urllib.request import urlopen
@@ -34,6 +35,14 @@ def test_observer_http_round_trip() -> None:
 
     base_url = endpoint.rstrip("/")
     run_id = f"phlo-live-{uuid4()}"
+    expected = {
+        "application.log",
+        "metric.summary",
+        "live.outer",
+        "live.inner",
+        "live.failure",
+        "ingestion.load",
+    }
     phlo_observe.reset_for_tests()
     assert phlo_observe.configure(
         enabled=True,
@@ -86,21 +95,21 @@ def test_observer_http_round_trip() -> None:
         observe_core.flush_metrics()
         assert observe_core.flush()
         query = urlencode({"run_id": run_id, "limit": 100})
-        with urlopen(f"{base_url}/v1/events?{query}", timeout=10) as response:  # noqa: S310
-            payload: dict[str, Any] = json.load(response)
+        # The HTTP drain delivers on its own thread, so the last events arrive
+        # shortly after flush() returns.
+        deadline = time.monotonic() + 10
+        while True:
+            with urlopen(f"{base_url}/v1/events?{query}", timeout=10) as response:  # noqa: S310
+                payload: dict[str, Any] = json.load(response)
+            names = {event["event"] for event in payload["items"]}
+            if expected <= names or time.monotonic() > deadline:
+                break
+            time.sleep(0.1)
     finally:
         phlo_observe.reset_for_tests()
 
     events = payload["items"]
-    names = {event["event"] for event in events}
-    assert {
-        "application.log",
-        "metric.summary",
-        "live.outer",
-        "live.inner",
-        "live.failure",
-        "ingestion.load",
-    } <= names
+    assert expected <= names
     assert all(event["correlation"]["run_id"] == run_id for event in events)
     assert all(
         event["correlation"]["trace_id"] == "0123456789abcdef0123456789abcdef" for event in events

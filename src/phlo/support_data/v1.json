@@ -2563,7 +2563,7 @@
       "unverified": [
         "3.15+"
       ],
-      "reason": "Python 3.12 is the minimum version and the service images' runtime. PRs run the workspace suite (python-coverage-workspace) in .github/workflows/ci.yml on 3.12, gated by pr / required in .github/workflows/pr.yml; the nightly newer-python lane in .github/workflows/nightly.yml runs the workspace suite on 3.13 and 3.14. Python 3.15 is unverified: pyiceberg, lz4 and clickhouse-driver have no 3.15 wheels and orjson below PYSEC-2026-4404 must build with Rust, so phlo init projects declare requires-python <3.15.",
+      "reason": "Python 3.12 is the minimum version and the service images' runtime. PRs run the workspace suite (python-coverage-workspace) in .github/workflows/ci.yml on 3.12, gated by pr / required in .github/workflows/pr.yml; the nightly newer-python lane in .github/workflows/nightly.yml runs the workspace suite on 3.13 and 3.14. Python 3.15 is unverified: pyiceberg, lz4 and clickhouse-driver have no 3.15 wheels, so phlo init projects declare requires-python <3.15.",
       "evidence": [
         "pyproject.toml",
         ".github/workflows/ci.yml",

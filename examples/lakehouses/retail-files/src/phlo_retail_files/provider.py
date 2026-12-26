@@ -45,10 +45,6 @@ select = ["E", "F", "I"]
 
 [tool.setuptools.packages.find]
 include = ["scripts*", "workflows*"]
-
-[tool.uv]
-# Hold orjson below 3.12 (PYSEC-2026-4404) until a fixed release ships.
-constraint-dependencies = ["orjson<3.12"]
 """
 
 

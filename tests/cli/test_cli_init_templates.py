@@ -351,19 +351,6 @@ def test_template_pyproject_limits_setuptools_package_discovery(tmp_path) -> Non
     assert find_config["exclude"] == ["contracts*", "data*", "plugins*", "tests*"]
 
 
-@pytest.mark.parametrize("template_name", ["minimal", "basic", "csv-batch"])
-def test_template_pyproject_holds_orjson_below_the_vulnerable_releases(
-    tmp_path, template_name: str
-) -> None:
-    """New projects start below orjson 3.12 (PYSEC-2026-4404) until a fix ships."""
-    project_dir = tmp_path / template_name
-    result = CliRunner().invoke(cli, ["init", str(project_dir), "--template", template_name])
-
-    assert result.exit_code == 0, result.output
-    pyproject = tomllib.loads((project_dir / "pyproject.toml").read_text())
-    assert pyproject["tool"]["uv"]["constraint-dependencies"] == ["orjson<3.12"]
-
-
 @pytest.mark.parametrize("template_name", ["minimal", "basic"])
 def test_existing_templates_print_metadata_next_steps(tmp_path, template_name: str) -> None:
     project_dir = tmp_path / template_name

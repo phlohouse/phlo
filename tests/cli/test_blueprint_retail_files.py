@@ -190,8 +190,6 @@ def test_render_creates_complete_project(
     phlo_family = {name for name in names if name == "phlo" or name.startswith("phlo-")}
     assert set(names) - phlo_family <= set(THIRD_PARTY_ALLOWLIST)
     _assert_no_floating_references(dependencies + dev_group)
-    # Held below orjson 3.12 (PYSEC-2026-4404) until a fixed release ships.
-    assert rendered["tool"]["uv"]["constraint-dependencies"] == ["orjson<3.12"]
 
     assert "name: retail-demo" in (project_dir / "phlo.yaml").read_text(encoding="utf-8")
 

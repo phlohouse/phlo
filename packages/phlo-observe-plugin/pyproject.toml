@@ -8,7 +8,7 @@ requires = [
 [project]
 dependencies = [
     "phlo>=0.20.0,<0.21",
-    "phlo-observe>=0.2.3,<0.3",
+    "phlo-observe>=0.3.0,<0.4",
 ]
 description = "phlo-observe SDK integration and phlo-observer service for Phlo"
 name = "phlo-observe-plugin"
