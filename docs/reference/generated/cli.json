@@ -1,5 +1,5 @@
 {
-  "command_count": 309,
+  "command_count": 310,
   "commands": [
     {
       "capabilities": {
@@ -16528,7 +16528,7 @@
         "json": false
       },
       "command": "phlo storage use",
-      "description": "Choose where the files of the tables are: in a bucket, or in the project.",
+      "description": "Choose where the files of the tables are, and their catalogue.",
       "kind": "group",
       "package": "phlo",
       "parameters": [
@@ -16597,6 +16597,131 @@
           "default": false,
           "envvar": null,
           "help": "Move the files without asking.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "yes",
+          "nargs": 1,
+          "options": [
+            "--yes"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": true,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo storage use motherduck",
+      "description": "Keep the lake's catalogue in MotherDuck.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "The database's name there. The project's name when left out.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "database",
+          "nargs": 1,
+          "options": [
+            "--database"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Do not give MotherDuck the bucket's keys. It then cannot read the tables itself.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "keep_keys",
+          "nargs": 1,
+          "options": [
+            "--keep-keys"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Bring the catalogue back into the project.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "back",
+          "nargs": 1,
+          "options": [
+            "--back"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Read the access token from standard input.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "from_stdin",
+          "nargs": 1,
+          "options": [
+            "--stdin"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Try MotherDuck, and move nothing.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "check",
+          "nargs": 1,
+          "options": [
+            "--check"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Move the catalogue without asking.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,

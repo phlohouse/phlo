@@ -1,5 +1,5 @@
 {
-  "field_count": 409,
+  "field_count": 410,
   "model_count": 61,
   "models": [
     {
@@ -3103,7 +3103,7 @@
           "alias": "ducklake_catalog",
           "annotation": "<class 'str'>",
           "default": "",
-          "description": "Where DuckLake keeps its catalogue, as BACKEND:LOCATION, with sqlite, postgres, mysql or duckdb. Without it, a file: .phlo/ducklake/catalog.sqlite. postgres alone means the project's own PostgreSQL. A duckdb file allows only one process at a time.",
+          "description": "Where DuckLake keeps its catalogue, as BACKEND:LOCATION, with sqlite, postgres, mysql, duckdb or motherduck. Without it, a file: .phlo/ducklake/catalog.sqlite. postgres alone means the project's own PostgreSQL. A duckdb file allows only one process at a time.",
           "environment_names": [
             "DUCKLAKE_CATALOG"
           ],
@@ -3163,6 +3163,17 @@
             "DUCKLAKE_METADATA_SCHEMA"
           ],
           "name": "ducklake_metadata_schema",
+          "required": false
+        },
+        {
+          "alias": "ducklake_motherduck_token",
+          "annotation": "<class 'pydantic.types.SecretStr'>",
+          "default": "SecretStr('')",
+          "description": "MotherDuck access token, for a catalogue in MotherDuck. `phlo storage use motherduck` sets it.",
+          "environment_names": [
+            "DUCKLAKE_MOTHERDUCK_TOKEN"
+          ],
+          "name": "ducklake_motherduck_token",
           "required": false
         },
         {

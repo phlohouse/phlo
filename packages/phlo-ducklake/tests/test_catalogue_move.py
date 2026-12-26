@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import uuid
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -88,6 +89,16 @@ def _fill(settings: DuckLakeSettings) -> None:
             "uuid() AS key, DATE '2026-02-03' AS day",
             "COMMENT ON TABLE lake.raw.orders IS 'What was sold'",
             "CREATE VIEW lake.raw.count AS SELECT count(*) AS n FROM lake.raw.orders",
+            # What was dropped can be brought back, and DuckLake keeps these rows itself.
+            "CREATE TABLE lake.raw.gone AS SELECT * FROM lake.raw.kinds",
+            "INSERT INTO lake.raw.gone (price, list) VALUES (2.5, [NULL, 3]), (-1, [])",
+            "DELETE FROM lake.raw.gone WHERE price < 0",
+            "DROP TABLE lake.raw.gone",
+            "CREATE SCHEMA lake.old",
+            "CREATE TABLE lake.old.big AS SELECT range AS id FROM range(1000)",
+            "DELETE FROM lake.old.big WHERE id < 3",
+            "DROP TABLE lake.old.big",
+            "DROP SCHEMA lake.old",
         ):
             conn.execute(statement)
 
@@ -100,11 +111,11 @@ def _versions(settings: DuckLakeSettings) -> dict[object, object]:
         found["comment"] = conn.execute(
             "SELECT comment FROM duckdb_tables() WHERE table_name = 'orders'"
         ).fetchall()
-        for version in range(12):
-            for table in ("orders", "kinds"):
+        for version in range(21):
+            for table in ("raw.orders", "raw.kinds", "raw.gone", "old.big"):
                 try:
                     rows = conn.execute(
-                        f"SELECT * FROM lake.raw.{table} AT (VERSION => {version})"
+                        f"SELECT * FROM lake.{table} AT (VERSION => {version})"
                     ).fetchall()
                 except duckdb.Error:
                     rows = None
@@ -112,11 +123,33 @@ def _versions(settings: DuckLakeSettings) -> dict[object, object]:
     return found
 
 
-def test_the_tables_and_their_history_are_the_same_there_and_back(tmp_path: Path) -> None:
-    here = _settings(tmp_path)
+def _seen(versions: dict[object, object], table: str) -> list[list[object]]:
+    """The rows of a table at each version that has it."""
+    return [
+        rows
+        for key, rows in versions.items()
+        if isinstance(key, tuple) and key[1] == table and isinstance(rows, list)
+    ]
+
+
+def _in_postgres(root: Path) -> DuckLakeSettings:
+    dsn = os.environ.get("PHLO_TEST_POSTGRES_DSN")
+    if not dsn:
+        pytest.skip("set PHLO_TEST_POSTGRES_DSN to a disposable database")
+    schema = f"lake_{uuid.uuid4().hex[:8]}"
+    return _settings(root, ducklake_catalog=f"postgres:{dsn}", ducklake_metadata_schema=schema)
+
+
+@pytest.mark.parametrize("own", [_settings, _in_postgres], ids=["sqlite", "postgres"])
+def test_the_tables_and_their_history_are_the_same_there_and_back(
+    tmp_path: Path, own: Callable[[Path], DuckLakeSettings]
+) -> None:
+    here = own(tmp_path)
     _fill(here)
     before = _versions(here)
-    assert before[3, "orders"] and before[3, "orders"] != before[8, "orders"]
+    assert before[3, "raw.orders"] and before[3, "raw.orders"] != before[8, "raw.orders"]
+    for gone in ("raw.gone", "old.big"):
+        assert len({len(rows) for rows in _seen(before, gone)}) > 1
 
     there = _Elsewhere(here)
     move = LakeCatalogueMove(here, there)
@@ -138,7 +171,8 @@ def test_the_tables_and_their_history_are_the_same_there_and_back(tmp_path: Path
     assert back.try_tables() == 3
     back.finish()
     assert _versions(here) == after
-    assert len(list(here.lake_dir().glob("catalog.sqlite.before_*"))) >= 1
+    if own is _settings:
+        assert len(list(here.lake_dir().glob("catalog.sqlite.before_*"))) >= 1
 
 
 def test_what_was_at_the_target_comes_back_when_the_move_does_not_go_on(tmp_path: Path) -> None:

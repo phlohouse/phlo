@@ -22,6 +22,7 @@ from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from pydantic import SecretStr
 
+from phlo_ducklake import kept_rows
 from phlo_ducklake.connection import (
     apply_settings,
     attach_catalogue,
@@ -40,9 +41,6 @@ logger = get_logger(__name__)
 
 MOTHERDUCK = "motherduck"
 _DATABASE_NAME = re.compile(r"[a-z][a-z0-9_]{0,62}")
-# Rows that DuckLake keeps in the catalogue until they are worth a file. Each backend
-# stores them in types of its own, so they are written to files before the move.
-_ROWS_KEPT_THERE = "ducklake_inlined_"
 
 
 def catalogue_home(settings: DuckLakeSettings) -> CatalogueHome | None:
@@ -261,16 +259,19 @@ def _copy_rows(before: DuckLakeSettings, after: DuckLakeSettings) -> None:
         load_extensions(conn, extensions)
         apply_settings(conn, {**before.engine_settings(), **after.engine_settings()})
         old = attach_catalogue(conn, before, "phlo_from", read_only=True)
+        kept = kept_rows.kept_rows(conn, old, before)
+        kept_rows.ask_for_types(kept, after)
         new = attach_catalogue(conn, after, "phlo_to")
         _same_version(conn, old, new)
         conn.execute("BEGIN")
+        kept_rows.take_types(conn, new, "phlo_to", kept)
         for table in _tables(conn, before, "phlo_from"):
             name = quote_identifier(table)
             [(rows,)] = conn.execute(f"SELECT count(*) FROM {old}.{name}").fetchall()
-            if table.startswith(_ROWS_KEPT_THERE):
-                # DuckLake makes them again when it needs them. The list of them is one too.
-                if rows and table != "ducklake_inlined_data_tables":
-                    raise CatalogueMoveError(f"{table} still holds rows of a table")
+            if table.startswith(kept_rows.PREFIX):
+                # DuckLake makes the empty ones again when it needs them.
+                if rows and kept_rows.is_deletions(table):
+                    kept_rows.copy_deletions(conn, old, new, table)
                 continue
             conn.execute(f"DELETE FROM {new}.{name}")
             if rows:
@@ -279,6 +280,7 @@ def _copy_rows(before: DuckLakeSettings, after: DuckLakeSettings) -> None:
                 ).fetchall()
                 if put != [(rows,)]:
                     raise CatalogueMoveError(f"{table} did not arrive whole")
+        kept_rows.copy_kept_rows(conn, old, new, kept)
         conn.execute(
             f"UPDATE {new}.ducklake_metadata SET value = {quote_literal(after.data_path())} "
             "WHERE key = 'data_path'"
@@ -353,6 +355,7 @@ class LakeCatalogueMove:
             if self._there:
                 self._target.make()
                 return
+            # A file is better than rows in the catalogue that must be converted.
             with lake_connection(self._before) as conn:
                 conn.execute(
                     "CALL ducklake_flush_inlined_data("

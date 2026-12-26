@@ -95,6 +95,16 @@ def test_table_files_in_a_bucket_are_named_as_missing(
     assert any("s3://lake/shop/" in line and "not in this backup" in line for line in said)
 
 
+def test_a_catalogue_at_a_service_is_named_as_missing(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    place = {"service": "ducks", "database": "shop", "place": "the Ducks database shop"}
+    monkeypatch.setattr(engine, "catalogue_place", lambda: place)
+    said: list[str] = []
+    create_backup(project, progress=said.append, services=_Services(project))
+    assert any("the Ducks database shop" in line and "not in this backup" in line for line in said)
+
+
 def test_a_restore_brings_back_exactly_that_moment(project: Path) -> None:
     services = _Services(project)
     backup = create_backup(project, services=services)
