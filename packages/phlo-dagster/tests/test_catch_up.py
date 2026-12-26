@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from dataclasses import replace
+from datetime import UTC, date, datetime
 
 import dagster as dg
 import pytest
@@ -169,3 +170,38 @@ def test_under_wap_the_schedule_launches_missed_days_before_its_own_run(monkeypa
         ("2026-03-09:missed:2026-03-08", ["orders"], "2026-03-08"),
         (tick.isoformat(), ["orders"], "2026-03-09"),
     ]
+
+
+def test_a_table_on_another_schedule_is_built_again_with_the_day(monkeypatch):
+    """``lines`` and ``late`` ran at their own time, without the day of ``orders`` that failed."""
+    since = PartitionSpec(kind="daily", start_date=date(2026, 3, 1))
+    assets = [
+        ASSETS[0],
+        replace(_asset("lines", ("orders",), DAILY), run=RunSpec(fn=lambda _c: [], cron="@daily")),
+        replace(_asset("late", ("lines",), since), run=RunSpec(fn=lambda _c: [], cron="@daily")),
+    ]
+    launched = []
+    monkeypatch.setattr(
+        wap_schedules,
+        "launch_unattended_wap",
+        lambda trigger, keys, day, _partitioned: launched.append((trigger.occurrence, keys, day)),
+    )
+    with dg.instance_for_test() as instance:
+        _load(instance, "2026-03-06", "2026-03-08")
+        for key in ("lines", "late"):
+            for day in ("2026-03-06", "2026-03-07", "2026-03-08"):
+                _record(instance, dg.AssetKey(key), AssetLoad(key, day, NOW, None))
+        missed = catch_up.missed_days(instance, CRON, ASSETS[:1], NOW, assets)
+        context = dg.build_schedule_context(instance=instance)
+        wap_schedules._launch_missed_days(context, "s", CRON, ASSETS[:1], ["orders"], assets, NOW)
+        sensor = catch_up.build_catch_up_sensor({CRON: ASSETS[:1]}, assets, now=lambda: NOW)
+        assert sensor is not None
+        [request] = sensor(dg.build_sensor_context(instance=instance)).run_requests
+    assert {day: [spec.key for spec in late] for day, late in missed.items()} == {
+        "2026-03-07": ["orders", "lines", "late"]
+    }
+    assert launched == [
+        ("2026-03-09:missed:2026-03-07", ["orders", "lines"], "2026-03-07"),
+        ("2026-03-09:missed:2026-03-07:1", ["late"], "2026-03-07"),
+    ]
+    assert {key.to_user_string() for key in request.asset_selection} == {"orders", "lines"}

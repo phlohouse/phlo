@@ -17,14 +17,14 @@ TICK = datetime(2026, 3, 10, 6, tzinfo=UTC)
 DAILY = PartitionSpec(kind="daily")
 
 
-def _asset(key, deps=(), partitions=None):
+def _asset(key, deps=(), partitions=None, cron=CRON):
     return AssetSpec(
         key=key,
         group=None,
         description=None,
         deps=list(deps),
         partitions=partitions,
-        run=RunSpec(fn=lambda _context: [], cron=CRON),
+        run=RunSpec(fn=lambda _context: [], cron=cron),
     )
 
 
@@ -87,7 +87,7 @@ def _missed(*days: str, wap: bool = False, assets=ASSETS, others=None):
     context["inlet_events"] = ByAsset()
     return catch_up.missed_runs(
         CRON,
-        [spec.key for spec in assets],
+        [spec.key for spec in assets if spec.run.cron == CRON],
         assets,
         {spec.key: f"phlo_{spec.key}" for spec in assets},
         plan=plan_runs,
@@ -142,6 +142,30 @@ def test_a_table_built_without_the_missed_day_is_built_again():
         (["lines"], "2026-03-07"),
         (["report"], "2026-03-07"),
     ]
+
+
+def test_so_is_one_on_another_schedule():
+    """``lines`` ran at its own time, without the day of ``orders`` that had failed."""
+    later = "0 9 * * *"
+    assets = [
+        _asset("lines", ("orders",), partitions=DAILY, cron=later),
+        _asset("new", ("orders",), partitions=DAILY, cron=later),
+        _asset("orders", partitions=DAILY),
+    ]
+    days = ("2026-03-06", "2026-03-07", "2026-03-08")
+    runs = _missed("2026-03-06", "2026-03-08", assets=assets, others={"lines": days, "new": ()})
+    assert [(run["trigger_dag_id"], run["conf"]["partition"]) for run in runs] == [
+        ("phlo_orders", "2026-03-07"),
+        ("phlo_lines", "2026-03-07"),
+    ]
+
+
+def test_the_task_can_read_the_history_of_tables_on_other_schedules(monkeypatch):
+    monkeypatch.setattr("phlo_airflow.platform.platform_dags", lambda *_args: [])
+    lines = _asset("lines", ("orders",), partitions=DAILY, cron="0 9 * * *")
+    dags = build_dags(assets=[*ASSETS, lines], checks=[], resources=[])
+    find = dags[naming.cron_dag_id(CRON)].get_task(catch_up.FIND_TASK)
+    assert {asset.name for asset in find.inlets} == {"orders", "lines"}
 
 
 def test_a_new_project_misses_nothing():

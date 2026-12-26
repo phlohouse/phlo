@@ -983,6 +983,7 @@ def _refuse_unmasked_preview(table: ObservatoryTable, provider: Any) -> None:
         return
     from phlo.security.access_policy import policy_for_table
     from phlo.security.policies_now import policies_for_reader
+    from phlo.security.reader import current_reader
 
     try:
         policies = policies_for_reader()
@@ -998,9 +999,10 @@ def _refuse_unmasked_preview(table: ObservatoryTable, provider: Any) -> None:
                 detail="Access policies are configured and this table cannot be matched to them.",
             )
         return
-    if policy_for_table(
-        policies, schema, name.split(".")[-1], catalog if isinstance(catalog, str) else None
-    ):
+    where = (schema, name.split(".")[-1], catalog if isinstance(catalog, str) else None)
+    if policies is not None and policies.closed_to(current_reader(), *where):
+        raise HTTPException(status_code=403, detail=f"You may not read {schema}.{where[1]}.")
+    if policy_for_table(policies, *where):
         raise HTTPException(
             status_code=403,
             detail=(

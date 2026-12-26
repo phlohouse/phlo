@@ -196,7 +196,7 @@ def something_hidden(access: DataAccess, table: str) -> bool:
 
 
 def hidden_from(reader: Reader | None, table: str) -> bool:
-    """Whether the project hides some columns or rows of ``table`` from ``reader``.
+    """Whether the project hides ``table``, or some of its columns or rows, from ``reader``.
 
     A name without a schema stands for the tables of that name in every schema.
     """
@@ -207,9 +207,12 @@ def hidden_from(reader: Reader | None, table: str) -> bool:
     if policies is None:
         return False
     applying = policies.for_reader(reader)
-    schema, _, name = table.rpartition(".")
+    where, _, name = table.rpartition(".")
+    catalog, _, schema = where.rpartition(".")
+    if policies.closed_to(reader, schema or None, name, catalog or None):
+        return True
     if schema:
-        return bool(policies_for_table(applying, schema.rpartition(".")[2], name))
+        return bool(policies_for_table(applying, schema, name))
     entries = applying.tables if applying is not None else ()
     return any(entry.table_name.lower() == name.lower() for entry in entries)
 

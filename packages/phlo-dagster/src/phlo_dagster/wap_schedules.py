@@ -301,23 +301,29 @@ def _launch_missed_days(
     """
     from phlo.orchestrators.asset_schedules import built_before
 
-    from phlo_dagster.catch_up import missed_days, newest_day
+    from phlo_dagster.catch_up import by_partitioning, missed_days, newest_day
 
     if not daily:
         return
     newest = newest_day(daily, tick)
-    missed = missed_days(context.instance, cron, daily, tick)
+    missed = missed_days(context.instance, cron, daily, tick, assets)
     first = built_before({spec.key for late in missed.values() for spec in late}, keys, assets)
     for day, late in missed.items():
-        # Named after the tick's day, so a day that keeps failing is tried once daily.
-        trigger = WapTrigger("cron", name, f"{newest}:missed:{day}")
-        try:
-            late_keys = [spec.key for spec in late]
-            context.log.info(launch_unattended_wap(trigger, [*first, *late_keys], day, late_keys))
-            first = []
-        except Exception as exc:  # reason: today's data matters more than a missed day's
-            logger.exception("wap_missed_day_failed", schedule=name, day=day)
-            context.log.error(f"The missed day {day} could not be launched: {exc}")
+        for number, some in enumerate(by_partitioning(late)):
+            # Named after the tick's day, so a day that keeps failing is tried once daily.
+            occurrence = f"{newest}:missed:{day}" + (f":{number}" if number else "")
+            late_keys = [spec.key for spec in some]
+            try:
+                context.log.info(
+                    launch_unattended_wap(
+                        WapTrigger("cron", name, occurrence), [*first, *late_keys], day, late_keys
+                    )
+                )
+                first = []
+            except Exception as exc:  # reason: today's data matters more than a missed day's
+                logger.exception("wap_missed_day_failed", schedule=name, day=day)
+                context.log.error(f"The missed day {day} could not be launched: {exc}")
+                break  # What reads the day must not go before it.
 
 
 def build_wap_cron_schedule(

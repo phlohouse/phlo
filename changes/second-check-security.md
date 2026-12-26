@@ -10,6 +10,7 @@
   and for older versions of a table that was renamed or dropped since, which are refused.
 - phlo-api: the values that a check refused, and what is in the files behind a table, are shown
   only to people who may query that table and from whom nothing in it is hidden. Others see counts.
+  `access_policies` that name the only tables of a person hold for this too.
 - phlo: `pii` also covers fields of the rows inside a list, as in `contacts__email`.
 - phlo: passwords, keys and tokens are taken out of errors and logs in more of the ways that SQL,
   command lines, connection strings and web addresses write them.

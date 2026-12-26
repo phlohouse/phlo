@@ -25,6 +25,7 @@ import { runName } from '@/components/activity/run-list'
 import { Start } from '@/components/file-tables/start'
 import { Day, DayInFull, DaySide, useDay } from '@/components/home/day'
 import { Later } from '@/components/home/later'
+import { AlertsDialog } from '@/components/host/alerts'
 import { useRestart } from '@/components/host/restart'
 import { HealthPane } from '@/components/host/health-pane'
 import { LastDay, ServicePane } from '@/components/host/service-pane'
@@ -95,6 +96,18 @@ export const Route = createFileRoute('/_app/')({
 function HomePage() {
   const { env, activity, services, health, workspaceFeatures } =
     getRouteApi('/_app').useLoaderData()
+  const { host } = Route.useLoaderData()
+  const { ask } = Route.useSearch()
+  // Beside every form of this page, as a link can lead here before anything was loaded.
+  const [asking, setAsking] = React.useState(ask === 'alerts')
+  const alerts = asking ? (
+    <AlertsDialog
+      env={env}
+      does="on"
+      helperRuns={host?.helper.running ?? false}
+      onClose={() => setAsking(false)}
+    />
+  ) : null
   if (!activity)
     return (
       <>
@@ -105,23 +118,29 @@ function HomePage() {
             message="phlo could not read what has been running, so Home has nothing to show."
           />
         </PageBody>
+        {alerts}
       </>
     )
-  return isNew(activity) ? (
-    <NewProject
-      env={env}
-      activity={activity}
-      services={services}
-      health={health}
-    />
-  ) : (
-    <Home
-      env={env}
-      activity={activity}
-      services={services}
-      health={health}
-      canAsk={workspaceFeatures?.query !== false}
-    />
+  return (
+    <>
+      {isNew(activity) ? (
+        <NewProject
+          env={env}
+          activity={activity}
+          services={services}
+          health={health}
+        />
+      ) : (
+        <Home
+          env={env}
+          activity={activity}
+          services={services}
+          health={health}
+          canAsk={workspaceFeatures?.query !== false}
+        />
+      )}
+      {alerts}
+    </>
   )
 }
 
@@ -243,7 +262,7 @@ function Home({
   canAsk: boolean
 }) {
   const { approvals, upcoming, seen, host } = Route.useLoaderData()
-  const { pick, ask } = Route.useSearch()
+  const { pick } = Route.useSearch()
   const navigate = Route.useNavigate()
   const zone = useTimeZone()
   const now = activity.observed_at
@@ -457,7 +476,6 @@ function Home({
               tables={activity.tables}
               teams={teams.shown}
               helperRuns={host?.helper.running ?? false}
-              askAlerts={ask === 'alerts'}
             />
             <ComingUp env={env} upcoming={upcoming} zone={zone} />
             <OnPhones>

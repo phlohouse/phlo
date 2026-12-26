@@ -206,11 +206,11 @@ type TableAsk = {
   when: string
   /** The table, or what to call it while nobody chose one. */
   table: string
-  online: boolean
+  found: Pick<Backups, 'online' | 'waits_for_runs'>
 }
 
 function replacing(
-  { backup: { backup_id: id }, when, table, online }: TableAsk,
+  { backup: { backup_id: id }, when, table, found }: TableAsk,
   keep: boolean,
 ): HostChange {
   return {
@@ -219,7 +219,7 @@ function replacing(
     title: `Get one table from ${when}`,
     changes: [
       `${table} gets the rows and columns it had then. What was loaded into it since is gone, and those loads still count as done.`,
-      ...(keep ? [pause(online, 'now')] : []),
+      ...(keep ? [pause(found, 'now')] : []),
     ],
     stays: [
       'Every other table, and run history, passwords and settings.',
@@ -273,7 +273,7 @@ function OneTable({
     backup,
     when: taken(backup, zone),
     table: name || 'NAME',
-    online: found.online,
+    found,
   }
   const replaces = how === instead
   return (

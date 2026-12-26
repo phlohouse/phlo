@@ -7,7 +7,7 @@ scheduled asset is late.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime, timedelta, tzinfo
 from typing import Literal
@@ -15,7 +15,7 @@ from typing import Literal
 from phlo.backup import cron
 from phlo.capabilities.specs import NO_SCHEDULE, AssetSpec, PartitionSpec
 from phlo.config.project import load_schedules_config, project_timezone
-from phlo.orchestrators.asset_selection import reachable
+from phlo.orchestrators.asset_selection import reachable, resolve_selection
 from phlo.orchestrators.partition_windows import partition_interval, scheduled_partition_key
 
 # How long one look at a watched source may take. A source that does not answer
@@ -109,6 +109,47 @@ def missed_partition_keys(
         if last_run >= interval.end:
             missed.append(key)
     return missed
+
+
+def daily_readers(keys: Iterable[str], assets: Sequence[AssetSpec]) -> list[str]:
+    """The other assets loaded by the day that read ``keys``, on whichever schedule they are."""
+    start = set(keys)
+    by_key = {spec.key: spec for spec in assets}
+    upstream = {spec.key: {dep for dep in spec.deps if dep in by_key} for spec in assets}
+    return [
+        spec.key
+        for spec in assets
+        if spec.key not in start
+        and spec.partitions is not None
+        and spec.run is not None
+        and spec.run.isolated_write is None
+        and reachable({spec.key}, upstream) & start
+    ]
+
+
+def with_readers(
+    missed: Mapping[str, Collection[str]],
+    assets: Sequence[AssetSpec],
+    loaded: Callable[[str], Collection[str]],
+) -> dict[str, list[str]]:
+    """``missed`` with the tables that were built for a day without what the day lacks.
+
+    A table can be built for a day whose input failed, by a schedule or a run of its
+    own. It counts as loaded, so it would keep the gap once the input is there.
+    ``missed`` maps days to assets, and ``loaded`` gives the days of one asset that
+    are loaded. Days come oldest first, and assets after what they read.
+    """
+    days_of: dict[str, Collection[str]] = {}
+    found: dict[str, list[str]] = {}
+    for day, late in sorted(missed.items()):
+        again = []
+        for key in daily_readers(late, assets):
+            if key not in days_of:
+                days_of[key] = loaded(key)
+            if day in days_of[key]:
+                again.append(key)
+        found[day] = resolve_selection(",".join([*late, *again]), assets)
+    return found
 
 
 def built_before(

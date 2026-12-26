@@ -377,9 +377,18 @@ describe('Home', () => {
     expect(screen.getByRole('dialog')).toBeTruthy()
   })
 
-  it('opens what turns alerts on for a link from the settings', async () => {
+  it.each([
+    ['a project with tables', 3],
+    ['a new project', 0],
+  ])('opens what turns alerts on for a link, in %s', async (_name, total) => {
+    const now = activity(total ? {} : { reasons: [], running: [] })
+    state.app = {
+      ...state.app,
+      activity: { ...now, tables: { ...now.tables, total } },
+    }
     state.search = { env: 'prod', ask: 'alerts' }
     show(HomeRoute)
+    expect(screen.queryByText('New project') === null).toBe(total > 0)
     expect(
       await screen.findByRole('dialog', {
         name: 'Tell me when something goes wrong',

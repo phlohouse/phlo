@@ -311,6 +311,27 @@ class AccessPolicies(BaseModel):
             for entry_catalog, entry_schema, entry_table in allowed
         )
 
+    def closed_to(
+        self, reader: Reader | None, schema: str | None, table: str, catalog: str | None = None
+    ) -> bool:
+        """Whether the allow-lists keep all of ``table`` from ``reader``.
+
+        A reader has to be allowed under each name that an allow-list gives them, and
+        nobody known may read nothing. Without a ``schema``, only an entry with the
+        name of the table counts: one for a whole schema may be about another schema.
+        """
+        if not self.allow_lists:
+            return False
+        if reader is None:
+            return True
+        if schema is not None:
+            return not all(self.may_read(user, schema, table, catalog) for user in reader.names)
+        return any(
+            all(name.lower() != table.lower() for _, _, name in allowed)
+            for user in reader.names
+            if (allowed := self.allowed_tables(user)) is not None
+        )
+
     @property
     def allow_listed_users(self) -> list[str]:
         """Users limited to allow-listed tables, in first-mention order."""

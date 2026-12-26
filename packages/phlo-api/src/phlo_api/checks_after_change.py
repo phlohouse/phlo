@@ -15,11 +15,11 @@ from dataclasses import dataclass
 
 from phlo.capabilities.read_only_query import ReadOnlyQueryBudget, ReadOnlyQueryEngine
 from phlo.logging import get_logger
-from phlo.security.access_policy import policy_for_table
-from phlo.security.policies_now import policies_for_reader
+from phlo.security.reader import current_reader
 from phlo.sql_changes import tables_read
 from phlo.table_checks import TableCheck
 
+from phlo_api.sql_access import hidden_from
 from phlo_api.v1_contract import WireModel
 
 logger = get_logger(__name__)
@@ -103,8 +103,8 @@ def _not_run(check: TableCheck, reason: str) -> CheckView:
 
 def _something_hidden(tables: set[str]) -> bool:
     """Whether a check would count what is shown in place of the data."""
-    policies = policies_for_reader()
-    return any(policy_for_table(policies, *table.split(".", 1)) is not None for table in tables)
+    reader = current_reader()
+    return any(hidden_from(reader, table) for table in tables)
 
 
 def checks_said(checks: Sequence[CheckView]) -> tuple[str | None, str | None]:
