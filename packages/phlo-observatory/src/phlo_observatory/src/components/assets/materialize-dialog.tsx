@@ -100,6 +100,20 @@ function confirmedPlan(
   )
 }
 
+/**
+ * An update goes to the live tables, as a schedule's does, also when someone has left a
+ * branch lying about. Building a table again from the start goes to a branch first.
+ */
+function usualTarget(
+  refs: Array<BranchRef>,
+  mode: MaterializationInput['mode'],
+): string {
+  const live = refs.find((ref) => ref.protected)
+  const branch = refs.find((ref) => !ref.protected)
+  const usual = mode === 'full' ? (branch ?? live) : (live ?? branch)
+  return usual?.name ?? ''
+}
+
 function useMaterialization({
   open,
   assetId,
@@ -116,7 +130,8 @@ function useMaterialization({
   const [refError, setRefError] = React.useState<string | null>(null)
   // The table store has no branches: runs write to the live tables.
   const [noBranches, setNoBranches] = React.useState(false)
-  const [target, setTarget] = React.useState('')
+  const [chosenTarget, setTarget] = React.useState('')
+  const target = chosenTarget || usualTarget(refs, mode)
   const [rebuild, setRebuild] = React.useState(!sendsTo)
   const [confirmed, setConfirmed] = React.useState(false)
   const [destructive, setDestructive] = React.useState('')
@@ -148,13 +163,6 @@ function useMaterialization({
         if (!active) return
         setRefs(page.branches)
         setNoBranches(page.branches.length === 0)
-        setTarget(
-          (value) =>
-            value ||
-            page.branches.find((ref) => !ref.protected)?.name ||
-            page.branches[0]?.name ||
-            '',
-        )
         setRefError(null)
       })
       .catch((error: unknown) => {

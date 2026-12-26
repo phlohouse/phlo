@@ -566,8 +566,9 @@ function Remove({ env, file }: { env: Env; file: FileTable }) {
               Anyone who asks for it no longer finds it.
             </p>
             <p className="m-0">
-              Your {counted(file.files.length, 'file')} stay in the project,
-              under <code>inbox/taken-back</code>.
+              Your {counted(file.files.length, 'file')}{' '}
+              {file.files.length === 1 ? 'stays' : 'stay'} in the project, under{' '}
+              <code>inbox/taken-back</code>.
             </p>
             <Notice tone="bad">{error}</Notice>
           </DialogBody>
