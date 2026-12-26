@@ -253,6 +253,7 @@ def _watch_dag(
         ),
         # One look runs at a time, so one that hangs would be the last.
         execution_timeout=timedelta(seconds=WATCH_LIMIT_SECONDS),
+        on_failure_callback=functools.partial(alerting.watch_unanswered, spec.key),
         dag=dag,
     )
     if wap_enabled:

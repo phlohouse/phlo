@@ -89,6 +89,8 @@ class QueuedLaunch:
     held: bool = False
     # Last time its consumer saw it still waiting its turn (``keep_waiting``).
     refreshed_at: datetime | None = None
+    # Assets it reads: it also waits for the earlier launches of these.
+    after: tuple[str, ...] = ()
 
 
 def _expired(launch: QueuedLaunch, now: datetime) -> bool:
@@ -117,7 +119,7 @@ class QueueLine:
 
     def blockers(self, own: QueuedLaunch) -> list[str]:
         """Runs and earlier queued launches ``own`` must wait for (see ``blockers``)."""
-        assets = set(own.assets)
+        assets = {*own.assets, *own.after}
         mine = (own.queued_at, own.logical_run_id)
         waiting_for = {
             other.logical_run_id
@@ -168,6 +170,7 @@ class WapLaunchQueue:
         build: str | None = None,
         joinable: bool = True,
         held: bool = False,
+        after: Sequence[str] = (),
         now: datetime | None = None,
     ) -> QueuedLaunch:
         """Queue a launch, or return the launch already queued that covers it.
@@ -182,7 +185,9 @@ class WapLaunchQueue:
         person asked for (``joinable=False``) never joins another launch and
         no trigger joins it, so it stays theirs. A ``held`` launch belongs
         to a process that waits for it and keeps it fresh (``holding_place``);
-        once that process stops, the launch leaves the line.
+        once that process stops, the launch leaves the line. ``after`` names
+        assets the launch reads but does not build: it waits for their earlier
+        launches too, and holds none of them up.
         """
         existing = self.get(logical_run_id)
         if existing is not None:
@@ -206,6 +211,7 @@ class WapLaunchQueue:
             "held": held,
             "queued_at": moment.isoformat(),
             "launch": launch or {},
+            "after": sorted(set(after)),
         }
         if self._started(logical_run_id):
             # Launched already (a retried request): its report is its place now.
@@ -335,6 +341,7 @@ class WapLaunchQueue:
                 build=launch.build,
                 joinable=False,
                 held=launch.held,
+                after=launch.after,
             )
         if launch.held and not waiting.held:
             return self.hold(launch.logical_run_id) or waiting
@@ -457,6 +464,7 @@ class WapLaunchQueue:
             joinable=record.get("joinable", True) is not False,
             held=record.get("held") is True,
             refreshed_at=_parse_time(record.get("refreshed_at")),
+            after=tuple(str(key) for key in record.get("after") or ()),
         )
 
 
@@ -481,6 +489,7 @@ def request_launch(
     partitioned_keys: Sequence[str] = (),
     tags: dict[str, str] | None = None,
     environment: str | None = None,
+    after: Sequence[str] = (),
 ) -> QueuedLaunch:
     """Queue a WAP launch for the orchestrator to prepare and start.
 
@@ -491,7 +500,8 @@ def request_launch(
     ``request_id`` (the caller's idempotency key) makes a retried request
     return the launch already queued or started. ``tags`` are added to the
     run's tags (who asked, what for); ``environment`` names the target it
-    publishes to (the default environment when None).
+    publishes to (the default environment when None). ``after`` names assets
+    it reads, whose earlier launches it waits for as well.
     """
     logical_run_id = queued_launch_id(REQUESTED_LAUNCH_KIND, requested_by, request_id)
     return queue.enqueue(
@@ -508,6 +518,7 @@ def request_launch(
         },
         # A person's request is theirs: no schedule joins it, it joins none.
         joinable=False,
+        after=after,
     )
 
 

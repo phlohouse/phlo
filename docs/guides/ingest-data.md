@@ -71,7 +71,7 @@ def api_users(partition_date: str):
 | `group="api"` | Groups the asset in the Dagster UI. |
 | `validation_schema=UserSchema` | Checks each batch and defines the table. |
 | `cron="0 */6 * * *"` | Runs the asset every six hours while the stack is up. |
-| `freshness_hours=(6, 24)` | Warns when the table is over 6 hours old, and fails its freshness check after 24. |
+| `freshness_hours=(8, 24)` | Warns when the table is over 8 hours old, and fails its freshness check after 24. |
 
 Tables land in the `raw` namespace. Set `DLT_DEFAULT_NAMESPACE` in `.phlo/overrides/.env` to change it. The [Python API](../reference/python-api.md#phloingestdlt) lists every argument.
 

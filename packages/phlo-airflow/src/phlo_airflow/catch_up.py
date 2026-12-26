@@ -7,7 +7,8 @@ ended. Airflow's own ``catchup`` would run every tick since a DAG's start date,
 and says nothing of a day whose run failed.
 
 Under Write-Audit-Publish each missed day is a launch of its own, queued before
-today's batch, which waits in line behind it.
+today's batch, which waits in line behind it. A launch also waits for the
+earlier ones of the tables it reads.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from phlo.backup import cron as crons
 from phlo.capabilities.specs import AssetSpec
 from phlo.logging import get_logger
 from phlo.orchestrators.asset_schedules import built_before, missed_partition_keys
+from phlo.orchestrators.asset_selection import reachable
 from phlo.orchestrators.partition_windows import partition_interval, scheduled_partition_key
 
 from phlo_airflow import alerting, descriptor, naming
@@ -38,7 +40,7 @@ _FIRST_EVENTS = 25
 Plan = Callable[
     [Sequence[str], Sequence[AssetSpec], dict[str, str], Sequence[str | None]], list[Any]
 ]
-Trigger = Callable[[str, Any, datetime], dict[str, Any]]
+Trigger = Callable[[str, Any, datetime, Sequence[str]], dict[str, Any]]
 
 
 def _loaded_days(events: Any, since: datetime) -> set[str]:
@@ -67,13 +69,12 @@ def missed_runs(
     *,
     plan: Plan,
     trigger: Trigger,
-    in_turn: bool = True,
     **context: Any,
 ) -> list[dict[str, Any]]:
     """One DAG run to trigger for each day and DAG that has no load, oldest day first.
 
-    ``keys`` are all of the schedule's. When the runs go one after the other
-    (``in_turn``), those without partitions that the missed ones read go first.
+    ``keys`` are all of the schedule's. Those without partitions that the
+    missed ones read go first.
     """
     from airflow.sdk import Asset, Variable
     from phlo.config.project import load_schedules_config, project_timezone
@@ -104,7 +105,7 @@ def missed_runs(
         ):
             missed.setdefault(day, []).append(key)
     late_keys = {key for late in missed.values() for key in late}
-    first = built_before(late_keys, keys, assets) if in_turn else []
+    first = built_before(late_keys, keys, assets)
     runs = plan(first, list(assets), dict(dag_ids), [None])
     runs += [
         run
@@ -113,13 +114,24 @@ def missed_runs(
     ]
     if runs:
         logger.info("airflow_missed_days_found", cron=cron, days=sorted(missed))
-    triggers = [trigger(cron, run, slot) for run in runs]
+    upstream = {spec.key: {dep for dep in spec.deps if dep in by_key} for spec in assets}
+    triggers: list[dict[str, Any]] = []
+    earlier: set[str] = set()
+    for run in runs:
+        read = reachable(set(run.assets), upstream) - set(run.assets)
+        triggers.append(trigger(cron, run, slot, sorted(read & earlier)))
+        earlier.update(run.assets)
     Variable.set(remembered, newest)
     return triggers
 
 
-def trigger_missed_day(_cron: str, run: Any, slot: datetime) -> dict[str, Any]:
-    """The run of the asset's own DAG that loads the day, or that goes before the days."""
+def trigger_missed_day(
+    _cron: str, run: Any, slot: datetime, _after: Sequence[str] = ()
+) -> dict[str, Any]:
+    """The run of the asset's own DAG that loads the day, or that goes before the days.
+
+    Airflow starts these one after the other, so none has to wait by itself.
+    """
     conf: dict[str, Any] = {"tags": {"phlo/trigger": "cron"}, "assets": list(run.assets)}
     if run.partition:
         conf["partition"] = run.partition
@@ -160,7 +172,7 @@ def add_tasks(
     find = PythonOperator(
         task_id=FIND_TASK,
         python_callable=functools.partial(
-            missed_runs, cron, ordered, assets, dag_ids, plan=plan, trigger=trigger, in_turn=wait
+            missed_runs, cron, ordered, assets, dag_ids, plan=plan, trigger=trigger
         ),
         # What lets the task read the assets' history.
         inlets=[Asset(name=key, uri=naming.asset_uri(key), group="phlo") for key in daily],

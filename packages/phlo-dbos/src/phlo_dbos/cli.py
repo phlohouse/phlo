@@ -18,7 +18,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import click
-from phlo.cli.backfill import Backfill, backfill_command, refuse_timeout_without_wap
+from phlo.cli.backfill import Backfill, backfill_command
 from phlo.cli.contract import PhloCommand
 from phlo.cli.full_refresh import full_refresh_option, refuse_full_refresh_of_a_day
 from phlo.cli.output import json_envelope, only_looks
@@ -166,7 +166,6 @@ def _forward_backfill(ctx: click.Context) -> bool:
 
 def _backfill(request: Backfill, ended: list[tuple[str | None, bool]]) -> int:
     """Build the days as one launch, so models that read them all run once, after them."""
-    refuse_timeout_without_wap(request.timeout)
     with _answer_only_on_stdout(request.output_json):
         answer, code = _materialize(
             request.selection,
@@ -184,7 +183,7 @@ def _backfill(request: Backfill, ended: list[tuple[str | None, bool]]) -> int:
     return code
 
 
-backfill = backfill_command(_backfill, forward=_forward_backfill)
+backfill = backfill_command(_backfill, forward=_forward_backfill, timeout_needs_wap=True)
 
 
 def _finish(answer: str | None, code: int, *, output_json: bool) -> None:

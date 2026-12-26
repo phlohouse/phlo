@@ -91,7 +91,6 @@ def _missed(*days: str, wap: bool = False, assets=ASSETS):
         {spec.key: f"phlo_{spec.key}" for spec in assets},
         plan=plan_runs,
         trigger=wap_schedules.request_missed_day if wap else catch_up.trigger_missed_day,
-        in_turn=not wap,
         **context,
     )
 
@@ -135,6 +134,31 @@ def test_under_wap_a_missed_day_is_a_queued_launch_of_its_own():
     assert run["conf"] == {"logical_run_id": queued.logical_run_id}
     assert queued.launch["partition_key"] == "2026-03-08"
     assert list(queued.assets) == ["orders"]
+
+
+def test_under_wap_a_missed_day_waits_for_what_it_reads():
+    """Each request is a launch of its own, so the queue has to know that one reads the other."""
+    from phlo.orchestrators.wap.launch import write_wap_report
+    from phlo.orchestrators.wap.serial import project_launch_queue
+
+    shops, orders = _asset("shops"), _asset("orders", ("shops",), partitions=DAILY)
+    assets = [shops, orders, _asset("sales", ("orders",))]
+    runs = _missed("2026-03-06", wap=True, assets=assets)
+    queue = project_launch_queue()
+    first, *days = [queue.get(run["conf"]["logical_run_id"]) for run in runs]
+    assert first is not None and first.assets == ("shops",)
+    assert first.launch["partition_key"] is None
+    assert first.launch["partitioned_keys"] == []
+    assert [day.launch["partition_key"] for day in days] == ["2026-03-07", "2026-03-08"]
+    assert queue.blockers(first.logical_run_id) == []
+    assert queue.blockers(days[0].logical_run_id) == [first.logical_run_id]
+
+    # Also while it runs, and no longer once it is published.
+    queue.dequeue(first.logical_run_id)
+    write_wap_report(first.logical_run_id, status="launched", asset_selection=["shops"])
+    assert queue.blockers(days[0].logical_run_id) == [first.logical_run_id]
+    write_wap_report(first.logical_run_id, status="failed")
+    assert queue.blockers(days[0].logical_run_id) == []
 
 
 @pytest.mark.parametrize("wap", [False, True])

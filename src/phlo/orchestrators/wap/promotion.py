@@ -1759,6 +1759,19 @@ def _drop_answered_settlements() -> None:
             settlements.finish(logical_run_id)
 
 
+def _refuse_settlement(logical_run_id: str) -> None:
+    """Drop a "published" for a target that is still where the run found it, and say so."""
+    from phlo.wap_settle import WapSettlements
+
+    logger.warning("wap_settlement_refused", run_id=logical_run_id, reason="target_unchanged")
+    write_wap_report(
+        logical_run_id,
+        settlement_refused="Not settled: nothing was published to the target since this run "
+        "started.",
+    )
+    WapSettlements(_project_root()).finish(logical_run_id)
+
+
 def _settle_reviewed_run(
     run,
     instance,
@@ -1774,21 +1787,13 @@ def _settle_reviewed_run(
     Refused while the target is still where the run started from, since then
     nothing can have been published.
     """
-    from phlo.wap_settle import WapSettlements
-
     launched_on = prior_report.get("launch_target_hash_before")
     target_hash = _branch_hash(catalog, _publication_target(run))
     if not target_hash:
         # The catalog does not answer; keep the request for the next tick.
         return (0, 1)
     if target_hash == launched_on:
-        logger.warning("wap_settlement_refused", run_id=logical_run_id, reason="target_unchanged")
-        write_wap_report(
-            logical_run_id,
-            settlement_refused="Not settled: nothing was published to the target since this run "
-            "started.",
-        )
-        WapSettlements(_project_root()).finish(logical_run_id)
+        _refuse_settlement(logical_run_id)
         return (0, 1)
     source_hash = _branch_hash(catalog, branch_name) or prior_report.get("source_hash")
     if not write_wap_report(logical_run_id, review_required=False, **_settled_by(request)):
@@ -2888,7 +2893,13 @@ def _resume_unacknowledged_publication(
     # that may belong to another writer, so retain the source until a
     # person says what the catalog's history shows.
     settled = _settlement(logical_run_id, prior_report)
-    if settled is not None and prior_report is not None:
+    if (
+        settled is not None
+        and settled["outcome"] == "published"
+        and (target_hash == pinned_target_hash)
+    ):
+        _refuse_settlement(logical_run_id)
+    elif settled is not None and prior_report is not None:
         logger.info("wap_run_settled", run_id=logical_run_id, outcome=settled["outcome"])
         if settled["outcome"] == "published":
             if not write_wap_report(logical_run_id, **_settled_by(settled)):

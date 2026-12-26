@@ -282,6 +282,7 @@ def test_backfill_refuses_a_timeout_that_would_limit_nothing(project):
     days = ("--start-date", "2026-01-01", "--end-date", "2026-01-01")
     code, _out, err = _phlo(project, "backfill", "daily", *days, "--timeout", "5")
     assert code == 2 and "max_runtime_seconds" in err
+    assert not (project / ".phlo" / "backfill_state.json").exists()
     assert _built(project) == []
 
 

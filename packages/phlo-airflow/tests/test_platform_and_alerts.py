@@ -176,3 +176,19 @@ def test_a_log_field_that_airflow_uses_itself_does_not_end_the_task(monkeypatch)
     receiver = SimpleNamespace(log=lambda level, msg, **fields: seen.append((msg, fields)))
     _log_to_target(receiver, 40, event.pop("event"), **event)
     assert seen == [("alert_delivery_failed", {"target_": "slack", "msg_": "no", "kind": "x"})]
+
+
+def test_a_source_that_does_not_answer_is_told_once_until_it_does(monkeypatch, variables):
+    from airflow.sdk.exceptions import AirflowTaskTimeout
+
+    sent: list = []
+    monkeypatch.setattr(alerting, "send", sent.extend)
+    alerting.watch_unanswered("orders", {"exception": ValueError("the source said no")})
+    assert sent == []
+    for _look in range(3):
+        alerting.watch_unanswered("orders", {"exception": AirflowTaskTimeout("300s")})
+    assert [event.title for event in sent] == ["Source did not answer: orders"]
+
+    assert alerting.watch_changed("orders", lambda: None) is False
+    alerting.watch_unanswered("orders", {"exception": AirflowTaskTimeout("300s")})
+    assert len(sent) == 2

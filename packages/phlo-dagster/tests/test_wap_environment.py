@@ -1480,6 +1480,26 @@ def test_a_run_a_second_person_published_is_finished_once_they_say_so(
     assert environment.catalog.merges == []
 
 
+def test_nobody_can_say_published_while_the_target_never_moved(
+    environment, monkeypatch, published_after_approval, tmp_path
+):
+    published_after_approval(False)
+    launch, run = _staged(environment, "cut-off")
+    _cut_off_while_publishing(environment, monkeypatch, run)
+    environment.catalog.refs[launch.branch] = "changed-since"
+    _promote(run)
+    held = environment.evidence.read_report("cut-off")
+    assert held["failure_reason"] == "merge_outcome_unknown"
+
+    _settle(tmp_path, "cut-off", "published")
+    _promote(run)
+
+    report = environment.evidence.read_report("cut-off")
+    assert report["failure_reason"] == "merge_outcome_unknown"
+    assert "nothing was published" in report["settlement_refused"]
+    assert launch.branch in environment.catalog.refs
+
+
 def test_a_settlement_answers_only_the_hold_it_was_given_for(
     environment, monkeypatch, published_after_approval, tmp_path
 ):

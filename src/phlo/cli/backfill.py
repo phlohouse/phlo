@@ -132,12 +132,17 @@ def _save(path: Path, selection: str, asked: list[str], left: list[str]) -> None
 
 
 def backfill_command(
-    build: BuildPartitions, *, forward: Callable[[click.Context], bool] | None = None
+    build: BuildPartitions,
+    *,
+    forward: Callable[[click.Context], bool] | None = None,
+    timeout_needs_wap: bool = False,
 ) -> click.Command:
     """The ``phlo backfill`` command that builds days with ``build``.
 
     ``forward`` runs the command somewhere else (a container that holds the
-    orchestrator) and returns true when it did.
+    orchestrator) and returns true when it did. With ``timeout_needs_wap``,
+    ``--timeout`` limits only the wait for a publication, and is refused where
+    nothing is published.
     """
 
     @click.command(
@@ -182,6 +187,8 @@ def backfill_command(
 
         if forward is not None and forward(ctx):
             return
+        if timeout_needs_wap:
+            refuse_timeout_without_wap(timeout)
         path = resolve_project_root(None) / STATE_FILE
         if resume:
             if asset_name or select or start_date or end_date or partitions:
