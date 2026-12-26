@@ -81,6 +81,29 @@ def test_minimal_template_generates_project(tmp_path) -> None:
     assert (project_dir / "workflows" / "__init__.py").exists()
 
 
+@pytest.mark.parametrize(
+    ("folder", "name"), [("Pytest", "Pytest-project"), ("sales-lake", "sales-lake")]
+)
+def test_a_project_is_not_named_after_an_installed_package(tmp_path, folder, name) -> None:
+    """uv refuses a project that depends on a package of its own name."""
+    result = CliRunner().invoke(cli, ["init", str(tmp_path / folder)])
+
+    assert result.exit_code == 0, result.output
+    pyproject = tomllib.loads((tmp_path / folder / "pyproject.toml").read_text())
+    assert pyproject["project"]["name"] == name
+
+
+def test_env_example_names_the_secrets_and_nothing_else(tmp_path) -> None:
+    result = CliRunner().invoke(cli, ["init", str(tmp_path / "demo")])
+
+    assert result.exit_code == 0, result.output
+    lines = (tmp_path / "demo" / ".env.example").read_text().splitlines()
+    settings = [line for line in lines if line and not line.startswith("#")]
+    assert "POSTGRES_PASSWORD=" in settings
+    assert all(line.endswith("=") for line in settings)
+    assert not any(line.startswith("POSTGRES_PORT") for line in settings)
+
+
 def test_basic_template_generates_dbt_project(tmp_path) -> None:
     project_dir = tmp_path / "demo"
     result = CliRunner().invoke(cli, ["init", str(project_dir), "--template", "basic"])

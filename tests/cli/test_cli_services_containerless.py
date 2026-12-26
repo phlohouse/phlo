@@ -199,6 +199,18 @@ def test_one_command_adds_and_starts_a_service_and_one_removes_it(project: Path)
     assert "services" not in yaml.safe_load((project / "phlo.yaml").read_text())
 
 
+def test_a_service_that_another_needs_is_not_removed(project: Path) -> None:
+    _phlo("services", "add", "store")
+    _phlo("services", "add", "screen")
+    before = (project / "phlo.yaml").read_text()
+
+    refused = _phlo("services", "remove", "store", "--yes")
+
+    assert refused.exit_code != 0 and "Another enabled service needs store" in refused.output
+    assert (project / "phlo.yaml").read_text() == before
+    assert _running() == {"store", "screen", "runner"}
+
+
 def test_the_api_alone_may_be_called(project: Path, services) -> None:
     port = {"PHLO_API_PORT": {"default": str(free_port())}}
     services["phlo-api"] = _service("phlo-api", "PHLO_API_PORT", env_vars=port)

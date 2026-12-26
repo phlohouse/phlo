@@ -399,6 +399,42 @@ def test_services_start_rejects_exited_long_lived_service_even_when_successful(
     assert "database (state=exited" in result.output
 
 
+_READY = ServiceStatus(service="database", state="running", health=None)
+
+
+@pytest.mark.parametrize(
+    ("healthcheck", "statuses", "ready"),
+    [
+        # An image can bring a check that Compose does not declare.
+        ("", [ServiceStatus(service="database", state="running", health="starting")], False),
+        ("", [_READY, ServiceStatus(service="database", state="restarting", health=None)], False),
+        ("\n    healthcheck: {test: ['CMD', 'true']}", [_READY], False),
+        ("\n    healthcheck: {disable: true}", [_READY], True),
+    ],
+    ids=["check of the image", "one of two containers", "check not reported", "check turned off"],
+)
+def test_services_start_says_running_only_when_every_check_passed(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+    healthcheck: str,
+    statuses: list[ServiceStatus],
+    ready: bool,
+) -> None:
+    from phlo.cli.commands.services import start as start_module
+
+    moments = iter([0.0, 60.0])
+    monkeypatch.setattr(start_module, "_readiness_monotonic", lambda: next(moments))
+    result = _invoke_services_start_with_statuses(
+        monkeypatch,
+        tmp_path,
+        compose=f"services:\n  database:\n    image: postgres{healthcheck}\n",
+        snapshots=[statuses],
+    )
+
+    assert (result.exit_code == 0) is ready, result.output
+    assert ("Services running: database" in result.output) is ready
+
+
 def test_services_start_readiness_clock_isolated_from_background_thread(
     monkeypatch: pytest.MonkeyPatch, tmp_path
 ) -> None:
@@ -629,18 +665,21 @@ def test_services_start_timed_out_poll_keeps_the_last_observed_state(
                 return [ServiceStatus(service="database", state="running", health="starting")]
             raise subprocess.TimeoutExpired(["docker", "ps"], timeout=1)
 
-    moments = iter([0.0, 30.0, 60.0])
+    # The second inspection begins in time and ends too late.
+    moments = iter([0.0, 30.0, 59.0, 60.0])
     monkeypatch.setattr(start_module, "_readiness_monotonic", lambda: next(moments))
     monkeypatch.setattr(start_module, "_readiness_sleep", lambda _seconds: None)
+    backend = SlowHostBackend()
     result = _invoke_services_start_with_statuses(
         monkeypatch,
         tmp_path,
         compose="services:\n  database:\n    healthcheck:\n      test: ['CMD', 'true']\n",
         snapshots=[],
-        backend=SlowHostBackend(),
+        backend=backend,
     )
 
     assert result.exit_code == 1
+    assert backend.inspections == 2
     assert "database (state=running, health=starting)" in result.output
     assert "not created" not in result.output
 

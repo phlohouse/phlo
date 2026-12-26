@@ -148,8 +148,16 @@ def test_upgrade_preserves_secrets_custom_files_and_volumes(tmp_path, monkeypatc
     assert (backup / "receipt.json").is_file()
     if os.name == "posix":
         assert all(p.stat().st_mode & 0o777 == 0o600 for p in backup.rglob("*") if p.is_file())
+    assert not (root / ".phlo/upgrade.lock").exists()  # Or the next upgrade would be refused.
     repeat = _apply(root, plan)
     assert repeat.exit_code == 0, repeat.output
+    # Applied before, but the stack is no longer what was reviewed.
+    generated = root / ".phlo/trino/jvm.config"
+    reviewed = generated.read_text()
+    generated.write_text(reviewed + "# edited since\n")
+    edited = _apply(root, plan)
+    assert edited.exit_code != 0 and "changed inputs or outputs" in edited.output
+    generated.write_text(reviewed)
     from phlo.config.project_secrets import update_project_secrets
 
     update_project_secrets(root / ".phlo", {"AFTER_REVIEW": "changed"})
@@ -176,6 +184,22 @@ def test_upgrade_refuses_direct_edits_and_stale_review(tmp_path, monkeypatch):
     result = _apply(root, plan)
     assert result.exit_code != 0 and "stale" in result.output
     assert not (root / ".phlo/upgrade-backups").exists()
+
+
+@pytest.mark.parametrize("name", [".phlo/docker-compose.yml", ".phlo/trino/jvm.config"])
+def test_an_edit_made_while_an_upgrade_is_checked_is_not_overwritten(tmp_path, monkeypatch, name):
+    root = _init(tmp_path, monkeypatch)
+    plan = _review(root)
+    target = root / name
+    edited = target.read_text() + "# written by someone else\n"
+    # Compose takes seconds to check the candidate, after the plan was compared.
+    monkeypatch.setattr(
+        upgrade_module, "_validate_compose", lambda *_args, **_kwargs: target.write_text(edited)
+    )
+    result = _apply(root, plan)
+    assert result.exit_code != 0 and "Upgrade failed" in result.output
+    assert target.read_text() == edited
+    assert not (root / ".phlo/upgrade-backups" / plan.token()).exists()
 
 
 def test_upgrade_delegates_minio_storage_migration(tmp_path, monkeypatch):
@@ -276,6 +300,8 @@ def test_template_upgrade_keeps_declared_overrides_and_introduces_companion(tmp_
     root = _init(tmp_path, monkeypatch)
     (root / "custom-jvm.config").write_text("-Xmx768M\n-Dcustom=true\n")
     (root / "custom-dagster.yaml").write_text("telemetry:\n  enabled: false\n")
+    for name in ("custom-jvm.config", ".phlo/trino/jvm.config"):
+        (root / name).chmod(0o644)
     config = yaml.safe_load((root / "phlo.yaml").read_text())
     config["infrastructure"] = {
         "services": {
@@ -310,6 +336,8 @@ def test_template_upgrade_keeps_declared_overrides_and_introduces_companion(tmp_
     result = _apply(root, plan)
     assert result.exit_code == 0, result.output
     assert (root / ".phlo/trino/jvm.config").read_text() == "-Xmx768M\n-Dcustom=true\n"
+    # Trino reads it as another user, inside its container.
+    assert (root / ".phlo/trino/jvm.config").stat().st_mode & 0o777 == 0o644
     assert (
         yaml.safe_load((root / ".phlo/dagster/dagster.yaml").read_text())["telemetry"]["enabled"]
         is False
