@@ -47,6 +47,9 @@ class QueryModels:
     label = "Phlo Transform"
     notes = "Tables stay as schema.table, which is how one model reads another."
 
+    def prepare(self, project: Path) -> None:
+        """Nothing to add: ``plan`` refuses a project without a workspace."""
+
     def plan(
         self,
         project: Path,

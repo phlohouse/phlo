@@ -11,7 +11,7 @@ from __future__ import annotations
 from phlo.cli.templates.builtin import MinimalTemplate, _write_pyproject_toml, _write_text
 from phlo.cli.templates.models import ProjectTemplate, TemplateMetadata, TemplateRenderContext
 
-from phlo_dbt.scaffold import write_dbt_scaffold
+from phlo_dbt.scaffold import start_dbt_project
 
 
 class BasicTemplate:
@@ -33,9 +33,7 @@ class BasicTemplate:
         _write_pyproject_toml(
             context.project_dir, context.project_name, self.metadata.required_packages
         )
-        transforms_dir = context.project_dir / "workflows" / "transforms" / "dbt"
-        write_dbt_scaffold(context.project_name, transforms_dir, context.project_dir)
-        _write_text(transforms_dir / "models" / ".gitkeep", "")
+        start_dbt_project(context.project_dir, context.project_name)
 
 
 class DbtMedallionTemplate:

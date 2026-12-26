@@ -663,6 +663,11 @@ async def v1_change_new_model(
         raise ConflictError(str(exc)) from exc
     if any(item.exists for item in planned):
         raise ConflictError(f"There is a model called {body.name} already.")
+    require_scope(request, _WRITES)
+    try:
+        await asyncio.to_thread(promotion.prepare, root)
+    except ModelPromotionInvalid as exc:
+        raise UnprocessableInputError(str(exc)) from exc
     files = [ChangedFile(path=item.path, before=None, content=item.content) for item in planned]
     return await write_change(request, body.name, files, body.note)
 

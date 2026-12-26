@@ -20,6 +20,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+# Where a project keeps its dbt project when nobody chose another place.
+DBT_ROOT = "workflows/transforms/dbt"
+
 
 def build_dbt_project(project_name: str) -> str:
     """Render dbt_project.yml content with Phlo-compatible defaults.
@@ -102,6 +105,20 @@ aliasing = explicit
 
 # What dbt writes on every run, plus the id it stores next to the profile.
 DBT_GITIGNORE = "target/\ndbt_packages/\nlogs/\n.user.yml\n"
+
+
+def start_dbt_project(project_dir: Path, project_name: str) -> Path:
+    """Give the project an empty dbt project, ready for its first model; return its folder.
+
+    Raises FileExistsError when there is a dbt project in that place already.
+    """
+    folder = project_dir / DBT_ROOT
+    if (folder / "dbt_project.yml").exists():
+        raise FileExistsError(folder / "dbt_project.yml")
+    write_dbt_scaffold(project_name, folder, project_dir)
+    (folder / "models").mkdir(exist_ok=True)
+    (folder / "models" / ".gitkeep").touch()
+    return folder
 
 
 def write_dbt_scaffold(project_name: str, transforms_dir: Path, project_dir: Path) -> None:

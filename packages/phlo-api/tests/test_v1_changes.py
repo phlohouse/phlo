@@ -226,7 +226,12 @@ def test_a_query_becomes_a_new_model_in_a_change(
 ) -> None:
     path = "workflows/transforms/native/transforms/top.sql"
 
+    prepared = []
+
     class Provider:
+        def prepare(self, project):
+            prepared.append(project)
+
         def plan(self, project, *, origin, sql, model, catalog, dialect, about, columns):
             return [PromotedFile(path=path, content=f"-- {origin}\n{sql}\n", exists=False)]
 
@@ -237,5 +242,6 @@ def test_a_query_becomes_a_new_model_in_a_change(
     url = "/api/v1/changes/new-model?env=dev"
     change = client.post(url, json={"name": "top", "sql": "select 1"}).json()
     assert change["new_model"] is True
+    assert len(prepared) == 1
     assert change["contents"][0]["before"] is None
     assert not (root / path).exists()

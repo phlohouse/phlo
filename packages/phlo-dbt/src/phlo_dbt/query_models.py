@@ -2,9 +2,9 @@
 
 The model belongs in ``workflows/transforms/dbt/models/queries/<name>.sql`` with
 a small ``.yml`` describing where it came from. Tables the SQL reads become
-``ref()`` when dbt builds them, ``source()`` when a dbt source declares them,
-and plain ``schema.table`` otherwise, so the
-model keeps its lineage wherever dbt can see it. Nothing is overwritten: an
+``ref()`` when dbt builds them and ``source()`` otherwise, so the model keeps its
+lineage and is built again when they change. A table that no dbt source declares gets
+a source of its own next to the model. Nothing is overwritten: an
 existing model of the same name is a conflict.
 
 This module imports only sqlglot and PyYAML, never dbt itself, so the Phlo API
@@ -26,14 +26,19 @@ from phlo.capabilities.model_promotion import (
     PromotedFile,
 )
 from phlo.capabilities.read_only_query import unreadable_sql
+from phlo.config.project import get_project_name_from_config
 from phlo.sql_changes import is_cte
 from phlo.yaml_reader import load_yaml
 from phlo.yaml_writer import dump_yaml
 
-DBT_ROOT = "workflows/transforms/dbt"
+from phlo_dbt.scaffold import DBT_ROOT
+
 NEW_MODELS = f"{DBT_ROOT}/models/queries"
 # What dbt would read as a template, in a query that somebody wrote as SQL.
 _TEMPLATE = re.compile(r"\{[{%#]")
+# A name that can stand in a template of dbt as it is.
+_PLAIN = re.compile(r"[a-z0-9_$ -]+")
+_OF_THE_ENGINE = {"information_schema", "pg_catalog", "system"}
 _MODEL = re.compile(r"^[a-z_][a-z0-9_]{0,63}$")
 
 
@@ -60,7 +65,10 @@ def _built(project: Path) -> tuple[dict[tuple[str, str], str], set[str]]:
 
 
 def _sources(project: Path) -> dict[tuple[str, str], tuple[str, str]]:
-    """(schema, table) -> (source name, table name) from dbt source declarations."""
+    """(schema, table) -> (source name, table name) from dbt source declarations.
+
+    Without the ones that phlo wrote for a single model, which go when that model goes.
+    """
     found: dict[tuple[str, str], tuple[str, str]] = {}
     root = project / DBT_ROOT / "models"
     if not root.is_dir():
@@ -74,6 +82,8 @@ def _sources(project: Path) -> dict[tuple[str, str], tuple[str, str]]:
             if not isinstance(source, dict) or not isinstance(source.get("name"), str):
                 continue
             schema = str(source.get("schema") or source["name"]).lower()
+            if source["name"].lower() == _own_source(file.stem, schema):
+                continue
             for table in source.get("tables") or []:
                 if isinstance(table, dict) and isinstance(table.get("name"), str):
                     identifier = str(table.get("identifier") or table["name"]).lower()
@@ -81,8 +91,18 @@ def _sources(project: Path) -> dict[tuple[str, str], tuple[str, str]]:
     return found
 
 
-def render_model(project: Path, sql: str, catalog: str, dialect: str) -> str:
-    """Rewrite table references for dbt and return the model body."""
+def _own_source(model: str, schema: str) -> str:
+    """The name of the dbt source with the tables of ``schema`` that only ``model`` declares."""
+    return f"{model}_{schema}".lower()
+
+
+def render_model(
+    project: Path, model: str, sql: str, catalog: str, dialect: str
+) -> tuple[str, dict[str, set[str]]]:
+    """Rewrite table references for dbt.
+
+    Returns the model body, and by schema the tables it reads that dbt does not know yet.
+    """
     from sqlglot import exp, parse_one
     from sqlglot.errors import SqlglotError
 
@@ -95,6 +115,7 @@ def render_model(project: Path, sql: str, catalog: str, dialect: str) -> str:
     models, sources = _models(project), _sources(project)
     built, known = _built(project)
     replacements: dict[str, str] = {}
+    declared: dict[str, set[str]] = {}
     for index, table in enumerate(list(statement.find_all(exp.Table))):
         reference = table.args.get("catalog")
         if reference is not None and reference.name != catalog:
@@ -111,8 +132,11 @@ def render_model(project: Path, sql: str, catalog: str, dialect: str) -> str:
             # Not in the manifest yet, or the SQL leaves out where it is. A model
             # that dbt builds in another schema is not this table.
             jinja = f"{{{{ ref('{name}') }}}}"
+        elif _PLAIN.fullmatch(schema) and _PLAIN.fullmatch(name) and schema not in _OF_THE_ENGINE:
+            declared.setdefault(schema, set()).add(table.name)
+            jinja = f"{{{{ source('{_own_source(model, schema)}', '{table.name}') }}}}"
         else:
-            # Not dbt's: it stays as written, without the catalog.
+            # Not a table that a source can name: it stays as written, without the catalog.
             table.set("catalog", None)
             continue
         token = f"__phlo_ref_{index}__"
@@ -127,7 +151,7 @@ def render_model(project: Path, sql: str, catalog: str, dialect: str) -> str:
     )
     for token, jinja in replacements.items():
         body = body.replace(token, jinja)
-    return body
+    return body, declared
 
 
 class DbtModelPromotion:
@@ -135,9 +159,23 @@ class DbtModelPromotion:
 
     label = "dbt"
     notes = (
-        "Tables become ref() when dbt builds them, source() when a source declares "
-        "them, and stay as schema.table otherwise."
+        "Tables become ref() when dbt builds them and source() otherwise, so the model is "
+        "built again when they change."
     )
+
+    def prepare(self, project: Path) -> None:
+        """Start an empty dbt project when the project has none."""
+        from phlo_dbt.discovery import find_dbt_projects
+        from phlo_dbt.scaffold import start_dbt_project
+
+        if (project / DBT_ROOT / "dbt_project.yml").is_file():
+            return
+        if elsewhere := find_dbt_projects(project):
+            raise ModelPromotionInvalid(
+                f"This project's dbt project is in {elsewhere[0].relative_to(project)}. "
+                f"phlo adds a new model only to one in {DBT_ROOT}."
+            )
+        start_dbt_project(project, get_project_name_from_config(project) or project.name)
 
     def plan(
         self,
@@ -154,15 +192,27 @@ class DbtModelPromotion:
         """Return the model and its description; raise when it cannot be promoted."""
         if not _MODEL.fullmatch(model):
             raise ModelPromotionInvalid("Model names use lowercase letters, digits and '_'.")
-        if not (project / DBT_ROOT / "dbt_project.yml").is_file():
-            raise ModelPromotionInvalid(f"This project has no dbt project at {DBT_ROOT}.")
         if model in _models(project) and not (project / NEW_MODELS / f"{model}.sql").exists():
             raise ModelPromotionConflict(f"The project already has a dbt model called {model}.")
-        body = render_model(project, sql, catalog, dialect)
+        body, declared = render_model(project, model, sql, catalog, dialect)
         content = f"-- Made from {origin}.\n{{{{ config(materialized='table') }}}}\n\n{body}\n"
         description = dump_yaml(
             {
                 "version": 2,
+                **(
+                    {
+                        "sources": [
+                            {
+                                "name": _own_source(model, schema),
+                                "schema": schema,
+                                "tables": [{"name": name} for name in sorted(names)],
+                            }
+                            for schema, names in sorted(declared.items())
+                        ]
+                    }
+                    if declared
+                    else {}
+                ),
                 "models": [
                     {
                         "name": model,
