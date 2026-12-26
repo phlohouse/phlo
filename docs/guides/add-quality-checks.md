@@ -34,6 +34,16 @@ class EventsSchema(pa.DataFrameModel):
 
 `isin` limits `name` to known values and `ge=0` refuses a negative `value`. Columns refuse nulls unless you write `pa.Field(nullable=True)`.
 
+If your table has no such file yet, Phlo can write a first one. It loads up to 200 rows and works the columns out. Name the function of the load, and look at the result before you keep it:
+
+```bash
+uv run phlo schema generate --dry-run \
+  --from workflows.ingestion.csv.events:csv_events \
+  --domain csv
+```
+
+Without `--dry-run`, it writes `workflows/schemas/csv.py`. `uv run phlo schema list` shows the schemas of the project.
+
 ## 2. Check the batch as a whole
 
 A rule that needs several rows, or your own logic, is a function. It receives the batch as a pandas DataFrame and returns `None` to pass or a message to fail. Add it to the file with the load, here `workflows/ingestion/csv/events.py`, and name it in the decorator:

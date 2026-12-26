@@ -11,9 +11,10 @@ What you can import from `phlo` in your workflow files, with every option. `phlo
 | Say who owns a table and what readers can expect | [`phlo.publish`, `phlo.contract` and others](#describe-a-table) |
 | Read a table into a data frame | [`phlo.read_dataframe`](#read_dataframe) |
 | Name a table without knowing where it is stored | [`phlo.ref`](#ref) |
+| Compare counts, look for new columns, and other small jobs | [Helper functions](helpers.md) |
 | Read your own settings | [`phlo.settings`](#settings) |
 
-SQL models are not written in Python. Use [Phlo Transform](../guides/transform-with-phlo-transform.md) or [dbt](../guides/transform-with-dbt.md).
+SQL models are not written in Python. Use [Phlo Transform](../guides/transform-with-phlo-transform.md), whose options are on [their own page](sql-models.md), or [dbt](../guides/transform-with-dbt.md).
 
 ## phlo.ingest.dlt
 

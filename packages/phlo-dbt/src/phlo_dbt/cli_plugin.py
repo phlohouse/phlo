@@ -41,7 +41,6 @@ from phlo.plugins.compose.secret_env import with_secret_env
 
 from phlo_dbt.authorization import get_dbt_adapter
 from phlo_dbt.cli_adopt import adopt_cmd, portability_cmd
-from phlo_dbt.cli_publishing import publishing
 from phlo_dbt.exec_env import exec_command
 from phlo_dbt.hooks import declares_packages
 from phlo_dbt.runtime_config import DEFAULT_DBT_TARGET, ensure_dbt_profile
@@ -353,7 +352,7 @@ def _run_dbt(
 
 @click.group("dbt")
 def dbt_group() -> None:
-    """Dbt commands (adopt, compile, run, test, portability, publishing)."""
+    """Dbt commands (adopt, compile, run, test, portability)."""
 
 
 @dbt_group.command("compile")
@@ -393,7 +392,6 @@ def test_cmd(target: str, select_exprs: tuple[str, ...], local: bool, output_jso
     _run_dbt("test", target, " ".join(select_exprs) or None, local=local, output_json=output_json)
 
 
-dbt_group.add_command(publishing)
 dbt_group.add_command(adopt_cmd)
 dbt_group.add_command(portability_cmd)
 

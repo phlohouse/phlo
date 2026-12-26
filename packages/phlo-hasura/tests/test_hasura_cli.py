@@ -27,3 +27,25 @@ def test_hasura_status_hides_raw_client_exception(monkeypatch) -> None:
     assert "Error: could not read Hasura status" in result.output
     assert "Check that Hasura and Postgres services are running." in result.output
     assert "Run: phlo services status" in result.output
+
+
+def test_a_permission_that_is_not_set_is_named_and_fails(monkeypatch, tmp_path) -> None:
+    class Manager:
+        def load_config(self, _path: str) -> dict:
+            return {}
+
+        def sync_permissions(self, _config: dict, *, verbose: bool) -> dict:
+            return {
+                "select": {("marts.orders", "anon"): True, ("marts.nope", "analyst"): False},
+                "insert": {},
+            }
+
+    config = tmp_path / "permissions.yaml"
+    config.write_text("tables: {}\n")
+    monkeypatch.setattr(hasura_cli, "HasuraPermissionManager", Manager)
+
+    result = CliRunner().invoke(hasura_cli.hasura, ["sync-permissions", "--config", str(config)])
+
+    assert result.exit_code == 1
+    assert "Not set: select on marts.nope for analyst" in result.output
+    assert "Set 1/2 permissions" in result.output

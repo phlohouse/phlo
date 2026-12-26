@@ -10,6 +10,8 @@
     "service-topology",
     "observatory-pages",
     "python-api",
+    "helpers",
+    "sql-models",
     "load-options",
     "quality-checks",
     "write-audit-publish",

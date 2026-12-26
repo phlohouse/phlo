@@ -11,8 +11,32 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from phlo.capabilities.resolver import ResolutionResult, list_capabilities, resolve_capability
+from phlo.config.env import resolve_project_root
 from phlo.exceptions import SENSITIVE_KEYWORDS as SENSITIVE_KEYWORDS
 from phlo.exceptions import PhloConfigError, is_sensitive_key
+
+
+def active_capability(
+    capability_type: str, name: str | None = None, *, runtime: Any = None
+) -> ResolutionResult | None:
+    """Resolve the project's provider for a job, also in a script of its own.
+
+    A run has registered the providers before it calls an asset. A script or a
+    notebook that only imports the helpers has not, so in a project folder the
+    providers are registered on the first call that finds none.
+    """
+    resolution = resolve_capability(capability_type, name, runtime=runtime)
+    if (
+        resolution is None
+        and not list_capabilities(capability_type)
+        and (resolve_project_root() / "phlo.yaml").is_file()
+    ):
+        from phlo.application.discovery import discover_resources
+
+        discover_resources()
+        resolution = resolve_capability(capability_type, name, runtime=runtime)
+    return resolution
 
 
 def redact_value(value: Any, *, replacement: str = "<redacted>") -> Any:

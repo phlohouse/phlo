@@ -1,17 +1,16 @@
 """PostgREST CLI commands for Phlo.
 
 This module defines the Click-based CLI commands for managing PostgREST,
-including view generation from dbt models and authentication infrastructure
-setup.
+including view generation from dbt models.
 
 Commands:
     postgrest: Main command group for PostgREST operations.
     generate-views: Generate API views from dbt models.
-    setup-auth: Configure authentication infrastructure.
+    reload-schema: Make PostgREST read its list of tables again.
 
 Example:
     $ phlo postgrest generate-views --apply --schema api
-    $ phlo postgrest setup-auth --force
+    $ phlo postgrest reload-schema
 
 """
 
@@ -20,7 +19,6 @@ from phlo.cli.output import echo_json, json_option, user_error
 from phlo.logging import get_logger
 
 from phlo_postgrest.hooks import reload_schema
-from phlo_postgrest.setup import setup_postgrest
 from phlo_postgrest.views import generate_views
 
 logger = get_logger(__name__)
@@ -30,12 +28,12 @@ logger = get_logger(__name__)
 def postgrest():
     """PostgREST API management commands.
 
-    This command group provides operations for managing PostgREST
-    configuration, including view generation and authentication setup.
+    Choose which dbt models the REST API serves and to whom, and refresh its
+    list of tables.
 
     Subcommands:
         generate-views: Create API views from dbt models.
-        setup-auth: Configure JWT authentication infrastructure.
+        reload-schema: Make PostgREST read its list of tables again.
 
     Example:
         $ phlo postgrest --help
@@ -88,6 +86,10 @@ def generate_postgrest_views(
     can be filtered by glob pattern (e.g., 'mrt_*', 'stg_*'); views are
     written to the target schema (default: 'api').
 
+    A model's dbt tags say who may read its view: `public` is everyone,
+    `analyst` the roles analyst and admin, `admin` only admin. A view without
+    one of these tags is served to nobody. Missing roles are created.
+
     Raises: click.ClickException when view generation or database application fails.
 
     Example:
@@ -134,65 +136,6 @@ def generate_postgrest_views(
             "could not generate PostgREST views",
             details={"Schema": schema},
             run="phlo postgrest generate-views --help",
-        ) from e
-
-
-@postgrest.command(name="setup-auth")
-@click.option("--host", help="PostgreSQL host")
-@click.option("--port", type=int, help="PostgreSQL port")
-@click.option("--database", help="PostgreSQL database name")
-@click.option("--user", help="PostgreSQL user")
-@click.option("--password", help="PostgreSQL password")
-@click.option("--force", is_flag=True, help="Force re-setup even if already exists")
-@click.option("-q", "--quiet", is_flag=True, help="Suppress output")
-@json_option
-def setup_postgrest_cmd(output_json, host, port, database, user, password, force, quiet):
-    """Set up PostgREST authentication infrastructure.
-
-    Configures the PostgreSQL database with JWT authentication functions,
-    database roles (anon, authenticated, analyst, admin), user management
-    tables, and Row-Level Security policies required by PostgREST.
-
-    This command is idempotent - safe to run multiple times. It will skip
-    setup if infrastructure already exists unless --force is specified.
-    Connection parameters come from the options above or their POSTGRES_HOST,
-    POSTGRES_PORT, POSTGRES_DB, POSTGRES_USER, and POSTGRES_PASSWORD
-    environment variables; pass --quiet to suppress progress output.
-
-    Raises: click.ClickException when setup fails due to connection or permission errors.
-
-    Example:
-        $ phlo postgrest setup-auth
-        $ phlo postgrest setup-auth --force --quiet
-        $ phlo postgrest setup-auth --host db.example.com --port 5433
-    """
-    logger.info(
-        "postgrest_setup_started",
-        host=host,
-        port=port,
-        database=database,
-        user=user,
-        force=force,
-        quiet=quiet,
-    )
-    try:
-        setup_postgrest(
-            host=host,
-            port=port,
-            database=database,
-            user=user,
-            password=password,
-            force=force,
-            verbose=not (quiet or output_json),
-        )
-        logger.info("postgrest_setup_completed", force=force)
-        if output_json:
-            echo_json({"configured": True, "force": force})
-    except Exception as e:
-        logger.exception("postgrest_setup_failed", error=str(e))
-        raise user_error(
-            "could not set up PostgREST authentication",
-            run="phlo services status",
         ) from e
 
 

@@ -25,7 +25,7 @@ Part of the `api` profile.
 | `POSTGREST_PORT`    | `3002`    | PostgREST API port |
 | `POSTGREST_VERSION` | `v14.15` | PostgREST version  |
 | `POSTGRES_USER`     | `phlo`    | Database user      |
-| `POSTGRES_PASSWORD` | `phlo`    | Database password  |
+| `POSTGRES_PASSWORD` | generated | Database password  |
 | `POSTGRES_DB`       | `phlo`    | Database name      |
 | `DBT_API_SOURCE_SCHEMA` | unset  | dbt model schema to expose; inferred only when the manifest contains exactly one model schema |
 
@@ -65,8 +65,14 @@ grants on them.
             mode: replace
   ```
 
-  The sign-in gateway (`phlo services init --auth`) or JWT auth
-  (`phlo postgrest setup-auth`) can then gate access.
+- To let a program read the views for `analyst` or `admin`, add a line
+  `jwt-secret = "..."` with at least 32 characters to that copy. Keep the copy
+  out of git then. PostgREST accepts a token (JWT) that is signed with this
+  secret and says `{"role": "analyst"}`. Phlo does not hand out such tokens:
+  your application or sign-in service makes them. The
+  [PostgREST documentation](https://docs.postgrest.org/en/stable/references/auth.html)
+  also shows how to use the keys of a sign-in service in place of a secret.
+- `phlo services init --auth` puts the whole API behind Phlo's sign-in page.
 
 ## Usage
 

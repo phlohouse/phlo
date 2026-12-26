@@ -13,7 +13,9 @@ If you have not used Phlo before, these pages are the wrong place to start. Take
 | Load spreadsheets, documents, emails or logs | [Load files](load-files.md) |
 | Fetch only what changed since last time | [Load records by when they changed](data-intervals.md) |
 | Add rows without updating, replace everything, or keep rejected rows | [Control how rows are written](control-how-rows-are-written.md) |
+| Copy tables from Postgres, MySQL, SQL Server or another database | [Copy tables from another database](copy-tables-from-a-database.md) |
 | Copy tables from Snowflake, BigQuery or Databricks | [Read from and deliver to warehouses](connect-warehouses.md) |
+| Load events from Kafka | [Load messages from Kafka](load-from-kafka.md) |
 | Use the Fivetran or Airbyte I already have | [Fivetran](sync-fivetran-connections.md), [Airbyte](sync-airbyte-connections.md) |
 
 ## Model and check it
@@ -49,6 +51,7 @@ If you have not used Phlo before, these pages are the wrong place to start. Take
 | Move to a larger or smaller one | [Move between stacks](move-between-stacks.md) |
 | Open the web interface | [Set up Observatory](set-up-observatory-locally.md) |
 | Keep my tables in S3, Google Cloud or Azure | [Keep tables in your own bucket](keep-tables-in-your-bucket.md) |
+| Keep my tables in ClickHouse | [Keep tables in ClickHouse](keep-tables-in-clickhouse.md) |
 | Add Superset, Kafka, Hasura and other tools | [Add or remove a tool](add-a-tool.md) |
 | Use another scheduler | [Airflow](run-phlo-on-airflow.md), [DBOS](run-phlo-on-dbos.md) |
 
@@ -59,6 +62,7 @@ If you have not used Phlo before, these pages are the wrong place to start. Take
 | Find out why something failed | [Monitor and debug](monitor-and-debug.md) |
 | See what runs now, without a browser | [Watch your lakehouse in a terminal](watch-in-a-terminal.md) |
 | Write down a problem, and who looks at it | [Keep track of a problem](track-an-incident.md) |
+| Know what a table is built from, and what a change would break | [See what a table is built from](see-what-a-table-is-built-from.md) |
 | Look up a `PHLO-` code | [Troubleshoot Phlo errors](troubleshoot-errors.md) |
 | Repair a failed run | [Recover a failed run](recover-a-failed-run.md) |
 | Get a message when something fails | [Send alerts](send-alerts.md) |
@@ -78,6 +82,7 @@ If you have not used Phlo before, these pages are the wrong place to start. Take
 | Add sign-in, hide columns, open it to other machines | [Secure the stack](secure-the-stack.md) |
 | Share passwords with my team safely | [Manage secrets](manage-secrets.md) |
 | Say who owns a table, or group tables into a data product | [Govern a dataset](govern-a-dataset.md) |
+| Give everyone a website to look tables up | [Fill a data catalogue](fill-a-data-catalogue.md) |
 | Delete old rows | [Delete data past its retention window](retain-data.md) |
 | Show an auditor what happened | [Collect and verify evidence](collect-evidence.md) |
 

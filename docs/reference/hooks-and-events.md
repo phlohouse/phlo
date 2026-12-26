@@ -50,6 +50,9 @@ publish_notice = "my_package.hooks:PublishNotice"
 | `publish.start`, `publish.end` | Tables are copied to where people read them | `asset_key`, `target_system`, `tables`, `status`, `metrics`, `error` |
 | `lineage.edges` | Phlo learns what a table is built from | `edges`, `asset_keys` |
 | `service.*`, such as `service.start` | A service starts or stops | `service_name`, `phase`, `status` |
+| `schema_migration.*`, such as `schema_migration.applied` | `phlo migrate schema` changes a table's columns | `table_name`, `classification`, `changes`, `status` |
+| `data_migration.*` | `phlo migrate` copies tables from another system | `migration_name`, `destination_table`, `rows_read`, `rows_written`, `status` |
+| `run_evidence.observation` | A package reports what it did in a run | `observation_type`, `status`, `run_status`, `resources`, `metrics`, `error` |
 | `telemetry.metric`, `telemetry.log` | A number or a message is recorded | `name`, `value`, `unit`, `level` |
 
 Every event also has `event_type`, `event_id`, `timestamp`, `producer`, `tags` and `correlation`. `correlation` says which run, job and partition the event belongs to.

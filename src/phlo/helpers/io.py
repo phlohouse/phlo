@@ -12,9 +12,9 @@ from typing import Any
 
 from phlo.capabilities.interfaces import FileTableRegistrar, QueryEngine
 from phlo.capabilities.refs import engine_on_ref
-from phlo.capabilities.resolver import resolve_capability
 from phlo.capabilities.runtime import routing_from_context
 from phlo.exceptions import PhloConfigError
+from phlo.helpers._common import active_capability
 from phlo.helpers.partitions import PartitionScope
 from phlo.helpers.sql import (
     apply_where,
@@ -27,7 +27,7 @@ from phlo.references import LogicalRelation, quote_identifier
 
 def resolve_query_engine(name: str | None = None, *, runtime: Any = None) -> QueryEngine:
     """Resolve the active query engine provider or raise a guided error."""
-    resolution = resolve_capability("query_engine", name, runtime=runtime)
+    resolution = active_capability("query_engine", name, runtime=runtime)
     if resolution is None:
         raise PhloConfigError(
             message="No query_engine capability could be resolved",
@@ -59,7 +59,7 @@ def announce_file_table(
     An engine that can read the format and fails to register raises, so a
     table never goes missing from queries silently.
     """
-    resolution = resolve_capability("query_engine", runtime=runtime)
+    resolution = active_capability("query_engine", runtime=runtime)
     if resolution is None or not isinstance(resolution.provider, FileTableRegistrar):
         return False
     return bool(

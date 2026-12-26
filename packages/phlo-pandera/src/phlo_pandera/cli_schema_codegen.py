@@ -26,6 +26,7 @@ logger = get_logger(__name__)
 def _import_object(ref: str) -> Any:
     """Import the object at a "module:attr" reference; ClickException on bad ref or missing attr."""
     import importlib
+    import sys
 
     if ":" not in ref:
         raise click.ClickException(
@@ -34,7 +35,18 @@ def _import_object(ref: str) -> Any:
         )
 
     module_name, attr = ref.split(":", 1)
-    module = importlib.import_module(module_name)
+    # The phlo command starts from its own folder, so the project's is not on the path yet.
+    if str(Path.cwd()) not in sys.path:
+        sys.path.insert(0, str(Path.cwd()))
+    try:
+        module = importlib.import_module(module_name)
+    except ModuleNotFoundError as exc:
+        if exc.name is None or not f"{module_name}.".startswith(f"{exc.name}."):
+            raise
+        raise click.ClickException(
+            f"There is no module {module_name}. Name the file from the project's folder, "
+            "with dots in place of slashes."
+        ) from exc
     try:
         return getattr(module, attr)
     except AttributeError as exc:

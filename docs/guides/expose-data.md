@@ -88,6 +88,19 @@ PostgREST keeps a list of tables in memory. After you publish a table under a ne
 uv run phlo postgrest reload-schema
 ```
 
+### Serve only chosen dbt models
+
+Give the models that people may read a tag in dbt: `public`, `analyst` or `admin`. Then make a view for each:
+
+```bash
+uv run phlo postgrest generate-views --diff
+uv run phlo postgrest generate-views --apply
+```
+
+The first command shows what would change. The views are in the schema `api`, and a request names it: `curl -H "Accept-Profile: api" http://localhost:3002/orders`. Anyone can read `public` ones. The others need a token whose `role` is `analyst` or `admin`, signed with the `jwt-secret` of PostgREST. The [README of `phlo-postgrest`](../../packages/phlo-postgrest/README.md#hardening) says how to set it.
+
+This does not close the schema `marts`. What you publish there can still be read without a token.
+
 ## Serve tables over GraphQL
 
 ```bash
@@ -106,7 +119,31 @@ A field is named after its schema and table. After you publish a table under a n
 uv run phlo hasura auto-setup
 ```
 
-To give a role fewer columns or rows, describe its permissions in a file and run `phlo hasura sync-permissions --config permissions.yaml`.
+If a published table has a foreign key to another one, `auto-setup` joins the two, so that one query can ask for a customer together with their orders.
+
+### Give a role fewer columns or rows
+
+Write what each role may read in a file, here `permissions.yaml`. This lets anyone without a sign-in read two columns, and only the rows of one region:
+
+```yaml
+tables:
+  marts.customers:
+    select:
+      anon:
+        columns: [id, name]
+        filter:
+          region: {_eq: north}
+```
+
+```bash
+uv run phlo hasura sync-permissions \
+  --config permissions.yaml
+uv run phlo hasura permissions
+```
+
+The second command shows what each role may do now. A role that the file does not name keeps what it had. `filter` is written as in the [Hasura documentation](https://hasura.io/docs/2.0/auth/authorization/permissions/row-level-permissions/).
+
+To keep all of Hasura's settings in git, save them with `phlo hasura export --output hasura.json`, and load them again with `phlo hasura apply --input hasura.json`.
 
 ## Read assets through the Phlo API
 

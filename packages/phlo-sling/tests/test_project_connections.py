@@ -138,6 +138,26 @@ def test_phlo_yaml_replaces_an_environment_variable_of_the_same_name(project: Pa
     assert declared == {"WAREHOUSE": environ["WAREHOUSE"]}
 
 
+def test_a_stored_address_reaches_sling_by_its_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "phlo.yaml").write_text("name: shop\n")
+    secrets = tmp_path / ".phlo" / "secrets" / ".env"
+    secrets.parent.mkdir(parents=True)
+    secrets.write_text("CRM=postgresql://reader:pw@db/crm\nOTHER=postgresql://db/other\n")
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    environ: dict[str, str] = {}
+
+    apply_sling_connection_env(environ, names=["crm", None])
+
+    assert environ["CRM"] == "postgresql://reader:pw@db/crm"
+    assert "OTHER" not in environ
+
+    environ = {"crm": "postgresql://elsewhere/crm"}
+    apply_sling_connection_env(environ, names=["CRM"])
+    assert "CRM" not in environ
+
+
 def test_apply_sling_connection_env_adds_declared_connections(
     project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

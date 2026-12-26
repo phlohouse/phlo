@@ -18,8 +18,10 @@ from unittest.mock import patch
 
 import pytest
 import ulid
+from phlo.hooks import LineageEvent
 
 from phlo_lineage import store as store_module
+from phlo_lineage.hooks_plugin import LineageHookPlugin
 from phlo_lineage.store import (
     LineageStore,
     generate_row_id,
@@ -824,6 +826,36 @@ class TestResolveLineageDbUrl:
         monkeypatch.setenv("PHLO_LINEAGE_DB_URL", "postgresql://explicit")
 
         assert resolve_lineage_db_url() == "postgresql://explicit"
+
+    def test_reads_the_address_from_the_project_settings(self, monkeypatch, tmp_path) -> None:
+        for name in ("LINEAGE_DB_URL", "PHLO_LINEAGE_DB_URL", "DAGSTER_PG_DB_CONNECTION_STRING"):
+            monkeypatch.delenv(name, raising=False)
+        (tmp_path / "phlo.yaml").write_text(
+            "name: shop\nenv:\n  LINEAGE_DB_URL: postgresql://in-phlo-yaml\n"
+        )
+        monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+
+        assert resolve_lineage_db_url() == "postgresql://in-phlo-yaml"
+
+    def test_a_project_without_a_database_keeps_nothing_and_says_nothing_is_wrong(
+        self, monkeypatch, tmp_path
+    ) -> None:
+        for name in (
+            "LINEAGE_DB_URL",
+            "PHLO_LINEAGE_DB_URL",
+            "DAGSTER_PG_DB_CONNECTION_STRING",
+            "POSTGRES_PASSWORD",
+        ):
+            monkeypatch.delenv(name, raising=False)
+        monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+        stores: list[str] = []
+        monkeypatch.setattr("phlo_lineage.hooks_plugin.LineageStore", stores.append)
+
+        LineageHookPlugin()._handle_lineage(
+            LineageEvent(event_type="lineage.edges", edges=[("raw.a", "raw.b")])
+        )
+
+        assert stores == []
 
     def test_returns_none_without_explicit_lineage_env(self, monkeypatch) -> None:
         monkeypatch.delenv("LINEAGE_DB_URL", raising=False)

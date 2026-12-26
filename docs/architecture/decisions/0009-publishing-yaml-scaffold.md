@@ -4,7 +4,7 @@ Date: 2025-12-14
 
 ## Status
 
-Accepted
+Withdrawn (2026-12-26). Nothing in Phlo reads `publishing.yaml` any more, so the command that wrote it is removed. Tables are published to Postgres from an asset, as in [Expose data](../../guides/expose-data.md#publish-tables-to-postgres).
 
 ## Context
 

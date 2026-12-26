@@ -51,7 +51,6 @@ include-package-data = true
 [tool.setuptools.package-data]
 phlo_postgrest = [
     "service.yaml",
-    "sql/*.sql",
     "conf/*.conf",
 ]
 

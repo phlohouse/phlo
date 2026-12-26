@@ -1,6 +1,6 @@
 # phlo-kafka
 
-Kafka ingestion service plugin for Phlo.
+Kafka ingestion service plugin for Phlo. [Load messages from Kafka](../../docs/guides/load-from-kafka.md) has the steps.
 
 ## Description
 
@@ -44,8 +44,8 @@ phlo plugin install kafka
 | `KAFKA_RETENTION_MS` | `604800000` | Source topic retention (7 days) |
 | `KAFKA_DEAD_LETTER_SUFFIX` | `.dlq` | Dead-letter topic suffix |
 
-The checkpoints are kept in Phlo's Postgres when `phlo-postgres` is installed, and
-otherwise in the project, in `.phlo/state/kafka/checkpoints.sqlite`.
+The checkpoints are kept in the project's PostgreSQL if it has one, and otherwise
+in the project, in `.phlo/state/kafka/checkpoints.sqlite`.
 
 ### A broker outside the stack
 

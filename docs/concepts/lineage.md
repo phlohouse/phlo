@@ -55,7 +55,7 @@ uv run phlo lineage inspect event_summary
 uv run phlo lineage impact dlt_events
 ```
 
-[`phlo lineage column`](../reference/cli.md#phlo-lineage-column) does the same for columns.
+[See what a table is built from](../guides/see-what-a-table-is-built-from.md) has the steps, also on a puddle, and says how to follow one column.
 
 Phlo also uses the map itself: to build tables in the right order, to select `dlt_events+`, and to say in `phlo why` which tables a failure has stopped.
 

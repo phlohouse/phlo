@@ -4,7 +4,7 @@ ClickHouse service and resource plugin for Phlo.
 
 ## Overview
 
-`phlo-clickhouse` provides ClickHouse as a combined `table_store`, `query_engine`, and `publish_target` capability in Phlo. Unlike the existing bundled stack (DLT -> Iceberg -> Trino/dbt -> Postgres), ClickHouse can serve all three data plane roles in a single service.
+`phlo-clickhouse` provides ClickHouse as a combined `table_store`, `query_engine`, and `publish_target` capability in Phlo. One service then stores the tables, answers queries and serves dashboards. [Keep tables in ClickHouse](../../docs/guides/keep-tables-in-clickhouse.md) has the steps.
 
 ## Installation
 
@@ -17,7 +17,7 @@ uv add phlo-clickhouse
 ### Starting ClickHouse
 
 ```bash
-phlo services start --service clickhouse
+phlo services add clickhouse
 ```
 
 This starts both the ClickHouse server and the setup container that creates the default databases (`raw`, `staging`, `curated`, `marts`).
@@ -67,7 +67,3 @@ uv add "phlo-clickhouse[dbt]"
 ```
 
 This provides the `dbt-clickhouse` adapter for running dbt transforms against ClickHouse.
-
-## License
-
-MIT

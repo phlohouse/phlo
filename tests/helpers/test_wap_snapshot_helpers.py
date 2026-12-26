@@ -202,7 +202,7 @@ def test_resolve_snapshot_promotion_catalog_rejects_branch_only_provider(monkeyp
 
     monkeypatch.setattr(
         wap_module,
-        "resolve_capability",
+        "active_capability",
         lambda *a, **k: SimpleNamespace(provider=BranchOnly()),
     )
     with pytest.raises(PhloConfigError, match="snapshot-based WAP promotion"):

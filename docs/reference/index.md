@@ -19,6 +19,8 @@ Look things up here: a setting, a command, an option, a rule. These pages do not
 | I want to know | Page |
 | --- | --- |
 | The options of a load, model, check or export in Python | [Python API](python-api.md) |
+| What I can write in a SQL model, and how to choose models | [SQL models](sql-models.md) |
+| Which small functions Phlo has for my Python code | [Helper functions](helpers.md) |
 | How rows are kept, matched to the table, hidden or deleted | [Load options in detail](load-options.md) |
 | Which checks there are | [Quality checks](quality-checks.md) |
 | When a checked run is published, and why it is held | [Write, audit, publish: the rules](write-audit-publish.md) |

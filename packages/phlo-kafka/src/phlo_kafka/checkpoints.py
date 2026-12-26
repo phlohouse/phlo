@@ -16,6 +16,9 @@ from phlo.capabilities.interfaces import (
     SourceOffsetRange,
 )
 from phlo.capabilities.registry import get_capability_registry
+from phlo.config.project import runs_without_containers
+from phlo.config.project_database import project_database_url
+from phlo.config.secrets import MissingSecretError
 from phlo.exceptions import PhloConfigError
 
 from phlo_kafka.local_checkpoints import LocalIngestionCheckpointStore
@@ -43,8 +46,11 @@ def resolve_checkpoint_store() -> IngestionCheckpointStore:
     """The ``ingestion_checkpoints`` resource that a package registers, or the project's own file.
 
     phlo-postgres registers one. A project without it keeps its checkpoints under
-    ``.phlo/state/kafka``.
+    ``.phlo/state/kafka``, as does a puddle, which has the package but no database until
+    a service such as Observatory needs one.
     """
+    if _has_no_database_yet():
+        return LocalIngestionCheckpointStore()
     for spec in get_capability_registry().list("resource"):
         if spec.name == CHECKPOINT_RESOURCE:
             if isinstance(spec.resource, IngestionCheckpointStore):
@@ -54,6 +60,16 @@ def resolve_checkpoint_store() -> IngestionCheckpointStore:
                 suggestions=["Remove the package that registers it, or give it another name."],
             )
     return LocalIngestionCheckpointStore()
+
+
+def _has_no_database_yet() -> bool:
+    if not runs_without_containers():
+        return False
+    try:
+        project_database_url()
+    except MissingSecretError:
+        return True
+    return False
 
 
 class KafkaCheckpointAdapter:

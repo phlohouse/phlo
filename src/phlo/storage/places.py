@@ -54,8 +54,10 @@ def disk(path: Path) -> dict[str, Any]:
     return {"total_bytes": total, "free_bytes": free, "mark": disk_mark(free, total)}
 
 
-def _volume_owners(phlo_dir: Path) -> dict[str, str]:
-    """Compose's name of each volume, and the service whose data it holds.
+def volume_users(phlo_dir: Path) -> dict[str, list[str]]:
+    """Compose's name of each volume, and the services that use it.
+
+    The first is the one whose data it holds.
 
     A volume can have helpers that only prepare it, so the service it is named
     after comes first, and then one that keeps running.
@@ -64,15 +66,18 @@ def _volume_owners(phlo_dir: Path) -> dict[str, str]:
         text = (phlo_dir / "docker-compose.yml").read_text(encoding="utf-8")
     except FileNotFoundError:
         return {}
-    owners: dict[str, tuple[tuple[int, bool], str]] = {}
+    claims: dict[str, set[tuple[tuple[int, bool], str]]] = defaultdict(set)
     for service, definition in ((load_yaml(text) or {}).get("services") or {}).items():
         for mount in definition.get("volumes") or []:
             source = mount.get("source") if isinstance(mount, dict) else mount.split(":")[0]
             if source and not str(source).startswith((".", "/", "~", "$")):
                 named = len(service) if str(source).startswith(f"{service}-") else 0
-                claim = ((named, definition.get("restart") not in (None, "no", False)), service)
-                owners[str(source)] = max(owners.get(str(source), claim), claim)
-    return {volume: service for volume, (_rank, service) in owners.items()}
+                lasting = definition.get("restart") not in (None, "no", False)
+                claims[str(source)].add(((named, lasting), service))
+    return {
+        volume: [service for _rank, service in sorted(found, reverse=True)]
+        for volume, found in claims.items()
+    }
 
 
 class _Places:
@@ -144,10 +149,10 @@ def places(
         if use is None or use.volumes is None:
             problems.append("The container runtime could not say how large each service's data is.")
         volumes = (use.volumes if use else None) or {}
-        owners = _volume_owners(phlo_dir)
+        users = volume_users(phlo_dir)
         for volume, size in volumes.items():
             key = volume.removeprefix(f"{project_name}_")
-            owner = owners.get(key)
+            owner = users[key][0] if key in users else None
             found.add(*(("service", owner) if owner else ("leftover", key)), volume, size)
     listed = found.listed()
     for place in listed:
