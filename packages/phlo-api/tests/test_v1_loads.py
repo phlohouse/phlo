@@ -55,6 +55,7 @@ def observations(monkeypatch, tmp_path):
     upload = SimpleNamespace(
         upload_id="own",
         actor="test:operator",
+        actor_name="ada@example.com",
         env="sandbox",
         filename="lims.csv",
         byte_count=123,
@@ -79,7 +80,7 @@ def observations(monkeypatch, tmp_path):
         snapshot_id="9007199254740993",
         attempts=[SimpleNamespace(run_id="failed-run", status="FAILURE", launch_ref_hash="base")],
     )
-    other = SimpleNamespace(upload_id="other", actor="other", env="sandbox")
+    other = SimpleNamespace(upload_id="other", actor="other", actor_name=None, env="sandbox")
     monkeypatch.setattr(loads.uploads, "_records", lambda: [upload, other])
     monkeypatch.setattr(loads.candidates, "_all", lambda: [receipt, other])
     return asset, run, receipt
@@ -96,7 +97,7 @@ def test_actual_receipts_and_ingestion_counts_preserve_identity_and_grain(observ
     assert private["timestamp_basis"] == "unavailable"
     assert private["run_started_at"] is None and private["run_ended_at"] is None
     assert private["upload_filename"] == "lims.csv"
-    assert private["upload_actor"] == "test:operator"
+    assert private["upload_actor"] == "ada@example.com"
     assert datetime.fromisoformat(private["upload_created_at"]) == NOW - timedelta(days=1)
     failed = next(item for item in items if item["evidence_kind"] == "csv_attempt")
     assert failed["rows"] is None and failed["snapshot_id"] is None
