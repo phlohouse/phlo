@@ -6,6 +6,7 @@ them is the real thing.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import socket
 import subprocess
@@ -34,15 +35,22 @@ from phlo.cli.commands.services import (
     project_before,
     tool_containers,
 )
+from phlo.cli.commands.services import utils as service_utils
 from phlo.cli.main import cli
 from phlo.config.project import clear_config_cache, runs_without_containers
 from phlo.config.project_secrets import read_project_secrets
 from phlo.plugins.compose import native
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 
-# Answers every request with the password it was started with.
+pytestmark = pytest.mark.usefixtures("installed_once")
+
+# Answers every request with the password it was started with, and notes being asked to stop.
 _SERVER = """
-import http.server, os, sys
+import http.server, os, signal, sys
+def stop(*_):
+    print("asked to stop", flush=True)
+    sys.exit(0)
+signal.signal(signal.SIGTERM, stop)
 class Answer(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200); self.end_headers()
@@ -96,6 +104,10 @@ def services() -> dict[str, ServiceDefinition]:
     return {service.name: service for service in found}
 
 
+async def _look_again_soon(_seconds: float, _sleep=asyncio.sleep) -> None:
+    await _sleep(0.01)
+
+
 @pytest.fixture
 def project(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, services: dict[str, ServiceDefinition]
@@ -118,6 +130,15 @@ def project(
 
     monkeypatch.setattr(
         native, "subprocess", SimpleNamespace(**vars(subprocess) | {"Popen": popen})
+    )
+    # A start and a stop each look again after a quarter second; these processes take less.
+    monkeypatch.setattr(
+        native, "asyncio", SimpleNamespace(**vars(asyncio) | {"sleep": _look_again_soon})
+    )
+    monkeypatch.setattr(
+        service_utils,
+        "time",
+        SimpleNamespace(**vars(time) | {"sleep": lambda _seconds: time.sleep(0.01)}),
     )
     yield tmp_path
     processes.stop()
@@ -194,6 +215,9 @@ def test_the_api_alone_may_be_called(project: Path, services) -> None:
 def test_stopped_services_are_listed_and_start_again(project: Path) -> None:
     _phlo("services", "add", "screen")
     assert _phlo("services", "stop").exit_code == 0
+    # A service gets to finish its writes: it is asked before it is made to.
+    for name in ("store", "screen", "runner"):
+        assert "asked to stop" in (project / ".phlo" / "native-logs" / f"{name}.log").read_text()
     assert _phlo("services", "status").output.count("Stopped") == 3
     assert _phlo("services", "start").exit_code == 0
     assert _running() == {"store", "screen", "runner"}
