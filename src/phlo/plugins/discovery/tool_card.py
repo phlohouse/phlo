@@ -1,6 +1,7 @@
 """How a service presents itself as a tool someone can add to a lakehouse.
 
-A service is a tool only when its ``service.yaml`` has a ``tool:`` block. The parts a
+A service is a tool only when its ``service.yaml`` has a ``tool:`` block. A package that
+runs no service, such as the one for Fivetran, has that block in the registry. The parts a
 lakehouse cannot do without, and helpers such as setup jobs, have none, so no page or
 command offers to add or remove them on their own.
 """
@@ -25,7 +26,12 @@ _KEYS = {
     "no_use_without_containers",
     "needs",
     "no_use_without_needs",
+    "only_package",
+    "guide",
 }
+
+
+_NOT_TEXTS = {"needs", "only_package"}
 
 
 def _all_texts(values: Iterable[Any]) -> bool:
@@ -55,6 +61,11 @@ class ToolCard:
     needs: Mapping[str, str] = field(default_factory=dict)
     # Why it is no use in a lakehouse without those providers.
     no_use_without_needs: str | None = None
+    # Nothing runs for it: adding it gives the project its package, whose work the pipelines
+    # do. Such a card is in the registry, since there is no service to describe.
+    only_package: bool = False
+    # The address of the page that says how to use it.
+    guide: str | None = None
 
     @property
     def page(self) -> str | None:
@@ -76,8 +87,12 @@ class ToolCard:
         needs = value.get("needs", {})
         if not isinstance(needs, dict) or not _all_texts([*needs, *needs.values()]):
             raise ValueError(f"{owner}: tool.needs is a provider for each capability")
-        if not _all_texts(text for key, text in value.items() if key != "needs"):
+        if not _all_texts(text for key, text in value.items() if key not in _NOT_TEXTS):
             raise ValueError(f"{owner}: every part of tool is a text")
+        if not isinstance(value.get("only_package", False), bool):
+            raise ValueError(f"{owner}: tool.only_package is true or false")
+        if not value.get("guide", "https://").startswith("https://"):
+            raise ValueError(f"{owner}: tool.guide is an address that starts with https://")
         if missing := {"title", "does", "group"} - set(value):
             raise ValueError(f"{owner}: tool lacks {', '.join(sorted(missing))}")
         if value["group"] not in get_args(ToolGroup):

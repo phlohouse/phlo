@@ -7,6 +7,7 @@ import {
   obstacle,
   points,
   state,
+  tally,
   wayTo,
 } from './tools'
 import type { Tool, ToolChange } from './data/api/tools'
@@ -29,6 +30,9 @@ const tool = (more: Partial<Tool> = {}): Tool => ({
   port: null,
   web_page: false,
   page: null,
+  only_package: false,
+  comes_along: false,
+  guide: null,
   ...more,
 })
 const change = (more: Partial<ToolChange> = {}): ToolChange => ({
@@ -36,6 +40,7 @@ const change = (more: Partial<ToolChange> = {}): ToolChange => ({
   stops: [],
   restarts: [],
   packages: [],
+  removes_packages: [],
   passwords: [],
   needs: [],
   taken_ports: [],
@@ -69,6 +74,39 @@ describe('how a tool stands', () => {
   it('leaves out groups without a tool', () => {
     const rows = grouped([tool({ group: 'run' }), tool({ group: 'look' })])
     expect(rows.map(({ key }) => key)).toEqual(['look', 'run'])
+  })
+})
+
+describe('a tool that is only a package', () => {
+  const fivetran = { only_package: true, added: true, running: true }
+
+  it('is added, and never running or down', () => {
+    expect(state(tool(fivetran)).words).toBe('Added')
+    expect(state(tool({ only_package: true })).words).toBe('Not added')
+  })
+
+  it('stays when another package brought it', () => {
+    expect(canChange(tool(fivetran))).toBe(true)
+    expect(canChange(tool({ ...fivetran, comes_along: true }))).toBe(false)
+  })
+
+  it('says that pipelines lose it', () => {
+    const [point] = points(
+      tool(fivetran),
+      change({ removes_packages: ['phlo-fivetran'] }),
+    )
+    expect(point.words).toContain('no longer has the package phlo-fivetran')
+    expect(point.more).toContain('Pipelines')
+  })
+})
+
+describe('how many tools there are', () => {
+  it('does not offer those that cannot work here', () => {
+    const noUse = tool({ no_use: 'It asks Trino.' })
+    expect(tally([tool({ added: true }), tool(), noUse, noUse])).toBe(
+      '1 added, 1 more you can add, 2 that don’t work here',
+    )
+    expect(tally([tool()])).toBe('0 added, 1 more you can add')
   })
 })
 

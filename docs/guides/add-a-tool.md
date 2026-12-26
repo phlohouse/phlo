@@ -1,6 +1,6 @@
 # Add or remove a tool
 
-A tool is a program that runs beside your tables, such as Superset for dashboards or Kafka for events. This guide shows how to see what a tool would change, add it, and take it out again.
+A tool is something you add to a lakehouse, such as Superset for dashboards, Kafka for events or Fivetran for loads. This guide shows how to see what a tool would change, add it, and take it out again.
 
 You can do this from Observatory, on **Lakehouse**, then **Tools**. Only administrators see it. The commands below do the same.
 
@@ -17,6 +17,17 @@ To stop a tool for a while and keep it, use **Lakehouse**, then **Services**. Se
 A puddle runs without Docker, and most tools need it. When you add one, that tool runs in a container and everything else stays as it is. So you need Docker or Podman from then on, but only for that tool. Without either, Phlo says so and changes nothing.
 
 Notebooks, ClickHouse, ClickStack, Kafka, pgweb and PostgREST work this way. A few tools do not work on a puddle, and the list says why for each. Superset, for example, asks Trino for its charts, and a puddle has no Trino. [Move the project](move-between-stacks.md) to a lake to use those.
+
+### Tools that run nothing
+
+Some tools are just a package, and your pipelines do the work. These are Airbyte, Fivetran, Files, Sling, Snowflake, BigQuery, Databricks, OpenTelemetry and the MCP server. They need no Docker and work on every stack.
+
+You add and remove them with the same commands and on the same page. Adding one puts its package in `pyproject.toml` and restarts anything that reads the project's packages. Phlo then tells you which guide explains how to use it.
+
+### What is not on the list
+
+- Storage, the table catalogue, the query engine and whatever runs your pipelines are part of the stack. See [Move between stacks](move-between-stacks.md).
+- Alerts, sign-in and secret vaults come with every project. See [Send alerts](send-alerts.md), [Secure the stack](secure-the-stack.md) and [Manage secrets](manage-secrets.md).
 
 ## 1. See the tools
 
@@ -60,6 +71,8 @@ uv run phlo services remove superset
 ```
 
 What needs the tool goes with it, and so do helpers that only it used. The check names them. The data of the tool stays on the disk, and is back when you add the tool again. The package stays in the project too.
+
+If the tool is just a package, removing it does take the package out of the project. Pipelines that use it will stop working, so change them first. If another package brought it in, it stays, and Phlo tells you.
 
 To delete that data as well, first remove the tool, then run `uv run phlo storage show`. It lists the data under a name that starts with `leftover:`, such as `leftover:superset-home`. To delete it for good, run `uv run phlo storage clear` followed by that name.
 

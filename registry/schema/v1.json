@@ -79,7 +79,7 @@
           "type": "boolean"
         },
         "tool": {
-          "description": "How the service presents itself as a tool; copied from its service.yaml.",
+          "description": "How the service presents itself as a tool; copied from its service.yaml. A package that runs no service has its own here.",
           "type": "object",
           "additionalProperties": false,
           "required": ["title", "does", "group"],
@@ -95,6 +95,11 @@
             "opens": { "type": "string", "pattern": "^(/.*|[0-9]+)$" },
             "no_use_without_containers": { "type": "string", "minLength": 1 },
             "no_use_without_needs": { "type": "string", "minLength": 1 },
+            "only_package": {
+              "description": "Nothing runs for it: adding it gives the project its package.",
+              "type": "boolean"
+            },
+            "guide": { "type": "string", "pattern": "^https://" },
             "needs": {
               "type": "object",
               "additionalProperties": { "type": "string", "minLength": 1 }

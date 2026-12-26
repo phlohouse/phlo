@@ -1,6 +1,6 @@
 /** The tools this lakehouse has and can have, and what changes with the one beside the list. */
 import * as React from 'react'
-import { createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { ListTop } from '@/components/host/list-top'
 import { NotSeen } from '@/components/host/not-seen'
@@ -21,11 +21,11 @@ import {
 import { getHostJobs } from '@/lib/data/api/host'
 import { getToolChange, getTools } from '@/lib/data/api/tools'
 import { markOf } from '@/lib/marks'
-import { canChange, caution, grouped, state } from '@/lib/tools'
+import { canChange, caution, grouped, state, tally } from '@/lib/tools'
 import { usePick } from '@/lib/use-pick'
 import { useRefresh } from '@/lib/use-refresh'
-import { number } from '@/lib/words'
 import type { Tool, ToolsLook } from '@/lib/data/api/tools'
+import type { Env } from '@/lib/data/types'
 
 /** In the order of the list, which starts with the first one. */
 const inOrder = (look: ToolsLook | null) =>
@@ -70,16 +70,11 @@ function ToolsPage() {
   const picking = usePicked(tools, ({ name }) => name, pick, open)
   const looking = look?.looking || change?.looking
   useRefresh(looking ? 2 : 30, look !== null && !busy)
-  const added = tools.filter((tool) => tool.added).length
   return (
     <>
       <PageHeader
         title="Tools"
-        meta={
-          tools.length
-            ? `${number(added)} added, ${number(tools.length - added)} more to choose from`
-            : undefined
-        }
+        meta={tools.length ? tally(tools) : undefined}
       />
       {look?.result ? (
         <Split
@@ -88,6 +83,7 @@ function ToolsPage() {
             <>
               <ListTop look={look} host={host} busy={busy} />
               <Listing look={look} picked={picking.id} onPick={open} />
+              <Elsewhere env={env} />
             </>
           }
           detail={
@@ -125,6 +121,30 @@ function ToolsPage() {
         </PageBody>
       )}
     </>
+  )
+}
+
+/** Where to change the parts of phlo that are not on this list. */
+function Elsewhere({ env }: { env: Env }) {
+  return (
+    <ListPad className="border-t border-line text-[13px] text-text-2">
+      <p className="m-0">
+        Not on this list: storage, the query engine and what runs the pipelines
+        belong to the{' '}
+        <Link to="/upgrades/move" search={{ env }} className="underline">
+          stack
+        </Link>
+        . Sign-in is under{' '}
+        <Link to="/people" search={{ env }} className="underline">
+          People and access
+        </Link>
+        , and vaults are under{' '}
+        <Link to="/passwords" search={{ env }} className="underline">
+          Passwords and keys
+        </Link>
+        .
+      </p>
+    </ListPad>
   )
 }
 

@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import click
+import yaml
 
 from phlo.cli.commands.services.common import load_compose_services, run_compose
 from phlo.cli.infrastructure.compose import compose_base_cmd
@@ -17,6 +18,7 @@ from phlo.cli.output import user_error
 from phlo.infrastructure.container_activity import ContainerActivity
 from phlo.logging import get_logger
 from phlo.runs.recorder import Asked
+from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 
@@ -174,3 +176,33 @@ def remove_containers(phlo_dir: Path, project_name: str, services: Sequence[str]
     )
     result = run_compose([*base, "rm", "--stop", "--force", *services], capture_output=False)
     return result.returncode == 0
+
+
+def restart_project_runtimes(*, phlo_dir: Path, project_name: str) -> None:
+    """Restart the services that load project packages, so they pick up new ones."""
+    compose_file = phlo_dir / "docker-compose.yml"
+    try:
+        rendered = load_yaml(compose_file.read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError):
+        rendered = {}
+    # Services that install the mounted project's dependencies when they start
+    # (they declare host_identity) only see a new plugin package after a restart.
+    from phlo.plugins.compose.artifacts import host_identity_home
+
+    services = [
+        name
+        for name, config in (rendered.get("services") or {}).items()
+        if host_identity_home(config) is not None
+    ]
+    if not services:
+        return
+    click.echo(f"Restarting {', '.join(services)} to load the new packages...")
+    cmd = compose_base_cmd(phlo_dir=phlo_dir, project_name=project_name)
+    cmd.extend(["restart", *services])
+    result = run_compose(cmd, check=False, capture_output=False)
+    if result.returncode != 0:
+        click.echo(
+            f"Warning: could not restart {', '.join(services)}; restart them with "
+            f"`phlo services restart --service {','.join(services)}`.",
+            err=True,
+        )

@@ -217,6 +217,14 @@ def _change(
     return change, after
 
 
+def package_readers(root: Path) -> list[Part]:
+    """The running processes that see a change of the project's packages once they start again."""
+    stack = container_tools.plan(root, _selected(_enabled(root)), project_settings(root))
+    names = container_tools.restarts(root, stack, stack, processes.running(root), packages=True)
+    known = ServiceDiscovery().discover()
+    return _parts(known[name] for name in names)
+
+
 def check_add(names: list[str]) -> ServiceChange:
     """What adding these would change. Nothing is changed or installed."""
     from phlo.cli.commands.services.uninstalled import packages_of

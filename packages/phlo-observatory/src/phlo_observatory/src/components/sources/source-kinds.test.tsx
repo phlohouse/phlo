@@ -6,6 +6,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SourceKindPicker } from './source-kinds'
 import type { SourceKind } from '@/lib/data/api/sources'
 
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ to, children }: { to: string; children: string }) => (
+    <a href={to}>{children}</a>
+  ),
+  useRouter: () => ({ invalidate: vi.fn() }),
+}))
+
 afterEach(cleanup)
 const kind = (id: string, flow: SourceKind['flow']): SourceKind => ({
   id,
@@ -36,6 +43,8 @@ describe('source kind picker', () => {
       'Kind upload',
       'Kind rest',
     ])
+    // Where to get the kinds that are not here.
+    expect(screen.getByRole('link', { name: 'Tools' })).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Choose a file' }))
     expect(onUpload).toHaveBeenCalledExactlyOnceWith('file-upload')
     await userEvent.click(options[1])

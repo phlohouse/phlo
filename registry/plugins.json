@@ -11,7 +11,14 @@
       "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-airbyte",
       "tags": ["ingestion", "airbyte", "elt", "connectors"],
       "verified": false,
-      "core": false
+      "core": false,
+      "tool": {
+        "title": "Airbyte",
+        "does": "Start the syncs of your own Airbyte or Airbyte Cloud, and run your models when they finish.",
+        "group": "bring_in",
+        "only_package": true,
+        "guide": "https://phlohouse.com/docs/guides/sync-airbyte-connections"
+      }
     },
     "airflow": {
       "type": "service",
@@ -105,7 +112,13 @@
       "author": "Phlo Team",
       "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-otel",
       "tags": ["observability", "tracing", "metrics"],
-      "verified": true
+      "verified": true,
+      "tool": {
+        "title": "OpenTelemetry",
+        "does": "Send what runs and checks did to a monitoring tool that you already have.",
+        "group": "run",
+        "only_package": true
+      }
     },
     "kafka": {
       "type": "service",
@@ -597,7 +610,15 @@
       "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-fivetran",
       "tags": ["ingestion", "fivetran", "elt", "connectors", "saas"],
       "verified": true,
-      "core": false
+      "core": false,
+      "tool": {
+        "title": "Fivetran",
+        "does": "Start the syncs of your Fivetran account, and run your models when they finish.",
+        "group": "bring_in",
+        "only_package": true,
+        "opens": "/sources?tab=add",
+        "guide": "https://phlohouse.com/docs/guides/sync-fivetran-connections"
+      }
     },
     "snowflake": {
       "type": "resources",
@@ -607,7 +628,14 @@
       "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-snowflake",
       "tags": ["query-engine", "snowflake", "warehouse"],
       "verified": true,
-      "core": false
+      "core": false,
+      "tool": {
+        "title": "Snowflake",
+        "does": "Read tables from Snowflake, and send finished tables to it. Sling does the copying.",
+        "group": "bring_in",
+        "only_package": true,
+        "guide": "https://phlohouse.com/docs/guides/connect-warehouses"
+      }
     },
     "bigquery": {
       "type": "resources",
@@ -617,7 +645,14 @@
       "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-bigquery",
       "tags": ["bigquery", "connection", "warehouse"],
       "verified": true,
-      "core": false
+      "core": false,
+      "tool": {
+        "title": "BigQuery",
+        "does": "Read tables from BigQuery, and send finished tables to it. Sling does the copying.",
+        "group": "bring_in",
+        "only_package": true,
+        "guide": "https://phlohouse.com/docs/guides/connect-warehouses"
+      }
     },
     "databricks": {
       "type": "resources",
@@ -627,7 +662,14 @@
       "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-databricks",
       "tags": ["connection", "databricks", "warehouse"],
       "verified": true,
-      "core": false
+      "core": false,
+      "tool": {
+        "title": "Databricks",
+        "does": "Read tables from Databricks, and send finished tables to it. Sling does the copying.",
+        "group": "bring_in",
+        "only_package": true,
+        "guide": "https://phlohouse.com/docs/guides/connect-warehouses"
+      }
     },
     "files": {
       "type": "ingestion_provider",
@@ -637,7 +679,15 @@
       "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-files",
       "tags": ["ingestion", "files", "documents", "sftp", "imap", "object-storage"],
       "verified": true,
-      "core": false
+      "core": false,
+      "tool": {
+        "title": "Files",
+        "does": "Load documents, spreadsheets and emails from a folder, a bucket, SFTP or a mailbox.",
+        "group": "bring_in",
+        "only_package": true,
+        "opens": "/sources?tab=add",
+        "guide": "https://phlohouse.com/docs/guides/load-files"
+      }
     },
     "sling": {
       "type": "ingestion_provider",
@@ -647,7 +697,31 @@
       "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-sling",
       "tags": ["ingestion", "replication", "database", "sling"],
       "verified": true,
-      "core": false
+      "core": false,
+      "tool": {
+        "title": "Sling",
+        "does": "Copy tables from another database or a warehouse, and keep the copies up to date.",
+        "group": "bring_in",
+        "only_package": true,
+        "opens": "/sources?tab=add",
+        "guide": "https://phlohouse.com/docs/guides/copy-tables-from-a-database"
+      }
+    },
+    "mcp": {
+      "type": "cli",
+      "package": "phlo-mcp",
+      "description": "MCP server for Phlo observability and lakehouse operations",
+      "author": "Phlo Team",
+      "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-mcp",
+      "tags": ["mcp", "agents", "api"],
+      "verified": true,
+      "core": false,
+      "tool": {
+        "title": "MCP server",
+        "does": "Let an AI assistant look at the lakehouse, with only the access you give it.",
+        "group": "share",
+        "only_package": true
+      }
     }
   }
 }
