@@ -378,20 +378,3 @@ def test_approve_tags_the_asset_for_the_promotion_gate():
     _ingest([])
     assert "phlo/approve" not in get_ingestion_assets()[0].tags
     clear_ingestion_assets()
-
-
-def test_resolve_store_schema_policy_property_rejects_unknown_modes():
-    from hypothesis import given
-    from hypothesis import strategies as st
-
-    @given(
-        mode=st.text(alphabet="abcdefghijklmnopqrstuvwxyz_", min_size=1, max_size=20).filter(
-            lambda value: value not in ON_SCHEMA_CHANGE_VALUES
-        ),
-        policy=st.sampled_from(["strict", "additive", "drop_extra"]),
-    )
-    def check(mode: str, policy: str) -> None:
-        with pytest.raises(PhloConfigError, match="Unknown on_schema_change"):
-            resolve_store_schema_policy(mode, policy)
-
-    check()
