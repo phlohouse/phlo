@@ -8,8 +8,7 @@ from __future__ import annotations
 
 import re
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, field
-from typing import Any
+from dataclasses import dataclass
 
 from phlo.capabilities.interfaces import AccessPolicy, GovernanceBackend
 from phlo.rbac.models import (
@@ -63,7 +62,25 @@ class CompilerContext:
 
     backend_name: str
     managed_prefix: str = "phlo_"
-    extra: dict[str, Any] = field(default_factory=dict)
+    # The folders that hold tables, as `<root>/<schema>/<table>`: one for each table store.
+    table_roots: tuple[str, ...] = ("s3://lake/warehouse",)
+
+
+def project_context(backend_name: str) -> CompilerContext:
+    """What a compiler needs to know of the project: where its table stores keep their files."""
+    from phlo.capabilities.interfaces import TableFolderStore
+    from phlo.capabilities.registry import get_capability_registry
+
+    stores = [spec.provider for spec in get_capability_registry().list("table_store")]
+    roots = {
+        store.table_root().replace("s3a://", "s3://").rstrip("/")
+        for store in stores
+        if isinstance(store, TableFolderStore)
+    }
+    in_buckets = tuple(sorted(root for root in roots if root.startswith("s3://")))
+    if not in_buckets:
+        return CompilerContext(backend_name=backend_name)
+    return CompilerContext(backend_name=backend_name, table_roots=in_buckets)
 
 
 # How the API names what a route is for, such as `env=sandbox|table_name=silver.orders`.
@@ -104,8 +121,7 @@ class GovernanceCompiler(ABC):
 
     def takes_no_rules(self) -> str | None:
         """Why this service cannot hold rules of its own at all, or None when it can."""
-        ask = getattr(self._backend, "takes_no_rules", None)
-        return ask() if callable(ask) else None
+        return None
 
     def left_to_do(self) -> tuple[str, ...]:
         """What someone still has to do before changed rules count."""
@@ -296,307 +312,3 @@ class GovernanceCompiler(ABC):
                 f"Backend {self.backend_name!r} cannot enforce attribute-scoped policy "
                 f"{policy.policy_id!r} as an unconditional grant."
             )
-
-
-class TrinoCompiler(GovernanceCompiler):
-    """Compiler for Trino SQL grants."""
-
-    # Pairs Trino enforces as SQL grants. Pairs in SURFACE_ONLY_POLICY_PAIRS are
-    # valid canonical policies whose enforcement lives outside Trino SQL; compile()
-    # skips them instead of failing. Anything in neither set is rejected.
-    TRINO_POLICY_PAIRS = frozenset(
-        {
-            ("dataset.read", "dataset"),
-            ("dataset.query", "dataset"),
-        }
-    )
-    SURFACE_ONLY_POLICY_PAIRS = frozenset(
-        {
-            ("dataset.query", "project"),
-            ("dataset.write", "dataset"),
-            ("dataset.publish", "dataset"),
-            ("asset.read", "asset"),
-            ("asset.execute", "asset"),
-            ("asset.manage", "asset"),
-            ("service.read", "service"),
-            ("service.manage", "service"),
-            ("admin.read", "admin"),
-            ("admin.manage", "admin"),
-            ("admin.manage", "package"),
-            ("admin.manage", "host"),
-            ("admin.manage", "member"),
-            ("admin.manage", "service_account"),
-            ("settings.read", "settings"),
-            ("settings.manage", "settings"),
-            ("object.write", "object"),
-            ("object.write", "project"),
-            ("catalog.read", "catalog"),
-            ("catalog.manage", "catalog"),
-            ("data_catalog.read", "data_catalog"),
-            ("data_catalog.edit", "data_catalog"),
-            ("platform_metadata.read", "platform_metadata"),
-            ("observability.read", "observability"),
-            ("maintenance.read", "maintenance"),
-            ("run.read", "run"),
-            ("run.execute", "run"),
-            ("run.manage", "run"),
-            ("run.manage", "service"),
-            ("audit.read", "audit"),
-        }
-    )
-
-    ACTION_MAPPING: dict[str, tuple[str, ...]] = {
-        "dataset.read": ("SELECT",),
-        "dataset.query": ("SELECT",),
-    }
-
-    def __init__(self, backend: GovernanceBackend | None = None):
-        super().__init__(backend)
-
-    @property
-    def backend_name(self) -> str:
-        """Return the Trino backend identifier."""
-        return "trino"
-
-    def supports_action(self, action: str) -> bool:
-        """Return True when the action has a Trino grant mapping."""
-        return action in self.ACTION_MAPPING
-
-    def policy_applicability(self, action: str, resource_type: str) -> str:
-        """Return whether a policy is SQL-backed, surface-only, or invalid."""
-        pair = (action, resource_type)
-        if pair in self.TRINO_POLICY_PAIRS:
-            return "trino"
-        if pair in self.SURFACE_ONLY_POLICY_PAIRS:
-            return "surface"
-        return "unsupported"
-
-    def compile(
-        self,
-        rbac: CanonicalRBAC,
-        context: CompilerContext,
-    ) -> list[BackendArtifact]:
-        """Compile canonical RBAC into Trino artifacts."""
-        artifacts: list[BackendArtifact] = []
-
-        for policy in rbac.policies.policies:
-            applicability = self.applicability_of(policy)
-            if applicability == "surface":
-                continue
-            if applicability == "unsupported":
-                raise ValueError(
-                    f"Trino cannot compile policy {policy.policy_id!r} for "
-                    f"{policy.action}/{policy.resource_type}"
-                )
-            self._ensure_supported_policy_effect(policy)
-
-            privileges = self.ACTION_MAPPING.get(policy.action, ())
-
-            for role_name in policy.principal_roles:
-                _validate_sql_identifier(role_name, "role_name")
-                # Canonical globs use "*", SQL LIKE patterns use "%".
-                resource_id = policy.resource_id_pattern.replace("*", "%")
-                _validate_sql_resource_pattern(resource_id, "resource_id")
-                _validate_sql_identifier(policy.resource_type, "resource_type")
-                artifact_name = f"{role_name}_{policy.resource_type}_{resource_id}"
-
-                for privilege in privileges:
-                    _validate_sql_privilege(privilege)
-                    if policy.resource_type == "dataset":
-                        statement = f"GRANT {privilege} ON TABLE {resource_id} TO ROLE {role_name}"
-                    elif policy.resource_type == "service":
-                        statement = f"GRANT {privilege} ON SCHEMA {resource_id} TO ROLE {role_name}"
-                    else:
-                        statement = f"GRANT {privilege} ON {policy.resource_type} {resource_id} TO ROLE {role_name}"
-
-                    artifacts.append(
-                        BackendArtifact(
-                            backend=self.backend_name,
-                            artifact_type="grant",
-                            name=artifact_name,
-                            statement=statement,
-                            managed=True,
-                            metadata={
-                                "role": role_name,
-                                "privilege": privilege,
-                                "resource": resource_id,
-                                "policy_id": policy.policy_id,
-                            },
-                        )
-                    )
-
-        return artifacts
-
-    def plan(
-        self,
-        rbac: CanonicalRBAC,
-        context: CompilerContext,
-    ) -> SyncPlan:
-        """Create a sync plan for Trino."""
-        desired = self.compile(rbac, context)
-        current = self.read_current_state(context)
-
-        desired_by_name = {a.name: a for a in desired}
-        current_by_name = {a.name: a for a in current}
-
-        changes: list[PolicyChange] = []
-
-        for name, artifact in desired_by_name.items():
-            if name not in current_by_name:
-                changes.append(
-                    PolicyChange(
-                        change_type="create",
-                        backend=self.backend_name,
-                        artifact=artifact,
-                    )
-                )
-
-        for name, artifact in current_by_name.items():
-            if name not in desired_by_name:
-                changes.append(
-                    PolicyChange(
-                        change_type="delete",
-                        backend=self.backend_name,
-                        artifact=artifact,
-                    )
-                )
-
-        return SyncPlan(
-            version_hash=rbac.version_hash or "",
-            backend=self.backend_name,
-            changes=tuple(changes),
-        )
-
-    def apply(
-        self,
-        plan: SyncPlan,
-        context: CompilerContext,
-    ) -> tuple[list[str], list[str]]:
-        """Apply planned changes to Trino."""
-        if self._backend is None:
-            return [], ["No backend configured"]
-
-        applied: list[str] = []
-        errors: list[str] = []
-
-        for change in plan.changes:
-            if change.change_type == "create":
-                try:
-                    self._apply_artifact(change.artifact)
-                    applied.append(change.artifact.name)
-                except Exception as e:
-                    errors.append(f"Failed to apply {change.artifact.name}: {e}")
-            elif change.change_type == "delete":
-                try:
-                    self._revoke_artifact(change.artifact)
-                    applied.append(change.artifact.name)
-                except Exception as e:
-                    errors.append(f"Failed to revoke {change.artifact.name}: {e}")
-
-        return applied, errors
-
-    def _apply_artifact(self, artifact: BackendArtifact) -> None:
-        """Apply a single artifact to Trino."""
-        if self._backend is None:
-            raise RuntimeError("No backend configured")
-
-        privilege = artifact.metadata.get("privilege", "SELECT")
-        role = artifact.metadata.get("role", "")
-        resource = artifact.metadata.get("resource", "")
-
-        if artifact.artifact_type == "grant":
-            if "REVOKE" in artifact.statement:
-                return
-            parts = artifact.statement.split(" TO ROLE ")
-            if len(parts) == 2:
-                table = resource
-                policy = AccessPolicy(
-                    principal=role,
-                    table_pattern=table,
-                    action=privilege,
-                    effect="ALLOW",
-                    columns=None,
-                    row_filter=None,
-                    data_masking=None,
-                    policy_id=artifact.name,
-                )
-                self._backend.apply_policy(policy=policy)
-
-    def _revoke_artifact(self, artifact: BackendArtifact) -> None:
-        """Revoke a single artifact from Trino."""
-        if self._backend is None:
-            raise RuntimeError("No backend configured")
-
-        privilege = artifact.metadata.get("privilege", "SELECT")
-        role = artifact.metadata.get("role", "")
-        resource = artifact.metadata.get("resource", "")
-
-        if artifact.artifact_type == "grant":
-            self._backend.revoke_policy(
-                policy_id=f"{privilege}:{resource}:{role}",
-            )
-
-    def verify(
-        self,
-        rbac: CanonicalRBAC,
-        context: CompilerContext,
-    ) -> VerifyResult:
-        """Verify Trino state matches desired state."""
-        desired = self.compile(rbac, context)
-        current = self.read_current_state(context)
-
-        desired_by_name = {d.name: d for d in desired}
-        current_by_name = {c.name: c for c in current}
-
-        missing = [desired_by_name[n] for n in desired_by_name if n not in current_by_name]
-        extra = [current_by_name[n] for n in current_by_name if n not in desired_by_name]
-        mismatched = []
-
-        return VerifyResult(
-            backend=self.backend_name,
-            in_sync=len(missing) == 0 and len(extra) == 0,
-            missing=tuple(missing),
-            extra=tuple(extra),
-            mismatched=tuple(mismatched),
-        )
-
-    def read_current_state(
-        self,
-        context: CompilerContext,
-    ) -> list[BackendArtifact]:
-        """Read current managed state from Trino. A failed listing raises, so it is never no rules."""
-        if self._backend is None:
-            return []
-
-        artifacts: list[BackendArtifact] = []
-
-        grants = self._backend.list_policies()
-        for grant in grants:
-            grantee = grant.get("grantee", "")
-            privilege = grant.get("privilege", "")
-            table = grant.get("table", "")
-            schema = grant.get("schema", "")
-
-            if not grantee or not self._matches_managed(grantee, context):
-                continue
-
-            resource = f"{schema}.{table}" if schema and table else (schema or table)
-            resource_type = "dataset" if table else "service"
-
-            artifacts.append(
-                BackendArtifact(
-                    backend=self.backend_name,
-                    artifact_type="grant",
-                    name=f"{grantee}_{resource_type}_{resource}",
-                    statement=f"GRANT {privilege} ON TABLE {resource} TO ROLE {grantee}",
-                    managed=True,
-                    metadata={
-                        "role": grantee,
-                        "privilege": privilege,
-                        "resource": resource,
-                        "resource_type": resource_type,
-                    },
-                )
-            )
-
-        return artifacts

@@ -1365,7 +1365,6 @@ _PROVIDER_SERVICE_DEPENDENCIES: dict[tuple[str, str], tuple[str, ...]] = {
     ("alert_sink", "alerting"): ("prometheus",),
     ("catalog", "nessie"): ("nessie",),
     ("catalog_scanner", "nessie"): ("nessie",),
-    ("governance_backend", "trino"): ("trino",),
     ("lineage_sink", "phlo-lineage"): ("trino", "minio", "nessie"),
     ("maintenance_read_model", "default"): ("phlo-api",),
     ("metadata_catalog", "openmetadata"): ("openmetadata",),

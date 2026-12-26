@@ -1,10 +1,9 @@
 """Phlo Trino package - Distributed SQL query engine integration.
 
 This package provides Trino integration for the Phlo data platform,
-including resource management, governance, and query capabilities.
+including resource management and query capabilities.
 
 Exports:
-    TrinoGovernanceBackend: Access control via SQL grants.
     TrinoResourceProvider: Plugin providing Trino resources.
     TrinoServicePlugin: Service plugin for Trino orchestration.
     TrinoResource: Core resource for Trino connections and queries.
@@ -19,13 +18,11 @@ Example:
 
 """
 
-from phlo_trino.governance import TrinoGovernanceBackend
 from phlo_trino.plugin import TrinoResourceProvider, TrinoServicePlugin
 from phlo_trino.resource import TrinoResource
 from phlo_trino.settings import TrinoSettings, get_settings
 
 __all__ = [
-    "TrinoGovernanceBackend",
     "TrinoResourceProvider",
     "TrinoServicePlugin",
     "TrinoResource",

@@ -165,6 +165,10 @@ class DeltaResource:
             supports_vacuum=True,
         )
 
+    def table_root(self) -> str:
+        """Return the folder that holds the schemas (``TableFolderStore``)."""
+        return get_settings().delta_warehouse_path
+
     def table_uri(self, table_name: str) -> str:
         """Construct the full S3 URI for a fully qualified table name.
 

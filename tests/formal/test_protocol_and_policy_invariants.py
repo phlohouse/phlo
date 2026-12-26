@@ -29,8 +29,8 @@ from phlo.operations.journal import (
     _maintenance_state,
 )
 from phlo.operations.journal_store import FileOperationJournalStore
-from phlo.rbac.compiler import CompilerContext, TrinoCompiler
-from phlo.rbac.compilers import PostgresCompiler
+from phlo.rbac.compiler import CompilerContext
+from phlo.rbac.compilers import MinioCompiler, PostgresCompiler
 from phlo.rbac.models import CanonicalRBAC, PoliciesConfig, PolicyEffect, PolicyRule, RolesConfig
 from phlo.retention.policy import format_duration, parse_duration
 from phlo.run_evidence.redaction import redact_payload
@@ -177,7 +177,7 @@ def test_operation_journal_differential_inmemory_vs_file_store(tmp_path: Path) -
             assert mem_entry.result == file_entry.result
 
 
-@pytest.mark.parametrize("compiler_cls", [TrinoCompiler, PostgresCompiler])
+@pytest.mark.parametrize("compiler_cls", [MinioCompiler, PostgresCompiler])
 @pytest.mark.parametrize(
     ("principal_attrs", "resource_attrs"),
     [
@@ -186,12 +186,12 @@ def test_operation_journal_differential_inmemory_vs_file_store(tmp_path: Path) -
         ({"team": "risk"}, {"env": "prod"}),
     ],
 )
-def test_sql_rbac_compilers_refuse_abac_attribute_widening(
-    compiler_cls: type[TrinoCompiler] | type[PostgresCompiler],
+def test_rbac_compilers_refuse_abac_attribute_widening(
+    compiler_cls: type[MinioCompiler] | type[PostgresCompiler],
     principal_attrs: dict[str, str],
     resource_attrs: dict[str, str],
 ) -> None:
-    """SQL compilers must never strip ABAC attribute conditions into unconditional grants."""
+    """Compilers must never strip ABAC attribute conditions into unconditional grants."""
     rbac = CanonicalRBAC(
         roles=RolesConfig(version=1, roles={}),
         policies=PoliciesConfig(

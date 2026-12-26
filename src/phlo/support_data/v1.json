@@ -1773,7 +1773,6 @@
         "src/phlo/cli/commands/services/start.py",
         "tests/security/test_production_preflight.py",
         "packages/phlo-postgres/src/phlo_postgres/security_readiness.py",
-        "packages/phlo-trino/src/phlo_trino/security_readiness.py",
         "packages/phlo-minio/src/phlo_minio/security_readiness.py",
         "packages/phlo-nessie/src/phlo_nessie/security_readiness.py",
         "docs/architecture/decisions/0047-v1-production-trust-and-readiness.md",

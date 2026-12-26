@@ -10,7 +10,6 @@ Classes:
 
 The plugins register Trino as:
     - A query engine with time-travel and ref support
-    - A governance backend for SQL-based access control
     - A service managed via Docker Compose
 
 Example:
@@ -30,14 +29,11 @@ from typing import Any
 
 from phlo.capabilities import (
     AccessPolicyEnforcerSpec,
-    BackendReadinessSpec,
-    CapabilitySupport,
     ResourceSpec,
     SecurityAdvisorSpec,
 )
 from phlo.capabilities.specs import (
     ConnectEndpointSpec,
-    GovernanceBackendSpec,
     MaintenanceExecutorSpec,
     QueryEngineSpec,
     SqlWriteSpec,
@@ -47,7 +43,6 @@ from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_
 from phlo.security.access_policy import AccessPolicySurface
 
 from phlo_trino import access_control, guardrails, object_store_catalogs
-from phlo_trino.governance import TrinoGovernanceBackend
 from phlo_trino.query_audit import (
     generate_sink_files,
     with_audit_main,
@@ -183,12 +178,6 @@ class TrinoResourceProvider(ResourceProviderPlugin):
 
         return [SqlWriteSpec(name="trino", provider=TrinoSqlWrite())]
 
-    def get_backend_readiness(self) -> list[BackendReadinessSpec]:
-        """Expose the trino security readiness inspector (read-only)."""
-        from phlo_trino.security_readiness import TrinoReadinessProvider
-
-        return [BackendReadinessSpec(name="trino", provider=TrinoReadinessProvider())]
-
     """Resource provider plugin for Trino."""
 
     @property
@@ -237,15 +226,5 @@ class TrinoResourceProvider(ResourceProviderPlugin):
                     "default_ref": get_trino_settings().trino_default_ref,
                 },
                 support=TRINO_QUERY_ENGINE_SUPPORT,
-            )
-        ]
-
-    def get_governance_backends(self) -> list[GovernanceBackendSpec]:
-        """Return the Trino governance backend specification for SQL grants."""
-        return [
-            GovernanceBackendSpec(
-                name="trino",
-                provider=TrinoGovernanceBackend(),
-                support=CapabilitySupport(),
             )
         ]

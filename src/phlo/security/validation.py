@@ -694,7 +694,7 @@ def run_regulated_validation(
 
     _record_operator_allowed_surfaces(report, service_result["operator_allowed"])
 
-    _verify_compiled_rbac(report)
+    _check_rules_compile(report)
 
     if report.passed:
         logger.info("regulated_validation_passed")
@@ -797,67 +797,24 @@ def require_regulated_validation(
         raise RegulatedValidationError(error_message)
 
 
-def _verify_compiled_rbac(report: RegulatedValidationReport) -> None:
-    """Verify that compiled RBAC grants match backend state.
+def _check_rules_compile(report: RegulatedValidationReport) -> None:
+    """Warn about access rules that ``phlo authz sync`` could not give to a service.
 
-    For each registered backend compiler, calls verify() to compare
-    desired state (from compiled RBAC) against actual backend state.
-
-    Results are added as warnings, not hard failures, because:
-    - Not all compilers have verify() implemented
-    - Some backends may not be reachable at startup
-    - We want to surface drift without breaking existing deployments
+    Whether the services hold the rules is not looked at here, since this also runs
+    where they cannot be reached. ``phlo authz verify`` and the live readiness check do.
     """
-    from phlo.rbac.compiler import CompilerContext
+    from phlo.rbac.compiler import project_context
 
     try:
-        rbac_loader = _project_rbac_loader()
-        rbac = rbac_loader.load()
+        rbac = _project_rbac_loader().load()
     except Exception:
-        report.warnings.append("compiled_rbac_verify: could not load RBAC config")
-        logger.debug("compiled_rbac_verify_skipped", reason="rbac_load_failed")
-        return
-
-    if not COMPILER_REGISTRY:
-        report.warnings.append("compiled_rbac_verify: no backend compilers registered")
+        report.warnings.append("rules_compile: could not load RBAC config")
+        logger.debug("rules_compile_skipped", reason="rbac_load_failed")
         return
 
     for backend_name, compiler_class in sorted(COMPILER_REGISTRY.items()):
-        context = CompilerContext(backend_name=backend_name)
         try:
-            compiler = compiler_class(backend=None)
-            result = compiler.verify(rbac, context)
-            if not result.in_sync:
-                missing_names = [a.name for a in result.missing][:5]
-                extra_names = [a.name for a in result.extra][:5]
-                mismatched_names = [a.name for a in result.mismatched][:5]
-                parts = []
-                if missing_names:
-                    parts.append(f"{len(result.missing)} missing: {missing_names}")
-                if extra_names:
-                    parts.append(f"{len(result.extra)} extra: {extra_names}")
-                if mismatched_names:
-                    parts.append(f"{len(result.mismatched)} mismatched: {mismatched_names}")
-                report.warnings.append(
-                    f"compiled_rbac_verify({backend_name}): out of sync — {'; '.join(parts)}"
-                )
-                logger.warning(
-                    "compiled_rbac_out_of_sync",
-                    backend=backend_name,
-                    missing_count=len(result.missing),
-                    extra_count=len(result.extra),
-                    mismatched_count=len(result.mismatched),
-                )
-            else:
-                logger.info("compiled_rbac_in_sync", backend=backend_name)
-        except NotImplementedError:
-            report.warnings.append(
-                f"compiled_rbac_verify({backend_name}): verify() not implemented"
-            )
+            compiler_class(backend=None).compile(rbac, project_context(backend_name))
         except Exception as exc:
-            report.warnings.append(f"compiled_rbac_verify({backend_name}): {exc}")
-            logger.debug(
-                "compiled_rbac_verify_error",
-                backend=backend_name,
-                error=str(exc),
-            )
+            report.warnings.append(f"rules_compile({backend_name}): {exc}")
+            logger.warning("rules_do_not_compile", backend=backend_name, error=str(exc))

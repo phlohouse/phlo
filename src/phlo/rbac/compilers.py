@@ -1,6 +1,7 @@
-"""Governance compilers for the remaining blessed backends.
+"""Governance compilers for the services that phlo runs.
 
-Postgres, MinIO, and Nessie each get a ``GovernanceCompiler``. Canonical
+Postgres, MinIO, and Nessie each get a ``GovernanceCompiler`` that writes rules;
+Trino's says why it has none. Canonical
 pairs a compiler does not own skip to the surface layer; unknown pairs
 raise so a policy naming no enforcing backend fails loudly.
 """
@@ -9,13 +10,14 @@ from __future__ import annotations
 
 import json
 import re
+from fnmatch import fnmatchcase
 from typing import Any
+from urllib.parse import urlsplit
 
 from phlo.capabilities.interfaces import AccessPolicy
 from phlo.rbac.compiler import (
     CompilerContext,
     GovernanceCompiler,
-    TrinoCompiler,
     _validate_sql_identifier,
     _validate_sql_privilege,
     _validate_sql_resource_pattern,
@@ -469,9 +471,41 @@ def _documents_equivalent(desired: str, current: str) -> bool:
     return _normalize_policy_value(desired_doc) == _normalize_policy_value(current_doc)
 
 
-# A table's own folder: its name, which a catalogue may follow with an id. A plain
+# A table's own folder: its name, which Nessie or Trino may follow with an id. A plain
 # `orders*` would open the folder of `orders_archive` too.
-_TABLE_FOLDERS = ("/*", f"_{'-'.join('?' * length for length in (8, 4, 4, 4, 12))}/*")
+_TABLE_FOLDERS = (
+    "/*",
+    f"_{'-'.join('?' * length for length in (8, 4, 4, 4, 12))}/*",
+    f"-{'?' * 32}/*",
+)
+_BUCKET_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]*$")
+
+
+def _table_folders(resource: str, roots: tuple[str, ...]) -> dict[str, list[str]]:
+    """The objects of the tables that ``resource`` names, as patterns for each bucket.
+
+    Raises ValueError when the pattern would also open another store's tables: Delta's are
+    in ``warehouse/delta``, which is where Iceberg would put a schema called ``delta``.
+    """
+    schema = resource.split(".")[0]
+    name = resource.replace(".", "/")
+    ends = ("*",) if "*" in resource else _TABLE_FOLDERS
+    found: dict[str, list[str]] = {}
+    for root in roots:
+        for other in roots:
+            if resource == "*" or not other.startswith(f"{root}/"):
+                continue
+            inside = other.removeprefix(f"{root}/").split("/")[0]
+            if fnmatchcase(inside, schema):
+                raise ValueError(
+                    f"A rule for {resource} would also open the tables in {other}, because "
+                    f"{root} keeps a schema called {inside} in the same folder. Name the "
+                    f"schemas of the rule in full, and call none of them {inside}."
+                )
+        url = urlsplit(root)
+        under = f"{url.path.strip('/')}/{name.replace('*', '')}".lstrip("/")
+        found.setdefault(url.netloc, []).extend(f"{under}{end}" for end in ends)
+    return found
 
 
 class MinioCompiler(GovernanceCompiler):
@@ -527,17 +561,17 @@ class MinioCompiler(GovernanceCompiler):
             return "surface"
         return "unsupported"
 
-    def _resource_prefix(self, policy: PolicyRule, context: CompilerContext) -> tuple[str, str]:
-        """Map a canonical resource pattern to a (bucket, prefix) pair."""
-        resource = policy.resource_id_pattern
+    def _objects(self, policy: PolicyRule, context: CompilerContext) -> dict[str, list[str]]:
+        """The objects that a rule is about, as patterns for each bucket."""
         if policy.resource_type == "dataset":
-            # Where every stack keeps its tables: `{{object_store.root}}/warehouse`.
-            bucket = str(context.extra.get("warehouse_bucket") or "lake")
-            return bucket, "warehouse/" + resource.replace(".", "/").replace("*", "")
-        if "/" in resource:
-            bucket, _, prefix = resource.partition("/")
-            return bucket, prefix.rstrip("*")
-        return resource, ""
+            found = _table_folders(policy.resource_id_pattern, context.table_roots)
+        else:
+            bucket, _, prefix = policy.resource_id_pattern.partition("/")
+            found = {bucket: [f"{prefix.rstrip('*')}*"]}
+        for bucket in found:
+            if not _BUCKET_RE.match(bucket):
+                raise ValueError(f"Unsafe bucket: {bucket!r}")
+        return found
 
     def compile(
         self,
@@ -558,11 +592,7 @@ class MinioCompiler(GovernanceCompiler):
             self._ensure_supported_policy_effect(policy)
 
             actions = self.ACTION_MAPPING[policy.action]
-            bucket, prefix = self._resource_prefix(policy, context)
-            _validate_sql_identifier(bucket, "bucket")
-            exact = policy.resource_type == "dataset" and "*" not in policy.resource_id_pattern
-            under = [f"{prefix}{end}" for end in _TABLE_FOLDERS] if exact else [f"{prefix}*"]
-            document = self._policy_document(bucket, under if prefix else [], actions)
+            document = self._policy_document(self._objects(policy, context), actions)
             for role_name in policy.principal_roles:
                 _validate_sql_identifier(role_name, "role_name")
                 name = (
@@ -579,8 +609,6 @@ class MinioCompiler(GovernanceCompiler):
                             "role": role_name,
                             "policy_name": name,
                             "resource": policy.resource_id_pattern,
-                            "bucket": bucket,
-                            "prefix": prefix,
                             "actions": list(actions),
                             "policy_id": policy.policy_id,
                         },
@@ -589,32 +617,30 @@ class MinioCompiler(GovernanceCompiler):
         return artifacts
 
     def _policy_document(
-        self,
-        bucket: str,
-        patterns: list[str],
-        actions: tuple[str, ...],
+        self, objects: dict[str, list[str]], actions: tuple[str, ...]
     ) -> dict[str, Any]:
-        """The document that allows ``actions`` on the objects that ``patterns`` match, or on all."""
-        bucket_arn = f"arn:aws:s3:::{bucket}"
+        """The document that allows ``actions`` on the objects that the patterns match."""
         statements: list[dict[str, Any]] = []
-        if "s3:ListBucket" in actions:
-            list_stmt: dict[str, Any] = {
+        for bucket, patterns in objects.items():
+            listing: dict[str, Any] = {
                 "Effect": "Allow",
                 "Action": ["s3:ListBucket"],
-                "Resource": [bucket_arn],
+                "Resource": [f"arn:aws:s3:::{bucket}"],
             }
-            if patterns:
-                list_stmt["Condition"] = {"StringLike": {"s3:prefix": patterns}}
-            statements.append(list_stmt)
-        object_actions = [a for a in actions if a != "s3:ListBucket"]
-        if object_actions:
-            statements.append(
-                {
-                    "Effect": "Allow",
-                    "Action": sorted(object_actions),
-                    "Resource": [f"{bucket_arn}/{pattern}" for pattern in patterns or ["*"]],
-                }
-            )
+            if patterns != ["*"]:
+                listing["Condition"] = {"StringLike": {"s3:prefix": patterns}}
+            statements.append(listing)
+        statements.append(
+            {
+                "Effect": "Allow",
+                "Action": sorted(action for action in actions if action != "s3:ListBucket"),
+                "Resource": [
+                    f"arn:aws:s3:::{bucket}/{pattern}"
+                    for bucket, patterns in objects.items()
+                    for pattern in patterns
+                ],
+            }
+        )
         return {"Version": "2012-10-17", "Statement": statements}
 
     def read_current_state(
@@ -875,9 +901,75 @@ class NessieCompiler(GovernanceCompiler):
             self._backend.revoke_policy(policy_id=artifact.name)
 
 
-KNOWN_POLICY_PAIRS = frozenset(
-    set(TrinoCompiler.TRINO_POLICY_PAIRS)
-    | set(TrinoCompiler.SURFACE_ONLY_POLICY_PAIRS)
+class TrinoCompiler(GovernanceCompiler):
+    """Says why Trino gets no rules: it takes no grants on the tables that phlo makes.
+
+    Of its connectors only Hive takes them, and phlo keeps its tables in Iceberg and Delta.
+    """
+
+    @property
+    def backend_name(self) -> str:
+        """Return the Trino backend identifier."""
+        return "trino"
+
+    def supports_action(self, action: str) -> bool:
+        """Return False: no action becomes a grant."""
+        return False
+
+    def takes_no_rules(self) -> str:
+        """Name what limits people in Trino instead."""
+        return (
+            "Trino takes no grants for Iceberg and Delta tables. Observatory and the API still "
+            "apply these rules. To hide rows or columns in Trino itself, use access_policies."
+        )
+
+    def compile(self, rbac: CanonicalRBAC, context: CompilerContext) -> list[BackendArtifact]:
+        """Return nothing to write."""
+        return []
+
+    def read_current_state(self, context: CompilerContext) -> list[BackendArtifact]:
+        """Return nothing: phlo keeps no rules there."""
+        return []
+
+
+# What Observatory, the API and the command line check themselves.
+SURFACE_ONLY_POLICY_PAIRS = frozenset(
+    {
+        ("dataset.query", "project"),
+        ("dataset.write", "dataset"),
+        ("dataset.publish", "dataset"),
+        ("asset.read", "asset"),
+        ("asset.execute", "asset"),
+        ("asset.manage", "asset"),
+        ("service.read", "service"),
+        ("service.manage", "service"),
+        ("admin.read", "admin"),
+        ("admin.manage", "admin"),
+        ("admin.manage", "package"),
+        ("admin.manage", "host"),
+        ("admin.manage", "member"),
+        ("admin.manage", "service_account"),
+        ("settings.read", "settings"),
+        ("settings.manage", "settings"),
+        ("object.write", "object"),
+        ("object.write", "project"),
+        ("catalog.read", "catalog"),
+        ("catalog.manage", "catalog"),
+        ("data_catalog.read", "data_catalog"),
+        ("data_catalog.edit", "data_catalog"),
+        ("platform_metadata.read", "platform_metadata"),
+        ("observability.read", "observability"),
+        ("maintenance.read", "maintenance"),
+        ("run.read", "run"),
+        ("run.execute", "run"),
+        ("run.manage", "run"),
+        ("run.manage", "service"),
+        ("audit.read", "audit"),
+    }
+)
+
+KNOWN_POLICY_PAIRS = (
+    SURFACE_ONLY_POLICY_PAIRS
     | set(PostgresCompiler.POSTGRES_POLICY_PAIRS)
     | set(MinioCompiler.MINIO_POLICY_PAIRS)
     | set(NessieCompiler.NESSIE_POLICY_PAIRS)
