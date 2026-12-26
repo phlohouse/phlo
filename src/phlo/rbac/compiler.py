@@ -102,6 +102,36 @@ class GovernanceCompiler(ABC):
             return "surface"
         return self.policy_applicability(policy.action, policy.resource_type)
 
+    def takes_no_rules(self) -> str | None:
+        """Why this service cannot hold rules of its own at all, or None when it can."""
+        ask = getattr(self._backend, "takes_no_rules", None)
+        return ask() if callable(ask) else None
+
+    def left_to_do(self) -> tuple[str, ...]:
+        """What someone still has to do before changed rules count."""
+        ask = getattr(self._backend, "left_to_do", None)
+        return tuple(ask()) if callable(ask) else ()
+
+    def wanted(
+        self, rbac: CanonicalRBAC, context: CompilerContext
+    ) -> tuple[list[BackendArtifact], tuple[str, ...]]:
+        """What this service should hold now, and what the rules name that it does not have.
+
+        A rule for a table that lives in another service is not this one's to keep.
+        """
+        artifacts = self.compile(rbac, context)
+        ask = getattr(self._backend, "not_here", None)
+        if not callable(ask):
+            return artifacts, ()
+        resources = {str(artifact.metadata.get("resource", "")) for artifact in artifacts}
+        absent = {name: why for name in sorted(resources) if (why := ask(name))}
+        kept = [
+            artifact
+            for artifact in artifacts
+            if str(artifact.metadata.get("resource", "")) not in absent
+        ]
+        return kept, tuple(absent.values())
+
     @abstractmethod
     def compile(
         self,
@@ -116,7 +146,7 @@ class GovernanceCompiler(ABC):
         context: CompilerContext,
     ) -> SyncPlan:
         """Create a sync plan by comparing desired vs actual state."""
-        desired = self.compile(rbac, context)
+        desired, notes = self.wanted(rbac, context)
         current = self.read_current_state(context)
 
         desired_by_name = {a.name: a for a in desired}
@@ -148,6 +178,7 @@ class GovernanceCompiler(ABC):
             version_hash=rbac.version_hash or "",
             backend=self.backend_name,
             changes=tuple(changes),
+            notes=notes,
         )
 
     def apply(
@@ -174,7 +205,7 @@ class GovernanceCompiler(ABC):
         context: CompilerContext,
     ) -> VerifyResult:
         """Verify backend state matches desired state."""
-        desired = self.compile(rbac, context)
+        desired, notes = self.wanted(rbac, context)
         current = self.read_current_state(context)
 
         desired_by_name = {d.name: d for d in desired}
@@ -189,6 +220,7 @@ class GovernanceCompiler(ABC):
             missing=tuple(missing),
             extra=tuple(extra),
             mismatched=(),
+            notes=notes,
         )
 
     @abstractmethod
@@ -532,44 +564,39 @@ class TrinoCompiler(GovernanceCompiler):
         self,
         context: CompilerContext,
     ) -> list[BackendArtifact]:
-        """Read current managed state from Trino."""
+        """Read current managed state from Trino. A failed listing raises, so it is never no rules."""
         if self._backend is None:
             return []
 
         artifacts: list[BackendArtifact] = []
 
-        try:
-            grants = self._backend.list_policies()
-            for grant in grants:
-                grantee = grant.get("grantee", "")
-                privilege = grant.get("privilege", "")
-                table = grant.get("table", "")
-                schema = grant.get("schema", "")
+        grants = self._backend.list_policies()
+        for grant in grants:
+            grantee = grant.get("grantee", "")
+            privilege = grant.get("privilege", "")
+            table = grant.get("table", "")
+            schema = grant.get("schema", "")
 
-                if not grantee or not self._matches_managed(grantee, context):
-                    continue
+            if not grantee or not self._matches_managed(grantee, context):
+                continue
 
-                resource = f"{schema}.{table}" if schema and table else (schema or table)
-                resource_type = "dataset" if table else "service"
+            resource = f"{schema}.{table}" if schema and table else (schema or table)
+            resource_type = "dataset" if table else "service"
 
-                artifacts.append(
-                    BackendArtifact(
-                        backend=self.backend_name,
-                        artifact_type="grant",
-                        name=f"{grantee}_{resource_type}_{resource}",
-                        statement=f"GRANT {privilege} ON TABLE {resource} TO ROLE {grantee}",
-                        managed=True,
-                        metadata={
-                            "role": grantee,
-                            "privilege": privilege,
-                            "resource": resource,
-                            "resource_type": resource_type,
-                        },
-                    )
+            artifacts.append(
+                BackendArtifact(
+                    backend=self.backend_name,
+                    artifact_type="grant",
+                    name=f"{grantee}_{resource_type}_{resource}",
+                    statement=f"GRANT {privilege} ON TABLE {resource} TO ROLE {grantee}",
+                    managed=True,
+                    metadata={
+                        "role": grantee,
+                        "privilege": privilege,
+                        "resource": resource,
+                        "resource_type": resource_type,
+                    },
                 )
-        # A failed listing degrades to "no managed state": verify then reports
-        # every desired artifact as missing instead of raising to the caller.
-        except Exception:
-            pass
+            )
 
         return artifacts

@@ -35,6 +35,7 @@ from phlo.capabilities.interfaces import AccessPolicy
 from phlo.logging import get_logger
 
 from phlo_trino.resource import TrinoResource
+from phlo_trino.settings import get_settings
 
 logger = get_logger(__name__)
 
@@ -48,6 +49,8 @@ _ALLOWED_ACTIONS = frozenset(
         "GRANT",
     }
 )
+# Connectors that answer GRANT with "This connector does not support grants".
+_WITHOUT_GRANTS = frozenset({"iceberg", "delta_lake"})
 _IDENTIFIER_RE = re.compile(r"^[\w][\w.]*$")
 
 
@@ -86,6 +89,19 @@ class TrinoGovernanceBackend:
         except Exception:
             return False
         return True
+
+    def takes_no_rules(self) -> str | None:
+        """Say so when the catalogue's tables take no grants, as Trino's lakehouse ones do not."""
+        catalog = self._trino.catalog or get_settings().trino_catalog
+        rows = self._trino.execute(
+            "SELECT connector_name FROM system.metadata.catalogs WHERE catalog_name = ?", (catalog,)
+        )
+        if not rows or rows[0][0] not in _WITHOUT_GRANTS:
+            return None
+        return (
+            f"Trino takes no grants for {catalog} tables. Observatory and the API still apply "
+            "these rules. To hide rows or columns in Trino itself, use access_policies."
+        )
 
     def list_policies(self, *, table_name: str | None = None) -> list[dict[str, Any]]:
         """List grants, optionally filtered by table."""

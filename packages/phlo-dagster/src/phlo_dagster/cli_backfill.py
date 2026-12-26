@@ -87,12 +87,12 @@ from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 from rich.text import Text
 
-from phlo_dagster.cli_materialize import wait_for_dagster_runtime
 from phlo_dagster.containers import find_dagster_container
 from phlo_dagster.materialization_command import build_materialization_command
 from phlo_dagster.operations import find_materialization_run, get_run_status, wait_for_dagster_http
 from phlo_dagster.reload_code import load_changed_code
 from phlo_dagster.settings import WapBackfillSettings, get_process_settings
+from phlo_dagster.startup_wait import wait_for_dagster_runtime
 from phlo_dagster.wap_endpoint import resolve_wap_access_token, resolve_wap_dagster_url
 from phlo_dagster.wap_launch import submit_wap_launch
 from phlo_dagster.wap_selection import WapSelection, WapSelectionError, resolve_wap_selection

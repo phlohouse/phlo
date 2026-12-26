@@ -4,6 +4,8 @@ Stops compose-project services (optionally removing volumes) or native
 dev processes, emits service-lifecycle events, and reports containers
 left running under the project. Mutation is authorization-gated; a
 failed leftover-container check only warns, it never fails the stop.
+Services that ``phlo services start --native`` runs as processes stop with
+the containers beside them.
 """
 
 from pathlib import Path
@@ -13,6 +15,7 @@ import click
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.helper import stop_with_services
+from phlo.cli.commands.services import processes
 from phlo.cli.commands.services.common import (
     load_compose_service_names,
     parse_service_args,
@@ -64,7 +67,7 @@ def _remaining_project_containers(project_name: str, backend_name: str | None) -
     "--native",
     "stop_native",
     is_flag=True,
-    help="Stop native dev services started with `phlo services start --native`",
+    help="Stop only the services that run as processes (`phlo services start --native`)",
 )
 @click.option(
     "--profile",
@@ -103,7 +106,7 @@ def stop_cmd(
     """
     project_root = Path.cwd()
     if runs_without_containers(project_root):
-        from phlo.cli.commands.services import containerless, processes
+        from phlo.cli.commands.services import containerless
 
         processes.refuse_container_options(
             {"--volumes": volumes, "--profile": profile, "--backend": backend_name}
@@ -150,6 +153,8 @@ def stop_cmd(
     )
     if stop_native:
         _stop_native_services(project_root, service, lifecycle_request_id)
+    else:
+        _stop_processes_beside(volumes, profile, service)
 
     # If --native was explicitly requested, skip Docker unless --volumes, --profile, or --service also given.
     if stop_native and not volumes and not profile and not service:
@@ -160,6 +165,19 @@ def stop_cmd(
     _stop_compose_services(
         volumes, profile, service, backend_name, project_root, lifecycle_request_id, output_json
     )
+
+
+def _stop_processes_beside(
+    volumes: bool, profile: tuple[str, ...], service: tuple[str, ...]
+) -> None:
+    """Stop those of the services to stop that run as processes beside the containers."""
+    names = parse_service_args(service)
+    if profile and not names and not volumes:
+        names = get_profile_service_names(profile)
+        if not names:
+            return
+    # Deleting the volumes takes the whole project down, whatever the profile.
+    processes.stop(names)
 
 
 def _stop_compose_services(

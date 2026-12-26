@@ -1207,7 +1207,14 @@ class CatalogScanner(Protocol):
 
 @runtime_checkable
 class GovernanceBackend(Protocol):
-    """Protocol for governance providers (access control, masking, policies)."""
+    """Protocol for governance providers (access control, masking, policies).
+
+    Three more methods are optional. ``takes_no_rules()`` says why the service cannot
+    hold rules at all. ``not_here(resource)`` says that it has no such schema or
+    table, so that a rule about it belongs to another service. Both return None
+    otherwise. ``left_to_do()`` lists what someone still has to do before changed
+    rules count.
+    """
 
     def list_policies(self, *, table_name: str | None = None) -> list[dict[str, Any]]:
         """List access policies, optionally filtered by table."""

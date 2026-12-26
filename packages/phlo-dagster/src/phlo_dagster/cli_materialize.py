@@ -53,7 +53,6 @@ import uuid
 from collections import deque
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from time import sleep as _sleep
 from typing import Any
 
 import click
@@ -98,6 +97,7 @@ from phlo_dagster.materialization_command import build_materialization_command
 from phlo_dagster.operations import wait_for_dagster_http
 from phlo_dagster.reload_code import load_changed_code
 from phlo_dagster.settings import get_process_settings
+from phlo_dagster.startup_wait import wait_for_dagster_runtime
 from phlo_dagster.tagged_materialize import CANCELLED_EXIT_CODE, PARTITION_RESULT_PREFIX
 from phlo_dagster.wap_endpoint import (
     in_stack_network,
@@ -224,39 +224,6 @@ def _materialization_failure(
         exit_code=returncode,
         details=_readable_output(output) or None,
         run=f"phlo materialize {selection} --dry-run",
-    )
-
-
-def wait_for_dagster_runtime(
-    container_name: str,
-    timeout_seconds: float = 600.0,
-    backend: ContainerBackend | None = None,
-) -> None:
-    """Wait until the Dagster container has finished entrypoint setup."""
-    selected_backend = backend or select_project_container_backend()
-    deadline = time.monotonic() + timeout_seconds
-    while time.monotonic() < deadline:
-        result = subprocess.run(
-            selected_backend.container_exec_cmd(
-                container_name=container_name,
-                command=[
-                    "sh",
-                    "-lc",
-                    "test -f /tmp/phlo-dagster-ready "
-                    "|| python -c 'import phlo_dagster.framework.definitions'",
-                ],
-            ),
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-        if result.returncode == 0:
-            return
-        _sleep(1)
-
-    raise RuntimeError(
-        "Dagster container is still finishing runtime setup. "
-        "Inspect startup logs with: phlo services logs --tail 120 dagster"
     )
 
 

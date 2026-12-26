@@ -9,6 +9,7 @@ from __future__ import annotations
 import signal
 from subprocess import CompletedProcess
 
+import pytest
 from click.testing import CliRunner
 
 from phlo.cli.commands.services.stop import stop_cmd
@@ -265,3 +266,64 @@ def test_services_stop_native_only_succeeds_without_tracked_processes(
 
     assert result.exit_code == 0, result.output
     assert "Stopped native services." in result.output
+
+
+def _stops_beside_processes(monkeypatch, tmp_path, args: list[str]) -> tuple[list[str], list[str]]:
+    """What is stopped as a process, and what Compose is asked for."""
+    from phlo.cli.commands.services import processes, stop
+
+    phlo_dir = tmp_path / ".phlo"
+    phlo_dir.mkdir()
+    (phlo_dir / "docker-compose.yml").write_text(
+        "services:\n  postgres: {}\n  observatory: {}\n  phlo-api: {}\n  trino: {}\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    processes._save_native_state(
+        tmp_path,
+        {
+            "observatory": {"pid": 11, "started_at": 3},
+            "phlo-api": {"pid": 12, "started_at": 2},
+            "postgres": {"pid": 13, "started_at": 1},
+        },
+    )
+    stopped: list[str] = []
+    composed: list[list[str]] = []
+    monkeypatch.setattr(stop, "get_profile_service_names", lambda _names: ["phlo-api"])
+    monkeypatch.setattr(
+        processes, "_stop_native_services", lambda _root, names, _request: stopped.extend(names)
+    )
+    monkeypatch.setattr(stop, "require_container_backend", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(stop, "ensure_compose_project", lambda: phlo_dir)
+    monkeypatch.setattr(stop, "get_project_name", lambda: "demo")
+    monkeypatch.setattr(stop, "_remaining_project_containers", lambda *_args: [])
+    monkeypatch.setattr(stop, "_emit_service_lifecycle_events", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(stop, "stop_with_services", lambda _root: None)
+    monkeypatch.setattr(
+        stop,
+        "run_compose",
+        lambda cmd, **_kwargs: composed.append(cmd) or CompletedProcess(cmd, 0),
+    )
+    result = CliRunner().invoke(stop_cmd, args)
+    assert result.exit_code == 0, result.output
+    return stopped, composed[0]
+
+
+@pytest.mark.parametrize(
+    ("args", "expected"),
+    [
+        # What needs the others stops first.
+        ([], ["observatory", "phlo-api", "postgres"]),
+        (["--service", "observatory"], ["observatory"]),
+        (["--service", "trino"], []),
+        (["--profile", "api"], ["phlo-api"]),
+        # Deleting the volumes takes the whole project down.
+        (["--profile", "api", "--volumes", "--yes"], ["observatory", "phlo-api", "postgres"]),
+    ],
+)
+def test_stop_also_stops_the_processes_beside_the_containers(
+    monkeypatch, tmp_path, args, expected
+) -> None:
+    stopped, composed = _stops_beside_processes(monkeypatch, tmp_path, args)
+
+    assert stopped == expected
+    assert "stop" in composed or "down" in composed
