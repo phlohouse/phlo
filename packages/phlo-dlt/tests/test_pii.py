@@ -19,6 +19,7 @@ from phlo_iceberg.resource import IcebergResource
 from pyiceberg.catalog.sql import SqlCatalog
 from pyiceberg.exceptions import NoSuchTableError
 
+from phlo_dlt import executor
 from phlo_dlt.decorator import clear_ingestion_assets, get_ingestion_assets
 from phlo_dlt.pii import (
     PII_KEY_NAME,
@@ -232,6 +233,51 @@ def test_null_values_stay_null():
 def test_nested_values_hash_deterministically():
     transform = make_row_transform({"tags": "hash"}, KEY.encode())
     assert transform({"tags": {"b": 1, "a": 2}}) == transform({"tags": {"a": 2, "b": 1}})
+
+
+def _large(table: pa.Table) -> pa.Table:
+    kind = table.schema.field("contacts").type
+    return table.set_column(1, "contacts", table["contacts"].cast(pa.large_list(kind.value_field)))
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        lambda rows: rows,
+        pd.DataFrame,
+        pa.Table.from_pylist,
+        lambda rows: pa.Table.from_pylist([rows[0], *rows]).slice(1),
+        lambda rows: _large(pa.Table.from_pylist(rows)),
+    ],
+    ids=["dicts", "pandas", "arrow", "part of an arrow table", "large lists"],
+)
+def test_a_policy_reaches_the_rows_in_a_list(build):
+    transform = make_row_transform(
+        {"contacts__email": "hash", "contacts__phone": "drop"}, KEY.encode()
+    )
+    rows = [
+        {"id": 1, "contacts": [{"email": "a@b.c", "phone": "1", "kind": "home"}]},
+        {"id": 2, "contacts": []},
+        {"id": 3, "contacts": None},
+        {"id": 4, "contacts": [{"email": None, "phone": "2", "kind": "x"}] * 2},
+    ]
+    changed = transform(build(rows))
+    if isinstance(changed, pd.DataFrame):
+        changed = changed.to_dict("records")
+    elif isinstance(changed, pa.Table):
+        changed = changed.to_pylist()
+    assert [row["contacts"] for row in changed] == [
+        [{"email": _hmac("a@b.c"), "kind": "home"}],
+        [],
+        None,
+        [{"email": None, "kind": "x"}] * 2,
+    ]
+
+
+def test_columns_inside_others_count_as_loaded():
+    contact = pa.struct([("email", pa.string())])
+    schema = pa.schema([("id", pa.int64()), ("address", contact), ("contacts", pa.list_(contact))])
+    assert {"id", "address__email", "contacts__email"} <= set(executor._names(schema))
 
 
 def test_apply_without_policy_returns_source_untouched():

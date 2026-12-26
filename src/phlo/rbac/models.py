@@ -101,6 +101,14 @@ class SubjectAssignment:
     users: dict[str, list[str]] = field(default_factory=dict)
 
 
+def _refuse_unknown(block: Mapping[str, Any], known: tuple[str, ...], where: str) -> None:
+    if unknown := sorted(str(key) for key in block if key not in known):
+        raise ValueError(
+            f"{where}{unknown[0]} is not a setting of roles.yaml. "
+            f"It has {', '.join(where + name for name in known)}."
+        )
+
+
 @dataclass(frozen=True)
 class RolesConfig:
     """Canonical roles configuration (roles.yaml)."""
@@ -115,6 +123,9 @@ class RolesConfig:
         version = data.get("version", 1)
         roles_data = data.get("roles", {})
         subjects_data = data.get("subjects", {})
+        # Left unread, a misspelt block would quietly give nobody the role it names.
+        _refuse_unknown(data, ("version", "roles", "subjects"), "")
+        _refuse_unknown(subjects_data, ("services", "users"), "subjects.")
 
         roles: dict[str, Role] = {}
         for name, config in roles_data.items():

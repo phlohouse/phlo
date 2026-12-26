@@ -57,7 +57,7 @@ from __future__ import annotations
 
 import inspect
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import suppress
 from copy import deepcopy
 from dataclasses import dataclass
@@ -749,7 +749,7 @@ class DltIngester(BaseIngester):
         if not kept or not parquet_paths:
             return
         naming = dlt.Schema(self.table_config.table_name).naming
-        staged = {name for path in parquet_paths for name in pq.read_schema(path).names}
+        staged = {name for path in parquet_paths for name in _names(pq.read_schema(path))}
         missing = [name for name in kept if naming.normalize_path(name) not in staged]
         if missing:
             log_event(
@@ -1397,6 +1397,17 @@ class DltIngester(BaseIngester):
                     payload={"error": safe_error, "elapsed_seconds": total_elapsed},
                 )
             raise
+
+
+def _names(fields: Iterable[Any], outer: str = "") -> Iterator[str]:
+    """The columns of staged rows, with the fields inside a column as ``outer__inner``."""
+    for field in fields:
+        name, kind = f"{outer}{field.name}", field.type
+        yield name
+        while hasattr(kind, "value_type"):  # A list, whatever is in it.
+            kind = kind.value_type
+        if hasattr(kind, "names"):
+            yield from _names(kind, f"{name}__")
 
 
 def _takes_partition_date(func: Callable[..., Any]) -> bool:

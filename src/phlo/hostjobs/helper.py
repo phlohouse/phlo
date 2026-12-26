@@ -295,7 +295,8 @@ def _answer(path: Path) -> dict[str, Any]:
     with contextlib.suppress(OSError, ValueError):
         text = path.read_text("utf-8", errors="replace")
         start = 0 if text.startswith("{") else text.find("\n{") + 1
-        found = json.loads(text[start:])
+        # The first of them: a command that ran another also says that it failed itself.
+        found, _ = json.JSONDecoder().raw_decode(text[start:])
         if isinstance(found, dict):
             return found
     return {}

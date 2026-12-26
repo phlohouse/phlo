@@ -209,7 +209,7 @@ In a lakehouse whose `policies.yaml` Phlo wrote, five roles start with these rul
 | Role | Sees tables, runs and logs | Also |
 | --- | --- | --- |
 | `viewer` | Yes, but not the rows of a table | |
-| `analyst` | Yes | Asks questions of the data, saves queries, runs notebooks, brings files, suggests changes to models |
+| `analyst` | Yes | Asks questions of the data, saves queries, runs notebooks, brings files, writes changes to models for others to try and approve |
 | `operator` | Yes, but not the rows of a table | Runs pipelines and stops them, reads all that the services print |
 | `developer` | Yes | All of the above, and changes data, models, notebooks and branches |
 | `admin` | Yes | Everything, also who has access, the settings, passwords, backups and tools |

@@ -236,7 +236,7 @@ class DagsterGraphQLAuthorizationMiddleware:
                 resource_id=f"dagster:{field_name}",
                 actor_subject=principal.subject if principal else "anonymous",
                 actor_type=principal.principal_type if principal else "unknown",
-                actor_roles=principal.groups if principal else (),
+                actor_roles=ctx.canonicalize(principal).roles if principal else (),
                 authentication_source=(
                     principal.attributes.get("authentication_source", "unknown")
                     if principal

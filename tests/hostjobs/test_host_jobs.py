@@ -451,6 +451,14 @@ def test_an_answer_is_not_a_line_of_the_log_while_the_job_runs(root: Path) -> No
     assert store.lines(root, "a-job") == ["Trying..."]
 
 
+def test_a_failure_inside_another_command_says_what_went_wrong(tmp_path: Path) -> None:
+    log = tmp_path / "a-job.log"
+    log.write_text(
+        'Trying...\n{"data": null, "errors": ["It is refused."]}\n{"errors": ["Command failed"]}\n'
+    )
+    assert helper_module._answer(log)["errors"] == ["It is refused."]
+
+
 def test_what_a_person_reads_is_the_answer(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(
         kinds.KINDS,
