@@ -5489,7 +5489,7 @@
     },
     {
       "default": 8085,
-      "description": "Host port for the phlo-catalog HTTP service",
+      "description": "Port on this computer of the catalogue's API. The page to look at is in Observatory.",
       "environment_names": [
         "PHLO_CATALOG_PORT"
       ],

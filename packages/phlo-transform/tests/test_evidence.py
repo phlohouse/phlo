@@ -18,6 +18,7 @@ from phlo_transform.binary import Invocation
 from phlo_transform.evidence import CONTRIBUTION_ID, evidence_profile_contributions
 from phlo_transform.plugin import TransformAssetProvider
 from phlo_transform.settings import TransformSettings
+from phlo_transform.workspace import WorkspaceTest
 
 
 def _invocation(returncode: int = 0) -> Invocation:
@@ -168,7 +169,52 @@ def test_a_run_that_fails_reports_the_lineage_of_what_it_built(
 
     [lineage] = [event for event in emitted if isinstance(event, LineageEvent)]
     assert lineage.edges == [("stg_orders", "other")]
-    assert lineage.metadata["relations"] == {"other": "analytics.other"}
+    # What it reads is named by its table too, though this run did not build it.
+    assert lineage.metadata["relations"] == {
+        "other": "analytics.other",
+        "stg_orders": staging.target,
+    }
+
+
+def test_the_end_of_a_run_names_the_checks_of_each_model(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    transform_settings: TransformSettings,
+    fake_workspace,
+    emitted: list[Any],
+) -> None:
+    staging, orders = fake_workspace.models
+    tests = tuple(
+        WorkspaceTest(id=name, name=name, targets=(orders.name,))
+        for name in ("orders.unique_id", "orders.no_refunds", "orders.never_ran")
+    )
+    workspace = replace(fake_workspace, tests=tests)
+    monkeypatch.setattr(assets_module, "load_workspace", lambda *args, **kwargs: workspace)
+    payload = _payload("failed")
+    payload["models"][0]["status"] = "passed"
+    payload["tests"] = [
+        {"test": "orders.unique_id", "status": "passed"},
+        {"test": "orders.no_refunds", "status": "failed", "row_count": 2},
+        {"test": "orders.never_ran", "status": "blocked"},
+    ]
+    monkeypatch.setattr(
+        assets_module, "run_json", lambda *args, **kwargs: (payload, _invocation(1))
+    )
+    specs = {spec.key: spec for spec in build_workspace_asset_specs(tmp_path, transform_settings)}
+
+    list(specs["orders"].run.fn(FakeRuntimeContext()))
+
+    [end] = [
+        event
+        for event in emitted
+        if isinstance(event, TransformEvent) and event.event_type == "transform.end"
+    ]
+    assert end.metrics["quality_checks"] == {
+        "orders": [
+            {"check_name": "orders_unique_id", "passed": True, "severity": "error"},
+            {"check_name": "orders_no_refunds", "passed": False, "severity": "error"},
+        ]
+    }
 
 
 def test_engine_crash_still_ends_the_transform(

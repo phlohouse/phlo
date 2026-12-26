@@ -56,6 +56,7 @@ from phlo.logging import get_logger, log_event
 from phlo.operations.transformation import BaseTransformer, TransformationResult
 
 from phlo_dbt import telemetry as dbt_telemetry
+from phlo_dbt.asset_checks import extract_dbt_asset_checks
 from phlo_dbt.build_history import BuildHistory
 from phlo_dbt.discovery import get_dbt_project_dir, resource_folders
 from phlo_dbt.evidence import EVIDENCE_PROVIDER, emit_build_artifacts
@@ -333,12 +334,34 @@ def _parse_manifest(
     return isinstance(manifest_payload, Mapping)
 
 
-def _asset_relations(manifest_path: Path, translator: DbtSpecTranslator) -> dict[str, str]:
-    """Map dbt asset keys to ``schema.table`` relations from the build's manifest."""
+def _build_facts(
+    manifest_path: Path,
+    run_results: Mapping[str, Any] | None,
+    translator: DbtSpecTranslator,
+    *,
+    partition_key: str | None,
+) -> dict[str, Any]:
+    """The table of each asset and the results of its tests, for those who read the event."""
     manifest = load_dbt_manifest(manifest_path)
     if manifest is None:
         return {}
-    return collect_asset_relations(manifest, translator=translator)
+    checks: dict[str, list[dict[str, Any]]] = {}
+    for check in extract_dbt_asset_checks(
+        run_results or {}, manifest, translator=translator, partition_key=partition_key
+    ):
+        if check.asset_key is None or check.metadata.get("status") in {"skip", "skipped"}:
+            continue
+        checks.setdefault(check.asset_key, []).append(
+            {
+                "check_name": check.check_name,
+                "passed": check.passed,
+                "severity": check.severity,
+            }
+        )
+    return {
+        "relations": collect_asset_relations(manifest, translator=translator),
+        **({"quality_checks": checks} if checks else {}),
+    }
 
 
 def _emit_dbt_lineage(
@@ -747,8 +770,11 @@ class DbtTransformer(BaseTransformer):
                     status="success",
                     metrics={
                         "dbt_args": build_args,
-                        "relations": _asset_relations(
-                            artifact_path / "manifest.json", self.translator
+                        **_build_facts(
+                            artifact_path / "manifest.json",
+                            self.build_run_results,
+                            self.translator,
+                            partition_key=partition_key,
                         ),
                     },
                 )
@@ -826,7 +852,18 @@ class DbtTransformer(BaseTransformer):
 
         except Exception as exc:
             elapsed = time.time() - start_time
-            emitter.emit_end(status="failure", error=str(exc))
+            # Only a build that ran left results of its own in this folder.
+            facts = (
+                _build_facts(
+                    artifact_path / "manifest.json",
+                    self.build_run_results,
+                    self.translator,
+                    partition_key=partition_key,
+                )
+                if self.build_run_results
+                else {}
+            )
+            emitter.emit_end(status="failure", error=str(exc), metrics=facts)
             telemetry.emit_log(
                 name="transform.failure",
                 level="error",

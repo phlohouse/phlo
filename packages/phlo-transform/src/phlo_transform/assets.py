@@ -695,14 +695,31 @@ def _run_buildable(
         if not invocation.ok or status != "passed"
         else None
     )
-    events.finish(error=error, payload=payload)
-    return RunGroupResult(
-        outcomes={
-            key: _model_results(workspace, model, key, settings, payload, published=copy is None)
-            for key, model in models.items()
-        },
-        error=error,
-    )
+    outcomes = {
+        key: _model_results(workspace, model, key, settings, payload, published=copy is None)
+        for key, model in models.items()
+    }
+    events.finish(error=error, payload=payload, checks=_checks_that_ran(outcomes))
+    return RunGroupResult(outcomes=outcomes, error=error)
+
+
+def _checks_that_ran(
+    outcomes: dict[str, list[MaterializeResult | CheckResult]],
+) -> dict[str, list[dict[str, Any]]]:
+    """What the run's event says of each model's tests, without those that did not run."""
+    ran = {
+        key: [
+            {
+                "check_name": result.check_name,
+                "passed": result.passed,
+                "severity": result.severity,
+            }
+            for result in results
+            if isinstance(result, CheckResult) and not result.metadata.get("not_run")
+        ]
+        for key, results in outcomes.items()
+    }
+    return {key: checks for key, checks in ran.items() if checks}
 
 
 def _with_other_tests(

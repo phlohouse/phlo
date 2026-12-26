@@ -284,23 +284,25 @@ export async function parseApiResponse<T>({
     payload =
       responseType === 'text'
         ? text
-        : JSON.parse(
-            text,
-            (_key: string, value: unknown, context?: { source: string }) => {
-              // Iceberg uses 64-bit snapshot IDs. Keep their exact JSON digits instead of rounding them.
-              if (
-                typeof value === 'number' &&
-                Number.isInteger(value) &&
-                !Number.isSafeInteger(value)
-              ) {
-                if (!context?.source)
-                  throw new Error('An integer exceeds JavaScript precision.')
-                // One such as 1e+16 is a float, which has the same value here.
-                return /^-?\d+$/.test(context.source) ? context.source : value
-              }
-              return value
-            },
-          )
+        : response.status === 204
+          ? null
+          : JSON.parse(
+              text,
+              (_key: string, value: unknown, context?: { source: string }) => {
+                // Iceberg uses 64-bit snapshot IDs. Keep their exact JSON digits instead of rounding them.
+                if (
+                  typeof value === 'number' &&
+                  Number.isInteger(value) &&
+                  !Number.isSafeInteger(value)
+                ) {
+                  if (!context?.source)
+                    throw new Error('An integer exceeds JavaScript precision.')
+                  // One such as 1e+16 is a float, which has the same value here.
+                  return /^-?\d+$/.test(context.source) ? context.source : value
+                }
+                return value
+              },
+            )
   } catch {
     throw new Error('Phlo API returned invalid JSON.')
   }

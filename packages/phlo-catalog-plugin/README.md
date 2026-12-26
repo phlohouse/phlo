@@ -1,8 +1,8 @@
 # phlo-catalog-plugin
 
-Fills [Phlo Catalog](https://github.com/phlohouse/phlo-catalog), a light website where people look tables up, from a Phlo project.
+Fills [Phlo Catalog](https://github.com/phlohouse/phlo-catalog), a light catalogue where people look tables up, from a Phlo project. It is the page **Catalogue** in Observatory.
 
-[Fill a data catalogue](../../docs/guides/fill-a-data-catalogue.md) has the steps.
+[Fill a data catalogue](../../docs/guides/fill-a-data-catalogue.md) shows what it looks like and has the steps.
 
 ## Installation
 
@@ -10,7 +10,7 @@ Fills [Phlo Catalog](https://github.com/phlohouse/phlo-catalog), a light website
 uv run phlo services add catalog
 ```
 
-This adds the package and starts the service on `http://localhost:8085`. It needs PostgreSQL with the extension `pg_trgm`, which the PostgreSQL container of Phlo has. A puddle or a pond without containers does not.
+This adds the package, starts the service, and puts **Catalogue** under **Data** in Observatory. The service itself answers on `http://localhost:8085`, only to programs. It needs PostgreSQL with the extension `pg_trgm`, which the PostgreSQL container of Phlo has. A puddle or a pond without containers does not.
 
 ## What it sends
 

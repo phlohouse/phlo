@@ -28,6 +28,7 @@ When memory or a disk runs short, that is a line under what needs someone.
 | **Metrics** | Pick a number such as revenue, and what to split it by. [Define metrics](../guides/define-metrics.md) |
 | **Map** | See what a table is built from and what is built from it |
 | **Connect** | Get the steps for Power BI, Tableau, DBeaver and [other tools](../guides/connect-tools.md) |
+| **Catalogue** | Search what is known about every table, and write descriptions, owners and terms. It is there once you [add Phlo Catalog](../guides/fill-a-data-catalogue.md) |
 
 ## Build
 

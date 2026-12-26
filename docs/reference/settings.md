@@ -249,7 +249,7 @@ To set one for the project, add it to [`env` in `phlo.yaml`](configuration.md#en
 | --- | --- |
 | `PHLO_CATALOG_AUTH_MODE` | Auth mode (dev, hardened, or empty to follow the lakehouse's sign-in). |
 | `PHLO_CATALOG_INGEST_TOKEN` | Optional bearer token with catalog.ingest permission for hardened mode. |
-| `PHLO_CATALOG_PORT` | Host port for the phlo-catalog HTTP service. Default: `8085`. |
+| `PHLO_CATALOG_PORT` | Port on this computer of the catalogue's API. The page to look at is in Observatory. Default: `8085`. |
 | `PHLO_CATALOG_SOFT_DELETE_RETENTION_DAYS` | Days before soft-deleted catalogue assets are permanently purged. Default: `90`. |
 
 ## `phlo-clickhouse`

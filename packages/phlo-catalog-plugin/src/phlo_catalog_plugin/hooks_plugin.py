@@ -302,6 +302,12 @@ class _Translation:
                 return found
         return None
 
+    def relation_of(self, asset_key: Any, relations: dict[str, str]) -> str:
+        """The table of an asset: as the event says, or else as its declaration does."""
+        key = str(asset_key)
+        found = self.facts.get(key)
+        return relations.get(key) or (found.relation if found is not None else key)
+
 
 def _ingestion_events(event: IngestionEvent, ctx: _Translation) -> list[dict[str, Any]]:
     project = ctx.project
@@ -376,7 +382,7 @@ def _transform_events(event: TransformEvent, ctx: _Translation) -> list[dict[str
     out: list[dict[str, Any]] = []
     for model in models:
         # Name the model by the table it builds, as ingestion and sync do.
-        relation = relations.get(model, model)
+        relation = ctx.relation_of(model, relations)
         urn = build_asset_urn(relation, project=project)
         namespace, name = _split_namespace_name(relation)
         model_facts = facts_for(relation, model)
@@ -409,7 +415,11 @@ def _transform_events(event: TransformEvent, ctx: _Translation) -> list[dict[str
                     "payload": {
                         "tool": event.tool,
                         "status": event.status,
-                        **{k: v for k, v in (event.metrics or {}).items() if k != "relations"},
+                        **{
+                            k: v
+                            for k, v in (event.metrics or {}).items()
+                            if k not in {"relations", "quality_checks"}
+                        },
                     },
                 },
             }
@@ -423,6 +433,10 @@ def _transform_events(event: TransformEvent, ctx: _Translation) -> list[dict[str
                     "data": {"downstream_urn": urn, "source": "phlo", "upstreams": []},
                 }
             )
+    checks_of = (event.metrics or {}).get("quality_checks")
+    for key, checks in (checks_of if isinstance(checks_of, dict) else {}).items():
+        urn = build_asset_urn(ctx.relation_of(key, relations), project=project)
+        out.append(_quality_signal(urn, [check for check in checks if isinstance(check, dict)]))
     return out
 
 
@@ -435,7 +449,7 @@ def _quality_events(event: QualityResultEvent, ctx: _Translation) -> list[dict[s
     target = meta_table or asset_key
     if not target or str(target) == "__pipeline__":
         return []
-    urn = build_asset_urn(str(target), project=project)
+    urn = build_asset_urn(ctx.relation_of(target, {}), project=project)
     result = {
         "check_name": event.check_name,
         "check_type": event.check_type,
@@ -472,7 +486,7 @@ def _lineage_events(event: LineageEvent, ctx: _Translation) -> list[dict[str, An
         upstream_urn = (
             _external_source_urn(upstream)
             if external
-            else build_asset_urn(upstream, project=project)
+            else build_asset_urn(ctx.relation_of(upstream, {}), project=project)
         )
         if external:
             out.append(
@@ -487,7 +501,10 @@ def _lineage_events(event: LineageEvent, ctx: _Translation) -> list[dict[str, An
                     columns=None,
                 )
             )
-        found = upstreams.setdefault(build_asset_urn(downstream, project=project), [])
+        # An outside source can share its name with an asset, so only the ends that
+        # are assets are looked up among the declarations.
+        table = ctx.relation_of(downstream, {})
+        found = upstreams.setdefault(build_asset_urn(table, project=project), [])
         if upstream_urn not in found:
             found.append(upstream_urn)
     run_id = getattr(corr, "run_id", None)
