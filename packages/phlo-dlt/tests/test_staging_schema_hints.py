@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import dlt
 import pyarrow as pa
@@ -13,7 +15,7 @@ import pytest
 from pandera.pandas import DataFrameModel, Field
 from phlo.logging import get_logger
 
-from phlo_dlt.dlt_helpers import apply_validation_schema_hints
+from phlo_dlt.dlt_helpers import apply_validation_schema_hints, stage_to_parquet
 from phlo_dlt.executor import DltIngester
 from phlo_dlt.registry import TableConfig
 
@@ -132,3 +134,24 @@ def test_validation_schema_hints_leave_object_columns_to_dlt() -> None:
     assert columns["record_id"]["data_type"] == "text"
     assert columns["day"]["data_type"] == "date"
     assert "data_type" not in columns.get("amount", {})
+
+
+@pytest.mark.parametrize(("rows", "warns"), [([], False), ([{"id": 1, "note": None}], True)])
+def test_an_empty_load_does_not_warn_about_its_columns(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, rows: list[dict], warns: bool
+) -> None:
+    dlt_logger = logging.getLogger("dlt")
+    resource = dlt.resource(rows, name="events", columns={"note": {"nullable": True}})
+    pipeline = dlt.pipeline(
+        "quiet_when_empty",
+        pipelines_dir=str(tmp_path / "pipelines"),
+        destination=dlt.destinations.filesystem(bucket_url=str(tmp_path / "out")),
+        dataset_name="raw",
+    )
+    dlt_logger.addHandler(caplog.handler)
+    try:
+        stage_to_parquet(MagicMock(), pipeline, resource, tmp_path, allow_empty=True)
+    finally:
+        dlt_logger.removeHandler(caplog.handler)
+    assert ("did not receive any data" in caplog.text) is warns
+    assert not dlt_logger.filters

@@ -37,11 +37,14 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import logging
 import os
 import shutil
 import tempfile
+import threading
 import time
-from collections.abc import AsyncIterable, Callable, Iterable, Mapping
+from collections.abc import AsyncIterable, Callable, Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
@@ -616,11 +619,48 @@ def _require_arrow_load_columns() -> None:
     dlt.config["normalize.parquet_normalizer.add_dlt_id"] = True
 
 
+@contextmanager
+def _no_column_warnings_for_an_empty_load(pipeline: Any) -> Iterator[None]:
+    """Hold back DLT's warnings about columns without data, and drop them if no row came.
+
+    A window without rows is an ordinary load, and DLT would warn at length about each
+    column that it was told of.
+    """
+    held: list[logging.LogRecord] = []
+    thread = threading.get_ident()
+
+    def pass_on(record: logging.LogRecord) -> bool:
+        if record.thread != thread or "did not receive any data during" not in str(record.msg):
+            return True
+        held.append(record)
+        return False
+
+    dlt_logger = logging.getLogger("dlt")
+    dlt_logger.addFilter(pass_on)
+    try:
+        yield
+    finally:
+        dlt_logger.removeFilter(pass_on)
+        if held and _rows_normalized(pipeline):
+            for record in held:
+                dlt_logger.handle(record)
+
+
+def _rows_normalized(pipeline: Any) -> bool:
+    """Whether the last run read rows; True when DLT cannot tell."""
+    trace = getattr(pipeline, "last_trace", None)
+    info = getattr(trace, "last_normalize_info", None)
+    if info is None:
+        return True
+    return any(count for table, count in info.row_counts.items() if not table.startswith("_dlt"))
+
+
 def _run_pipeline(pipeline: Any, dlt_source: Any) -> LoadInfo:
     """Run the staging pipeline, clearing a package that a schema contract rejected."""
     _require_arrow_load_columns()
     try:
-        return pipeline.run(dlt_source, loader_file_format="parquet")
+        with _no_column_warnings_for_an_empty_load(pipeline):
+            return pipeline.run(dlt_source, loader_file_format="parquet")
     except Exception as exc:
         if contract_violation(exc) is not None:
             # A rejected package would otherwise be retried, and the next

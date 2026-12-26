@@ -29,6 +29,7 @@ const found = (
   keep_days: null,
   keep_last: null,
   online: false,
+  waits_for_runs: false,
   remote: null,
   free_bytes: 1,
   ...more,
