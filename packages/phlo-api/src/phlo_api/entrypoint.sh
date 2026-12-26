@@ -18,8 +18,9 @@ install_editable() {
     # application user, so install into the writable temporary workspace rather
     # than the image's system site-packages. Every workspace package goes into
     # one resolution, so a package that depends on another unreleased one takes
-    # it from the workspace instead of looking for it on the index.
-    if ! uv pip install --target "$DEV_INSTALL_ROOT/site-packages" --reinstall "$@" >"$log_path" 2>&1; then
+    # it from the workspace instead of looking for it on the index. The copies are
+    # named here, not found through phlo's uv sources, which name the whole workspace.
+    if ! uv pip install --target "$DEV_INSTALL_ROOT/site-packages" --reinstall --no-sources "$@" >"$log_path" 2>&1; then
         cat "$log_path"
         exit 1
     fi
@@ -47,9 +48,15 @@ if [ "$PHLO_DEV_MODE" = "true" ] && [ -f "$PHLO_DEV_ROOT/pyproject.toml" ]; then
     packages="$packages $(printf '%s\n' "$plan" | sed -n 1p)"
     api_extras="$(printf '%s\n' "$plan" | sed -n 2p)"
     export PYTHONPATH="$PHLO_DEV_ROOT/src:$DEV_INSTALL_ROOT/site-packages:${PYTHONPATH:-/app}"
+    # phlo itself comes first: its dependencies may be newer than the image, and an
+    # import that is missing leaves out whole providers, such as the orchestrator.
+    mkdir -p "$DEV_INSTALL_ROOT/phlo"
+    cp -R "$PHLO_DEV_ROOT/pyproject.toml" "$PHLO_DEV_ROOT/README.md" "$PHLO_DEV_ROOT/LICENSE" \
+        "$PHLO_DEV_ROOT/src" "$DEV_INSTALL_ROOT/phlo/"
+    chmod -R u+w "$DEV_INSTALL_ROOT/phlo"
     # Workspace paths hold no spaces, so a plain word list carries the arguments
     # and leaves "$@" (the image command) untouched.
-    install_args=""
+    install_args="-e $DEV_INSTALL_ROOT/phlo"
     for package in $packages; do
         if [ -f "$PHLO_DEV_ROOT/packages/$package/pyproject.toml" ]; then
             cp -R "$PHLO_DEV_ROOT/packages/$package" "$DEV_INSTALL_ROOT/packages/"
@@ -63,10 +70,8 @@ if [ "$PHLO_DEV_MODE" = "true" ] && [ -f "$PHLO_DEV_ROOT/pyproject.toml" ]; then
             export PYTHONPATH="$PHLO_DEV_ROOT/packages/$package/src:$PYTHONPATH"
         fi
     done
-    if [ -n "$install_args" ]; then
-        # shellcheck disable=SC2086
-        install_editable /tmp/phlo-workspace-package-install.log $install_args
-    fi
+    # shellcheck disable=SC2086
+    install_editable /tmp/phlo-workspace-package-install.log $install_args
     # A command run later with `exec` does not inherit this shell's PYTHONPATH and
     # would run the image's phlo; phlo's own commands read it from here.
     printf '%s' "$PYTHONPATH" >/tmp/phlo-dev-pythonpath
