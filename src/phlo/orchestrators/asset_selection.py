@@ -22,7 +22,7 @@ class SelectionError(ValueError):
 
 
 def reachable(start: set[str], edges: Mapping[str, set[str]]) -> set[str]:
-    """``start`` and everything its edges lead to."""
+    """Everything in ``start``, and everything its edges lead to."""
     seen = set(start)
     pending = list(start)
     while pending:
