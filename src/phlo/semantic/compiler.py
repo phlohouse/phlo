@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import re
 from collections import deque
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -30,7 +31,7 @@ from phlo.semantic.definitions import (
     SemanticLayer,
     SemanticModel,
 )
-from phlo.semantic.errors import SemanticQueryError
+from phlo.semantic.errors import SemanticDefinitionError, SemanticQueryError
 from phlo.semantic.expressions import (
     parse,
     qualify,
@@ -39,6 +40,7 @@ from phlo.semantic.expressions import (
 )
 
 MAX_ITEMS = 50
+_COUNTS = frozenset({"count", "count_distinct", "sum_boolean"})
 _OUTPUT_NAME = re.compile(r"^[a-z][a-z0-9_]{0,127}$")
 
 
@@ -51,7 +53,9 @@ class SemanticQuery:
     ``ordered_at__month``. ``where`` filters rows by dimensions before
     aggregating; ``having`` filters the result by output column names.
     ``order_by`` items are output names, ``-name`` or ``name desc`` for
-    descending. ``aliases`` renames output columns.
+    descending. ``aliases`` renames output columns. ``shown`` lists the metrics
+    and dimensions in the order of the result's columns: by default the
+    dimensions come first.
     """
 
     metrics: tuple[str, ...] = ()
@@ -61,6 +65,8 @@ class SemanticQuery:
     order_by: tuple[str, ...] = ()
     limit: int | None = None
     aliases: tuple[tuple[str, str], ...] = ()
+    offset: int = 0
+    shown: tuple[str, ...] = ()
 
     def output_name(self, item: str) -> str:
         return dict(self.aliases).get(item, item)
@@ -106,6 +112,10 @@ class _Leaf:
     model: SemanticModel
     measure: Measure
     filters: tuple[str, ...]
+
+
+def _is_a_number_but_zero(node: exp.Expr) -> bool:
+    return isinstance(node, exp.Literal) and not node.is_string and float(node.this) != 0
 
 
 @dataclass
@@ -198,8 +208,11 @@ def _model_dimension(
 
 def available_dimensions(layer: SemanticLayer) -> list[str]:
     """Every dimension reference that resolves, qualified where a bare name is ambiguous."""
+    # A bare name is a primary entity before it is a dimension.
     counts: dict[str, int] = {}
     for model in layer.models:
+        if model.primary_entity is not None:
+            counts[model.primary_entity.name] = counts.get(model.primary_entity.name, 0) + 1
         for dimension in model.dimensions:
             counts[dimension.name] = counts.get(dimension.name, 0) + 1
     names: list[str] = []
@@ -268,15 +281,20 @@ class SemanticCompiler:
             ctes.append(self._aggregate(base, dimensions, plan, query.where))
         dim_columns = [f"d_{index}" for index in range(len(dimensions))]
         source, keys = _combine(bases, dim_columns, ctes)
-        selected = [
-            f"{keys[column]} AS {_quote(query.output_name(dimension.reference))}"
+        if len(bases) > 1:
+            metric_sql = {
+                name: _with_zero_counts(sql, plan.leaves.values())
+                for name, sql in metric_sql.items()
+            }
+        value_sql = {
+            dimension.reference: keys[column]
             for column, dimension in zip(dim_columns, dimensions, strict=True)
-        ]
-        for name in query.metrics:
-            selected.append(f"{metric_sql[name]} AS {_quote(query.output_name(name))}")
+        } | metric_sql
+        shown = query.shown or (*query.dimensions, *query.metrics)
+        selected = [f"{value_sql[item]} AS {_quote(query.output_name(item))}" for item in shown]
         ctes.append(f"{_quote('semantic_query')} AS (SELECT {', '.join(selected)} FROM {source})")
 
-        output_names = [query.output_name(item) for item in (*query.dimensions, *query.metrics)]
+        output_names = [query.output_name(item) for item in shown]
         outer = f"WITH {', '.join(ctes)} SELECT * FROM {_quote('semantic_query')}"
         having = [self._having(item, output_names) for item in query.having]
         if having:
@@ -286,13 +304,15 @@ class SemanticCompiler:
             outer += " ORDER BY " + ", ".join(order)
         if query.limit is not None:
             outer += f" LIMIT {int(query.limit)}"
+        if query.offset:
+            outer += f" OFFSET {int(query.offset)}"
         try:
             sql = sqlglot.transpile(outer, write=dialect)[0]
         except SqlglotError as exc:
             raise SemanticQueryError(f"the query cannot be written for {dialect}: {exc}") from exc
 
-        columns = [
-            OutputColumn(
+        columns = {
+            dimension.reference: OutputColumn(
                 name=query.output_name(dimension.reference),
                 kind="dimension",
                 reference=dimension.reference,
@@ -300,23 +320,21 @@ class SemanticCompiler:
                 description=dimension.definition.description,
             )
             for dimension in dimensions
-        ]
+        }
         for name in query.metrics:
             metric = layer.metric(name)
             assert metric is not None
-            columns.append(
-                OutputColumn(
-                    name=query.output_name(name),
-                    kind="metric",
-                    reference=name,
-                    label=metric.label,
-                    description=metric.description,
-                )
+            columns[name] = OutputColumn(
+                name=query.output_name(name),
+                kind="metric",
+                reference=name,
+                label=metric.label,
+                description=metric.description,
             )
         return CompiledQuery(
             sql=sql,
             dialect=dialect,
-            columns=tuple(columns),
+            columns=tuple(columns[item] for item in shown),
             models=tuple(base.name for base in bases),
         )
 
@@ -329,6 +347,8 @@ class SemanticCompiler:
             raise SemanticQueryError(f"a query may ask for at most {MAX_ITEMS} items")
         if query.limit is not None and query.limit < 0:
             raise SemanticQueryError("limit must not be negative")
+        if query.offset < 0:
+            raise SemanticQueryError("offset must not be negative")
         for name in query.metrics:
             if layer.metric(name) is None:
                 raise SemanticQueryError(
@@ -370,6 +390,9 @@ class SemanticCompiler:
             if isinstance(node, exp.Column):
                 item = inputs.get(node.name) or MetricInput(name=node.name)
                 return parse(f"({self._input_sql(plan, item, filters)})", what="metric")
+            if isinstance(node, exp.Div) and not _is_a_number_but_zero(node.expression):
+                # As in a ratio, a division by zero has no result on any engine.
+                node.set("expression", exp.func("NULLIF", node.expression, exp.Literal.number(0)))
             return node
 
         return render(tree.transform(swap))
@@ -404,9 +427,14 @@ class SemanticCompiler:
                 f"dimension {dimension.reference!r} cannot be reached from semantic model "
                 f"{base.name!r}: no foreign entity leads to {dimension.model.name!r}"
             )
+        if path and dimension.definition is dimension.model.primary_entity:
+            # The foreign key says it already, also where the other table lacks that row.
+            left, entity, _ = path.pop()
+            tree = qualify(entity.sql, left.name)
+        else:
+            tree = qualify(dimension.sql, dimension.model.name)
         for step in path:
             joins.setdefault(step[2].name, list(step))
-        tree = qualify(dimension.sql, dimension.model.name)
         if dimension.grain is not None:
             tree = exp.TimestampTrunc(this=tree, unit=exp.var(dimension.grain.upper()))
         return tree
@@ -481,6 +509,19 @@ class SemanticCompiler:
                 )
             order.append(_quote(name) + (" DESC" if descending else "") + " NULLS LAST")
         return order
+
+
+def check_metrics(layer: SemanticLayer) -> None:
+    """Raise ``SemanticDefinitionError`` for a metric that cannot be asked for.
+
+    Loading does not see that, such as a filter on a dimension that is not there.
+    """
+    compiler = SemanticCompiler(layer)
+    for metric in layer.metrics:
+        try:
+            compiler.compile(SemanticQuery(metrics=(metric.name,)))
+        except SemanticQueryError as exc:
+            raise SemanticDefinitionError(f"metric {metric.name!r}: {exc}") from exc
 
 
 @dataclass(frozen=True)
@@ -675,6 +716,15 @@ def _combine(
         source = " CROSS JOIN ".join(_quote(f"m_{base.name}") for base in bases)
         keys = {}
     return source, keys
+
+
+def _with_zero_counts(sql: str, leaves: Iterable[_Leaf]) -> str:
+    """``sql`` with 0 for a count of a model that has no rows for a value of the dimensions."""
+    for leaf in leaves:
+        if leaf.measure.agg in _COUNTS:
+            column = f"{_quote(f'm_{leaf.model.name}')}.{_quote(leaf.alias)}"
+            sql = sql.replace(column, f"COALESCE({column}, 0)")
+    return sql
 
 
 def _relation(model: SemanticModel) -> str:

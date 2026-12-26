@@ -10,12 +10,14 @@ import {
 } from '@/lib/data/api/file-tables'
 import { getAlerts, getHostJobs } from '@/lib/data/api/host'
 import {
+  isNextRun,
   scheduleWords,
   schedules,
   things,
   waitWords,
   waits,
 } from '@/lib/file-tables'
+import { useRefresh } from '@/lib/use-refresh'
 import { atHour, clock, moment, useTimeZone } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { counted, errorWords, sentence } from '@/lib/words'
@@ -32,6 +34,7 @@ import { PickFile } from '@/components/file-tables/pick-file'
 import { FilesLate } from '@/components/file-tables/late'
 import { AlertsSetting } from '@/components/host/alerts'
 import { useLoad } from '@/components/file-tables/use-load'
+import { NoFileTable } from '@/components/file-tables/no-table'
 import { PageHeader } from '@/components/phlo/page'
 import { PageSkeleton } from '@/components/phlo/states'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -57,6 +60,7 @@ export const Route = createFileRoute('/_app/file-tables/$table/keep')({
     meta: [{ title: `Keep ${params.table} up to date · phlo` }],
   }),
   pendingComponent: PageSkeleton,
+  notFoundComponent: NoFileTable,
   component: KeepPage,
 })
 
@@ -250,19 +254,35 @@ function local(cron: string, zone: string, projectZone: string) {
   return here === clock(at, projectZone) ? null : here
 }
 
-function Folder({
-  env,
-  page: { file, about },
-}: {
-  env: Env
-  page: FileTablePage
-}) {
+/** When phlo looks in the folder next, and what to call once another schedule is saved. */
+function useNextLook({ file, about }: FileTablePage, projectZone: string) {
+  const at = about?.next_at
+  // The orchestrator takes a moment to go by a schedule that was only just saved.
+  const next =
+    at &&
+    file.schedule &&
+    isNextRun(file.schedule, at, about.observed_at, projectZone)
+      ? { at, now: about.observed_at }
+      : null
+  const [saved, setSaved] = React.useState(0)
+  useRefresh(3, saved > 0 && next === null)
+  React.useEffect(() => {
+    if (!saved) return
+    const timer = window.setTimeout(() => setSaved(0), 60_000)
+    return () => window.clearTimeout(timer)
+  }, [saved])
+  return { next, onSaved: () => setSaved((times) => times + 1) }
+}
+
+function Folder({ env, page }: { env: Env; page: FileTablePage }) {
+  const { file } = page
   const router = useRouter()
   const zone = useTimeZone()
   const { projectZone } = Route.useRouteContext()
   const [schedule, setSchedule] = React.useState(
     file.schedule ?? schedules[0]?.value ?? '',
   )
+  const { next, onSaved } = useNextLook(page, projectZone)
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const { many } = things(file.table)
@@ -273,6 +293,7 @@ function Folder({
       await saveFileTableSchedule({
         data: { env, table: file.table, schedule: value },
       })
+      onSaved()
       await router.invalidate()
     } catch (reason) {
       setError(errorWords(reason))
@@ -311,8 +332,8 @@ function Folder({
       {isOn && !changed ? (
         <>
           <Said tone="info">
-            {about?.next_at
-              ? `phlo looks in ${file.folder} next at ${moment(about.next_at, zone, about.observed_at)}.`
+            {next
+              ? `phlo looks in ${file.folder} next at ${moment(next.at, zone, next.now)}.`
               : `phlo looks in ${file.folder} at the next time you chose.`}
           </Said>
           <Link

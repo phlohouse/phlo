@@ -33,10 +33,12 @@ from phlo_api.api.operation_controls import (
     _idempotency_hash,
     _migrate_operations_schema,
     audit_operation,
+    before_change,
     replay_or_execute,
     replay_or_execute_async,
     resolve_idempotency_claim,
 )
+from phlo_api.errors import BackendUnavailableError
 
 
 def test_operation_controls_import_does_not_require_posix_lock_module() -> None:
@@ -317,6 +319,47 @@ def test_idempotency_outcome_unknown_after_provider_exception_sync(
     assert info.value.status_code == 409
     assert info.value.detail == {"error": "idempotency_outcome_unknown"}
     assert calls == ["boom"]
+
+
+@pytest.mark.parametrize("use_async", [False, True])
+def test_a_failure_before_the_change_leaves_the_target_free(
+    monkeypatch, tmp_path: Path, use_async: bool
+) -> None:
+    """A look that failed changed nothing, so the next attempt may run."""
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+
+    def replay(key: str, execute):
+        kwargs = {
+            "idempotency_key": key,
+            "operation": "branch.merge",
+            "target": f"prod:{key}",
+            "exclusion_target": "prod",
+        }
+        if use_async:
+
+            async def execute_async():
+                return execute()
+
+            return asyncio.run(replay_or_execute_async(**kwargs, execute=execute_async))
+        return replay_or_execute(**kwargs, execute=execute)
+
+    def catalog_is_down() -> dict[str, Any]:
+        with before_change():
+            raise BackendUnavailableError("The catalog is down.")
+
+    with pytest.raises(BackendUnavailableError, match="The catalog is down"):
+        replay("first", catalog_is_down)
+    assert replay("first", lambda: {"ok": True}) == {"ok": True}
+
+    def failed_later() -> dict[str, Any]:
+        with before_change():
+            pass
+        raise RuntimeError("the change was sent")
+
+    with pytest.raises(RuntimeError):
+        replay("second", failed_later)
+    with pytest.raises(IdempotencyConflict):
+        replay("third", lambda: {"ok": True})
 
 
 def test_unresolved_claim_survives_expiry_until_safe_to_retry(monkeypatch, tmp_path: Path) -> None:

@@ -49,7 +49,7 @@ logs/
 .user.yml
 ```
 
-dbt normally needs a `profiles.yml` with the connection details. Phlo writes that file for you. You can add other connections to it and Phlo keeps them, but it does not keep comments.
+dbt normally needs a `profiles.yml` with the connection details. Phlo writes that file for you. You can add other connections and comments to it, and Phlo keeps them.
 
 ## 2. Tell dbt about the table it reads
 
@@ -132,6 +132,12 @@ uv run phlo materialize event_summary --partition 2025-01-15
 ```
 
 This builds the table and then runs the two tests.
+
+To load a seed file whose columns changed, name the seed in this tag. The whole table is replaced:
+
+```bash
+uv run phlo materialize countries --tag phlo/full_refresh_asset=countries
+```
 
 The commands `phlo dbt run` and `phlo dbt test` also exist. Use them only to debug a query. They leave no record in Dagster, so nobody can later see what ran.
 

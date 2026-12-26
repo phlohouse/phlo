@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
+from graphlib import TopologicalSorter
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,7 @@ from phlo_transform.settings import TransformSettings
 logger = get_logger(__name__)
 
 WORKSPACE_MARKER = "phlo.toml"
+_PROVIDER_TABLES = ("sources", "schedules")
 _SKIPPED_PARTS = {".phlo", ".venv", "dbt_packages", "node_modules", "target"}
 
 
@@ -105,6 +107,38 @@ class TransformWorkspace:
     sources: tuple[str, ...]
     source_assets: dict[str, str] = field(default_factory=dict)
     schedules: dict[str, str] = field(default_factory=dict)
+    _tests_of: dict[str, tuple[WorkspaceTest, ...]] = field(init=False, repr=False, compare=False)
+    _built_before: dict[str, tuple[str, ...]] = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        """Give each test to one model, which is built after the others that it reads."""
+
+        depends_on = {model.name: model.depends_on for model in self.models}
+        depth: dict[str, int] = {}
+        for name in TopologicalSorter(depends_on).static_order():
+            depth[name] = max((depth[dep] + 1 for dep in depends_on.get(name, ())), default=0)
+        tests_of: dict[str, tuple[WorkspaceTest, ...]] = {}
+        for test in self.tests:
+            if test.targets:
+                last = max(test.targets, key=lambda name: (depth.get(name, 0), name))
+                tests_of[last] = (*tests_of.get(last, ()), test)
+        object.__setattr__(self, "_tests_of", tests_of)
+        # Every step leads to a later model by depth and name, so they cannot form a circle.
+        built_before = {
+            model.name: tuple(
+                sorted(
+                    {
+                        *model.depends_on,
+                        *(name for test in tests_of.get(model.name, ()) for name in test.targets),
+                    }
+                    - {model.name}
+                )
+            )
+            for model in self.models
+        }
+        object.__setattr__(self, "_built_before", built_before)
+
+    contracts: dict[str, dict[str, str | None]] = field(default_factory=dict)
 
     def cron_for(self, model_name: str) -> str | None:
         """Return the cron the project gives a model; the last pattern that fits decides."""
@@ -126,10 +160,15 @@ class TransformWorkspace:
 
         return next((model for model in self.models if model.name == name), None)
 
-    def tests_for(self, model_name: str) -> tuple[WorkspaceTest, ...]:
-        """Return every test that targets a model."""
+    def built_before(self, model_name: str) -> tuple[str, ...]:
+        """Return the models that have to be there first: for its SQL, and for its tests."""
 
-        return tuple(test for test in self.tests if model_name in test.targets)
+        return self._built_before.get(model_name, ())
+
+    def tests_for(self, model_name: str) -> tuple[WorkspaceTest, ...]:
+        """Return the tests that run once a model is built."""
+
+        return self._tests_of.get(model_name, ())
 
     def test_sql(self, test: WorkspaceTest) -> str | None:
         """Return the query in ``tests/`` behind a test, or None when phlo-transform wrote it."""
@@ -214,14 +253,63 @@ def load_source_assets(root: Path) -> dict[str, str]:
     """
 
     sources = _provider_table(root, "sources")
-    return {str(source): asset for source, asset in sources.items() if isinstance(asset, str)}
+    if wrong := [source for source, asset in sources.items() if not isinstance(asset, str)]:
+        raise _unusable(
+            root,
+            "sources",
+            [f"{source}: name the asset in quotes" for source in wrong],
+            'Write a line such as "raw.orders" = "my_asset", with the table in quotes too',
+        )
+    return dict(sources)
 
 
-def _provider_table(root: Path, name: str) -> dict[str, Any]:
-    """Return ``[phlo_transform.<name>]`` from ``phlo.toml``, which the engine ignores."""
+def _unusable(
+    root: Path, table: str, problems: list[str], suggestion: str
+) -> PhloCapabilitySetupError:
+    return PhloCapabilitySetupError(
+        capability="transform",
+        required=True,
+        message=f"[phlo_transform.{table}] in {root / WORKSPACE_MARKER} cannot be used: "
+        + "; ".join(problems),
+        suggestions=[suggestion],
+    )
+
+
+def load_contracts(
+    root: Path, models: tuple[WorkspaceModel, ...]
+) -> dict[str, dict[str, str | None]]:
+    """The columns, with their types, that each model with an enforced contract promises."""
+
+    entries = _document(root).get("model")
+    if not isinstance(entries, dict):
+        return {}
+    found: dict[str, dict[str, str | None]] = {}
+    for model in models:
+        # The engine reads the name with its dots or with underscores for them.
+        parts = [
+            entries.get(name) for name in dict.fromkeys([model.name, model.name.replace(".", "_")])
+        ]
+        settings = [part for part in parts if isinstance(part, dict)]
+        contracts = [
+            part["contract"] for part in settings if isinstance(part.get("contract"), dict)
+        ]
+        if not any(contract.get("enforced") is True for contract in contracts):
+            continue
+        found[model.name] = {
+            str(name): str(column["type"])
+            if isinstance(column, dict) and column.get("type")
+            else None
+            for part in settings
+            for name, column in (part.get("columns") or {}).items()
+        }
+    return found
+
+
+def _document(root: Path) -> dict[str, Any]:
+    """``phlo.toml`` with its other files, or nothing when they cannot be read."""
 
     try:
-        payload = read_workspace_document(root)
+        return read_workspace_document(root)
     except (OSError, ValueError) as exc:
         logger.warning(
             "phlo_transform_workspace_config_unreadable",
@@ -229,7 +317,19 @@ def _provider_table(root: Path, name: str) -> dict[str, Any]:
             error=str(exc),
         )
         return {}
-    section = payload.get("phlo_transform")
+
+
+def _provider_table(root: Path, name: str) -> dict[str, Any]:
+    """Return ``[phlo_transform.<name>]`` from ``phlo.toml``, which the engine ignores."""
+
+    section = _document(root).get("phlo_transform")
+    if isinstance(section, dict) and (unknown := sorted(section.keys() - _PROVIDER_TABLES)):
+        raise _unusable(
+            root,
+            unknown[0],
+            ["nothing reads it"],
+            f"Phlo reads {' and '.join(f'[phlo_transform.{known}]' for known in _PROVIDER_TABLES)}",
+        )
     table = section.get(name) if isinstance(section, dict) else None
     return table if isinstance(table, dict) else {}
 
@@ -251,13 +351,7 @@ def load_schedules(root: Path, models: tuple[WorkspaceModel, ...]) -> dict[str, 
         if not any(fnmatchcase(model.name, pattern) for model in models):
             problems.append(f"{pattern}: no model has a name like this")
     if problems:
-        raise PhloCapabilitySetupError(
-            capability="transform",
-            required=True,
-            message=f"[phlo_transform.schedules] in {root / WORKSPACE_MARKER} cannot be used: "
-            + "; ".join(problems),
-            suggestions=['Write a line such as "gold.*" = "0 6 * * *"'],
-        )
+        raise _unusable(root, "schedules", problems, 'Write a line such as "gold.*" = "0 6 * * *"')
     return {str(pattern): str(cron) for pattern, cron in schedules.items()}
 
 
@@ -362,8 +456,7 @@ def load_workspace(
                 + (f": {detail[-1]}" if detail else "")
             ),
             suggestions=[
-                f"Run: phlo-transform --root {root} check",
-                "Fix the reported diagnostics and retry",
+                "Fix what it names, then run: phlo transform check",
             ],
         )
     sources = tuple(
@@ -380,6 +473,7 @@ def load_workspace(
         sources=sources,
         source_assets=load_source_assets(root),
         schedules=load_schedules(root, models),
+        contracts=load_contracts(root, models),
     )
     logger.info(
         "phlo_transform_workspace_loaded",
@@ -397,6 +491,7 @@ __all__ = [
     "WorkspaceTest",
     "discover_workspaces",
     "find_workspace",
+    "load_contracts",
     "load_schedules",
     "load_source_assets",
     "load_workspace",

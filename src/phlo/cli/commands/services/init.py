@@ -48,6 +48,7 @@ from phlo.cli.commands.services.utils import (
     generate_compose_or_fail,
     get_phlo_dir,
     grant_dev_access,
+    inline_service_definitions,
     prepare_api_runtime_directories,
     project_settings,
     replaced_local_edits,
@@ -93,6 +94,7 @@ from phlo.infrastructure.sign_in import (
     LOCAL_SIGN_IN_EMAIL,
     LOCAL_SIGN_IN_SERVICES,
     NO_AUTH_AUTHENTICATION,
+    authentication_env,
     local_subject,
 )
 from phlo.infrastructure.utils import compose_project_name
@@ -565,7 +567,7 @@ def init_cmd(
         services_to_install, {**existing_env_local, **env_overrides, **os.environ}
     ):
         raise click.ClickException(" ".join(unsupported))
-    env_overrides = apply_sign_in_defaults(services_to_install, env_overrides)
+    env_overrides = apply_sign_in_defaults(services_to_install, env_overrides, existing_config)
     env_overrides = apply_notebook_defaults(services_to_install, env_overrides, existing_config)
     env_overrides = apply_action_defaults(services_to_install, env_overrides)
     env_overrides = apply_preview_defaults(
@@ -586,6 +588,12 @@ def init_cmd(
     # Stage build inputs only after service-file validation succeeds.
     env_overrides = apply_uv_lock_env_override(phlo_dir, env_overrides)
     limits = container_limits(existing_config)
+    env_values = {
+        **authentication_env(existing_config),
+        **os.environ,
+        **env_overrides,
+        **existing_env_local,
+    }
     compose_content = generate_compose_or_fail(
         composer,
         services_to_install,
@@ -594,7 +602,7 @@ def init_cmd(
         service_dev_mode=service_dev,
         phlo_src_path=phlo_src_path,
         user_overrides=user_overrides,
-        env_values={**os.environ, **env_overrides, **existing_env_local},
+        env_values=env_values,
         deployment_profile="production" if production else "development",
         publish_all_interfaces=publish_all_interfaces,
         container_limits=limits,
@@ -606,7 +614,7 @@ def init_cmd(
             services_to_install,
             phlo_dir,
             user_overrides=user_overrides,
-            env_values={**os.environ, **env_overrides, **existing_env_local},
+            env_values=env_values,
             publish_all_interfaces=publish_all_interfaces,
             container_limits=limits,
         )
@@ -1166,10 +1174,7 @@ def _orchestrator_code_location() -> str:
 
 
 def _require_no_other_provider(effective: Mapping[str, str], *, allowed: str) -> None:
-    if any(
-        effective.get(name) not in {None, "", allowed}
-        for name in ("PHLO_AUTHENTICATION_PROVIDER", "PHLO_AUTHENTICATION_METHOD")
-    ):
+    if effective.get("PHLO_AUTHENTICATION_PROVIDER") not in {None, "", allowed}:
         raise click.ClickException(
             "Remove the conflicting authentication provider before local onboarding."
         )
@@ -1191,17 +1196,36 @@ def _require_local_sign_in(config: dict, effective: Mapping[str, str]) -> None:
         )
 
 
+def _own_code_locations(config: dict) -> str | None:
+    """Name the setting that has the orchestrator serve other code locations, if any.
+
+    That is another command, or another version of a file that the command
+    reads. The rest, such as memory or a port, leaves the location as it is.
+    """
+    overrides = _get_service_overrides(config)
+    for name, service in ServiceDiscovery().discover().items():
+        override = overrides.get(name) or {}
+        if not service.orchestrator or override.get("enabled") is False:
+            continue
+        if override.get("command"):
+            return f"services.{name}.command"
+        command = str(service.compose.get("command") or "")
+        for file in override.get("files") or {}:
+            if Path(file).name in command:
+                return f"services.{name}.files"
+    return None
+
+
 def _require_untouched_security(config: dict, effective: Mapping[str, str]) -> None:
     """Refuse onboarding over environment mappings or security set up by hand."""
     if effective.get("PHLO_V1_ENVIRONMENTS"):
         raise click.ClickException(
             "Move runtime environment mappings into phlo.yaml before development onboarding."
         )
-    if not config.get("environments") and any(
-        config.get("services", {}).get(name) for name in ("dagster", "nessie")
-    ):
+    if not config.get("environments") and (changed := _own_code_locations(config)):
         raise click.ClickException(
-            "Configure the actual Dagster location, Nessie ref and local Compose project in phlo.yaml environments before onboarding a customized provider stack."
+            f"Say under `environments:` in phlo.yaml which code location Observatory shows: "
+            f"{changed} makes the orchestrator serve its own."
         )
     if config.get("authentication"):
         raise click.ClickException(
@@ -1316,7 +1340,6 @@ def _configure_observatory_dev(
     from phlo.config.project import LOCAL_ENVIRONMENT
 
     original = copy.deepcopy(config)
-    env = config.setdefault("env", {})
     effective = load_project_env(config_file.parent)
     environment = effective.get("PHLO_ENVIRONMENT", "development")
     if no_auth:
@@ -1338,10 +1361,9 @@ def _configure_observatory_dev(
         copy.deepcopy(NO_AUTH_AUTHENTICATION) if no_auth else {"provider": "jwt"}
     )
     config["api"] = {"authorization": {"backend": "default", "mode": "required"}}
-    env.update({"PHLO_AUTHORIZATION_MODE": "required"})
     # Without sign-in, and outside development, the stack keeps its own environment.
     if development and not no_auth:
-        env["PHLO_ENVIRONMENT"] = "development"
+        config.setdefault("env", {})["PHLO_ENVIRONMENT"] = "development"
     config.setdefault(
         "environments",
         {
@@ -1356,18 +1378,6 @@ def _configure_observatory_dev(
     services = config.setdefault("services", {})
     for name in (*enable, *(() if no_auth else LOCAL_SIGN_IN_SERVICES)):
         services.setdefault(name, {})["enabled"] = True
-    api_environment = services.setdefault("phlo-api", {}).setdefault("environment", {})
-    if not no_auth:
-        # A stack moving from --no-auth to sign-in must not keep the no-login user.
-        api_environment.pop("PHLO_AUTH_DEV_MODE", None)
-    api_environment.update(
-        {
-            **({"PHLO_ENVIRONMENT": "development"} if development and not no_auth else {}),
-            "PHLO_AUTHENTICATION_PROVIDER": "static" if no_auth else "jwt",
-            "PHLO_AUTHORIZATION_MODE": "required",
-            **({"PHLO_AUTH_DEV_MODE": "true"} if no_auth else {}),
-        }
-    )
     try:
         ProjectConfig.model_validate(config)
     except ValidationError as exc:
@@ -1409,11 +1419,9 @@ def _select_initial_services(
     env_overrides: dict,
     profiles: tuple[str, ...],
 ) -> tuple[ServiceSelectionPlan, list[ServiceDefinition]]:
-    inline_services = [
-        ServiceDefinition.from_inline(name, cfg)
-        for name, cfg in user_overrides.items()
-        if isinstance(cfg, dict) and cfg.get("type") == "inline"
-    ]
+    inline_services = inline_service_definitions(
+        {"services": {**(existing_config.get("services") or {}), **user_overrides}}
+    )
     requested_profiles = tuple(
         dict.fromkeys(profile.strip() for profile in profiles if profile.strip())
     )

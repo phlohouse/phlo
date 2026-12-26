@@ -16,7 +16,7 @@ from click.testing import CliRunner
 
 from phlo.cli.config import config as config_group
 from phlo.cli.main import cli
-from phlo.config_schema import InfrastructureConfig, ServiceConfig
+from phlo.config_schema import InfrastructureConfig, ServiceOverride
 
 
 def _envelope(result):
@@ -28,9 +28,7 @@ def _envelope(result):
 
 
 def test_config_show_supports_yaml_and_json(monkeypatch) -> None:
-    infra = InfrastructureConfig(
-        services={"dagster": ServiceConfig(service_name="dagster-webserver")}
-    )
+    infra = InfrastructureConfig(services={"dagster": ServiceOverride(memory="2g")})
     monkeypatch.setattr("phlo.cli.config.load_infrastructure_config", lambda: infra)
 
     runner = CliRunner()
@@ -38,11 +36,11 @@ def test_config_show_supports_yaml_and_json(monkeypatch) -> None:
     yaml_result = runner.invoke(config_group, ["inspect"])
     assert yaml_result.exit_code == 0
     assert "Effective Infrastructure Configuration" in yaml_result.output
-    assert "dagster-webserver" in yaml_result.output
+    assert "2g" in yaml_result.output
 
     json_result = runner.invoke(config_group, ["inspect", "--json"])
     assert json_result.exit_code == 0
-    assert '"dagster-webserver"' in json_result.output
+    assert '"2g"' in json_result.output
 
 
 def test_config_validate_handles_missing_and_defaulted_infrastructure(
@@ -68,7 +66,7 @@ def test_config_validate_reports_schema_errors(tmp_path, monkeypatch) -> None:
         yaml.safe_dump(
             {
                 "infrastructure": {
-                    "container_naming_pattern": "invalid",
+                    "container_backend": "invalid",
                 }
             }
         )
@@ -78,7 +76,7 @@ def test_config_validate_reports_schema_errors(tmp_path, monkeypatch) -> None:
 
     assert result.exit_code == 1
     assert "Validation Error" in result.output
-    assert "container_naming_pattern" in result.output
+    assert "container_backend" in result.output
 
 
 def test_config_commands_report_malformed_yaml_without_traceback(tmp_path, monkeypatch) -> None:
@@ -205,10 +203,7 @@ def test_public_config_preserves_canonical_overrides_and_metadata(tmp_path, monk
             "files": {"dagster/dagster.yaml": {"source": "instance.yaml"}},
         },
         "grafana": {
-            "service_name": "metrics",
-            "container_name": "custom-metrics",
-            "host": "metrics.example.com",
-            "internal_host": "metrics-internal",
+            "memory": "2g",
             "files": {
                 "grafana/dashboards/infrastructure.json": {
                     "source": "dashboard.json",
@@ -227,7 +222,6 @@ def test_public_config_preserves_canonical_overrides_and_metadata(tmp_path, monk
     shown = runner.invoke(cli, ["config", "inspect", "--json"])
     assert shown.exit_code == 0, shown.output
     effective = json.loads(shown.stdout)["data"]["infrastructure"]["services"]
-    assert effective["dagster"]["service_name"] == "dagster"
     assert effective["dagster"]["files"] == {
         "dagster/dagster.yaml": {"source": "instance.yaml", "mode": "merge"}
     }
@@ -307,7 +301,7 @@ def test_a_wrong_phlo_yaml_value_is_named_without_a_traceback(
         ("format_version: 99\n", "Install a newer phlo"),
         ("api:\n  audti: true\n", "api -> audti"),
         ("infrastructure:\n  memory_limit: false\n", "memory_limit"),
-        ("infrastructure:\n  container_naming_pattern: '{project}-{name}'\n", "{service} only"),
+        ("infrastructure:\n  container_naming_pattern: '{project}'\n", "container_naming_pattern"),
         ("env: [A]\n", "env"),
     ],
 )

@@ -24,6 +24,7 @@ const state = {
       refs: [{ name: 'candidate' }],
       engines: [{ id: 'trino', status: 'configured' }],
       saved: [],
+      saving: { personal: true, canShare: true },
     },
   },
 }

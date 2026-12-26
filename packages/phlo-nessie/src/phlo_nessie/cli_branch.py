@@ -161,9 +161,9 @@ def branch():
     "--json", "format", flag_value="json", default="table", help="Return a structured result."
 )
 def list(all: bool, format: str):
-    """List all branches.
+    """List all branches, and with --all the tags too.
 
-    Shows branch name, head commit hash, and default branch indicator.
+    Shows each name, its type, head commit hash, and default branch indicator.
 
     Examples:
         phlo branch list
@@ -178,15 +178,19 @@ def list(all: bool, format: str):
     )
     try:
         client = get_nessie_client()
+        from pynessie.model import Tag
 
         refs = []
 
         for branch_ref in _list_references(client):
+            ref_type = "tag" if isinstance(branch_ref, Tag) else "branch"
+            if ref_type == "tag" and not all:
+                continue
             ref_hash = _ref_hash(branch_ref)
             refs.append(
                 {
                     "name": branch_ref.name,
-                    "type": "branch",
+                    "type": ref_type,
                     "hash": ref_hash[:8] if ref_hash else "unknown",
                     "is_default": branch_ref.name == get_nessie_settings().nessie_default_ref,
                 }
@@ -212,8 +216,8 @@ def list(all: bool, format: str):
             )
             click.echo(json.dumps(refs, indent=2))
         else:
-            table = Table(title="Nessie Branches")
-            table.add_column("Branch Name", style="cyan")
+            table = Table(title="Nessie References" if all else "Nessie Branches")
+            table.add_column("Name", style="cyan")
             table.add_column("Type", style="green")
             table.add_column("Head Hash", style="magenta")
             table.add_column("Default", justify="center")
@@ -302,7 +306,7 @@ def create(branch_name: str, from_ref: str, output_json: bool):
             raise user_error(
                 "reference not found",
                 details={"Reference": from_ref},
-                run="phlo branch list",
+                run="phlo branch list --all",
             )
 
         try:

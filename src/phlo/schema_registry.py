@@ -225,7 +225,7 @@ def deserialize_schema(schema_json: str) -> NormalizedSchema:
         FieldSpec(
             name=f["name"],
             dtype=f["dtype"],
-            nullable=f["nullable"],
+            nullable=f.get("nullable", True),
             default=f.get("default"),
         )
         for f in data["fields"]

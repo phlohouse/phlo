@@ -31,7 +31,7 @@ services:
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `DUCKLAKE_CATALOG` | a SQLite file in the project | `postgres` for the stack's own PostgreSQL, or `postgres:postgresql://...` for another |
-| `DUCKLAKE_METADATA_SCHEMA` | the database's default schema | The PostgreSQL schema that holds DuckLake's own tables |
+| `DUCKLAKE_METADATA_SCHEMA` | `ducklake` in the stack's own PostgreSQL, otherwise the database's default schema | The PostgreSQL schema that holds DuckLake's own tables |
 
 Give the catalogue its own schema in a hosted database. Some, such as Supabase, publish everything in the `public` schema through a web API. A SQLite catalogue has no schemas, so Phlo refuses the second setting there.
 
@@ -45,7 +45,7 @@ Only `s3://` addresses work.
 | `DUCKLAKE_S3_ACCESS_KEY_ID` | the enabled store's, or the `S3_ACCESS_KEY_ID` secret | Access key |
 | `DUCKLAKE_S3_SECRET_ACCESS_KEY` | the enabled store's, or the `S3_SECRET_ACCESS_KEY` secret | Secret key. Set both keys or neither |
 | `DUCKLAKE_S3_ENDPOINT` | Amazon S3 | Address of another storage service. `http://` turns encryption off |
-| `DUCKLAKE_S3_REGION` | `us-east-1` | The bucket's region. Use `auto` for R2 |
+| `DUCKLAKE_S3_REGION` | the enabled store's, otherwise DuckDB's own (`us-east-1`) | The bucket's region. Use `auto` for R2 |
 | `DUCKLAKE_S3_URL_STYLE` | `path` with an endpoint, otherwise `vhost` | Whether the bucket name is in the path or the host name |
 | `DUCKLAKE_S3_CREDENTIAL_CHAIN` | `false` | Use the AWS sign-in of the machine (environment, profile or instance role) instead of keys |
 

@@ -1,3 +1,5 @@
+"""Loads of the retail example: sales lines, products and stores, from files."""
+
 from __future__ import annotations
 
 import json
@@ -85,7 +87,7 @@ def read_historical_archive(data: Path) -> pd.DataFrame:
         Consumer(name="finance", usage="daily revenue close"),
         Consumer(name="analytics", usage="store performance marts"),
     ],
-    sla=SLA(freshness_hours=30, quality_threshold=1.0, notify=["retail-finance"]),
+    sla=SLA(freshness_hours=30),
 )
 def retail_sales_lines(partition_date: str) -> object:
     return dlt.resource(
@@ -108,7 +110,7 @@ def retail_sales_lines(partition_date: str) -> object:
     add_metadata_columns=True,
     owner="retail-master-data",
     consumers=[Consumer(name="merchandising", usage="product hierarchy")],
-    sla=SLA(freshness_hours=96, quality_threshold=1.0),
+    sla=SLA(freshness_hours=96),
 )
 def retail_products(partition_date: str) -> object:
     del partition_date
@@ -132,7 +134,7 @@ def retail_products(partition_date: str) -> object:
     add_metadata_columns=True,
     owner="retail-master-data",
     consumers=[Consumer(name="operations", usage="store hierarchy")],
-    sla=SLA(freshness_hours=192, quality_threshold=1.0),
+    sla=SLA(freshness_hours=192),
 )
 def retail_stores(partition_date: str) -> object:
     del partition_date
@@ -156,7 +158,7 @@ def retail_stores(partition_date: str) -> object:
     add_metadata_columns=True,
     owner="retail-marketing",
     consumers=[Consumer(name="finance", usage="discount attribution")],
-    sla=SLA(freshness_hours=48, quality_threshold=1.0),
+    sla=SLA(freshness_hours=48),
 )
 def retail_promotions(partition_date: str) -> object:
     del partition_date
@@ -180,7 +182,7 @@ def retail_promotions(partition_date: str) -> object:
     add_metadata_columns=True,
     owner="retail-operations",
     consumers=[Consumer(name="operations", usage="replenishment decisions")],
-    sla=SLA(freshness_hours=4, quality_threshold=1.0, notify=["retail-operations"]),
+    sla=SLA(freshness_hours=4),
 )
 def retail_inventory(partition_date: str) -> object:
     return dlt.resource(

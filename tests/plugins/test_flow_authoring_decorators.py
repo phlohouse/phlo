@@ -180,12 +180,7 @@ def test_contract_registers_governance_contract() -> None:
         {"name": "cs", "contact": None, "usage": None},
         {"name": "sales", "contact": "sales@example.com", "usage": None},
     ]
-    assert contracts[0].sla == {
-        "freshness_hours": 6,
-        "quality_threshold": 1.0,
-        "max_failures": None,
-        "notify": None,
-    }
+    assert contracts[0].sla == {"freshness_hours": 6}
 
 
 def test_access_registers_access_policy() -> None:

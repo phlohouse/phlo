@@ -248,6 +248,32 @@ class TestEnforceFunction:
         assert restored_result.variant == "deny"
         assert restored_result.reason_code == "default_deny"
 
+    @pytest.mark.parametrize(("lets_in", "expected"), [(True, "allow"), (False, "deny")])
+    def test_the_record_has_the_final_answer(self, lets_in: bool, expected: str) -> None:
+        """Another rule can let someone in, and then nothing says that they were refused."""
+        from phlo.security.enforcement import enforce
+
+        EnforcementContext.reset_instance()
+        context = EnforcementContext.get_instance()
+        context._identity_bridge = MagicMock()
+        context._authorization_backend = MagicMock()
+        context._authorization_backend.explain_decision.return_value = SimpleNamespace(
+            allowed=False, reason_code="default_deny", policy_id=None, explanation=""
+        )
+        context._audit_emitter = MagicMock()
+        try:
+            result = enforce(
+                principal=AuthPrincipal(subject="ann", principal_type="user"),
+                action="dataset.read",
+                resource=ResourceRef(resource_type="dataset", resource_id="sales"),
+                otherwise=lambda _backend, _who: lets_in,
+            )
+        finally:
+            EnforcementContext.reset_instance()
+        assert result.variant == expected
+        (recorded,) = context._audit_emitter.emit_authorization.call_args_list
+        assert recorded.kwargs["decision"] == expected
+
 
 class TestValidation:
     """Test startup validation."""

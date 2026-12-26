@@ -5,7 +5,7 @@ site, object storage (S3, Azure, GCS) or an IMAP mailbox and phlo keeps two
 tables up to date:
 
 - `<name>_files`: one row per file, email attachment or archive member, with
-  its path, version (sha256), media type, parser, metadata and status.
+  its path, version (its sha256 and the parser that read it), media type, parser, metadata and status.
 - `<name>_file_content`: the text and rows extracted from each file, each row
   naming the file and file version it came from.
 

@@ -127,6 +127,8 @@ function useSchemaContext(env: string, assetId?: string) {
   }, [env, source, target, detail, table])
   return {
     refs,
+    /** Where tables have no branches there are no two versions to choose from. */
+    branchless: refs?.branches.length === 0,
     source,
     target,
     table,
@@ -348,6 +350,7 @@ function SchemaDecisionWorkspace({
       setPending(false)
     }
   }
+  if (context.branchless) return null
   return (
     <Block
       title={recorded ? 'Decision recorded' : 'Decision needed'}

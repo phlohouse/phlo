@@ -30,7 +30,8 @@ from urllib.parse import quote, unquote, urlparse
 import psycopg2
 from phlo.config.env import project_env_value
 from phlo.config.project import runs_without_containers
-from phlo.infrastructure.config import get_project_name_from_config, load_infrastructure_config
+from phlo.infrastructure.config import get_project_name_from_config
+from phlo.infrastructure.containers import resolve_container_name
 from phlo.logging import get_logger, setup_logging
 
 logger = get_logger(__name__)
@@ -104,21 +105,8 @@ def _parse_db_uri(db_uri: str) -> dict[str, str]:
 
 
 def _resolve_container_name(service_name: str) -> str:
-    """Resolve Docker container name using infrastructure configuration.
-
-    Uses Phlo's infrastructure configuration when the service is defined,
-    falling back to the default naming pattern otherwise.
-
-    Example:
-        >>> _resolve_container_name("postgres")
-        'phlo-postgres-1'
-    """
-    project_name = get_project_name_from_config() or Path.cwd().name
-    infra = load_infrastructure_config()
-    service = infra.get_service(service_name)
-    if service:
-        return service.get_container_name(project_name, infra.container_naming_pattern)
-    return infra.container_naming_pattern.format(project=project_name, service=service_name)
+    """Return the name of the project's container for a service, such as phlo-postgres-1."""
+    return resolve_container_name(service_name, get_project_name_from_config() or Path.cwd().name)
 
 
 def _discover_schemas_via_docker(db_uri: str) -> list[str]:

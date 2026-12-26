@@ -28,16 +28,10 @@ from phlo.config.project import (
     get_configured_authorization_backend_name as get_configured_authorization_backend_name,
 )
 from phlo.config.project import (
-    get_container_name as get_container_name,
-)
-from phlo.config.project import (
     get_project_name_from_config as get_project_name_from_config,
 )
 from phlo.config.project import (
     get_regulated_config as get_regulated_config,
-)
-from phlo.config.project import (
-    get_service_config as get_service_config,
 )
 from phlo.config.project import (
     load_infrastructure_config as load_infrastructure_config,

@@ -82,6 +82,34 @@ def test_availability_distinguishes_read_query_and_write_policy(
     assert "test-secret" not in response.text
 
 
+def test_who_may_only_query_saves_for_themselves_and_not_for_the_workspace(configured, monkeypatch):
+    client = authenticated_client("analyst")
+
+    def save(scope):
+        return client.post(
+            "/api/v1/queries/saved?env=prod",
+            headers={"Idempotency-Key": scope},
+            json={"env": "prod", "name": "Orders", "sql": "SELECT 1", "scope": scope},
+        )
+
+    # The token of this client names its scopes, and writing is not one of them.
+    assert save("user").status_code == 403
+    # Who signs in on the page has a session without scopes.
+    monkeypatch.setattr("phlo_api.security_manifest.token_withholds", lambda *_: False)
+    own = save("user")
+    assert own.status_code == 201, own.text
+    assert save("workspace").status_code == 403
+    page = client.get("/api/v1/queries/saved?env=prod").json()
+    assert (page["can_share"], [item["scope"] for item in page["items"]]) == (False, ["user"])
+    gone = client.request(
+        "DELETE",
+        f"/api/v1/queries/saved/{own.json()['id']}?env=prod",
+        headers={"Idempotency-Key": "gone"},
+        json={"env": "prod", "expected_version": 1},
+    )
+    assert gone.status_code == 204
+
+
 @pytest.mark.parametrize(
     ("asks", "who", "allowed", "says"),
     [
@@ -177,7 +205,7 @@ def test_availability_fails_closed_without_exposing_backend_errors(configured, m
     async def unavailable(*args):
         raise HTTPException(503, "private backend detail")
 
-    monkeypatch.setattr(availability, "enforce_http_operation", unavailable)
+    monkeypatch.setattr(availability, "may_http_operation", unavailable)
     response = authenticated_client("operator").get("/api/v1/action-availability?env=prod")
     assert response.status_code == 200
     assert all(not item["allowed"] for item in response.json()["actions"].values())

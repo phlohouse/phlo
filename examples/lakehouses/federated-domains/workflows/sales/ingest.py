@@ -46,7 +46,7 @@ def read_deals(data_dir: Path = SALES_DIR) -> pd.DataFrame:
         Consumer(name="finance", usage="invoice-to-deal attribution"),
         Consumer(name="revenue-ops", usage="pipeline reporting"),
     ],
-    sla=SLA(freshness_hours=336, quality_threshold=1.0),
+    sla=SLA(freshness_hours=336),
     quality_checks=[check_stage_vocabulary, check_deal_ids_unique],
 )
 def sales_deals(partition_date: str) -> object:

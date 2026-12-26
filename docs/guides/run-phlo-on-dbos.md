@@ -160,7 +160,7 @@ Published to main at 81fc6c9f9d5dc45d84166b72622cddf149f3dfb9400736bf7618011352a
 
 ## Send alerts
 
-Follow [Send alerts](send-alerts.md). On a puddle, skip the `phlo services` commands there. Alerts about old data are sent only while `phlo worker` runs.
+Follow [Send alerts](send-alerts.md). On a puddle, skip the `phlo services` commands there. Alerts about old data and unusual loads are sent only while `phlo worker` runs.
 
 ## Run on several machines
 

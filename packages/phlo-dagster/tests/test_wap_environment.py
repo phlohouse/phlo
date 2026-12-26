@@ -1146,3 +1146,252 @@ def test_a_run_whose_target_moved_is_rebased_unless_they_changed_the_same_table(
                 "onto": "other-publisher",
             }
         ]
+
+
+def _staged(environment, name, *, assets=("orders",), data="audited"):
+    """A run that phlo launched, that succeeded and that wrote ``data`` to its branch."""
+    launch = wap_launch.prepare_wap_launch(logical_run_id=name, asset_selection=list(assets))
+    run = run_for(launch, physical=f"physical-{name}")
+    run.asset_selection = list(assets)
+    launch.record_launch_result(status="launched", dagster_run_id=run.run_id)
+    environment.catalog.refs[launch.branch] = data
+    return launch, run
+
+
+def _promote(*runs):
+    dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(sensor_context(list(runs)))
+
+
+def _clean(*runs):
+    dagster_wap_sensors.wap_branch_cleanup_sensor._raw_fn(sensor_context(list(runs)))
+
+
+@pytest.fixture
+def published_after_approval(environment, monkeypatch):
+    """Whether every run waits for a person, and no other hold applies."""
+    settings = SimpleNamespace(
+        second_gold_reviewer=False, require_merge_reason=False, settings_revision=1
+    )
+    monkeypatch.setattr(wap_sensors, "get_operational_settings", lambda: settings)
+    monkeypatch.setattr(dagster_wap_sensors, "_approval_assets", lambda _context: frozenset())
+
+    def require(approval: bool) -> None:
+        if approval:
+            environment.config.write_text(
+                environment.config.read_text(encoding="utf-8") + "  require_approval: true\n",
+                encoding="utf-8",
+            )
+        load_project_model.cache_clear()
+        load_wap_config.cache_clear()
+
+    return require
+
+
+def _undated_branches(environment, monkeypatch, *, launched_hours_ago):
+    """Branches as Nessie lists them, without a creation time, and reports of some age."""
+    catalog = environment.catalog
+    monkeypatch.setattr(
+        catalog,
+        "list_branches",
+        lambda: [
+            SimpleNamespace(name=name, hash=value, created_at=None)
+            for name, value in catalog.refs.items()
+        ],
+    )
+    moment = datetime.now(UTC) - timedelta(hours=launched_hours_ago)
+    for path in environment.evidence.directory.glob("*.json"):
+        report = json.loads(path.read_text(encoding="utf-8"))
+        path.write_text(json.dumps({**report, "created_at": moment.isoformat()}), encoding="utf-8")
+
+
+@pytest.mark.parametrize(("hours", "deleted"), [(23, False), (25, True)])
+def test_a_failed_run_is_deleted_after_a_day_on_a_catalogue_without_branch_dates(
+    environment, monkeypatch, published_after_approval, hours, deleted
+):
+    published_after_approval(False)
+    launch, run = _staged(environment, "failed-run")
+    run.status = dg.DagsterRunStatus.FAILURE
+    _promote(run)
+    _undated_branches(environment, monkeypatch, launched_hours_ago=hours)
+
+    _clean(run)
+
+    assert (launch.branch not in environment.catalog.refs) is deleted
+
+
+def test_cleanup_never_deletes_a_good_run_that_promotion_has_not_looked_at(
+    environment, monkeypatch, published_after_approval
+):
+    published_after_approval(False)
+    launch, run = _staged(environment, "over-the-weekend")
+    _undated_branches(environment, monkeypatch, launched_hours_ago=60)
+
+    _clean(run)
+    assert launch.branch in environment.catalog.refs
+
+    _promote(run)
+    assert environment.catalog.refs["qa"] == "audited"
+
+
+def test_a_held_run_that_was_re_executed_can_still_be_approved(
+    environment, monkeypatch, published_after_approval, tmp_path
+):
+    from phlo.wap_approval import decide
+
+    published_after_approval(True)
+    launch, run = _staged(environment, "held")
+    _promote(run)
+    again = run_for(launch, physical="re-executed")
+    again.status = dg.DagsterRunStatus.FAILURE
+    _undated_branches(environment, monkeypatch, launched_hours_ago=60)
+
+    _clean(again, run)
+    decide(tmp_path, "held", decision="approved", actor="alice")
+    _promote(run)
+
+    assert environment.catalog.refs["qa"] == "audited"
+
+
+def test_a_rejection_outlasts_a_catalogue_outage(environment, published_after_approval, tmp_path):
+    from phlo.wap_approval import decide
+
+    published_after_approval(True)
+    _, run = _staged(environment, "rejected")
+    _promote(run)
+    decide(tmp_path, "rejected", decision="rejected", actor="bob", reason="bad totals")
+    _promote(run)
+    environment.catalog.unavailable = True
+    _promote(run)
+    environment.catalog.unavailable = False
+    _promote(run)
+
+    report = environment.evidence.read_report("rejected")
+    assert (report["status"], report["failure_reason"]) == (
+        "promotion_blocked",
+        "approval_rejected",
+    )
+    rejections = [
+        o for o in environment.observations if o.get("merge_outcome") == "rejected_approval"
+    ]
+    assert len(rejections) == 1
+
+
+def _busy_target(environment, monkeypatch):
+    """A catalogue that can rebase, where another writer is first at the first publication."""
+    catalog = environment.catalog
+
+    def rebase(name, *, onto, expected_hash, onto_hash, message=None):
+        catalog.refs[name] = f"{expected_hash} on {onto_hash}"
+        return catalog.refs[name]
+
+    monkeypatch.setattr(catalog, "rebase_branch", rebase, raising=False)
+    merge = catalog.merge_branch
+    raced = []
+
+    def merge_branch(source, target="main", **pins):
+        if not raced:
+            raced.append(True)
+            catalog.refs[target] = "another-writer"
+        return merge(source, target, **pins)
+
+    monkeypatch.setattr(catalog, "merge_branch", merge_branch)
+
+
+def test_an_approval_holds_when_phlo_moves_the_run_onto_a_newer_target(
+    environment, monkeypatch, published_after_approval, tmp_path
+):
+    from phlo.orchestrators.wap.wait import outcome_from_report
+    from phlo.wap_approval import decide
+
+    published_after_approval(True)
+    _, run = _staged(environment, "approved")
+    _promote(run)
+    decide(tmp_path, "approved", decision="approved", actor="alice")
+    environment.catalog.refs["qa"] = "other-table"
+    _busy_target(environment, monkeypatch)
+
+    _promote(run)
+    # Refused once: --wait keeps waiting, since the next pass tries again.
+    report = environment.evidence.read_report("approved")
+    assert outcome_from_report(report, logical_run_id="approved", run_id="x") is None
+    _promote(run)
+
+    report = environment.evidence.read_report("approved")
+    assert report["status"] == "promoted"
+    assert report["approval"]["decided_by"] == "alice"
+    assert environment.catalog.refs["qa"] == "audited on other-table on another-writer"
+
+
+def test_an_approved_run_that_is_held_later_no_longer_waits_for_a_person(
+    environment, published_after_approval, tmp_path
+):
+    from phlo.wap_approval import decide
+
+    published_after_approval(True)
+    _, run = _staged(environment, "drifted")
+    _promote(run)
+    decide(tmp_path, "drifted", decision="approved", actor="alice")
+    environment.catalog.refs["qa"] = "same-table-changed"
+    _promote(run)
+
+    report = environment.evidence.read_report("drifted")
+    assert report["failure_reason"] == "target_hash_drift"
+    assert not report.get("review_message")
+    assert not report.get("review_required")
+
+
+def _cut_off_while_publishing(environment, monkeypatch, run):
+    class Killed(BaseException):
+        pass
+
+    def die(*_args, **_kwargs):
+        raise Killed
+
+    with monkeypatch.context() as patch:
+        patch.setattr(environment.catalog, "merge_branch", die)
+        with pytest.raises(Killed):
+            _promote(run)
+
+
+def test_a_publication_cut_off_half_way_is_settled_before_other_runs(
+    environment, monkeypatch, published_after_approval
+):
+    published_after_approval(False)
+    _, first = _staged(environment, "first", data="first-data")
+    _, second = _staged(environment, "second", assets=("customers",), data="second-data")
+    _cut_off_while_publishing(environment, monkeypatch, first)
+
+    _promote(second, first)  # Newest first, as Dagster lists them.
+
+    assert environment.evidence.read_report("first")["status"] == "promoted"
+
+
+@pytest.mark.parametrize("published", [True, False, None])
+def test_the_targets_history_settles_a_publication_another_writer_passed(
+    environment, monkeypatch, published_after_approval, published
+):
+    published_after_approval(False)
+    _, run = _staged(environment, "cut-off")
+    _cut_off_while_publishing(environment, monkeypatch, run)
+    environment.catalog.refs["qa"] = "someone-else"
+    asked = []
+
+    def was_published(ref, *, source_hash, since_hash):
+        asked.append((ref, source_hash, since_hash))
+        return published
+
+    monkeypatch.setattr(environment.catalog, "was_published", was_published, raising=False)
+    _promote(run)
+
+    assert asked == [("qa", "audited", "qa-0")]
+    report = environment.evidence.read_report("cut-off")
+    if published:
+        assert report["status"] == "promoted"
+        assert environment.catalog.merges == []
+    elif published is None:
+        assert report["failure_reason"] == "merge_outcome_unknown"
+    else:
+        # It never landed, so it is judged against the target as it is now.
+        _promote(run)
+        report = environment.evidence.read_report("cut-off")
+        assert report["failure_reason"] == "target_hash_drift"

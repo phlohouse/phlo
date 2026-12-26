@@ -21,7 +21,6 @@ phlo plugin install dlt
 | Variable                 | Default               | Description                |
 | ------------------------ | --------------------- | -------------------------- |
 | `ICEBERG_WAREHOUSE_PATH` | `s3://lake/warehouse` | Iceberg warehouse S3 path  |
-| `ICEBERG_STAGING_PATH`   | `s3://lake/stage`     | Staging path for ingestion |
 | `NESSIE_HOST`            | `nessie`              | Nessie catalog host        |
 | `NESSIE_PORT`            | `19120`               | Nessie catalog port        |
 

@@ -1987,6 +1987,17 @@ def test_observatory_dev_generates_loopback_scoped_read_contract(tmp_path, monke
         ),
         ("service.read", ResourceRef(resource_type="service", resource_id="env=other"), False),
         ("service.manage", ResourceRef(resource_type="service", resource_id="env=sandbox"), False),
+        (
+            "service.manage",
+            ResourceRef(resource_type="service", resource_id="env=sandbox|service_id=trino"),
+            False,
+        ),
+        # An incident can tell people, and that is all of the services it may touch.
+        (
+            "service.manage",
+            ResourceRef(resource_type="service", resource_id="env=sandbox|service_id=alerting"),
+            True,
+        ),
         # The /api/v1 routes that replaced the unversioned families (ADR 0100).
         ("service.read", ResourceRef(resource_type="service", resource_id="project"), True),
         ("service.read", ResourceRef(resource_type="service", resource_id="name=trino"), True),
@@ -2024,9 +2035,9 @@ def test_the_local_stack_has_no_sign_in_unless_asked(tmp_path, monkeypatch, flag
         "provider": "static",
         "static": {"enabled": True, "dev_mode": True},
     }
-    api_environment = config["services"]["phlo-api"]["environment"]
-    assert api_environment["PHLO_AUTHENTICATION_PROVIDER"] == "static"
-    assert api_environment["PHLO_AUTH_DEV_MODE"] == "true"
+    # The choice stands in one place, so that changing it there changes it.
+    assert config["services"]["phlo-api"] == {"enabled": True}
+    assert "env" not in config
     compose = yaml.safe_load((tmp_path / ".phlo/docker-compose.yml").read_text())
     for name in LOCAL_SIGN_IN_SERVICES:
         assert name not in config["services"]
@@ -2086,6 +2097,55 @@ def test_observatory_dev_on_all_interfaces_renders_with_a_warning(tmp_path, monk
         assert not any(port.startswith(("127.0.0.1:", "[::1]:")) for port in ports)
 
 
+@pytest.mark.parametrize(
+    "services",
+    [
+        {"nessie": {"memory": "2g"}, "dagster": {"environment": {"TZ": "Europe/London"}}},
+        {"dagster": {"logging": {"max_size": "50m"}, "ports": ["127.0.0.1:3000:3000"]}},
+        {"dagster": {"files": {"dagster/dagster.yaml": {"source": "config/dagster.yaml"}}}},
+    ],
+)
+def test_changing_a_service_before_the_first_init_keeps_observatory(
+    tmp_path, monkeypatch, services
+):
+    from phlo.cli.commands.services.init import init_cmd
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config/dagster.yaml").write_text("telemetry:\n  enabled: false\n")
+    (tmp_path / "phlo.yaml").write_text(yaml.safe_dump({"name": "lake", "services": services}))
+    result = CliRunner().invoke(init_cmd, ["--no-dev"])
+    assert result.exit_code == 0, result.output
+    config = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
+    for name, override in services.items():
+        assert config["services"][name] == override
+    assert config["environments"]["sandbox"]["dagster_location"]
+    compose = yaml.safe_load((tmp_path / ".phlo/docker-compose.yml").read_text())
+    assert {"phlo-api", "observatory"} <= set(compose["services"])
+
+
+@pytest.mark.parametrize(
+    ("override", "named"),
+    [
+        ({"command": ["dagster-webserver", "-m", "ours"]}, "services.dagster.command"),
+        (
+            {"files": {"dagster/workspace.yaml": {"source": "workspace.yaml", "mode": "replace"}}},
+            "services.dagster.files",
+        ),
+    ],
+)
+def test_own_code_locations_must_be_named_for_observatory(tmp_path, monkeypatch, override, named):
+    from phlo.cli.commands.services.init import init_cmd
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "workspace.yaml").write_text("load_from: []\n")
+    document = {"name": "lake", "services": {"dagster": override}}
+    (tmp_path / "phlo.yaml").write_text(yaml.safe_dump(document))
+    result = CliRunner().invoke(init_cmd, ["--observatory-dev", "--no-dev"])
+    assert result.exit_code != 0
+    assert named in result.output and "environments:" in result.output
+
+
 def _staging_project(tmp_path):
     (tmp_path / "phlo.yaml").write_text("name: staging-lake\nenv:\n  PHLO_ENVIRONMENT: staging\n")
 
@@ -2114,7 +2174,7 @@ def test_observatory_dev_in_a_non_development_environment_warns_and_proceeds(tmp
     assert config["authentication"]["static"] == {"enabled": True, "dev_mode": True}
     # The configured environment is never rewritten to development.
     assert config["env"]["PHLO_ENVIRONMENT"] == "staging"
-    assert "PHLO_ENVIRONMENT" not in config["services"]["phlo-api"]["environment"]
+    assert "environment" not in config["services"]["phlo-api"]
 
 
 @pytest.mark.parametrize(
@@ -2298,7 +2358,7 @@ def test_no_auth_is_the_operators_choice_outside_loopback_development(tmp_path, 
     assert "anyone who can reach" in result.output
     config = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
     assert is_no_auth(config)
-    assert "PHLO_ENVIRONMENT" not in config["services"]["phlo-api"]["environment"]
+    assert "environment" not in config["services"]["phlo-api"]
 
 
 def test_adding_sign_in_later_drops_the_no_login_user(tmp_path, monkeypatch):
@@ -2318,7 +2378,7 @@ def test_adding_sign_in_later_drops_the_no_login_user(tmp_path, monkeypatch):
     assert result.exit_code == 0, result.output
     config = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
     assert is_local_sign_in(config)
-    assert "PHLO_AUTH_DEV_MODE" not in config["services"]["phlo-api"]["environment"]
+    assert "PHLO_AUTH_DEV_MODE" not in (tmp_path / "phlo.yaml").read_text()
 
 
 def test_services_init_force_keeps_the_projects_enabled_and_disabled_services(

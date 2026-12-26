@@ -187,7 +187,7 @@ describe('notification inbox', () => {
     await waitFor(() =>
       expect(screen.getByText('No notifications assigned to you')).toBeTruthy(),
     )
-    expect(screen.getByText(/owner exactly matches/)).toBeTruthy()
+    expect(screen.getByText(/incidents that you own/)).toBeTruthy()
     expect(markNotificationsRead).not.toHaveBeenCalled()
   })
   it('does not show successful read state when persistence fails', async () => {

@@ -9,6 +9,7 @@ import pytest
 import sqlalchemy as sa
 from phlo.capabilities.specs import PartitionSpec
 from phlo.config.source_files import project_files
+from phlo.runs.normal import level_of
 
 from phlo_dbos import reporting, worker
 from phlo_dbos.engine import launch_lock
@@ -153,3 +154,22 @@ def test_a_workflows_folder_with_another_name_is_watched(tmp_path):
     before = project_files(tmp_path, folder)
     (folder / "orders.py").write_text("x = 1\n")
     assert project_files(tmp_path, folder) != before
+
+
+def test_a_killed_worker_is_a_problem_in_its_log(monkeypatch, capsys):
+    ends = iter([-9, 1])
+
+    class Child:
+        def __init__(self, *_args, **_options):
+            pass
+
+        def wait(self):
+            return next(ends)
+
+    monkeypatch.setattr(worker.subprocess, "Popen", Child)
+    monkeypatch.setattr(worker, "_AGAIN_SECONDS", 0)
+    monkeypatch.setattr(worker.signal, "signal", lambda *_args: None)
+    assert worker.supervise() == 1
+    said = capsys.readouterr().out.strip()
+    assert "The worker was killed (signal 9)" in said
+    assert level_of(said) == "warn"

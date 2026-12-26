@@ -8,9 +8,11 @@ Int64, datetime64[ns]), and never mutates the input DataFrame.
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
 
 import pandas as pd
 import pytest
+from pandera.engines import pandas_engine
 from pandera.pandas import DataFrameModel, Field
 from pandera.typing import Series  # type: ignore[possibly-missing-import]
 
@@ -234,3 +236,40 @@ def test_datetime_column_keeps_its_instant_for_checks() -> None:
     assert not evaluate_pandera_contract(aware, schema_class=Seen).passed
     text = pd.DataFrame({"at": ["2025-01-01T10:00:00"]})
     assert evaluate_pandera_contract(text, schema_class=Seen).passed
+
+
+class Prices(DataFrameModel):
+    price: Decimal = Field(ge=0)
+    fee: pandas_engine.Decimal = Field(nullable=True, dtype_kwargs={"precision": 10, "scale": 2})
+
+
+@pytest.mark.parametrize(
+    "fees",
+    [
+        [Decimal("-12345678.120000000"), None],
+        [0.1 + 0.2, float("nan")],
+        [7, 12345678],
+        [None, None],
+    ],
+)
+def test_decimals_pass_when_their_column_holds_every_digit(fees: list) -> None:
+    frame = pd.DataFrame({"price": [Decimal("12345678901234567.123456789"), Decimal(1)]})
+    result = evaluate_pandera_contract(frame.assign(fee=fees), schema_class=Prices)
+    assert result.passed, result.error
+
+
+@pytest.mark.parametrize(
+    "fees",
+    [[Decimal("1.005"), Decimal(1)], [1.005, 1.0], [123456789, 1], ["1.00", Decimal(1)]],
+)
+def test_only_the_decimals_that_would_lose_digits_fail(fees: list) -> None:
+    frame = pd.DataFrame({"price": [Decimal(1)] * 2, "fee": pd.Series(fees)})
+    result = evaluate_pandera_contract(frame, schema_class=Prices)
+    assert (result.passed, result.failed_count) == (False, 1)
+    assert result.sample[0]["index"] == 0
+    assert result.sample[0]["check"] == "dtype('Decimal(10, 2)')"
+
+
+def test_rules_on_decimals_still_count() -> None:
+    frame = pd.DataFrame({"price": [Decimal("-0.5")], "fee": [None]})
+    assert not evaluate_pandera_contract(frame, schema_class=Prices).passed

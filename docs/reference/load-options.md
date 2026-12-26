@@ -120,7 +120,7 @@ In all three, Phlo puts the columns in the table's order and fills missing optio
 | Text to a number | No |
 | A time that would lose precision | No |
 
-In Iceberg, a `Decimal` field in your schema becomes a `decimal(38, 9)` column. For another size, use Pandera's own type, which also makes the checks look at the decimal places:
+A `Decimal` field in your schema becomes a `decimal(38, 9)` column, and accepts numbers that such a column holds without losing a digit. For another size, use Pandera's own type:
 
 ```python
 from pandera.engines.pandas_engine import Decimal

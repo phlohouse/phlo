@@ -42,6 +42,7 @@ import {
 import { Said } from '@/components/ui/notice'
 import { ListPad } from '@/components/ui/split'
 import { TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useStartedRuns } from '@/lib/use-started-runs'
 import type { assetTabSchema, getAssetDetail } from '@/lib/data/api/assets'
 import type { z } from 'zod'
 import type { AssetKind } from '@/lib/data/api/tables'
@@ -207,12 +208,14 @@ export function TableDialogs({
   onClose: () => void
 }) {
   const jobIds = jobs.map((job) => job.id)
+  const onStarted = useStartedRuns(env)
   const shared = { onClose, assetId: asset.id, env }
   return (
     <>
       <MaterializeDialog
         key={`${env}:${asset.id}`}
         {...shared}
+        onStarted={onStarted}
         open={dialog === 'materialize'}
         jobs={jobIds}
         modes={asset.load_modes}
@@ -223,6 +226,7 @@ export function TableDialogs({
           <BackfillDialog
             key={`backfill:${env}:${asset.id}`}
             {...shared}
+            onStarted={onStarted}
             open={dialog === 'backfill'}
             jobs={jobIds}
           />

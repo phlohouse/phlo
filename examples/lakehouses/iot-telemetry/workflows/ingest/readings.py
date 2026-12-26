@@ -76,7 +76,7 @@ def read_readings(telemetry_dir: Path = TELEMETRY_DIR, partition_date: str = "")
         Consumer(name="reliability", usage="device health monitoring"),
         Consumer(name="facilities", usage="site coverage reports"),
     ],
-    sla=SLA(freshness_hours=4, quality_threshold=0.995, notify=["fleet-operations"]),
+    sla=SLA(freshness_hours=4),
 )
 def telemetry_readings(partition_date: str) -> object:
     """Append one day of hourly deliveries; retransmissions stay in raw."""

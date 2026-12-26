@@ -204,7 +204,7 @@ To check the result, open a table in Observatory and choose **Who can see it**. 
 
 ## Decide who may do what
 
-These rules cover actions in Observatory and the API, such as starting a load or approving data. They are in two files:
+These rules cover actions in Observatory and the API, such as starting a load or approving data. Phlo writes them into two files when the project gets Observatory:
 
 - `access/roles.yaml` says who has which role.
 - `access/policies.yaml` says what each role may do.

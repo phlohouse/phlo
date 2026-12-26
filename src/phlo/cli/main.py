@@ -224,7 +224,7 @@ _BUILTIN_COMMANDS = {
     ),
     "wap": (
         "phlo.cli.commands.wap:wap_group",
-        "Review Write-Audit-Publish runs held for approval before publish.",
+        "Review Write-Audit-Publish runs that were not published.",
     ),
     "workflow": ("phlo.cli.commands.workflow:workflow_group", "Manage workflows."),
     "config": ("phlo.cli.config:config", "Manage infrastructure configuration."),

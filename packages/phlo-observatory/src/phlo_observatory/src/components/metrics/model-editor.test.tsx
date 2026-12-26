@@ -70,7 +70,7 @@ describe('metric model editor', () => {
       />,
     )
     expect(await screen.findByRole('alert')).toBeTruthy()
-    const id = screen.getByLabelText('Source asset ID')
+    const id = screen.getByLabelText('Name of the table')
     await user.clear(id)
     await user.type(id, 'gold/replacement')
     await user.tab()

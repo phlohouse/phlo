@@ -17,6 +17,7 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
+from click.testing import CliRunner
 
 from phlo_mcp.api_client import PhloApiClient
 from phlo_mcp.cli import main, parse_args
@@ -350,7 +351,6 @@ def test_api_client_wraps_operational_routes(monkeypatch) -> None:
         "silver/orders",
         "staging",
         job_name="orders_job",
-        partition_set_name="orders_partitions",
         partitions=["2026-04-26"],
         idempotency_key="key-4",
     )
@@ -391,7 +391,6 @@ def test_api_client_wraps_operational_routes(monkeypatch) -> None:
         },
         {
             "job_name": "orders_job",
-            "partition_set_name": "orders_partitions",
             "selection": "explicit",
             "dry_run": True,
             "confirmed": False,
@@ -543,6 +542,21 @@ def test_quality_results_return_the_first_page_error(monkeypatch) -> None:
 
     assert result["error"]["code"] == "phlo.api.unavailable"
     assert "items" not in result
+
+
+def test_search_contracts_gives_every_match_page_by_page(monkeypatch) -> None:
+    client = PhloApiClient(McpConfig(api_base_url="http://example.test"))
+    contracts = [{"table": f"orders_{number}"} for number in range(5)]
+    monkeypatch.setattr(client, "get_contracts", lambda: [*contracts, {"table": "customers"}])
+
+    found, cursor = [], None
+    for _ in range(3):
+        page = client.search_contracts("orders", limit=2, cursor=cursor)
+        found += page["items"]
+        cursor = page["next_cursor"]
+
+    assert (found, cursor) == (contracts, None)
+    assert "error" in client.search_contracts("orders", cursor="another tool's")
 
 
 def test_search_contracts_propagates_api_errors(monkeypatch) -> None:
@@ -741,7 +755,6 @@ def test_the_api_picks_the_job_when_none_is_named(monkeypatch) -> None:
 
     posts = [json for method, _, _, json in api.seen if method == "POST"]
     assert [post["job_name"] for post in posts] == ["daily", "daily"]
-    assert posts[1]["partition_set_name"] == "daily_partition_set"
 
 
 def test_nothing_starts_when_the_job_cannot_be_found(monkeypatch) -> None:
@@ -1318,6 +1331,58 @@ def test_install_snippet_runs_the_server_through_uv_for_a_uv_project(tmp_path, m
     assert "--enable-write-tools" not in launch["args"]
     assert launch["command"] == "uv"
     assert launch["args"][:4] == expected
+
+
+@pytest.mark.parametrize(
+    ("client", "file", "key", "extra"),
+    [
+        ("claude-code", ".claude.json", "mcpServers", {}),
+        ("cursor", ".cursor/mcp.json", "mcpServers", {}),
+        ("amp", ".config/amp/settings.json", "amp.mcpServers", {}),
+        (
+            "vscode",
+            ".copilot/mcp-config.json",
+            "mcpServers",
+            {"type": "stdio", "tools": ["*"]},
+        ),
+    ],
+)
+def test_install_adds_phlo_where_the_client_reads_its_servers(
+    tmp_path, monkeypatch, client, file, key, extra
+) -> None:
+    from phlo_mcp import cli_plugin
+
+    monkeypatch.setattr(cli_plugin.Path, "home", lambda: tmp_path)
+    monkeypatch.delenv("COPILOT_HOME", raising=False)
+    target = tmp_path / file
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps({"theme": "dark", key: {"other": {"command": "x"}}}))
+
+    result = CliRunner().invoke(cli_plugin.mcp_group, ["install", client])
+
+    assert result.exit_code == 0, result.output
+    written = json.loads(target.read_text())
+    assert written["theme"] == "dark"
+    assert written[key]["other"] == {"command": "x"}
+    phlo = written[key]["phlo"]
+    assert phlo["args"][-4:] == ["mcp", "serve", "--transport", "stdio"]
+    assert {name: phlo[name] for name in phlo if name not in {"command", "args"}} == extra
+
+
+def test_install_leaves_a_settings_file_with_comments_alone(tmp_path, monkeypatch) -> None:
+    from phlo_mcp import cli_plugin
+
+    monkeypatch.setattr(cli_plugin.Path, "home", lambda: tmp_path)
+    target = tmp_path / ".config" / "amp" / "settings.jsonc"
+    target.parent.mkdir(parents=True)
+    target.write_text('{\n  // mine\n  "amp.showCosts": true\n}\n')
+
+    result = CliRunner().invoke(cli_plugin.mcp_group, ["install", "amp"])
+
+    assert result.exit_code == 1
+    assert '"amp.mcpServers": {"phlo"' in result.output
+    assert "// mine" in target.read_text()
+    assert not target.with_name("settings.json").exists()
 
 
 def _query_client(monkeypatch, *states: dict[str, object]) -> tuple[PhloApiClient, list]:

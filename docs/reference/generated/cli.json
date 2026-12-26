@@ -1,5 +1,5 @@
 {
-  "command_count": 307,
+  "command_count": 306,
   "commands": [
     {
       "capabilities": {
@@ -670,6 +670,12 @@
           "type": "directory"
         },
         {
+          "choices": [
+            "minio",
+            "nessie",
+            "postgres",
+            "trino"
+          ],
           "default": "Sentinel.UNSET",
           "envvar": null,
           "help": "Specific backends to plan for (default: all).",
@@ -683,110 +689,7 @@
           ],
           "required": false,
           "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": "development",
-          "envvar": null,
-          "help": "Environment name (development, staging, production).",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "environment",
-          "nargs": 1,
-          "options": [
-            "--environment"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Return a structured result.",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "capabilities": {
-        "confirmation_flag": false,
-        "dry_run": false,
-        "json": true
-      },
-      "command": "phlo authz revert",
-      "description": "Revert previously applied policy changes.",
-      "kind": "command",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "revert_ids",
-          "nargs": -1,
-          "options": [],
-          "required": true,
-          "type": "text"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "help": "The project whose access/ folder has the roles and policies (default: this folder).",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "path",
-          "nargs": 1,
-          "options": [
-            "--path"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "directory"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "help": "Specific backends to revert (default: all).",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": true,
-          "name": "backend",
-          "nargs": 1,
-          "options": [
-            "--backend"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": "development",
-          "envvar": null,
-          "help": "Environment name (development, staging, production).",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "environment",
-          "nargs": 1,
-          "options": [
-            "--environment"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
+          "type": "choice"
         },
         {
           "default": false,
@@ -937,6 +840,12 @@
           "type": "directory"
         },
         {
+          "choices": [
+            "minio",
+            "nessie",
+            "postgres",
+            "trino"
+          ],
           "default": "Sentinel.UNSET",
           "envvar": null,
           "help": "Specific backends to sync (default: all).",
@@ -950,23 +859,7 @@
           ],
           "required": false,
           "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": "development",
-          "envvar": null,
-          "help": "Environment name (development, staging, production).",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "environment",
-          "nargs": 1,
-          "options": [
-            "--environment"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
+          "type": "choice"
         },
         {
           "default": false,
@@ -1075,6 +968,12 @@
           "type": "directory"
         },
         {
+          "choices": [
+            "minio",
+            "nessie",
+            "postgres",
+            "trino"
+          ],
           "default": "Sentinel.UNSET",
           "envvar": null,
           "help": "Specific backends to verify (default: all).",
@@ -1088,23 +987,7 @@
           ],
           "required": false,
           "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": "development",
-          "envvar": null,
-          "help": "Environment name (development, staging, production).",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "environment",
-          "nargs": 1,
-          "options": [
-            "--environment"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
+          "type": "choice"
         },
         {
           "default": false,
@@ -2427,7 +2310,7 @@
         "json": true
       },
       "command": "phlo branch list",
-      "description": "List all branches.",
+      "description": "List all branches, and with --all the tags too.",
       "kind": "command",
       "package": "phlo-nessie",
       "parameters": [
@@ -3423,7 +3306,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Path to JSONL file containing audit records.",
+          "help": "JSONL file with audit records, instead of the project's own audit log.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -3439,7 +3322,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Path to JSONL file containing signature records.",
+          "help": "JSONL file with signatures, instead of those in the project's database.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -3455,7 +3338,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Path to JSON file containing system manifest.",
+          "help": "JSON file that describes the system, instead of this installation.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -3467,6 +3350,22 @@
           "required": false,
           "secondary_options": [],
           "type": "file"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Leave the signatures out, for a project without the database that keeps them.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "without_signatures",
+          "nargs": 1,
+          "options": [
+            "--without-signatures"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         },
         {
           "default": false,
@@ -12376,7 +12275,7 @@
         {
           "default": true,
           "envvar": null,
-          "help": "Check that constraints are defined.",
+          "help": "Suggest constraints for number columns without any.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -12394,7 +12293,7 @@
         {
           "default": true,
           "envvar": null,
-          "help": "Check that fields have descriptions.",
+          "help": "Suggest descriptions for columns without one.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -16368,7 +16267,7 @@
         "json": true
       },
       "command": "phlo status",
-      "description": "Show the state of assets, jobs and services.",
+      "description": "Show the state of assets and services.",
       "kind": "command",
       "package": "phlo-dagster",
       "parameters": [
@@ -18834,7 +18733,7 @@
         "json": false
       },
       "command": "phlo wap",
-      "description": "Review Write-Audit-Publish runs held for approval before publish.",
+      "description": "Review Write-Audit-Publish runs that were not published.",
       "kind": "group",
       "package": "phlo",
       "parameters": [
@@ -19022,7 +18921,7 @@
         "json": true
       },
       "command": "phlo wap list",
-      "description": "List runs waiting for a person to approve or reject them.",
+      "description": "List the runs that were not published, and why.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -19302,7 +19201,7 @@
         {
           "default": "0 */1 * * *",
           "envvar": null,
-          "help": "Cron schedule expression",
+          "help": "Cron schedule: five fields with numbers, such as '0 6 * * 1'",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -19318,7 +19217,7 @@
         {
           "default": "",
           "envvar": null,
-          "help": "REST API base URL",
+          "help": "REST API base URL, for --source-kind rest-api",
           "is_flag": false,
           "kind": "option",
           "multiple": false,

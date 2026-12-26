@@ -1,6 +1,11 @@
 /** A shell on the lakehouse's own computer, for administrators, where phlo.yaml allows it. */
 import * as React from 'react'
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import {
+  createFileRoute,
+  getRouteApi,
+  useNavigate,
+  useRouter,
+} from '@tanstack/react-router'
 import { PanelBottomIcon } from 'lucide-react'
 import { CommandLine } from '@/components/activity/command-line'
 import { Bullets } from '@/components/host/change-dialog'
@@ -12,7 +17,10 @@ import { Button } from '@/components/ui/button'
 import { Heading } from '@/components/ui/heading'
 import { Notice } from '@/components/ui/notice'
 import { SidePanel, SideSection } from '@/components/ui/side'
+import { keepRole } from '@/lib/data/api/role'
 import type { Terminals } from '@/lib/data/api/terminals'
+
+const appRoute = getRouteApi('/_app')
 
 export const Route = createFileRoute('/_app/terminal')({
   head: () => ({ meta: [{ title: 'Terminal · phlo' }] }),
@@ -57,7 +65,11 @@ function TerminalPage() {
         <Ready access={access} />
       ) : (
         <PageBody>
-          <NotReady access={access} onLook={() => void terminals.look()} />
+          <NotReady
+            access={access}
+            unknown={terminals.unknown}
+            onLook={() => void terminals.look()}
+          />
         </PageBody>
       )}
     </>
@@ -112,19 +124,60 @@ const goodToKnow = ({ signed_in: signedIn }: Terminals) => [
   'What runs here goes on when you leave the page. After half an hour without you, it ends.',
 ]
 
-function NotReady({
-  access,
-  onLook,
-}: {
-  access: Terminals | null
-  onLook: () => void
-}) {
-  if (!access)
+/** For someone who gets none: because of who they are, or of the role they picked. */
+function NotForYou() {
+  const { me } = appRoute.useLoaderData()
+  const router = useRouter()
+  if (!me.role)
     return (
       <EmptyState title="Only admins can open a terminal">
         It gives a shell on the lakehouse’s own computer.
       </EmptyState>
     )
+  return (
+    <EmptyState
+      title={`You work as ${me.role} now`}
+      action={
+        <Button
+          variant="outline"
+          onClick={() => {
+            keepRole(null)
+            void router.invalidate()
+          }}
+        >
+          Work with all my roles
+        </Button>
+      }
+    >
+      That role can’t open a terminal. An admin can, when no other role is
+      picked.
+    </EmptyState>
+  )
+}
+
+function NotReady({
+  access,
+  unknown,
+  onLook,
+}: {
+  access: Terminals | null
+  unknown: string | null
+  onLook: () => void
+}) {
+  if (unknown !== null)
+    return (
+      <EmptyState
+        title="phlo could not say whether you can open a terminal"
+        action={
+          <Button variant="outline" onClick={onLook}>
+            Look again
+          </Button>
+        }
+      >
+        {unknown}
+      </EmptyState>
+    )
+  if (!access) return <NotForYou />
   const [title, about, command] = access.on
     ? ([
         'phlo’s helper is not running',

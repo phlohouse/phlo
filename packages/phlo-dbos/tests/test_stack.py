@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import time
 from importlib.resources import files
@@ -40,7 +41,8 @@ def worker(shop, monkeypatch, tmp_path):
             return subprocess.CompletedProcess(command, int(state["installs"] >= 0), "", "")
         return subprocess.CompletedProcess(command, 0, stdout=state["running"], stderr="")
 
-    def run_linked(command, **_options):
+    def run_linked(command, **options):
+        state["options"] = options
         state["asked"].append(command[command.index("phlo") :] if "phlo" in command else command)
         state["command"] = command
         return subprocess.CompletedProcess(command, state["code"], stdout=state["stdout"])
@@ -70,6 +72,19 @@ def test_a_command_is_repeated_in_the_container(worker):
     assert asked[:2] == ["phlo", "materialize"] and asked[-2:] == ["--", "a+"]
     assert {"--partition=2026-01-01", "--tag=x=1", "--tag=y=2", "--wait"} <= set(asked)
     assert "-T" in worker["command"] and "dbos-worker" in worker["command"]
+
+
+def test_a_worker_that_is_a_process_here_gets_the_command_too(worker, tmp_path):
+    """Regression: with ``--native`` phlo said that the worker is not available."""
+    (tmp_path / ".phlo" / "native-processes.json").write_text(
+        json.dumps({"dbos-worker": {"pid": os.getpid()}}), encoding="utf-8"
+    )
+    worker["running"] = ""
+    result = _phlo(cli.materialize, "orders", "--partition", "2026-12-01")
+    assert result.exit_code == 0, result.output
+    assert worker["asked"][0][:3] == ["phlo", "materialize", "--partition=2026-12-01"]
+    assert "docker" not in worker["command"]
+    assert worker["options"]["env"]["PHLO_STOP_WITH_LAUNCHER"] == "1"
 
 
 def test_the_exit_code_and_the_json_answer_come_back(worker):

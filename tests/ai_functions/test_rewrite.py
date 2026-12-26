@@ -149,6 +149,14 @@ def _rewritten(lake, sql: str, seen: list[list[str]] | None = None) -> str:
         "(PARTITION BY ai_classify(body, ['a', 'b']) ORDER BY id) = 1 ORDER BY id",
         "SELECT ai_classify(body, ['a', 'b']) AS t, count(*) AS n FROM reviews GROUP BY 1 "
         "HAVING ai_classify(body, ['a', 'b']) = 'a'",
+        # One name for a column of the table and one of the result.
+        "SELECT city, ai_classify(body, ['a', 'b']) AS body, count(*) FROM reviews "
+        "GROUP BY city, body ORDER BY 1, 2, 3",
+        # A field of a column looks like a column of a table.
+        "SELECT id, ai_complete(row.body) AS c FROM (SELECT id, {'body': body} AS row FROM reviews) "
+        "ORDER BY id",
+        "SELECT id, ai_complete(body) AS c, chance >= 0 FROM "
+        "(SELECT *, random() AS chance FROM reviews) ORDER BY id",
     ],
 )
 def test_the_rewritten_query_gives_the_same_rows(lake, sql):
@@ -274,8 +282,27 @@ def test_other_sql_stays_as_it_was_written(lake):
         ("UPDATE reviews SET city = ai_complete(body)", "INSERT and CREATE TABLE"),
         ("CREATE VIEW v AS SELECT ai_complete(body) AS x FROM reviews", "INSERT and CREATE TABLE"),
         ("INSERT INTO shops VALUES (ai_complete('a'), 'b')", "INSERT and CREATE TABLE"),
+        *(
+            (query, "ORDER BY random")
+            for query in (
+                "SELECT ai_complete(body) FROM reviews USING SAMPLE 2 ROWS",
+                "SELECT ai_complete(body) FROM reviews TABLESAMPLE 50%",
+                "SELECT ai_complete(body) FROM (SELECT * FROM reviews USING SAMPLE 2 ROWS)",
+                "SELECT ai_complete(body) FROM reviews WHERE random() < 0.5",
+                "WITH s AS (SELECT * FROM reviews ORDER BY random() LIMIT 2) "
+                "SELECT ai_complete(body) FROM s",
+            )
+        ),
     ],
 )
 def test_what_phlo_cannot_follow_is_refused_with_a_way_out(lake, sql, says):
     with pytest.raises(ReadOnlyQueryInvalid, match=says):
         _rewritten(lake, sql)
+
+
+def test_a_sample_of_rows_that_a_limit_takes_has_all_its_answers(lake):
+    sql = "SELECT body, ai_complete(body) FROM reviews ORDER BY random() LIMIT 3"
+    for _ in range(5):
+        rows = lake.execute(_rewritten(lake, sql)).fetchall()
+        assert len(rows) == 3
+        assert all(answer == _complete(text) for text, answer in rows)

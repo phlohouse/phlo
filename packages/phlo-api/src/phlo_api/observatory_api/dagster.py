@@ -864,6 +864,9 @@ def _normalize_run_payload(run: dict[str, Any]) -> dict[str, Any]:
     return run
 
 
+_RETRIED = frozenset({"FAILURE", "CANCELED"})
+
+
 async def retry_run(
     run_id: str,
     payload: RetryRunRequest,
@@ -875,14 +878,14 @@ async def retry_run(
 
     run_status = status.get("status") if isinstance(status, dict) else status.status
     if not payload.dry_run:
-        if run_status != "FAILURE":
+        if run_status not in _RETRIED:
             return DagsterOperationResponse(
                 operation="retry_failed_run",
                 dry_run=False,
                 accepted=False,
                 run_id=run_id,
                 status=str(run_status),
-                message=f"Run status is {run_status}; only FAILURE runs are retry candidates.",
+                message=f"Run status is {run_status}; only FAILURE and CANCELED runs are retry candidates.",
                 details={"run_status": run_status},
             )
 
@@ -898,13 +901,13 @@ async def retry_run(
     return DagsterOperationResponse(
         operation="retry_failed_run",
         dry_run=True,
-        accepted=run_status == "FAILURE",
+        accepted=run_status in _RETRIED,
         run_id=run_id,
         status="DRY_RUN",
         message=(
             "Run retry request is valid."
-            if run_status == "FAILURE"
-            else f"Run status is {run_status}; only FAILURE runs are retry candidates."
+            if run_status in _RETRIED
+            else f"Run status is {run_status}; only FAILURE and CANCELED runs are retry candidates."
         ),
         details={"run_status": run_status},
     )

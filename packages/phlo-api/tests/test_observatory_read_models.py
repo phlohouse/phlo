@@ -18,7 +18,6 @@ from phlo_api.observatory_api.observatory_models import (
     ObservatoryResourceRef,
     ObservatoryService,
 )
-from phlo_api.observatory_api.observatory_saved_queries import validate_saved_query_sql
 from phlo_api.observatory_api.observatory_search import search_results
 from phlo_api.observatory_api.observatory_services import (
     DOCKER_PS_TIMEOUT_SECONDS,
@@ -228,17 +227,6 @@ def test_configured_compose_services_reads_generated_compose(tmp_path) -> None:
     )
 
     assert configured_compose_services(tmp_path) == {"postgres", "trino"}
-
-
-def test_validate_saved_query_sql_accepts_select_star_limit() -> None:
-    assert validate_saved_query_sql("select * from raw.events limit 10") is None
-
-
-def test_validate_saved_query_sql_rejects_delete() -> None:
-    assert (
-        validate_saved_query_sql("delete from raw.events")
-        == "Only simple SELECT preview queries can be saved."
-    )
 
 
 def test_search_results_matches_services_and_assets() -> None:

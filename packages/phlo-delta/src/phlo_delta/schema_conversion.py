@@ -19,8 +19,10 @@ from decimal import Decimal
 from typing import Any, get_args, get_origin, get_type_hints
 
 import pyarrow as pa
+from pandera.engines import pandas_engine
 from pandera.pandas import DataFrameModel
 from phlo.logging import get_logger
+from phlo.operations.arrow_types import DEFAULT_DECIMAL, declared_decimal
 
 logger = get_logger(__name__)
 
@@ -104,8 +106,6 @@ _PHLO_METADATA_FIELDS = (
     pa.field("_phlo_run_id", pa.string(), nullable=False),
 )
 
-# Decimal is stored as float64 instead of a fixed-precision Arrow decimal; exact
-# decimal precision is not preserved through this conversion.
 _SCALAR_TYPES: dict[Any, pa.DataType] = {
     str: pa.string(),
     int: pa.int64(),
@@ -114,7 +114,8 @@ _SCALAR_TYPES: dict[Any, pa.DataType] = {
     datetime: pa.timestamp("us", tz="UTC"),
     date: pa.date32(),
     bytes: pa.binary(),
-    Decimal: pa.float64(),
+    Decimal: DEFAULT_DECIMAL,
+    pandas_engine.Decimal: DEFAULT_DECIMAL,
 }
 
 
@@ -180,6 +181,8 @@ def _user_fields(
             raise SchemaConversionError(
                 f"Cannot map Pandera type for field {field_name}: {e}"
             ) from e
+        if pa.types.is_decimal(arrow_type) and field_name in pandera_schema_obj.columns:
+            arrow_type = declared_decimal(pandera_schema_obj.columns[field_name].dtype)
 
         fields.append(pa.field(field_name, arrow_type, nullable=nullable))
 

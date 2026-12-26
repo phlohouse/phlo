@@ -9,7 +9,8 @@ from typing import Any
 import pandera.pandas as pa_pandas
 import pyarrow as pa
 import pytest
-from pandera.pandas import DataFrameModel
+from pandera.engines import pandas_engine
+from pandera.pandas import DataFrameModel, Field
 from pandera.typing import Series
 
 from phlo_delta.schema_conversion import SchemaConversionError, pandera_to_delta
@@ -40,11 +41,11 @@ def _model(annotation: Any) -> type[DataFrameModel]:
         (datetime, pa.timestamp("us", tz="UTC")),
         (date, pa.date32()),
         (bytes, pa.binary()),
-        (Decimal, pa.float64()),
+        (Decimal, pa.decimal128(38, 9)),
         (Series[int], pa.int64()),
         (int | None, pa.int64()),
         (int | None, pa.int64()),
-        (Decimal | None, pa.float64()),
+        (Decimal | None, pa.decimal128(38, 9)),
     ],
 )
 def test_maps_each_supported_annotation_to_arrow_type(annotation: Any, expected: pa.DataType):
@@ -162,3 +163,11 @@ def test_rejects_schema_that_pandera_cannot_build():
 
     with pytest.raises(SchemaConversionError, match="Failed to instantiate Pandera schema Broken"):
         pandera_to_delta(Broken)
+
+
+def test_a_decimal_has_the_size_that_its_field_sets() -> None:
+    class MoneySchema(DataFrameModel):
+        fee: pandas_engine.Decimal = Field(dtype_kwargs={"precision": 10, "scale": 2})
+
+    schema = pandera_to_delta(MoneySchema, add_dlt_metadata=False, add_phlo_metadata=False)
+    assert schema.field("fee").type == pa.decimal128(10, 2)

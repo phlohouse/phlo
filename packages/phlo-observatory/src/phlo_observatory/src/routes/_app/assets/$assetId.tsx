@@ -1,5 +1,5 @@
 /** One table: whether it can be trusted, what is in it, where it comes from and who sees it. */
-import { createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { assetTabSchema, getAssetDetail, tabOf } from '@/lib/data/api/assets'
 import { useRefresh } from '@/lib/use-refresh'
@@ -10,14 +10,18 @@ import {
   TableDialogs,
   TableTabs,
 } from '@/components/assets/view'
+import { DroppedHere } from '@/components/tables/dropped'
 import { PageHeader } from '@/components/phlo/page'
-import { PageSkeleton } from '@/components/phlo/states'
+import { Missing, PageSkeleton } from '@/components/phlo/states'
 import { KindMark, Mono } from '@/components/phlo/status'
 import { Tabs, TabsContent } from '@/components/ui/tabs'
 
 const searchSchema = z.object({
   tab: assetTabSchema.default('overview').catch('overview'),
-  dialog: z.enum(['materialize', 'backfill', 'audit']).optional(),
+  dialog: z
+    .enum(['materialize', 'backfill', 'audit'])
+    .optional()
+    .catch(undefined),
   /** The column that is open beside the others. */
   column: z.string().optional().catch(undefined),
 })
@@ -32,6 +36,14 @@ export const Route = createFileRoute('/_app/assets/$assetId')({
     meta: [{ title: `${tableName(params.assetId)} · phlo` }],
   }),
   pendingComponent: PageSkeleton,
+  notFoundComponent: () => (
+    <Missing
+      title="There is no such table"
+      action={<Link to="/assets">See all tables</Link>}
+    >
+      It was removed from the project, or it has another name now.
+    </Missing>
+  ),
   component: TablePage,
 })
 
@@ -73,27 +85,31 @@ function TablePage() {
           />
         }
       />
-      <Tabs
-        className="flex-1"
-        value={tab}
-        onValueChange={(value) =>
-          set({ tab: assetTabSchema.parse(value), column: undefined })
-        }
-      >
-        <TableTabs tab={tab} kind={kind} />
-        <TabsContent
+      {page.dropped ? (
+        <DroppedHere env={page.env} dropped={page.dropped} />
+      ) : (
+        <Tabs
+          className="flex-1"
           value={tab}
-          className="@container flex flex-col overflow-y-auto"
+          onValueChange={(value) =>
+            set({ tab: assetTabSchema.parse(value), column: undefined })
+          }
         >
-          <TableBody
-            page={page}
-            column={column}
-            onColumn={(name) => set({ column: name })}
-            onTab={(next) => set({ tab: next })}
-            onDialog={(next) => set({ dialog: next })}
-          />
-        </TabsContent>
-      </Tabs>
+          <TableTabs tab={tab} kind={kind} />
+          <TabsContent
+            value={tab}
+            className="@container flex flex-col overflow-y-auto"
+          >
+            <TableBody
+              page={page}
+              column={column}
+              onColumn={(name) => set({ column: name })}
+              onTab={(next) => set({ tab: next })}
+              onDialog={(next) => set({ dialog: next })}
+            />
+          </TabsContent>
+        </Tabs>
+      )}
       <TableDialogs
         page={page}
         dialog={dialog}

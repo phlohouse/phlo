@@ -10,7 +10,8 @@ from decimal import Decimal
 
 import pyarrow as pa
 import pytest
-from pandera.pandas import DataFrameModel
+from pandera.engines import pandas_engine
+from pandera.pandas import DataFrameModel, Field
 
 from phlo_clickhouse.schema_conversion import (
     SchemaConversionError,
@@ -86,11 +87,14 @@ def test_pandera_to_arrow_rejects_lists() -> None:
         pandera_to_arrow(TagSchema, add_dlt_metadata=False, add_phlo_metadata=False)
 
 
-def test_pandera_to_arrow_decimal_maps_to_float() -> None:
-    """Decimal mirrors the Iceberg converter's Double mapping."""
+def test_pandera_to_arrow_keeps_decimals_exact() -> None:
+    """A Decimal has the size that its field sets, or the loader's default."""
 
     class MoneySchema(DataFrameModel):
         amount: Decimal
+        fee: pandas_engine.Decimal | None = Field(
+            nullable=True, dtype_kwargs={"precision": 10, "scale": 2}
+        )
 
     schema = pandera_to_arrow(MoneySchema, add_dlt_metadata=False, add_phlo_metadata=False)
-    assert schema.field("amount").type == pa.float64()
+    assert schema.types == [pa.decimal128(38, 9), pa.decimal128(10, 2)]

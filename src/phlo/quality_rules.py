@@ -83,7 +83,10 @@ def _constraint_relation_sql(relation: str | LogicalRelation) -> str:
     """Render a relation within the runtime connection's selected catalog/ref."""
     if isinstance(relation, LogicalRelation):
         if not relation.is_resolved:
-            raise ValueError(f"Unresolved constraint relation: {relation.asset_key}")
+            raise ValueError(
+                f"Unresolved constraint relation: no loaded asset is called {relation.asset_key!r}. "
+                "Import the module that declares it first, or name the table, as in 'raw.orders'"
+            )
         if relation.relation:
             relation = relation.relation
         else:

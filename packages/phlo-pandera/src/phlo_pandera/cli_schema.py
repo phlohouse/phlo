@@ -15,7 +15,10 @@ import inspect
 import json
 import subprocess
 import sys
+from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, get_type_hints
 
 import click
 from phlo.cli.output import echo_json, json_option, user_error
@@ -27,6 +30,7 @@ from rich.table import Table
 from phlo_pandera.cli_schema_codegen import generate as codegen_generate
 from phlo_pandera.cli_schema_utils import classify_schema_change, discover_pandera_schemas
 from phlo_pandera.cli_validate import validate_schema
+from phlo_pandera.schema_extractor import PanderaSchemaExtractor
 
 console = Console()
 logger = get_logger(__name__)
@@ -147,22 +151,14 @@ def show(output_json: bool, schema_name: str, iceberg: bool):
             )
 
         schema_cls = schemas[schema_name]
+        fields = _described_fields(schema_cls)
 
         if output_json:
             echo_json(
                 {
                     "name": schema_name,
                     "module": schema_cls.__module__,
-                    "fields": [
-                        {
-                            "name": field_name,
-                            "type": str(field_type),
-                            "required": not (
-                                "Optional" in str(field_type) or "None" in str(field_type)
-                            ),
-                        }
-                        for field_name, field_type in schema_cls.__annotations__.items()
-                    ],
+                    "fields": fields,
                     "iceberg": _pandera_to_iceberg_example(schema_cls) if iceberg else None,
                 }
             )
@@ -171,34 +167,31 @@ def show(output_json: bool, schema_name: str, iceberg: bool):
         # Show basic info
         console.print(f"\n[bold blue]{schema_name}[/bold blue]")
         console.print(f"Module: {schema_cls.__module__}")
-        console.print(f"Fields: {len(schema_cls.__annotations__)}\n")
+        console.print(f"Fields: {len(fields)}\n")
 
         # Show fields
         table = Table(title="Fields")
         table.add_column("Name", style="cyan")
         table.add_column("Type", style="green")
         table.add_column("Required", justify="center")
+        table.add_column("Nulls", justify="center")
+        table.add_column("Constraints")
         table.add_column("Description", style="dim")
 
-        for field_name, field_type in schema_cls.__annotations__.items():
-            description = ""
-            required = "✓"
-
-            if hasattr(schema_cls, "__annotations__"):
-                # Check if Optional
-                type_str = str(field_type)
-                if "Optional" in type_str or "None" in type_str:
-                    required = ""
-
-            table.add_row(field_name, str(field_type), required, description)
+        for field in fields:
+            table.add_row(
+                field["name"],
+                field["type"],
+                "✓" if field["required"] else "",
+                "✓" if field["nullable"] else "",
+                ", ".join(field["constraints"]),
+                field["description"] or "",
+            )
 
         console.print(table)
 
         if iceberg:
             console.print("\n[bold]Iceberg Schema Equivalent:[/bold]")
-            console.print("[dim]# Convert with: phlo schema inspect --iceberg[/dim]\n")
-
-            # Show example conversion
             iceberg_equiv = _pandera_to_iceberg_example(schema_cls)
             syntax = Syntax(iceberg_equiv, "yaml", theme="monokai", line_numbers=True)
             console.print(syntax)
@@ -213,7 +206,7 @@ def show(output_json: bool, schema_name: str, iceberg: bool):
             error=str(e),
         )
         raise user_error(
-            "could not show schema",
+            f"could not show schema: {e}",
             details={"Schema": schema_name},
             run="phlo schema list",
         ) from e
@@ -256,9 +249,16 @@ def diff(schema_name: str, old: str, format: str):
             sys.exit(1)
 
         schema_cls = schemas[schema_name]
-        new_schema = _load_current_schema(schema_cls, schema_name)
-        old_schema = _load_old_schema(schema_cls, schema_name, old)
-        classification, details = classify_schema_change(old_schema, new_schema)
+        new_fields = _load_current_schema(schema_cls, schema_name)
+        old_fields = _load_old_schema(schema_cls, schema_name, old)
+        classification, details = classify_schema_change(
+            {name: field.type for name, field in old_fields.items()},
+            {name: field.type for name, field in new_fields.items()},
+            old_nullable=[name for name, field in old_fields.items() if field.nullable],
+            new_nullable=[name for name, field in new_fields.items() if field.nullable],
+        )
+        new_schema = {name: field.annotation for name, field in new_fields.items()}
+        old_schema = {name: field.annotation for name, field in old_fields.items()}
 
         if format == "json":
             output = {
@@ -295,32 +295,44 @@ def diff(schema_name: str, old: str, format: str):
             details={
                 "Schema": schema_name,
                 "Old": old,
+                "Reason": str(e),
             },
             run="phlo schema diff --help",
         ) from e
 
 
-def _load_current_schema(schema_cls: type, schema_name: str) -> dict[str, str]:
-    """Load the current schema annotations from source when possible."""
+@dataclass(frozen=True, slots=True)
+class SchemaField:
+    """A column as a schema's source declares it; ``type`` is the annotation without ``None``."""
+
+    annotation: str
+    type: str
+    nullable: bool
+
+
+def _load_current_schema(schema_cls: type, schema_name: str) -> dict[str, SchemaField]:
+    """Load the current schema's columns from source when possible."""
     source_path = getattr(schema_cls, "__phlo_schema_source_path__", None)
     if source_path is None:
         source_path = inspect.getsourcefile(schema_cls)
     if source_path is not None:
         current_path = Path(source_path)
         if current_path.exists():
-            return _extract_schema_annotations(
+            return _extract_schema_fields(
                 current_path.read_text(),
                 schema_name,
                 str(current_path),
             )
 
-    return {name: str(type_) for name, type_ in schema_cls.__annotations__.items()}
+    return {
+        name: SchemaField(str(type_), str(type_), nullable=False)
+        for name, type_ in schema_cls.__annotations__.items()
+    }
 
 
-def _load_old_schema(schema_cls: type, schema_name: str, old_ref: str) -> dict[str, str]:
-    """Load a previous schema definition from a file path or git ref.
+def _load_old_schema(schema_cls: type, schema_name: str, old_ref: str) -> dict[str, SchemaField]:
+    """Load a previous schema's columns from a file path or git ref.
 
-    Returns a mapping of column names to type annotations.
     Raises: ValueError when the schema cannot be loaded from the reference.
 
     """
@@ -332,14 +344,13 @@ def _load_old_schema(schema_cls: type, schema_name: str, old_ref: str) -> dict[s
 
     current_path = Path(source_path).resolve()
     old_path = Path(old_ref)
-    if old_path.exists():
+    if old_path.is_file():
         source = old_path.read_text()
-        return _extract_schema_annotations(source, schema_name, str(old_path))
-
-    repo_root = _get_repo_root()
-    relative_path = current_path.relative_to(repo_root)
+        return _extract_schema_fields(source, schema_name, str(old_path))
 
     try:
+        repo_root = _get_repo_root()
+        relative_path = current_path.relative_to(repo_root)
         result = subprocess.run(
             ["git", "show", f"{old_ref}:{relative_path.as_posix()}"],
             check=True,
@@ -353,27 +364,54 @@ def _load_old_schema(schema_cls: type, schema_name: str, old_ref: str) -> dict[s
             + (f": {stderr}" if stderr else "")
         ) from exc
 
-    return _extract_schema_annotations(result.stdout, schema_name, f"{old_ref}:{relative_path}")
+    return _extract_schema_fields(result.stdout, schema_name, f"{old_ref}:{relative_path}")
 
 
-def _extract_schema_annotations(source: str, schema_name: str, source_label: str) -> dict[str, str]:
-    """Extract annotated class fields from schema source without importing it.
+def _extract_schema_fields(
+    source: str, schema_name: str, source_label: str
+) -> dict[str, SchemaField]:
+    """Extract a schema class's columns from its source without importing it.
 
-    Returns a mapping of field names to type annotation strings.
     Raises: ValueError when the schema class is missing or has no annotated fields.
 
     """
     module = ast.parse(source, filename=source_label)
     for node in module.body:
         if isinstance(node, ast.ClassDef) and node.name == schema_name:
-            annotations: dict[str, str] = {}
-            for statement in node.body:
-                if isinstance(statement, ast.AnnAssign) and isinstance(statement.target, ast.Name):
-                    annotations[statement.target.id] = ast.unparse(statement.annotation)
-            if annotations:
-                return annotations
+            fields = {
+                statement.target.id: _schema_field(statement)
+                for statement in node.body
+                if isinstance(statement, ast.AnnAssign) and isinstance(statement.target, ast.Name)
+            }
+            if fields:
+                return fields
             raise ValueError(f"Schema '{schema_name}' has no annotated fields in {source_label}")
     raise ValueError(f"Schema '{schema_name}' not found in {source_label}")
+
+
+def _schema_field(statement: ast.AnnAssign) -> SchemaField:
+    """Read a column's annotation, its type, and whether it takes nulls."""
+    plain = _without_none(statement.annotation)
+    nullable = ast.unparse(plain) != ast.unparse(statement.annotation)
+    if isinstance(statement.value, ast.Call):
+        for keyword in statement.value.keywords:
+            if keyword.arg == "nullable" and isinstance(keyword.value, ast.Constant):
+                nullable = bool(keyword.value.value)
+    return SchemaField(ast.unparse(statement.annotation), ast.unparse(plain), nullable)
+
+
+def _without_none(annotation: ast.expr) -> ast.expr:
+    """``X`` of ``X | None`` or ``Optional[X]``; any other annotation as it is."""
+    if isinstance(annotation, ast.BinOp) and isinstance(annotation.op, ast.BitOr):
+        for kept, other in (
+            (annotation.left, annotation.right),
+            (annotation.right, annotation.left),
+        ):
+            if isinstance(other, ast.Constant) and other.value is None:
+                return kept
+    if isinstance(annotation, ast.Subscript) and ast.unparse(annotation.value).endswith("Optional"):
+        return annotation.slice
+    return annotation
 
 
 def _get_repo_root() -> Path:
@@ -387,47 +425,65 @@ def _get_repo_root() -> Path:
     return Path(result.stdout.strip()).resolve()
 
 
+def _described_fields(schema_cls: Any) -> Sequence[dict[str, Any]]:
+    """What each column of a Pandera model is called, holds, requires and means."""
+    columns = schema_cls.to_schema().columns
+    described = []
+    for attribute, annotation in get_type_hints(schema_cls).items():
+        # On a model's class, a field reads as the name of its column.
+        name = getattr(schema_cls, attribute, None)
+        column = columns.get(name) if isinstance(name, str) else None
+        type_name = annotation.__name__ if isinstance(annotation, type) else str(annotation)
+        if column is None:
+            if attribute in schema_cls.__annotations__:
+                # Pandera passes over a name that starts with an underscore.
+                described.append(
+                    {
+                        "name": attribute,
+                        "type": type_name,
+                        "required": False,
+                        "nullable": True,
+                        "constraints": ["not checked: starts with _"],
+                        "description": None,
+                    }
+                )
+            continue
+        described.append(
+            {
+                "name": column.name,
+                "type": type_name,
+                "required": column.required,
+                "nullable": column.nullable,
+                "constraints": [
+                    *(["unique"] if column.unique else []),
+                    *(str(check.error or check.name) for check in column.checks),
+                ],
+                "description": column.description,
+            }
+        )
+    return described
+
+
 def _pandera_to_iceberg_example(schema_cls) -> str:
-    """Generate a YAML-formatted example Iceberg schema for a Pandera model."""
-    lines = [
-        "# Iceberg Schema Equivalent",
-        "schema:",
-    ]
-
-    for field_name, field_type in schema_cls.__annotations__.items():
-        type_str = str(field_type)
-        # Simple mapping
-        iceberg_type = _map_python_to_iceberg_type(type_str)
-        lines.append(f"  {field_name}:")
-        lines.append(f"    type: {iceberg_type}")
-        lines.append("    required: true")
-
+    """The Iceberg columns that a Pandera model stands for, as YAML."""
+    lines = ["schema:"]
+    for field in PanderaSchemaExtractor().extract(schema_cls).fields:
+        lines.append(f"  {field.name}:")
+        # A decimal has the same name in Iceberg.
+        lines.append(f"    type: {_ICEBERG_TYPES.get(field.dtype, field.dtype)}")
+        lines.append(f"    required: {str(not field.nullable).lower()}")
     return "\n".join(lines)
 
 
-def _map_python_to_iceberg_type(python_type: str) -> str:
-    """Map a Python type annotation string to an Iceberg type name.
-
-    Falls back to "string" for unmapped types.
-
-    """
-    type_lower = python_type.lower()
-
-    mapping = {
-        "int": "int",
-        "float": "double",
-        "str": "string",
-        "bool": "boolean",
-        "datetime": "timestamp",
-        "date": "date",
-        "decimal": "decimal",
-    }
-
-    for py_type, iceberg_type in mapping.items():
-        if py_type in type_lower:
-            return iceberg_type
-
-    return "string"  # Default
+_ICEBERG_TYPES = {
+    "string": "string",
+    "int64": "long",
+    "float64": "double",
+    "bool": "boolean",
+    "timestamptz": "timestamptz",
+    "date": "date",
+    "binary": "binary",
+}
 
 
 schema.add_command(codegen_generate)

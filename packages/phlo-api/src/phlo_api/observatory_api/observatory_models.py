@@ -377,27 +377,6 @@ class ObservatoryQueryResult(BaseModel):
     warnings: list[str] = Field(default_factory=list)
 
 
-class ObservatorySavedQuery(BaseModel):
-    """Persisted Observatory query."""
-
-    id: str
-    name: str
-    sql: str
-    branch: str | None = None
-    created_at: str
-    updated_at: str
-    metadata: dict[str, Any] = Field(default_factory=dict)
-
-
-class ObservatorySavedQueryRequest(BaseModel):
-    """Create or update a saved query."""
-
-    name: str
-    sql: str
-    branch: str | None = None
-    metadata: dict[str, Any] = Field(default_factory=dict)
-
-
 class ObservatoryQualityCheck(BaseModel):
     """Provider-neutral quality check summary."""
 

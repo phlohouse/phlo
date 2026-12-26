@@ -277,7 +277,7 @@ const loadColumns = (
   {
     key: 'rows',
     head: 'Newest load',
-    width: '232px',
+    width: '196px',
     phone: 'line',
     className: (table) =>
       cn(
@@ -289,21 +289,21 @@ const loadColumns = (
   {
     key: 'checks',
     head: 'Checks',
-    width: '92px',
+    width: '84px',
     phone: 'hide',
     cell: (table) => <Checks table={table} />,
   },
   {
     key: 'loads',
     head: 'Loads, 7 days',
-    width: '136px',
+    width: '112px',
     phone: 'hide',
     cell: (table) => <LoadMarks table={table} zone={zone} now={now} />,
   },
   {
     key: 'updated',
     head: 'Updated',
-    width: '104px',
+    width: '88px',
     className: 'tabular-nums',
     cell: (table) => updatedWords(table, zone, now),
   },

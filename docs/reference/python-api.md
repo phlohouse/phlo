@@ -69,7 +69,7 @@ Unless you set `allow_empty`, a load by day or by interval may be empty, because
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `merge_strategy` | `"merge"` | `append` adds rows. `merge` replaces rows with the same key. `replace` replaces the whole table. `history` keeps every version. |
-| `merge_config` | none | Settings for `history`. |
+| `merge_config` | none | Settings for `history`. For `merge`, which row to keep when one load has a key twice: `{"deduplication_method": "last", "deduplication_order_by": "updated_at"}` keeps the newest. |
 | `schema_policy` | `"strict"` | What happens to a column that the table does not have. |
 | `on_schema_change` | none | What happens when the source's columns change. |
 | `change_tracking` | none | Writes only rows that changed. |
@@ -150,7 +150,7 @@ The function can return Sling settings for this run, such as `{"where": "country
 | `update_key` | none | The column that says when a row changed. `incremental` needs it. |
 | `select` | all | Only these columns. |
 | `where` | none | Only rows that match this SQL condition. |
-| `source_options`, `target_options` | none | Options passed to Sling as they are. |
+| `source_options`, `target_options` | none | Options passed to Sling as they are. When Sling reads a file, it takes the text `NULL` for an empty value. `source_options={"null_if": ""}` keeps it as text. |
 | `max_runtime_seconds` | `600` | A run that takes longer is stopped. |
 
 `cron`, `freshness_hours`, `max_retries`, `retry_delay_seconds`, `owner`, `consumers`, `sla`, `approve`, `on_schema_change`, `pii`, `change_tracking` and `retention` are the same as [above](#phloingestdlt).
@@ -183,7 +183,6 @@ The same with check classes, which have more options. It comes from the `phlo-pa
 | `table` | required | The table to check. |
 | `checks` | required | A list of [check classes](quality-checks.md#check-classes). |
 | `asset_key` | the asset that writes the table | The asset that the check belongs to. |
-| `group` | none | The group that it is shown in. |
 | `blocking` | `True` | A failure stops the run. |
 | `warn_threshold` | `0.0` | Up to this share of bad rows is a warning. |
 | `partition_aware` | `True` | Checks the day that was just loaded. |
@@ -250,7 +249,7 @@ These say something about a table for other people. They do not write data, and 
 | `consumers` | `list[Consumer \| str] \| None` | `None` | Consumers. |
 | `sla` | `SLA \| None` | `None` | Service-level expectations. |
 | `description` | `str \| None` | `None` | Asset description. |
-| `approve` | `bool` | `False` | Hold publication until a person approves the run. See [write, audit, publish](../concepts/write-audit-publish.md). |
+| `approve` | `bool` | `False` | Hold the runs that write this table until a person approves them. `table` can name the table or its asset. It needs assets that load to a branch, so on a puddle or a pond the load is refused. See [write, audit, publish](../concepts/write-audit-publish.md). |
 
 ```python
 @phlo.publish(table="marts.daily_sales", owner="analytics")
@@ -367,9 +366,6 @@ What readers can expect:
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `freshness_hours` | none | The table is never older than this. |
-| `quality_threshold` | `1.0` | The share of checks that pass. |
-| `max_failures` | none | How many failures are allowed. |
-| `notify` | none | Who to tell. |
 | `freshness_column` | none | The column to measure freshness by. With it, [the promise can be checked](quality-checks.md#sla-data-freshness). |
 | `freshness_reference_time` | now | Compare with this time instead. |
 

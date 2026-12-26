@@ -1,7 +1,7 @@
 """Back up and restore a project that runs without containers.
 
-Its tables, databases, secrets and run history are files in ``.phlo``, the part
-``project`` of the set. A tool that runs in a container beside its processes has
+Its tables, databases, secrets and run history are files in ``.phlo``. With the project's
+settings they are the part ``project`` of the set. A tool that runs in a container beside its processes has
 its data in volumes, the part ``volumes``. The project's services are stopped and commands
 that start runs are held off while the files are read or replaced, so the set
 describes one instant.
@@ -14,7 +14,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Protocol
 
-from phlo.backup import project_files
+from phlo.backup import project_files, settings_files
 from phlo.backup.stack import ComposeStack
 from phlo.cache_folders import is_cache
 from phlo.deploy import hold
@@ -58,6 +58,10 @@ class ProjectServices(Protocol):
 
 def state_paths(project_dir: Path) -> list[Path]:
     """The project-relative paths that hold what cannot be made again."""
+    return sorted({*_lake_paths(project_dir), *settings_files.paths(project_dir)})
+
+
+def _lake_paths(project_dir: Path) -> list[Path]:
     from phlo.plugins.compose.project_state import project_state_paths
 
     phlo_dir = project_dir / ".phlo"
@@ -89,11 +93,12 @@ def quiet(
 
 
 def restore(project_dir: Path, set_dir: Path, evidence: dict[str, Any]) -> None:
-    """Make ``.phlo`` hold what the backup holds, and nothing made after it."""
+    """Make ``.phlo`` and the settings hold what the backup holds, and nothing made after it."""
+    evidence = settings_files.with_later_files(project_dir, evidence)
     kept = {str(entry["path"]) for entry in evidence.get("paths") or []}
     since = [
         {"path": path.as_posix(), "kind": "absent"}
-        for path in state_paths(project_dir)
+        for path in _lake_paths(project_dir)
         if path.as_posix() not in kept
     ]
     project_files.restore(

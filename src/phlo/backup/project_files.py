@@ -11,6 +11,8 @@ went live (:mod:`phlo.changes`), plus the directories a service
 declares with the ``phlo.backup.state`` label (an engine's state inside the
 project mount), found from the resolved Compose model rather than a fixed list
 so optional services are covered too.
+The project's settings and access rules travel with it too
+(:mod:`phlo.backup.settings_files`).
 Generated configuration (files recorded in ``.phlo/upgrade-baseline.json``),
 logs, tool caches and tool state (``.cache`` and ``.local`` directories) and the
 backups themselves are left out.
@@ -27,6 +29,7 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
+from phlo.backup import settings_files
 from phlo.backup.capabilities import declared_state_paths
 from phlo.backup.errors import BackupError
 from phlo.backup.stack import ComposeStack
@@ -107,6 +110,7 @@ def state_paths(stack: ComposeStack) -> list[Path]:
     paths: set[Path] = {_SECRETS_DIR, _ENCRYPTED_SECRETS, CHANGES_DONE}
     for env_path in project_env_paths(stack.phlo_dir):
         paths.add(env_path.relative_to(project_dir))
+    paths.update(settings_files.paths(project_dir))
     # Personal Compose overrides are git-ignored, so only a backup keeps them.
     paths.update(_PERSONAL_COMPOSE)
     for service in stack.model().services.values():

@@ -197,12 +197,15 @@ def test_process_settings_preserve_presence_types_and_fresh_reads(tmp_path, monk
     assert get_process_settings().phlo_project_path is None
     monkeypatch.setenv("PHLO_PROJECT_PATH", "")
     monkeypatch.setenv("PHLO_AUTH_STATIC_ENABLED", "false")
+    monkeypatch.setenv("PHLO_DEV_MODE", "")
     monkeypatch.setenv("PHLO_IDENTITY_AUTHORITY_ENABLED", "true")
     monkeypatch.setenv("PHLO_AUTH_GROUPS", " operators, ,readers ")
     monkeypatch.setenv("PHLO_AUTH_PROXY_TRUSTED_PROXIES", "127.0.0.1, ,::1")
     settings = get_process_settings()
     assert settings.phlo_project_path == ""
-    assert settings.phlo_auth_static_enabled is True
+    assert settings.phlo_auth_static_enabled is False
+    assert settings.phlo_auth_proxy_enabled is None
+    assert not settings.phlo_dev_mode
     assert settings.phlo_identity_authority_enabled is False
     assert settings.phlo_auth_groups == ["operators", "readers"]
     assert settings.phlo_auth_proxy_trusted_proxies == ["127.0.0.1", "", "::1"]
@@ -233,7 +236,6 @@ def test_shared_process_projections_do_not_apply_resolved_aliases_or_defaults(mo
     from phlo.config.telemetry import TelemetryProcessSettings
 
     monkeypatch.delenv("PHLO_ENVIRONMENT", raising=False)
-    monkeypatch.setenv("ENVIRONMENT", "production")
     monkeypatch.setenv("PHLO_LOG_LEVEL", "DEBUG")
     monkeypatch.setenv("PHLO_OBSERVE_PRETTY", "true")
     assert get_process_settings().phlo_environment is None
@@ -243,6 +245,17 @@ def test_shared_process_projections_do_not_apply_resolved_aliases_or_defaults(mo
     assert TelemetryProcessSettings().log_level == "DEBUG"
     monkeypatch.setenv("PHLO_ENVIRONMENT", "")
     assert get_process_settings().phlo_environment == ""
+
+
+def test_only_phlo_environment_says_which_environment_this_is(monkeypatch) -> None:
+    """The security checks read PHLO_ENVIRONMENT, so logs must not call it production alone."""
+    from phlo.config.settings import Settings
+
+    monkeypatch.delenv("PHLO_ENVIRONMENT", raising=False)
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    assert Settings().phlo_environment == "dev"
+    monkeypatch.setenv("PHLO_ENVIRONMENT", "staging")
+    assert Settings().phlo_environment == "staging"
 
 
 @pytest.mark.parametrize(

@@ -13,6 +13,7 @@ import click
 
 def orchestrator_command(child: Sequence[str]) -> list[str] | None:
     """How to run ``child`` there; None when the project's work runs in this process."""
+    from phlo.cli.commands.as_process import command_as, runs_as_process
     from phlo.cli.commands.services.utils import ensure_phlo_dir
     from phlo.cli.infrastructure.compose import compose_base_cmd, host_identity_exec_args
     from phlo.cli.infrastructure.utils import get_project_name
@@ -29,6 +30,8 @@ def orchestrator_command(child: Sequence[str]) -> list[str] | None:
     service = get_active_orchestrator().exec_service_name()
     if not service:
         return None
+    if runs_as_process(phlo_dir.parent, service):
+        return command_as(service, child)
     return [
         *compose_base_cmd(phlo_dir=phlo_dir, project_name=get_project_name()),
         "exec",

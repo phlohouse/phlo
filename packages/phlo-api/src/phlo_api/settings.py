@@ -146,7 +146,7 @@ class ApiDeploymentSettings(BaseSettings):
         1,
         validation_alias="WEB_CONCURRENCY",
         ge=1,
-        description="How many processes the API runs as.",
+        description="How many processes the API runs as. More than one needs a shared database.",
     )
     notebook_kernels: bool = Field(
         False,

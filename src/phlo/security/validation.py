@@ -823,7 +823,7 @@ def _verify_compiled_rbac(report: RegulatedValidationReport) -> None:
         return
 
     for backend_name, compiler_class in sorted(COMPILER_REGISTRY.items()):
-        context = CompilerContext(environment="regulated", backend_name=backend_name)
+        context = CompilerContext(backend_name=backend_name)
         try:
             compiler = compiler_class(backend=None)
             result = compiler.verify(rbac, context)

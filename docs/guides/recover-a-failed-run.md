@@ -45,6 +45,8 @@ To run the assets that depend on it too, add `+` after the name:
 uv run phlo materialize --select "dlt_events+" --partition 2025-01-15
 ```
 
+A day that failed stays on **Home** in Observatory until that same day has loaded. If the table loads another day meanwhile, the problem says which days are **Still missing**.
+
 If one cause stopped many tables, you do not have to name them. In Observatory, open **Runs**, choose the cause, then **Try one first**. If it loads, run the rest with one button.
 
 To repeat many days, use a backfill. `--resume` skips the days that already succeeded:
@@ -58,7 +60,7 @@ You can also open the run in Dagster at `http://localhost:10006` and select **Re
 
 ## Stop a run that is still going
 
-Open the run in Dagster and select **Terminate**. If a container was killed under a run, you do not need to do anything: phlo notices that its process is gone and marks the run as failed.
+Open the run in Observatory and choose **Cancel the run**, or open it in Dagster and select **Terminate**. What is loading at that moment may finish first. A run that you stopped has **Run it again** on its page. If a container was killed under a run, you do not need to do anything: phlo notices that its process is gone and marks the run as failed.
 
 ## Undo what a run wrote
 
@@ -82,7 +84,7 @@ curl -X POST "http://localhost:4000/api/v1/runs/<run-id>/retry?env=sandbox" \
   }'
 ```
 
-`expected_status` protects you from acting on a run that has moved on, and a repeated `idempotency_key` returns the first answer instead of starting a second run. The retry continues from the steps that failed. Use `/cancel` in the same way to stop a run. `<run-id>` is the full id, which `GET /api/v1/runs?env=sandbox` lists, and `env` is an environment from `phlo.yaml`: `sandbox` in a new project.
+`expected_status` protects you from acting on a run that has moved on, and a repeated `idempotency_key` returns the first answer instead of starting a second run. The retry continues from the steps that failed. A run that was cancelled can run again too, with `"expected_status": "CANCELED"`, and does all of its steps. Use `/cancel` in the same way to stop a run. `<run-id>` is the full id, which `GET /api/v1/runs?env=sandbox` lists, and `env` is an environment from `phlo.yaml`: `sandbox` in a new project.
 
 ## Related
 

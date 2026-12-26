@@ -2,9 +2,17 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { transformRunSchema } from './transform'
-import { environmentSchema, optionalRead, phloApi, query } from './client'
+import {
+  environmentSchema,
+  optionalRead,
+  orNotFound,
+  phloApi,
+  query,
+} from './client'
+import { getDroppedTables } from './dropped-tables'
 import { jobsSchema } from './pipelines'
 import { readTableAbout, readTableMap } from './tables'
+import type { DroppedTable } from './dropped-tables'
 
 const exactCountSubmissionSchema = z.object({
   env: environmentSchema,
@@ -324,11 +332,15 @@ const checksSchema = z.object({
     }),
   ),
 })
-const actionResponseSchema = z.object({
+const backfillResponseSchema = z.object({
   env: environmentSchema,
   asset_id: z.string(),
   nessie_ref: z.string(),
-  result: z.record(z.string(), z.json()),
+  result: z.object({
+    accepted: z.boolean(),
+    message: z.string().nullish(),
+    details: z.object({ run_ids: z.array(z.string()).nullish() }).nullish(),
+  }),
 })
 const auditRuleSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('not_null'), column: z.string().min(1) }),
@@ -356,6 +368,8 @@ const auditProposalSchema = z.object({
   failure_policy: z.enum(['block', 'warn']),
   schema_digest: z.string().nullable(),
   table_relation: z.string().nullable(),
+  can_save: z.boolean(),
+  can_open_pull_request: z.boolean(),
 })
 export type ApiAsset = z.infer<typeof assetSchema>
 export type ApiAssetDetail = z.infer<typeof assetDetailSchema>
@@ -371,7 +385,6 @@ const auditTestSchema = z.object({
   source_digest: z.string(),
   env: environmentSchema,
   nessie_ref: z.string(),
-  engine: z.literal('trino'),
   executed_at: z.string(),
   rows_checked: z.number().int().min(0).max(100),
   sampled: z.boolean(),
@@ -626,20 +639,45 @@ export const getAssetChecks = createServerFn({ method: 'GET' })
   .validator(assetRequest.pick({ env: true, id: true }))
   .handler(({ data: { env, id } }) => readChecks(env, id))
 
+/** The drop that took the table away, when the lakehouse has no table for it now. */
+async function droppedFrom(
+  env: string,
+  { relation, current_snapshot_id: version }: ApiAssetDetail,
+): Promise<DroppedTable | null> {
+  if (!relation || version) return null
+  const lately = await optionalRead(
+    getDroppedTables({ data: { env, days: 30 } }),
+  )
+  if (lately.state !== 'available') return null
+  return (
+    lately.data.items.find(
+      ({ table, name_taken: taken }) =>
+        !taken && table.toLowerCase() === relation.toLowerCase(),
+    ) ?? null
+  )
+}
+
 export const getAssetDetail = createServerFn({ method: 'GET' })
   .validator(assetRequest)
   .handler(async ({ data: { env, id, tab } }) => {
     const [asset, jobs] = await Promise.all([
-      phloApi(
-        `api/v1/assets/${encodeURIComponent(id)}?env=${env}`,
-        assetDetailSchema,
+      orNotFound(
+        phloApi(
+          `api/v1/assets/${encodeURIComponent(id)}?env=${env}`,
+          assetDetailSchema,
+        ),
       ),
       phloApi(`api/v1/jobs?env=${env}`, jobsSchema, { env }),
     ])
     const matchingJobs = jobs.items.filter((job) =>
       job.selected_assets.some((key) => key.join('/') === asset.key.join('/')),
     )
-    const base = { asset, jobs: matchingJobs, env }
+    const base = {
+      asset,
+      jobs: matchingJobs,
+      env,
+      dropped: await droppedFrom(env, asset),
+    }
     try {
       return {
         ...base,
@@ -776,7 +814,6 @@ export const backfillAsset = createServerFn({ method: 'POST' })
       env: environmentSchema,
       id: z.string().min(1),
       job_name: z.string().min(1),
-      partition_set_name: z.string().min(1),
       selection: z.enum(['explicit', 'latest', 'all']),
       partitions: z.array(z.string().min(1)).max(500),
       idempotency_key: z.string().uuid(),
@@ -786,12 +823,11 @@ export const backfillAsset = createServerFn({ method: 'POST' })
   .handler(({ data }) =>
     phloApi(
       `api/v1/assets/${encodeURIComponent(data.id)}/backfill?env=${data.env}`,
-      actionResponseSchema,
+      backfillResponseSchema,
       {
         env: data.env,
         body: {
           job_name: data.job_name,
-          partition_set_name: data.partition_set_name,
           selection: data.selection,
           partitions: data.selection === 'explicit' ? data.partitions : [],
           dry_run: false,
@@ -832,16 +868,6 @@ export const createAuditProposal = createServerFn({ method: 'POST' })
     ),
   )
 
-export const getAuditProposal = createServerFn({ method: 'GET' })
-  .validator(auditProposalRequest)
-  .handler(({ data }) =>
-    phloApi(
-      `api/v1/assets/${encodeURIComponent(data.id)}/audits/${data.proposal_id}?env=${data.env}`,
-      auditProposalSchema,
-      { env: data.env },
-    ),
-  )
-
 export const testAuditProposal = createServerFn({ method: 'POST' })
   .validator(auditProposalRequest)
   .handler(({ data }) =>
@@ -849,6 +875,18 @@ export const testAuditProposal = createServerFn({ method: 'POST' })
       `api/v1/assets/${encodeURIComponent(data.id)}/audits/${data.proposal_id}/test?env=${data.env}`,
       auditTestSchema,
       { env: data.env, method: 'POST', timeoutMs: 30000 },
+    ),
+  )
+
+/** Put the check in the project. It runs with the table's next load. */
+export const saveAuditProposal = createServerFn({ method: 'POST' })
+  .validator(auditProposalRequest)
+  .handler(({ data }) =>
+    phloApi(
+      `api/v1/assets/${encodeURIComponent(data.id)}/audits/${data.proposal_id}/save?env=${data.env}`,
+      z.object({ file_path: z.string() }),
+      // The orchestrator may read the whole project again.
+      { env: data.env, method: 'POST', timeoutMs: 90_000 },
     ),
   )
 

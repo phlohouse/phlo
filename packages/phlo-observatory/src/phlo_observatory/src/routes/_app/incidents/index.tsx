@@ -128,7 +128,12 @@ function IncidentsPage() {
       })
       close()
       await router.invalidate()
-      if (created.effects.some((effect) => effect.status !== 'delivered'))
+      if (
+        created.effects.some(
+          (effect) =>
+            effect.status !== 'delivered' || effect.schedules?.length === 0,
+        )
+      )
         await navigate({
           to: '/incidents/$incidentId',
           params: { incidentId: created.id },

@@ -638,3 +638,25 @@ def test_approval_refuses_a_run_that_is_not_held(wap_api):
         json={"decision": "approved", "candidate": "p1"},
     )
     assert response.status_code == 409
+
+
+def test_a_held_run_that_was_run_again_can_still_be_approved(wap_api, monkeypatch):
+    """Dagster's Re-execute copies the tags: a newer run that phlo did not launch."""
+    monkeypatch.setattr(v1_wap, "_audit_callback", lambda actor, **kwargs: lambda result: None)
+    client, runs, _, root, _ = wap_api
+    _write_report(root, runs[0], **_held())
+    again = {
+        **runs[0],
+        "runId": "dagster-again",
+        "status": "FAILURE",
+        "creationTime": runs[0]["creationTime"] + 60,
+    }
+    runs.insert(0, again)
+
+    response = client.post(
+        "/api/v1/wap/runs/prod-one/approval?env=prod",
+        json={"decision": "approved", "candidate": "p1"},
+        headers={"Idempotency-Key": "approve-after-again"},
+    )
+
+    assert response.status_code == 200, response.text

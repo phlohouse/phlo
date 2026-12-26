@@ -1,8 +1,7 @@
 """Kafka service lifecycle hooks (invoked via ``python -m phlo_kafka.hooks``).
 
 ``init-topics`` ensures the compacted checkpoint topic exists. Dead-letter
-topics are created per consumer asset on first dead-lettered batch (or by
-operations with the ``kafka_dead_letter_retention_ms`` policy); the broker
+topics are created per consumer asset on first dead-lettered batch; the broker
 cannot know asset-derived topic names at startup. The hook is idempotent and
 best-effort: a missing broker logs a warning and exits 0 so service startup
 is not blocked.

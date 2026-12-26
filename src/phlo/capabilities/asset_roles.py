@@ -15,7 +15,8 @@ Declarations:
   ref its run names, so it can run on a private copy of the lake.
 
 An asset whose rows have a key lists its columns in
-``metadata["phlo/unique_key"]``.
+``metadata["phlo/unique_key"]``. One whose columns are promised to its readers has
+them, each with its type, in ``metadata["phlo/contract"]``.
 
 Ingestion assets name the tables they land in ``metadata["table_name"]`` (one
 table) or ``metadata["output_tables"]`` (several).
@@ -39,6 +40,7 @@ PRIVATE_RUN_TAG = "phlo/private_run"
 DESCRIPTION_TAG = "phlo/description"
 GENERATED = "generated"
 UNIQUE_KEY_METADATA = "phlo/unique_key"
+CONTRACT_METADATA = "phlo/contract"
 SUPPORTED = "supported"
 # Written by the registry: each table an asset reads, with the assets that write it.
 READS_METADATA = "phlo/reads"
@@ -90,6 +92,18 @@ def unique_key(asset: Any) -> list[str]:
     return []
 
 
+def promised_columns(asset: Any) -> dict[str, str | None] | None:
+    """Return the columns that the asset's contract promises, or None without a contract.
+
+    A type is None where the contract does not name one.
+    """
+    metadata = getattr(asset, "metadata", None)
+    columns = metadata.get(CONTRACT_METADATA) if isinstance(metadata, Mapping) else None
+    if not isinstance(columns, Mapping):
+        return None
+    return {str(name): str(kind) if kind else None for name, kind in columns.items()}
+
+
 def landed_tables(asset: Any) -> list[str]:
     """Return the tables an ingestion asset declares it lands, in declared order."""
     metadata = getattr(asset, "metadata", None)
@@ -130,6 +144,7 @@ def tag_list_declares(tags: Iterable[Any] | None, key: str, value: str) -> bool:
 
 __all__ = [
     "ASSET_TYPE_TAG",
+    "CONTRACT_METADATA",
     "DESCRIPTION_TAG",
     "EXTERNAL_DEPS_METADATA_KEY",
     "FULL_REFRESH_TAG",
@@ -144,6 +159,7 @@ __all__ = [
     "is_ingestion",
     "is_transform",
     "landed_tables",
+    "promised_columns",
     "supports_full_refresh",
     "supports_private_run",
     "tag_list_declares",

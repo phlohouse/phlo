@@ -75,9 +75,9 @@ compose:
   environment:
     AWS_SHARED_CREDENTIALS_FILE: /run/secrets/trino-s3-credentials
     # Settings only an S3 store has (?: left out for a store without them).
-    AWS_REGION: "{{object_store.region?}}"
+    AWS_REGION: ${ICEBERG_S3_REGION:-{{object_store.region?}}}
     S3_ENDPOINT: "{{object_store.endpoint}}"
-    S3_PATH_STYLE_ACCESS: "{{object_store.path_style?}}"
+    S3_PATH_STYLE_ACCESS: ${S3_PATH_STYLE_ACCESS:-{{object_store.path_style?}}}
     # A Google Cloud Storage bucket: its endpoint, and the service account key
     # Trino signs with (application default credentials read the file).
     GCS_ENDPOINT: "{{object_store.gcs_endpoint?}}"
@@ -85,7 +85,7 @@ compose:
     # An Azure storage account: the endpoint suffix of its host names (the
     # entrypoint exports the shared key from the file mounted below).
     AZURE_ENDPOINT_SUFFIX: "{{object_store.azure_endpoint_suffix?}}"
-    ICEBERG_WAREHOUSE_PATH: "{{object_store.root}}/warehouse"
+    ICEBERG_WAREHOUSE_PATH: ${ICEBERG_WAREHOUSE_PATH:-{{object_store.root}}/warehouse}
     # Where the Delta catalog keeps its table registry.
     DELTA_WAREHOUSE_PATH: "{{object_store.root}}/warehouse/delta"
   configs:
@@ -130,9 +130,6 @@ configs:
     content: "{{object_store.azure_key?}}"
 
 env_vars:
-  TRINO_VERSION:
-    default: "484"
-    description: Trino version
   TRINO_PORT:
     default: 10005
     description: Trino HTTP host port
@@ -152,16 +149,6 @@ env_vars:
     secret: true
     # Tools keep the password: give them the new one after the restart.
     rotate: restart
-  # Query result caching (requires Trino Enterprise or equivalent setup)
-  TRINO_QUERY_CACHE_ENABLED:
-    default: "false"
-    description: Enable query result caching
-  TRINO_QUERY_CACHE_MAX_SIZE:
-    default: "100MB"
-    description: Maximum size of query result cache
-  TRINO_QUERY_CACHE_TTL:
-    default: "1h"
-    description: Time-to-live for cached query results
 
 # Settings earlier releases listed that phlo never applied to Trino. Setting
 # one stops phlo services init and start, so it cannot look like it secured Trino.

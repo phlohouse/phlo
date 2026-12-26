@@ -13,9 +13,14 @@ const router = vi.hoisted(
     state: { matches: [{ isFetching: false }] },
   }),
 )
+const answers = vi.hoisted(() => vi.fn(() => Promise.resolve(true)))
 vi.mock('@tanstack/react-router', () => ({ useRouter: () => router }))
+vi.mock('./reach', () => ({ answers }))
 
-beforeEach(() => vi.useFakeTimers())
+beforeEach(() => {
+  router.invalidate.mockClear()
+  vi.useFakeTimers()
+})
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
@@ -27,6 +32,16 @@ it('waits for answers that take longer than the time between two reads', async (
   await vi.advanceTimersByTimeAsync(6_000)
   expect(router.invalidate).not.toHaveBeenCalled()
   router.state.matches = [{ isFetching: false }]
+  await vi.advanceTimersByTimeAsync(2_000)
+  expect(router.invalidate).toHaveBeenCalledOnce()
+})
+
+it('keeps what the page shows while nothing answers', async () => {
+  answers.mockResolvedValue(false)
+  renderHook(() => useRefresh(2))
+  await vi.advanceTimersByTimeAsync(6_000)
+  expect(router.invalidate).not.toHaveBeenCalled()
+  answers.mockResolvedValue(true)
   await vi.advanceTimersByTimeAsync(2_000)
   expect(router.invalidate).toHaveBeenCalledOnce()
 })

@@ -1,5 +1,6 @@
 /** Shows what starts a job by itself: whole-job schedules and per-asset crons. */
 import { Mono } from '@/components/phlo/status'
+import { formatJobLabel } from '@/lib/utils'
 import type { JobSchedule } from '@/lib/data/api/pipelines'
 
 function cronText(item: { cron: string | null; timezone: string | null }) {
@@ -28,7 +29,7 @@ export function JobSchedules({ schedules }: { schedules: Array<JobSchedule> }) {
             ))
           : [
               <li key={schedule.id}>
-                <Mono>{schedule.id}</Mono>:{' '}
+                <span title={schedule.id}>{formatJobLabel(schedule.id)}</span>:{' '}
                 {cronText(schedule) ?? 'custom timing'} · {stateText(schedule)}
               </li>,
             ],
@@ -37,11 +38,17 @@ export function JobSchedules({ schedules }: { schedules: Array<JobSchedule> }) {
   )
 }
 
+/** A name that phlo made from the times is said as those times, in quotation marks. */
+export function quoted(id: string) {
+  const label = formatJobLabel(id)
+  return label === id ? id : `“${label}”`
+}
+
 /** Names the change in full, since pausing an automation stops every asset it starts. */
 export function scheduleConfirmation(schedule: JobSchedule, env: string) {
   const verb = schedule.status === 'RUNNING' ? 'pausing' : 'resuming'
   if (schedule.kind === 'schedule')
-    return `I confirm ${verb} ${schedule.id} in ${env}.`
+    return `I confirm ${verb} ${quoted(schedule.id)} in ${env}.`
   const assets = [
     ...schedule.assets.map((asset) => asset.asset_id),
     ...schedule.other_assets,
@@ -52,5 +59,5 @@ export function scheduleConfirmation(schedule: JobSchedule, env: string) {
 
 export function scheduleActionLabel(schedule: JobSchedule) {
   const verb = schedule.status === 'RUNNING' ? 'Pause' : 'Resume'
-  return `${verb} ${schedule.kind === 'automation' ? 'automatic runs' : schedule.id}`
+  return `${verb} ${schedule.kind === 'automation' ? 'automatic runs' : quoted(schedule.id)}`
 }

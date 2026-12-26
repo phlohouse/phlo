@@ -11,6 +11,8 @@ const backupSchema = z.object({
   reason: z.string().nullish(),
   phlo_version: z.string().nullish(),
   size_bytes: z.number().nullish(),
+  // Whether phlo.yaml and access/ are in it. Not said of one that cannot be read.
+  has_settings: z.boolean().optional(),
   checked: z
     .object({
       at: z.string(),
@@ -38,6 +40,8 @@ const backupsSchema = lookSchema(
         .optional(),
       // Whether this computer makes them. Another copy of the project may do it instead.
       installed: z.boolean(),
+      // Why this computer cannot start anything at a set time.
+      why_not: z.string().nullable(),
       problem: z.string().optional(),
     }),
     keep_days: z.number().nullable(),

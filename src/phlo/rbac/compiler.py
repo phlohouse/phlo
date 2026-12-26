@@ -6,9 +6,7 @@ RBAC policies into backend-native artifacts.
 
 from __future__ import annotations
 
-import base64
 import re
-import uuid
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any
@@ -63,10 +61,8 @@ def _validate_sql_privilege(value: str) -> str:
 class CompilerContext:
     """Context passed to compilers during planning and apply."""
 
-    environment: str
     backend_name: str
     managed_prefix: str = "phlo_"
-    dry_run: bool = False
     extra: dict[str, Any] = field(default_factory=dict)
 
 
@@ -135,7 +131,6 @@ class GovernanceCompiler(ABC):
                         change_type="create",
                         backend=self.backend_name,
                         artifact=artifact,
-                        revert_id=self._generate_revert_id(),
                     )
                 )
 
@@ -160,19 +155,18 @@ class GovernanceCompiler(ABC):
         plan: SyncPlan,
         context: CompilerContext,
     ) -> tuple[list[str], list[str]]:
-        """Apply the planned changes to the backend."""
-        success_ids: list[str] = []
+        """Apply the planned changes; return the names applied and the errors."""
+        applied: list[str] = []
         errors: list[str] = []
 
         for change in plan.changes:
             try:
                 self._apply_generic_policy_change(change)
-                if change.change_type == "create" and change.revert_id:
-                    success_ids.append(change.revert_id)
+                applied.append(change.artifact.name)
             except Exception as e:
                 errors.append(f"Failed to apply {change.artifact.name}: {e}")
 
-        return success_ids, errors
+        return applied, errors
 
     def verify(
         self,
@@ -197,24 +191,12 @@ class GovernanceCompiler(ABC):
             mismatched=(),
         )
 
-    def revert(
-        self,
-        revert_ids: list[str],
-        context: CompilerContext,
-    ) -> tuple[list[str], list[str]]:
-        """Revert previously applied changes."""
-        raise NotImplementedError(f"{type(self).__name__}.revert is not implemented")
-
     @abstractmethod
     def read_current_state(
         self,
         context: CompilerContext,
     ) -> list[BackendArtifact]:
         """Read the artifacts currently managed on the backend."""
-
-    def _generate_revert_id(self) -> str:
-        """Generate a unique revert ID."""
-        return f"{self.backend_name}_{uuid.uuid4().hex[:8]}"
 
     def _matches_managed(
         self,
@@ -357,34 +339,6 @@ class TrinoCompiler(GovernanceCompiler):
             return "surface"
         return "unsupported"
 
-    def _encode_revert_id(self, artifact_name: str) -> str:
-        """Encode a Trino artifact name into a reversible revert ID.
-
-        Unlike the base class's random UUIDs this encoding is deterministic:
-        the same artifact name always yields the same revert ID.
-        """
-        encoded = base64.urlsafe_b64encode(artifact_name.encode()).decode().rstrip("=")
-        return f"{self.backend_name}:{encoded}"
-
-    def _decode_revert_id(self, revert_id: str) -> str:
-        """Decode a Trino revert ID back into an artifact name."""
-        prefix = f"{self.backend_name}:"
-        if not revert_id.startswith(prefix):
-            raise ValueError(f"Invalid Trino revert ID: {revert_id}")
-
-        encoded = revert_id[len(prefix) :]
-        if not encoded or not re.fullmatch(r"[A-Za-z0-9_-]+", encoded):
-            raise ValueError(f"Invalid Trino revert ID: {revert_id}")
-
-        padding = "=" * (-len(encoded) % 4)
-        try:
-            artifact_name = base64.urlsafe_b64decode(f"{encoded}{padding}").decode()
-        except Exception as exc:  # pragma: no cover - defensive decode guard
-            raise ValueError(f"Invalid Trino revert ID: {revert_id}") from exc
-        if not artifact_name:
-            raise ValueError(f"Invalid Trino revert ID: {revert_id}")
-        return artifact_name
-
     def compile(
         self,
         rbac: CanonicalRBAC,
@@ -462,7 +416,6 @@ class TrinoCompiler(GovernanceCompiler):
                         change_type="create",
                         backend=self.backend_name,
                         artifact=artifact,
-                        revert_id=self._encode_revert_id(artifact.name),
                     )
                 )
 
@@ -491,24 +444,24 @@ class TrinoCompiler(GovernanceCompiler):
         if self._backend is None:
             return [], ["No backend configured"]
 
-        success_ids: list[str] = []
+        applied: list[str] = []
         errors: list[str] = []
 
         for change in plan.changes:
             if change.change_type == "create":
                 try:
                     self._apply_artifact(change.artifact)
-                    if change.revert_id:
-                        success_ids.append(change.revert_id)
+                    applied.append(change.artifact.name)
                 except Exception as e:
                     errors.append(f"Failed to apply {change.artifact.name}: {e}")
             elif change.change_type == "delete":
                 try:
-                    self._revert_artifact(change.artifact)
+                    self._revoke_artifact(change.artifact)
+                    applied.append(change.artifact.name)
                 except Exception as e:
-                    errors.append(f"Failed to revert {change.artifact.name}: {e}")
+                    errors.append(f"Failed to revoke {change.artifact.name}: {e}")
 
-        return success_ids, errors
+        return applied, errors
 
     def _apply_artifact(self, artifact: BackendArtifact) -> None:
         """Apply a single artifact to Trino."""
@@ -537,8 +490,8 @@ class TrinoCompiler(GovernanceCompiler):
                 )
                 self._backend.apply_policy(policy=policy)
 
-    def _revert_artifact(self, artifact: BackendArtifact) -> None:
-        """Revert a single artifact from Trino."""
+    def _revoke_artifact(self, artifact: BackendArtifact) -> None:
+        """Revoke a single artifact from Trino."""
         if self._backend is None:
             raise RuntimeError("No backend configured")
 
@@ -574,39 +527,6 @@ class TrinoCompiler(GovernanceCompiler):
             extra=tuple(extra),
             mismatched=tuple(mismatched),
         )
-
-    def revert(
-        self,
-        revert_ids: list[str],
-        context: CompilerContext,
-    ) -> tuple[list[str], list[str]]:
-        """Revert previously applied changes."""
-        if self._backend is None:
-            return [], ["No backend configured"]
-
-        success_ids: list[str] = []
-        errors: list[str] = []
-
-        current_by_name = {artifact.name: artifact for artifact in self.read_current_state(context)}
-        for revert_id in revert_ids:
-            try:
-                artifact_name = self._decode_revert_id(revert_id)
-            except ValueError as e:
-                errors.append(str(e))
-                continue
-
-            artifact = current_by_name.get(artifact_name)
-            if artifact is None:
-                errors.append(f"Failed to revert {revert_id}: artifact {artifact_name!r} not found")
-                continue
-
-            try:
-                self._revert_artifact(artifact)
-                success_ids.append(revert_id)
-            except Exception as e:
-                errors.append(f"Failed to revert {revert_id}: {e}")
-
-        return success_ids, errors
 
     def read_current_state(
         self,

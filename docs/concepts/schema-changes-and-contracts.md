@@ -34,7 +34,7 @@ Unexpected columns for raw.orders:
 ['channel']
 ```
 
-The column is harmless, so you choose `evolve` and load the day again. Then you count the orders per channel:
+In Observatory, **Home** says "The source has a new column, channel", with what you can do about it. The column is harmless, so you choose `evolve` and load the day again. Then you count the orders per channel:
 
 ```text
 channel  orders
@@ -67,6 +67,8 @@ uv run phlo contracts check --table raw.events --fail-on breaking
 ```
 
 Run it on every pull request, and nobody can break the promise by accident.
+
+A SQL model can carry its own contract: a file in `contracts/` for a phlo-transform model, or `contract: {enforced: true}` in a dbt model. Then the build itself fails when a promised column is missing. `GET /api/v1/contracts` and the agent tool `search_contracts` list both kinds.
 
 ## How to break a promise politely
 

@@ -74,8 +74,13 @@ def run_command(
     YAML configuration file or specify source/target/stream parameters
     for ad-hoc execution.
 
-    Raises: click.UsageError if neither replication file nor source/stream parameters are provided.
+    Raises: click.UsageError unless one of the two is given, and not both.
     """
+    if replication and (source or target or stream or target_object or mode):
+        raise click.UsageError(
+            "The --replication file names its own connections, streams and mode; "
+            "give no --source, --target, --stream, --object or --mode with it."
+        )
     if not replication:
         if not (source and stream):
             raise click.UsageError("Provide --replication YAML or --source/--stream.")

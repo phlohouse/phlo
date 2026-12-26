@@ -45,7 +45,12 @@ _AGAIN_SECONDS = 5.0
 
 
 def _say(line: str) -> None:
-    click.echo(f"{time.strftime('%H:%M:%S')} {line}")
+    click.echo(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {line}")
+
+
+def _warn(line: str) -> None:
+    """Say it as a warning, which the project's log pages list as a problem."""
+    _say(f"WARNING {line}")
 
 
 def supervise() -> int:
@@ -77,7 +82,7 @@ def supervise() -> int:
             continue
         if code >= 0:
             return code
-        _say(f"The worker was killed (signal {-code}), starting it again")
+        _warn(f"The worker was killed (signal {-code}), starting it again")
         stopping.wait(_AGAIN_SECONDS)
         if stopping.is_set():
             return 0
@@ -164,7 +169,7 @@ class Launcher:
 
         deaths = launch["starts"] - launch["stops"]
         message = f"its process died {deaths} times without finishing"
-        _say(f"{launch['plan']['job']}: given up, {message}")
+        _warn(f"{launch['plan']['job']}: given up, {message}")
         ended = self._store.fail_launch(launch["launch_id"], message)
         assets = self._store.assets_of(launch["launch_id"])
         for run in ended:
@@ -203,7 +208,7 @@ class Launcher:
 
 def _database_lost() -> None:
     """Without its lock this worker is no longer the only one: begin again."""
-    _say("Lost the run database, starting again")
+    _warn("Lost the run database, starting again")
     sys.stdout.flush()
     os._exit(EXIT_RELOAD)
 
@@ -306,7 +311,7 @@ def main(supervisor: int | None = None) -> int:
         files = project_files(root, workflows)
         settings = get_settings()
     except Exception as exc:  # noqa: BLE001  # reason: shown, and tried again once a file changes
-        _say(f"The project's settings could not be read; nothing runs until they change:\n{exc}")
+        _warn(f"The project's settings could not be read; nothing runs until they change:\n{exc}")
         return _wait_for_change(root, workflows, files, stopping)
     store = _open_store(settings, stopping)
     if store is None:
@@ -322,7 +327,7 @@ def main(supervisor: int | None = None) -> int:
             schedules = Schedules(project, store, locks, _say)
             publish(project, schedules, store)
         except Exception as exc:  # noqa: BLE001  # reason: shown, and tried again once a file changes
-            _say(f"The workflows could not be loaded; nothing runs until they change:\n{exc}")
+            _warn(f"The workflows could not be loaded; nothing runs until they change:\n{exc}")
             code = _wait_for_change(root, workflows, files, stopping, store)
             if code == 0:
                 launcher.stop()

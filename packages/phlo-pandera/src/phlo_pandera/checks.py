@@ -67,7 +67,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 import pandas as pd
@@ -201,6 +201,13 @@ class QualityCheck(ABC):
         """Return the stable, unique identifier for this check, used in
         logging, reporting, and metadata."""
 
+    def checks_empty_data(self) -> bool:
+        """Whether this check has something to say about a table without rows.
+
+        Most checks look at each row, so without rows they are skipped.
+        """
+        return False
+
 
 @dataclass
 class NullCheck(QualityCheck):
@@ -254,6 +261,7 @@ class NullCheck(QualityCheck):
         null_counts = {}
         null_percentages = {}
         failures = []
+        failed_rows = 0
         sample_rows: list[dict[str, Any]] = []
 
         for column in self.columns:
@@ -272,6 +280,7 @@ class NullCheck(QualityCheck):
                     f"Column '{column}' has {null_pct:.2%} nulls "
                     f"(threshold: {self.allow_threshold:.2%})"
                 )
+                failed_rows = max(failed_rows, null_count)
 
                 # Sample only once, from the first failing column: the sample
                 # exists for debugging context, and per-column samples would
@@ -288,6 +297,7 @@ class NullCheck(QualityCheck):
             metadata={
                 "null_counts": null_counts,
                 "null_percentages": null_percentages,
+                "failed_rows": failed_rows,
                 "threshold": self.allow_threshold,
                 "columns_checked": self.columns,
                 "sample_rows": sample_rows,
@@ -362,6 +372,7 @@ class RangeCheck(QualityCheck):
                 metric_name="range_check",
                 metric_value={"min": None, "max": None, "out_of_range": 0},
                 metadata={"note": "Column is entirely null; cannot verify range"},
+                failure_message=f"Column '{self.column}' has no values, so nothing shows its range",
             )
 
         # Check range violations
@@ -400,6 +411,7 @@ class RangeCheck(QualityCheck):
                 metric_name="range_check",
                 metric_value={"min": None, "max": None, "out_of_range": 0},
                 metadata={"note": "Column is entirely null; cannot verify range"},
+                failure_message=f"Column '{self.column}' has no values, so nothing shows its range",
             )
         violation_pct = violation_count / valid_count
         passed = violation_pct <= self.allow_threshold
@@ -477,10 +489,10 @@ class FreshnessCheck(QualityCheck):
     """Maximum age in hours for data to be considered fresh."""
 
     reference_time: datetime | None = None
-    """Reference time to compare against (defaults to now)."""
+    """Reference time to compare against (defaults to now); UTC when it has no time zone."""
 
     require_timestamps: bool = False
-    """Fail without usable timestamps; interpret naive timestamps as UTC."""
+    """Fail when the column holds no usable timestamp, or the table no rows."""
 
     def __post_init__(self) -> None:
         """Reject ambiguous reference clocks for explicit timestamp checks."""
@@ -491,11 +503,16 @@ class FreshnessCheck(QualityCheck):
         ):
             raise ValueError("reference_time must be timezone-aware when require_timestamps=True")
 
+    def checks_empty_data(self) -> bool:
+        """An explicit promise of fresh data is broken by a table without any."""
+        return self.require_timestamps
+
     def execute(self, df: pd.DataFrame, context: RuntimeContext | None) -> QualityCheckResult:
         """Execute freshness check on DataFrame.
 
         Converts the timestamp column to datetime, finds the most recent
-        value, and computes its age against the reference time. A column
+        value, and computes its age against the reference time. Timestamps
+        without a time zone are UTC, as phlo's own are. A column
         with no parseable timestamps passes vacuously unless explicitly required.
 
         """
@@ -524,8 +541,8 @@ class FreshnessCheck(QualityCheck):
             pd.to_datetime(
                 df[self.timestamp_column],
                 errors="coerce",
-                utc=self.require_timestamps,
-                format="mixed" if self.require_timestamps else None,
+                utc=True,
+                format="mixed",
             )
         )
 
@@ -547,9 +564,9 @@ class FreshnessCheck(QualityCheck):
         # Get most recent timestamp
         max_timestamp = timestamp_data.max()
 
-        # Default the reference clock to the timestamps' own timezone so naive
-        # and tz-aware columns both compare without raising.
-        reference = self.reference_time or datetime.now(tz=max_timestamp.tzinfo)
+        reference = self.reference_time or datetime.now(tz=UTC)
+        if reference.utcoffset() is None:
+            reference = reference.replace(tzinfo=UTC)
         age = reference - max_timestamp
         age_hours = age.total_seconds() / 3600
 
@@ -709,6 +726,10 @@ class CountCheck(QualityCheck):
 
     max_rows: int | None = None
     """Maximum expected row count."""
+
+    def checks_empty_data(self) -> bool:
+        """No rows is a row count too."""
+        return True
 
     def execute(self, df: pd.DataFrame, context: RuntimeContext | None) -> QualityCheckResult:
         """Execute count check on DataFrame.

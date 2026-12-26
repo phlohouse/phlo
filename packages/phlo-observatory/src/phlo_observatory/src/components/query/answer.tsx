@@ -31,6 +31,7 @@ import { Segmented } from '@/components/ui/toggle-group'
 import type { SqlWriter } from '@/components/ask/ask-line'
 import type { Queries, View } from '@/components/query/use-queries'
 import type { AssetSnapshots } from '@/lib/data/api/assets'
+import type { QueryResult } from '@/lib/data/api/query'
 import type { Env } from '@/lib/data/types'
 import type { QueryTab } from '@/lib/query-workspace'
 
@@ -372,6 +373,85 @@ export function Answer({
   )
 }
 
+/** What went wrong around the query. The answer below it is as good as it was. */
+export function Trouble({
+  queries: { tab, isPending, forgive, openTheirs },
+  onCopy,
+}: {
+  queries: Queries
+  /** Asks for a name to save one's own text under. */
+  onCopy: () => void
+}) {
+  const { trouble } = tab
+  if (!trouble) return null
+  return (
+    <Notice
+      tone={trouble.saved ? 'warn' : 'bad'}
+      strip
+      className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1"
+    >
+      <span className="min-w-0 flex-1 basis-60">{trouble.words}</span>
+      {trouble.saved === 'changed' ? (
+        <Button
+          variant="link"
+          disabled={isPending}
+          onClick={() => void openTheirs()}
+        >
+          Open theirs beside mine
+        </Button>
+      ) : null}
+      {trouble.saved ? (
+        <Button variant="link" disabled={isPending} onClick={onCopy}>
+          Save mine as a new query
+        </Button>
+      ) : null}
+      <Button variant="link" onClick={forgive}>
+        Close
+      </Button>
+    </Notice>
+  )
+}
+
+function Downloads({
+  tab,
+  result,
+  csv,
+}: {
+  tab: QueryTab
+  result: QueryResult
+  csv: Queries['csv']
+}) {
+  return (
+    <>
+      <Button
+        variant="outline"
+        disabled={tab.fetching}
+        onClick={() => void csv()}
+      >
+        <DownloadIcon />{' '}
+        {result.has_more
+          ? `Download these ${counted(result.rows.length, 'row')}`
+          : 'Download'}
+      </Button>
+      {result.has_more ? (
+        <Button
+          variant="outline"
+          disabled={tab.fetching}
+          title="Runs the query again and puts all its rows in a file"
+          onClick={() => void csv(true)}
+        >
+          {tab.fetching ? (
+            <Loader2Icon className="animate-spin" />
+          ) : (
+            <DownloadIcon />
+          )}{' '}
+          {tab.fetching ? 'Getting the rows…' : 'Download all rows'}
+        </Button>
+      ) : null}
+    </>
+  )
+}
+
 export function KeepBar({
   queries: { tab, csv },
   onNotebook,
@@ -383,7 +463,8 @@ export function KeepBar({
   /** Leave it out where the project has no models. */
   onTable?: () => void
 }) {
-  if (tab.session?.change?.query && onTable)
+  if (tab.error || tab.session?.status !== 'completed') return null
+  if (tab.session.change?.query && onTable)
     return (
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line px-3 py-1">
         <span className="mr-auto text-[12.5px] text-muted-foreground">
@@ -394,25 +475,28 @@ export function KeepBar({
         </Button>
       </div>
     )
-  if (!tab.session?.result?.rows.length || tab.mode === 'plan') return null
+  const { result } = tab.session
+  // What only looks is no query, so neither a table nor a cell can hold it.
+  const onlyLooks = /^\s*(?:describe|desc|show|explain)\b/i.test(
+    tab.submittedSql ?? '',
+  )
+  if (!result?.rows.length || tab.mode === 'plan') return null
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line px-3 py-1">
       <span className="mr-auto text-[12.5px] text-muted-foreground">
         Want to keep this answer?
       </span>
-      {onNotebook ? (
+      {onNotebook && !onlyLooks ? (
         <Button variant="outline" onClick={onNotebook}>
           Add to a notebook
         </Button>
       ) : null}
-      {onTable ? (
+      {onTable && !onlyLooks ? (
         <Button variant="outline" onClick={onTable}>
           <TableIcon /> Make it a table
         </Button>
       ) : null}
-      <Button variant="outline" onClick={() => void csv()}>
-        <DownloadIcon /> Download
-      </Button>
+      <Downloads tab={tab} result={result} csv={csv} />
     </div>
   )
 }

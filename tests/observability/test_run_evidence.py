@@ -1489,6 +1489,24 @@ def test_sqlite_migration_is_versioned_and_idempotent() -> None:
             assert cursor.description[0][0] == "attempt"
 
 
+def test_first_loads_at_once_can_all_open_a_new_store(tmp_path) -> None:
+    database = tmp_path / "run-evidence.sqlite"
+    together = threading.Barrier(8)
+
+    def opened(_: int) -> int:
+        store = SQLiteRunEvidenceStore(database)
+        together.wait()
+        store._initialize_schema()
+        [(versions,)] = store._connection.execute(
+            "SELECT count(*) FROM run_evidence_schema_version WHERE checksum IS NOT NULL"
+        ).fetchall()
+        store.close()
+        return versions
+
+    with ThreadPoolExecutor(8) as pool:
+        assert set(pool.map(opened, range(8))) == {RUN_EVIDENCE_SCHEMA_VERSION}
+
+
 def test_sqlite_migration_fails_closed_for_unknown_or_non_contiguous_versions(tmp_path) -> None:
     database = tmp_path / "unsupported-version.db"
     connection = sqlite3.connect(database)

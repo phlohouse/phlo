@@ -17,25 +17,24 @@ uv add phlo-testing
 ### Fixtures
 
 ```python
-import pytest
-from phlo_testing.fixtures import mock_iceberg_catalog, mock_nessie_client
+from phlo_testing.fixtures import mock_iceberg_catalog, sample_partition_date
 
 
-def test_my_ingestion(mock_iceberg_catalog):
-    # Test with mocked catalog
+def test_my_ingestion(mock_iceberg_catalog, sample_partition_date):
+    # Test with a catalog in memory
     pass
 ```
 
 ### Test Utilities
 
 ```python
-from phlo_testing.utils import create_test_dataframe, assert_table_exists
+from phlo_testing import MockHookBus, mock_dlt_source
 
-# Create test data
-df = create_test_dataframe(columns=["id", "name"], rows=10)
+# A source that returns these rows without a network
+source = mock_dlt_source([{"id": 1, "name": "Alice"}], resource_name="users")
 
-# Assert table exists
-assert_table_exists("bronze.test_table")
+# A hook bus with only the hooks that you register
+bus = MockHookBus()
 ```
 
 ## Auto-Configuration

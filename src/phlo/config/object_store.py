@@ -82,11 +82,6 @@ class ObjectStoreAddressing:
         """Where table data lives."""
         return self.location("warehouse")
 
-    @property
-    def stage(self) -> str:
-        """Where files are staged before they are committed to a table."""
-        return self.location("stage")
-
 
 @runtime_checkable
 class AddressableObjectStore(Protocol):

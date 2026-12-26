@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
 
+import pyarrow as pa
+import pyarrow.parquet as pq
 import pytest
 
 from phlo_dlt import telemetry as dlt_telemetry
@@ -68,6 +70,8 @@ def test_stage_to_parquet_rebinds_invocation_id_to_load_id(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     sink = _patch_observe(monkeypatch)
+    (tmp_path / "out").mkdir()
+    pq.write_table(pa.table({"id": [1]}), tmp_path / "out" / "part-0001.parquet")
     from phlo_dlt.dlt_helpers import stage_to_parquet
 
     staged = stage_to_parquet(MagicMock(), _pipeline(_load_info()), MagicMock(), tmp_path)

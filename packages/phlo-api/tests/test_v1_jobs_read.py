@@ -84,6 +84,7 @@ def api(monkeypatch):
         ],
         "schedule_status": {"prod_loc": "RUNNING", "stage_loc": "RUNNING"},
         "calls": [],
+        "partitions": ["2026-08-19", "2026-08-20", "2026-08-21"],
     }
 
     async def graphql(url, query, variables=None):
@@ -145,6 +146,15 @@ def api(monkeypatch):
                     "stopRunningSchedule": {
                         "__typename": "ScheduleStateResult",
                         "scheduleState": {"status": "STOPPED"},
+                    }
+                }
+            }
+        if "V1JobPartitions" in query:
+            return {
+                "data": {
+                    "pipelineOrError": {
+                        "__typename": "Pipeline",
+                        "partitionKeysOrError": {"partitionKeys": state["partitions"]},
                     }
                 }
             }
@@ -662,6 +672,46 @@ def test_job_launch_is_ref_pinned_and_idempotently_replayed(api, monkeypatch, tm
     assert changed.status_code == 409, changed.text
     assert changed.json() == {"detail": {"error": "idempotency_key_conflict"}}
     assert len(state["calls"]) == call_count
+
+
+def test_job_launch_refuses_a_partition_the_job_does_not_have(api, monkeypatch, tmp_path):
+    client, state, _ = api
+    from phlo_api.api import operation_controls
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    for name in ("SINGLE_REPLICA", "SINGLE_PROCESS", "REF_TAG_CONTRACT"):
+        monkeypatch.setenv(f"PHLO_V1_ACTIONS_{name}", "1")
+    monkeypatch.setattr(
+        operation_controls,
+        "require_scope",
+        lambda request, required_scope: {"subject": "operator", "scopes": [required_scope]},
+    )
+
+    def launch(key: str, partition: str | None):
+        return client.post(
+            "/api/v1/jobs/orders/launch?env=prod",
+            json={
+                "idempotency_key": key,
+                "dry_run": False,
+                "confirmed": True,
+                "partition_key": partition,
+            },
+        )
+
+    listed = client.get("/api/v1/jobs/orders/partitions?env=prod").json()
+    assert listed["keys"] == ["2026-08-21", "2026-08-20", "2026-08-19"]
+    # This orchestrator does not choose one by itself.
+    assert listed["default_key"] is None
+    wrong = launch("wrong", "2026-13-45")
+    assert (wrong.status_code, wrong.json()["detail"]) == (
+        422,
+        "orders has no partition 2026-13-45. Use one that it has, such as 2026-08-21.",
+    )
+    assert launch("none", None).status_code == 422
+    state["partitions"] = []
+    assert launch("unsplit", "2026-08-20").status_code == 422
+    assert "launch_variables" not in state
+    assert launch("whole", None).status_code == 200
 
 
 def test_retry_replay_survives_status_change_without_reinvoking_provider(

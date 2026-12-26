@@ -213,12 +213,12 @@ def test_a_batch_that_waits_too_long_fails_and_leaves_the_queue(launches, tmp_pa
 
     _unsettled(tmp_path, "airflow-earlier", ["orders"])
     queue = WapLaunchQueue(tmp_path)
-    queue.enqueue("airflow-later", ["orders"])
+    place = queue.enqueue("airflow-later", ["orders"])
     clock = iter([0.0, 10.0, 20.0])
 
     with pytest.raises(AirflowFailException, match="airflow-earlier"):
         wap_schedules._wait_for_earlier_runs(
-            queue, "airflow-later", 15.0, sleep=lambda s: None, clock=lambda: next(clock)
+            queue, place, 15.0, sleep=lambda s: None, clock=lambda: next(clock)
         )
 
 
@@ -239,6 +239,27 @@ def test_a_tick_while_a_batch_waits_joins_it(launches, tmp_path):
     with pytest.raises(AirflowSkipException, match="airflow-waiting"):
         wap_schedules.start_batch("cron", "phlo_wap_cron_x", RUNS, PARTITIONS, **_context())
     assert launches == []
+
+
+def test_a_change_that_joins_a_waiting_batch_is_seen_again(launches, monkeypatch, tmp_path):
+    """The batch it joins may fail, or have read the source before the change."""
+    from airflow.sdk.exceptions import AirflowSkipException
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+
+    from phlo_airflow import alerting
+
+    remembered: list = []
+    monkeypatch.setattr(alerting, "remember_watch_change", lambda *seen: remembered.append(seen))
+    WapLaunchQueue(tmp_path).enqueue("airflow-waiting", ["orders"])
+    watch = ("watch", "phlo_watch_orders", RUNS[:1], PARTITIONS, "orders")
+
+    with pytest.raises(AirflowSkipException, match="airflow-waiting"):
+        wap_schedules.start_batch(*watch, **_context(source_changed="v2"))
+    assert remembered == []
+
+    WapLaunchQueue(tmp_path).dequeue("airflow-waiting")
+    wap_schedules.start_batch(*watch, **_context(source_changed="v2"))
+    assert remembered == [("orders", "v2")]
 
 
 def _orders_spec():
@@ -476,9 +497,12 @@ def test_a_far_back_waiter_polls_less_often(monkeypatch, tmp_path):
     queue = WapLaunchQueue(tmp_path)
     waits: list = []
     answers = iter([[f"r{n}" for n in range(40)], []])
-    monkeypatch.setattr(wap_schedules, "_blockers_now", lambda q, logical: next(answers))
+    monkeypatch.setattr(
+        queue, "line", lambda: SimpleNamespace(blockers=lambda _place: next(answers))
+    )
+    place = queue.enqueue("late", ["orders"], held=True)
     wap_schedules._wait_for_earlier_runs(
-        queue, "late", 10.0, per_blocker=True, sleep=waits.append, clock=lambda: 0.0
+        queue, place, 10.0, per_blocker=True, sleep=waits.append, clock=lambda: 0.0
     )
     assert waits == [wap_schedules.QUEUE_POLL_SECONDS * 5]
 

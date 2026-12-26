@@ -13,7 +13,6 @@ Wired into the phlo CLI command tree by src/phlo/cli/main.py.
 from __future__ import annotations
 
 import asyncio
-import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -59,16 +58,14 @@ def _fail(message: str, output_json: bool, reason: str) -> None:
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
 def validate_cmd(output_json: bool = False) -> None:
     """Check every definition in semantic/ and that each metric compiles."""
-    from phlo.semantic.compiler import SemanticCompiler, SemanticQuery
+    from phlo.semantic.compiler import check_metrics
     from phlo.semantic.errors import SemanticError
 
     layer = _layer(output_json)
-    compiler = SemanticCompiler(layer)
-    for metric in layer.metrics:
-        try:
-            compiler.compile(SemanticQuery(metrics=(metric.name,)))
-        except SemanticError as exc:
-            _fail(f"metric {metric.name!r}: {exc}", output_json, "invalid_definition")
+    try:
+        check_metrics(layer)
+    except SemanticError as exc:
+        _fail(str(exc), output_json, "invalid_definition")
     summary = {
         "files": list(layer.sources),
         "models": len(layer.models),
@@ -130,6 +127,9 @@ def _query(layer: Any, kwargs: dict[str, Any]) -> Any:
     from phlo.semantic.sql import parse_semantic_sql
 
     if kwargs.get("sql"):
+        parts = ("metrics", "dimensions", "where", "having", "order_by", "limit")
+        if any(kwargs[part] not in ((), None) for part in parts):
+            raise click.UsageError("Give either --sql, or metrics and the options for them.")
         query = parse_semantic_sql(kwargs["sql"], layer)
         if query is None:
             raise click.UsageError("--sql must read FROM semantic.metrics")
@@ -199,6 +199,7 @@ def query_cmd(local: bool, **kwargs: Any) -> None:
             sys.exit(status)
     from phlo.application.discovery import discover_capabilities
     from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid, ReadOnlyQueryUnavailable
+    from phlo.orchestrators.results import json_safe
     from phlo.semantic.errors import SemanticError
     from phlo.semantic.run import resolve_semantic_engine, run_semantic_query
 
@@ -222,7 +223,7 @@ def query_cmd(local: bool, **kwargs: Any) -> None:
                     "env": engine.env,
                     "sql": compiled.sql,
                     "columns": result["columns"],
-                    "rows": _jsonable(result["rows"]),
+                    "rows": json_safe(result["rows"]),
                     "has_more": result["has_more"],
                 },
             )
@@ -311,8 +312,3 @@ def publish_cmd(sink: str | None, dry_run: bool, output_json: bool = False) -> N
             click.echo(f"Error: {error}", err=True)
     if errors:
         sys.exit(1)
-
-
-def _jsonable(value: Any) -> Any:
-    """Engine values (dates, decimals) as JSON values."""
-    return json.loads(json.dumps(value, default=str))

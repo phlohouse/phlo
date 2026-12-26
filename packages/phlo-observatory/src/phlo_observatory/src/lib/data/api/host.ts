@@ -34,6 +34,8 @@ export const jobSchema = z.object({
   ]),
   started_at: z.string().nullable(),
   finished_at: z.string().nullable(),
+  /** It is not over, and nobody is there to finish it. */
+  left_alone: z.boolean(),
   said: z.string().nullable(),
   result: z.json(),
 })

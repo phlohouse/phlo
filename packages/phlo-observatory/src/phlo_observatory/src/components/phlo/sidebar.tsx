@@ -81,7 +81,7 @@ export function EnvSwitcher({
             <span className="text-[15px] font-semibold">phlo</span>
           </>
         )}
-        <EnvPill env={env} />
+        {env ? <EnvPill env={env} /> : null}
         <ChevronDownIcon
           className={cn(
             'size-3.5 text-muted-foreground',
@@ -105,8 +105,9 @@ export function EnvSwitcher({
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="truncate font-medium">{item.env}</span>
               <span className="text-[12.5px] text-muted-foreground">
-                {item.status === 'available' ? 'Available' : 'Unavailable'} API
-                environment
+                {item.status === 'available'
+                  ? 'Works now'
+                  : 'Can’t be reached now'}
               </span>
             </span>
             {env === item.env ? (
@@ -332,7 +333,8 @@ export function Sidebar({
 }) {
   const current = useCurrentPage(menu)
   const recent = useRecent(env)
-  const name = identity.email ?? identity.subject
+  // Nobody is known while the API is away.
+  const name = (identity.email ?? identity.subject) || 'You'
   return (
     <nav
       aria-label="Primary navigation"
@@ -397,10 +399,12 @@ export function Sidebar({
             <div className="truncate" title={identity.subject}>
               {name}
             </div>
-            <ObservatoryRole
-              identity={identity}
-              className="text-xs text-muted-foreground"
-            />
+            {identity.subject ? (
+              <ObservatoryRole
+                identity={identity}
+                className="text-xs text-muted-foreground"
+              />
+            ) : null}
           </div>
           <KeyboardShortcuts env={env} />
         </div>

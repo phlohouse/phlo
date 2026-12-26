@@ -409,6 +409,13 @@ def test_doctor_strict_requires_security(monkeypatch) -> None:
     assert "--strict requires --security" in result.output
 
 
+def test_doctor_refuses_verbose_with_security() -> None:
+    result = CliRunner().invoke(doctor_cmd, ["--security", "--verbose"])
+
+    assert result.exit_code == 2
+    assert "--verbose has no effect with --security" in result.output
+
+
 def test_doctor_reports_an_object_store_that_cannot_be_used(monkeypatch) -> None:
     from phlo.cli.commands.doctor import _object_store_diagnostic
     from phlo.config.object_store import ObjectStoreUnreachable

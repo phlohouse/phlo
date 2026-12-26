@@ -21,14 +21,35 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from phlo.semantic.errors import SemanticDefinitionError
-from phlo.semantic.expressions import column_names
+from phlo.semantic.errors import SemanticDefinitionError, SemanticError
+from phlo.semantic.expressions import check_expression, column_names
 from phlo.yaml_reader import load_yaml
 
 SEMANTIC_DIRECTORY = "semantic"
 NAME_PATTERN = r"^[a-z][a-z0-9_]{0,62}$"
 _NAME = re.compile(NAME_PATTERN)
 _RELATION = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*){0,2}$")
+
+# What else dbt allows in the file. phlo leaves it to dbt.
+_DBT_KEYS = frozenset(
+    {
+        "version",
+        "models",
+        "seeds",
+        "snapshots",
+        "sources",
+        "macros",
+        "analyses",
+        "exposures",
+        "groups",
+        "saved_queries",
+        "unit_tests",
+        "data_tests",
+        "tests",
+        "functions",
+        "anchors",
+    }
+)
 
 TimeGrain = Literal["hour", "day", "week", "month", "quarter", "year"]
 TIME_GRAINS: tuple[str, ...] = ("hour", "day", "week", "month", "quarter", "year")
@@ -198,6 +219,14 @@ class Metric(_Definition):
         missing = [name for name in needed if getattr(self, name) is None]
         if missing:
             raise ValueError(f"{self.type} metric {self.name!r} needs {', '.join(missing)}")
+        known = {*needed, "metrics"} if self.type == "derived" else {*needed}
+        unread = [
+            name
+            for name in ("measure", "numerator", "denominator", "expr", "metrics")
+            if getattr(self, name) and name not in known
+        ]
+        if unread:
+            raise ValueError(f"{self.type} metric {self.name!r} cannot have {', '.join(unread)}")
         return self
 
 
@@ -252,6 +281,22 @@ class SemanticLayer:
                     )
         for metric in self.metrics:
             self._check_cycle(metric.name, ())
+        self._check_expressions()
+
+    def _check_expressions(self) -> None:
+        for model in self.models:
+            for part in (*model.entities, *model.dimensions, *model.measures):
+                check_expression(part.sql, what=f"{model.name}.{part.name}")
+        for metric in self.metrics:
+            if metric.type != "derived":
+                continue
+            assert metric.expr is not None
+            check_expression(metric.expr, what=f"metric {metric.name!r}")
+            _unique(
+                f"metric {metric.name!r}",
+                "input",
+                [item.alias or item.name for item in metric.metrics],
+            )
 
     def _check_cycle(self, name: str, path: tuple[str, ...]) -> None:
         if name in path:
@@ -305,7 +350,8 @@ def metric_references(metric: Metric) -> list[str]:
         return [metric.numerator.name, metric.denominator.name]
     assert metric.expr is not None
     aliases = {item.alias or item.name: item.name for item in metric.metrics}
-    return [aliases.get(name, name) for name in column_names(metric.expr)]
+    used = [aliases.get(name, name) for name in column_names(metric.expr)]
+    return list(dict.fromkeys([*used, *aliases.values()]))
 
 
 def _unique(owner: str, kind: str, names: Iterable[str]) -> None:
@@ -347,6 +393,11 @@ def load_semantic_layer(project_root: Path) -> SemanticLayer | None:
         if not isinstance(raw, Mapping):
             raise SemanticDefinitionError(f"{relative}: expected a mapping at the top level")
         content = {key: raw[key] for key in ("semantic_models", "metrics") if key in raw}
+        if unknown := [str(key) for key in raw if key not in content and key not in _DBT_KEYS]:
+            raise SemanticDefinitionError(
+                f"{relative}: unknown key {', '.join(unknown)}; "
+                "phlo reads semantic_models and metrics"
+            )
         try:
             parsed = _SemanticFile.model_validate(content)
         except ValidationError as exc:
@@ -359,7 +410,7 @@ def load_semantic_layer(project_root: Path) -> SemanticLayer | None:
             metrics=tuple(metrics),
             sources=tuple(path.relative_to(project_root).as_posix() for path in files),
         )
-    except SemanticDefinitionError as exc:
+    except SemanticError as exc:
         raise SemanticDefinitionError(f"{SEMANTIC_DIRECTORY}/: {exc}") from exc
 
 

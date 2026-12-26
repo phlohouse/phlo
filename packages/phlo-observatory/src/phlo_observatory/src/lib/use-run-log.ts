@@ -38,17 +38,23 @@ const around = (
 ) => read({ level, before: line + room.after, limit: room.before + room.after })
 
 /** The end of the log, or the first error when there is one. */
-async function aroundError(read: Read, level: Request['level'], room = wide) {
+async function aroundError(
+  read: Read,
+  level: Request['level'],
+  room = wide,
+  table?: string,
+) {
   const end = await read({
     level,
+    table,
     before: newest,
     limit: room.before + room.after,
   })
   return end.first_error ? around(read, end.first_error, level, room) : end
 }
 
-/** The few lines that say most about a run. */
-export const readFewLines = (env: Env, run: string) =>
+/** The few lines that say most about a run, or about one table of it. */
+export const readFewLines = (env: Env, run: string, table?: string) =>
   aroundError(
     (request) => getRunLines({ data: { env, run, ...request } }),
     'info',
@@ -56,6 +62,7 @@ export const readFewLines = (env: Env, run: string) =>
       before: 5,
       after: 5,
     },
+    table,
   )
 
 async function opening(read: Read, asked: Asked) {

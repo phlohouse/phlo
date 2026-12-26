@@ -7,10 +7,12 @@ import {
   SearchXIcon,
   TriangleAlertIcon,
 } from 'lucide-react'
+import { AwayPage } from '@/components/phlo/away'
 import { CommandsIn } from '@/components/activity/command-line'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/separator'
 import { cn } from '@/lib/utils'
+import { isAway } from '@/lib/data/api/client'
 import { keepRole, keptRole } from '@/lib/data/api/role'
 import { Heading } from '@/components/ui/heading'
 import { Notice, Said } from '@/components/ui/notice'
@@ -46,7 +48,7 @@ export function EmptyState({
           {children}
         </div>
       ) : null}
-      {action}
+      {action ? <div className="text-[13px]">{action}</div> : null}
     </div>
   )
 }
@@ -101,23 +103,43 @@ export function PageSkeleton() {
   )
 }
 
+/** Says that an address leads to nothing, and where to look instead. */
+export function Missing({
+  title,
+  action,
+  children,
+}: {
+  title: string
+  action: React.ReactNode
+  children?: React.ReactNode
+}) {
+  return (
+    <div className="flex flex-1 items-center justify-center p-8">
+      <Heading level={1} className="sr-only" data-check="page-problem">
+        {title}
+      </Heading>
+      <EmptyState
+        title={title}
+        icon={<SearchXIcon className="size-3" />}
+        action={action}
+      >
+        {children}
+      </EmptyState>
+    </div>
+  )
+}
+
 export function NotFound() {
   const inAppShell = useRouterState({
     select: (state) => state.matches.some((match) => match.routeId === '/_app'),
   })
   const content = (
-    <div className="flex flex-1 items-center justify-center p-8">
-      <Heading level={1} className="sr-only" data-check="page-problem">
-        Nothing here
-      </Heading>
-      <EmptyState
-        title="Nothing here"
-        icon={<SearchXIcon className="size-3" />}
-        action={<Link to="/">Back to overview</Link>}
-      >
-        That page, table or incident doesn't exist — or it was renamed.
-      </EmptyState>
-    </div>
+    <Missing
+      title="There is no page here"
+      action={<Link to="/">Go to Home</Link>}
+    >
+      The address is wrong, or the page has another name now.
+    </Missing>
   )
   return inAppShell ? content : <main className="flex flex-1">{content}</main>
 }
@@ -164,7 +186,11 @@ export function PanelUnavailable({
   )
 }
 
-export function RouteError({ error, reset }: ErrorComponentProps) {
+export function RouteError(props: ErrorComponentProps) {
+  return isAway(props.error) ? <AwayPage /> : <BrokenPage {...props} />
+}
+
+function BrokenPage({ error, reset }: ErrorComponentProps) {
   const router = useRouter()
   // One role may do less than all of them, and the menu that changes it can be missing here.
   const [role, setRole] = React.useState<string | null>(null)

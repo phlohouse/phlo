@@ -5,9 +5,9 @@ from types import SimpleNamespace
 import pytest
 
 from phlo.exceptions import (
-    DLTPipelineError,
     NonRetryableError,
-    PhloValidationError,
+    PhloConfigError,
+    PhloIngestionError,
     RetryableError,
     non_retryable_cause,
     retry_refusal,
@@ -36,8 +36,8 @@ def _wrapped(error: Exception) -> Exception:
         try:
             raise _StepFailed(error)
         except _StepFailed as step:
-            raise DLTPipelineError("dlt failed", cause=step) from step
-    except DLTPipelineError as outer:
+            raise PhloIngestionError("dlt failed", cause=step) from step
+    except PhloIngestionError as outer:
         return outer
 
 
@@ -46,7 +46,7 @@ def _wrapped(error: Exception) -> Exception:
     [
         ValueError("row 3: amount is not a number"),
         KeyError("amount"),
-        PhloValidationError("2 rows failed the contract"),
+        PhloConfigError("no schema"),
         NonRetryableError("export is empty"),
         NonRetryableError("wraps a timeout"),
         _HttpError(404),

@@ -71,7 +71,7 @@ def _request_with_retry(request_url: str, max_attempts: int) -> dict[str, object
         Consumer(name="research", usage="return and risk analytics"),
         Consumer(name="treasury", usage="currency exposure reporting"),
     ],
-    sla=SLA(freshness_hours=20, quality_threshold=0.995, notify=["markets-data-eng"]),
+    sla=SLA(freshness_hours=20),
 )
 def equities_bars(partition_date: str) -> object:
     """Merge one trade date's bars; replays are idempotent by bar id."""
@@ -95,7 +95,7 @@ def equities_bars(partition_date: str) -> object:
     add_metadata_columns=True,
     owner="markets-data-eng",
     consumers=[Consumer(name="research", usage="corrected historical analytics")],
-    sla=SLA(freshness_hours=54, quality_threshold=1.0),
+    sla=SLA(freshness_hours=54),
 )
 def equity_corrections(partition_date: str) -> object:
     """Merge the correction batch onto previously ingested bar ids."""

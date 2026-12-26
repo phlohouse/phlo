@@ -250,6 +250,17 @@ class FreshnessLimitSpec:
 
 
 @dataclass(frozen=True, slots=True)
+class PublishApprovalSpec:
+    """A table that a person approves before it is published, declared apart from its asset.
+
+    ``table`` is a table, or the key of the asset that writes it. The capability
+    registry gives every such asset the approval tag.
+    """
+
+    table: str
+
+
+@dataclass(frozen=True, slots=True)
 class AssetCheckSpec:
     """Check spec for assets, with optional execution function."""
 

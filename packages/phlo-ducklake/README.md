@@ -28,7 +28,7 @@ capabilities:
 | `DUCKLAKE_S3_ENDPOINT` | AWS | S3-compatible endpoint, for example `https://ACCOUNT_ID.r2.cloudflarestorage.com` |
 | `DUCKLAKE_S3_REGION` / `DUCKLAKE_S3_URL_STYLE` | | Bucket region (`auto` for R2); `path` or `vhost` |
 | `DUCKLAKE_S3_CREDENTIAL_CHAIN` | `false` | Use the machine's AWS credential chain instead of keys |
-| `DUCKLAKE_METADATA_SCHEMA` | the backend's default (`public` on Postgres) | Catalogue schema for DuckLake's own `ducklake_*` tables, for example `ducklake` to keep them off a hosted Postgres's REST API. Not for a `sqlite` catalogue |
+| `DUCKLAKE_METADATA_SCHEMA` | `ducklake` with `DUCKLAKE_CATALOG=postgres`, otherwise the backend's default (`public` on Postgres) | Catalogue schema for DuckLake's own `ducklake_*` tables, for example `ducklake` to keep them off a hosted Postgres's REST API. Not for a `sqlite` catalogue |
 | `DUCKLAKE_CATALOG_NAME` | `lake` | Name the lake is attached under |
 | `DUCKLAKE_DEFAULT_NAMESPACE` | `raw` | Schema for unqualified table names |
 | `DUCKLAKE_EXTENSION_DIRECTORY` | `.phlo/duckdb/extensions` | Where DuckDB keeps the `ducklake` extension |

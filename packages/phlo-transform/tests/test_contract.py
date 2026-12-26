@@ -74,6 +74,33 @@ def test_it_adds_the_columns_and_keeps_the_rest(shop):
     assert "No type is known for: tags" in result.output
 
 
+@pytest.mark.parametrize("built", [True, False])
+def test_a_star_that_the_engine_cannot_read_takes_its_columns_from_the_table(
+    shop, monkeypatch, built
+):
+    """The engine names `seen` only, since it does not know what is in raw.sales."""
+    detail = {
+        "columns": [{"name": "seen", "data_type": "DATE"}],
+        "limitations": ["schema for source `raw.sales` is unknown"],
+        "sql": "select *, current_date as seen from raw.sales",
+    }
+    monkeypatch.setattr(contract, "run_json", lambda *_, **__: ({"model": {"model": detail}}, None))
+    found = [{"name": "city", "type": "varchar"}, {"name": "seen", "type": "date"}]
+    answer = {"data": {"columns": found}} if built else {"data": None}
+    monkeypatch.setattr(
+        contract.subprocess,
+        "run",
+        lambda *_, **__: SimpleNamespace(stdout=json.dumps(answer)),
+    )
+
+    result = run("daily_sales", "--dry-run")
+
+    if built:
+        assert 'city = { type = "varchar" }\nseen = { type = "date" }' in result.output
+    else:
+        assert "nothing tells which columns" in result.output
+
+
 def test_a_comment_at_the_end_stays_above_the_contract(shop):
     path = shop.root / CONTRACT
     path.parent.mkdir()

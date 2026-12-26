@@ -192,6 +192,25 @@ export class PhloApiError extends Error {
   }
 }
 
+/** The answer about one thing, or the page that says it does not exist. */
+export async function orNotFound<T>(request: Promise<T>) {
+  try {
+    return await request
+  } catch (error) {
+    if (error instanceof PhloApiError && error.status === 404)
+      // The router knows a missing thing by this mark, which an Error loses on its way
+      // to the browser.
+      throw { isNotFound: true, data: error.message }
+    throw error
+  }
+}
+
+const unreachable = 'Phlo API is unreachable.'
+
+/** Nothing answered, unlike an API that says what is wrong. */
+export const isAway = (error: unknown) =>
+  error instanceof Error && error.message === unreachable
+
 /** Optional reads may fail independently; identity and permission failures may not. */
 export async function optionalRead<T>(request: Promise<T>) {
   try {
@@ -274,9 +293,10 @@ export async function parseApiResponse<T>({
                 Number.isInteger(value) &&
                 !Number.isSafeInteger(value)
               ) {
-                if (context?.source && /^-?\d+$/.test(context.source))
-                  return context.source
-                throw new Error('An integer exceeds JavaScript precision.')
+                if (!context?.source)
+                  throw new Error('An integer exceeds JavaScript precision.')
+                // One such as 1e+16 is a float, which has the same value here.
+                return /^-?\d+$/.test(context.source) ? context.source : value
               }
               return value
             },
@@ -378,7 +398,7 @@ export const passToApi = createServerOnlyFn(
         signal: request.signal,
       })
     } catch {
-      return new Response('Phlo API is unreachable.', { status: 502 })
+      return new Response(unreachable, { status: 502 })
     }
   },
 )
@@ -436,7 +456,7 @@ export const phloApi = createServerOnlyFn(
     } catch (error) {
       if (error instanceof Error && error.name === 'TimeoutError')
         throw new Error(timedOut(timeoutMs, content.method ?? 'GET'))
-      throw new Error('Phlo API is unreachable.')
+      throw new Error(unreachable)
     }
 
     return parseApiResponse({

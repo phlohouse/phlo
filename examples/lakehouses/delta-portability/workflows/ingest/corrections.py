@@ -63,7 +63,7 @@ def assert_single_correction_per_message(corrections: pd.DataFrame) -> str | Non
     add_metadata_columns=True,
     owner="fleet-operations",
     consumers=[Consumer(name="reliability", usage="late-event repair of aggregates")],
-    sla=SLA(freshness_hours=30, quality_threshold=1.0),
+    sla=SLA(freshness_hours=30),
 )
 def telemetry_corrections(partition_date: str) -> object:
     """Merge late corrections onto previously ingested message ids."""

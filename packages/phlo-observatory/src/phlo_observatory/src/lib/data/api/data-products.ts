@@ -1,7 +1,7 @@
 /** Draft collections reference canonical Dataset IDs without publishing or granting access. */
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
-import { environmentSchema, phloApi } from './client'
+import { environmentSchema, orNotFound, phloApi } from './client'
 import { readAllTables } from './tables'
 
 const canonicalSchema = z
@@ -84,10 +84,12 @@ export const getDataProduct = createServerFn({ method: 'GET' })
   .validator(z.object({ env: environmentSchema, product_id: z.string() }))
   .handler(async ({ data }) => {
     const [product, tables] = await Promise.all([
-      phloApi(
-        `api/v1/data-products/${encodeURIComponent(data.product_id)}?env=${encodeURIComponent(data.env)}`,
-        productSchema,
-        { env: data.env },
+      orNotFound(
+        phloApi(
+          `api/v1/data-products/${encodeURIComponent(data.product_id)}?env=${encodeURIComponent(data.env)}`,
+          productSchema,
+          { env: data.env },
+        ),
       ),
       readAllTables(data.env),
     ])

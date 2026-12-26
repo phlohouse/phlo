@@ -37,7 +37,20 @@ flowchart TD
 | `static` | A fixed list of users. | Trying things out. |
 | `proxy` | Headers set by a proxy in front of the API, together with a shared secret. | A proxy that already signs people in. |
 
-The settings of each one start with `PHLO_AUTH_` and are in [All settings](settings.md).
+Its settings go in a block of the same name:
+
+```yaml
+authentication:
+  provider: jwt
+  jwt:
+    issuer: https://identity.example.com/realms/phlo
+    audience: phlo
+    jwks_url: https://identity.example.com/realms/phlo/protocol/openid-connect/certs
+```
+
+Run `uv run phlo services init --force` after a change. Each setting also has a variable that starts with `PHLO_AUTH_`, listed in [All settings](settings.md). A variable that is set and not empty wins over the block, except the choice of provider: there, the two must agree.
+
+`uv run phlo services init` sets up a new project without sign-in: `provider: static` with `dev_mode: true`, which makes everyone the administrator `dev_user`. Replace the whole `authentication:` block to change that.
 
 Phlo keeps three kinds of caller apart, so that the log says which it was:
 
@@ -126,7 +139,6 @@ A pattern such as `env=sandbox` or `env=sandbox|*` is about Observatory and the 
 | `uv run phlo authz plan` | Shows what would change in services that keep their own users, such as Trino. |
 | `uv run phlo authz sync` | Makes those changes. |
 | `uv run phlo authz verify` | Checks that they still match. |
-| `uv run phlo authz revert` | Undoes what `sync` did. |
 
 ### Rules for some tables
 
@@ -171,7 +183,7 @@ api:
 | `optional` | Requests are allowed. | Every request is checked. |
 | `required` | Requests are refused with `503`. | Every request is checked. |
 
-Without a `mode`, a development project is `optional` and a production project is `required`. You can choose `optional` in production. Phlo then warns you each time it starts.
+Without a `mode`, a development project is `optional` and a production project is `required`. `PHLO_ENVIRONMENT` says which of the two it is. You can choose `optional` in production. Phlo then warns you each time it starts.
 
 A refused request gets `401` if nobody signed in, and `403` if the person may not do it.
 
@@ -289,7 +301,7 @@ api:
   audit: true
 ```
 
-The API then records every refusal and every change in the `compliance_audit_log` table in PostgreSQL. Each record is signed, so that a later edit shows. Looking at data is not recorded. A change that cannot be recorded does not happen: the API answers `503` with `audit_unavailable`.
+The API then records every refusal and every change in the `compliance_audit_log` table in PostgreSQL. Each record is signed, so that a later edit shows. What Observatory asks the lakehouse's computer to do is recorded with its kind and what it was done to, such as `secrets.set` on `MY_KEY`, and never with the value. Looking at data is not recorded, and neither is a page that asks what you may do. A change that cannot be recorded does not happen: the API answers `503` with `audit_unavailable`.
 
 Read the log in Observatory, or from `GET /api/v1/admin/audit/records?surface=phlo-api`.
 

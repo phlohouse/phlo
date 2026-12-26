@@ -66,6 +66,40 @@ def test_dbt_shaped_definitions_load(shop) -> None:
             "measures.0.agg",
         ),
         ("semantic_models: [\n", "not valid YAML"),
+        ("semantic_model:\n  - {name: a, table: s.a}\n", "unknown key semantic_model"),
+        *(
+            (
+                "semantic_models:\n  - name: a\n    table: s.a\n"
+                f"    dimensions: [{{name: x, expr: {expression!r}}}]\n",
+                message,
+            )
+            for expression, message in (
+                ("case when", "a.x is not valid SQL"),
+                ("b; drop table c", "a.x is not valid SQL"),
+                ("b as c", "a.x is not an expression"),
+                ("b) + (c", "a.x is not an expression"),
+                ("sum(b)", "an aggregate, a window function"),
+                ("row_number() over ()", "an aggregate, a window function"),
+                ("b in (select 1)", "or a subquery"),
+            )
+        ),
+        *(
+            (
+                "semantic_models:\n  - name: a\n    table: s.a\n    measures: [{name: y, agg: sum}]\n"
+                f"metrics:\n  - {{name: m, type: simple, measure: y}}\n  - {{name: n, {metric}}}\n",
+                message,
+            )
+            for metric, message in (
+                ("type: derived, expr: m, metrics: [nothing]", "unknown metric 'nothing'"),
+                (
+                    "type: derived, expr: b, metrics: [{name: m, alias: b}, "
+                    '{name: m, alias: b, filter: "x = 1"}]',
+                    "input 'b' is defined more than once",
+                ),
+                ("type: derived, expr: sum(m)", "an aggregate, a window function"),
+                ("type: simple, measure: y, expr: y * 2", "cannot have expr"),
+            )
+        ),
     ],
 )
 def test_invalid_definitions_name_the_problem(tmp_path: Path, text: str, message: str) -> None:
@@ -79,3 +113,16 @@ def test_project_layer_reloads_when_a_file_changes(shop_project: Path) -> None:
     path = shop_project / "semantic" / "shop.yml"
     path.write_text(path.read_text() + "\n# changed\n")
     assert project_semantic_layer(shop_project) is not first
+
+
+def test_expressions_over_one_row_and_dbts_other_keys_are_fine(tmp_path: Path) -> None:
+    layer = load_semantic_layer(
+        _project(
+            tmp_path,
+            "version: 2\nmodels: []\nsemantic_models:\n  - name: a\n    table: s.a\n"
+            "    dimensions:\n"
+            "      - {name: x, type: time, expr: \"ts at time zone 'Europe/London'\"}\n"
+            "      - {name: y, expr: \"case when b > 1 then 'big' else 'small' end -- size\"}\n",
+        )
+    )
+    assert layer is not None and len(layer.models[0].dimensions) == 2

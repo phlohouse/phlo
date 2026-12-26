@@ -7,6 +7,7 @@ Covers non-interactive `workflow create` scaffolding and actionable
 import json
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner
 
 from phlo.cli.main import cli
@@ -594,3 +595,40 @@ def test_workflow_create_says_which_provider_to_choose(monkeypatch, tmp_path) ->
 
     assert result.exit_code == 1
     assert "Multiple workflow authoring providers are available." in result.output + result.stderr
+
+
+_CREATE = ("workflow", "create", "--provider", "dlt", "--domain", "w", "--table", "t")
+
+
+@pytest.mark.parametrize(
+    ("options", "reason"),
+    [
+        (["--field", "bad"], "Invalid field spec 'bad'"),
+        (["--field", "age:number"], "Invalid field type 'number'"),
+        (["--cron", "nope"], "'nope' is not a cron schedule"),
+    ],
+)
+def test_workflow_create_says_what_is_wrong_with_a_value(
+    monkeypatch, tmp_path, options, reason
+) -> None:
+    """A bad value is named, and no file is written for it."""
+    monkeypatch.chdir(tmp_path)
+    result = CliRunner().invoke(cli, [*_CREATE, "--unique-key", "id", *options])
+
+    assert result.exit_code == 1
+    assert reason in result.output
+    assert not (tmp_path / "workflows").exists()
+
+
+def test_workflow_create_refuses_a_base_url_no_template_uses(monkeypatch, tmp_path) -> None:
+    """The SQL template has no base URL, so one given is refused, not dropped."""
+    monkeypatch.chdir(tmp_path)
+    result = CliRunner().invoke(
+        cli,
+        [*_CREATE, "--unique-key", "id", "--source-kind", "partitioned-sql"]
+        + ["--api-base-url", "https://api.example.com"],
+    )
+
+    assert result.exit_code == 2
+    assert "--api-base-url applies to --source-kind rest-api." in result.output
+    assert not (tmp_path / "workflows").exists()

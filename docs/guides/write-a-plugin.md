@@ -9,6 +9,7 @@ If you only want to load data from somewhere new, you do not need a plugin. Writ
 - You have a Phlo project. If you have none, [create one](../getting-started/first-pipeline.md#create-the-project).
 - You know Python, and you have written a Docker Compose file before.
 - There is a Docker image for the program you want to add. This guide uses a made-up database called MyDB.
+- Your project runs its services in containers. A [puddle](run-a-puddle-or-pond.md) does not: `phlo services add` accepts a service there only when it can also run [without a container](#run-without-a-container).
 
 ## 1. Create the package
 
@@ -100,11 +101,15 @@ uv run phlo services status
 A long definition is easier to read as YAML. Put it in a file called `service.yaml` next to `plugin.py`, and let the class load it:
 
 ```python
-from phlo.plugins.base import PackageYamlServicePlugin
+from phlo.plugins.base import service_plugin_class
 
-
-class MydbPlugin(PackageYamlServicePlugin):
-    pass
+MydbPlugin = service_plugin_class(
+    "MydbPlugin",
+    name="mydb",
+    version="0.1.0",
+    plugin_api=">=1.0,<2",
+    description="MyDB service for local development",
+)
 ```
 
 The sections below add settings to this file.
@@ -131,6 +136,7 @@ tool:
 | `opens` | Optional. The port of its web page inside the container, in quotes, or a page of Observatory such as `/notebooks`. |
 | `add_as` | Optional. What to type after `phlo services add`, if that is not the service's name. |
 | `no_use_without_containers` | Optional. Why the tool is no use on a puddle, in one or two sentences. People read it on the Tools page. |
+| `needs` | Optional. The providers it cannot work without, such as `{query_engine: trino}`. The Tools page then names only the stacks that have them. |
 
 Leave the block out for a helper, such as a setup job. It then comes and goes with the tool that needs it.
 

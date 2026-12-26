@@ -379,13 +379,23 @@ class PhloApiClient:
     def search_contracts(
         self, query: str, *, limit: int = 20, cursor: str | None = None
     ) -> dict[str, Any] | list[dict[str, Any]]:
-        """Filter contracts client-side by case-insensitive substring match on the query."""
+        """Filter contracts client-side by case-insensitive substring match on the query.
+
+        ``cursor`` is the ``next_cursor`` of the page before.
+        """
+        if cursor and not cursor.isdecimal():
+            return {"error": f"cursor {cursor!r} is not from an earlier page"}
         contracts = self.get_contracts()
         if isinstance(contracts, dict) and "error" in contracts:
             return contracts
         items = contracts if isinstance(contracts, list) else contracts.get("items", [])
         filtered = [item for item in items if query.lower() in str(item).lower()]
-        return {"items": filtered[:limit], "next_cursor": None}
+        start = int(cursor or 0)
+        end = start + limit
+        return {
+            "items": filtered[start:end],
+            "next_cursor": str(end) if end < len(filtered) else None,
+        }
 
     def search_runs(
         self,
@@ -691,7 +701,6 @@ class PhloApiClient:
         env: Environment,
         *,
         job_name: str | None = None,
-        partition_set_name: str | None = None,
         dry_run: bool = True,
         confirmed: bool = False,
         selection: Literal["explicit", "latest", "all"] = "explicit",
@@ -704,8 +713,6 @@ class PhloApiClient:
             return job
         payload: dict[str, Any] = {
             "job_name": job,
-            # The name an orchestrator gives a job's partitions unless told otherwise.
-            "partition_set_name": partition_set_name or f"{job}_partition_set",
             "selection": selection,
             "dry_run": dry_run,
             "confirmed": confirmed,

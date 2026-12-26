@@ -634,13 +634,14 @@ def test_single_and_grouped_results_require_owned_test_evidence(
                     "passed": int(test_status == "pass"),
                     "failed": int(test_status in {"fail", "error", "runtime error", "warn"}),
                 }
-    assert "--full-refresh" in commands[0]
-    assert "--full-refresh" not in commands[1]
+    # Alone and in a group, only the asset that the run names is rebuilt in full.
+    assert ["--full-refresh" in args for args in commands] == [True, False, True]
     for command_args, selectors in zip(
         commands,
         [
             ["orders", "not_null_orders_id"],
-            ["orders", "not_null_orders_id", "customers", "not_null_orders_id"],
+            ["customers", "not_null_orders_id"],
+            ["orders", "not_null_orders_id"],
         ],
         strict=True,
     ):
@@ -655,7 +656,7 @@ def test_single_and_grouped_results_require_owned_test_evidence(
             0 if model_status is None else 125
         )
     lineage = [event for event in events if event.event_type == "lineage.edges"]
-    assert len(lineage) == 2
+    assert len(lineage) == 3
     assert all(event.edges == [("sales.customers", "sales.orders")] for event in lineage)
 
 

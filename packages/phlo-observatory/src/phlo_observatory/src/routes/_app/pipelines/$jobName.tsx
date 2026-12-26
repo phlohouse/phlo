@@ -1,12 +1,12 @@
 /** One job on a page of its own. */
-import { createFileRoute, redirect } from '@tanstack/react-router'
+import { Link, createFileRoute, redirect } from '@tanstack/react-router'
 import { z } from 'zod'
 import { getPipelineJob } from '@/lib/data/api/pipelines'
 import { useRefresh } from '@/lib/use-refresh'
 import { formatJobLabel } from '@/lib/utils'
 import { JobView } from '@/components/pipelines/job'
 import { PageHeader } from '@/components/phlo/page'
-import { PageSkeleton } from '@/components/phlo/states'
+import { Missing, PageSkeleton } from '@/components/phlo/states'
 import { Pane } from '@/components/ui/split'
 
 export const Route = createFileRoute('/_app/pipelines/$jobName')({
@@ -24,6 +24,14 @@ export const Route = createFileRoute('/_app/pipelines/$jobName')({
   },
   head: ({ params }) => ({ meta: [{ title: `${params.jobName} · phlo` }] }),
   pendingComponent: PageSkeleton,
+  notFoundComponent: () => (
+    <Missing
+      title="There is no such job"
+      action={<Link to="/pipelines">See all jobs</Link>}
+    >
+      It was removed from the project, or it has another name now.
+    </Missing>
+  ),
   component: PipelinePage,
 })
 

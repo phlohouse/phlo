@@ -62,6 +62,8 @@ The second part defines the metrics:
 - `ratio` divides one metric by another.
 - `derived` calculates with other metrics, for example `expr: "revenue - refunds"`.
 
+A division by zero gives an empty value. If a metric needs two tables and one has no rows for a region, its count is 0 there and its sum is empty. Write `coalesce(refunds, 0)` to calculate with 0.
+
 Running totals and conversion rates over time are not supported.
 
 Check the definitions:
@@ -88,7 +90,7 @@ You do not write `GROUP BY`. Two things to know about names:
 - Add `__month` to a date to group by month. You can also use `hour`, `day`, `week`, `quarter` and `year`.
 - If two tables have a dimension with the same name, put the table first: `orders__status`.
 
-`WHERE` can compare dimensions with values, but cannot use functions or subqueries.
+`WHERE` can compare dimensions with values, but cannot use functions or subqueries. `HAVING`, `ORDER BY`, `LIMIT` and `OFFSET` work on the result, and empty values come last. Phlo refuses anything else, such as a join or a `QUALIFY`, instead of leaving it out.
 
 From the **command line**:
 

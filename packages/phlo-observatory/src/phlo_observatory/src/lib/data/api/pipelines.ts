@@ -1,7 +1,7 @@
 /** Validates and executes pipeline listing, scheduling, and run operations. */
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
-import { environmentSchema, phloApi } from './client'
+import { environmentSchema, orNotFound, phloApi } from './client'
 
 export const runStatusSchema = z.enum([
   'NOT_STARTED',
@@ -186,15 +186,18 @@ export const getPipelineList = createServerFn({ method: 'GET' })
 export const getPipelineJob = createServerFn({ method: 'GET' })
   .validator(jobRequest)
   .handler(async ({ data: { env, id } }) => {
-    const [job, runs, schedules] = await Promise.all([
-      phloApi(`api/v1/jobs/${encodeURIComponent(id)}?env=${env}`, jobSchema),
-      readRuns(env, id),
-      phloApi(
-        `api/v1/jobs/${encodeURIComponent(id)}/schedules?env=${env}`,
-        schedulesSchema,
-        { env },
-      ),
-    ])
+    // Everything here is about the job, so any part can be the first to miss it.
+    const [job, runs, schedules] = await orNotFound(
+      Promise.all([
+        phloApi(`api/v1/jobs/${encodeURIComponent(id)}?env=${env}`, jobSchema),
+        readRuns(env, id),
+        phloApi(
+          `api/v1/jobs/${encodeURIComponent(id)}/schedules?env=${env}`,
+          schedulesSchema,
+          { env },
+        ),
+      ]),
+    )
     return {
       job,
       runs,
@@ -203,6 +206,25 @@ export const getPipelineJob = createServerFn({ method: 'GET' })
       observed_at: new Date().toISOString(),
     }
   })
+
+const jobPartitionsSchema = z.object({
+  env: environmentSchema,
+  job_id: z.string(),
+  keys: z.array(z.string()).nullable(),
+  default_key: z.string().nullable(),
+})
+export type JobPartitions = z.infer<typeof jobPartitionsSchema>
+
+/** The days, or other partitions, that a run of a job can be for. */
+export const getJobPartitions = createServerFn({ method: 'GET' })
+  .validator(jobRequest)
+  .handler(({ data: { env, id } }) =>
+    phloApi(
+      `api/v1/jobs/${encodeURIComponent(id)}/partitions?env=${env}`,
+      jobPartitionsSchema,
+      { env },
+    ),
+  )
 
 export const getRunLogPage = createServerFn({ method: 'GET' })
   .validator(runLogRequest)
@@ -361,11 +383,13 @@ export const retryRun = createServerFn({ method: 'POST' })
     z.object({
       env: environmentSchema,
       run_id: z.string().min(1),
+      expected_status: z.enum(['FAILURE', 'CANCELED']),
       idempotency_key: z.string().uuid(),
       confirmed: z.literal(true),
     }),
   )
-  .handler(async ({ data: { env, run_id, idempotency_key } }) => {
+  .handler(async ({ data }) => {
+    const { env, run_id, expected_status, idempotency_key } = data
     const response = await phloApi(
       `api/v1/runs/${encodeURIComponent(run_id)}/retry?env=${env}`,
       z.object({
@@ -380,7 +404,7 @@ export const retryRun = createServerFn({ method: 'POST' })
         env,
         body: {
           idempotency_key,
-          expected_status: 'FAILURE',
+          expected_status,
           dry_run: false,
           confirmed: true,
         },

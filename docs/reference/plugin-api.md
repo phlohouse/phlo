@@ -70,6 +70,7 @@ WidgetService = service_plugin_class(
     name="widget",
     version="1.0.0",
     plugin_api=">=1.0,<2",
+    description="Widgets for the lakehouse",
     service_definition_file="service.yaml",
 )
 ```

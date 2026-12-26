@@ -52,6 +52,7 @@ from datetime import timedelta
 
 from phlo.helpers.lineage import PHLO_PARTITION_COLUMN
 from phlo.helpers.partitions import today
+from sqlglot.tokens import Token, Tokenizer, TokenType
 
 
 @dataclass(frozen=True, slots=True)
@@ -161,21 +162,23 @@ def apply_partition_scope(sql: str, *, scope: PartitionScope) -> str:
 
     """
 
+    condition = scope_condition(scope)
+    return _append_where(sql, condition) if condition else sql
+
+
+def scope_condition(scope: PartitionScope) -> str | None:
+    """Return the predicate for the rows in ``scope``, or None when it covers them all."""
     if scope.full_table:
-        return sql
-
+        return None
     if scope.partition_key is not None:
-        return _append_where(
-            sql,
-            f"{scope.partition_column} = {_date_literal(scope.partition_key, scope.partition_column)}",
-        )
-
-    if scope.rolling_window_days is None:
-        return sql
-
-    cutoff = today() - timedelta(days=scope.rolling_window_days)
-    literal = _date_literal(cutoff.isoformat(), scope.partition_column)
-    return _append_where(sql, f"{scope.partition_column} >= {literal}")
+        operator, value = "=", scope.partition_key
+    elif scope.rolling_window_days is not None:
+        cutoff = today() - timedelta(days=scope.rolling_window_days)
+        operator, value = ">=", cutoff.isoformat()
+    else:
+        return None
+    column = scope.partition_column
+    return f"{column} {operator} {_date_literal(value, column)}"
 
 
 def _date_literal(value: str, column: str) -> str:
@@ -203,10 +206,7 @@ def _date_literal(value: str, column: str) -> str:
 
 
 def _append_where(sql: str, condition: str) -> str:
-    """Append a condition to SQL with WHERE or AND.
-
-    Appends ``condition`` with AND when the query already contains a WHERE
-    clause, otherwise opens a new WHERE clause.
+    """Add a condition to the WHERE of a query, or give it one.
 
     Example:
         ```python
@@ -215,15 +215,50 @@ def _append_where(sql: str, condition: str) -> str:
         # Returns: SELECT * FROM events\nWHERE id > 100
 
         # Query with existing WHERE
-        _append_where("SELECT * FROM events WHERE status = 'active'", "id > 100")
-        # Returns: SELECT * FROM events WHERE status = 'active'\nAND id > 100
+        _append_where("SELECT * FROM events WHERE a = 1 OR b = 2", "id > 100")
+        # Returns: SELECT * FROM events WHERE (a = 1 OR b = 2)\nAND id > 100
         ```
 
     """
+    sql = sql.rstrip().rstrip(";")
+    where: Token | None = None
+    end = len(sql)
+    depth = 0
+    either = False
+    # Words inside parentheses, text and comments say nothing about this query.
+    for token in Tokenizer().tokenize(sql):
+        if token.token_type is TokenType.L_PAREN:
+            depth += 1
+        elif token.token_type is TokenType.R_PAREN:
+            depth -= 1
+        elif depth == 0 and token.token_type in _SET_OPERATIONS:
+            return f"SELECT * FROM (\n{sql}\n) AS phlo_scope\nWHERE {condition}"
+        elif depth == 0 and token.token_type is TokenType.WHERE:
+            where = token
+        elif depth == 0 and token.token_type in _AFTER_WHERE:
+            end = min(end, token.start)
+        elif depth == 0 and token.token_type is TokenType.OR:
+            either = where is not None
+    # On lines of their own, so that a comment at the end of one ends there.
+    rest = f"\n{sql[end:]}" if end < len(sql) else ""
+    if where is None:
+        return f"{sql[:end].rstrip()}\nWHERE {condition}{rest}"
+    if not either:
+        return f"{sql[:end].rstrip()}\nAND {condition}{rest}"
+    chosen = sql[where.end + 1 : end].strip()
+    return f"{sql[: where.start]}WHERE (\n{chosen}\n)\nAND {condition}{rest}"
 
-    # Detection is a substring match and the condition is always appended at
-    # the end, so base queries must not keep WHERE after ORDER BY/LIMIT or
-    # contain "where" inside a string literal.
-    if "where" in sql.lower():
-        return f"{sql}\nAND {condition}"
-    return f"{sql}\nWHERE {condition}"
+
+_SET_OPERATIONS = frozenset({TokenType.UNION, TokenType.INTERSECT, TokenType.EXCEPT})
+_AFTER_WHERE = frozenset(
+    {
+        TokenType.GROUP_BY,
+        TokenType.HAVING,
+        TokenType.WINDOW,
+        TokenType.QUALIFY,
+        TokenType.ORDER_BY,
+        TokenType.LIMIT,
+        TokenType.OFFSET,
+        TokenType.FETCH,
+    }
+)

@@ -265,12 +265,16 @@ class Recorder:
         self.stop()
 
     def learn_once(self, now: datetime | None = None) -> int:
-        """Read each running service's new output into its record of what is normal."""
+        """Read each service's new output into its record of what is normal.
+
+        One that keeps restarting is seldom running at the moment of a look, and one that
+        broke never is, so both are read too: what they wrote says why.
+        """
         now = now or _now()
         taken = 0
         by_service: dict[str, list[ContainerDetail]] = {}
         for detail in list(self._details.values()):
-            if detail.status == "running":
+            if detail.status in {"running", "restarting"} or detail.exit_code:
                 by_service.setdefault(detail.service, []).append(detail)
         for service, details in by_service.items():
             known = normal.load(self.root, service)

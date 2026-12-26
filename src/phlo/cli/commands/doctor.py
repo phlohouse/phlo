@@ -875,7 +875,7 @@ def check_ports(*, verbose: bool = False) -> list[DiagnosticResult]:
     ]
 
 
-def check_live_services(*, verbose: bool = False) -> list[DiagnosticResult]:
+def check_live_services() -> list[DiagnosticResult]:
     """Check that the generated stack's long-running services are up and healthy."""
     compose_file = Path.cwd() / ".phlo" / "docker-compose.yml"
     if not _needs_services():
@@ -978,14 +978,14 @@ def run_diagnostics(*, verbose: bool = False) -> list[DiagnosticResult]:
 
     results: list[DiagnosticResult] = []
     for check in (
-        check_environment,
-        check_project,
-        check_discovery,
-        check_ports,
+        lambda: check_environment(verbose=verbose),
+        lambda: check_project(verbose=verbose),
+        lambda: check_discovery(verbose=verbose),
+        lambda: check_ports(verbose=verbose),
         check_live_services,
     ):
         try:
-            results.extend(check(verbose=verbose))
+            results.extend(check())
         except ProjectSecretsError as exc:
             if not any(result.id == _SECRETS_CHECK for result in results):
                 results.append(_unreadable_secrets(exc, verbose))
@@ -1062,6 +1062,8 @@ def doctor_cmd(output_json: bool, verbose: bool, security: bool, strict: bool) -
     """
     if strict and not security:
         raise click.UsageError("--strict requires --security")
+    if verbose and security:
+        raise click.UsageError("--verbose has no effect with --security")
     if security:
         _run_security_advisor(output_json=output_json, strict=strict)
         return

@@ -29,9 +29,9 @@ A table becomes a Dataset in two stages. First someone proposes it and someone e
 
 ![First a table goes from claimed to review to promoted, or is rejected. Then it goes from draft to published to retired.](../images/life-of-a-dataset.svg)
 
-`claimed` → `review` → `promoted` or `rejected`
+`open` → `claimed` → `review` → `promoted` or `rejected`
 
-Until it is promoted, its name starts with `candidate:`, for example `candidate:raw.events`.
+Until it is promoted, its name starts with `candidate:`, for example `candidate:dlt_events`. Phlo promotes and publishes it only when it has an owner, something says how sensitive its data is, and the checks of its latest run passed.
 
 Then its owner publishes it, and one day retires it:
 

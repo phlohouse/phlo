@@ -19,6 +19,7 @@ import httpx
 import jwt
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
+from phlo.config.network import resolve_url
 from phlo.config.settings import Settings
 from pydantic import BaseModel, Field
 
@@ -213,7 +214,8 @@ CatalogTermTreeNode.model_rebuild()
 
 def _catalog_base_url() -> str | None:
     raw = (Settings().phlo_catalog_url or "").strip()
-    return raw.rstrip("/") if raw else None
+    # An API that runs outside a container reaches it at its published port.
+    return resolve_url(raw, port_env_var="PHLO_CATALOG_PORT").rstrip("/") or None
 
 
 def _async_client(timeout: float = 15.0) -> httpx.AsyncClient:

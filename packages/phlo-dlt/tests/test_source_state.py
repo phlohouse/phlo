@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -68,7 +69,7 @@ def load(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
         return orders()
 
-    def run(partition: str | None = None):
+    def run(partition: str | None = None, branch: str = "main"):
         return DltIngester(
             context=SimpleNamespace(),
             logger=get_logger("source_state"),
@@ -85,7 +86,7 @@ def load(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
             validate=False,
             add_metadata_columns=False,
             allow_empty=True,
-        ).run_ingestion(partition)
+        ).run_ingestion(partition, {"branch_name": branch})
 
     return SimpleNamespace(run=run, store=store, read=read, staging=staging, tmp=tmp_path)
 
@@ -114,6 +115,52 @@ def test_cursor_is_dropped_when_its_table_is_gone(load) -> None:
     load.store.state = "absent"
     load.run()
     assert load.read == [[1, 2, 3], [1, 2, 3]]
+
+
+def test_an_unreadable_cursor_goes_with_its_table(load) -> None:
+    load.run()
+    [state] = (load.tmp / "project" / ".phlo" / "state" / "dlt").rglob("*.json")
+    state.write_text("{broken")
+    load.store.state = "absent"
+    load.run()
+    assert load.read == [[1, 2, 3], [1, 2, 3]]
+
+
+def _report(load, run: str, **state: str) -> None:
+    path = load.tmp / "project" / ".phlo" / "wap-reports" / f"{run}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(state))
+
+
+def test_rows_of_a_run_that_was_not_published_are_read_again(load) -> None:
+    _report(load, "a", status="promotion_blocked")
+    load.run(branch="pipeline-run-a")
+    load.run(branch="pipeline-run-a")
+    load.run(branch="pipeline-run-b")
+    assert load.read == [[1, 2, 3], [], [1, 2, 3]]
+
+    _report(load, "b", status="cleanup_complete", merge_state="merged")
+    load.run(branch="pipeline-run-c")
+    load.run()
+    assert load.read[3:] == [[], []]
+
+
+def test_a_try_does_not_move_the_cursor(load) -> None:
+    load.run(branch="try-orders-20261225000000")
+    load.run()
+    assert load.read == [[1, 2, 3], [1, 2, 3]]
+
+
+def test_a_dropped_table_forgets_a_published_run_but_not_one_that_waits(load) -> None:
+    _report(load, "a", status="promoted")
+    _report(load, "b", status="promotion_pending")
+    load.run(branch="pipeline-run-a")
+    load.run(branch="pipeline-run-b")
+    load.store.state = "absent"
+    load.run("2026-01-01")
+    _report(load, "b", status="promoted")
+    load.run()
+    assert load.read == [[1, 2, 3], [], [1, 2, 3], []]
 
 
 def test_first_partition_after_a_lost_table_resets_every_partition(load) -> None:

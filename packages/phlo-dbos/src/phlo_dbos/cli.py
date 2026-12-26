@@ -24,6 +24,8 @@ from phlo.cli.output import json_envelope
 from phlo.cli.partitions import parse_partitions
 from phlo.cli.starts_runs import starts_runs
 
+_WAIT_SECONDS = 3600.0
+
 
 @contextlib.contextmanager
 def _answer_only_on_stdout(active: bool) -> Generator[None]:
@@ -78,10 +80,8 @@ def _answer_only_on_stdout(active: bool) -> Generator[None]:
 )
 @click.option(
     "--timeout",
-    type=float,
-    default=3600.0,
-    show_default=True,
-    help="With --wait, seconds to wait for publication once the assets are built",
+    type=click.FloatRange(min=1),
+    help="With --wait, seconds to wait for publication once the assets are built (default 3600)",
 )
 @click.option("--dry-run", is_flag=True, help="Show what would run without running it")
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
@@ -99,7 +99,7 @@ def materialize(
     tags: tuple[str, ...],
     resume: bool,
     wait: bool,
-    timeout: float,
+    timeout: float | None,
     dry_run: bool,
     output_json: bool,
 ) -> None:
@@ -110,7 +110,12 @@ def materialize(
     """
     from phlo_dbos.stack import handed_to_worker, run_in_worker
 
+    if asset_name and select:
+        raise click.UsageError("Give ASSET_NAME or --select, not both.")
+    if timeout is not None and not wait:
+        raise click.UsageError("--timeout applies to --wait.")
     selection = select or asset_name
+    wait_seconds = (timeout or _WAIT_SECONDS) if wait else None
     if handed_to_worker():
         run_in_worker(ctx, launched_by=_launched_by())
         return
@@ -118,9 +123,7 @@ def materialize(
         if selection or partition or partition_range or tags:
             raise click.UsageError("--resume carries on with what was launched; pass it alone.")
         with _answer_only_on_stdout(output_json):
-            answer, code = _resume(
-                output_json=output_json, dry_run=dry_run, wait=timeout if wait else None
-            )
+            answer, code = _resume(output_json=output_json, dry_run=dry_run, wait=wait_seconds)
         _finish(answer, code, output_json=output_json)
         return
     if not selection:
@@ -139,7 +142,7 @@ def materialize(
             tags=launch_tags,
             keep_going=keep_going,
             refresh=not no_contract_refresh,
-            wait=timeout if wait else None,
+            wait=wait_seconds,
             dry_run=dry_run,
             output_json=output_json,
         )
@@ -164,7 +167,7 @@ def _backfill(request: Backfill, ended: list[tuple[str | None, bool]]) -> int:
             tags=_launch_tags(()),
             keep_going=True,
             refresh=True,
-            wait=request.timeout or 3600.0,
+            wait=request.timeout or _WAIT_SECONDS,
             dry_run=request.dry_run,
             output_json=request.output_json,
             ended=ended,

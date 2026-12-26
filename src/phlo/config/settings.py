@@ -73,7 +73,6 @@ class Settings(BaseConfig):
     )
     phlo_environment: str = Field(
         default="dev",
-        validation_alias=AliasChoices("PHLO_ENVIRONMENT", "ENVIRONMENT"),
         description="The environment that this is, such as dev or prod. It appears in the logs, and production turns on stricter checks.",
     )
     phlo_service_namespace: str = Field(

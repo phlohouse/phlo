@@ -67,7 +67,7 @@ type Page = ReturnType<typeof Route.useLoaderData>
 
 function ModelsPage() {
   const page = Route.useLoaderData()
-  const { env } = Route.useSearch()
+  const { env, model } = Route.useSearch()
   const { models: listed, tables, changes, picked } = page
   const models = React.useMemo(
     () => pickModels(listed, tables),
@@ -115,6 +115,19 @@ function ModelsPage() {
           </SideList>
           {ideas.open ? (
             <SuggestedModels ideas={ideas} />
+          ) : model ? (
+            <EmptyState
+              className="m-4 flex-1 self-start lg:m-6"
+              title="There is no such model"
+              action={
+                <Link to="/models" search={{ env }}>
+                  See all models
+                </Link>
+              }
+            >
+              This project has no model called {model}. It may have another name
+              now, or be gone.
+            </EmptyState>
           ) : (
             <Start env={env} page={page} count={models.length} ideas={ideas} />
           )}

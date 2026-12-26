@@ -279,14 +279,15 @@ function ServiceLog({
     getActivityLogs({ data: { env, hours: 24, service, limit: 60 } }),
   )
   const { entries = [], file_lines: file = [] } = read.value ?? {}
-  const lines = entries.length
-    ? entries.map((entry, index) => ({
+  // The file has every line, and the entries of its service only the problems.
+  const lines = file.length
+    ? plainLines(file).slice(0, 60)
+    : entries.map((entry, index) => ({
         key: index,
         at: entry.at,
         level: entry.level,
         text: entry.count > 1 ? `${entry.text} (×${entry.count})` : entry.text,
       }))
-    : plainLines(file).slice(0, 60)
   return (
     <Block
       title="Log"

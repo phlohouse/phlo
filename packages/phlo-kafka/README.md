@@ -7,7 +7,7 @@ Kafka ingestion service plugin for Phlo.
 `phlo-kafka` runs a pinned KRaft-mode Apache Kafka broker and provides
 checkpoint-driven consumer assets. Kafka delivery is **at-least-once**; Iceberg
 results are **effectively-once**: every consumed batch claims its offset range
-in the durable ingestion checkpoint store (Phlo Postgres), lands through an
+in the durable ingestion checkpoint store, lands through an
 idempotent merge on a declared unique key, records the output snapshot, and
 commits only after audit and promotion. An exact replay of a committed batch
 skips the merge and finishes the broker commit using the checkpoint's saved
@@ -42,7 +42,38 @@ phlo plugin install kafka
 | -------- | ------- | ----------- |
 | `KAFKA_PORT` | `10021` | Kafka broker host port |
 | `KAFKA_RETENTION_MS` | `604800000` | Source topic retention (7 days) |
-| `KAFKA_DEAD_LETTER_SUFFIX` | `.dlq` | Dead-letter topic suffix (30-day retention) |
+| `KAFKA_DEAD_LETTER_SUFFIX` | `.dlq` | Dead-letter topic suffix |
+
+The checkpoints are kept in Phlo's Postgres when `phlo-postgres` is installed, and
+otherwise in the project, in `.phlo/state/kafka/checkpoints.sqlite`.
+
+### A broker outside the stack
+
+To read from a broker that you already have, such as a hosted one, name it in `.env`:
+
+```bash
+KAFKA_BOOTSTRAP_SERVERS=broker-1.example.com:9092,broker-2.example.com:9092
+KAFKA_SECURITY_PROTOCOL=SASL_SSL
+KAFKA_SASL_MECHANISM=PLAIN
+KAFKA_SASL_USERNAME=your-api-key
+```
+
+Store the password, then ask the broker for its topics:
+
+```bash
+uv run phlo secrets set KAFKA_SASL_PASSWORD
+uv run phlo kafka topics
+```
+
+| Variable | Default | Description |
+| -------- | ------- | ----------- |
+| `KAFKA_SECURITY_PROTOCOL` | `PLAINTEXT` | `SSL` encrypts, `SASL_SSL` also signs in, `SASL_PLAINTEXT` signs in without encryption |
+| `KAFKA_SASL_MECHANISM` | `PLAIN` | `PLAIN`, `SCRAM-SHA-256` or `SCRAM-SHA-512` |
+| `KAFKA_SSL_CA_LOCATION` | none | Certificate authority file, for a broker with a private one |
+| `KAFKA_SSL_CERTIFICATE_LOCATION`, `KAFKA_SSL_KEY_LOCATION`, `KAFKA_SSL_KEY_PASSWORD` | none | Certificate and key that Phlo shows the broker |
+
+If the broker does not create topics by itself, create the dead-letter topic
+(`<topic>.dlq`) before the first run.
 
 ## Usage
 
@@ -62,8 +93,7 @@ phlo_kafka_consumer(
 
 `schema` is optional. It sets column types (`int`, `long`, `float`, `double`,
 `string`, `boolean`, `object` or `array`) and refuses values that do not fit. The
-unique key is one field, except on Polaris with snapshot promotion, where a list
-of fields works too.
+unique key is one field, or a list of fields if the table store can merge on several.
 
 ```bash
 phlo kafka status

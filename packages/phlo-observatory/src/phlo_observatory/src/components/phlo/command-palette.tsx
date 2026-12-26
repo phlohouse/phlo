@@ -3,16 +3,20 @@ import * as React from 'react'
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 import { useNavigate } from '@tanstack/react-router'
 import {
+  CodeIcon,
   CornerDownLeftIcon,
   DatabaseIcon,
   FileOutputIcon,
   FileWarningIcon,
   GitBranchIcon,
+  NotebookIcon,
   PlusIcon,
   SearchIcon,
   WorkflowIcon,
 } from 'lucide-react'
 import { getAllTables } from '@/lib/data/api/tables'
+import { getNotebookPaths } from '@/lib/data/api/notebooks'
+import { getSavedQueries } from '@/lib/data/api/query'
 import { getPipelineList } from '@/lib/data/api/pipelines'
 import { getIncidentList } from '@/lib/data/api/incidents'
 import { cn, formatJobLabel } from '@/lib/utils'
@@ -28,7 +32,14 @@ import type { Env } from '@/lib/data/types'
 type Cmd = {
   id: string
   group:
-    'Tables' | 'Exported files' | 'Jobs' | 'Incidents' | 'Actions' | 'Pages'
+    | 'Tables'
+    | 'Exported files'
+    | 'Jobs'
+    | 'Incidents'
+    | 'Saved queries'
+    | 'Notebooks'
+    | 'Actions'
+    | 'Pages'
   label: string
   mono?: boolean
   hint?: string
@@ -131,6 +142,80 @@ function buildCommands(
       })),
     ),
   ]
+}
+
+const icon = (Icon: typeof CodeIcon) => (
+  <span className={cn(iconCls, 'bg-soft text-muted-foreground')}>
+    <Icon className="size-3.5" />
+  </span>
+)
+
+/** The saved queries and notebooks, where the project has pages for them. */
+function useWork(env: Env, menu: Array<NavArea>, open: boolean) {
+  const pages = menu.flatMap((area) => area.pages.map((page) => page.to))
+  const queries = pages.includes('/query')
+  const notebooks = pages.includes('/notebooks')
+  const [work, setWork] = React.useState<Array<Cmd>>([])
+  const [missing, setMissing] = React.useState<Array<string>>([])
+  React.useEffect(() => {
+    if (!open) return
+    let stopped = false
+    const find = async (what: string, ask: () => Promise<Array<Cmd>>) => {
+      try {
+        const found = await ask()
+        if (!stopped) setWork((before) => [...before, ...found])
+      } catch {
+        if (!stopped) setMissing((before) => [...before, what])
+      }
+    }
+    setWork([])
+    setMissing([])
+    if (queries)
+      void find('Saved queries', async () =>
+        (await getSavedQueries({ data: { env } })).map(
+          ({ id, name, scope }) => ({
+            id: `query:${id}`,
+            group: 'Saved queries',
+            label: name,
+            hint: scope === 'user' ? 'Only you' : undefined,
+            icon: icon(CodeIcon),
+            run: (nav) => nav({ to: '/query', search: { env, query: id } }),
+          }),
+        ),
+      )
+    if (notebooks)
+      void find('Notebooks', async () =>
+        (await getNotebookPaths({ data: { env } })).map((path) => ({
+          id: `notebook:${path}`,
+          group: 'Notebooks',
+          label: path,
+          mono: true,
+          icon: icon(NotebookIcon),
+          run: (nav) => nav({ to: '/notebooks', search: { env, path } }),
+        })),
+      )
+    return () => {
+      stopped = true
+    }
+  }, [open, env, queries, notebooks])
+  // They come one after the other, and each kind stays together.
+  return {
+    work: work.toSorted((a, b) => b.group.localeCompare(a.group)),
+    missing,
+  }
+}
+
+/** A few of each kind, so that many tables do not hide the one query that is meant. */
+const perGroup = 6
+function matching(all: Array<Cmd>, typed: string) {
+  if (!typed) return all.slice(0, 12)
+  const counts = new Map<string, number>()
+  return all.filter(({ label, group }) => {
+    if (!label.toLowerCase().includes(typed)) return false
+    const count = (counts.get(group) ?? 0) + 1
+    counts.set(group, count)
+    return count <= perGroup
+  })
 }
 
 function Highlight({ text, q }: { text: string; q: string }) {
@@ -252,18 +337,24 @@ function CommandPalette({
       stopped = true
     }
   }, [open, env])
+  const { work, missing } = useWork(env, menu, open)
   const all = React.useMemo(
-    () => [...buildCommands(env, menu, canBranch), ...targets],
-    [targets, env, menu, canBranch],
+    () => [...buildCommands(env, menu, canBranch), ...targets, ...work],
+    [targets, work, env, menu, canBranch],
   )
-  const results = React.useMemo(() => {
-    const s = q.trim().toLowerCase()
-    const r = s ? all.filter((c) => c.label.toLowerCase().includes(s)) : all
-    return r.slice(0, 12)
-  }, [q, all])
+  const results = React.useMemo(
+    () => matching(all, q.trim().toLowerCase()),
+    [q, all],
+  )
   const activeIndex = results.length ? Math.min(active, results.length - 1) : -1
 
   React.useEffect(() => setActive(0), [q])
+  React.useEffect(() => {
+    if (activeIndex > 0)
+      document
+        .getElementById(`command-option-${activeIndex}`)
+        ?.scrollIntoView({ block: 'nearest' })
+  }, [activeIndex])
   React.useEffect(() => {
     if (!open) setQ('')
   }, [open])
@@ -308,7 +399,7 @@ function CommandPalette({
                   runAt(activeIndex)
                 }
               }}
-              placeholder="Search pages, tables and jobs"
+              placeholder="Search pages, tables, queries and notebooks"
               aria-label="Search"
               className="h-12 flex-1 text-[15px]"
             />
@@ -318,6 +409,11 @@ function CommandPalette({
             <Said className="px-4 py-2">
               Table, job and incident search is unavailable. {targetError} Page
               navigation remains available.
+            </Said>
+          ) : null}
+          {missing.length ? (
+            <Said className="px-4 py-2">
+              {missing.join(' and ')} can’t be searched now.
             </Said>
           ) : null}
           <div

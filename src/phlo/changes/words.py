@@ -11,6 +11,7 @@ from phlo.changes.copy_of_project import with_change
 from phlo.changes.records import Change, ChangedFile
 from phlo.descriptions import FOLDER, read_descriptions
 from phlo.exceptions import PhloConfigError
+from phlo.semantic.compiler import check_metrics
 from phlo.semantic.definitions import SEMANTIC_DIRECTORY, load_semantic_layer
 from phlo.semantic.errors import SemanticError
 from phlo.yaml_reader import load_yaml
@@ -36,7 +37,8 @@ def check(root: Path, change: Change) -> None:
     with with_change(root, change) as copy:
         read_descriptions(copy)
         try:
-            load_semantic_layer(copy)
+            if (layer := load_semantic_layer(copy)) is not None:
+                check_metrics(layer)
         except SemanticError as exc:
             raise PhloConfigError(
                 message=f"{change.id} cannot go live", suggestions=[str(exc)]

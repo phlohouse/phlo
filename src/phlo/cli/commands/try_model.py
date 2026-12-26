@@ -11,7 +11,6 @@ Wired into the phlo CLI command tree by src/phlo/cli/main.py.
 
 from __future__ import annotations
 
-import json
 import os
 import subprocess
 import sys
@@ -198,14 +197,11 @@ def _report(record: TryRecord, samples: dict[str, Any], *, every_row: bool = Fal
     return "\n".join(lines)
 
 
-def _plain(samples: dict[str, Any]) -> Any:
-    """Sample values as JSON: dates, decimals and the like as text."""
-    return json.loads(json.dumps(samples, default=str))
-
-
 def _emit(record: TryRecord, samples: dict[str, Any], output_json: bool, **options: Any) -> int:
     failed = record.status != "success"
     if output_json:
+        from phlo.orchestrators.results import json_safe
+
         errors = [asset["error"] for asset in record.assets if asset["error"]]
         errors += [
             f"{asset['key']}: test failed: {check}"
@@ -215,7 +211,7 @@ def _emit(record: TryRecord, samples: dict[str, Any], output_json: bool, **optio
         errors += [record.error] if record.error else []
         click.echo(
             json_envelope(
-                data={"try": record.to_dict(), "samples": _plain(samples)},
+                data={"try": record.to_dict(), "samples": json_safe(samples)},
                 warnings=record.warnings,
                 status="error" if failed else "success",
                 errors=(errors or ["a model did not build"]) if failed else None,

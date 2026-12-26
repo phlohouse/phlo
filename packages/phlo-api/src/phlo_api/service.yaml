@@ -51,34 +51,39 @@ compose:
         HOST: 0.0.0.0
         PORT: 4000
         PYTHONUNBUFFERED: "1"
+        PHLO_WORKFLOWS_PATH: ${PHLO_WORKFLOWS_PATH:-${WORKFLOWS_PATH:-workflows}}
         PHLO_API_EXTRAS: ${PHLO_API_EXTRAS-dagster,dlt,iceberg,nessie,trino}
-        PHLO_AUTHORIZATION_MODE: ${PHLO_AUTHORIZATION_MODE:-required}
+        # The checks of who may do what follow these two, also when only the shell sets them.
+        PHLO_ENVIRONMENT: ${PHLO_ENVIRONMENT:-development}
+        PHLO_REGULATED: ${PHLO_REGULATED:-}
+        # Empty means that phlo.yaml decides, here and for the sign-in settings below.
+        PHLO_AUTHORIZATION_MODE: ${PHLO_AUTHORIZATION_MODE:-}
         PHLO_AUTHENTICATION_PROVIDER: ${PHLO_AUTHENTICATION_PROVIDER:-}
         PHLO_SERVICE_CREDENTIALS_FILE: ${PHLO_SERVICE_CREDENTIALS_FILE:-}
         PHLO_IDENTITY_AUTHORITY_ENABLED: ${PHLO_IDENTITY_AUTHORITY_ENABLED:-1}
         PHLO_AUTH_JWT_ISSUER: ${PHLO_AUTH_JWT_ISSUER:-}
         PHLO_AUTH_JWT_AUDIENCE: ${PHLO_AUTH_JWT_AUDIENCE:-}
         PHLO_AUTH_JWT_JWKS_URL: ${PHLO_AUTH_JWT_JWKS_URL:-}
-        PHLO_AUTH_JWT_GROUPS_CLAIM: ${PHLO_AUTH_JWT_GROUPS_CLAIM:-groups}
+        PHLO_AUTH_JWT_GROUPS_CLAIM: ${PHLO_AUTH_JWT_GROUPS_CLAIM:-}
         PHLO_AUTH_JWT_CA_FILE: ${PHLO_AUTH_JWT_CA_FILE:-}
         # Only the bundled local identity provider is reached over http.
         PHLO_AUTH_JWT_ALLOW_INSECURE_HTTP: ${PHLO_AUTH_JWT_ALLOW_INSECURE_HTTP:-}
-        PHLO_AUTH_JWT_LEEWAY: ${PHLO_AUTH_JWT_LEEWAY:-30}
-        PHLO_AUTH_JWT_JWKS_CACHE_TTL_SECONDS: ${PHLO_AUTH_JWT_JWKS_CACHE_TTL_SECONDS:-300}
-        PHLO_AUTH_JWT_REFRESH_MIN_INTERVAL_SECONDS: ${PHLO_AUTH_JWT_REFRESH_MIN_INTERVAL_SECONDS:-5}
+        PHLO_AUTH_JWT_LEEWAY: ${PHLO_AUTH_JWT_LEEWAY:-}
+        PHLO_AUTH_JWT_JWKS_CACHE_TTL_SECONDS: ${PHLO_AUTH_JWT_JWKS_CACHE_TTL_SECONDS:-}
+        PHLO_AUTH_JWT_REFRESH_MIN_INTERVAL_SECONDS: ${PHLO_AUTH_JWT_REFRESH_MIN_INTERVAL_SECONDS:-}
         PHLO_V1_ENVIRONMENTS: ${PHLO_V1_ENVIRONMENTS:-}
         # Dropped unless a data_catalog service (phlo-catalog) is enabled.
         PHLO_CATALOG_URL: "{{data_catalog.url}}"
         AWS_REGION: "{{object_store.region?}}"
         S3_ENDPOINT: "{{object_store.endpoint}}"
-        S3_PATH_STYLE_ACCESS: "{{object_store.path_style?}}"
+        S3_PATH_STYLE_ACCESS: ${S3_PATH_STYLE_ACCESS:-{{object_store.path_style?}}}
         AWS_ACCESS_KEY_ID: "{{object_store.access_key?}}"
         ICEBERG_S3_ACCESS_KEY: "{{object_store.access_key?}}"
         ICEBERG_S3_ENDPOINT: "{{object_store.endpoint}}"
-        ICEBERG_S3_REGION: "{{object_store.region?}}"
+        ICEBERG_S3_REGION: ${ICEBERG_S3_REGION:-{{object_store.region?}}}
         PHLO_OBJECT_STORE_ROOT: "{{object_store.root}}"
         PHLO_OBJECT_STORE_SELECTED: "{{object_store.selected}}"
-        ICEBERG_WAREHOUSE_PATH: "{{object_store.root}}/warehouse"
+        ICEBERG_WAREHOUSE_PATH: ${ICEBERG_WAREHOUSE_PATH:-{{object_store.root}}/warehouse}
         PHLO_V1_MAINTENANCE_WINDOWS: ${PHLO_V1_MAINTENANCE_WINDOWS:-}
         PHLO_V1_PREVIEW_SERVER_LIMITS_CONFIGURED: ${PHLO_V1_PREVIEW_SERVER_LIMITS_CONFIGURED:-}
         PHLO_V1_PREVIEW_CATALOGS: ${PHLO_V1_PREVIEW_CATALOGS:-}
@@ -296,20 +301,20 @@ env_vars:
         default: ""
         description: HTTPS JWKS endpoint used to verify issuer-signed RS256 tokens
     PHLO_AUTH_JWT_GROUPS_CLAIM:
-        default: groups
-        description: OIDC claim containing role/group identifiers
+        default: ""
+        description: OIDC claim containing role/group identifiers (empty means phlo.yaml, then groups)
     PHLO_AUTH_JWT_CA_FILE:
         default: ""
         description: Optional CA bundle path for private OIDC JWKS endpoints
     PHLO_AUTH_JWT_LEEWAY:
-        default: 30
-        description: Bounded clock-skew allowance for OIDC token validation in seconds
+        default: ""
+        description: Bounded clock-skew allowance for OIDC token validation in seconds (empty means phlo.yaml, then 60)
     PHLO_AUTH_JWT_JWKS_CACHE_TTL_SECONDS:
-        default: 300
-        description: Bounded OIDC signing key cache lifetime in seconds
+        default: ""
+        description: Bounded OIDC signing key cache lifetime in seconds (empty means phlo.yaml, then 300)
     PHLO_AUTH_JWT_REFRESH_MIN_INTERVAL_SECONDS:
-        default: 5
-        description: Minimum interval between OIDC JWKS refresh attempts
+        default: ""
+        description: Minimum interval between OIDC JWKS refresh attempts in seconds (empty means phlo.yaml, then 5)
     PHLO_IDENTITY_AUTHORITY_ENABLED:
         default: "1"
         description: Use Phlo's durable shared identity authority for managed role assignments and service accounts
@@ -476,13 +481,13 @@ dev:
         PHLO_AUTH_JWT_ISSUER: ${PHLO_AUTH_JWT_ISSUER:-}
         PHLO_AUTH_JWT_AUDIENCE: ${PHLO_AUTH_JWT_AUDIENCE:-}
         PHLO_AUTH_JWT_JWKS_URL: ${PHLO_AUTH_JWT_JWKS_URL:-}
-        PHLO_AUTH_JWT_GROUPS_CLAIM: ${PHLO_AUTH_JWT_GROUPS_CLAIM:-groups}
+        PHLO_AUTH_JWT_GROUPS_CLAIM: ${PHLO_AUTH_JWT_GROUPS_CLAIM:-}
         PHLO_AUTH_JWT_CA_FILE: ${PHLO_AUTH_JWT_CA_FILE:-}
         # Only the bundled local identity provider is reached over http.
         PHLO_AUTH_JWT_ALLOW_INSECURE_HTTP: ${PHLO_AUTH_JWT_ALLOW_INSECURE_HTTP:-}
-        PHLO_AUTH_JWT_LEEWAY: ${PHLO_AUTH_JWT_LEEWAY:-30}
-        PHLO_AUTH_JWT_JWKS_CACHE_TTL_SECONDS: ${PHLO_AUTH_JWT_JWKS_CACHE_TTL_SECONDS:-300}
-        PHLO_AUTH_JWT_REFRESH_MIN_INTERVAL_SECONDS: ${PHLO_AUTH_JWT_REFRESH_MIN_INTERVAL_SECONDS:-5}
+        PHLO_AUTH_JWT_LEEWAY: ${PHLO_AUTH_JWT_LEEWAY:-}
+        PHLO_AUTH_JWT_JWKS_CACHE_TTL_SECONDS: ${PHLO_AUTH_JWT_JWKS_CACHE_TTL_SECONDS:-}
+        PHLO_AUTH_JWT_REFRESH_MIN_INTERVAL_SECONDS: ${PHLO_AUTH_JWT_REFRESH_MIN_INTERVAL_SECONDS:-}
         DAGSTER_GRAPHQL_URL: "http://127.0.0.1:${DAGSTER_PORT:-10006}/graphql"
         NESSIE_URL: "http://127.0.0.1:${NESSIE_PORT:-10003}/api/v2"
         PHLO_V1_ENVIRONMENTS: ${PHLO_V1_ENVIRONMENTS:-}

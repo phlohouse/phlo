@@ -430,15 +430,15 @@ class DbosReadModel:
         return await self._read(work)
 
     async def retry(self, run_id: str, *, tags: Mapping[str, str] | None = None) -> OrchestratorRun:
-        """Start a run of what a failed run did not build, for the same partitions."""
+        """Start a run of what a failed or cancelled run did not build, for the same partitions."""
 
         def work(store: Store) -> OrchestratorRun:
             rows = _rows(store, run_id)
             if not rows:
                 raise OrchestratorActionRefused("There is no such run.")
             run = rows[0]
-            if run["state"] != "failed":
-                raise OrchestratorActionRefused("Only failed runs can be retried.")
+            if run["state"] not in {"failed", "cancelled"}:
+                raise OrchestratorActionRefused("Only failed or cancelled runs can be retried.")
             if WAP_RUN_ID_TAG in run["tags"]:
                 # What it did build was never published, so the rest alone is no whole.
                 raise OrchestratorActionRefused(

@@ -69,7 +69,8 @@ class TableConfig:
     A None `table_schema` is derived from `validation_schema`; the optional
     `partition_spec` holds (column, transform) tuples such as
     [("created_at", "day")]. The `full_table_name` property prefixes the
-    configured default namespace.
+    configured default namespace. `phlo_columns` is false when the rows carry no
+    ``_phlo_*`` columns, so a derived schema must not ask for them.
 
     Example:
         ```python
@@ -102,6 +103,7 @@ class TableConfig:
     interval_column: str | None = None
     change_tracking: ChangeMergePolicy | None = None
     rejected_rows: RejectedRowsPolicy | None = None
+    phlo_columns: bool = True
 
     @property
     def ingestion_asset_key(self) -> str:

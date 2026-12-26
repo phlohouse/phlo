@@ -55,7 +55,7 @@ def _registry_rows(table: str, database: Path) -> list[dict[str, object]]:
         Consumer(name="reliability", usage="known-device validation"),
         Consumer(name="facilities", usage="site coverage reporting"),
     ],
-    sla=SLA(freshness_hours=192, quality_threshold=1.0),
+    sla=SLA(freshness_hours=192),
 )
 def device_registry(partition_date: str) -> object:
     """Merge the current fleet registry snapshot."""
@@ -79,7 +79,7 @@ def device_registry(partition_date: str) -> object:
     add_metadata_columns=True,
     owner="facilities",
     consumers=[Consumer(name="facilities", usage="published site reports")],
-    sla=SLA(freshness_hours=744, quality_threshold=1.0),
+    sla=SLA(freshness_hours=744),
 )
 def site_directory(partition_date: str) -> object:
     """Merge the site reference directory."""
