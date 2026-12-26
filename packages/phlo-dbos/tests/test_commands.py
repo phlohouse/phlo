@@ -27,7 +27,7 @@ from phlo.capabilities.specs import (
 from phlo.deploy.hold import lift_hold, place_hold
 from phlo.exceptions import PhloConfigError, PhloInfrastructureError, RetryableError
 
-from phlo_dbos import cli, code_deploy, engine, reporting, runner, worker
+from phlo_dbos import calls, cli, code_deploy, engine, reporting, runner, worker
 from phlo_dbos.adapter import DbosOrchestratorAdapter
 from phlo_dbos.engine import launch_lock
 from phlo_dbos.project import Project
@@ -307,19 +307,26 @@ def test_without_a_database_the_runner_leaves_the_launch_for_later(here, monkeyp
 @pytest.fixture
 def signalled(shop, asset, handlers, leaving):
     """Runs a launch whose asset receives a signal, up to where the process would end."""
-    left = threading.Event()
+    left, interrupted = threading.Event(), threading.Event()
 
     def run(number: int) -> tuple[str, int]:
         def body(runtime):
             if runtime.routing.attempt == 1 and not left.is_set():
                 os.kill(os.getpid(), number)
-                left.wait(30)
+                deadline = time.monotonic() + 30
+                try:
+                    while not left.wait(0.01) and time.monotonic() < deadline:
+                        pass
+                except calls.Interrupted:
+                    interrupted.set()
+                    raise
 
         shop.add(asset("a", body=body))
         launch = shop.plan("a")
         with pytest.raises(leaving) as ended:
             shop.run(launch)
         left.set()
+        assert interrupted.is_set(), "the asset ran on, so the launch waited for it"
         return launch, ended.value.args[0]
 
     return run
@@ -342,6 +349,39 @@ def test_a_stop_leaves_the_launch_to_be_resumed(shop, signalled):
     assert (stopped["finished_at"], stopped["starts"], stopped["stops"]) == (None, 1, 1)
     assert shop.run(launch) == "success"
     assert "resumed" in [event["event"] for event in shop.events]
+
+
+def test_stopping_a_call_that_cannot_be_interrupted_waits_only_the_grace_period(monkeypatch):
+    monkeypatch.setattr(calls, "GRACE_SECONDS", 0.05)
+    entered, release, finished = threading.Event(), threading.Event(), threading.Event()
+    group = calls.Calls()
+    monkeypatch.setattr(group, "park", lambda: (_ for _ in ()).throw(SystemExit))
+
+    def stuck() -> None:
+        entered.set()
+        try:
+            release.wait(30)
+        finally:
+            finished.set()
+
+    def run_stuck() -> None:
+        with contextlib.suppress(SystemExit):
+            group.run(stuck, name="stuck")
+
+    caller = threading.Thread(target=run_stuck, daemon=True)
+    caller.start()
+    try:
+        assert entered.wait(5)
+        began = time.monotonic()
+        group.stop()
+        elapsed = time.monotonic() - began
+        assert 0.04 <= elapsed < 2.0
+        assert not finished.is_set()
+    finally:
+        release.set()
+        caller.join(5)
+    assert finished.is_set()
+    assert not caller.is_alive()
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows ends a process without asking it")
