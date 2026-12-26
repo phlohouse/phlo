@@ -549,15 +549,15 @@ def save(query_api, monkeypatch):
     monkeypatch.setattr(v1_query, "enforce_http_operation", enforce)
     monkeypatch.setattr(v1_query, "may_http_operation", may)
 
-    def ask(subject, method="GET", query_id=None, *, key=None, **body):
+    def ask(subject, method="GET", query_id=None, *, key=None, env="prod", **body):
         who["subject"] = subject
         path = "/api/v1/queries/saved" + (f"/{query_id}" if query_id else "")
         given = {"name": "Orders", "sql": "SELECT 1"} if method in {"POST", "PUT"} else {}
         return client.request(
             method,
-            f"{path}?env=prod",
+            f"{path}?env={env}",
             headers={"Idempotency-Key": key or uuid4().hex},
-            json=None if method == "GET" else {"env": "prod", **given, **body},
+            json=None if method == "GET" else {"env": env, **given, **body},
         )
 
     return ask
@@ -629,9 +629,19 @@ def test_one_full_list_leaves_room_in_the_others(save, monkeypatch):
     full = save("ada", "POST", name="Second")
     assert full.json()["detail"]["error"] == "saved_query_limit_reached"
     assert save("ben", "POST").status_code == 201
+    assert save("ada", "POST", env="staging").status_code == 201
     shared = save("ada", "POST", name="Second", scope="workspace").json()
     back = save("ada", "PUT", shared["id"], expected_version=1, scope="user")
     assert back.json()["detail"]["error"] == "saved_query_limit_reached"
+
+
+def test_sql_that_shows_something_can_be_saved(save):
+    for number, sql in enumerate(("SHOW TABLES", "DESCRIBE raw.orders", "EXPLAIN SELECT 1")):
+        saved = save("ada", "POST", name=f"Look {number}", sql=sql)
+        assert (saved.status_code, saved.json()["sql"]) == (201, sql)
+    for sql in ("SHOW nonsense", "EXPLAIN ANALYZE SELECT 1"):
+        refused = save("ada", "POST", name="Bad", sql=sql)
+        assert refused.json()["detail"]["error"] == "invalid_query"
 
 
 def test_without_sign_in_every_saved_query_is_for_everyone(save):

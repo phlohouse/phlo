@@ -819,9 +819,16 @@ def _load_saved() -> list[SavedQuery]:
 
 
 def _validate_saved_sql(sql: str, workspace: Workspace) -> str:
-    """Return the SQL as it was typed, once it is known to be a query or a change."""
+    """Return the SQL as it was typed, once it is known to be something that can run."""
+    dialect = workspace.engine.sql_dialect
     try:
-        change = read_change(sql, dialect=workspace.engine.sql_dialect, catalog=workspace.scope)
+        if read_look(sql, dialect=dialect, scope=workspace.scope) is not None:
+            return sql
+        if (asked := explained_query(sql, dialect)) is not None:
+            refuse_to_explain(asked)
+            workspace.engine.validate(asked, workspace.scope)
+            return sql
+        change = read_change(sql, dialect=dialect, catalog=workspace.scope)
         # Whoever runs a saved change needs to be allowed to make it, at that moment.
         if change is None:
             workspace.engine.validate(sql, workspace.scope)
@@ -949,9 +956,13 @@ def _changeable(
     return current
 
 
-def _refuse_a_full_list(saved: list[SavedQuery], scope: SavedQueryScope, actor: str) -> None:
+def _refuse_a_full_list(
+    saved: list[SavedQuery], scope: SavedQueryScope, *, actor: str, env: str, nessie_ref: str
+) -> None:
     held = sum(
-        item.scope == scope and (scope == "workspace" or item.owner == actor) for item in saved
+        (item.env, item.nessie_ref, item.scope) == (env, nessie_ref, scope)
+        and (scope == "workspace" or item.owner == actor)
+        for item in saved
     )
     if held < _QUERY_LIMIT:
         return
@@ -1590,7 +1601,7 @@ async def v1_saved_query_create(
     def create() -> dict[str, Any]:
         def append(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
             saved = [SavedQuery.model_validate_json(json.dumps(value)) for value in items]
-            _refuse_a_full_list(saved, scope, actor)
+            _refuse_a_full_list(saved, scope, actor=actor, env=env, nessie_ref=nessie_ref)
             _free_name(item.name, saved, item)
             return [*items, item.model_dump(mode="json")]
 
@@ -1656,7 +1667,7 @@ async def v1_saved_query_update(
                 },
             )
         if moves:
-            _refuse_a_full_list(saved, scope, actor)
+            _refuse_a_full_list(saved, scope, actor=actor, env=env, nessie_ref=nessie_ref)
         if moves or name != current.name:
             _free_name(name, saved, current.model_copy(update={"scope": scope}))
         replacement = current.model_copy(
