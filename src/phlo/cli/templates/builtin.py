@@ -11,7 +11,6 @@ from __future__ import annotations
 import re
 import unicodedata
 from importlib import metadata
-from importlib.metadata import distributions
 from pathlib import Path
 
 from phlo.cli.python_support import PROJECT_REQUIRES_PYTHON
@@ -88,6 +87,14 @@ def _requirement(package: str) -> str:
     return f"{name} @ git+{source.url}{revision}{folder}"
 
 
+def _is_installed(name: str) -> bool:
+    try:
+        metadata.distribution(name)
+        return True
+    except metadata.PackageNotFoundError:
+        return False
+
+
 def package_name(project_name: str) -> str:
     """The name of the project's own Python package, which allows fewer letters than a folder.
 
@@ -98,11 +105,8 @@ def package_name(project_name: str) -> str:
         plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
         name = re.sub(r"[^a-z0-9]+", "-", plain.lower()).strip("-") or "phlo"
 
-    def same(of: str) -> str:
-        return re.sub(r"[-_.]+", "-", of.lower())
-
-    installed = {same(found.name) for found in distributions() if found.name}
-    return f"{name}-project" if same(name) in {"phlo", *installed} else name
+    normalized = re.sub(r"[-_.]+", "-", name.lower())
+    return f"{name}-project" if normalized == "phlo" or _is_installed(name) else name
 
 
 def _pyproject_toml(project_name: str, required_packages: tuple[str, ...]) -> str:

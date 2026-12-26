@@ -234,25 +234,31 @@ def cli_markdown(commands: Sequence[Mapping[str, Any]], concrete: Mapping[str, A
     return "\n".join(lines).rstrip() + "\n"
 
 
+_SETTINGS_BASES = (
+    "BaseConfig",
+    "BaseSettings",
+    "ProcessOverrides",
+    "ProjectRootProcessSettings",
+)
+
+
 def setting_candidates(root: Path) -> list[tuple[Path, str]]:
     found = []
     for source in roots(root):
         for path in sorted(source.rglob("*.py")):
             try:
-                tree = ast.parse(path.read_text(encoding="utf-8"))
-            except (OSError, SyntaxError):
+                text = path.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            if not any(base in text for base in _SETTINGS_BASES):
+                continue
+            try:
+                tree = ast.parse(text)
+            except SyntaxError:
                 continue
             for node in tree.body:
                 if isinstance(node, ast.ClassDef) and any(
-                    isinstance(base, ast.Name)
-                    and base.id
-                    in {
-                        "BaseConfig",
-                        "BaseSettings",
-                        "ProcessOverrides",
-                        "ProjectRootProcessSettings",
-                    }
-                    for base in node.bases
+                    isinstance(base, ast.Name) and base.id in _SETTINGS_BASES for base in node.bases
                 ):
                     found.append((path, node.name))
     return found

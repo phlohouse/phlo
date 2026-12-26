@@ -112,6 +112,15 @@ def __phlo_sql(sql):
         return relation.df()
 
 def __phlo_preview(name, limit):
+    import decimal as __dec
+    def _json_value(item):
+        if isinstance(item, __dec.Decimal) and item.is_finite():
+            if item.adjusted() < 38 and item == item.to_integral_value():
+                return int(item)
+            if abs(item) < __dec.Decimal("1e308"):
+                return float(item)
+        return str(item)
+
     value = globals().get(name)
     out = {"name": name, "found": value is not None}
     if value is None:
@@ -137,10 +146,10 @@ def __phlo_preview(name, limit):
             rows = head.to_dict(orient="records")
         out["table"] = {
             "columns": [{"name": str(c), "type": str(t)} for c, t in zip(value.columns, getattr(value, "dtypes", []))],
-            "rows": __phlo_json.loads(__phlo_json.dumps(rows, default=str)),
+            "rows": __phlo_json.loads(__phlo_json.dumps(rows, default=_json_value)),
             "row_count": int(shape[0]),
         }
-    print("__phlo_json__:" + __phlo_json.dumps(out, default=str))
+    print("__phlo_json__:" + __phlo_json.dumps(out, default=_json_value))
 
 def __phlo_share(name, limit):
     # The rows of a data frame as text, with a type for each column, for SQL that saves them.

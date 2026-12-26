@@ -197,6 +197,7 @@ def test_compatibility_surface_covers_only_blessed_core_surfaces(live_inventory)
 def test_service_manifest_disagreement_fails_read_only_projection_check(
     tmp_path: Path,
     mutation: str,
+    live_inventory,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -211,6 +212,23 @@ def test_service_manifest_disagreement_fails_read_only_projection_check(
     shutil.copyfile(ROOT / "pyproject.toml", tmp_path / "pyproject.toml")
     monkeypatch.setattr(sys, "path", list(sys.path))
     monkeypatch.setattr(generator, "ROOT", tmp_path)
+    # Reuse cached unrelated inventories so this test exercises real topology_docs
+    # and write_outputs drift detection without rebuilding CLI/HTTP/settings 9 times.
+    cli_cached = live_inventory(generator.cli_docs)
+    http_cached = live_inventory(generator.http_docs)
+    helpers_cached = live_inventory(generator.helpers_docs)
+    support_cached = live_inventory(generator.support_docs)
+    pkg_support_cached = live_inventory(generator.package_support_docs)
+    compat_cached = generator.compatibility_surface(ROOT, cli_cached[0], http_cached[0])
+    monkeypatch.setattr(generator, "cli_docs", lambda _root: cli_cached)
+    monkeypatch.setattr(generator, "settings_docs", lambda _root: ({"models": []}, "# Settings\n"))
+    monkeypatch.setattr(generator, "http_docs", lambda _root: http_cached)
+    monkeypatch.setattr(generator, "helpers_docs", lambda _root: helpers_cached)
+    monkeypatch.setattr(generator, "support_docs", lambda _root: support_cached)
+    monkeypatch.setattr(generator, "package_support_docs", lambda _root: pkg_support_cached)
+    monkeypatch.setattr(
+        generator, "compatibility_surface", lambda _root, _cli, _http: compat_cached
+    )
     assert generator.main([]) == 0
     assert generator.main(["--check"]) == 0
     target = tmp_path / "docs/reference/generated/service-topology.json"

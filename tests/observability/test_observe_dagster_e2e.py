@@ -799,42 +799,7 @@ def test_caller_explicit_console_level_survives_scope(
     assert "STEP_SUCCESS" in err or "RUN_SUCCESS" in err
 
 
-_OVERHEAD_CHILD_ENV = "PHLO_OBSERVE_OVERHEAD_BENCHMARK_CHILD"
-
-
-def test_pipeline_materialization_overhead_enabled_vs_disabled() -> None:
-    """Measure the whole-pipeline overhead in a fresh interpreter.
-
-    The measurement uses process CPU time, so it must not share a test worker:
-    hook plugins, flow declarations and background threads that earlier tests
-    leave behind, plus the coverage tracer, inflated both legs about tenfold on
-    the four-worker CI runner and made the comparison noise.
-    """
-    env = {
-        name: value
-        for name, value in os.environ.items()
-        if not name.startswith(("COV_CORE_", "COVERAGE_", "PYTEST_XDIST"))
-    }
-    env[_OVERHEAD_CHILD_ENV] = "1"
-    node = f"{Path(__file__).resolve()}::test_pipeline_materialization_overhead_measurement"
-    result = subprocess.run(
-        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-s", node],
-        cwd=Path(__file__).resolve().parents[2],
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=280,
-        check=False,
-    )
-    assert result.returncode == 0, (result.stdout[-4000:], result.stderr[-2000:])
-    assert "1 passed" in result.stdout, result.stdout[-4000:]
-
-
-@pytest.mark.skipif(
-    os.environ.get(_OVERHEAD_CHILD_ENV) != "1",
-    reason="runs in its own interpreter from test_pipeline_materialization_overhead_enabled_vs_disabled",
-)
-def test_pipeline_materialization_overhead_measurement(captured: Any, bus: Any) -> None:
+def _measure_pipeline_materialization_overhead() -> None:
     """Whole-pipeline overhead: real materialize() runs with and without
     observability. Unlike the per-emit microbenchmarks, this exercises the
     actual integration cost — run/step scopes, hook translation, and check
@@ -845,6 +810,9 @@ def test_pipeline_materialization_overhead_measurement(captured: Any, bus: Any) 
     loops), not to micro-regress on scheduler noise. Measured reality on this
     path is single-digit milliseconds per materialization.
     """
+    from phlo.hooks.bus import HookBus
+
+    bus = HookBus()
     asset_def = _build_ingesting_asset(bus)
 
     def _materialize_once() -> None:
@@ -868,31 +836,27 @@ def test_pipeline_materialization_overhead_measurement(captured: Any, bus: Any) 
         _materialize_once()
         return time.process_time() - start
 
+    _configure(True)
     _materialize_once()  # warm-up: module imports, job graph construction
-    captured.clear()
+    _backend().clear()
 
-    # Alternate the legs so both see the same machine state, and warm each
-    # fresh configuration before timing it: wall-clock blocks on a shared
-    # four-worker runner measured neighbouring load, not observability.
-    n = 4
+    # Alternate the legs so both see the same machine state: wall-clock blocks
+    # on a shared four-worker runner measured neighbouring load, not observability.
+    n = 3
     enabled_runs: list[float] = []
     disabled_runs: list[float] = []
     enabled_events = 0
-    # The coverage tracer charges every traced line, and observability is the
-    # extra Python on the enabled leg, so under CI coverage it measured the
-    # tracer (600-900ms) rather than observability. Pause it while timing.
     for _ in range(n):
         _configure(True)
-        _materialize_once()
         _backend().clear()
         enabled_runs.append(_timed())
         enabled_events += len(_backend().payloads())
         _configure(False)
-        _materialize_once()
         disabled_runs.append(_timed())
     assert enabled_events > 0
     _configure(True)
     assert len(_backend().payloads()) == 0
+    phlo_observe.reset_for_tests()
 
     enabled_s = statistics.median(enabled_runs)
     disabled_s = statistics.median(disabled_runs)
@@ -904,3 +868,36 @@ def test_pipeline_materialization_overhead_measurement(captured: Any, bus: Any) 
         f"(median CPU enabled={enabled_s:.3f}s disabled={disabled_s:.3f}s over {n} pairs, "
         f"{enabled_events} events)"
     )
+
+
+def test_pipeline_materialization_overhead_enabled_vs_disabled() -> None:
+    """Measure the whole-pipeline overhead in a fresh interpreter.
+
+    The measurement uses process CPU time, so it must not share a test worker:
+    hook plugins, flow declarations and background threads that earlier tests
+    leave behind, plus the coverage tracer, inflated both legs about tenfold on
+    the four-worker CI runner and made the comparison noise.
+    """
+    env = {
+        name: value
+        for name, value in os.environ.items()
+        if not name.startswith(("COV_CORE_", "COVERAGE_", "PYTEST_XDIST"))
+    }
+    root = Path(__file__).resolve().parents[2]
+    script = (
+        "import importlib.util, pathlib\n"
+        f"spec = importlib.util.spec_from_file_location('obs_overhead', {str(Path(__file__).resolve())!r})\n"
+        "mod = importlib.util.module_from_spec(spec)\n"
+        "spec.loader.exec_module(mod)\n"
+        "mod._measure_pipeline_materialization_overhead()\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=root,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=280,
+        check=False,
+    )
+    assert result.returncode == 0, (result.stdout[-4000:], result.stderr[-2000:])

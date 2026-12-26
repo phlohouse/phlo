@@ -406,6 +406,93 @@ def test_bound_rows_get_real_dates_timestamps_and_numbers():
         assert str(frame.schema["share"]) == "Float64"
 
 
+def test_preview_serializes_polars_duckdb_sum_decimals_as_numbers(capsys):
+    from decimal import Decimal
+
+    class _PolarsLikeFrame:
+        def __init__(self, rows: list[dict[str, object]], dtypes: list[str]) -> None:
+            self._rows = rows
+            self.columns = list(rows[0].keys())
+            self.dtypes = dtypes
+            self.shape = (len(rows), len(self.columns))
+
+        def head(self, limit: int) -> _PolarsLikeFrame:
+            return _PolarsLikeFrame(self._rows[:limit], self.dtypes)
+
+        def to_dicts(self) -> list[dict[str, object]]:
+            return list(self._rows)
+
+    scope: dict = {}
+    exec(_PREAMBLE, scope)
+    scope["totals"] = _PolarsLikeFrame(
+        [
+            {
+                "total": Decimal("123"),
+                "neg": Decimal("-42"),
+                "amount": Decimal("12.50"),
+                "missing": None,
+                "not_a_number": Decimal("NaN"),
+                "huge": Decimal("1e400"),
+            }
+        ],
+        ["Decimal(38, 0)", "Decimal(38, 0)", "Decimal(10, 2)", "Int64", "Decimal(10, 2)", "Object"],
+    )
+    scope["__phlo_preview"]("totals", 10)
+    said = json.loads(capsys.readouterr().out.removeprefix("__phlo_json__:"))
+    row = said["table"]["rows"][0]
+    assert row["total"] == 123 and type(row["total"]) is int
+    assert row["neg"] == -42 and type(row["neg"]) is int
+    assert row["amount"] == 12.5 and type(row["amount"]) is float
+    assert row["missing"] is None
+    assert row["not_a_number"] == "NaN"
+    assert row["huge"] == "1E+400"
+
+
+def test_preview_decimal_property_roundtrip():
+    from decimal import Decimal
+
+    from hypothesis import given
+    from hypothesis import strategies as st
+
+    class _SingleCellPolarsFrame:
+        def __init__(self, value: Decimal) -> None:
+            self._value = value
+            self.columns = ["v"]
+            self.dtypes = ["Decimal(38, 0)"]
+            self.shape = (1, 1)
+
+        def head(self, _limit: int) -> _SingleCellPolarsFrame:
+            return self
+
+        def to_dicts(self) -> list[dict[str, object]]:
+            return [{"v": self._value}]
+
+    scope: dict = {}
+    exec(_PREAMBLE, scope)
+
+    @given(
+        value=st.one_of(
+            st.integers(min_value=-(10**37), max_value=10**37).map(Decimal),
+            st.decimals(allow_nan=True, allow_infinity=True),
+        )
+    )
+    def check(value: Decimal) -> None:
+        scope["cell"] = _SingleCellPolarsFrame(value)
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            scope["__phlo_preview"]("cell", 5)
+        parsed = json.loads(printed.getvalue().split("__phlo_json__:", 1)[1])
+        got = parsed["table"]["rows"][0]["v"]
+        if not value.is_finite() or abs(value) >= Decimal("1e308"):
+            assert isinstance(got, str)
+        elif value.adjusted() < 38 and value == value.to_integral_value():
+            assert type(got) is int and got == int(value)
+        else:
+            assert isinstance(got, float)
+
+    check()
+
+
 @pytest.mark.parametrize("library", ["pandas", "polars"])
 def test_a_data_frame_is_shared_as_text_with_a_type_for_each_column(library, capsys):
     import datetime as dt
