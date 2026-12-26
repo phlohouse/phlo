@@ -70,7 +70,10 @@ def list(domain: str | None, format: str):
             if format == "json":
                 click.echo("{}")
                 return
-            console.print("[yellow]No schemas found[/yellow]")
+            console.print(
+                "[yellow]No schemas found[/yellow] in a schemas folder under workflows/. A schema "
+                "in another file, such as next to its load, works but is not listed here."
+            )
             return
 
         # Filter by domain if specified
