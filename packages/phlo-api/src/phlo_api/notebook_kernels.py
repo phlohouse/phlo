@@ -114,11 +114,13 @@ def __phlo_sql(sql):
 def __phlo_preview(name, limit):
     import decimal as __dec
     def _json_value(item):
-        if isinstance(item, __dec.Decimal) and item.is_finite():
-            if item.adjusted() < 38 and item == item.to_integral_value():
-                return int(item)
-            if abs(item) < __dec.Decimal("1e308"):
-                return float(item)
+        if (
+            isinstance(item, __dec.Decimal)
+            and item.is_finite()
+            and item.adjusted() < 38
+            and item == item.to_integral_value()
+        ):
+            return int(item)
         return str(item)
 
     value = globals().get(name)

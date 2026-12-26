@@ -430,22 +430,32 @@ def test_preview_serializes_polars_duckdb_sum_decimals_as_numbers(capsys):
                 "total": Decimal("123"),
                 "neg": Decimal("-42"),
                 "amount": Decimal("12.50"),
+                "tiny": Decimal("1e-400"),
                 "missing": None,
                 "not_a_number": Decimal("NaN"),
-                "huge": Decimal("1e400"),
+                "over_38": Decimal("1e40"),
             }
         ],
-        ["Decimal(38, 0)", "Decimal(38, 0)", "Decimal(10, 2)", "Int64", "Decimal(10, 2)", "Object"],
+        [
+            "Decimal(38, 0)",
+            "Decimal(38, 0)",
+            "Decimal(10, 2)",
+            "Object",
+            "Int64",
+            "Decimal(10, 2)",
+            "Object",
+        ],
     )
     scope["__phlo_preview"]("totals", 10)
     said = json.loads(capsys.readouterr().out.removeprefix("__phlo_json__:"))
     row = said["table"]["rows"][0]
     assert row["total"] == 123 and type(row["total"]) is int
     assert row["neg"] == -42 and type(row["neg"]) is int
-    assert row["amount"] == 12.5 and type(row["amount"]) is float
+    assert row["amount"] == "12.50"
+    assert row["tiny"] == "1E-400"
     assert row["missing"] is None
     assert row["not_a_number"] == "NaN"
-    assert row["huge"] == "1E+400"
+    assert row["over_38"] == "1E+40"
 
 
 def test_preview_decimal_property_roundtrip():
@@ -483,12 +493,10 @@ def test_preview_decimal_property_roundtrip():
             scope["__phlo_preview"]("cell", 5)
         parsed = json.loads(printed.getvalue().split("__phlo_json__:", 1)[1])
         got = parsed["table"]["rows"][0]["v"]
-        if not value.is_finite() or abs(value) >= Decimal("1e308"):
-            assert isinstance(got, str)
-        elif value.adjusted() < 38 and value == value.to_integral_value():
+        if value.is_finite() and value.adjusted() < 38 and value == value.to_integral_value():
             assert type(got) is int and got == int(value)
         else:
-            assert isinstance(got, float)
+            assert got == str(value)
 
     check()
 
