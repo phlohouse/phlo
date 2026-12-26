@@ -6,16 +6,21 @@ import json
 import math
 from typing import Any
 
+from phlo.decimals import plain_decimal
+
 
 def finite(value: Any) -> Any:
-    """Write infinity and NaN in ``value``, also in lists, as words. JSON has no such numbers."""
+    """Write infinity and NaN in ``value``, also in lists, as words, and decimals as text.
+
+    JSON has no such numbers, and would round a long decimal.
+    """
     if isinstance(value, float) and not math.isfinite(value):
         return "NaN" if math.isnan(value) else "Infinity" if value > 0 else "-Infinity"
     if isinstance(value, dict):
         return {key: finite(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
         return [finite(item) for item in value]
-    return value
+    return plain_decimal(value)
 
 
 def csv_cell(value: Any) -> Any:

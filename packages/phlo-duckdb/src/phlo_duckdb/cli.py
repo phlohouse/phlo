@@ -27,6 +27,7 @@ from phlo.cli.output import (
     user_error,
 )
 from phlo.cli.sql import is_mutating_sql
+from phlo.decimals import plain_decimal
 
 from phlo_duckdb.authorization import get_adapter
 
@@ -50,7 +51,7 @@ def _read_query(query: str | None, file: Path | None) -> str:
 
 
 def _format(value: object) -> str:
-    return "" if value is None else str(value)
+    return "" if value is None else str(plain_decimal(value))
 
 
 @click.group(name="duckdb")
@@ -95,7 +96,7 @@ def duckdb_query(
         rows = cursor.fetchall() if columns else []
     if output_json:
         keys = _told_apart(columns)
-        click.echo(json.dumps([dict(zip(keys, row, strict=True)) for row in rows], default=str))
+        click.echo(json.dumps([dict(zip(keys, row, strict=True)) for row in rows], default=_format))
         return
     lines = [columns] if columns else []
     lines.extend([_format(value) for value in row] for row in rows)
