@@ -32,7 +32,7 @@ def _wait_until_live(port: int) -> None:
         except OSError:
             if time.monotonic() > deadline:
                 raise
-            time.sleep(0.5)
+            time.sleep(0.5)  # reason: MinIO in Docker gives no event when it is ready
 
 
 @pytest.fixture(scope="session")
