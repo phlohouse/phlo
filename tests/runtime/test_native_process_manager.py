@@ -575,3 +575,18 @@ class TestWithoutContainers:
             _svc("api", dev={"command": ["python"]}), {}
         )
         assert environment["PATH"].split(os.pathsep)[0] == str(Path(sys.executable).parent)
+
+
+def test_what_someone_stopped_is_kept_until_it_starts_again(tmp_path: Path) -> None:
+    (tmp_path / ".phlo").mkdir()
+    assert compose_native.stopped_processes(tmp_path) == []
+    compose_native.note_stopped(tmp_path, ["web"])
+    compose_native.note_stopped(tmp_path, ["api"])
+    assert compose_native.stopped_processes(tmp_path) == ["api", "web"]
+    compose_native.forget_stopped(tmp_path, ["web", "other"])
+    assert compose_native.stopped_processes(tmp_path) == ["api"]
+    compose_native.forget_stopped(tmp_path)
+    assert compose_native.stopped_processes(tmp_path) == []
+    assert not list((tmp_path / ".phlo").iterdir())
+    (tmp_path / ".phlo" / compose_native.NATIVE_STOPPED_FILE).write_text("{half")
+    assert compose_native.stopped_processes(tmp_path) == []

@@ -28,6 +28,7 @@ from click.testing import CliRunner
 from phlo.cli.commands.services.planner import StartPreflightPlan
 from phlo.cli.commands.services.utils import get_profile_service_names
 from phlo.cli.infrastructure.container_backend import ContainerInfo, ServiceStatus
+from phlo.plugins.compose.native import note_stopped, stopped_processes
 from phlo.plugins.discovery import ServiceDefinition
 from tests.support import FakeDiscovery, _service
 
@@ -1197,6 +1198,45 @@ def test_services_start_includes_setup_companions_for_explicit_targets(
     assert docker_calls[0][-3:] == ["rustfs-volume-setup", "rustfs", "rustfs-setup"]
 
 
+@pytest.mark.parametrize(
+    ("names", "up", "stopped", "starts", "as_processes"),
+    [
+        # What prepares a process is done, and cannot reach one from a container.
+        (["worker"], ["store"], ["worker"], ["worker"], ["worker"]),
+        # A process that it needs comes back too, and what that one needs.
+        (
+            ["worker"],
+            [],
+            ["store", "worker"],
+            ["store-disk", "store", "worker"],
+            ["store", "worker"],
+        ),
+        # A container starts as ever, with the jobs beside it.
+        (["bucket"], ["store"], [], ["bucket", "bucket-setup"], []),
+        (["worker"], [], [], ["store-disk", "store", "store-setup", "worker"], []),
+    ],
+)
+def test_one_service_starts_beside_processes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path, names, up, stopped, starts, as_processes
+) -> None:
+    from phlo.cli.commands.services import start as start_module
+
+    (tmp_path / ".phlo").mkdir()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(start_module.processes, "running", lambda _root: up)
+    note_stopped(tmp_path, stopped)
+    bucket = [_service("bucket"), _service("bucket-setup", depends_on=["bucket"])]
+    store = [
+        _service("store-disk"),
+        _service("store", depends_on=["store-disk"]),
+        _service("store-setup", depends_on=["store"]),
+        _service("worker", depends_on=["store"]),
+    ]
+    services = bucket if "bucket" in names else store
+    chosen, own = start_module._beside_processes(names, services)
+    assert ([service.name for service in chosen], sorted(own)) == (starts, as_processes)
+
+
 def test_services_start_builds_preflight_plan_for_selected_services(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path,
@@ -1714,6 +1754,14 @@ def test_native_start_launches_the_complete_ordered_selection(
         if explicit:
             containers = ["z-server", "bridge"]
             assert up_calls == [["docker", "compose", "up", "-d", "--no-deps", *containers]]
+            # One that is stopped comes back as a process, also without --native.
+            processes[0].process.terminate()
+            processes[0].process.wait(timeout=5)
+            note_stopped(tmp_path, ["a-client"])
+            result = CliRunner().invoke(start_module.start_cmd, ["-d", "--service", "a-client"])
+            assert result.exit_code == 0, result.output
+            assert (launches, stopped_processes(tmp_path)) == (["a-client", "a-client"], [])
+            assert [cmd for cmd in compose_calls if "up" in cmd] == [up_calls[0]] * 2
         else:
             assert up_calls == []
     finally:

@@ -114,6 +114,40 @@ def test_a_request_runs_the_listed_command_and_is_answered(root: Path) -> None:
     assert not list(store.requests(root))
 
 
+@pytest.mark.parametrize(
+    ("kind", "words"),
+    [
+        ("services.stop", ["services", "stop", "--service", "trino", "--json"]),
+        (
+            "services.start.chosen",
+            ["services", "start", "--service", "trino", "--ready-timeout", "180", "--json"],
+        ),
+    ],
+)
+def test_one_service_stops_or_starts_and_the_page_sees_it_at_once(
+    root: Path, monkeypatch: pytest.MonkeyPatch, kind: str, words: list[str]
+) -> None:
+    asked = store.ask(root, kind, {"services": ["trino"]}, "dana")
+    states: list[str] = []
+    monkeypatch.setattr(
+        helper_module.Watch, "look_again", lambda _self: states.append(_done(root, asked).state)
+    )
+    _work(root)
+    job = _done(root, asked)
+    assert (job.state, job.result["words"]) == ("done", words)
+    assert states == ["running"]  # Read before the page hears that it is done.
+
+
+def test_a_page_does_not_stop_what_it_needs_itself(root: Path) -> None:
+    asked = store.ask(root, "services.stop", {"services": ["trino", "postgres"]}, "dana")
+    _work(root)
+    job = _done(root, asked)
+    assert (job.state, job.details) == ("refused", {"services": ["trino", "postgres"]})
+    assert job.said and "These pages need postgres" in job.said
+    assert "`phlo services stop --service postgres`" in job.said
+    assert store.lines(root, job.id) == []
+
+
 def test_a_command_that_fails_says_why(root: Path) -> None:
     asked = store.ask(root, "say", {"services": ["broken"]}, "dana")
     _work(root)

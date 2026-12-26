@@ -290,9 +290,17 @@ The command to do the same in a terminal is next to each problem and run. [Run i
 
 Dagster at `http://localhost:10006` shows the steps, schedules and asset checks. `phlo services ports` lists the address of everything that is running.
 
-### Restart a service from the browser
+### Start, stop or restart a service from the browser
 
-**Lakehouse**, **Services** shows what each service does, how long it has been up, how much memory it uses, its log, and how it did over the last day. An administrator can restart one there. A small helper on the computer that runs the services does the work. `uv run phlo services start` starts it.
+**Lakehouse**, **Services** shows what each service does, how long it has been up, how much memory it uses, its log, and how it did over the last day. An administrator can stop, start or restart one there. Before anything happens, the page names the other services that need it.
+
+- **Stop**: the service stays stopped until someone starts it again, or until `phlo services start` starts them all. Runs that use it fail until then. Its data stays.
+- **Start**: the stopped services that it needs start with it.
+- **Restart**: the service stops and starts again, mostly within a minute or two.
+
+A service that someone stopped is shown as **Stopped**, and not as a problem. The page cannot stop what Observatory itself needs, such as its API and database, because nobody could start those again from there. `uv run phlo services stop --service postgres` in a terminal can.
+
+A small helper on the computer that runs the services does the work. `uv run phlo services start` starts it.
 
 ```bash
 uv run phlo helper status

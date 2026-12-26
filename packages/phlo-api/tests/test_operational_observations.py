@@ -13,6 +13,7 @@ import pytest
 from phlo.config.project import clear_config_cache
 from phlo.infrastructure.utils import stack_name
 from phlo.plugins import observatory_settings as storage
+from phlo.plugins.compose.native import forget_stopped, note_stopped
 from phlo_alerting import alert_sink, manager
 from phlo_alerting.manager import Alert, AlertDestination, AlertManager
 from phlo_nessie import event_source as nessie_events
@@ -22,6 +23,7 @@ from phlo_api.api import v1, v1_assets
 from phlo_api.errors import BackendUnavailableError, BadGatewayError
 from phlo_api.observatory_api import observatory_services, settings
 from phlo_api.observatory_api.observatory_models import ObservatoryHealth
+from phlo_api.observatory_api.service_payloads import DockerInspectContainer
 from phlo_api.v1_contract import EnvironmentTarget, ServiceSnapshot
 
 
@@ -641,6 +643,80 @@ def test_runtime_observations_are_bound_and_failed_replicas_stay_visible(monkeyp
     assert "worker" not in {item.id for item in asyncio.run(v1._service_snapshots(unbound))}
 
 
+def test_what_someone_stopped_is_no_failure(monkeypatch):
+    """Its container can end with an error of its own, and nothing answers there."""
+
+    def container(name: str, code: int, policy: str, error: str = "") -> dict:
+        return {
+            "Id": name,
+            "State": "exited",
+            "Status": f"Exited ({code})",
+            "Labels": {
+                "com.docker.compose.project": "prod-stack",
+                "com.docker.compose.service": name,
+            },
+            "HostConfig": {"RestartPolicy": {"Name": policy}},
+            "Error": error,
+            "ExitCode": code,
+        }
+
+    containers = [
+        container("engine", 143, "unless-stopped"),
+        container("broken", 127, "unless-stopped", "no such file"),
+        container("job", 1, "no"),
+    ]
+
+    def inspect(found):
+        return {
+            "Id": found["Id"],
+            "State": {"Status": "exited", "ExitCode": found["ExitCode"], "Error": found["Error"]},
+            "HostConfig": found["HostConfig"],
+        }
+
+    monkeypatch.setattr(
+        observatory_services,
+        "docker_inspect_container",
+        lambda name: DockerInspectContainer.model_validate(
+            inspect(next(item for item in containers if item["Id"] == name))
+        ),
+    )
+    seen = observatory_services.scoped_service_observations("prod-stack", containers)
+    assert {name: health.state for name, (_, health) in seen.items()} == {
+        "engine": "ok",
+        "broken": "error",
+        "job": "error",
+    }
+
+    async def probes(_target, _definitions):
+        return {
+            name: ServiceSnapshot(
+                id=name,
+                status="unhealthy",
+                observed_at=datetime.now(UTC),
+                response_time_seconds=None,
+                reason="probe_failed",
+            )
+            for name in ("engine", "broken")
+        }
+
+    async def sources(_target):
+        return {}
+
+    monkeypatch.setattr(v1, "load_docker_containers", lambda: containers)
+    monkeypatch.setattr(v1, "_bound_service_health_snapshots", probes)
+    monkeypatch.setattr(v1, "_event_source_snapshots", sources)
+    target = EnvironmentTarget(
+        dagster_location="here", nessie_ref="main", compose_project="prod-stack"
+    )
+    found = {item.id: item for item in asyncio.run(v1._service_snapshots(target))}
+    assert [found[name].status for name in ("engine", "broken", "job")] == [
+        "inactive",
+        "unhealthy",
+        "unhealthy",
+    ]
+    assert found["engine"].reason == "stopped"  # The pages count it as such.
+
+
 def test_environment_health_urls_probe_only_bound_enabled_services(monkeypatch):
     calls = []
 
@@ -940,6 +1016,11 @@ def test_the_services_of_a_stack_without_containers_are_its_processes(monkeypatc
         "web": ("healthy", "process_running"),
         "worker": ("unhealthy", "process_ended"),
     }
+    note_stopped(tmp_path, ["worker", "screen"])
+    seen = v1._process_snapshots(target)
+    assert (seen["screen"].status, seen["screen"].reason) == ("inactive", "stopped")
+    assert seen["worker"].status == "unhealthy"  # It ended by itself after it was started again.
+    forget_stopped(tmp_path)
     other = target.model_copy(update={"compose_project": "elsewhere"})
     assert v1._process_snapshots(other) == {}
     file.write_text("name: My Shop\ninfrastructure:\n  container_backend: none\n")
@@ -999,6 +1080,22 @@ def test_an_api_that_is_a_process_sees_the_other_processes_of_a_stack_with_conta
         "completed",
         "docker_stopped_ok",
     )
+
+    # Something else can answer for a process that someone stopped, such as its database.
+    async def sources(_target):
+        return {
+            "worker": ServiceSnapshot(
+                id="worker",
+                status="healthy",
+                observed_at=datetime.now(UTC),
+                response_time_seconds=None,
+            )
+        }
+
+    monkeypatch.setattr(v1, "_event_source_snapshots", sources)
+    note_stopped(tmp_path, ["worker"])
+    seen = {item.id: item.reason for item in asyncio.run(v1._service_snapshots(target))}
+    assert seen["worker"] == "stopped"
     clear_config_cache()
 
 
@@ -1034,4 +1131,7 @@ def test_tools_in_containers_are_seen_beside_the_processes(monkeypatch, tmp_path
     # What has the name of a process in a container only leads to that process.
     assert found["postgres"] == "healthy" and found["pgweb"] == "healthy"
     assert found["phlo-notebook-kernels"] == "unhealthy"
+    note_stopped(tmp_path, ["phlo-notebook-kernels", "pgweb"])
+    found = statuses()
+    assert (found["phlo-notebook-kernels"], found["pgweb"]) == ("inactive", "healthy")
     clear_config_cache()

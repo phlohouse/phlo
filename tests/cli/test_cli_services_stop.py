@@ -13,6 +13,7 @@ import pytest
 from click.testing import CliRunner
 
 from phlo.cli.commands.services.stop import stop_cmd
+from phlo.plugins.compose.native import stopped_processes
 
 
 def test_services_stop_uses_podman_backend(monkeypatch, tmp_path) -> None:
@@ -327,3 +328,18 @@ def test_stop_also_stops_the_processes_beside_the_containers(
 
     assert stopped == expected
     assert "stop" in composed or "down" in composed
+
+
+def test_a_process_that_is_stopped_is_told_from_one_that_ended(monkeypatch, tmp_path) -> None:
+    from phlo.cli.commands.services import processes, stop
+
+    up = {"phlo-api"}
+    monkeypatch.setattr(processes, "running", lambda _root: sorted(up))
+    monkeypatch.setattr(processes, "_pid_running", lambda _pid: True)
+    _stops_beside_processes(monkeypatch, tmp_path, ["--service", "observatory"])
+    assert stopped_processes(tmp_path) == ["observatory"]
+
+    # What did not run was not stopped by anyone now.
+    monkeypatch.setattr(stop, "_stop_native_services", lambda *_args: up.clear())
+    assert CliRunner().invoke(stop_cmd, ["--native"]).exit_code == 0
+    assert stopped_processes(tmp_path) == ["observatory", "phlo-api"]

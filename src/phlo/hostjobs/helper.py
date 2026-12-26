@@ -168,15 +168,20 @@ class Helper:
                 or len(self._running) >= _SIDE_BY_SIDE
             ):
                 return  # In the order they were asked for.
-            if kind.only_here and (why := why_others_can(self.root)):
-                job.state, job.finished_at = "refused", datetime.now(UTC)
-                job.said = f"A page does this only while nobody else can open it. {why}"
+            if why := self._why_not(kind, details):
+                job.state, job.said, job.finished_at = "refused", why, datetime.now(UTC)
+                job.details = shown(details)
                 store.keep(self.root, job)
                 store.discard(self.root, name)
                 continue
             job.details = shown(details)
             self._start(job, kind, details)
             store.discard(self.root, name)
+
+    def _why_not(self, kind: HostJobKind, details: Any) -> str | None:
+        if kind.only_here and (why := why_others_can(self.root)):
+            return f"A page does this only while nobody else can open it. {why}"
+        return kind.refuses(self.root, details) if kind.refuses else None
 
     def _open_terminals(self) -> None:
         """Start a process for each terminal someone asked for, where phlo.yaml allows them.
@@ -242,6 +247,9 @@ class Helper:
                 if running.kind.prints
                 else _answer(running.answer) or self._answer_among_the_lines(job)
             )
+            if running.kind.alone:
+                # First, so that a page that sees this is done also sees what it changed.
+                self._watch.look_again()
             job.finished_at, job.version = datetime.now(UTC), self.version
             job.state = "done" if code == 0 else "failed"
             job.result = answer.get("data")

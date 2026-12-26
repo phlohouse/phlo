@@ -317,6 +317,9 @@ class ServiceDefinition:
     # A backend that only the stack's other services talk to. The production profile
     # publishes none of its ports and gives it no route, and the checks insist on it.
     internal: bool = False
+    # Observatory's pages reach people through this service, so a page does not stop it, or
+    # what it needs: nobody could start it again from there.
+    carries_pages: bool = False
     file_validator: Callable[[str, str], None] | None = field(
         default=None, repr=False, compare=False
     )
@@ -413,6 +416,8 @@ class ServiceDefinition:
             )
         if not isinstance(self.internal, bool):
             raise ValueError(f"{self.name}: internal must be true or false")
+        if not isinstance(self.carries_pages, bool):
+            raise ValueError(f"{self.name}: carries_pages must be true or false")
 
     def _check_external(self) -> None:
         """An external service runs outside the stack: nothing to render or wait for."""
@@ -594,6 +599,7 @@ class ServiceDefinition:
             enabled_by=data.get("enabled_by"),
             project_code_networks=data.get("project_code_networks") or [],
             internal=data.get("internal", False),
+            carries_pages=data.get("carries_pages", False),
             external=data.get("external", False),
             tool=ToolCard.parse(data["name"], data.get("tool")),
             settings=SettingCard.parse_all(data["name"], data.get("settings")),
@@ -647,6 +653,7 @@ class ServiceDefinition:
             enabled_by=data.get("enabled_by"),
             project_code_networks=data.get("project_code_networks") or [],
             internal=data.get("internal", False),
+            carries_pages=data.get("carries_pages", False),
             external=data.get("external", False),
             tool=ToolCard.parse(data["name"], data.get("tool")),
             settings=SettingCard.parse_all(data["name"], data.get("settings")),

@@ -23,6 +23,7 @@ PROJECT_LABELS = ("com.docker.compose.project", "io.podman.compose.project")
 SERVICE_LABELS = ("com.docker.compose.service", "io.podman.compose.service")
 _THIS_COMPUTER = ("127.0.0.1", "::1")
 _TIMEOUT_SECONDS = 20.0
+_ALWAYS_UP = ("always", "unless-stopped")
 
 # Runtime event name -> the action phlo reports.
 _ACTIONS = {
@@ -38,6 +39,15 @@ _EVENT_FILTERS = {
     "docker": ("die", "oom", "kill", "start", "restart", "health_status"),
     "podman": ("died", "kill", "start", "restart", "health_status"),
 }
+
+
+def ended_on_request(status: str, restart_policy: str, start_error: str) -> bool:
+    """Whether a container that is down was stopped by someone, whatever its exit code.
+
+    The runtime starts one with such a policy again after every other end, a crash too, so
+    it stays down only when someone stopped it or when it cannot be started at all.
+    """
+    return status == "exited" and restart_policy in _ALWAYS_UP and not start_error
 
 
 @dataclass(frozen=True)
@@ -73,6 +83,15 @@ class ContainerDetail:
     ports: tuple[str, ...] = ()
     # Whether it takes connections from other computers.
     open_to_others: bool = False
+    # When the runtime starts it again by itself, such as ``unless-stopped``.
+    restart_policy: str = ""
+    # Why the runtime could not start it.
+    start_error: str = ""
+
+    @property
+    def was_stopped(self) -> bool:
+        """Whether it is down because someone stopped it."""
+        return ended_on_request(self.status, self.restart_policy, self.start_error)
 
 
 @dataclass(frozen=True)
@@ -294,6 +313,8 @@ def parse_detail(raw: Mapping[str, Any]) -> ContainerDetail | None:
         health=str(health) if health else None,
         ports=_published_ports(_mapping(raw.get("NetworkSettings")).get("Ports")),
         open_to_others=_is_open_to_others(raw),
+        restart_policy=str(_mapping(host.get("RestartPolicy")).get("Name") or ""),
+        start_error=str(state.get("Error") or ""),
     )
 
 

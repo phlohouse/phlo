@@ -50,6 +50,7 @@ from phlo.config.project_secrets import parse_dotenv, read_project_secrets
 from phlo.plugins.compose.artifacts import HOST_OVERRIDES, write_compose_layers
 from phlo.plugins.compose.env import generate_env, generate_env_local
 from phlo.plugins.compose.generator import ComposeGenerator
+from phlo.plugins.compose.native import forget_stopped, note_stopped
 from phlo.plugins.compose.service_files import ServiceFilePlan, prepare_service_files
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.plugins.discovery.tool_card import ToolCard
@@ -256,10 +257,14 @@ def start(root: Path, wanted: Iterable[str] = (), *, build: bool = False) -> Non
         phlo_dir=phlo_dir, project_name=project_name, profile_names=profiles, service_names=services
     )
     finish_setup(phlo_dir=phlo_dir, project_name=project_name, started=services)
+    forget_stopped(root, services)
 
 
-def stop(root: Path, wanted: Collection[str] = ()) -> list[str]:
-    """Stop these tools, or all; their data stays. Returns those that ran."""
+def stop(root: Path, wanted: Collection[str] = (), *, asked: bool = False) -> list[str]:
+    """Stop these tools, or all; their data stays. Returns those that ran.
+
+    ``asked`` is for someone who wants them down, and not for a command that starts them again.
+    """
     was = [name for name in running(root) if not wanted or name in wanted]
     if not was:
         return []
@@ -267,6 +272,8 @@ def stop(root: Path, wanted: Collection[str] = ()) -> list[str]:
     others = set(lasting(root)) & set(running(root)) - set(was)
     # With the last one, the ways to processes go too.
     _take_away(root, was if others else rendered(root).keys())
+    if asked:
+        note_stopped(root, set(was) & set(lasting(root)))
     return was
 
 
