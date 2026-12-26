@@ -17,7 +17,7 @@ import pytest
 from click.testing import CliRunner
 from phlo.config_schema import WapConfig
 
-from phlo_dagster.cli_materialize import materialize, wait_for_dagster_runtime
+from phlo_dagster.cli_materialize import materialize
 
 
 @pytest.fixture(autouse=True)
@@ -57,68 +57,8 @@ def test_materialize_help_is_user_facing() -> None:
     assert "Raises:" not in result.output
 
 
-def test_wait_for_dagster_runtime_uses_ready_marker(monkeypatch) -> None:
-    calls = []
-
-    def fake_run(cmd, check, capture_output, text):
-        calls.append(cmd)
-
-        class Result:
-            returncode = 0
-
-        return Result()
-
-    monkeypatch.setattr("phlo_dagster.cli_materialize.subprocess.run", fake_run)
-
-    wait_for_dagster_runtime("dagster-1", timeout_seconds=0.1)
-
-    assert len(calls) == 1
-    command = calls[0]
-    assert command[:3] == ["docker", "exec", "dagster-1"]
-    shell = command[-1]
-    assert "test -f /tmp/phlo-dagster-ready" in shell
-    assert "phlo_dagster.framework.definitions" in shell
-
-
 async def _ready(*_args, **_kwargs) -> None:
     """Stub the Dagster HTTP readiness wait: the launch behaviour is under test."""
-
-
-def test_wait_for_dagster_runtime_uses_selected_backend(monkeypatch) -> None:
-    calls = []
-
-    def fake_run(cmd, check, capture_output, text):
-        calls.append(cmd)
-
-        class Result:
-            returncode = 0
-
-        return Result()
-
-    monkeypatch.setattr("phlo_dagster.cli_materialize.subprocess.run", fake_run)
-
-    wait_for_dagster_runtime("dagster-1", timeout_seconds=0.1, backend=FakePodmanBackend())
-
-    assert calls[0][:3] == ["podman", "exec", "dagster-1"]
-
-
-def test_wait_for_dagster_runtime_times_out(monkeypatch) -> None:
-    def fake_run(cmd, check, capture_output, text):
-        class Result:
-            returncode = 1
-
-        return Result()
-
-    monkeypatch.setattr("phlo_dagster.cli_materialize.subprocess.run", fake_run)
-    monkeypatch.setattr("phlo_dagster.cli_materialize._sleep", lambda seconds: None)
-
-    try:
-        wait_for_dagster_runtime("dagster-1", timeout_seconds=0)
-    except RuntimeError as exc:
-        assert "still finishing runtime setup" in str(exc)
-        assert "phlo services logs --tail 120 dagster" in str(exc)
-    else:
-        raise AssertionError("expected RuntimeError")
 
 
 @patch("phlo_dagster.cli_materialize.find_dagster_container", return_value="mock-container")

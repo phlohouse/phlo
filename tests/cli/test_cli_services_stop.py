@@ -265,3 +265,58 @@ def test_services_stop_native_only_succeeds_without_tracked_processes(
 
     assert result.exit_code == 0, result.output
     assert "Stopped native services." in result.output
+
+
+def _stops_beside_processes(monkeypatch, tmp_path, args: list[str]) -> tuple[list[str], list[str]]:
+    """What is stopped as a process, and what Compose is asked for."""
+    from phlo.cli.commands.services import processes, stop
+
+    phlo_dir = tmp_path / ".phlo"
+    phlo_dir.mkdir()
+    (phlo_dir / "docker-compose.yml").write_text(
+        "services:\n  postgres: {}\n  observatory: {}\n  phlo-api: {}\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    processes._save_native_state(
+        tmp_path, {"observatory": {"pid": 11}, "phlo-api": {"pid": 12}, "gone": {"pid": 13}}
+    )
+    monkeypatch.setattr(processes, "_pid_running", lambda pid: pid != 13)
+    stopped: list[str] = []
+    composed: list[list[str]] = []
+    monkeypatch.setattr(
+        stop, "_stop_native_services", lambda _root, names, _request: stopped.extend(names)
+    )
+    monkeypatch.setattr(stop, "require_container_backend", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(stop, "ensure_compose_project", lambda: phlo_dir)
+    monkeypatch.setattr(stop, "get_project_name", lambda: "demo")
+    monkeypatch.setattr(stop, "_remaining_project_containers", lambda *_args: [])
+    monkeypatch.setattr(stop, "_emit_service_lifecycle_events", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(stop, "stop_with_services", lambda _root: None)
+    monkeypatch.setattr(
+        stop,
+        "run_compose",
+        lambda cmd, **_kwargs: composed.append(cmd) or CompletedProcess(cmd, 0),
+    )
+    result = CliRunner().invoke(stop_cmd, args)
+    assert result.exit_code == 0, result.output
+    return stopped, composed[0]
+
+
+def test_stopping_the_stack_stops_its_processes_too(monkeypatch, tmp_path) -> None:
+    stopped, composed = _stops_beside_processes(monkeypatch, tmp_path, [])
+
+    assert stopped == ["observatory", "phlo-api"]
+    assert composed[-2:] == ["down", "--remove-orphans"]
+
+
+def test_stopping_one_service_leaves_the_other_processes(monkeypatch, tmp_path) -> None:
+    stopped, _ = _stops_beside_processes(monkeypatch, tmp_path, ["--service", "observatory"])
+
+    assert stopped == ["observatory"]
+
+
+def test_stopping_a_container_leaves_the_processes(monkeypatch, tmp_path) -> None:
+    stopped, composed = _stops_beside_processes(monkeypatch, tmp_path, ["--service", "postgres"])
+
+    assert stopped == []
+    assert composed[-2:] == ["stop", "postgres"]

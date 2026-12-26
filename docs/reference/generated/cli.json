@@ -15542,7 +15542,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Stop native dev services started with `phlo services start --native`",
+          "help": "Stop only the services that run as processes (`phlo services start --native`)",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
