@@ -110,6 +110,11 @@ regresses, and passes for refactors that preserve it. The binding rules:
   Run `uv run --locked python -m pytest -n 0 -p scripts.pytest_leaks <test-file>`
   to see what a file leaves behind for the next one. A new real sleep in a test
   needs a `# reason:`.
+- **Properties for many inputs.** Use Hypothesis for round trips, for any order of
+  commands, and wherever hand-picked examples cannot cover the inputs. Expected
+  results come from the documented rule, not from the code under test. Put a bug in
+  the code to see the test fail: random commands often never reach the state that
+  matters. Pull requests run the same examples each time; Nightly looks for new ones.
 - **Shared contracts live once.** Cross-package adapter/resolver contracts
   come from `phlo_testing.authorization_surface`; do not re-copy them into
   package suites.

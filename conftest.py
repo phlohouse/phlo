@@ -97,6 +97,17 @@ def _register_workspace_plugins() -> None:
 
 _register_workspace_plugins()
 
+# The release harness tests run with only pytest installed.
+if importlib.util.find_spec("hypothesis") is not None:
+    from hypothesis import settings
+
+    # The same examples on every run, so that a pull request fails only for its own change.
+    # A slow runner must not fail a test, so no example has a deadline.
+    settings.register_profile("phlo", derandomize=True, deadline=None, database=None)
+    # Nightly looks for new examples: --hypothesis-profile=explore
+    settings.register_profile("explore", max_examples=1000, derandomize=False, deadline=None)
+    settings.load_profile("phlo")
+
 # Import fixtures from phlo_testing - these are auto-discovered by pytest
 
 

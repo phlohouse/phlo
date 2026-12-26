@@ -88,6 +88,7 @@ dev = [
     "minio>=7.2.20",
     "pytest-xdist>=3.8",
     "pytest-timeout>=2.4",
+    "hypothesis>=6.140",
 ]
 
 [project]
@@ -620,6 +621,7 @@ markers = [
     "core_regression: marks high-signal core runtime regression checks (run with '-m core_regression')",
 ]
 norecursedirs = [
+    ".hypothesis",
     "src",
     ".venv",
 ]
