@@ -10,6 +10,12 @@ on:
         required: true
       SUPERSET_ADMIN_PASSWORD:
         required: true
+      R2_TEST_ACCOUNT_ID:
+        required: false
+      R2_TEST_ACCESS_KEY_ID:
+        required: false
+      R2_TEST_SECRET_ACCESS_KEY:
+        required: false
   schedule:
     - cron: "0 3 * * *"
 
@@ -301,6 +307,14 @@ jobs:
     name: nightly / WAP matrix
     uses: ./.github/workflows/wap-matrix.yml
 
+  real-services:
+    name: nightly / real cloud services
+    uses: ./.github/workflows/real-services.yml
+    secrets:
+      R2_TEST_ACCOUNT_ID: ${{ secrets.R2_TEST_ACCOUNT_ID }}
+      R2_TEST_ACCESS_KEY_ID: ${{ secrets.R2_TEST_ACCESS_KEY_ID }}
+      R2_TEST_SECRET_ACCESS_KEY: ${{ secrets.R2_TEST_SECRET_ACCESS_KEY }}
+
   nightly-status:
     name: nightly / status
     if: always()
@@ -324,6 +338,7 @@ jobs:
       - coverage
       - provider-artifacts
       - wap-matrix
+      - real-services
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -349,6 +364,7 @@ jobs:
           COVERAGE: ${{ needs.coverage.result }}
           PROVIDER_ARTIFACTS: ${{ needs.provider-artifacts.result }}
           WAP_MATRIX: ${{ needs.wap-matrix.result }}
+          REAL_SERVICES: ${{ needs.real-services.result }}
         run: |
           set -euo pipefail
           echo "Fresh dependency resolution: $UPSTREAM_COMPATIBILITY" >> "$GITHUB_STEP_SUMMARY"
@@ -357,7 +373,7 @@ jobs:
             echo "::error::Scheduled fresh resolution failed: $UPSTREAM_COMPATIBILITY"
             exit 1
           fi
-          for result in "$FULL_INTEGRATION" "$RELEASE_GOLDEN_PATH" "$OPERATIONS_EVIDENCE" "$NEWER_PYTHON" "$PACKAGE_TESTS" "$WINDOWS_PORTABILITY" "$SCALE_ENVELOPE" "$PLATFORM_SUPPORT" "$CRASH_RECOVERY" "$DUCKLAKE_STACK" "$TRANSFORM_STACK" "$LIVE_PACKAGES" "$LIVED_IN_PROJECT" "$COURSE" "$COVERAGE" "$PROVIDER_ARTIFACTS" "$WAP_MATRIX"; do
+          for result in "$FULL_INTEGRATION" "$RELEASE_GOLDEN_PATH" "$OPERATIONS_EVIDENCE" "$NEWER_PYTHON" "$PACKAGE_TESTS" "$WINDOWS_PORTABILITY" "$SCALE_ENVELOPE" "$PLATFORM_SUPPORT" "$CRASH_RECOVERY" "$DUCKLAKE_STACK" "$TRANSFORM_STACK" "$LIVE_PACKAGES" "$LIVED_IN_PROJECT" "$COURSE" "$COVERAGE" "$PROVIDER_ARTIFACTS" "$WAP_MATRIX" "$REAL_SERVICES"; do
             if [ "$result" != "success" ]; then
               echo "::error::Required nightly check finished with result: $result"
               exit 1
