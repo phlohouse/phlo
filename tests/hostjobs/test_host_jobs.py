@@ -17,6 +17,7 @@ from pydantic import SecretStr
 from phlo.hostjobs import helper as helper_module
 from phlo.hostjobs import kinds, store
 from phlo.hostjobs.helper import Helper
+from phlo.plugins.compose.git_source import GitInstall
 from phlo.process_lock import lock_file, lock_is_free
 
 
@@ -435,6 +436,12 @@ def test_an_answer_of_another_version_is_not_shown(looking: Path) -> None:
     assert before is not None
     store.keep(looking, before.model_copy(update={"version": "0.0.1"}))
     assert store.look(looking, "look", {}, "dana") == (None, True)
+
+
+def test_an_update_from_git_counts_as_another_version(monkeypatch: pytest.MonkeyPatch) -> None:
+    released = helper_module._version()
+    monkeypatch.setattr(helper_module, "git_install", lambda: GitInstall("https://x", "abcdef1234"))
+    assert helper_module._version() == f"{released}+abcdef12"
 
 
 def test_an_answer_is_not_a_line_of_the_log_while_the_job_runs(root: Path) -> None:

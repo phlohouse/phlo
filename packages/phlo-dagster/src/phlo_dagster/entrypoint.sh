@@ -4,6 +4,9 @@
 
 set -eo pipefail
 
+# A restarted container keeps /tmp; it is ready again only once this is done.
+rm -f /tmp/phlo-dagster-ready
+
 # Lock-aware image builds install the locked dependency set into
 # /opt/phlo-project-venv (PATH already prefers it); installs for the mounted
 # project must land in that venv rather than the system interpreter.
