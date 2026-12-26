@@ -13,7 +13,7 @@ from testcontainers.community.postgres import PostgresContainer
 from phlo_dbos import engine
 from phlo_dbos.locks import PostgresLocks, is_free
 from phlo_dbos.settings import DbosSettings
-from phlo_dbos.store import Store
+from phlo_dbos.store import Store, asset_runs, launches
 
 pytestmark = pytest.mark.integration
 
@@ -64,6 +64,36 @@ def test_two_projects_share_a_database(shop, asset, url):
     assert engine.forget_expired(stores[0], DbosSettings()) == 0
     for store in stores:
         store.close()
+
+
+def test_opening_the_database_does_not_deadlock_with_a_run_that_writes(url):
+    store, other = Store(url, "shop"), Store(url, "shop")
+    store.create()
+    failed: list[Exception] = []
+
+    def open_again() -> None:
+        try:
+            other.create()
+        except sa.exc.OperationalError as error:
+            failed.append(error)
+
+    opening = threading.Thread(target=open_again)
+    with store._db.begin() as run:
+        run.execute(sa.update(launches).values(state="running"))
+        opening.start()
+        with store.engine.connect() as watcher:
+            deadline = time.monotonic() + 10
+            while not watcher.execute(
+                sa.text("SELECT 1 FROM pg_locks WHERE NOT granted AND mode = 'ShareLock'")
+            ).first():
+                assert time.monotonic() < deadline
+                time.sleep(0.02)
+        run.execute(sa.update(asset_runs).values(state="running"))
+    opening.join(10)
+    assert not opening.is_alive()
+    assert failed == []
+    store.close()
+    other.close()
 
 
 def test_a_lost_connection_frees_the_locks_and_is_noticed(url, monkeypatch):

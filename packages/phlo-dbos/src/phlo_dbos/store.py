@@ -12,7 +12,8 @@ import hashlib
 import json
 import re
 import time
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Generator, Iterable, Mapping, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -146,15 +147,26 @@ class Store:
 
     def create(self) -> None:
         """Create the tables that are missing."""
+        if not self.is_sqlite:
+            with self._creating() as db:
+                db.execute(sa.text(f"CREATE SCHEMA IF NOT EXISTS {self.schema}"))
+        # CREATE INDEX waits for a table's writers even when the index is there. A
+        # transaction over several tables would deadlock with a run that writes to
+        # the same ones in another order.
+        for table in metadata.sorted_tables:
+            with self._creating() as db:
+                db.execute(sa.schema.CreateTable(table, if_not_exists=True))
+                for index in table.indexes:
+                    db.execute(sa.schema.CreateIndex(index, if_not_exists=True))
+
+    @contextmanager
+    def _creating(self) -> Generator[sa.Connection]:
+        """A transaction in which no other process creates tables."""
         with self._db.begin() as db:
             if not self.is_sqlite:
                 # Two processes starting on an empty database would race to create.
                 db.execute(sa.text("SELECT pg_advisory_xact_lock(7450318)"))
-                db.execute(sa.text(f"CREATE SCHEMA IF NOT EXISTS {self.schema}"))
-            for table in metadata.sorted_tables:
-                db.execute(sa.schema.CreateTable(table, if_not_exists=True))
-                for index in table.indexes:
-                    db.execute(sa.schema.CreateIndex(index, if_not_exists=True))
+            yield db
 
     def close(self) -> None:
         """Close the store's connections."""
