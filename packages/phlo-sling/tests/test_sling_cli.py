@@ -74,8 +74,11 @@ def test_run_command_uses_configured_default_mode(monkeypatch) -> None:
 
 def test_run_command_requires_object_for_wildcard_stream(monkeypatch) -> None:
     """Wildcard streams need an explicit target object in ad-hoc mode."""
-    monkeypatch.setattr("phlo_sling.cli_commands.apply_sling_connection_env", lambda **_: {})
 
+    def connect(**_: object) -> dict[str, str]:
+        raise AssertionError("connections were set up before the options were checked")
+
+    monkeypatch.setattr("phlo_sling.cli_commands.apply_sling_connection_env", connect)
     result = CliRunner().invoke(
         run_command,
         ["--source", "SRC", "--stream", "public.*", "--target", "TGT"],
