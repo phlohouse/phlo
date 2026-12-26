@@ -209,10 +209,18 @@ def test_a_config_that_follows_the_target_is_judged_as_this_build_renders_it(
 def test_unparseable_private_build_falls_back_to_live_manifest(
     project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    import subprocess
+
     import phlo_dbt.private_runs as private_runs
 
     manifest = {"nodes": {"model.shop.follows": _node("follows", database="iceberg")}}
-    monkeypatch.setattr(private_runs, "_run_manifest", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        private_runs.subprocess,
+        "run",
+        lambda cmd, **kwargs: subprocess.CompletedProcess(
+            cmd, returncode=1, stdout="", stderr="parse error"
+        ),
+    )
     with pytest.raises(PhloConfigError, match="model follows sets database: iceberg"):
         refuse_live_writes(
             _runtime(), manifest, ["model.shop.follows"], project_dir=project, profiles_dir=project

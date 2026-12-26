@@ -64,11 +64,8 @@ def _literal_default(node: ast.expr | None) -> str:
 
 def _python_secret_fallbacks(path: Path) -> list[str]:
     """Return secret-named settings fields or environment-variable reads with literal defaults."""
-    text = path.read_text()
-    if not _SECRET_NAME.search(text):
-        return []
     found = []
-    for node in ast.walk(ast.parse(text, filename=str(path))):
+    for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
         name, default = "", ""
         if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
             name, default = node.target.id, _literal_default(node.value)
