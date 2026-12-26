@@ -329,15 +329,14 @@ def test_verify_backend_error_is_drift(runner, monkeypatch, tmp_path):
     assert "Error: inspection timed out" in result.output
 
 
-def test_verify_empty_results_exit_nonzero(runner, monkeypatch, tmp_path):
-    """An empty verification is inconclusive, not success."""
+@pytest.mark.parametrize("command", ["plan", "sync", "verify"])
+def test_a_project_without_services_that_keep_rules_says_so(runner, monkeypatch, tmp_path, command):
     ctrl = _FakeController()
-    ctrl.verify_return = {}
+    ctrl.plan_return = ctrl.sync_return = ctrl.verify_return = {}
     _patch(monkeypatch, controller=ctrl)
-    result = runner.invoke(authz_group, ["verify", "--path", str(tmp_path)])
-    assert result.exit_code == 1
-    # A crash also exits 1; the message is what marks the result inconclusive.
-    assert "No verification results" in result.output
+    result = runner.invoke(authz_group, [command, "--path", str(tmp_path)])
+    assert result.exit_code == 0
+    assert "No service of this project keeps rules of its own" in result.output
 
 
 # -- sql ----------------------------------------------------------------------

@@ -6,6 +6,8 @@ RBAC policies to backend-native enforcement.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from phlo.logging import get_logger
 from phlo.rbac.compiler import CompilerContext, GovernanceCompiler
 from phlo.rbac.config import RBACConfigLoader
@@ -16,8 +18,19 @@ from phlo.rbac.models import (
     VerifyResult,
 )
 from phlo.rbac.registry import COMPILER_REGISTRY, get_compiler
+from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
+
+
+def _services_of(root: Path) -> set[str] | None:
+    """The services in the project's stack, or None while that is not known."""
+    from phlo.config.project import runs_without_containers
+
+    compose = root / ".phlo" / "docker-compose.yml"
+    if compose.is_file():
+        return set(load_yaml(compose.read_text("utf-8")).get("services") or {})
+    return set() if runs_without_containers(root) else None
 
 
 class SyncController:
@@ -48,18 +61,28 @@ class SyncController:
         self,
         backends: list[str] | None = None,
     ) -> dict[str, SyncPlan]:
-        """Compile sync plans for ``backends`` (default: all registered).
-        A backend that cannot be planned gets a plan with ``errors``."""
+        """Compile sync plans for ``backends`` (default: those
+        of the project). A backend that cannot be planned gets a plan with ``errors``."""
         rbac = self.load_rbac()
         plans: dict[str, SyncPlan] = {}
 
-        target_backends = backends or list(COMPILER_REGISTRY.keys())
+        target_backends = backends or self._present()
 
         for backend_name in target_backends:
             compiler = self._get_or_create_compiler(backend_name)
             context = CompilerContext(backend_name=backend_name)
 
             try:
+                refused = compiler.takes_no_rules()
+                if refused:
+                    plans[backend_name] = SyncPlan(
+                        version_hash=rbac.version_hash or "",
+                        backend=backend_name,
+                        changes=(),
+                        errors=(refused,) if backends else (),
+                        notes=() if backends else (refused,),
+                    )
+                    continue
                 plan = compiler.plan(rbac, context)
                 plans[backend_name] = plan
                 logger.info(
@@ -87,20 +110,32 @@ class SyncController:
         backends: list[str] | None = None,
         dry_run: bool = False,
     ) -> dict[str, SyncResult]:
-        """Plan and apply RBAC changes on ``backends`` (default: all
-        registered). With ``dry_run`` the plan is computed but nothing is
+        """Plan and apply RBAC changes on ``backends`` (default: those
+        of the project). With ``dry_run`` the plan is computed but nothing is
         applied. Compiler failures are logged and reported as failed results
         rather than raised."""
         rbac = self.load_rbac()
         results: dict[str, SyncResult] = {}
 
-        target_backends = backends or list(COMPILER_REGISTRY.keys())
+        target_backends = backends or self._present()
 
         for backend_name in target_backends:
             compiler = self._get_or_create_compiler(backend_name)
             context = CompilerContext(backend_name=backend_name)
 
             try:
+                refused = compiler.takes_no_rules()
+                if refused:
+                    results[backend_name] = SyncResult(
+                        success=not backends,
+                        backend=backend_name,
+                        version_hash=rbac.version_hash or "",
+                        applied_count=0,
+                        failed_count=0,
+                        errors=(refused,) if backends else (),
+                        notes=() if backends else (refused,),
+                    )
+                    continue
                 plan = compiler.plan(rbac, context)
 
                 if dry_run:
@@ -111,6 +146,7 @@ class SyncController:
                         applied_count=0,
                         failed_count=0,
                         errors=(),
+                        notes=plan.notes,
                     )
                     continue
 
@@ -123,6 +159,7 @@ class SyncController:
                     applied_count=len(applied),
                     failed_count=len(errors),
                     errors=tuple(errors),
+                    notes=(*plan.notes, *(compiler.left_to_do() if plan.changes else ())),
                 )
 
                 logger.info(
@@ -155,19 +192,28 @@ class SyncController:
         backends: list[str] | None = None,
     ) -> dict[str, VerifyResult]:
         """Compare backend state with the desired RBAC model on ``backends``
-        (default: all registered); a backend whose
+        (default: those of the project); a backend whose
         verification raises is recorded as a failed (out-of-sync) result, so an
         unverifiable backend can never read as converged."""
         rbac = self.load_rbac()
         results: dict[str, VerifyResult] = {}
 
-        target_backends = backends or list(COMPILER_REGISTRY.keys())
+        target_backends = backends or self._present()
 
         for backend_name in target_backends:
             compiler = self._get_or_create_compiler(backend_name)
             context = CompilerContext(backend_name=backend_name)
 
             try:
+                refused = compiler.takes_no_rules()
+                if refused:
+                    results[backend_name] = VerifyResult(
+                        backend=backend_name,
+                        in_sync=not backends,
+                        error=refused if backends else None,
+                        notes=() if backends else (refused,),
+                    )
+                    continue
                 result = compiler.verify(rbac, context)
                 results[backend_name] = result
 
@@ -192,6 +238,19 @@ class SyncController:
                 )
 
         return results
+
+    def _present(self) -> list[str]:
+        """The services of this project that can keep rules of their own.
+
+        An installed package is not enough: the project may not run its service.
+        """
+        from phlo.capabilities.registry import get_capability_registry
+
+        registered = {spec.name for spec in get_capability_registry().list("governance_backend")}
+        running = _services_of(Path.cwd())
+        if running is not None:
+            registered &= running
+        return [name for name in COMPILER_REGISTRY if name in registered or name in self._compilers]
 
     def _get_or_create_compiler(
         self,

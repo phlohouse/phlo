@@ -57,6 +57,10 @@ class _FakePostgres:
         self.executed: list[str] = []
         self._rows = rows or {}
         self._default_rows: list[tuple] = []
+        self.rolled_back = 0
+
+    def rollback(self) -> None:
+        self.rolled_back += 1
 
     def execute(self, sql_stmt: str, params: tuple | None = None) -> None:
         self.executed.append(sql_stmt)
@@ -367,10 +371,59 @@ class TestPostgresCompiler:
 
 
 class TestPostgresGovernanceBackend:
-    def test_apply_table_grant(self) -> None:
+    def test_a_role_that_is_not_there_is_made_without_a_sign_in(self) -> None:
         from phlo_postgres.governance import PostgresGovernanceBackend
 
         pg = _FakePostgres()
+        PostgresGovernanceBackend(postgres=cast(Any, pg)).apply_policy(
+            policy=AccessPolicy(
+                policy_id="phlo_analyst__sales.orders__SELECT",
+                principal="phlo_analyst",
+                table_pattern="sales.orders",
+                action="SELECT",
+            )
+        )
+        assert pg.executed[0] == 'CREATE ROLE "phlo_analyst" NOLOGIN'
+
+    def test_a_rule_for_a_schema_that_postgres_lacks_is_not_its_to_keep(self) -> None:
+        """The tables of a lake are in its catalogue, and the first refused grant failed the rest."""
+        from phlo_postgres.governance import PostgresGovernanceBackend
+
+        rbac = _rbac([_policy("p1", "dataset.read", "dataset", "sales.*")])
+        elsewhere = PostgresCompiler(PostgresGovernanceBackend(postgres=cast(Any, _FakePostgres())))
+        plan = elsewhere.plan(rbac, _ctx("postgres"))
+        assert (plan.changes, len(plan.notes)) == ((), 1)
+        assert "no schema sales" in plan.notes[0]
+        assert elsewhere.verify(rbac, _ctx("postgres")).in_sync
+
+        here = PostgresGovernanceBackend(
+            postgres=cast(Any, _FakePostgres({"nspname = %s": [(1,)]}))
+        )
+        assert PostgresCompiler(here).plan(rbac, _ctx("postgres")).changes
+
+    def test_a_refused_statement_does_not_stop_the_next(self) -> None:
+        from phlo_postgres.governance import PostgresGovernanceBackend
+
+        class Refusing(_FakePostgres):
+            def execute(self, sql_stmt: str, params: tuple | None = None) -> None:
+                raise RuntimeError("permission denied")
+
+        pg = Refusing()
+        with pytest.raises(RuntimeError, match="permission denied"):
+            PostgresGovernanceBackend(postgres=cast(Any, pg)).revoke_policy(
+                policy_id="table:SELECT:sales.orders:phlo_analyst"
+            )
+        assert pg.rolled_back == 1
+
+    def test_a_role_of_the_project_is_told_apart_from_other_postgres_roles(self) -> None:
+        policy = _policy("p1", "dataset.read", "dataset", "sales.orders", roles=("analyst",))
+        artifact = PostgresCompiler().compile(_rbac([policy]), _ctx("postgres"))[0]
+        assert artifact.metadata["role"] == "phlo_analyst"
+
+    def test_apply_table_grant(self) -> None:
+        from phlo_postgres.governance import PostgresGovernanceBackend
+
+        pg = _FakePostgres({"pg_roles": [(1,)]})
         backend = PostgresGovernanceBackend(postgres=cast(Any, pg))
         backend.apply_policy(
             policy=AccessPolicy(
@@ -387,7 +440,7 @@ class TestPostgresGovernanceBackend:
     def test_apply_schema_wildcard_shapes(self) -> None:
         from phlo_postgres.governance import PostgresGovernanceBackend
 
-        pg = _FakePostgres()
+        pg = _FakePostgres({"pg_roles": [(1,)]})
         backend = PostgresGovernanceBackend(postgres=cast(Any, pg))
         backend.apply_policy(
             policy=AccessPolicy(
@@ -427,7 +480,7 @@ class TestPostgresGovernanceBackend:
     def test_apply_predefined_role(self) -> None:
         from phlo_postgres.governance import PostgresGovernanceBackend
 
-        pg = _FakePostgres()
+        pg = _FakePostgres({"pg_roles": [(1,)]})
         backend = PostgresGovernanceBackend(postgres=cast(Any, pg))
         backend.apply_policy(
             policy=AccessPolicy(
@@ -630,7 +683,11 @@ class TestMinioCompiler:
         assert {"s3:GetObject", "s3:GetObjectVersion", "s3:ListBucket"} <= actions
         assert "s3:PutObject" not in actions
         resources = {resource for stmt in document["Statement"] for resource in stmt["Resource"]}
-        assert resources == {"arn:aws:s3:::lake", "arn:aws:s3:::lake/lake/orders*"}
+        assert resources == {
+            "arn:aws:s3:::lake",
+            "arn:aws:s3:::lake/warehouse/lake/orders/*",
+            "arn:aws:s3:::lake/warehouse/lake/orders_????????-????-????-????-????????????/*",
+        }
 
     def test_compiled_grant_can_verify_object_access_with_conditional_bucket_listing(self) -> None:
         from phlo_minio.governance import MinioGovernanceBackend
@@ -645,14 +702,43 @@ class TestMinioCompiler:
             )
         )
         assert backend.check_access(
-            principal="analyst", table_name="lake/lake/orders/one", action="s3:GetObject"
+            principal="analyst", table_name="lake/warehouse/lake/orders/one", action="s3:GetObject"
         )
+        folder = "73e106e5-9fd6-4212-af43-2af040246ec2/data/1.parquet"
+        assert backend.check_access(
+            principal="analyst",
+            table_name=f"lake/warehouse/lake/orders_{folder}",
+            action="s3:GetObject",
+        )
+        for neighbour in ("orders_archive/one", f"orders_archive_{folder}"):
+            assert not backend.check_access(
+                principal="analyst",
+                table_name=f"lake/warehouse/lake/{neighbour}",
+                action="s3:GetObject",
+            )
         assert not backend.check_access(
-            principal="analyst", table_name="lake/lake/other/one", action="s3:GetObject"
+            principal="analyst", table_name="lake/warehouse/lake/other/one", action="s3:GetObject"
         )
         assert not backend.check_access(
             principal="analyst", table_name="lake", action="s3:ListBucket"
         )
+
+    @pytest.mark.parametrize("there", [True, False])
+    def test_the_group_of_a_role_is_made_when_it_is_missing(self, there: bool) -> None:
+        """MinIO refused to attach a policy to a group that nobody had joined."""
+        from phlo_minio.governance import MinioGovernanceBackend
+
+        scripts: list[str] = []
+
+        def runner(script: str) -> str:
+            scripts.append(script)
+            return json.dumps({"groups": ["analyst"] if there else []})
+
+        MinioGovernanceBackend(runner=runner)._ensure_group("analyst")
+        made = [script for script in scripts if "group add" in script]
+        assert len(made) == (0 if there else 1)
+        # The user that joins to make it must not stay.
+        assert all("user remove" in script and "group remove" in script for script in made)
 
     def test_dataset_write_includes_put_and_delete(self) -> None:
         rbac = _rbac([_policy("p1", "dataset.write", "dataset", "lake.orders")])
@@ -1296,6 +1382,17 @@ class TestNessieGovernanceBackend:
         backend.revoke_policy(policy_id="phlo_x__r")
 
         assert "phlo_x__r" not in rules_path.read_text()
+
+    @pytest.mark.parametrize(
+        ("checks", "says"), [("true", "restart nessie"), ("false", "it would refuse them too")]
+    )
+    def test_says_what_is_left_before_rules_count(self, tmp_path, monkeypatch, checks, says):
+        """Turning the checks on without a sign-in locked Trino and phlo out."""
+        from phlo_nessie.governance import NessieGovernanceBackend
+
+        monkeypatch.setenv("NESSIE_AUTHZ_ENABLED", checks)
+        (note,) = NessieGovernanceBackend(rules_path=tmp_path / "rules").left_to_do()
+        assert says in note
 
     def test_list_policies_parses_file(self, tmp_path) -> None:
         from phlo_nessie.governance import NessieGovernanceBackend

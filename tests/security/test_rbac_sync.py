@@ -7,8 +7,13 @@ reported rather than raised, and unknown backends are refused.
 
 from __future__ import annotations
 
+from pathlib import Path
+from types import SimpleNamespace
+from typing import cast
+
 import pytest
 
+from phlo.capabilities.interfaces import GovernanceBackend
 from phlo.rbac.compiler import CompilerContext, GovernanceCompiler
 from phlo.rbac.models import (
     BackendArtifact,
@@ -225,6 +230,53 @@ def test_verify_records_failed_backend_as_out_of_sync() -> None:
     assert "fake" in result
     assert result["fake"].in_sync is False
     assert "inspection timed out" in (result["fake"].error or "")
+
+
+class _WithoutGrants:
+    """A service that holds no rules at all."""
+
+    def takes_no_rules(self) -> str:
+        return "it takes no grants"
+
+
+def test_a_service_that_takes_no_rules_is_a_note_unless_it_was_named(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A lake's Trino refused every grant, so the documented rule never synced."""
+    compiler = _FakeCompiler(plan_error=RuntimeError("planned"))
+    compiler._backend = cast(GovernanceBackend, _WithoutGrants())
+    ctrl = SyncController(loader=_FakeLoader(_make_rbac()), compilers={"trino": compiler})
+    monkeypatch.setattr(ctrl, "_present", lambda: ["trino"])
+
+    synced, verified = ctrl.sync()["trino"], ctrl.verify()["trino"]
+    assert (synced.success, synced.notes) == (True, ("it takes no grants",))
+    assert (verified.in_sync, verified.notes) == (True, ("it takes no grants",))
+    assert not ctrl.plan()["trino"].errors
+
+    assert not ctrl.sync(backends=["trino"])["trino"].success
+    assert not ctrl.verify(backends=["trino"])["trino"].in_sync
+    assert ctrl.plan(backends=["trino"])["trino"].errors == ("it takes no grants",)
+
+
+def test_only_services_that_the_project_runs_are_synced(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A pond or puddle with Trino's package installed failed for want of a Trino."""
+    from phlo.capabilities import registry
+
+    class _Registry:
+        def list(self, _kind: str) -> list[SimpleNamespace]:
+            return [SimpleNamespace(name=name, provider=None) for name in ("trino", "postgres")]
+
+    monkeypatch.setattr(registry, "get_capability_registry", _Registry)
+    monkeypatch.chdir(tmp_path)
+    ctrl = SyncController(loader=_FakeLoader(_make_rbac()))
+    (tmp_path / "phlo.yaml").write_text("name: shop\ninfrastructure:\n  container_backend: none\n")
+    assert ctrl._present() == []
+
+    (tmp_path / ".phlo").mkdir()
+    (tmp_path / ".phlo" / "docker-compose.yml").write_text("services:\n  postgres: {}\n")
+    assert ctrl._present() == ["postgres"]
 
 
 def test_list_available_backends(monkeypatch: pytest.MonkeyPatch) -> None:

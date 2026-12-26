@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from phlo.capabilities.interfaces import AccessPolicy
+from phlo.config.env import project_env_value
 from phlo.config.tls import http_scheme, ssl_context
 from phlo.logging import get_logger
 
@@ -183,6 +184,16 @@ class NessieGovernanceBackend:
         for name in sorted(rules):
             lines.append(f"{_RULE_KEY_PREFIX}{name}={rules[name]}")
         path.write_text("\n".join(lines) + "\n")
+
+    def left_to_do(self) -> list[str]:
+        """Nessie reads its rules when it starts, and follows them only when told to."""
+        if (project_env_value("NESSIE_AUTHZ_ENABLED") or "").strip().lower() == "true":
+            return ["Nessie reads its rules when it starts. Run: phlo services restart nessie"]
+        return [
+            "Nessie has these rules, but follows none yet, because it does not ask who calls. "
+            "NESSIE_AUTHZ_ENABLED=true changes that, once Trino and phlo sign in to Nessie; "
+            "before, it would refuse them too. Observatory and the API apply the rules meanwhile."
+        ]
 
     def list_policies(self, *, table_name: str | None = None) -> list[dict[str, Any]]:
         """List managed rules from the rendered file as {policy_id, rule}.
