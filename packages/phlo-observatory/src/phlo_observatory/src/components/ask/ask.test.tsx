@@ -419,6 +419,7 @@ describe('the chat', () => {
       ends: false,
       sign_with: null,
       secrets: [],
+      optional: [],
       changes: [],
       foretold: null,
       state: 'waiting',

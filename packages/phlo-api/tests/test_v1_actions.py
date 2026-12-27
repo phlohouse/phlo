@@ -376,6 +376,49 @@ def test_a_step_can_only_use_what_came_before(admin: TestClient) -> None:
     assert failed["steps"][1]["said"].startswith("Step 1 gave no nothing. It has id,")
 
 
+def test_a_signature_is_asked_for_once_a_result_is_known(
+    admin: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    signs = sys.modules["phlo_api.actions.signing"]._SIGNS
+    monkeypatch.setitem(signs, "table_list_update", (None, "name"))
+    change = _step(
+        "table_list_update", env="dev", list_id={"$ref": "1.id"}, name="Weekly", tables=["a"]
+    )
+    request = _ask(admin, _step("table_list_create", **LIST), change).json()
+    _decide(admin, request, run_all=True)
+    paused = _until(admin, request, "paused", "failed", "done")
+    assert paused["state"] == "paused", paused
+    # The person signs what it really is, and not a reference to it.
+    made = paused["steps"][0]["result"]["id"]
+    step = paused["steps"][1]
+    assert (step["sign_with"], step["arguments"]["list_id"]) == ("Weekly", made)
+
+
+def test_a_person_sees_all_of_a_file_and_a_command(admin: TestClient) -> None:
+    earlier = _step("table_list_create", **LIST)
+    for name, given in (
+        ("project_file_write", {"path": "workflows/a.py", "content": {"$ref": "1.id"}}),
+        ("command_run", {"command": {"$ref": "1.id"}}),
+    ):
+        refused = _ask(admin, earlier, _step(name, **given))
+        assert refused.status_code == 422
+        assert "a person has to see all of it" in refused.text
+
+
+def test_a_plan_stops_before_it_deletes_a_file(admin: TestClient) -> None:
+    delete = _step("project_file_write", path="workflows/shop.py", content=None)
+    request = _ask(admin, _step("table_list_create", **LIST), delete).json()
+    assert [step["ends"] for step in request["steps"]] == [False, True]
+    _decide(admin, request)
+    assert _until(admin, request, "paused", "failed", "done")["state"] == "paused"
+
+
+def test_a_load_from_a_file_is_planned_by_a_person() -> None:
+    # Both keep what they find, and the load goes by it.
+    actions = listed.catalogue(app)
+    assert not any(actions[f"csv_candidate_{name}"].looks for name in ("plan", "reconcile"))
+
+
 # -- the lakehouse's computer --------------------------------------------------------------
 
 
@@ -468,6 +511,14 @@ def _kept(state: Any = "pending", asked_at: datetime | None = None, **more: Any)
         steps=[step],
         **more,
     )
+
+
+def test_a_key_that_the_project_has_already_is_optional(root: Path, admin: TestClient) -> None:
+    request = _ask(admin, _step("assistant.use.company", company="openai", model="m")).json()
+    step = request["steps"][0]
+    assert (step["secrets"], step["optional"]) == (["key"], ["key"])
+    assert _decide(admin, request, secrets={"key": ""}).status_code == 202
+    assert _finish(root, "assistant.use.company").get("key") is None
 
 
 def test_what_nobody_decided_about_expires(root: Path) -> None:

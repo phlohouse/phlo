@@ -76,9 +76,13 @@ class Step(WireModel):
     sign_with: str | None
     # What only the person can give, such as a password.
     secrets: list[str]
+    # Those of them that it can do without.
+    optional: list[str] = Field(default_factory=list)
     changes: list[Difference]
     # What the action itself said that it would do.
     foretold: Any = None
+    # The results of earlier steps are in its arguments, and what it says is about those.
+    filled: bool = True
     # The file's text that it was written for.
     was: str | None = None
     state: StepState = "waiting"

@@ -173,7 +173,7 @@ function Decide({ env, request, acts, onDecided }: Deciding) {
   )
   const missing =
     (signs && (!words.trim() || !signing.allowed)) ||
-    next.secrets.some((name) => !secrets[name])
+    next.secrets.some((name) => !secrets[name] && !next.optional.includes(name))
   const decide = (
     decision: 'approve' | 'reject',
     more: {
@@ -206,7 +206,9 @@ function Decide({ env, request, acts, onDecided }: Deciding) {
       <div className="flex max-w-[640px] flex-col gap-3">
         {next.secrets.map((name) => (
           <Field key={name}>
-            <FieldLabel>{argumentWords(name)}</FieldLabel>
+            <FieldLabel optional={next.optional.includes(name)}>
+              {argumentWords(name)}
+            </FieldLabel>
             <Input
               type="password"
               autoComplete="new-password"

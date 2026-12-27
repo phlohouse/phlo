@@ -12,3 +12,9 @@
 
 ### Fixed
 - phlo-api: a request for an empty command is refused when it is made, and not when it is approved.
+- phlo-api: planning the load of a CSV file and reading its result again wait for a person, since both
+  change what phlo keeps about the load.
+- phlo-api: a step that uses the result of an earlier step shows that result, and asks for a signature
+  where it needs one, before it runs. A command or a file has to be written out.
+- phlo-api: a plan stops before a step that deletes a file of the project.
+- phlo-observatory: a key that an action can do without is optional when you approve it.

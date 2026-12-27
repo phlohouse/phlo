@@ -37,6 +37,7 @@ const step = (more: Partial<RequestStep> = {}): RequestStep => ({
   ends: false,
   sign_with: null,
   secrets: [],
+  optional: [],
   changes: [],
   foretold: null,
   state: 'waiting',
@@ -202,6 +203,14 @@ describe('Agent requests', () => {
     await userEvent.type(screen.getByLabelText('Value'), 'hunter2')
     await userEvent.click(go)
     expect(sent()).toMatchObject({ secrets: { value: 'hunter2' } })
+  })
+
+  it('does without a secret that it does not need', async () => {
+    await asked(
+      request({ steps: [step({ secrets: ['key'], optional: ['key'] })] }),
+    )
+    await userEvent.click(button('Load a table'))
+    expect(sent()).toMatchObject({ decision: 'approve' })
   })
 
   it('signs with the words of the person', async () => {

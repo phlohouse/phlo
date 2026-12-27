@@ -61,6 +61,8 @@ CHANGES: dict[str, About] = {
     "v1_post_continuity_apply": About("Carry out planned table maintenance", ends=True),
     # Files that become tables
     "v1_csv_candidate_load": About("Load a CSV file into a branch"),
+    "v1_csv_candidate_plan": About("Plan the load of a CSV file"),
+    "v1_csv_candidate_reconcile": About("Read the result of a CSV load again"),
     "v1_csv_destination": About("Choose the table for a CSV file"),
     "v1_csv_upload": About("Upload a CSV file"),
     "v1_csv_upload_archive": About("Put a CSV file away, or bring it back"),
@@ -153,8 +155,6 @@ ONLY_LOOKS: frozenset[str] = frozenset(
         "v1_asset_audit_proposal_test",
         "v1_asset_exact_row_count",
         "v1_branch_trial_merge",
-        "v1_csv_candidate_plan",
-        "v1_csv_candidate_reconcile",
         "v1_lint_project",
         "v1_metric_model_preview",
         "v1_notebook_kernel_complete",
