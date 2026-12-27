@@ -6,7 +6,7 @@ Accepted (2026-12-27).
 
 - Decision owner: Phlo project maintainers
 - Applies to `/actions`, `/action-requests` and `/agents/levels` in phlo-api, the tools of phlo-mcp, **Agent requests** in Observatory, `phlo agents`, and `agents` in `phlo.yaml`.
-- Builds on [ADR 0203](0203-the-chat-offers-and-a-person-does.md). The chat keeps its own offers until they move onto this list.
+- Builds on [ADR 0203](0203-the-chat-offers-and-a-person-does.md). The offers of the chat are requests on this list too, except changes to models and descriptions, which a person can edit or try first.
 - Replaces `--enable-write-tools` of phlo-mcp.
 
 ## Context

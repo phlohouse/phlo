@@ -1,7 +1,8 @@
 """What the chat can read of the project's files, and what it can offer to do.
 
-The model never does any of it. An offer is kept with the answer, the page shows what
-exactly would happen, and it happens when the person presses the button
+The model does none of it. The page shows what exactly would happen, and it happens when
+the person presses the button. Most offers become a request of
+:mod:`phlo_api.assistant.acting`. Models and descriptions become a change to try and review
 (:mod:`phlo_api.api.v1_assistant_acts`).
 """
 
@@ -9,7 +10,6 @@ from __future__ import annotations
 
 import asyncio
 import difflib
-import shlex
 from bisect import insort
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from pathlib import Path
@@ -17,15 +17,22 @@ from typing import Any
 
 from phlo import project_files
 from phlo.capabilities.model_providers import ModelTool, ModelUnavailable
-from phlo.hostjobs.kinds import AFileText, AShellCommand, ManyLoads
-from pydantic import ValidationError
 
 from phlo_api.api.operation_controls import project_root
+from phlo_api.assistant.acting import (
+    LOADS,
+    OFFERED,
+    RUNS_A_COMMAND,
+    WHY,
+    WRITES_A_FILE,
+    Acting,
+    action_tools,
+    one_line,
+)
 from phlo_api.assistant.asking import CODE, FILE_DATA, TEXT, Asking, answer_shape
 from phlo_api.assistant.descriptions import columns_of_people, drafting
 from phlo_api.assistant.lookups import LookupRefused
 
-_MOST_OFFERS = 6
 # As many as one change holds.
 _MOST_MODELS = 20
 _LONGEST_TEXT = 100 * 1024
@@ -37,10 +44,6 @@ _LONGEST_WORDS = 2000
 _YES = {"yes", "true", "1"}
 
 _PATH = {"type": "string", "description": "From the project's folder, such as workflows/shop.py"}
-_WHY = {
-    "type": "string",
-    "description": "One short sentence for the person: what this does for them.",
-}
 _READS = (
     ModelTool(
         "list_files",
@@ -72,7 +75,7 @@ _EDIT = ModelTool(
             "there once. Empty for a new file.",
         },
         replace={"type": "string", "description": "What to put there, or all of a new file."},
-        why=_WHY,
+        why=WHY,
     ),
 )
 _LOAD = ModelTool(
@@ -86,7 +89,7 @@ _LOAD = ModelTool(
         },
         last_day={"type": "string", "description": "The last day, also when it is only one."},
         onwards={"type": "string", "description": "yes to also load all that is built from them."},
-        why=_WHY,
+        why=WHY,
     ),
 )
 _WORDS = ModelTool(
@@ -104,14 +107,14 @@ _WORDS = ModelTool(
             "description": "yes to also write anew what has a description already. "
             "Only when the person asks for that.",
         },
-        why=_WHY,
+        why=WHY,
     ),
 )
 _COMMAND = ModelTool(
     "offer_command",
     "Offer to run a shell command in the project's folder, as a button for the person. "
     "Its python and phlo are on the path. For what no other tool does.",
-    answer_shape(command=TEXT, why=_WHY),
+    answer_shape(command=TEXT, why=WHY),
 )
 _TAKE_BACK = ModelTool(
     "take_back_offers",
@@ -130,7 +133,7 @@ def tools_for(asking: Asking) -> list[ModelTool]:
         *((_LOAD,) if may.loads else ()),
         *((_COMMAND,) if may.here else ()),
     ]
-    return [*(_READS if files else ()), *offers, *((_TAKE_BACK,) if offers else ())]
+    return [*(_READS if files else ()), *offers, *action_tools(asking), _TAKE_BACK]
 
 
 def limits_for(asking: Asking) -> str:
@@ -161,7 +164,8 @@ class Project:
         so_far: Callable[[], Awaitable[None]],
     ) -> None:
         self.asking = asking
-        self.offers: list[dict[str, Any]] = []
+        self.acting = Acting(asking, step)
+        self.offers = self.acting.offers
         self._step, self._asset_of = step, asset_of
         self._assets, self._so_far = assets, so_far
         self.does: dict[str, Callable[[Mapping[str, str]], Awaitable[str]]] = {
@@ -173,6 +177,7 @@ class Project:
             "offer_descriptions": self._describe,
             "offer_command": self._command,
             "take_back_offers": self._take_back,
+            **self.acting.does,
         }
 
     async def _list(self, given: Mapping[str, str]) -> str:
@@ -235,14 +240,14 @@ class Project:
             raise LookupRefused(
                 f"{path} is data. Change it with a command, or where it comes from."
             )
-        offer = next((one for one in self.offers if path in _paths(one)), None)
-        file = next((one for one in offer["files"] if one["path"] == path), None) if offer else None
-        content = _edited(path, file["content"] if file else before, find, put)
+        content = _edited(path, self._written(path, before), find, put)
         if model is None:
-            _fits(AFileText, path=path, was=project_files.NEW, content=content)
+            return await self._write_file(path, before, content, given["why"])
+        offer = self._of_kind("models")
+        file = next((one for one in offer["files"] if one["path"] == path), None) if offer else None
         if file is not None:
             file["content"] = content
-        elif model is not None and (offer := self._of_kind("models")):
+        elif offer is not None:
             # Models that change together are tried and go live together.
             if len(offer["files"]) >= _MOST_MODELS:
                 raise LookupRefused(
@@ -251,15 +256,35 @@ class Project:
             offer["files"].append(_file(path, before, content, model))
         else:
             offer = self._add(
-                kind="models" if model else "file",
-                why=_line(given["why"]),
+                kind="models",
+                why=one_line(given["why"]),
                 files=[_file(path, before, content, model)],
             )
-        assert offer is not None
-        for one in offer["files"]:
+        for one in offer["files"] if offer else ():
             one["added"], one["removed"] = _counts(one["before"], one["content"])
         await self._step("offer", f"A change to {path}")
-        return _OFFERED
+        return OFFERED
+
+    async def _write_file(self, path: str, before: str | None, content: str, why: str) -> str:
+        steps = [{"action": WRITES_A_FILE, "arguments": {"path": path, "content": content}}]
+        same = self._change_of(path)
+        return await self.acting.offer(steps, why, before=before, instead_of=same)
+
+    def _change_of(self, path: str) -> dict[str, Any] | None:
+        """The offer that this answer made already to change a file."""
+        for offer in self.offers:
+            steps = offer.get("asked", {}).get("steps", ())
+            if [step["arguments"].get("path") for step in steps] == [path]:
+                return offer
+        return None
+
+    def _written(self, path: str, before: str | None) -> str | None:
+        """What a file says with the changes that this answer offers already."""
+        if (offer := self._change_of(path)) is not None:
+            return offer["asked"]["steps"][0]["arguments"]["content"]
+        models = self._of_kind("models")
+        files = models["files"] if models else []
+        return next((one["content"] for one in files if one["path"] == path), before)
 
     async def _load(self, given: Mapping[str, str]) -> str:
         names = [name.strip() for name in given["tables"].split(",") if name.strip()]
@@ -270,11 +295,8 @@ class Project:
             "last_day": last or first,
             "onwards": given["onwards"].strip().lower() in _YES,
         }
-        _fits(ManyLoads, **details)
-        days = f" for {first}" + (f" to {last}" if last and last != first else "") if first else ""
-        self._add(kind="load", why=_line(given["why"]), **details)
-        await self._step("offer", f"Loading {', '.join(details['tables'])}{days}")
-        return _OFFERED
+        steps = [{"action": LOADS, "arguments": details}]
+        return await self.acting.offer(steps, given["why"])
 
     async def _describe(self, given: Mapping[str, str]) -> str:
         if self._of_kind("descriptions"):
@@ -288,7 +310,7 @@ class Project:
             return "All of that has a description already. With rewrite, they are written anew."
         now, later = todo[:_MOST_DESCRIBED], todo[_MOST_DESCRIBED:]
         drafts: list[dict[str, Any]] = []
-        trouble = await self._draft(now, drafts, rewrite, _line(given["why"]))
+        trouble = await self._draft(now, drafts, rewrite, one_line(given["why"]))
         if not drafts:
             raise LookupRefused(trouble or "The model wrote nothing that can be used.")
         columns = [(one["table"], column) for one in drafts for column in one["columns"]]
@@ -391,14 +413,12 @@ class Project:
         return None
 
     async def _command(self, given: Mapping[str, str]) -> str:
-        command = given["command"].strip()
-        _fits(AShellCommand, command=command)
-        self._add(kind="command", why=_line(given["why"]), command=command)
-        await self._step("offer", f"Running {_first_words(command)}")
-        return _OFFERED
+        steps = [{"action": RUNS_A_COMMAND, "arguments": {"command": given["command"].strip()}}]
+        return await self.acting.offer(steps, given["why"])
 
     async def _take_back(self, _: Mapping[str, str]) -> str:
-        self.offers.clear()
+        if not self.acting.taken_back():
+            return "There was nothing to take back."
         await self._step("offer", "Took back what it had offered")
         return "The page shows none of it any more."
 
@@ -406,23 +426,13 @@ class Project:
         return next((one for one in self.offers if one["kind"] == kind), None)
 
     def _add(self, **offer: Any) -> dict[str, Any]:
-        if len(self.offers) >= _MOST_OFFERS:
-            raise LookupRefused("There are enough offers. Let the person do these first.")
-        same = next(
-            (one for one in self.offers if {**one, "why": ""} == {**_NOT_DONE, **offer, "why": ""}),
-            None,
-        )
-        if same is None:
-            self.offers.append({**_NOT_DONE, **offer})
-        return same or self.offers[-1]
+        self.acting.room()
+        self.offers.append({**_NOT_DONE, **offer})
+        return self.offers[-1]
 
 
-_OFFERED = (
-    "The page now shows this to the person with a button. Nothing has happened, and it only "
-    "happens when they press it. You then hear how it went and can go on."
-)
-# What becomes of an offer: the change it was kept as, the host's job, and the one that undid it.
-_NOT_DONE: Mapping[str, Any] = {"change": None, "job": None, "undo_job": None}
+# What becomes of an offer: a no, the change it was kept as, and the job that puts that live.
+_NOT_DONE: Mapping[str, Any] = {"dismissed": False, "change": None, "job": None}
 
 
 async def _some_at_once[T](
@@ -446,10 +456,6 @@ async def _some_at_once[T](
 
 def _words(draft: Mapping[str, str], before: str | None) -> dict[str, Any]:
     return {"text": draft["text"][:_LONGEST_WORDS], "unsure": draft["unsure"], "before": before}
-
-
-def _paths(offer: Mapping[str, Any]) -> list[str]:
-    return [file["path"] for file in offer.get("files", ())]
 
 
 def _plain(path: str) -> str:
@@ -492,26 +498,6 @@ def _counts(before: str | None, after: str) -> tuple[int, int]:
         difflib.unified_diff((before or "").splitlines(), after.splitlines(), lineterm="", n=0)
     )[2:]
     return sum(line[0] == "+" for line in diff), sum(line[0] == "-" for line in diff)
-
-
-def _fits(kind: Any, **details: Any) -> None:
-    try:
-        kind.model_validate(details)
-    except ValidationError as exc:
-        first = exc.errors()[0]
-        raise LookupRefused(f"{'.'.join(map(str, first['loc']))}: {first['msg']}") from exc
-
-
-def _line(text: str) -> str:
-    return " ".join(text.split())[:300]
-
-
-def _first_words(command: str) -> str:
-    try:
-        words = shlex.split(command.splitlines()[0])
-    except ValueError:
-        words = command.split()
-    return " ".join(words[:4])[:80]
 
 
 __all__ = ["Project", "limits_for", "tools_for"]

@@ -166,7 +166,7 @@ def _drafts(project: Path) -> str:
         provider="own",
         model="words",
     )
-    kept = offer | {"change": None, "job": None, "undo_job": None}
+    kept = offer | {"dismissed": False, "change": None, "job": None}
     asks.end(ask, "done", said="Here.", result={"offers": [kept]})
     return f"/api/v1/assistant/asks/{ask}/offers/0/do?env=dev"
 

@@ -13,7 +13,6 @@ import pytest
 from fastapi.testclient import TestClient
 from phlo.asks import AskStore
 from phlo.hostjobs import store
-from phlo.project_files import digest
 from security_test_support import authenticated_client
 
 from phlo_api.api import operation_controls
@@ -21,7 +20,7 @@ from phlo_api.api import operation_controls
 BEFORE = "import phlo\n"
 AFTER = "import phlo\n\nx = 1\n"
 ADMIN = "test:admin"
-NOT_DONE = {"change": None, "job": None, "undo_job": None, "why": "It helps."}
+NOT_DONE = {"dismissed": False, "change": None, "job": None, "why": "It helps."}
 FILE = {
     "path": "workflows/shop.py",
     "model": None,
@@ -138,107 +137,34 @@ def test_a_long_file_is_read_in_parts(root: Path) -> None:
 # -- doing ---------------------------------------------------------------------------------
 
 
-def test_a_click_does_what_was_kept_and_only_once(root: Path) -> None:
+MODEL = {**FILE, "path": "sales.sql", "model": "sales"}
+
+
+def test_someone_can_say_no_to_an_offer(root: Path) -> None:
     admin = authenticated_client("admin")
-    load = {
-        "kind": "load",
-        "tables": ["dlt_payments"],
-        "first_day": "2026-12-20",
-        "last_day": "2026-12-23",
-        "onwards": True,
-    }
-    ask = _offered(root, {"kind": "command", "command": "python shop.py open"}, load)
-    done = _press(admin, ask)
-    assert done.status_code == 202, done.text
-    first, second = done.json()["result"]["offers"]
-    job = store.find(root, first["job"])
-    assert job is not None
-    assert (job.kind, job.details) == ("commands.run", {"command": "python shop.py open"})
-    assert second["job"] is None
-    assert _press(admin, ask).status_code == 409
-
-    loads = _press(admin, ask, number=1).json()["result"]["offers"][1]
-    job = store.find(root, loads["job"])
-    assert job is not None
-    assert (job.kind, job.details["tables"]) == ("runs.many", ["dlt_payments"])
-    assert _press(admin, ask, number=2).status_code == 404
-    # The record of what was asked for names who asked.
-    log = (root / ".phlo/audit/operations.jsonl").read_text()
-    assert "host_jobs.commands.run" in log and ADMIN in log
+    ask = _offered(root, {"kind": "models", "files": [MODEL]})
+    said = _press(admin, ask, "dismiss")
+    assert said.status_code == 200, said.text
+    assert said.json()["result"]["offers"][0]["dismissed"] is True
+    for what in ("dismiss", "do"):
+        assert _press(admin, ask, what).status_code == 409
+    assert _press(admin, ask, "dismiss", number=1).status_code == 404
 
 
-def test_what_did_not_work_can_be_tried_again(root: Path) -> None:
-    admin = authenticated_client("admin")
-    ask = _offered(root, {"kind": "command", "command": "ls"})
-    first = _press(admin, ask).json()["result"]["offers"][0]["job"]
-    _finish(root, first, "failed", "No.")
-    again = _press(admin, ask)
-    assert again.status_code == 202, again.text
-    assert again.json()["result"]["offers"][0]["job"] != first
-
-
-def test_a_file_is_changed_and_changed_back(root: Path) -> None:
-    admin = authenticated_client("admin")
-    ask = _offered(root, {"kind": "file", "files": [FILE]})
-    assert _press(admin, ask, "undo").status_code == 409
-    offer = _press(admin, ask).json()["result"]["offers"][0]
-    job = store.find(root, offer["job"])
-    assert job is not None
-    # The text itself is not kept with the job.
-    assert job.details == {"path": FILE["path"], "was": digest(BEFORE), "content": None}
-    _finish(root, job.id, "done")
-    undone = _press(admin, ask, "undo")
-    assert undone.status_code == 202, undone.text
-    back = store.find(root, undone.json()["result"]["offers"][0]["undo_job"])
-    assert back is not None and back.details["was"] == digest(AFTER)
-    assert _press(admin, ask, "undo").status_code == 409
-
-
-def test_nobody_else_and_nowhere_else(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    command = {"kind": "command", "command": "ls"}
-    ask = _offered(root, command)
-    # It belongs to who asked, and takes the rights of who presses.
-    assert (
-        authenticated_client("admin")
-        .post(
-            f"/api/v1/assistant/asks/{ask}/offers/0/do?env=dev",
+def test_an_offer_belongs_to_who_asked(root: Path) -> None:
+    ask = _offered(root, {"kind": "models", "files": [MODEL]})
+    for what in ("do", "dismiss"):
+        refused = authenticated_client("admin").post(
+            f"/api/v1/assistant/asks/{ask}/offers/0/{what}?env=dev",
             json={},
             headers={"X-Test-Subject": "test:someone-else"},
         )
-        .status_code
-        == 404
-    )
-    theirs = _offered(root, command, person="test:operator")
-    assert _press(authenticated_client("operator"), theirs).status_code == 403
-
-    _here(monkeypatch, "Open Observatory there.")
-    refused = _press(authenticated_client("admin"), ask)
-    assert refused.status_code == 403
-    assert "only at the lakehouse's own computer" in refused.text
-    assert list(store.requests(root)) == []
-    kept = AskStore(root).find(ask, ADMIN)
-    assert kept is not None and kept.result is not None
-    assert kept.result["offers"][0]["job"] is None
+        assert refused.status_code == 404
 
 
-def test_a_request_from_a_page_elsewhere_is_seen_for_what_it_is(
-    root: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.undo()
-    monkeypatch.setattr(operation_controls, "get_authorization_mode", lambda: "required")
-    monkeypatch.setenv("PHLO_PROJECT_PATH", str(root))
-    monkeypatch.setenv(
-        "PHLO_V1_ENVIRONMENTS",
-        json.dumps({"dev": {"dagster_location": "phlo", "nessie_ref": "main"}}),
-    )
-    ask = _offered(root, {"kind": "command", "command": "ls"})
-    admin = authenticated_client("admin")
-    for headers in ({"phlo-page-host": "lake.example.com"}, {"origin": "https://evil.example"}):
-        refused = admin.post(
-            f"/api/v1/assistant/asks/{ask}/offers/0/do?env=dev", json={}, headers=headers
-        )
-        assert refused.status_code == 403, refused.text
-    assert list(store.requests(root)) == []
+def test_a_request_is_not_decided_about_here(root: Path) -> None:
+    ask = _offered(root, {"kind": "request", "title": "Run", "steps": [], "request": "a" * 32})
+    assert _press(authenticated_client("admin"), ask).status_code == 409
 
 
 def test_the_plain_route_runs_no_command(root: Path) -> None:

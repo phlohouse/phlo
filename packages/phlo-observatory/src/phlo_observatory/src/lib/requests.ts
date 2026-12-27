@@ -10,6 +10,10 @@ import type {
 export const waits = ({ state }: { state: RequestState }) =>
   state === 'pending' || state === 'paused'
 
+/** Nothing more happens with it by itself. */
+export const isDecided = (request: { state: RequestState }) =>
+  !waits(request) && request.state !== 'running'
+
 const programs: Partial<Record<string, string>> = {
   mcp: 'MCP',
   chat: 'Ask phlo',
@@ -21,7 +25,7 @@ export const throughWords = (through: string) => programs[through] ?? through
 
 type Asked = Pick<
   AgentRequest,
-  'state' | 'by_itself' | 'decided_name' | 'undone_by'
+  'state' | 'by_itself' | 'decided_name' | 'undone_by' | 'through'
 >
 
 const tones: Record<RequestState, MarkTone> = {
@@ -44,6 +48,7 @@ export function stateWords({
   by_itself: alone,
   decided_name: name,
   undone_by: undone,
+  through,
 }: Asked) {
   const approved = alone ? 'Ran by itself' : `Approved${by(name)}`
   const said: Record<RequestState, string> = {
@@ -52,7 +57,7 @@ export function stateWords({
     running: alone ? 'Running by itself' : `${approved}, and being done now`,
     done: undone ? 'Undone' : alone ? approved : `${approved}, and done`,
     failed: alone ? 'Ran by itself, and failed' : `${approved}, and failed`,
-    rejected: `Rejected${by(name)}`,
+    rejected: `${through === 'chat' ? 'Dismissed' : 'Rejected'}${by(name)}`,
     stopped: `Stopped${by(name)}`,
     expired: 'Nobody decided within a week',
   }
@@ -72,6 +77,10 @@ export function approveWords({ state, steps }: AgentRequest) {
   if (steps.length === 2) return 'Do both steps'
   return steps.length > 1 ? `Do all ${steps.length} steps` : steps[0].title
 }
+
+/** What the button that says no says. In the chat it only puts a suggestion away. */
+export const refuseWords = ({ state, through }: AgentRequest) =>
+  state === 'paused' ? 'Stop here' : through === 'chat' ? 'Dismiss' : 'Reject'
 
 /** "Environment" for `env`, "Access key" for `access_key`. */
 export const argumentWords = (name: string) =>

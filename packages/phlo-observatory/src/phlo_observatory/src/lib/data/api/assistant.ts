@@ -204,48 +204,48 @@ const wordsSchema = z.object({
   unsure: z.string(),
   before: z.string().nullable(),
 })
-const offerSchema = z.intersection(
+const putLive = {
+  why: z.string(),
+  /** Someone said no to it. */
+  dismissed: z.boolean(),
+  /** The change that it was kept as, and the computer's job that puts it live. */
+  change: z.string().nullable(),
+  job: z.string().nullable(),
+}
+const offerSchema = z.discriminatedUnion('kind', [
   z.object({
+    kind: z.literal('request'),
+    title: z.string(),
     why: z.string(),
-    /** The change that it was kept as, the computer's job, and the one that undid it. */
-    change: z.string().nullable(),
-    job: z.string().nullable(),
-    undo_job: z.string().nullable(),
+    /** What it asks for, which is kept with all that agents ask for. */
+    request: z.string(),
   }),
-  z.discriminatedUnion('kind', [
-    z.object({ kind: z.literal('command'), command: z.string() }),
-    z.object({
-      kind: z.literal('load'),
-      tables: z.array(z.string()),
-      first_day: z.string().nullable(),
-      last_day: z.string().nullable(),
-      onwards: z.boolean(),
-    }),
-    z.object({
-      kind: z.literal('descriptions'),
-      tables: z.array(
-        z.object({
-          asset_id: z.string(),
-          table: z.string(),
-          description: wordsSchema.nullable(),
-          columns: z.array(wordsSchema.extend({ name: z.string() })),
-        }),
-      ),
-    }),
-    z.object({
-      kind: z.enum(['file', 'models']),
-      files: z.array(
-        z.object({
-          path: z.string(),
-          before: z.string().nullable(),
-          content: z.string(),
-          added: count,
-          removed: count,
-        }),
-      ),
-    }),
-  ]),
-)
+  z.object({
+    ...putLive,
+    kind: z.literal('descriptions'),
+    tables: z.array(
+      z.object({
+        asset_id: z.string(),
+        table: z.string(),
+        description: wordsSchema.nullable(),
+        columns: z.array(wordsSchema.extend({ name: z.string() })),
+      }),
+    ),
+  }),
+  z.object({
+    ...putLive,
+    kind: z.literal('models'),
+    files: z.array(
+      z.object({
+        path: z.string(),
+        before: z.string().nullable(),
+        content: z.string(),
+        added: count,
+        removed: count,
+      }),
+    ),
+  }),
+])
 export type Offer = z.infer<typeof offerSchema>
 export type DescribedTable = Extract<
   Offer,
@@ -277,7 +277,8 @@ export const chatPartsSchema = z.object({
     )
     .default([]),
   queries: z.array(z.object({ sql: z.string(), problem })).default([]),
-  offers: z.array(offerSchema).default([]),
+  // An older answer can hold offers that phlo no longer makes.
+  offers: z.array(offerSchema).default([]).catch([]),
   tables: z
     .array(z.object({ name: z.string(), asset_id: z.string() }))
     .default([]),
@@ -401,12 +402,12 @@ export const doOffer = createServerFn({ method: 'POST' })
     ),
   )
 
-/** Writes back what the file said before. */
-export const undoOffer = createServerFn({ method: 'POST' })
+/** Says no to one thing that an answer offered. */
+export const dismissOffer = createServerFn({ method: 'POST' })
   .validator(offerOf)
   .handler(({ data: { env, id, number } }) =>
     phloApi(
-      `api/v1/assistant/asks/${encodeURIComponent(id)}/offers/${number}/undo?${query({ env })}`,
+      `api/v1/assistant/asks/${encodeURIComponent(id)}/offers/${number}/dismiss?${query({ env })}`,
       askSchema,
       {
         env,

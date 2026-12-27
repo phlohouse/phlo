@@ -1,4 +1,4 @@
-/** Ask phlo: a chat beside any page, that looks things up and offers to put them right. */
+/** Ask phlo: a chat beside any page, that looks things up and offers to do things. */
 import * as React from 'react'
 import { Link, useRouterState } from '@tanstack/react-router'
 import {
@@ -353,11 +353,18 @@ function Talk({
   const end = React.useRef<HTMLDivElement>(null)
   const follows = React.useRef(true)
   const last = all.at(-1)
-  React.useEffect(() => {
+  const toTheEnd = () => {
     // Whoever scrolled up to read something is left there.
     if (follows.current && end.current)
       end.current.scrollTop = end.current.scrollHeight
-  }, [all.length, sent, last?.said, last?.state, last?.doing])
+  }
+  React.useEffect(toTheEnd, [
+    all.length,
+    sent,
+    last?.said,
+    last?.state,
+    last?.doing,
+  ])
   React.useEffect(() => {
     follows.current = true
   }, [sent])
@@ -374,7 +381,13 @@ function Talk({
         <Marker>{dayAndClock(all[0].asked_at, zone)}</Marker>
       ) : null}
       {all.map((one) => (
-        <Exchange key={one.id} env={env} ask={one} onDone={onDone} />
+        <Exchange
+          key={one.id}
+          env={env}
+          ask={one}
+          onDone={onDone}
+          onShown={toTheEnd}
+        />
       ))}
       {sent ? <Asked>{sent}</Asked> : null}
       {asking.trouble && last?.state !== 'failed' ? (
@@ -399,10 +412,12 @@ function Exchange({
   env,
   ask,
   onDone,
+  onShown,
 }: {
   env: Env
   ask: Ask
   onDone: (done: Done) => void
+  onShown: () => void
 }) {
   const parts = chatPartsSchema.safeParse(ask.result ?? {})
   const { steps, queries, offers, tables } = parts.success
@@ -479,6 +494,7 @@ function Exchange({
                   number={number}
                   offer={offer}
                   onOver={() => onDone({ ask: ask.id, number })}
+                  onShown={onShown}
                 />
               ))}
           {working ? (
@@ -583,8 +599,9 @@ function Empty({ onAsk }: { onAsk: (words: string) => void }) {
           <p className="m-0 mt-1 text-muted-foreground">
             It looks up tables, metrics, runs
             {state?.shows_files ? ' and the project’s files' : ''} that you may
-            see, and offers to fix problems. Nothing happens until you press the
-            button.{state?.shows_rows ? '' : ' It does not see rows.'}
+            see, and offers to do things for you. You approve them first, unless
+            your project lets agents do them.
+            {state?.shows_rows ? '' : ' It does not see rows.'}
           </p>
         </div>
         <ul className="m-0 flex list-none flex-col gap-1.5 p-0">

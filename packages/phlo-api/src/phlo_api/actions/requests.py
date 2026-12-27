@@ -141,11 +141,15 @@ async def ask(
     why: str,
     through: str,
     key: str | None,
+    check: bool = False,
 ) -> kept.Request:
-    """Keep what is asked for. It starts at once when the project lets all of it run."""
+    """Keep what is asked for. It starts at once when the project lets all of it run.
+
+    With ``check`` nothing is kept or started: it says what would become of it.
+    """
     who, waiting = someone(request), store()
     enforce_rate_limit(who.subject, "agent_requests.ask")
-    if await asyncio.to_thread(waiting.waiting, who.subject) >= _MOST_WAITING:
+    if not check and await asyncio.to_thread(waiting.waiting, who.subject) >= _MOST_WAITING:
         raise ConflictError(
             f"{_MOST_WAITING} of your requests wait for a person already. They decide first."
         )
@@ -181,6 +185,8 @@ async def ask(
         steps=found,
         by_itself=alone,
     )
+    if check:
+        return new
     _write_down(request, "asked", new)
     request_kept = await asyncio.to_thread(waiting.add, new, key)
     if alone and request_kept.id == new.id:

@@ -270,7 +270,7 @@ NOT_OFFERED: dict[str, str] = {
     "v1_assistant_chat_delete": _CHAT,
     "v1_assistant_chats": _CHAT,
     "v1_assistant_offer_do": _CHAT,
-    "v1_assistant_offer_undo": _CHAT,
+    "v1_assistant_offer_dismiss": _CHAT,
     "v1_assistant_stop": _CHAT,
     "v1_assistant_test": _CHAT,
     "v1_actions": "It is this list.",

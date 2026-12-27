@@ -548,7 +548,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_change_create",
             # Each offer asks for what doing it takes: this is the least.
             "v1_assistant_offer_do",
-            "v1_assistant_offer_undo",
+            "v1_assistant_offer_dismiss",
             "v1_change_new_model",
             "v1_change_edit",
             "v1_change_ask",

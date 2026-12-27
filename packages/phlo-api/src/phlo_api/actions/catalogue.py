@@ -471,7 +471,7 @@ def _body(
 
 def _job_call(action: Action, given: Mapping[str, Any]) -> Call:
     assert action.kind is not None
-    if action.kind not in KINDS or action.runs in {"command", "file"}:
+    if action.kind not in KINDS or action.runs == "file":
         if missing := [name for name in action.schema["required"] if name not in given]:
             raise UnprocessableInputError(f"{action.name}: {', '.join(missing)} is needed")
     else:

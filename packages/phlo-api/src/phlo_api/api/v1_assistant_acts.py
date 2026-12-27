@@ -1,8 +1,10 @@
 """Do what the chat offered, once the person who asked presses its button.
 
-What happens is what was kept with the answer, never what a request says, so nobody can
-approve one thing and get another. Each offer still asks for the same rights as doing it
-on its own page, and leaves the same records.
+This is for new texts of models and for descriptions, which become a change that people can
+try and review. Everything else that the chat offers is a request like any other agent's
+(:mod:`phlo_api.assistant.acting`). What happens is what was kept with the answer, never what
+a request says, so nobody can approve one thing and get another. Each offer still asks for
+the same rights as doing it on its own page, and leaves the same records.
 """
 
 from __future__ import annotations
@@ -14,19 +16,14 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Path, Query, Request
 from phlo.asks import Ask
 from phlo.hostjobs import store
-from phlo.hostjobs.kinds import KINDS
-from phlo.project_files import NEW, digest
 from pydantic import Field
 
-from phlo_api.api.operation_controls import project_root, require_scope
-from phlo_api.api.page_origin import why_not_from_here
+from phlo_api.api.operation_controls import project_root
 from phlo_api.api.v1_assistant import AskView, _person, _store, view_of
 from phlo_api.api.v1_changes import NewChange, NewText, keep_change, put_live, review_required
 from phlo_api.api.v1_descriptions import NewDescriptions, Words, keep_descriptions
-from phlo_api.api.v1_host_jobs import ask_host, require_helper
 from phlo_api.errors import (
     ConflictError,
-    ForbiddenError,
     NotFoundError,
     PhloApiError,
     UnprocessableInputError,
@@ -35,9 +32,6 @@ from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, enforce_http_operati
 from phlo_api.v1_contract import Environment, WireModel
 
 router = APIRouter(tags=["v1 assistant"])
-
-_KINDS = {"load": "runs.many", "file": "files.write", "command": "commands.run"}
-_LOADS = ("tables", "first_day", "last_day", "onwards")
 
 
 class OwnWords(WireModel):
@@ -62,6 +56,8 @@ async def _offer(request: Request, ask_id: str, number: int) -> tuple[Ask, dict[
         raise NotFoundError("There is no such offer.")
     if ask.state == "working":
         raise ConflictError("The answer is still being written.")
+    if offers[number]["kind"] not in {"models", "descriptions"}:
+        raise ConflictError("This is decided about under Agent requests.")
     return ask, offers[number]
 
 
@@ -80,26 +76,6 @@ async def _is_running_or_done(job_id: str | None) -> bool:
     return job is None or job.state not in {"failed", "refused", "interrupted"}
 
 
-async def _host_does(
-    request: Request, ask: Ask, number: int, field: str, kind: str, details: dict[str, Any]
-) -> None:
-    """Ask the host, and write down which of its jobs this is."""
-    auth = require_scope(request, "admin")
-    if KINDS[kind].only_here and (
-        why := await asyncio.to_thread(why_not_from_here, request, auth, project_root())
-    ):
-        raise ForbiddenError(f"This works only at the lakehouse's own computer. {why}")
-    await require_helper()
-    was = ask.result["offers"][number].get(field) if ask.result else None
-    await _claim(ask, number, field, was)
-    try:
-        job = await ask_host(auth, kind, details)
-    except BaseException:
-        await asyncio.to_thread(_store().change_offer, ask.id, number, field, "asked", was)
-        raise
-    await asyncio.to_thread(_store().change_offer, ask.id, number, field, "asked", job["id"])
-
-
 @router.post("/assistant/asks/{ask_id}/offers/{number}/do", response_model=AskView, status_code=202)
 async def v1_assistant_offer_do(
     request: Request,
@@ -112,51 +88,25 @@ async def v1_assistant_offer_do(
     ask, offer = await _offer(request, ask_id, number)
     if offer["change"] or await _is_running_or_done(offer["job"]):
         raise ConflictError("This was done already.")
-    kind = offer["kind"]
-    if kind == "models":
+    if offer["dismissed"]:
+        raise ConflictError("You said no to this.")
+    if offer["kind"] == "models":
         await _change_models(request, env, ask, number, offer, keep=body.keep)
-    elif kind == "descriptions":
-        await _describe(request, env, ask, number, offer, body.words)
-    elif kind == "file":
-        file = offer["files"][0]
-        details = {
-            "path": file["path"],
-            "was": _digest(file["before"]),
-            "content": file["content"],
-        }
-        await _host_does(request, ask, number, "job", _KINDS[kind], details)
     else:
-        names = _LOADS if kind == "load" else ("command",)
-        details = {name: offer[name] for name in names}
-        await _host_does(request, ask, number, "job", _KINDS[kind], details)
+        await _describe(request, env, ask, number, offer, body.words)
     return await _seen(request, ask_id)
 
 
-@router.post(
-    "/assistant/asks/{ask_id}/offers/{number}/undo", response_model=AskView, status_code=202
-)
-async def v1_assistant_offer_undo(
-    request: Request,
-    ask_id: str,
-    number: int = Path(ge=0, le=99),
-    env: Environment = Query(),
+@router.post("/assistant/asks/{ask_id}/offers/{number}/dismiss", response_model=AskView)
+async def v1_assistant_offer_dismiss(
+    request: Request, ask_id: str, number: int = Path(ge=0, le=99), env: Environment = Query()
 ) -> dict[str, Any]:
-    """Write back what a file said before the chat's change to it."""
+    """Say no to something that an answer in the chat offered, so that it is out of the way."""
     ask, offer = await _offer(request, ask_id, number)
-    if offer["kind"] != "file":
-        raise UnprocessableInputError("Only a change to a file can be undone here.")
-    done = await asyncio.to_thread(store.find, project_root(), offer["job"] or "")
-    if done is None or done.state != "done":
-        raise ConflictError("It was not done, so there is nothing to undo.")
-    if await _is_running_or_done(offer["undo_job"]):
-        raise ConflictError("This was undone already.")
-    file = offer["files"][0]
-    details = {
-        "path": file["path"],
-        "was": _digest(file["content"]),
-        "content": file["before"],
-    }
-    await _host_does(request, ask, number, "undo_job", _KINDS["file"], details)
+    if offer["change"] or not await asyncio.to_thread(
+        _store().change_offer, ask.id, number, "dismissed", False, True
+    ):
+        raise ConflictError("This was decided already.")
     return await _seen(request, ask_id)
 
 
@@ -271,10 +221,6 @@ async def _put_live(
         exc.message = f"{exc.message} Nothing is lost: it is kept as change {change}."
         raise
     await asyncio.to_thread(_store().change_offer, ask.id, number, "job", None, job["id"])
-
-
-def _digest(text: str | None) -> str:
-    return NEW if text is None else digest(text)
 
 
 async def _seen(request: Request, ask_id: str) -> dict[str, Any]:

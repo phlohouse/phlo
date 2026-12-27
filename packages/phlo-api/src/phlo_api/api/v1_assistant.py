@@ -38,9 +38,8 @@ from phlo_api.api.operation_controls import (
 from phlo_api.api.v1 import _target
 from phlo_api.assistant import work
 from phlo_api.assistant.abilities import abilities_of
-from phlo_api.assistant.asking import ERROR_TEXT, OUTPUT
 from phlo_api.assistant.lookups import Lookups
-from phlo_api.assistant.outcomes import outcome_of
+from phlo_api.assistant.outcomes import KINDS, outcome_of
 from phlo_api.errors import ConflictError, NotFoundError
 from phlo_api.v1_contract import Environment, WireModel
 
@@ -367,15 +366,16 @@ async def _went(after: AfterOffer, earlier: list[Ask], settings: AssistantConfig
     offers = ((ask.result or {}).get("offers") or []) if ask else []
     if after.number >= len(offers):
         raise NotFoundError("This chat has no such offer.")
+    if offers[after.number]["kind"] not in KINDS:
+        raise ConflictError("phlo no longer does this kind of offer. Ask for it again.")
     outcome = await outcome_of(offers[after.number], settings)
     if outcome is None:
         raise ConflictError("That is not done yet.")
     text, said, seen = outcome
-    shows = {"error": ERROR_TEXT, "log": OUTPUT}
     return {
         "text": text,
-        "outcome": said or "It printed nothing.",
-        "outcome_shows": [shows[one] for one in seen],
+        "outcome": said or "It said nothing.",
+        "outcome_shows": seen,
     }
 
 

@@ -163,7 +163,7 @@ def test_documented_route_decisions_partition_the_mounted_inventory() -> None:
         "/api/v1/assistant/models",
         "/api/v1/assistant/record",
         "/api/v1/assistant/asks/{ask_id}/offers/{number}/do",
-        "/api/v1/assistant/asks/{ask_id}/offers/{number}/undo",
+        "/api/v1/assistant/asks/{ask_id}/offers/{number}/dismiss",
         "/api/v1/project-files",
         "/api/v1/project-files/search",
         "/api/v1/project-files/text",

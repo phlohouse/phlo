@@ -30,7 +30,7 @@ from phlo_api.assistant.failures import explain_failure
 from phlo_api.assistant.lookups import LookupRefused, Lookups
 from phlo_api.assistant.metric_ideas import suggest_metrics
 from phlo_api.assistant.model_ideas import suggest_models
-from phlo_api.assistant.outcomes import offered
+from phlo_api.assistant.outcomes import KINDS, offered
 from phlo_api.assistant.sql import fix_sql, write_sql
 
 logger = logging.getLogger(__name__)
@@ -164,7 +164,11 @@ def _remembered(earlier: list[Ask], settings: AssistantConfig) -> tuple[list[Mod
                 [
                     ask.said,
                     *(f"```sql\n{item['sql']}\n```" for item in queries),
-                    *map(offered, (ask.result or {}).get("offers") or []),
+                    *(
+                        offered(offer)
+                        for offer in (ask.result or {}).get("offers") or []
+                        if offer["kind"] in KINDS
+                    ),
                 ]
             )
         else:

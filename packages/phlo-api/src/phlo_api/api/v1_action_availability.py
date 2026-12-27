@@ -45,7 +45,6 @@ _ASSISTANT = {
     "v1_assistant_ask",
     "v1_assistant_test",
     "v1_assistant_offer_do",
-    "v1_assistant_offer_undo",
 }
 _WORDS = {
     "v1_descriptions_save",

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sys
 import time
 from collections import OrderedDict
 from collections.abc import Callable, Iterator, Mapping
@@ -33,8 +34,12 @@ from phlo.semantic.definitions import Metric, SemanticModel
 from security_test_support import (
     _regulated_api_boundary,  # noqa: F401  # reason: a fixture
     authenticated_client,
+    client_that_stays,
 )
 
+from phlo_api.actions import kept
+from phlo_api.actions.catalogue import call_of, the_action
+from phlo_api.actions.requests import target_of, title_of
 from phlo_api.api import operation_controls
 from phlo_api.api.v1_changes import NewChange
 from phlo_api.assistant import (
@@ -53,6 +58,8 @@ from phlo_api.assistant.asking import CODE, FILE_DATA, ROWS, Asking, Stopped, re
 from phlo_api.assistant.failures import explain_failure
 from phlo_api.assistant.lookups import LookupRefused
 from phlo_api.assistant.schema_text import KnownTable, metrics_text, pick_tables
+from phlo_api.errors import PhloApiError
+from phlo_api.main import app
 
 SALES = KnownTable(
     "gold.daily_sales",
@@ -131,12 +138,32 @@ class Looks:
     answers: dict[str, Any] = field(default_factory=dict)
     # What the query engine says about SQL that has one of these in it.
     refuses: dict[str, str] = field(default_factory=dict)
+    # The requests that now wait for a person.
+    asked_for: list[dict[str, Any]] = field(default_factory=list)
     env: str = "dev"
 
     async def get(self, path: str, /, **asked: Any) -> Any:
         if path not in self.answers:
             raise LookupRefused(f"There is no {path}.")
         return self.answers[path]
+
+    async def post(self, path: str, body: Mapping[str, Any]) -> Any:
+        """A request that an agent makes, checked as the API checks it and then remembered."""
+        assert path == "action-requests"
+        steps = []
+        for number, step in enumerate(body["steps"], 1):
+            action, given = the_action(app, step["action"]), step["arguments"]
+            try:
+                call_of(action, given, key="k")
+            except PhloApiError as exc:
+                raise LookupRefused(exc.message) from exc
+            about = {"title": title_of(action, given), "target": target_of(action, given)}
+            steps.append({"number": number, **about})
+        if not body.get("check"):
+            self.asked_for.append(dict(body))
+        number = f"{len(self.asked_for):032}"
+        title = body["title"] or steps[0]["title"]
+        return {"id": number, "title": title, "steps": steps, "by_itself": False}
 
     async def table(self, asset: str) -> dict[str, Any]:
         return await self.get(f"assets/{asset}")
@@ -948,7 +975,11 @@ def test_the_chat_gets_only_what_the_person_may_do(
     model = Model(["Yes."])
     ask(chat.answer, model, shop, text="Hi", may=may, settings=settings)
     known = {tool.name for tool in model.asked[0].tools}
-    assert {name for name in known if "file" in name or name.startswith("offer_")} == there
+    # What each action takes is checked when it is offered, so everyone can look for them.
+    assert {"find_actions", "look_at_action", "offer_actions", "take_back_offers"} <= known
+    assert {name for name in known if "file" in name or name.startswith("offer_")} == there | {
+        "offer_actions"
+    }
     # A model that asks for more than it was given gets nothing.
     model = Model([_call("offer_command", command="ls", why=""), "No."])
     found = ask(chat.answer, model, shop, text="Hi", may=may, settings=settings)
@@ -993,18 +1024,41 @@ def test_edits_of_one_file_become_one_offer(ask: Callable[..., Any], shop: Looks
         ]
     )
     found = ask(chat.answer, model, shop, text="Change it", may=ALL)
-    kinds = [(offer["kind"], offer["files"][0]["path"]) for offer in found["offers"]]
-    assert kinds == [
-        ("file", "workflows/shop.py"),
-        ("models", "sales.sql"),
-        ("file", "workflows/new.py"),
+    assert [(offer["kind"], offer.get("title")) for offer in found["offers"]] == [
+        ("request", "Change a file of the project"),
+        ("models", None),
+        ("request", "Change a file of the project"),
     ]
-    (shop_file,) = found["offers"][0]["files"]
-    assert shop_file["before"] == LOAD
-    assert (shop_file["added"], shop_file["removed"]) == (2, 0)
-    assert "import os" in shop_file["content"] and "print(day)" in shop_file["content"]
-    assert found["offers"][2]["files"][0]["before"] is None
-    assert all(offer["job"] is None for offer in found["offers"])
+    changed, added = (one["steps"][0]["arguments"] for one in shop.asked_for)
+    assert changed["path"] == "workflows/shop.py"
+    assert "import os" in changed["content"] and "print(day)" in changed["content"]
+    assert added == {"path": "workflows/new.py", "content": "x = 1\n"}
+    assert found["offers"][1]["files"][0]["path"] == "sales.sql"
+    # Only the ids of the requests stay with the answer, and what they are about.
+    assert [offer.get("request") for offer in found["offers"]] == [f"{1:032}", None, f"{2:032}"]
+    assert not any("asked" in offer for offer in found["offers"])
+
+
+def test_a_file_that_changed_during_the_answer_is_not_written_over(
+    ask: Callable[..., Any], shop: Looks, tmp_path: Path
+) -> None:
+    class Slow(Model):
+        async def ask(
+            self, endpoint: ModelEndpoint, question: ModelQuestion, on_text: OnWords
+        ) -> ModelAnswer:
+            if self.asked:
+                (tmp_path / "workflows/shop.py").write_text("x = 2\n")
+            return await super().ask(endpoint, question, on_text)
+
+    found = ask(
+        chat.answer,
+        Slow([_edit("workflows/shop.py", "import", "from"), "Here."]),
+        shop,
+        text="Change it",
+        may=ALL,
+    )
+    assert (found["offers"], shop.asked_for) == ([], [])
+    assert "workflows/shop.py changed in the meantime." in found["said"]
 
 
 @pytest.mark.parametrize(
@@ -1249,19 +1303,24 @@ def test_an_offer_can_be_taken_back(ask: Callable[..., Any], shop: Looks) -> Non
         _call("offer_command", command="python shop.py open", why=""),
     ]
     found = ask(chat.answer, Model([*calls, "Here."]), shop, text="Fix it", may=ALL)
-    assert [offer["command"] for offer in found["offers"]] == ["python shop.py open"]
+    assert [offer["steps"][0]["target"] for offer in found["offers"]] == ["python shop.py open"]
+    (kept_one,) = shop.asked_for
+    assert (kept_one["through"], kept_one["why"]) == ("chat", "Suggested by Ask phlo")
 
 
 def test_the_same_offer_twice_is_one(ask: Callable[..., Any], shop: Looks) -> None:
     load = {"tables": "gold.daily_sales", "first_day": "2026-12-20", "last_day": ""}
     calls = [_call("offer_load", **load, onwards="yes", why=why) for why in ("A.", "B.")]
     found = ask(chat.answer, Model([*calls, "Here."]), shop, text="Load it", may=ALL)
-    (offer,) = found["offers"]
-    assert (offer["first_day"], offer["last_day"], offer["onwards"]) == (
-        "2026-12-20",
-        "2026-12-20",
-        True,
-    )
+    assert len(found["offers"]) == 1
+    (asked,) = shop.asked_for
+    assert asked["why"] == "A."
+    assert asked["steps"][0]["arguments"] == {
+        "tables": ["daily_sales"],
+        "first_day": "2026-12-20",
+        "last_day": "2026-12-20",
+        "onwards": True,
+    }
 
 
 # -- what it costs, and stopping -----------------------------------------------------------
@@ -1436,16 +1495,42 @@ def test_the_chat_goes_on_when_an_offer_was_done(
     monkeypatch.setattr(chat, "_assets", no_assets)
     asks = "/api/v1/assistant/asks?env=dev"
     model.replies = ["All is well."]
-    job = hostjobs.Job(
-        id="a" * 32,
-        kind="commands.run",
-        details={"command": "ls"},
-        asked_by="ada",
-        asked_at=datetime.now(UTC),
-        state="running",
+    waiting = kept.RequestStore(project)
+    step = kept.Step.model_validate(
+        {
+            "number": 1,
+            "action": "command_run",
+            "title": "Run a command",
+            "target": "ls",
+            "area": "This computer",
+            "arguments": {"command": "ls"},
+            "ends": True,
+            "sign_with": None,
+            "secrets": [],
+            "changes": [],
+        }
     )
-    hostjobs.keep(project, job)
-    offer = {"kind": "command", "command": "ls", "why": "", "change": None, "undo_job": None}
+    waiting.add(
+        kept.Request(
+            id="a" * 32,
+            title="Run a command",
+            why="It helps.",
+            asked_by="test:analyst",
+            asked_name="Ana",
+            through="chat",
+            asked_at=datetime.now(UTC),
+            state="running",
+            steps=[step],
+        ),
+        None,
+    )
+    offer = {
+        "kind": "request",
+        "title": "Run a command",
+        "why": "",
+        "steps": [{"title": "Run a command", "target": "ls"}],
+        "request": "a" * 32,
+    }
     store = AskStore(project)
     first = store.begin(
         env="dev",
@@ -1457,7 +1542,7 @@ def test_the_chat_goes_on_when_an_offer_was_done(
         provider="hosted",
         model="talker",
     )
-    result = {"steps": [], "queries": [], "tables": [], "offers": [{**offer, "job": job.id}]}
+    result = {"steps": [], "queries": [], "tables": [], "offers": [offer]}
     store.end(first, "done", said="Run this.", result=result)
 
     after = {"kind": "chat", "chat": "c1", "after": {"ask": first, "number": 0}}
@@ -1465,12 +1550,15 @@ def test_the_chat_goes_on_when_an_offer_was_done(
     assert viewer.post(asks, json=nothing).status_code == 404
     assert viewer.post(asks, json=after).status_code == 409
 
-    job.state, job.said = "failed", "There is no ls."
-    hostjobs.keep(project, job)
+    def fail(one: kept.Request) -> None:
+        one.steps[0].state, one.steps[0].said = "failed", "There is no ls."
+        kept.end(one, "failed", None)
+
+    waiting.change("a" * 32, fail)
     second = _finished(viewer, viewer.post(asks, json=after))
-    assert (second["goes_on"], second["text"]) == (True, "Run `ls`: did not work")
+    assert (second["goes_on"], second["text"]) == (True, "Run a command: ls: did not work")
     said = [turn.text for turn in model.asked[0].turns]
-    assert "Run `ls`. They pressed it." in said[1]
+    assert "You offered: Run a command: ls. They pressed it. It is failed." in said[1]
     # What it said is an error, and a setting keeps those here.
     assert "did not work" in said[2] and "There is no ls." not in said[2]
 
@@ -1623,3 +1711,97 @@ def test_a_key_that_is_needed(viewer: TestClient, model: Model) -> None:
     state = viewer.get("/api/v1/assistant?env=dev").json()
     assert (state["enabled"], state["ready"]) == (True, False)
     assert "Save it as PHLO_ASSISTANT_KEY" in state["why"]
+
+
+# -- the whole way, from the chat to the lakehouse's computer -----------------------------------
+
+
+@pytest.fixture
+def admin(project: Path, model: Model, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+    async def no_tables(_: Any) -> list[KnownTable]:
+        return []
+
+    async def no_assets(_: Any) -> dict[str, str]:
+        return {}
+
+    monkeypatch.setattr(work, "_JOBS", {**work._JOBS, "chat": chat.answer})
+    monkeypatch.setattr(chat, "known_tables", no_tables)
+    monkeypatch.setattr(chat, "_assets", no_assets)
+    monkeypatch.setattr(operation_controls, "get_authorization_mode", lambda: "required")
+    for name in ("api.v1_host_jobs", "actions.doing", "assistant.abilities"):
+        monkeypatch.setattr(sys.modules[f"phlo_api.{name}"], "why_not_from_here", lambda *_: None)
+    helper = hostjobs.HelperState(seen_at=datetime.now(UTC), version="1", process=1)
+    hostjobs.write_private(project / hostjobs.RECORDS / "helper.json", helper.model_dump_json())
+    with client_that_stays("admin") as client:
+        yield client
+
+
+ASKS = "/api/v1/assistant/asks?env=dev"
+LIST = {"action": "table_list_create", "arguments": {"name": "Daily", "tables": ["orders"]}}
+
+
+def _plan(*steps: dict[str, Any]) -> tuple[ToolCall, ...]:
+    return _call("offer_actions", title="Get ready", steps=json.dumps(steps), why="It helps.")
+
+
+def test_the_chat_finds_an_action_and_offers_a_plan(admin: TestClient, model: Model) -> None:
+    command = {"action": "command_run", "arguments": {"command": "ls"}}
+    model.replies = [
+        _call("find_actions", words="save list tables"),
+        _call("look_at_action", action="table_list_create"),
+        _plan(LIST, command),
+        "Here.",
+    ]
+    done = _finished(admin, admin.post(ASKS, json={"kind": "chat", "text": "Get ready"}))
+    assert "- table_list_create: " in model.seen
+    assert '"tables"' in model.seen
+    (offer,) = done["result"]["offers"]
+    request = admin.get(f"/api/v1/action-requests/{offer['request']}").json()
+    assert (request["state"], request["title"], request["through"]) == (
+        "pending",
+        "Get ready",
+        "chat",
+    )
+    # The environment of the chat, which the model did not name.
+    assert request["steps"][0]["arguments"]["env"] == "dev"
+
+    decide = f"/api/v1/action-requests/{offer['request']}/decide"
+    assert admin.post(decide, json={"decision": "reject", "reason": "Not now."}).status_code == 202
+    model.replies = ["Fine."]
+    after = {"kind": "chat", "chat": done["chat"], "after": {"ask": done["id"], "number": 0}}
+    second = _finished(admin, admin.post(ASKS, json=after))
+    assert second["text"] == "Get ready: they said no"
+    assert "Why: Not now." in model.asked[-1].turns[-1].text
+
+
+def test_the_chat_does_at_once_what_the_project_lets_it(
+    admin: TestClient, project: Path, model: Model
+) -> None:
+    _configure(project)
+    text = json.loads((project / "phlo.yaml").read_text())
+    levels = {"actions": {"table_list_create": "auto", "command_run": "never"}}
+    (project / "phlo.yaml").write_text(json.dumps({**text, "agents": levels}))
+    never = {"action": "command_run", "arguments": {"command": "ls"}}
+    model.replies = [_plan(LIST), _plan(never), "I saved it."]
+    done = _finished(admin, admin.post(ASKS, json={"kind": "chat", "text": "Save my list"}))
+    (offer,) = done["result"]["offers"]
+    request = admin.get(f"/api/v1/action-requests/{offer['request']}").json()
+    assert (request["state"], request["by_itself"]) == ("done", True)
+    assert "without asking, so it was done." in model.seen
+    assert "never lets an agent do this" in model.seen
+    # What it answered may hold anything, and a setting keeps that here.
+    assert "What it said is not shown to you." in model.seen
+
+
+def test_only_who_shows_everything_lets_the_chat_read_with_any_action(
+    admin: TestClient, project: Path, model: Model
+) -> None:
+    read = _call("read_with_action", action="table_lists", arguments="{}")
+    model.replies = [read, "So."]
+    _finished(admin, admin.post(ASKS, json={"kind": "chat", "text": "Which lists?"}))
+    assert "There is no such tool." in model.seen
+    _configure(project, show_rows=True, show_errors=True, show_logs=True)
+    model.replies = [read, "So."]
+    done = _finished(admin, admin.post(ASKS, json={"kind": "chat", "text": "Which lists?"}))
+    assert ROWS in done["shown"]
+    assert "items" in model.asked[-1].turns[-1].text
