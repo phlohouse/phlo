@@ -28,7 +28,7 @@ def test_sling_ingestion_provider_metadata():
 
 def test_sling_ingestion_provider_decorator():
     """Validate the provider hands out the replication decorator."""
-    from phlo_sling import phlo_sling_replication
+    from phlo_sling.decorator import phlo_sling_replication
 
     provider = SlingIngestionProvider()
 

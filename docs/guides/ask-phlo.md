@@ -174,6 +174,7 @@ Sometimes you have typed something on your page that you may not have saved. In 
 
 The chat can search the web and read the pages it finds. For example, you can say "Read the Nightscout API docs and build a source for it". There is nothing to set up, because the chat uses the search from OpenAI or Claude, whichever one answers in your chat. Under the answer, you see links to the pages that the answer came from.
 
+- **It never searches the web to learn about phlo.** The chat already knows everything that phlo can do, and checks how each part works in the copy of phlo that you have installed. It uses the web only for things that phlo does not know about, such as another company's API.
 - **The search only gets one question.** The chat writes that question. Whoever runs the search does not get any table, any file or anything else from your chat.
 - **You approve a search after the chat has seen data.** If the chat has seen rows, errors, logs or data files, it shows you the question before it searches. Check that the question contains none of your data, then choose **Look it up** or **Dismiss**.
 - **A web page cannot make the chat do something.** A page can contain text that tries to mislead a model. So once the chat has read a page, everything it offers to do waits for your approval, including actions that your project normally lets agents do without it. Read what you approve.

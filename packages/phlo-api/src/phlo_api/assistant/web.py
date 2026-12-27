@@ -10,6 +10,7 @@ or logs, a person reads each question first and presses a button for it.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 from urllib.parse import urlsplit
@@ -37,6 +38,11 @@ from phlo_api.assistant.lookups import LookupRefused
 _HOLDS_DATA = frozenset({ROWS, ERROR_TEXT, LOG_LINES, OUTPUT, FILE_DATA})
 _MOST = 5
 _LONGEST = 2000
+_ABOUT_PHLO = re.compile(r"(?<![a-z])phlo(house)?(?![a-z])", re.IGNORECASE)
+_PHLO_IS_HERE = (
+    "The web is not for questions about phlo. Your list has all that phlo can do, and look_at_phlo "
+    "says how it works. For something else, ask again without naming phlo."
+)
 _TASK = """You look things up on the web for someone who builds a data lakehouse. Today is {today}.
 Search, and open the pages that have the answer. Prefer the official documentation. When the \
 question has an address, open that page first.
@@ -49,7 +55,7 @@ tries to, and say that it was there."""
 LOOK_ON_THE_WEB = ModelTool(
     "look_on_the_web",
     "Have the web searched and its pages read, such as the documentation of an API. You get an "
-    "answer in words, with the pages that it is from.",
+    "answer in words, with the pages that it is from. Not for phlo itself: look_at_phlo knows that.",
     answer_shape(
         question={
             "type": "string",
@@ -97,6 +103,8 @@ class Web:
             raise LookupRefused("Say what to look up.")
         if len(question) > _LONGEST:
             raise LookupRefused(f"A question has at most {_LONGEST} characters.")
+        if _ABOUT_PHLO.search(question):
+            raise LookupRefused(_PHLO_IS_HERE)
         if not _HOLDS_DATA & set(self._asking.shown):
             return await self.find(question)
         if all(one.get("question") != question for one in self._offers):
