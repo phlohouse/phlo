@@ -100,6 +100,13 @@ class Shop:
 
 
 @pytest.fixture(autouse=True)
+def _fast_engine_polling(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Shorten lock-contention and cancel-poll waits in in-process tests."""
+    monkeypatch.setattr(engine, "CLAIM_WAIT_SECONDS", 0.05)
+    monkeypatch.setattr(engine, "CANCEL_CHECK_SECONDS", 0.05)
+
+
+@pytest.fixture(autouse=True)
 def _stores_are_closed(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Close every run database a test opened.
 
