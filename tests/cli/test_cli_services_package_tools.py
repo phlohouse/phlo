@@ -97,6 +97,11 @@ def test_it_is_added_and_taken_out_again(project: _Project) -> None:
     assert project.restarted == ["phlo-api", "phlo-api"]
 
 
+def test_a_warehouse_brings_what_copies_its_tables(project: _Project) -> None:
+    change = _data(_run(add_cmd, "snowflake", "--check", "--json"))
+    assert change["packages"] == ["phlo-snowflake", "phlo-sling"]
+
+
 def test_one_that_came_with_another_package_stays(project: _Project) -> None:
     project.packages["phlo-fivetran"] = "1.0"
     assert project.fivetran() == (True, True)

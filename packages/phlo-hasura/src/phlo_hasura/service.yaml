@@ -12,7 +12,10 @@ tool:
     Nothing new in Observatory, and it has no page to look at: programs send their questions to
     port 8082, unless you changed that. Without sign-in, anyone who can reach it can read what you
     publish.
-  first: Choose the tables. It serves nothing until you publish one.
+  first: >-
+    Name the tables under exports.tables in phlo.yaml, and build each one. It serves nothing until
+    then. Then tell Hasura about the new tables:
+  first_command: phlo hasura auto-setup
   keeps: The copies stay in PostgreSQL.
   guide: https://phlohouse.com/docs/guides/expose-data#publish-tables-to-postgres
   no_use_without_containers: >-
