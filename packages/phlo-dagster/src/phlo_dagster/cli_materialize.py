@@ -57,6 +57,7 @@ from typing import Any
 
 import click
 from phlo.application.discovery import discover_capabilities
+from phlo.cli.backfill import stopped_elsewhere
 from phlo.cli.contract import PhloCommand
 from phlo.cli.full_refresh import full_refresh_option, rebuild_words, refuse_full_refresh_of_a_day
 from phlo.cli.infrastructure.container_backend import (
@@ -79,6 +80,8 @@ from phlo.config_schema import WapConfig
 from phlo.infrastructure import load_wap_config
 from phlo.logging import get_logger
 from phlo.orchestrators.asset_selection import SelectionError, plan_full_refresh
+from phlo.orchestrators.backfill_stops import stoppable
+from phlo.orchestrators.backfills import BACKFILL_TAG, backfill_tags
 from phlo.orchestrators.wap.context import WapPartitioning
 from phlo.orchestrators.wap.launch import WapLaunchError, prepare_wap_launch
 from phlo.plugins.compose.secret_env import display_command
@@ -815,11 +818,13 @@ def _materialize_container(
             wait_for_dagster_runtime(container_name, backend=backend)
 
         session = f"cli{uuid.uuid4().hex[:12]}"
+        together = backfill_tags(partitions)
         cmd = build_materialization_command(
             backend,
             container_name,
             effective_selection,
             partition,
+            tags=together,
             refresh_contracts=not no_contract_refresh,
             partition_is_default=partition_is_default,
             session=session,
@@ -867,9 +872,12 @@ def _materialize_container(
             doing = "Rebuilding from scratch:" if full_refresh else "Materializing"
             click.echo(f"{doing} {effective_selection}...\n")
 
-        returncode, trees, recent_output, partition_lines = _run_streaming(
-            cmd, session, output_json, logger
-        )
+        with stoppable(
+            resolve_project_root(), together.get(BACKFILL_TAG), interrupt=stopped_elsewhere
+        ):
+            returncode, trees, recent_output, partition_lines = _run_streaming(
+                cmd, session, output_json, logger
+            )
         if partitions:
             _report_partitions(
                 partition_outcomes(partition_lines, partitions),

@@ -108,7 +108,9 @@ def _event_loads(session: Any) -> list[AssetLoad]:
                 asset=name,
                 partition=written.get("partition") or partition_key,
                 loaded_at=timestamp,
-                run_id=(accepted or None) if accepted is not None else dag_run_id,
+                run_id=(accepted or None)
+                if accepted is not None
+                else naming.phlo_run_id(dag_id, dag_run_id),
             )
         )
     return loads
@@ -120,7 +122,7 @@ def _failed_check_loads(session: Any) -> list[AssetLoad]:
     from sqlalchemy import select
 
     rows = session.execute(
-        select(XComModel.run_id, XComModel.timestamp, XComModel.value).where(
+        select(XComModel.dag_id, XComModel.run_id, XComModel.timestamp, XComModel.value).where(
             XComModel.key == naming.FAILED_WRITES_XCOM_KEY
         )
     )
@@ -129,9 +131,9 @@ def _failed_check_loads(session: Any) -> list[AssetLoad]:
             asset=write["asset"],
             partition=write["partition"],
             loaded_at=timestamp,
-            run_id=run_id,
+            run_id=naming.phlo_run_id(dag_id, run_id),
         )
-        for run_id, timestamp, value in rows
+        for dag_id, run_id, timestamp, value in rows
         for write in descriptor.stored_json(value) or []
     ]
 

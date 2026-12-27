@@ -11,6 +11,7 @@ from collections.abc import Mapping, Sequence
 from phlo.cli.infrastructure.container_backend import ContainerBackend, container_host_identity
 from phlo.cli.launcher_link import LAUNCHER_LINK_ENV
 from phlo.config.env import load_project_env
+from phlo.orchestrators.backfills import backfill_tags
 from phlo.plugins.compose.secret_env import with_secret_env
 
 # Who ran ``phlo materialize`` on the host, for the commit that publishes it.
@@ -107,6 +108,7 @@ def build_materialization_command(
     keep_going: bool = False,
     full_refresh: bool = False,
     linked: bool = False,
+    tags: Mapping[str, str] | None = None,
 ) -> list[str]:
     """Build an exec command for a selected container without discovering services.
 
@@ -117,7 +119,8 @@ def build_materialization_command(
     process; ``keep_going`` carries on after a failed partition. ``full_refresh``
     rebuilds whole tables, so it takes no partition. ``linked`` is for
     a command started with :func:`phlo.cli.launcher_link.linked_process`: the run
-    is cancelled when this process goes away.
+    is cancelled when this process goes away. ``tags`` go on every run; several
+    ``partitions`` get those that say they belong together.
     """
     partition_options = _partition_options(
         partition, partitions, partition_is_default, keep_going, full_refresh
@@ -153,6 +156,9 @@ def build_materialization_command(
         launcher.append(f"phlo/ref={target[0]}")
     if host_user := _host_user():
         launcher.append(f"{PHLO_LAUNCHED_BY_TAG}={host_user}")
+    launcher += [
+        f"{name}={value}" for name, value in {**backfill_tags(partitions), **(tags or {})}.items()
+    ]
     launcher.append("--")
     command = [
         *launcher,

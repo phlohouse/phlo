@@ -171,6 +171,7 @@ _ROUTERS = [
     ("phlo_api.api.v1_activity_logs", "/api/v1"),
     ("phlo_api.api.v1_tables", "/api/v1"),
     ("phlo_api.api.v1_run_story", "/api/v1"),
+    ("phlo_api.api.v1_backfills", "/api/v1"),
     ("phlo_api.api.v1_query", "/api/v1"),
     ("phlo_api.incidents", "/api/v1"),
     ("phlo_api.notifications", "/api/v1"),

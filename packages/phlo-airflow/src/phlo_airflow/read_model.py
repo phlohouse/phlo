@@ -64,10 +64,10 @@ from phlo.orchestrators.read_model_support import (
 )
 
 from phlo_airflow import descriptor, naming
+from phlo_airflow.naming import phlo_run_id, split_run_id
 from phlo_airflow.wap import BATCH_TAG
 
 DEFAULT_API_URL = "http://airflow:8080"
-RUN_ID_SEPARATOR = "~"
 LOCATION = "airflow"
 _PAGE = 100
 _EVENT_SCAN_LIMIT = 1000
@@ -97,19 +97,6 @@ def api_url() -> str:
     return resolve_url(
         project_env_value("AIRFLOW_API_URL") or DEFAULT_API_URL, port_env_var="AIRFLOW_PORT"
     ).rstrip("/")
-
-
-def phlo_run_id(dag_id: str, dag_run_id: str) -> str:
-    """The id phlo gives an Airflow DAG run."""
-    return f"{dag_id}{RUN_ID_SEPARATOR}{dag_run_id}"
-
-
-def split_run_id(run_id: str) -> tuple[str, str]:
-    """The DAG id and DAG run id of a phlo run id; ValueError when it is not one."""
-    dag_id, separator, dag_run_id = run_id.partition(RUN_ID_SEPARATOR)
-    if not separator or not dag_id or not dag_run_id:
-        raise ValueError(f"{run_id!r} is not an Airflow run id")
-    return dag_id, dag_run_id
 
 
 def _time(value: Any) -> datetime | None:

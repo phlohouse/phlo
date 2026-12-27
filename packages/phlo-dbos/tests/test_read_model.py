@@ -187,6 +187,33 @@ def test_a_retry_builds_what_the_failed_run_did_not(shop, published):
         ask(published.retry(again.run_id))
 
 
+def test_the_runs_of_one_launch_of_several_days_belong_together(shop, published):
+    days = ["2026-01-01", "2026-01-02", "2026-01-03"]
+    launch_id = shop.plan("shop.orders", "revenue", partitions=tuple(days))
+    alone = ask(published.launch("materialize", partition="2026-01-04"))
+    assert "phlo/backfill" not in alone.tags
+    published.broken["now"] = True
+    assert shop.run(launch_id) == "failed"
+
+    runs = [
+        run
+        for run in ask(published.list_runs(limit=10)).runs
+        if run.tags.get("phlo/backfill") == launch_id
+    ]
+    assert sorted(run.tags["phlo/partition"] for run in runs if run.status == "SUCCESS") == days
+    assert {run.tags["phlo/backfill_size"] for run in runs} == {"3"}
+    assert {run.tags["phlo/backfill_first"] for run in runs} == {"2026-01-01"}
+
+    # What is tried again stays part of it.
+    [failed] = [run for run in runs if run.status == "FAILURE"]
+    again = ask(published.retry(failed.run_id))
+    assert again.tags["phlo/backfill"] == launch_id
+    assert again.tags["phlo/backfill_size"] == "3"
+    # Cancelling one run of a launch cancels the launch, and this is a launch of its own.
+    assert failed.tags["phlo/backfill_ends_together"] == "true"
+    assert "phlo/backfill_ends_together" not in again.tags
+
+
 def test_a_waiting_launch_is_cancelled_by_the_worker(shop, published, monkeypatch):
     monkeypatch.setattr(worker.Launcher, "_spawn", lambda *_args: pytest.fail("it was started"))
     launched = ask(published.launch("materialize"))

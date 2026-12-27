@@ -440,6 +440,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_maintenance_windows",
             "v1_activity",
             "v1_activity_reason",
+            "v1_backfill",
             "v1_activity_runs",
             "v1_activity_logs",
             "v1_activity_upcoming",
@@ -477,6 +478,13 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_type="run",
         resource_keys=("env", "reason_id"),
         resource_sources=(("env", "query"), ("reason_id", "path")),
+    ),
+    *_specs(
+        ("v1_backfill_cancel",),
+        action=CanonicalAction.RUN_MANAGE.value,
+        resource_type="run",
+        resource_keys=("env", "backfill_id"),
+        resource_sources=(("env", "query"), ("backfill_id", "path")),
     ),
     *_specs(
         ("v1_run_cancel", "v1_run_retry"),

@@ -467,7 +467,7 @@ def test_a_run_tells_its_story_and_its_lines(lakehouse) -> None:
     ],
 )
 def test_a_run_says_what_started_it(tags, by) -> None:
-    assert v1_run_story._launched_by(SimpleNamespace(tags=tags)) == by
+    assert v1_run_story.launched_by(SimpleNamespace(tags=tags)) == by
 
 
 def test_a_line_keeps_its_number_when_debug_lines_are_shown(lakehouse) -> None:

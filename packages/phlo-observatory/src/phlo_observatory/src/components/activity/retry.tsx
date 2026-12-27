@@ -202,7 +202,17 @@ export type Retries = ReturnType<typeof useRetries>
  * Tries one run before the rest. When a source is still broken, one more
  * failure says so just as well as hundreds do.
  */
-export function RetryButtons({ retries }: { retries: Retries }) {
+export function RetryButtons({
+  retries,
+  one = 'Run it again',
+  every,
+}: {
+  retries: Retries
+  /** What the button says when it is about one run. */
+  one?: string
+  /** And what the one for all of them says. */
+  every?: string
+}) {
   const { names, trial, rest, tryOne, runAll } = retries
   const ids = [...names.keys()]
   const [tried] = names
@@ -227,7 +237,7 @@ export function RetryButtons({ retries }: { retries: Retries }) {
         >
           {rest.step === 'starting'
             ? `Starting ${number(rest.done)} of ${number(rest.total)}…`
-            : restLabel(remaining.length, worked)}
+            : restLabel(remaining.length, worked, every)}
         </ActionButton>
       ) : null}
       {!worked && rest.step === 'ready' ? (
@@ -238,7 +248,7 @@ export function RetryButtons({ retries }: { retries: Retries }) {
           onClick={() => void tryOne(first)}
         >
           <RotateCwIcon />
-          {trying ? `Trying ${name}…` : tryLabel(ids.length, trial)}
+          {trying ? `Trying ${name}…` : tryLabel(ids.length, trial, one)}
         </ActionButton>
       ) : null}
     </>
@@ -307,11 +317,13 @@ const trialSays = {
   failed: (name: string) => `${name} failed again.`,
 }
 
-const restLabel = (runs: number, worked: boolean) =>
-  `Run ${worked ? 'the other' : 'all'} ${number(runs)}`
+const restLabel = (runs: number, worked: boolean, every?: string) =>
+  worked
+    ? `Run the other ${number(runs)}`
+    : (every ?? `Run all ${number(runs)}`)
 
-function tryLabel(runs: number, trial: Trial) {
-  if (runs === 1) return 'Run it again'
+function tryLabel(runs: number, trial: Trial, one: string) {
+  if (runs === 1) return one
   return trial.step === 'failed' ? 'Try one again' : 'Try one first'
 }
 

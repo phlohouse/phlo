@@ -354,6 +354,8 @@ def test_launch_backfill_uses_native_all_partitions_and_pins_repository(monkeypa
     assert tags["phlo/job"] == "orders_job"
     assert tags["environment"] == "prod"
     assert tags["phlo/ref"] == "main"
+    # Dagster knows how many partitions "all" is; phlo does not.
+    assert "phlo/backfill_size" not in tags
 
 
 def test_launch_backfill_rejects_unbounded_or_ambiguous_selection() -> None:

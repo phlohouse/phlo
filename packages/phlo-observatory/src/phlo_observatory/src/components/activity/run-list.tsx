@@ -33,6 +33,10 @@ export function StateBadge({ state }: { state: RunState }) {
   return <Badge variant={stateBadge[state]}>{stateLabel[state]}</Badge>
 }
 
+/** The runs of a load of many days are one entry, whichever of them it is on. */
+export const entryId = ({ run_id, backfill }: ActivityRun) =>
+  backfill?.id ?? run_id
+
 /** What a run was for: its tables when it has some, and its job otherwise. */
 export function runName(run: {
   tables: Array<string>
@@ -61,10 +65,10 @@ export function useMoreRuns(first: FirstRuns, query: RunsQuery) {
   const more = read?.question === question ? read : null
   const next = more ? more.next : first.next_cursor
   // The first page is read again every so often, so runs can be in both.
-  const seen = new Set(first.items.map((run) => run.run_id))
+  const seen = new Set(first.items.map(entryId))
   const items = [
     ...first.items,
-    ...(more?.items ?? []).filter((run) => !seen.has(run.run_id)),
+    ...(more?.items ?? []).filter((run) => !seen.has(entryId(run))),
   ]
   async function ask() {
     if (!next || busy) return

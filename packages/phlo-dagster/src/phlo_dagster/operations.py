@@ -26,6 +26,7 @@ from phlo.operations.journal import (
     expire_claim,
 )
 from phlo.operations.journal_store import FileOperationJournalStore
+from phlo.orchestrators.backfills import backfill_tags
 from phlo.security.mode import requires_http_authorization
 from phlo.security.service_identity import (
     build_scoped_service_headers,
@@ -594,7 +595,11 @@ async def launch_backfill(
     """Launch an explicit-key or Dagster-native all-partitions backfill."""
     if all_partitions == bool(partition_keys):
         raise ValueError("Specify either partition keys or all_partitions, but not both.")
-    execution_tags = {"phlo/operation": "backfill_asset", "phlo/asset_key": asset_key_path}
+    execution_tags = {
+        "phlo/operation": "backfill_asset",
+        "phlo/asset_key": asset_key_path,
+        **backfill_tags(partition_keys),
+    }
     if job_name:
         execution_tags["phlo/job"] = job_name
     if idempotency_key:

@@ -1,5 +1,5 @@
 /** Activity for tests: three teams, with a source that is down and a column that is missing. */
-import type { Activity, FailureReason } from './data/api/activity'
+import type { Activity, Backfill, FailureReason } from './data/api/activity'
 
 export const reason = (change: Partial<FailureReason> = {}): FailureReason => ({
   id: 'shop-db',
@@ -84,3 +84,55 @@ export const activity = (change: Partial<Activity> = {}): Activity => ({
   running: [],
   ...change,
 })
+
+/** Four days of orders, of which the last two were left out when somebody stopped it. */
+export const stoppedLoad = (change: Partial<Backfill> = {}): Backfill => {
+  const progress: Backfill['progress'] = {
+    id: 'orders-load',
+    first: '2025-03-01',
+    last: '2025-03-04',
+    total: 4,
+    worked: 2,
+    failed: 0,
+    running: 0,
+    waiting: 0,
+    cancelled: 2,
+    current: null,
+    left_seconds: null,
+  }
+  return {
+    env: 'sandbox',
+    observed_at: '2026-12-22T20:30:00Z',
+    run: {
+      run_id: 'run-2',
+      job_id: 'backfill',
+      state: 'cancelled',
+      created_at: '2026-12-22T20:10:00Z',
+      started_at: '2026-12-22T20:10:00Z',
+      ended_at: '2026-12-22T20:12:00Z',
+      duration_seconds: 120,
+      tables: ['dlt_orders'],
+      table_count: 1,
+      file_count: 0,
+      teams: ['shop'],
+      partition: null,
+      reason_id: null,
+      reason: null,
+      backfill: progress,
+    },
+    progress,
+    stopping: false,
+    launched_by: null,
+    parts: ['01', '02', '03', '04'].map((day, index) => ({
+      partition: `2025-03-${day}`,
+      state: index < 2 ? 'worked' : 'cancelled',
+      run_id: `run-${index + 1}`,
+      reason: null,
+    })),
+    rest: [{ asset_id: 'daily_sales', state: 'cancelled', run_id: 'run-5' }],
+    reasons: [],
+    retry_run_ids: [],
+    goes_on_regardless: false,
+    ...change,
+  }
+}

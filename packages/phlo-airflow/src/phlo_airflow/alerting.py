@@ -18,6 +18,8 @@ from phlo.capabilities.alerts import AlertEvent
 from phlo.exceptions import redact_sensitive_text
 from phlo.logging import get_logger
 
+from phlo_airflow import naming
+
 logger = get_logger(__name__)
 
 _CANCELLED = "phlo_cancelled"
@@ -52,7 +54,8 @@ def run_failed_event(context: Mapping[str, Any]) -> AlertEvent:
     dag_id = str(getattr(dag, "dag_id", "") or "")
     ti = context.get("ti") or context.get("task_instance")
     task_id = str(getattr(ti, "task_id", "") or "")
-    run_id = str(context.get("run_id") or "")
+    dag_run_id = str(context.get("run_id") or "")
+    run_id = naming.phlo_run_id(dag_id, dag_run_id) if dag_id and dag_run_id else dag_run_id
     error = redact_sensitive_text(str(context.get("exception") or "").strip())
     is_check = task_id.startswith("check__")
     subject = dag_id
@@ -60,10 +63,10 @@ def run_failed_event(context: Mapping[str, Any]) -> AlertEvent:
         shown = getattr(context.get("task"), "task_display_name", None) or task_id
         return AlertEvent(
             kind="check_failed",
-            key=f"check:{dag_id}:{run_id}:{task_id}",
+            key=f"check:{run_id}:{task_id}",
             title=f"Quality check failed: {shown}",
             message=(error[:_ERROR_LIMIT] + "\n" if error else "")
-            + f"Run id: {run_id}. Open it in Airflow to see the full logs.",
+            + f"Run id: {dag_run_id}. Open it in Airflow to see the full logs.",
             severity="error",
             subject=subject,
             run_id=run_id,
@@ -71,10 +74,10 @@ def run_failed_event(context: Mapping[str, Any]) -> AlertEvent:
         )
     return AlertEvent(
         kind="run_failed",
-        key=f"run:{dag_id}:{run_id}",
+        key=f"run:{run_id}",
         title=f"Run failed: {subject}",
         message=(error[:_ERROR_LIMIT] + "\n" if error else "")
-        + f"Run id: {run_id}. Open it in Airflow to see the full logs.",
+        + f"Run id: {dag_run_id}. Open it in Airflow to see the full logs.",
         severity="error",
         subject=subject,
         run_id=run_id,

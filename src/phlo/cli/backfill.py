@@ -8,8 +8,10 @@ from there with ``--resume``. How the days are built is the orchestrator's own
 from __future__ import annotations
 
 import json
+import os
+import signal
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
 
@@ -32,12 +34,24 @@ class Backfill:
     timeout: float | None
     dry_run: bool
     output_json: bool
+    # Keeps what is left for ``--resume``. An orchestrator that ends the process
+    # when it is stopped, and does not return, calls it first.
+    keep: Callable[[], None] = lambda: None
+    # What marks each run as part of this backfill (``phlo.orchestrators.backfills``).
+    # Days that are resumed carry the marks of the backfill they were left by.
+    tags: dict[str, str] = field(default_factory=dict)
 
 
 # Runs the days, carrying on after a failed one. Returns the exit code and the
 # state of every run it started: its partition (None for assets without one)
 # and whether it succeeded.
 type BuildPartitions = Callable[[Backfill, list[tuple[str | None, bool]]], int]
+
+
+def stopped_elsewhere() -> None:
+    """End this command as Ctrl-C does, once someone stopped its backfill in Observatory."""
+    click.echo("\nThis load was stopped in Observatory.", err=True)
+    os.kill(os.getpid(), signal.SIGINT)
 
 
 def refuse_timeout_without_wap(timeout: float | None) -> None:
@@ -99,31 +113,36 @@ def still_to_build(asked: list[str], runs: Iterable[tuple[str | None, bool]]) ->
     return left or (asked[-1:] if None in failed else [])
 
 
-def _saved(path: Path) -> tuple[str, list[str]]:
+def _saved(path: Path) -> tuple[str, list[str], dict[str, str]]:
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
-        return str(state["asset_name"]), [str(day) for day in state["remaining_partitions"]]
+        return (
+            str(state["asset_name"]),
+            [str(day) for day in state["remaining_partitions"]],
+            {str(name): str(value) for name, value in state["tags"].items()},
+        )
     except FileNotFoundError:
         raise user_error(
             "No backfill was left unfinished, so there is nothing to resume.",
             reason_code="backfill_state_missing",
         ) from None
-    except (OSError, ValueError, KeyError, TypeError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         raise user_error(
             f"Could not read the backfill state in {path}.",
             reason_code="backfill_state_unreadable",
         ) from exc
 
 
-def _save(path: Path, selection: str, asked: list[str], left: list[str]) -> None:
+def _save(path: Path, request: Backfill, left: list[str]) -> None:
     if not left:
         path.unlink(missing_ok=True)
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     state = {
-        "asset_name": selection,
-        "completed_partitions": [day for day in asked if day not in left],
+        "asset_name": request.selection,
+        "completed_partitions": [day for day in request.partitions if day not in left],
         "remaining_partitions": left,
+        "tags": request.tags,
     }
     # A crash while writing leaves the older file whole.
     draft = path.with_suffix(".tmp")
@@ -183,6 +202,7 @@ def backfill_command(
     ) -> None:
         """Build the days in one launch, and remember the ones that failed."""
         from phlo.config.env import resolve_project_root
+        from phlo.orchestrators.backfills import backfill_tags
         from phlo.orchestrators.wap.launch import wap_lifecycle_lock
 
         if forward is not None and forward(ctx):
@@ -193,7 +213,7 @@ def backfill_command(
         if resume:
             if asset_name or select or start_date or end_date or partitions:
                 raise click.UsageError("--resume carries on with the last backfill; pass it alone.")
-            selection, days = _saved(path)
+            selection, days, tags = _saved(path)
         else:
             if select and asset_name:
                 raise click.UsageError("Give ASSET_NAME or --select, not both.")
@@ -201,26 +221,26 @@ def backfill_command(
             if not selection:
                 raise click.UsageError("Provide ASSET_NAME or --select.")
             days = days_to_build(start_date, end_date, partitions)
+            tags = backfill_tags(days)
         if not days:
             if output_json:
                 click.echo(json_envelope(data={"partitions": []}, reason_code="no_partitions"))
             else:
                 click.echo("No days to build.")
             return
-        request = Backfill(selection, days, timeout, dry_run, output_json)
+        request = Backfill(selection, days, timeout, dry_run, output_json, tags=tags)
         if dry_run:
             ctx.exit(build(request, []))
         try:
             with wap_lifecycle_lock(path, blocking=False):
-                code, left = _build_days(build, request, path)
+                code, left = _build_days(build, request, path, resumed=resume)
         except BlockingIOError as exc:
             raise click.ClickException(
                 "Another backfill of this project is still running."
             ) from exc
         if left:
             click.echo(
-                f"{len(left)} of {len(days)} day(s) are still to build. Fix the cause, then run: "
-                "phlo backfill --resume",
+                f"{_left_words(left, days)} Fix the cause, then run: phlo backfill --resume",
                 err=True,
             )
         ctx.exit(code)
@@ -228,13 +248,39 @@ def backfill_command(
     return backfill
 
 
-def _build_days(build: BuildPartitions, request: Backfill, path: Path) -> tuple[int, list[str]]:
+def _left_words(left: list[str], asked: list[str]) -> str:
+    return f"{len(left)} of {len(asked)} day(s) are still to build."
+
+
+def _build_days(
+    build: BuildPartitions, request: Backfill, path: Path, *, resumed: bool
+) -> tuple[int, list[str]]:
     """Build the days; what is left is on disk however this ends."""
+    from phlo.orchestrators.backfill_stops import stoppable
+    from phlo.orchestrators.backfills import BACKFILL_TAG
+
     runs: list[tuple[str | None, bool]] = []
-    _save(path, request.selection, request.partitions, request.partitions)
+    _save(path, request, request.partitions)
+
+    def keep() -> None:
+        left = still_to_build(request.partitions, runs)
+        _save(path, request, left)
+        if left:
+            words = _left_words(left, request.partitions)
+            click.echo(f"{words} To build them, run: phlo backfill --resume", err=True)
+
     try:
-        code = build(request, runs)
+        with stoppable(
+            path.parent.parent,
+            request.tags.get(BACKFILL_TAG),
+            resumed=resumed,
+            interrupt=stopped_elsewhere,
+        ):
+            code = build(replace(request, keep=keep), runs)
+    except KeyboardInterrupt:
+        keep()
+        raise
     finally:
         left = still_to_build(request.partitions, runs)
-        _save(path, request.selection, request.partitions, left)
+        _save(path, request, left)
     return code, left

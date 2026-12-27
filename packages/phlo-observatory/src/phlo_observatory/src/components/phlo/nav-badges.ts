@@ -1,8 +1,8 @@
-/** Counts what needs attention, for the numbers beside areas and pages in the menu. */
+/** Counts what needs attention and what is running, for the numbers beside areas and pages in the menu. */
 import { environmentServices, serviceHealthTone } from '@/lib/data/api/client'
 import { isStanding } from '@/lib/reasons'
 import { runningShort } from '@/lib/system-health'
-import { counted, listed } from '@/lib/words'
+import { counted, listed, number } from '@/lib/words'
 import type { NavBadge, NavBadges } from './sidebar'
 import type { Activity } from '@/lib/data/api/activity'
 import type { ObservatoryServiceList } from '@/lib/data/api/client'
@@ -25,6 +25,7 @@ export function navBadges(
   asked: number,
 ): NavBadges {
   const failing = activity ? standingReasons(activity).length : 0
+  const running = activity?.runs.running ?? 0
   const down = services ? servicesDown(services).length : 0
   const short = health ? runningShort(health) : []
   const badges: Record<'home' | 'runs' | 'lakehouse', Array<NavBadge>> = {
@@ -41,6 +42,12 @@ export function navBadges(
         count: failing,
         tone: 'bad',
         says: counted(failing, 'problem'),
+        page: '/runs',
+      },
+      {
+        count: running,
+        tone: 'now',
+        says: `${number(running)} running`,
         page: '/runs',
       },
     ],

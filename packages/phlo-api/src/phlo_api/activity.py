@@ -22,6 +22,7 @@ from fastapi import Query, Request
 from phlo.capabilities.asset_roles import DESCRIPTION_TAG, GENERATED, tag_list_declares
 from phlo.load_sizes import LoadSize, sizes
 from phlo.logging import get_logger
+from phlo.orchestrators.backfills import BackfillIdentity, backfill_of
 from phlo.runs import journal, normal
 from phlo.runs.causes import Reason, reason_for
 from phlo.runs.index import RunRecord, TableResult
@@ -79,6 +80,8 @@ LATEST_LOADS = 24
 LOADS_HOURS = 168
 _ORCHESTRATOR_REASONS = 50
 USUAL_RUNS = 30
+# As far back as runs are kept.
+_LONGEST_BACKFILL = timedelta(days=30)
 USUAL_AT_LEAST = 3
 
 
@@ -213,7 +216,28 @@ class TableLoad(WireModel):
     checks_failed: int = Field(ge=0)
 
 
+class BackfillProgress(WireModel):
+    """How far a load of many days, or other partitions, is. Each of them counts once."""
+
+    id: str
+    first: str | None
+    last: str | None
+    total: int = Field(ge=1)
+    worked: int = Field(ge=0)
+    failed: int = Field(ge=0)
+    running: int = Field(ge=0)
+    # Those that wait for their turn, with those that have no run yet.
+    waiting: int = Field(ge=0)
+    cancelled: int = Field(ge=0)
+    # The one it is on.
+    current: str | None
+    # How long the rest takes at the pace of the latest ones, once a few are done.
+    left_seconds: float | None = Field(ge=0)
+
+
 class ActivityRun(WireModel):
+    """A run, or all the runs of one backfill together."""
+
     run_id: str
     job_id: str
     state: RunState
@@ -229,6 +253,8 @@ class ActivityRun(WireModel):
     partition: str | None
     reason_id: str | None = None
     reason: str | None = None
+    # Set when this is a whole backfill. ``run_id`` is then the run it is on, or its latest.
+    backfill: BackfillProgress | None = None
 
 
 # -- reading -------------------------------------------------------------------------------
@@ -286,6 +312,12 @@ class SeenRun:
         return recorded or next((partition for partition in tagged if partition), None)
 
     @property
+    def backfill(self) -> BackfillIdentity | None:
+        """The backfill it is a part of."""
+        native = self.run.tags.get("dagster/backfill")
+        return backfill_of(self.run.tags) or (BackfillIdentity(native) if native else None)
+
+    @property
     def moment(self) -> datetime:
         return self.run.ended_at or self.run.started_at or self.run.created_at
 
@@ -329,6 +361,8 @@ class Scene:
     # Jobs that failed in a run without tables.
     jobs: dict[str, Stop] = field(default_factory=dict)
     last_worked: dict[str, datetime] = field(default_factory=dict)
+    # Runs from before ``since`` that belong to a backfill with a run after it.
+    earlier: list[SeenRun] = field(default_factory=list)
     # What failed and is no longer in the project, by the id of the reason.
     gone: Counter[str] = field(default_factory=Counter)
     # Since when each reason stops something without a break, by its id.
@@ -411,13 +445,15 @@ class Grid:
 
     def column(self, moment: datetime) -> int:
         # A run may have been created just after the scene was observed.
-        return min(int((moment - self.start).total_seconds() // self.width), self.count - 1)
+        # A backfill that goes on may have been asked for before the first column.
+        column = int((moment - self.start).total_seconds() // self.width)
+        return min(max(column, 0), self.count - 1)
 
-    def count_runs(self, runs: Iterable[tuple[SeenRun, bool]]) -> list[ActivityBucket]:
-        """How many runs each column has, and how many of them count as failed."""
+    def count_runs(self, runs: Iterable[tuple[datetime, bool]]) -> list[ActivityBucket]:
+        """How many runs each column has by when they were asked for, and how many failed."""
         found = [ActivityBucket(runs=0, failed=0) for _ in range(self.count)]
-        for seen, failed in runs:
-            bucket = found[self.column(seen.run.created_at)]
+        for created_at, failed in runs:
+            bucket = found[self.column(created_at)]
             bucket.runs += 1
             bucket.failed += failed
         return found
@@ -747,6 +783,46 @@ def _sum_up(scene: Scene) -> None:
     scene.stops = {asset: worst(found) for asset, found in stops.items()}
 
 
+def _seen(runs: Iterable[Run], records: Mapping[str, RunRecord]) -> list[SeenRun]:
+    found = []
+    for run in runs:
+        record = records.get(run.run_id)
+        selected = tuple("/".join(path) for path in run.selected_assets)
+        found.append(
+            SeenRun(
+                run=run,
+                record=record,
+                tables=selected
+                or (tuple(table.asset for table in record.tables) if record is not None else ()),
+            )
+        )
+    return found
+
+
+async def _earlier_parts(
+    scene: Scene, target: EnvironmentTarget, root: Path | None
+) -> list[SeenRun]:
+    """The runs from before the scene of backfills that go on in it, so that none looks undone."""
+    begun = {
+        whole.id: whole.started_at
+        for seen in scene.runs
+        if (whole := seen.backfill) is not None
+        and whole.started_at is not None
+        and whole.started_at < scene.since
+    }
+    if not begun:
+        return []
+    since = max(min(begun.values()), scene.observed_at - _LONGEST_BACKFILL)
+    (runs, _), records = await asyncio.gather(
+        history(target).since(since), run_sync(records_since, root, since)
+    )
+    return [
+        seen
+        for seen in _seen((run for run in runs if run.created_at < scene.since), records)
+        if (whole := seen.backfill) is not None and whole.id in begun
+    ]
+
+
 async def read_scene(
     request: Request, env: Environment, target: EnvironmentTarget, hours: int, allowed: frozenset
 ) -> Scene:
@@ -758,25 +834,15 @@ async def read_scene(
         inventory(request, env, target, allowed),
         run_sync(records_since, root, since),
     )
-    scene = Scene(env, observed, since, complete, [], tables)
-    for run in runs:
-        record = records.get(run.run_id)
-        selected = tuple("/".join(path) for path in run.selected_assets)
-        scene.runs.append(
-            SeenRun(
-                run=run,
-                record=record,
-                tables=selected
-                or (tuple(table.asset for table in record.tables) if record is not None else ()),
-            )
-        )
+    scene = Scene(env, observed, since, complete, _seen(runs, records), tables)
+    scene.earlier = await _earlier_parts(scene, target, root)
     await _explain(scene, target)
     _follow(scene)
     _sum_up(scene)
     return scene
 
 
-def _load_of(run: Run, record: RunRecord | None, asset: str) -> RunState:
+def load_of(run: Run, record: RunRecord | None, asset: str) -> RunState:
     """How a run went for one of its tables, which can differ from how the run ended."""
     status = next((t.status for t in record.tables if t.asset == asset), None) if record else None
     if status == "ok":
@@ -811,7 +877,7 @@ def _table_load(
         usual = UsualRows(low=size.low, high=size.high)
     return TableLoad(
         run_id=seen.run_id,
-        state=_load_of(seen, record, asset),
+        state=load_of(seen, record, asset),
         at=seen.ended_at or seen.started_at or seen.created_at,
         rows=result.rows if result else None,
         rows_after=size.rows if size is not None and size.counted else None,
@@ -830,7 +896,10 @@ async def latest_loads(target: EnvironmentTarget) -> dict[str, list[TableLoad]]:
         run_sync(records_since, journal.journal_root(project_root()), since),
     )
     latest: dict[str, list[tuple[Run, RunRecord | None]]] = defaultdict(list)
-    for run in runs:
+    # Those that wait have not been tried. The runs of a backfill are all created at once, so
+    # which of them are the latest shows only from when they ran.
+    tried = [run for run in runs if STATES[run.status] != "waiting"]
+    for run in sorted(tried, key=lambda run: run.started_at or run.created_at, reverse=True):
         record = records.get(run.run_id)
         tables = ["/".join(path) for path in run.selected_assets] or [
             table.asset for table in (record.tables if record else ())
@@ -964,7 +1033,8 @@ def failure_reasons(scene: Scene) -> list[tuple[FailureReason, dict[str, Stop]]]
                         for job, stop in sorted(its_jobs.items())
                     ],
                     buckets=columns.count_runs(
-                        (seen, run_id in failed_ids) for run_id, seen in tried.items()
+                        (seen.run.created_at, run_id in failed_ids)
+                        for run_id, seen in tried.items()
                     ),
                 ),
                 stopped,

@@ -70,7 +70,9 @@ def test_airflow_lists_the_newest_of_its_own_writes(airflow_db):
         airflow_db, "orders", FIRST, source_run_id="old", extra=_own_write("2026-01-01"), **source
     )
     _event(airflow_db, "orders", LATER, extra={})  # Reported by hand: no data was written.
-    assert load_history.list_loads() == [AssetLoad("orders", "2026-01-01", LATER, "new")]
+    assert load_history.list_loads() == [
+        AssetLoad("orders", "2026-01-01", LATER, "phlo_orders~new")
+    ]
     assert load_history.accept_loads([AssetLoad("orders", "2026-01-01", FIRST, "run-a")]) == 0
     newer = AssetLoad("orders", "2026-01-01", LATER + timedelta(days=1), "their-run")
     assert load_history.accept_loads([newer]) == 1
@@ -101,7 +103,9 @@ def test_a_write_whose_check_failed_counts_as_loaded(airflow_db, add_task):
     execution._record_failed_writes(_runtime("main", pushed), [write])
 
     add_task(airflow_db, "phlo_orders", "failed", pushed, at=FIRST)
-    assert load_history.list_loads() == [AssetLoad("orders", "2026-01-01", FIRST, "failed")]
+    assert load_history.list_loads() == [
+        AssetLoad("orders", "2026-01-01", FIRST, "phlo_orders~failed")
+    ]
 
 
 def test_a_failed_batch_that_was_never_published_is_not_a_load():
@@ -125,7 +129,9 @@ def test_a_staged_batch_is_a_load_only_once_published(airflow_db, tmp_path, monk
         _event(
             airflow_db, "orders", at, source_dag_id="phlo_orders", source_run_id=run, extra=extra
         )
-    assert load_history.list_loads() == [AssetLoad("orders", "2026-01-01", FIRST, "good")]
+    assert load_history.list_loads() == [
+        AssetLoad("orders", "2026-01-01", FIRST, "phlo_orders~good")
+    ]
 
 
 def test_a_failed_group_keeps_every_members_writes(monkeypatch):

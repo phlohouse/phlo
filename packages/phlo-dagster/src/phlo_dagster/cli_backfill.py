@@ -56,7 +56,7 @@ from typing import Any
 
 import click
 from phlo.application.discovery import discover_capabilities
-from phlo.cli.backfill import days_to_build, refuse_timeout_without_wap
+from phlo.cli.backfill import days_to_build, refuse_timeout_without_wap, stopped_elsewhere
 from phlo.cli.contract import PhloCommand
 from phlo.cli.infrastructure.container_backend import (
     ContainerBackend,
@@ -70,6 +70,8 @@ from phlo.config.env import resolve_project_root
 from phlo.config_schema import WapConfig
 from phlo.infrastructure import load_wap_config
 from phlo.logging import get_logger
+from phlo.orchestrators.backfill_stops import stoppable
+from phlo.orchestrators.backfills import BACKFILL_TAG, backfill_tags
 from phlo.orchestrators.wap.context import WapPartitioning
 from phlo.orchestrators.wap.launch import (
     WapLaunch,
@@ -311,6 +313,14 @@ def backfill(
             console.print("[yellow]No partitions to backfill[/yellow]")
         return
 
+    saved_tags = _load_backfill_state().get("tags") if resume else None
+    tags = saved_tags or backfill_tags(partition_dates)
+    driven = stoppable(
+        resolve_project_root(),
+        tags.get(BACKFILL_TAG),
+        resumed=saved_tags is not None,
+        interrupt=stopped_elsewhere,
+    )
     if wap_config.enabled:
         dagster_url = resolve_wap_dagster_url(wap_config)
         access_token = resolve_wap_access_token(
@@ -326,20 +336,22 @@ def backfill(
         load_changed_code(resolve_project_root())
         discover_capabilities()
         try:
-            _run_wap_backfill(
-                asset_name,
-                partition_dates,
-                wap_config=wap_config,
-                dagster_url=dagster_url,
-                access_token=access_token,
-                completed_partitions=completed_partitions,
-                requested_parallel=parallel,
-                in_flight_wap=in_flight_wap,
-                output_json=output_json,
-                environment=environment,
-                expected_context=saved_context,
-                timeout_seconds=timeout,
-            )
+            with driven:
+                _run_wap_backfill(
+                    asset_name,
+                    partition_dates,
+                    wap_config=wap_config,
+                    dagster_url=dagster_url,
+                    access_token=access_token,
+                    completed_partitions=completed_partitions,
+                    requested_parallel=parallel,
+                    in_flight_wap=in_flight_wap,
+                    output_json=output_json,
+                    environment=environment,
+                    expected_context=saved_context,
+                    timeout_seconds=timeout,
+                    tags=tags,
+                )
         except click.ClickException as exc:
             if not output_json:
                 raise
@@ -366,14 +378,16 @@ def backfill(
 
     # Run backfill with progress tracking
     console.print()
-    _run_backfill(
-        asset_name,
-        partition_dates,
-        parallel=parallel,
-        delay=delay,
-        completed_partitions=completed_partitions,
-        output_json=output_json,
-    )
+    with driven:
+        _run_backfill(
+            asset_name,
+            partition_dates,
+            parallel=parallel,
+            delay=delay,
+            completed_partitions=completed_partitions,
+            output_json=output_json,
+            tags=tags,
+        )
 
 
 def _plan_backfill(
@@ -491,6 +505,7 @@ def _run_wap_backfill(
     environment: str | None = None,
     expected_context: dict[str, str] | None = None,
     timeout_seconds: float | None = None,
+    tags: dict[str, str] | None = None,
 ) -> None:
     """Run each WAP partition through promotion before creating the next branch.
 
@@ -523,6 +538,7 @@ def _run_wap_backfill(
         )
 
     selection: WapSelection | None = None
+    tags = tags or backfill_tags(remaining)
 
     def selected_assets() -> WapSelection:
         nonlocal selection
@@ -539,6 +555,7 @@ def _run_wap_backfill(
             completed + successful,
             in_flight_wap=in_flight_wap,
             wap_context=context.to_dict(),
+            tags=tags,
         )
 
     # A GraphQL launch carries no env vars — the worker sees the
@@ -583,6 +600,7 @@ def _run_wap_backfill(
                             asset_key_path=assets.keys[0],
                             access_token=access_token,
                             partition_key=partition_date,
+                            extra_tags=tags,
                         )
                     )
                 except WapLaunchError as exc:
@@ -891,6 +909,7 @@ def _run_backfill(
     delay: float = 0.0,
     completed_partitions: list[str] | None = None,
     output_json: bool = False,
+    tags: dict[str, str] | None = None,
 ) -> None:
     """
     Execute the backfill across partition dates with a worker pool,
@@ -938,7 +957,8 @@ def _run_backfill(
         raise click.ClickException(str(exc)) from exc
 
     # The whole plan first: what is left can be resumed however this ends.
-    _save_backfill_state(asset_name, remaining, completed_partitions)
+    tags = tags or backfill_tags(remaining)
+    _save_backfill_state(asset_name, remaining, completed_partitions, tags=tags)
     launches = _Launches(delay)
 
     # Use ThreadPoolExecutor for parallel execution
@@ -960,6 +980,7 @@ def _run_backfill(
                     launches,
                     container_name,
                     backend,
+                    tags,
                 ): date
                 for date in remaining
             }
@@ -1006,7 +1027,11 @@ def _run_backfill(
                 # Update state file periodically
                 done = completed_partitions + successful
                 _save_backfill_state(
-                    asset_name, [d for d in remaining if d not in successful], done, emit_log=False
+                    asset_name,
+                    [d for d in remaining if d not in successful],
+                    done,
+                    emit_log=False,
+                    tags=tags,
                 )
 
     # Display results
@@ -1035,7 +1060,7 @@ def _run_backfill(
         # Save final state for resume
         done = completed_partitions + successful
         remaining_after = [d for d in partition_dates if d not in done]
-        _save_backfill_state(asset_name, remaining_after, done, emit_log=True)
+        _save_backfill_state(asset_name, remaining_after, done, emit_log=True, tags=tags)
     if output_json:
         click.echo(
             json_envelope(
@@ -1095,6 +1120,7 @@ def _materialize_partition(
     launches: "_Launches",
     container_name: str,
     backend: ContainerBackend,
+    tags: dict[str, str],
 ) -> tuple[bool, str]:
     """
     Materialize a single partition once its turn has come, returning a
@@ -1106,7 +1132,13 @@ def _materialize_partition(
 
     session = f"cli{uuid.uuid4().hex[:12]}"
     cmd = build_materialization_command(
-        backend, container_name, asset_name, partition_date, session=session, linked=True
+        backend,
+        container_name,
+        asset_name,
+        partition_date,
+        session=session,
+        linked=True,
+        tags=tags,
     )
     logger.debug(
         "dagster_backfill_partition_materialize_started",
@@ -1197,6 +1229,7 @@ def _save_backfill_state(
     in_flight_wap: dict[str, dict[str, str]] | None = None,
     emit_log: bool = False,
     wap_context: dict[str, str] | None = None,
+    tags: dict[str, str] | None = None,
 ) -> None:
     """
     Persist backfill state (asset name, remaining/completed partitions, and
@@ -1214,6 +1247,9 @@ def _save_backfill_state(
     }
     if wap_context:
         state["wap_context"] = wap_context
+    if tags:
+        # The days that a resume builds belong to the same backfill.
+        state["tags"] = tags
 
     if emit_log:
         logger.info(

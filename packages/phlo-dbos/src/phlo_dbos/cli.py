@@ -13,7 +13,7 @@ from __future__ import annotations
 import contextlib
 import sys
 import uuid
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from datetime import UTC, datetime
 from typing import Any
 
@@ -24,6 +24,7 @@ from phlo.cli.full_refresh import full_refresh_option, refuse_full_refresh_of_a_
 from phlo.cli.output import json_envelope, only_looks
 from phlo.cli.partitions import parse_partitions
 from phlo.cli.starts_runs import starts_runs
+from phlo.orchestrators.backfills import BACKFILL_ENDS_TOGETHER_TAG
 
 _WAIT_SECONDS = 3600.0
 
@@ -166,17 +167,20 @@ def _forward_backfill(ctx: click.Context) -> bool:
 
 def _backfill(request: Backfill, ended: list[tuple[str | None, bool]]) -> int:
     """Build the days as one launch, so models that read them all run once, after them."""
+    # Its runs are one launch, which is cancelled as one.
+    together = {**request.tags, BACKFILL_ENDS_TOGETHER_TAG: "true"} if request.tags else {}
     with _answer_only_on_stdout(request.output_json):
         answer, code = _materialize(
             request.selection,
             request.partitions,
-            tags=_launch_tags(()),
+            tags={**_launch_tags(()), **together},
             keep_going=True,
             refresh=True,
             wait=request.timeout or _WAIT_SECONDS,
             dry_run=request.dry_run,
             output_json=request.output_json,
             ended=ended,
+            keep=request.keep,
         )
     if request.output_json and answer is not None:
         click.echo(answer)
@@ -251,8 +255,12 @@ def _materialize(
     output_json: bool,
     full_refresh: bool = False,
     ended: list[tuple[str | None, bool]] | None = None,
+    keep: Callable[[], None] | None = None,
 ) -> tuple[str | None, int]:
-    """Plan, record and run one launch; ``ended`` receives each run's day and success."""
+    """Plan, record and run one launch; ``ended`` receives each run's day and success.
+
+    A launch that is stopped ends this process. ``keep`` is called before that.
+    """
     from phlo.capabilities.asset_roles import supports_full_refresh
     from phlo.orchestrators.asset_selection import (
         SelectionError,
@@ -296,6 +304,14 @@ def _materialize(
     store = engine.open_store()
     locks = engine.open_locks(store, on_lost=engine.database_lost)
     held: bool | None = None
+    printed = _printer(output_json)
+
+    def emit(event: dict[str, Any]) -> None:
+        printed(event)
+        if event["event"] == "stopped" and ended is not None and keep is not None:
+            ended.extend(_ended(store, launch_id, held))
+            keep()
+
     try:
         if not output_json:
             _mention_interrupted(store, locks)
@@ -303,7 +319,7 @@ def _materialize(
         with engine.claimed(locks, launch_id):
             store.add_launch(launch_id, plan, origin="cli")
             state = engine.run_launch(
-                launch_id, project=project, store=store, locks=locks, emit=_printer(output_json)
+                launch_id, project=project, store=store, locks=locks, emit=emit
             )
         outcomes, held = _outcomes(store, locks, project, [launch_id], wait, quiet=output_json)
         answer = _report(store, [launch_id], selection, warnings, outcomes, output_json=output_json)
