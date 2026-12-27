@@ -1,8 +1,8 @@
 # Add observability
 
-Phlo already keeps a record of every run: use `uv run phlo logs` and Observatory to read it. This guide adds more: a place outside Observatory that keeps logs, timings and measurements, with charts and search.
+Phlo already keeps a record of every run: use `uv run phlo logs` and Observatory to read it. This guide shows how to add more. You get a place outside Observatory that keeps logs, timings and measurements, with charts and search.
 
-Observatory looks the same with or without these tools. Each has a website of its own, or none.
+Observatory looks the same with or without these tools. Each tool either has its own website or has no page at all.
 
 Most projects do not need this at first. Add it when you want to look back over weeks, compare services, or make your own charts.
 
@@ -14,7 +14,7 @@ If you only want a message when something fails, you do not need this guide. See
 | --- | --- | --- |
 | ClickStack | The logs, timings and measurements of your runs and of the Phlo API, with one website to search them. | Supported |
 | Grafana, Prometheus and Loki | Charts of the services in Grafana, measurements in Prometheus, the logs of every service in Loki. Choose it if you already know Grafana. | Preview: expect rough edges |
-| phlo-observe | Each step of your runs, for your own programs to read over HTTP. No page to look at. | Supported |
+| phlo-observe | A record of each step of your runs, which your own programs can read over HTTP. It has no page to look at. | Supported |
 | A system you already have | Phlo sends its data there. | Depends on the system |
 
 If you are not sure, choose ClickStack. It is the shortest to set up.
@@ -49,7 +49,7 @@ uv run phlo clickstack query "SELECT ServiceName, count() FROM default.otel_logs
 uv run phlo services add grafana
 ```
 
-This brings Prometheus, Loki and Alloy too, because Grafana draws what they collect. Its two dashboards, in the folder Phlo Lakehouse, are made for a lake.
+This brings Prometheus, Loki and Alloy too, because Grafana shows what they collect. Grafana has two dashboards in the folder called Phlo Lakehouse. They are made for a lake.
 
 Open Grafana at `http://localhost:3003` and sign in as `admin`. This shows the password that Phlo made for your project:
 
@@ -62,7 +62,7 @@ What each one does:
 | Service | Address | What it does |
 | --- | --- | --- |
 | Grafana | `http://localhost:3003` | Shows charts and logs |
-| Prometheus | `http://localhost:9090` | Stores measurements for 30 days, from the services that give them, such as Trino, MinIO, Nessie and the Phlo API |
+| Prometheus | `http://localhost:9090` | Keeps measurements for 30 days. They come from the services that provide them, such as Trino, MinIO, Nessie and the Phlo API |
 | Loki | `http://localhost:3100` | Stores logs. It has no page of its own: read them in Grafana |
 | Alloy | `http://localhost:12345` | Collects the logs of this project's services and passes them to Loki |
 
@@ -70,7 +70,7 @@ If another program already uses one of these ports, [change it](../reference/con
 
 ## Add phlo-observe
 
-Choose this only if you write a program that needs to know what happened in your runs. It saves each step, such as a load, a model or a check, in a database of its own.
+Choose this only if you write a program that needs to know what happened in your runs. It saves each step in its own database. A step can be a load, a model or a check.
 
 ```bash
 uv run phlo services add phlo-observer
@@ -78,13 +78,13 @@ uv run phlo materialize dlt_events --partition 2025-01-15
 curl http://localhost:10010/v1/runs
 ```
 
-The last command lists the runs since you added it. Add the `run_id` of one to see its steps in order:
+The last command lists the runs made since you added phlo-observe. To see the steps of one run in order, put its `run_id` in place of `RUN_ID`:
 
 ```bash
 curl http://localhost:10010/v1/runs/RUN_ID/timeline
 ```
 
-Observatory does not read any of this. A run's page there shows its steps and log from Phlo's own records.
+Observatory does not use any of this data. When you open a run in Observatory, the steps and log you see come from Phlo's own records.
 
 ## Send data to a system you already have
 

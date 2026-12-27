@@ -37,7 +37,7 @@ uv run phlo services tools
 
 Each one has a line that says what it is for, and whether it runs here.
 
-Pick one on the Tools page to read more: what you will see once it is in, and what you have to do before it is of use. Many tools have a website of their own and add nothing to Observatory, and the page says so.
+Pick a tool on the Tools page to read more about it. The page says what you will see after you add it, and what you have to do before you can use it. Many tools have their own website and add nothing to Observatory. The page tells you when that is so.
 
 ## 2. See what adding one changes
 
@@ -45,7 +45,7 @@ Pick one on the Tools page to read more: what you will see once it is in, and wh
 uv run phlo services add superset --check
 ```
 
-This changes nothing. It says what you will see and what to do once the tool is in, and names:
+This changes nothing. It tells you what you will see and what to do after you add the tool. It also lists:
 
 - the services that start, and those that start again
 - the packages that the project gets
@@ -61,7 +61,7 @@ The first check of a tool that is not installed can take a minute, because Phlo 
 uv run phlo services add superset
 ```
 
-Phlo starts only what is new, and then says what to do first. If a tool is of little use without another one, that one comes too. Grafana, for example, brings Prometheus, Loki and Alloy, because it draws what they collect. Your other services keep running, except those the check named.
+Phlo starts only what is new, and then tells you what to do first. Some tools are not much use without another one, so Phlo adds that one too. Grafana, for example, brings Prometheus, Loki and Alloy, because it shows what they collect. Your other services keep running, except those the check named.
 
 If the tool does not start, Phlo shows the last lines of its log and puts everything back: files, packages and containers. A tool that is only slow stays, with a warning after five minutes.
 

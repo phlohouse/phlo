@@ -57,7 +57,7 @@ phlo services add hasura
 - **GraphQL**: `http://localhost:8082/v1/graphql`
 - **Console**: off. To turn it on at `http://localhost:8082/console`, set
   `HASURA_GRAPHQL_ENABLE_CONSOLE: "true"` under `services.hasura.environment` in
-  `phlo.yaml`, then run `phlo services init` and `phlo services start`
+  `phlo.yaml`. Then run `phlo services init` and `phlo services start`.
 
 ## Entry Points
 

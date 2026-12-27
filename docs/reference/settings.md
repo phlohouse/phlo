@@ -434,7 +434,7 @@ To set one for the project, add it to [`env` in `phlo.yaml`](configuration.md#en
 | --- | --- |
 | `HASURA_ADMIN_SECRET` | Hasura admin secret used for Metadata API requests. |
 | `HASURA_IMAGE` | Complete Hasura GraphQL Engine image reference. Default: `hasura/graphql-engine:v2.49.5@sha256:a9f427a9078b75c5f43ea40abd4ba4e426f45777f862eff7265f411a5ac96086`. |
-| `HASURA_PORT` | Hasura console and API port. Default: `8082`. |
+| `HASURA_PORT` | Hasura API port. Default: `8082`. |
 | `POSTGRES_DB` | PostgreSQL database name. Default: `phlo`. |
 | `POSTGRES_HOST` | PostgreSQL host. Default: `postgres`. |
 | `POSTGRES_PASSWORD` | PostgreSQL password. |
