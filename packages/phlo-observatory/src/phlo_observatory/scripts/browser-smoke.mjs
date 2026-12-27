@@ -67,6 +67,18 @@ async function followFailure() {
   await browser('wait', '--text', 'holding up 2 of 7 tables')
 }
 
+/** Hundreds of days are one line of Runs, and one page. */
+async function followLoad() {
+  await browser('open', `${base}/runs/loads/two-years?env=staging`)
+  await browser('wait', '--text', 'Loading 725 days')
+  const { text } = await browser('get', 'text', 'main')
+  assert.match(text, /1 failed/)
+  assert.match(text, /Stop the load/)
+  await capture('01e-load')
+  await browser('open', `${base}/?env=staging`)
+  await browser('wait', '--text', 'holding up 2 of 7 tables')
+}
+
 /** Drags the line beside the list, over the rows and links that lie there, and loads again. */
 async function widenList() {
   const width = async () =>
@@ -498,6 +510,7 @@ try {
   )
   await capture('01-startup')
   await followFailure()
+  await followLoad()
   await findTable()
   await readNotifications()
   await makeTable()

@@ -118,7 +118,7 @@ async def v1_backfill(
     """One load of many days, with how each day of it went."""
     scene, entry = await _find(request, env, backfill_id, hours, frozenset({"env", "hours"}))
     progress = entry.progress()
-    if progress is None:  # pragma: no cover - only backfills are found
+    if progress is None:
         raise NotFoundError("There is no such load in the chosen time.")
     titles: dict[str, str] = {}
     counts: Counter[str] = Counter()

@@ -1,3 +1,4 @@
+/** Checks the numbers beside the areas in the menu. */
 import { expect, it } from 'vitest'
 import { activity } from '@/lib/activity.fixture'
 import { navBadges } from './nav-badges'

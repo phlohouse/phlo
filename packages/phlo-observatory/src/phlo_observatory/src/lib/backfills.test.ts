@@ -1,3 +1,4 @@
+/** Checks the words for how far a load of many days is, and the command for its rest. */
 import { expect, it } from 'vitest'
 import { stoppedLoad } from './activity.fixture'
 import {
