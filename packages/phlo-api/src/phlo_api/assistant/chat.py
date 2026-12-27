@@ -7,6 +7,7 @@ talks, and the project's own writer of SQL writes the queries.
 
 from __future__ import annotations
 
+import asyncio
 import re
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
@@ -18,6 +19,7 @@ from phlo_api.assistant.asking import ERROR_TEXT, ROWS, TEXT, Asking, answer_sha
 from phlo_api.assistant.failures import story_of
 from phlo_api.assistant.lookups import LookupRefused
 from phlo_api.assistant.pages import OPEN_PAGE, Pages
+from phlo_api.assistant.phlo_itself import what_phlo_does
 from phlo_api.assistant.project import Project, limits_for, tools_for
 from phlo_api.assistant.schema_text import KnownTable, known_tables, pick_tables
 from phlo_api.assistant.sql import problem_with, sql_for
@@ -51,14 +53,15 @@ and offer last. Offer what fits the files that you read. When you know all the s
 as one plan with offer_actions. When a step depends on how an earlier one goes, offer only the \
 earlier one and say what comes after it: you hear how it went, and then offer the next. Nothing happens until the person presses the button, so never say \
 that you did something, unless a tool said that it was done.
-For anything about phlo that has no tool of its own, use find_actions, then look_at_action, and \
-offer_actions to have it done. Do not write out the change or the command in your \
+You know phlo itself: the list below has all that it can do. For what has no tool of its own, use \
+look_at_phlo to see what an action takes, and offer_actions to have it done. Look at phlo in Python \
+with look_at_phlo too, before you write code for it. Do not write out the change or the command in your \
 answer, because the page shows it below.
 When someone asks to see something or to be taken to it, use open_page. After something new was \
 made, such as a table, use open_page too, so that they have a button to it.
 When someone wants descriptions of tables or columns, use offer_descriptions once for all of them.
-What phlo and the project do not say, such as how someone else's API pages its answers, look up \
-with look_on_the_web, when you have that tool. Name the pages that you used. When you build \
+Never look on the web for what phlo can do or how it works. Only what is not phlo's, such as how \
+someone else's API pages its answers, look up with look_on_the_web, when you have that tool. Name the pages that you used. When you build \
 something from a page, check it against the project's own files.
 When someone wants a number or a query, use the tool write_query. The page shows the query below \
 your answer with a button to run it, so do not write it out yourself. Say in one or two sentences \
@@ -359,7 +362,7 @@ async def answer(asking: Asking) -> dict[str, Any]:
     """Answer the newest question of a chat."""
     given, lookups = asking.given, asking.lookups
     await asking.doing("Looking at your lakehouse")
-    tables = await known_tables(lookups)
+    tables, phlo = await asyncio.gather(known_tables(lookups), what_phlo_does(asking))
     talk = _Talk(asking, tables, await _assets(asking))
     asking.show("names", "types", "descriptions")
     names = [
@@ -368,7 +371,11 @@ async def answer(asking: Asking) -> dict[str, Any]:
     ]
     more = "" if len(tables) <= _LISTED else f"\nThere are {len(tables)} in all. Use find_tables."
     rules = _TASK.format(today=asking.today, env=lookups.env, limits=limits_for(asking))
-    task = f"{rules}\n\nTables in this lakehouse:\n" + ("\n".join(names) or "none yet") + more
+    task = (
+        f"{rules}\n\n{phlo}\n\nTables in this lakehouse:\n"
+        + ("\n".join(names) or "none yet")
+        + more
+    )
     text = given["text"]
     if question := given.get("web"):
         # The person read this question and pressed its button.
