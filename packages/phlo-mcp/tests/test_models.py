@@ -61,3 +61,15 @@ def test_http_status_errors_preserve_api_detail() -> None:
     assert error.code == "phlo.api.conflict"
     assert error.message == "Files already exist:\n  - workflows/ingestion/demo/orders.py"
     assert error.hint == "workflow_already_exists"
+
+
+def test_a_refusal_for_every_agent_does_not_blame_the_environment() -> None:
+    refused = {
+        "error": {"code": "never_for_agents", "message": "This project never lets an agent."}
+    }
+    response = httpx.Response(403, json=refused, request=httpx.Request("POST", "http://api"))
+    error = map_httpx_error(
+        httpx.HTTPStatusError("403", request=response.request, response=response)
+    )
+    assert "What agents may do" in error.hint
+    assert "list_environments" not in error.hint
