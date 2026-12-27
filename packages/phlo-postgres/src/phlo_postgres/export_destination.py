@@ -223,18 +223,21 @@ class PostgresTableDestination:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT current_user, version()")
                 user, version = cursor.fetchone()
+                # An existing schema needs its own privilege; a missing one is created.
                 cursor.execute(
-                    "SELECT has_database_privilege(current_database(), 'CREATE')"
-                    " OR EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = %s"
-                    " AND has_schema_privilege(nspname, 'CREATE'))",
-                    (_schema(target),),
+                    "SELECT name FROM unnest(%s) AS wanted(name)"
+                    " LEFT JOIN pg_namespace ON nspname = name"
+                    " WHERE NOT CASE WHEN nspname IS NULL"
+                    " THEN has_database_privilege(current_database(), 'CREATE')"
+                    " ELSE has_schema_privilege(oid, 'CREATE') END",
+                    ([_schema(target), _ledger_schema(target)],),
                 )
-                can_create = cursor.fetchone()[0]
+                refused = cursor.fetchone()
         finally:
             connection.rollback()
             connection.close()
-        if not can_create:
-            raise ExportDeliveryError(f"{user} cannot create tables in schema {_schema(target)}")
+        if refused:
+            raise ExportDeliveryError(f"{user} cannot create tables in schema {refused[0]}")
         return f"logged in as {user}; {version.split(',')[0]}"
 
     def deliver(self, target: ExportTarget, delivery: ExportDelivery) -> DeliveryReceipt:

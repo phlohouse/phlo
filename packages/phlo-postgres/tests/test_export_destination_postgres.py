@@ -166,3 +166,17 @@ def test_the_record_of_deliveries_can_stay_away_from_the_tables(dsn: str, tmp_pa
         ("marts", "survey_stars"),
         ("phlo", "phlo_export_deliveries"),
     ]
+
+
+def test_probe_checks_the_schema_of_the_record_too(dsn: str) -> None:
+    with psycopg2.connect(dsn) as connection, connection.cursor() as cursor:
+        cursor.execute(
+            "DROP ROLE IF EXISTS loader; CREATE ROLE loader LOGIN PASSWORD 'test';"
+            "CREATE SCHEMA marts; CREATE SCHEMA phlo; GRANT CREATE, USAGE ON SCHEMA marts TO loader;"
+        )
+    loader = _target(dsn.replace("://test:", "://loader:"), schema="marts")
+    PostgresTableDestination().probe(loader)
+    with pytest.raises(ExportDeliveryError, match="cannot create tables in schema phlo"):
+        PostgresTableDestination().probe(
+            _target(dsn.replace("://test:", "://loader:"), schema="marts", ledger_schema="phlo")
+        )
