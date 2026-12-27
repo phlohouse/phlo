@@ -115,6 +115,7 @@ const ask = (more: Partial<Ask>): Ask => ({
   chat: null,
   text: null,
   goes_on: false,
+  approve_all: false,
   asked_at: '2026-12-24T10:00:00Z',
   finished_at: '2026-12-24T10:00:03Z',
   state: 'done',
@@ -377,6 +378,7 @@ describe('the chat', () => {
       text: 'Who uses it?',
       chat: undefined,
       about: { table: 'sales' },
+      approve_all: false,
     })
     expect((await axe(container)).violations).toEqual([])
 
@@ -397,6 +399,53 @@ describe('the chat', () => {
     await say('Who uses it?{Enter}')
     expect(await screen.findByText('No connection.')).toBeTruthy()
     expect(screen.getByDisplayValue('Who uses it?')).toBeTruthy()
+  })
+
+  describe('approving all actions', () => {
+    const picker = () =>
+      screen.getByRole('combobox', { name: 'Before it does something' })
+    const sent = () =>
+      api.askAssistant.mock.calls.map(([{ data }]) => data.ask.approve_all)
+
+    it('is a choice for one chat', async () => {
+      api.askAssistant.mockResolvedValue(answer)
+      const { container } = render(<ChatPanel />)
+      expect(picker().textContent).toBe('Ask for every action')
+      await userEvent.click(picker())
+      await userEvent.click(
+        await screen.findByRole('option', { name: 'Approve all actions' }),
+      )
+      expect(screen.getByText(/It still asks for a signature/)).toBeTruthy()
+      expect((await axe(container)).violations).toEqual([])
+      await say('Fix it{Enter}')
+      await screen.findByText(/is made from it/)
+      await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
+      expect(picker().textContent).toBe('Ask for every action')
+      await say('Fix it{Enter}')
+      await waitFor(() => expect(sent()).toEqual([true, false]))
+    })
+
+    it('is as it was in an earlier chat', async () => {
+      api.getChats.mockResolvedValue({
+        items: [{ id: 'c1', title: 'Fix it', last_at: answer.asked_at }],
+      })
+      api.getChat.mockResolvedValue({
+        items: [{ ...answer, approve_all: true, shown: ['pages on the web'] }],
+      })
+      render(<ChatPanel />)
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Earlier chats' }),
+      )
+      await userEvent.click(
+        await screen.findByRole('button', { name: /^Fix it/ }),
+      )
+      await waitFor(() =>
+        expect(picker().textContent).toBe('Approve all actions'),
+      )
+      expect(
+        screen.getByText(/so each action waits for you again/),
+      ).toBeTruthy()
+    })
   })
 
   it('opens and deletes earlier chats', async () => {
@@ -461,6 +510,7 @@ describe('the chat', () => {
       asked_at: answer.asked_at,
       state: 'pending',
       by_itself: false,
+      ahead: false,
       decided_name: null,
       decided_at: null,
       finished_at: null,
@@ -1018,7 +1068,12 @@ describe('the chat', () => {
         expect(api.askAssistant).toHaveBeenLastCalledWith({
           data: {
             env: 'prod',
-            ask: { kind: 'chat', chat: 'c1', after: { ask: 'q1', number: 0 } },
+            ask: {
+              kind: 'chat',
+              chat: 'c1',
+              after: { ask: 'q1', number: 0 },
+              approve_all: false,
+            },
           },
         }),
       )

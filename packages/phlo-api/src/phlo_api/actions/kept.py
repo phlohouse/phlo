@@ -115,6 +115,10 @@ class Request(WireModel):
     reason: str | None = None
     # It ran because the project lets it, and nobody looked.
     by_itself: bool = False
+    # Someone wants it to end once the step that runs now is over.
+    ends_early: bool = False
+    # Whoever approved it had approved all actions of their chat, and did not see this one.
+    ahead: bool = False
     # Do not stop before a step that ends something.
     run_all: bool = False
     # The request that this one takes back, and the one that takes this back.

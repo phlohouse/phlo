@@ -36,6 +36,7 @@ const inShort = {
   state: requestStateSchema,
   /** It ran because the project lets it, and nobody looked. */
   by_itself: z.boolean(),
+  ahead: z.boolean(),
   decided_name: z.string().nullable(),
   decided_at: z.string().nullable(),
   finished_at: z.string().nullable(),
