@@ -336,6 +336,9 @@ def test_superset_charts_the_tables_of_a_puddle() -> None:
     ) as project:
         try:
             _build(project)
+            project.write("semantic/names.yml", METRICS)
+            # The API runs already, and does not know Superset yet.
+            project.phlo("services", "add", "phlo-api", timeout=600)
             project.phlo("services", "add", "superset", timeout=1800)
             superset = requests.Session()
             superset.headers["Referer"] = project.url("superset", "/")
@@ -364,6 +367,9 @@ def test_superset_charts_the_tables_of_a_puddle() -> None:
             schemas = ask("GET", f"database/{database['id']}/schemas/").json()["result"]
             assert "gold" in schemas
             assert not query("delete from gold.by_name").ok
+            (dataset,) = ask("GET", "dataset/").json()["result"]
+            described = ask("GET", f"dataset/{dataset['id']}").json()["result"]
+            assert "revenue" in {metric["metric_name"] for metric in described["metrics"]}
             assert _rows(project, "select * from gold.by_name order by name") == ROWS
         finally:
             project.phlo("services", "stop", check=False)

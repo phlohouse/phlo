@@ -17,7 +17,7 @@ import os
 import re
 import shutil
 import subprocess
-from collections.abc import Collection, Iterable
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -236,8 +236,17 @@ def _build(root: Path, services: Iterable[str]) -> None:
         raise click.ClickException(f"Could not build {', '.join(made)}.")
 
 
-def start(root: Path, wanted: Iterable[str] = (), *, build: bool = False) -> None:
-    """Start these tools, or all, with their helpers. Raises NotStarted, or says what lacks."""
+def start(
+    root: Path,
+    wanted: Iterable[str] = (),
+    *,
+    build: bool = False,
+    restart_processes: Callable[[], None] = lambda: None,
+) -> None:
+    """Start these tools, or all, with their helpers. Raises NotStarted, or says what lacks.
+
+    ``restart_processes`` runs once they answer, before the last steps of their setup.
+    """
     known, found = ServiceDiscovery().discover(), rendered(root)
     wanted = [name for name in wanted if name in found] or names(root)
     if not wanted:
@@ -256,7 +265,12 @@ def start(root: Path, wanted: Iterable[str] = (), *, build: bool = False) -> Non
     start_new(
         phlo_dir=phlo_dir, project_name=project_name, profile_names=profiles, service_names=services
     )
-    finish_setup(phlo_dir=phlo_dir, project_name=project_name, started=services)
+    finish_setup(
+        phlo_dir=phlo_dir,
+        project_name=project_name,
+        started=services,
+        restart_processes=restart_processes,
+    )
     forget_stopped(root, services)
 
 

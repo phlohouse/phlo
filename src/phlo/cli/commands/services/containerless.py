@@ -337,12 +337,18 @@ def add(names: list[str], *, start_now: bool = True) -> dict[str, object]:
     clear_config_cache()
     click.echo(f"Updated: {changed_names(change.settings)}")
     restarts = [part.name for part in change.restarts]
+    given_new: list[str] = []
+
+    def give_new_settings() -> None:
+        given_new.extend(restarts)
+        processes.restart(restarts)
+
     try:
         set_up()
         if start_now:
-            start(names)
-            # Last, so that nothing else has noticed a service that did not start.
-            processes.restart(restarts)
+            # Those that run get their new settings once the new ones answer, so that nothing
+            # else has noticed a service that did not start.
+            start(names, restart_others=give_new_settings)
             result["started"] = True
     except (click.ClickException, NotStarted) as exc:
         click.echo("Putting the project back as it was...")
@@ -356,8 +362,10 @@ def add(names: list[str], *, start_now: bool = True) -> dict[str, object]:
             remove_new_volumes(get_project_name(), volumes, engine=engine)
         before.put_back()
         clear_config_cache()
-        if down := already & set(restarts) - set(processes.running(root)):
-            processes.restart(down)
+        # Those that have their new settings already get the old ones back.
+        down = set(restarts) - set(processes.running(root))
+        if again := already & (down | set(given_new)):
+            processes.restart(again)
         raise user_error(
             f"{_said(exc)}\nThe project is as it was before.",
             reason_code="service_not_started",
@@ -384,8 +392,13 @@ def start(
     detach: bool = True,
     timeout: float | None = None,
     build: bool = False,
+    restart_others: Callable[[], None] = lambda: None,
 ) -> None:
-    """Start the named services, or all that are enabled, with what they need."""
+    """Start the named services, or all that are enabled, with what they need.
+
+    ``restart_others`` gives services that run already what they need to know the new ones. It
+    runs once those answer, before the last steps of a tool's setup, which may ask the others.
+    """
     root = Path.cwd()
     names = list(names)
     services = _selected(names or _enabled(root))
@@ -429,7 +442,9 @@ def start(
         start_with_services(root, {service.name for service in services})
     if tools:
         # After the processes, which they may need, and which run without any engine.
-        container_tools.start(root, tools, build=build)
+        container_tools.start(root, tools, build=build, restart_processes=restart_others)
+    else:
+        restart_others()
     if show:
         _show_observatory(root, timeout or _STARTUP_SECONDS)
     if not detach:
