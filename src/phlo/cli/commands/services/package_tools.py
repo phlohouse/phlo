@@ -18,7 +18,7 @@ from packaging.utils import canonicalize_name
 from phlo.cli.commands.services.change_plan import Part, ServiceChange
 from phlo.cli.commands.services.project_before import ProjectBefore, uninstall
 from phlo.cli.commands.services.running import restart_project_runtimes
-from phlo.cli.commands.services.tool_use import refuse_no_use
+from phlo.cli.commands.services.tool_use import refuse_no_use, with_brought
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import confirm_action, user_error
 from phlo.config.project import runs_without_containers
@@ -83,7 +83,9 @@ def comes_along(root: Path, tool: RegistryPlugin) -> bool:
 def check_add(tools: list[RegistryPlugin]) -> ServiceChange:
     """What adding these would change. Nothing is changed or installed."""
     _refuse_no_use(tools)
-    new = [tool.package for tool in tools if not is_installed(tool)]
+    known = package_tools()
+    wanted = [known[name] for name in with_brought(tool.name for tool in tools)]
+    new = [tool.package for tool in wanted if not is_installed(tool)]
     _released(new)
     return ServiceChange(packages=new, restarts=_readers(Path.cwd()) if new else [])
 
@@ -104,9 +106,6 @@ def add(tools: list[RegistryPlugin], *, restart: bool = True) -> dict[str, objec
         if restart:
             _restart(root, change.restarts)
     click.echo(f"{', '.join(tool.tool.title for tool in tools if tool.tool)} is in the project.")
-    for tool in tools:
-        if tool.tool and (guide := tool.tool.guide or tool.homepage):
-            click.echo(f"How to use {tool.tool.title}: {guide}")
     return {
         "profiles": [],
         "services": [],

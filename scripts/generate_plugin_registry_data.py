@@ -35,7 +35,9 @@ def generate() -> str:
     registry = json.loads(CANONICAL_REGISTRY.read_text(encoding="utf-8"))
     cards = tool_cards()
     for name, plugin in registry["plugins"].items():
-        plugin.pop("tool", None)
+        # A package that runs no service has its card only here.
+        if not plugin.get("tool", {}).get("only_package"):
+            plugin.pop("tool", None)
         if name in cards:
             plugin["tool"] = cards[name]
     text = json.dumps(registry, indent=2, ensure_ascii=False) + "\n"

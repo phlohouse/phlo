@@ -18,6 +18,7 @@ from phlo.hostjobs import helper as helper_module
 from phlo.hostjobs import kinds, store
 from phlo.hostjobs.helper import Helper
 from phlo.plugins.compose.git_source import GitInstall
+from phlo.plugins.registry_client import list_registry_plugins
 from phlo.process_lock import lock_file, lock_is_free
 
 
@@ -593,6 +594,14 @@ def test_a_shown_command_runs_as_it_is_shown(kind: str, details: dict, words: st
             kinds.checked(kind, {name: bad})
 
 
+def test_a_tool_says_which_command_makes_it_ready() -> None:
+    entry, fitting = kinds.checked("tools.first", {"name": "openmetadata"})
+    assert entry.command(fitting).arguments == ["openmetadata", "sync"]
+    entry, fitting = kinds.checked("tools.first", {"name": "pgweb"})
+    with pytest.raises(kinds.UnknownHostJob, match="needs no command"):
+        entry.command(fitting)
+
+
 @pytest.mark.parametrize(("words", "state"), [("hinted", "done"), ("broken", "failed")])
 def test_nothing_that_a_private_command_says_stays_with_the_job(
     root: Path, monkeypatch: pytest.MonkeyPatch, words: str, state: str
@@ -671,10 +680,21 @@ def test_every_command_a_page_may_run_is_one_that_phlo_has(
         kinds.AClient: {"client": "duckdb"},
         kinds.Nothing: {},
     }
-    for entry in kinds.KINDS.values():
-        if not entry.prints:
-            continue
-        words = entry.command(entry.details.model_validate(fits[entry.details])).arguments
+    tools = [
+        plugin.name
+        for plugin in list_registry_plugins()
+        if plugin.tool and plugin.tool.first_command
+    ]
+    asked = [
+        *((kinds.KINDS["tools.first"], {"name": name}) for name in tools),
+        *(
+            (entry, fits[entry.details])
+            for entry in kinds.KINDS.values()
+            if entry.prints and entry.name != "tools.first"
+        ),
+    ]
+    for entry, details in asked:
+        words = entry.command(entry.details.model_validate(details)).arguments
         command, context = cli, None
         while hasattr(command, "commands") or hasattr(command, "get_command"):
             context = click.Context(command, parent=context)

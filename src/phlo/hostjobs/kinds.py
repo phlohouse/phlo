@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shlex
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -480,6 +481,17 @@ def _access(details: AccessSql) -> Command:
     )
 
 
+def _first_command(details: ATool) -> Command:
+    """What the tool itself says to run once it is in, such as ``phlo catalog sync``."""
+    # Only this kind looks at the project's packages, which takes a while.
+    from phlo.cli.commands.services.tool_use import cards_of
+
+    for card in cards_of([details.name]).values():
+        if card.first_command:
+            return Command(shlex.split(card.first_command)[1:])
+    raise UnknownHostJob(f"{details.name} needs no command before it is of use.")
+
+
 def _tidy(details: TablesToTidy) -> Command:
     keep = ["--keep-days", str(details.keep_days)]
     return Command(["storage", "tidy", *details.tables, *keep, "--json"])
@@ -669,6 +681,13 @@ KINDS: dict[str, HostJobKind] = {
             command=lambda details: Command(
                 ["services", "remove", details.name, "--yes", "--json"]
             ),
+        ),
+        HostJobKind(
+            name="tools.first",
+            title="Make a tool ready to use",
+            details=ATool,
+            command=_first_command,
+            prints=True,
         ),
         HostJobKind(
             name="storage.look",

@@ -1,6 +1,7 @@
 /** One tool: how it stands, what adding or removing it changes, and the button that does it. */
 import * as React from 'react'
 import { Link, useRouter } from '@tanstack/react-router'
+import { CommandLine } from '@/components/activity/command-line'
 import { ByAdmins } from '@/components/host/ask-block'
 import { HostProgress } from '@/components/host/change-dialog'
 import { NotSeen } from '@/components/host/not-seen'
@@ -75,6 +76,7 @@ export function ToolPane({
       <Facts tool={tool} />
       <ToolDown tool={tool} env={env} />
       <Work tool={tool} work={work} />
+      {tool.no_use ? null : <Use tool={tool} />}
       {work.busy ? null : (
         <Change
           env={env}
@@ -184,22 +186,53 @@ function Work({
   ) : null
 }
 
-/** What to do next with a tool that has no page of its own to open. */
-function Guide({ tool }: { tool: Tool }) {
-  if (!tool.guide) return null
+/** What someone gets from the tool, and what they do before it is of use. */
+function Use({ tool }: { tool: Tool }) {
+  const { shows, first, first_command: command, guide } = tool
   return (
-    <Block title={tool.added ? 'What to do next' : 'Once it is in'}>
-      <p className="m-0 text-text-2">
-        <a
-          href={tool.guide}
-          target="_blank"
-          rel="noreferrer"
-          className="underline"
+    <>
+      {shows ? (
+        <Block title={tool.added ? 'What you see' : 'What you will see'}>
+          <p className="m-0 text-text-2">{shows}</p>
+        </Block>
+      ) : null}
+      {first || guide ? (
+        <Block
+          title={tool.added ? 'What to do first' : 'What to do once it is in'}
         >
-          How to use {tool.title}
-        </a>
-      </p>
-    </Block>
+          <div className="flex flex-col gap-2 text-text-2">
+            {first ? <p className="m-0">{first}</p> : null}
+            {command ? <FirstCommand tool={tool} command={command} /> : null}
+            {guide ? (
+              <a
+                href={guide}
+                target="_blank"
+                rel="noreferrer"
+                className="self-start underline"
+              >
+                How to use {tool.title}
+              </a>
+            ) : null}
+          </div>
+        </Block>
+      ) : null}
+    </>
+  )
+}
+
+/** It can only run once the tool is there. */
+function FirstCommand({ tool, command }: { tool: Tool; command: string }) {
+  return tool.added ? (
+    <CommandLine
+      command={command}
+      as={{
+        kind: 'tools.first',
+        details: { name: tool.name },
+        first: [`This makes ${tool.title} ready to use.`],
+      }}
+    />
+  ) : (
+    <code className="font-mono text-[12px]">{command}</code>
   )
 }
 
@@ -218,12 +251,9 @@ function Change({
 }) {
   if (tool.comes_along)
     return (
-      <>
-        <Notice strip>
-          Another package of this project brought it, so it stays.
-        </Notice>
-        <Guide tool={tool} />
-      </>
+      <Notice strip>
+        Another package of this project brought it, so it stays.
+      </Notice>
     )
   if (!canChange(tool))
     return (
@@ -251,7 +281,6 @@ function Change({
     )
   return (
     <>
-      <Guide tool={tool} />
       <ToolChanges tool={tool} change={change.result} />
       <ByAdmins
         command={`phlo services ${tool.added ? 'remove' : 'add'} ${tool.name}`}

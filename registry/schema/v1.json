@@ -90,7 +90,15 @@
               "type": "string",
               "enum": ["look", "bring_in", "find", "share", "run"]
             },
+            "shows": { "type": "string", "minLength": 1 },
+            "first": { "type": "string", "minLength": 1 },
+            "first_command": { "type": "string", "pattern": "^phlo " },
             "keeps": { "type": "string", "minLength": 1 },
+            "brings": {
+              "description": "The tools whose packages come into the project with this one.",
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 }
+            },
             "add_as": { "type": "string", "minLength": 1 },
             "opens": { "type": "string", "pattern": "^(/.*|[0-9]+)$" },
             "no_use_without_containers": { "type": "string", "minLength": 1 },

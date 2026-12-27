@@ -49,7 +49,7 @@ export function RunsProvider({
     if (!known.first)
       void work.ask({ kind: known.kind, details: known.details })
   }
-  const runner = (command: string) => {
+  const runner = (command: string, as?: KnownCommand) => {
     // Only administrators may ask the computer for anything.
     if (!access) return null
     if (command === HELPER)
@@ -60,7 +60,7 @@ export function RunsProvider({
             await router.invalidate()
           }
         : null
-    const known = knownCommand(command)
+    const known = as ?? knownCommand(command)
     if (known?.onlyHere && access.not_from_here !== null) return null
     return known && (() => start(command, known))
   }

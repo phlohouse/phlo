@@ -36,7 +36,7 @@ from phlo.cli.commands.services.running import (
     restart_services,
     running_services,
 )
-from phlo.cli.commands.services.tool_use import refuse_no_use
+from phlo.cli.commands.services.tool_use import cards_of, refuse_no_use, say_use, with_brought
 from phlo.cli.commands.services.uninstalled import check_uninstalled
 from phlo.cli.commands.services.utils import (
     PHLO_CONFIG_FILE,
@@ -56,7 +56,7 @@ from phlo.config.project import (
 from phlo.config.project_file import changed_names
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDiscovery
-from phlo.plugins.registry_client import RegistryPlugin, list_registry_plugins
+from phlo.plugins.registry_client import RegistryPlugin
 
 logger = get_logger(__name__)
 
@@ -123,10 +123,12 @@ def add_cmd(
         if output_json:
             echo_json(change.to_dict())
         else:
+            say_use(_read_request(service_name, profiles, services).names(), added=False)
             describe(change)
         return
     with progress_on_stderr(output_json):
         result = _add_services(service_name, profiles, services, no_start)
+        say_use(_read_request(service_name, profiles, services).names(), added=True)
         _offer_write_audit_publish(result)
     if output_json:
         echo_json(result)
@@ -190,17 +192,21 @@ def _require_project() -> tuple[Path, dict]:
 
 def _refuse_tools_of_no_use(names: list[str], config: dict) -> None:
     """Refuse, before anything is installed, a tool that cannot do its work here."""
-    known = ServiceDiscovery().discover()
-    published = {plugin.name: plugin.tool for plugin in list_registry_plugins()}
     added = {*names, *get_enabled_disabled_service_names(config)[0]}
-    for name in names:
-        if card := known[name].tool if name in known else published.get(name):
-            refuse_no_use(card, containers=True, added=added)
+    for card in cards_of(names).values():
+        refuse_no_use(card, containers=True, added=added)
 
 
 def _unknown(names: list[str]) -> list[str]:
     known = ServiceDiscovery().discover()
     return [name for name in names if name not in known]
+
+
+def _to_install(asked: _Asked) -> list[str]:
+    """The services whose packages the project lacks, with those that the asked ones bring."""
+    names = asked.names()
+    brought = [name for name in with_brought(names) if name not in names]
+    return _unknown([*asked.services, *brought])
 
 
 def check_add(
@@ -217,7 +223,7 @@ def check_add(
     phlo_dir, config = _require_project()
     asked = _read_request(service_name, profiles, services)
     _refuse_tools_of_no_use(asked.names(), config)
-    if unknown := _unknown(asked.services):
+    if unknown := _to_install(asked):
         return check_uninstalled(unknown, asked.names(), phlo_dir)
     names = asked.names()
     if not names:
@@ -277,7 +283,7 @@ def _add_services(
     asked = _read_request(service_name, profiles, services)
     _refuse_tools_of_no_use(asked.names(), config)
     before = ProjectBefore.of(Path.cwd())
-    unknown = _unknown(asked.services)
+    unknown = _to_install(asked)
     installed_packages = bool(unknown) and install_service_packages(unknown)
     try:
         if unknown := _unknown(asked.services):

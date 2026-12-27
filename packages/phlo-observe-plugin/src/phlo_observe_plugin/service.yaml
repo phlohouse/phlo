@@ -6,9 +6,15 @@ profile: observability
 
 tool:
   title: phlo-observe
-  does: Keep what happened in each run, step by step.
+  does: >-
+    Store each step of your runs, such as loads, models and checks, for programs that ask for it.
   group: run
+  shows: >-
+    Nothing new in Observatory: a run's page shows its steps and log with or without it. It has no
+    page of its own. Programs read it over HTTP, on port 10010 unless you changed that.
+  first: Run something. It has nothing from before you added it.
   keeps: What it recorded is kept, and is back when you add it again.
+  guide: https://phlohouse.com/docs/guides/add-observability#add-phlo-observe
 
 image: ghcr.io/phlohouse/phlo-observe/phlo-observer:0.3.0@sha256:96d4b2bbd7c2a4533980de027d8c2081d302ed78cd294789a50e298bfa31405b
 

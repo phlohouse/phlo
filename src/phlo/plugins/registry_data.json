@@ -14,8 +14,10 @@
       "core": false,
       "tool": {
         "title": "Airbyte",
-        "does": "Start the syncs of your own Airbyte or Airbyte Cloud, and run your models when they finish.",
+        "does": "Start the syncs of an Airbyte that you already run, or of Airbyte Cloud, and build your models when they finish. This does not install Airbyte.",
         "group": "bring_in",
+        "shows": "Nothing until you name a connection in the project. Then each sync is a run under All runs.",
+        "first": "Store the client id and secret of your Airbyte, and name a connection.",
         "only_package": true,
         "guide": "https://phlohouse.com/docs/guides/sync-airbyte-connections"
       }
@@ -60,10 +62,13 @@
       "verified": true,
       "tool": {
         "title": "ClickStack",
-        "does": "Search the logs, traces and measurements of every service in one place.",
+        "does": "Store the logs, timings and measurements of your runs and of phlo's own API, and search them in one place.",
         "group": "run",
+        "shows": "A website of its own, where you search them. Nothing new in Observatory.",
+        "first": "Create an account when its website asks for one, then run something. It has nothing from before you added it.",
         "keeps": "What it collected is kept, and is back when you add it again.",
-        "opens": "8080"
+        "opens": "8080",
+        "guide": "https://phlohouse.com/docs/guides/add-observability#add-clickstack"
       }
     },
     "oauth2-proxy": {
@@ -85,8 +90,9 @@
       "verified": true,
       "tool": {
         "title": "Traefik",
-        "does": "Give each web page of the lakehouse an address of its own.",
+        "does": "Open the main pages by name, such as http://observatory.phlo.localhost, in place of a port number.",
         "group": "run",
+        "shows": "Names for Observatory, the API, Superset and the parts of a lake, such as Dagster, Trino and MinIO. The old addresses keep working. Nothing new in Observatory.",
         "no_use_without_containers": "It gives containers an address, and this lakehouse's own services are not in any."
       }
     },
@@ -100,9 +106,12 @@
       "verified": true,
       "tool": {
         "title": "phlo-observe",
-        "does": "Keep what happened in each run, step by step.",
+        "does": "Store each step of your runs, such as loads, models and checks, for programs that ask for it.",
         "group": "run",
-        "keeps": "What it recorded is kept, and is back when you add it again."
+        "shows": "Nothing new in Observatory: a run's page shows its steps and log with or without it. It has no page of its own. Programs read it over HTTP, on port 10010 unless you changed that.",
+        "first": "Run something. It has nothing from before you added it.",
+        "keeps": "What it recorded is kept, and is back when you add it again.",
+        "guide": "https://phlohouse.com/docs/guides/add-observability#add-phlo-observe"
       }
     },
     "otel": {
@@ -115,9 +124,12 @@
       "verified": true,
       "tool": {
         "title": "OpenTelemetry",
-        "does": "Send what runs and checks did to a monitoring tool that you already have.",
+        "does": "Send the logs, timings and measurements of your runs to a monitoring system that you already have.",
         "group": "run",
-        "only_package": true
+        "shows": "Nothing new in Observatory. You look at them in that system.",
+        "first": "Give the address of that system in phlo.yaml. Until then, nothing is sent.",
+        "only_package": true,
+        "guide": "https://phlohouse.com/docs/guides/add-observability#send-data-to-a-system-you-already-have"
       }
     },
     "kafka": {
@@ -130,9 +142,12 @@
       "verified": false,
       "tool": {
         "title": "Kafka",
-        "does": "Take in events as they happen, such as orders or sensor readings.",
+        "does": "Run Kafka, which other programs send events to, such as orders or sensor readings. phlo loads them into a table every few minutes.",
         "group": "bring_in",
-        "keeps": "The events it holds are kept, and are back when you add it again."
+        "shows": "Nothing until you write a load. Then its table is under Tables, and its runs are under All runs. Kafka has no page of its own.",
+        "first": "Write a load that says which events go into which table.",
+        "keeps": "The events are kept for 7 days, also while the tool is out. Tables made from them stay.",
+        "guide": "https://phlohouse.com/docs/guides/load-from-kafka"
       }
     },
     "polaris": {
@@ -344,9 +359,10 @@
       "verified": true,
       "tool": {
         "title": "pgweb",
-        "does": "Look inside the PostgreSQL database from the browser.",
+        "does": "Look inside PostgreSQL, the database where phlo keeps its own records, and run SQL there. Your tables are not in it, except copies that you publish.",
         "group": "run",
-        "keeps": "The database itself does not change.",
+        "shows": "A website of its own. It does not ask who you are, and it can change and delete what it shows. Nothing new in Observatory.",
+        "keeps": "The database itself stays as it is.",
         "opens": "8081"
       }
     },
@@ -360,10 +376,14 @@
       "verified": true,
       "tool": {
         "title": "phlo-catalog",
-        "does": "Look tables up, and read what they mean and who owns them.",
+        "does": "Give everyone a place to look tables up: what they mean, who owns them, and what they are built from.",
         "group": "find",
+        "shows": "A new page in Observatory: Catalogue, under Data. Each run adds the tables that it built, and people add descriptions, owners and terms.",
+        "first": "Send it the tables that you already have:",
+        "first_command": "phlo catalog sync",
         "keeps": "What people wrote in it is kept, and is back when you add it again.",
         "opens": "/extensions/catalog",
+        "guide": "https://phlohouse.com/docs/guides/fill-a-data-catalogue#phlo-catalog",
         "no_use_without_containers": "It needs the pg_trgm extension of PostgreSQL, which the PostgreSQL of this lakehouse comes without."
       }
     },
@@ -377,8 +397,10 @@
       "verified": true,
       "tool": {
         "title": "Superset",
-        "does": "Make charts from your tables and put them together as dashboards.",
+        "does": "Make charts from your tables, and put them together as dashboards.",
         "group": "look",
+        "shows": "A website of its own, already connected to your tables through Trino. There are no dashboards in it yet. Nothing new in Observatory.",
+        "first": "Sign in as admin. The password is SUPERSET_ADMIN_PASSWORD, under Passwords and keys. Then make a chart.",
         "keeps": "Your dashboards are kept, and are back when you add it again.",
         "opens": "8088",
         "no_use_without_needs": "It asks Trino for its charts, and this lakehouse answers with DuckDB instead.",
@@ -397,10 +419,13 @@
       "verified": true,
       "tool": {
         "title": "Hasura",
-        "does": "Let other programs read the published tables over GraphQL.",
+        "does": "Let other programs read copies of the tables you choose, over GraphQL.",
         "group": "share",
-        "keeps": "The published tables stay in PostgreSQL.",
-        "opens": "8080",
+        "shows": "Nothing new in Observatory, and it has no page to look at: programs send their questions to port 8082, unless you changed that. Without sign-in, anyone who can reach it can read what you publish.",
+        "first": "Name the tables under exports.tables in phlo.yaml, and build each one. It serves nothing until then. Then tell Hasura about the new tables:",
+        "first_command": "phlo hasura auto-setup",
+        "keeps": "The copies stay in PostgreSQL.",
+        "guide": "https://phlohouse.com/docs/guides/expose-data#publish-tables-to-postgres",
         "no_use_without_containers": "It needs the pgcrypto extension of PostgreSQL, which the PostgreSQL of this lakehouse comes without."
       }
     },
@@ -423,9 +448,12 @@
       "verified": true,
       "tool": {
         "title": "PostgREST",
-        "does": "Let other programs read the published tables over HTTP.",
+        "does": "Let other programs read copies of the tables you choose, over HTTP.",
         "group": "share",
-        "keeps": "The published tables stay in PostgreSQL."
+        "shows": "Nothing new in Observatory, and it has no page to look at: programs ask for a table by name on port 3002, unless you changed that. Without sign-in, anyone who can reach it can read what you publish.",
+        "first": "Name the tables under exports.tables in phlo.yaml, and build each one. It serves nothing until then.",
+        "keeps": "The copies stay in PostgreSQL.",
+        "guide": "https://phlohouse.com/docs/guides/expose-data#publish-tables-to-postgres"
       }
     },
     "loki": {
@@ -438,9 +466,12 @@
       "verified": true,
       "tool": {
         "title": "Loki",
-        "does": "Keep the logs of every service, and find things in them.",
+        "does": "Store the logs that Alloy collects, so that you can search them in Grafana.",
         "group": "run",
+        "shows": "Nothing new in Observatory, whose Logs page does not need it. Loki has no page of its own either: you search it in Grafana.",
+        "first": "Add Grafana, which brings Alloy too. Loki stays empty until Alloy sends it logs.",
         "keeps": "The logs it holds are kept, and are back when you add it again.",
+        "guide": "https://phlohouse.com/docs/guides/add-observability#add-grafana-prometheus-and-loki",
         "no_use_without_containers": "It keeps the logs that Alloy collects from containers, and this lakehouse's own services are not in any."
       }
     },
@@ -454,10 +485,14 @@
       "verified": true,
       "tool": {
         "title": "Grafana",
-        "does": "See how the lakehouse itself is doing, as charts.",
+        "does": "See charts of how the lakehouse's services are doing, and search their logs. It is not for charts of your tables.",
         "group": "run",
+        "shows": "A website of its own, with two dashboards in the folder Phlo Lakehouse. They are made for a lake: Trino, Nessie, MinIO, PostgreSQL and Dagster. Nothing new in Observatory.",
+        "first": "Sign in as admin. The password is GRAFANA_ADMIN_PASSWORD, under Passwords and keys.",
         "keeps": "Its dashboards are kept, and are back when you add it again.",
+        "brings": ["prometheus", "loki", "alloy"],
         "opens": "3000",
+        "guide": "https://phlohouse.com/docs/guides/add-observability#add-grafana-prometheus-and-loki",
         "no_use_without_containers": "It draws what Prometheus and Loki collect from containers, and this lakehouse's own services are not in any."
       }
     },
@@ -471,10 +506,13 @@
       "verified": true,
       "tool": {
         "title": "Prometheus",
-        "does": "Measure the memory, speed and errors of every service.",
+        "does": "Measure how busy the services are, such as their memory and requests, and keep that for 30 days.",
         "group": "run",
+        "shows": "A page of its own, where you type a query to draw a line. Nothing new in Observatory.",
+        "first": "Add Grafana for charts that are ready to look at. Not every service has measurements to give.",
         "keeps": "What it measured is kept, and is back when you add it again.",
         "opens": "9090",
+        "guide": "https://phlohouse.com/docs/guides/add-observability#add-grafana-prometheus-and-loki",
         "no_use_without_containers": "It measures containers, and this lakehouse's own services are not in any."
       }
     },
@@ -488,8 +526,12 @@
       "verified": true,
       "tool": {
         "title": "Alloy",
-        "does": "Collect the logs of every service and send them to Loki.",
+        "does": "Collect what each of the lakehouse's services writes to its log, and pass it to Loki.",
         "group": "run",
+        "shows": "Nothing new in Observatory, whose Logs page does not need it. You read these logs in Grafana.",
+        "first": "Add Grafana too, to read what it collects. Loki comes with Alloy.",
+        "brings": ["loki"],
+        "guide": "https://phlohouse.com/docs/guides/add-observability#add-grafana-prometheus-and-loki",
         "no_use_without_containers": "It collects the logs of containers, and this lakehouse's own services are not in any."
       }
     },
@@ -548,10 +590,14 @@
       "verified": true,
       "tool": {
         "title": "OpenMetadata",
-        "does": "Look tables up in a large catalogue with glossaries and ownership. It needs a lot of memory.",
+        "does": "Look tables up in a large, separate catalogue with glossaries and ownership. It needs about 3 GB of memory. phlo-catalog is the light choice.",
         "group": "find",
+        "shows": "A website of its own. Its first start takes several minutes. Nothing new in Observatory.",
+        "first": "Sign in as admin@open-metadata.org, with the password OPENMETADATA_PASSWORD from Passwords and keys. Then send it your tables, and again when there are new ones:",
+        "first_command": "phlo openmetadata sync",
         "keeps": "What people wrote in it is kept, and is back when you add it again.",
         "opens": "8585",
+        "guide": "https://phlohouse.com/docs/guides/fill-a-data-catalogue#openmetadata",
         "no_use_without_needs": "It gets its tables from Nessie, and this lakehouse keeps them in DuckLake instead.",
         "needs": {
           "catalog": "nessie"
@@ -587,9 +633,12 @@
       "core": false,
       "tool": {
         "title": "ClickHouse",
-        "does": "Answer questions about very large tables in a moment.",
+        "does": "Run ClickHouse, a database that answers questions about very large tables fast. It starts empty: your tables stay where they are.",
         "group": "look",
-        "keeps": "What it stores is kept, and is back when you add it again."
+        "shows": "Nothing changes until you use it. In a notebook you can then choose it for a cell.",
+        "first": "Change the project's settings to keep its tables there. That is easiest in a new project, because tables that you already have do not move.",
+        "keeps": "What it stores is kept, and is back when you add it again.",
+        "guide": "https://phlohouse.com/docs/guides/keep-tables-in-clickhouse"
       }
     },
     "clickhouse-setup": {
@@ -613,8 +662,10 @@
       "core": false,
       "tool": {
         "title": "Fivetran",
-        "does": "Start the syncs of your Fivetran account, and run your models when they finish.",
+        "does": "Start the syncs of your Fivetran account, and build your models when they finish. Fivetran copies the data to its own destination, which this lakehouse has to be able to read.",
         "group": "bring_in",
+        "shows": "Fivetran is a choice under Sources, Add a source. Once you add a connection there, each sync is a run under All runs.",
+        "first": "Store your Fivetran API key and secret, and add a connection.",
         "only_package": true,
         "opens": "/sources?tab=add",
         "guide": "https://phlohouse.com/docs/guides/sync-fivetran-connections"
@@ -631,8 +682,11 @@
       "core": false,
       "tool": {
         "title": "Snowflake",
-        "does": "Read tables from Snowflake, and send finished tables to it. Sling does the copying.",
+        "does": "Copy tables from Snowflake, and send finished tables to it.",
         "group": "bring_in",
+        "shows": "Nothing until you describe a copy in the project. Then the table is under Tables.",
+        "first": "Store the key of your Snowflake account, and describe the connection in phlo.yaml. Sling, which does the copying, comes with it.",
+        "brings": ["sling"],
         "only_package": true,
         "guide": "https://phlohouse.com/docs/guides/connect-warehouses"
       }
@@ -648,8 +702,11 @@
       "core": false,
       "tool": {
         "title": "BigQuery",
-        "does": "Read tables from BigQuery, and send finished tables to it. Sling does the copying.",
+        "does": "Copy tables from BigQuery, and send finished tables to it.",
         "group": "bring_in",
+        "shows": "Nothing until you describe a copy in the project. Then the table is under Tables.",
+        "first": "Store the key of your BigQuery project, and describe the connection in phlo.yaml. Sling, which does the copying, comes with it.",
+        "brings": ["sling"],
         "only_package": true,
         "guide": "https://phlohouse.com/docs/guides/connect-warehouses"
       }
@@ -665,8 +722,11 @@
       "core": false,
       "tool": {
         "title": "Databricks",
-        "does": "Read tables from Databricks, and send finished tables to it. Sling does the copying.",
+        "does": "Copy tables from Databricks, and send finished tables to it.",
         "group": "bring_in",
+        "shows": "Nothing until you describe a copy in the project. Then the table is under Tables.",
+        "first": "Store the token of your Databricks account, and describe the connection in phlo.yaml. Sling, which does the copying, comes with it.",
+        "brings": ["sling"],
         "only_package": true,
         "guide": "https://phlohouse.com/docs/guides/connect-warehouses"
       }
@@ -682,8 +742,10 @@
       "core": false,
       "tool": {
         "title": "Files",
-        "does": "Load documents, spreadsheets and emails from a folder, a bucket, SFTP or a mailbox.",
+        "does": "Load the text and rows of documents, spreadsheets and emails from a folder, a bucket, SFTP or a mailbox, and load them again when they change.",
         "group": "bring_in",
+        "shows": "Files is a choice under Sources, Add a source. Each source you add makes two tables: one lists the files, the other has what is in them.",
+        "first": "Say where the files are, in that form.",
         "only_package": true,
         "opens": "/sources?tab=add",
         "guide": "https://phlohouse.com/docs/guides/load-files"
@@ -700,8 +762,10 @@
       "core": false,
       "tool": {
         "title": "Sling",
-        "does": "Copy tables from another database or a warehouse, and keep the copies up to date.",
+        "does": "Copy tables from another database or a warehouse, such as PostgreSQL, MySQL or Snowflake, and keep the copies up to date.",
         "group": "bring_in",
+        "shows": "Sling is a choice under Sources, Add a source. Each copy you describe is a table under Tables, and its runs are under All runs.",
+        "first": "Store the address of the database, and say which table to copy.",
         "only_package": true,
         "opens": "/sources?tab=add",
         "guide": "https://phlohouse.com/docs/guides/copy-tables-from-a-database"
@@ -718,8 +782,11 @@
       "core": false,
       "tool": {
         "title": "MCP server",
-        "does": "Let an AI assistant look at the lakehouse, with only the access you give it.",
+        "does": "Let an AI assistant look at your tables, runs and models. It can change nothing unless you turn that on. In a project without sign-in, it can read everything.",
         "group": "share",
+        "shows": "Nothing new in Observatory. The assistant can then answer questions about the lakehouse.",
+        "first": "Connect your assistant. This does it for Claude Code; Cursor, VS Code and Amp work the same way:",
+        "first_command": "phlo mcp install claude-code",
         "only_package": true
       }
     }

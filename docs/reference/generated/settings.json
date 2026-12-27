@@ -5896,7 +5896,7 @@
     },
     {
       "default": 8082,
-      "description": "Hasura console and API port",
+      "description": "Hasura API port",
       "environment_names": [
         "HASURA_PORT"
       ],

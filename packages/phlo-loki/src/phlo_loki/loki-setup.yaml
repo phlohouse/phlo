@@ -1,5 +1,5 @@
 name: loki-setup
-description: Prepare Loki storage for its fixed non-root identity
+description: Prepares the place where Loki keeps logs
 category: observability
 default: false
 profile: observability

@@ -6,11 +6,18 @@ profile: observability
 
 tool:
   title: Prometheus
-  does: Measure the memory, speed and errors of every service.
+  does: >-
+    Measure how busy the services are, such as their memory and requests, and keep that for 30
+    days.
   group: run
+  shows: A page of its own, where you type a query to draw a line. Nothing new in Observatory.
+  first: >-
+    Add Grafana for charts that are ready to look at. Not every service has measurements to give.
   keeps: What it measured is kept, and is back when you add it again.
   opens: "9090"
-  no_use_without_containers: It measures containers, and this lakehouse's own services are not in any.
+  guide: https://phlohouse.com/docs/guides/add-observability#add-grafana-prometheus-and-loki
+  no_use_without_containers: >-
+    It measures containers, and this lakehouse's own services are not in any.
 
 image: ${PROMETHEUS_IMAGE:-prom/prometheus:v3.13.1@sha256:3c42b892cf723fa54d2f262c37a0e1f80aa8c8ddb1da7b9b0df9455a35a7f893}
 

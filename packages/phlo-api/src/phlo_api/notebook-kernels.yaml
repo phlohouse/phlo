@@ -1,17 +1,20 @@
 # Companion service for phlo-api: runs Observatory notebook kernels.
 name: phlo-notebook-kernels
-description: Observatory notebook kernels, one Unix user per kernel; kernel network is sealed by default (notebooks.kernel_network in phlo.yaml)
+description: Runs the Python of notebooks, closed off from the rest unless you open it
 category: api
 default: false
 profile: notebooks
 
 tool:
     title: Notebooks
-    does: Mix queries and Python on one page, and keep the working next to the answer.
+    does: Run SQL and Python side by side on one page, and keep the working next to the answer.
     group: look
+    shows: >-
+        The page Notebooks, under Build, can run Python. Before you add this, it only shows notebooks.
     keeps: Your notebooks stay in the project's notebooks folder.
     add_as: notebooks
-    opens: "/notebooks"
+    opens: /notebooks
+    guide: https://phlohouse.com/docs/guides/use-notebooks
 
 # What people can choose about it in phlo.yaml.
 settings:

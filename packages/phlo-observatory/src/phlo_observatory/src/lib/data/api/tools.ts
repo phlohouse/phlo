@@ -10,6 +10,11 @@ const toolSchema = z.object({
   title: z.string(),
   does: z.string(),
   group: z.enum(['look', 'bring_in', 'find', 'share', 'run']),
+  // What someone sees once it is in, also when that is nothing.
+  shows: z.string().nullable(),
+  // What someone has to do before it is of use, and the one command that does it.
+  first: z.string().nullable(),
+  first_command: z.string().nullable(),
   keeps: z.string().nullable(),
   added: z.boolean(),
   running: z.boolean(),

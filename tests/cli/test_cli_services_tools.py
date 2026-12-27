@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import jsonschema
@@ -11,7 +13,7 @@ from click.testing import CliRunner
 
 from phlo.cli.commands.services import tools as tools_module
 from phlo.cli.commands.services.add import add_cmd
-from phlo.cli.commands.services.tool_use import why_no_use
+from phlo.cli.commands.services.tool_use import say_use, why_no_use, with_brought
 from phlo.cli.templates.stacks import STACKS
 from phlo.plugins.discovery.services import ServiceDiscovery
 from phlo.plugins.discovery.tool_card import ToolCard
@@ -220,3 +222,43 @@ def test_a_first_party_package_that_someone_adds_by_hand_is_on_the_list() -> Non
     # Lineage is a part of the API. The others are for people who work on phlo.
     not_for_a_lakehouse = {"phlo-lineage", "phlo-testing", "phlo-observatory-example"}
     assert packages - listed == stack | always | not_for_a_lakehouse
+
+
+def test_every_tool_says_what_someone_will_see_and_what_to_do(project: Path) -> None:
+    tools = _listed()
+    assert not [name for name, tool in tools.items() if not tool["shows"]]
+    # A command stands below the sentence that says why to run it.
+    assert not [name for name, tool in tools.items() if tool["first_command"] and not tool["first"]]
+
+
+def test_a_service_starts_the_tools_that_it_brings() -> None:
+    known = ServiceDiscovery().discover()
+    brings = {name: set(service.tool.brings) for name, service in known.items() if service.tool}
+    assert brings["grafana"] == {"prometheus", "loki", "alloy"}
+    assert all(brought <= set(known[name].depends_on) for name, brought in brings.items())
+
+
+def test_what_comes_with_a_tool_is_named_once() -> None:
+    assert with_brought(["loki", "grafana"]) == ["loki", "grafana", "prometheus", "alloy"]
+    assert with_brought(["snowflake"]) == ["snowflake", "sling"]
+
+
+def test_adding_a_tool_says_what_to_do_first(capsys: pytest.CaptureFixture[str]) -> None:
+    # The second by the name people type, which is not that of its service.
+    say_use(["catalog", "notebooks"], added=True)
+    said = capsys.readouterr().out
+    assert "What you see: A new page in Observatory" in said
+    assert "What to do first: " in said and "\n  phlo catalog sync\n" in said
+    assert "How to use Notebooks: https://" in said
+
+
+def test_the_registry_script_changes_nothing_that_is_up_to_date() -> None:
+    root = Path(__file__).parents[2]
+    done = subprocess.run(
+        [sys.executable, "scripts/generate_plugin_registry_data.py", "--check"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stdout + done.stderr

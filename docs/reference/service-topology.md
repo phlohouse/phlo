@@ -30,7 +30,7 @@ To use another port, set the variable in brackets, for example `DAGSTER_PORT: 10
 | `dbos-worker` | None | `nessie`, `postgres`, `trino` |  | `name` | [phlo-dbos](../../packages/phlo-dbos/src/phlo_dbos/service.yaml) |
 | `dex` | 5556 (`DEX_PORT`) | Nothing |  | `name` | [phlo-oauth2-proxy](../../packages/phlo-oauth2-proxy/src/phlo_oauth2_proxy/dex.yaml) |
 | `gateway` | None | `oauth2-proxy` |  | `name` | [phlo-oauth2-proxy](../../packages/phlo-oauth2-proxy/src/phlo_oauth2_proxy/gateway.yaml) |
-| `grafana` | 3003 (`GRAFANA_PORT`) | `loki`, `postgres`, `prometheus` |  | `observability` | [phlo-grafana](../../packages/phlo-grafana/src/phlo_grafana/service.yaml) |
+| `grafana` | 3003 (`GRAFANA_PORT`) | `alloy`, `loki`, `postgres`, `postgres-exporter`, `prometheus` |  | `observability` | [phlo-grafana](../../packages/phlo-grafana/src/phlo_grafana/service.yaml) |
 | `hasura` | 8082 (`HASURA_PORT`) | `postgres` |  | `api` | [phlo-hasura](../../packages/phlo-hasura/src/phlo_hasura/service.yaml) |
 | `kafka` | 10021 (`KAFKA_PORT`) | Nothing |  | `name` | [phlo-kafka](../../packages/phlo-kafka/src/phlo_kafka/service.yaml) |
 | `loki` | 3100 (`LOKI_PORT`) | `loki-setup` |  | `observability` | [phlo-loki](../../packages/phlo-loki/src/phlo_loki/service.yaml) |

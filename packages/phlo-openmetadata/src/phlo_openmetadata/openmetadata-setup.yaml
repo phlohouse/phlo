@@ -1,5 +1,5 @@
 name: openmetadata-setup
-description: OpenMetadata database migrations
+description: Prepares the database of OpenMetadata
 category: catalog
 default: false
 profile: openmetadata
