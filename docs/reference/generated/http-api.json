@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 329,
+  "endpoint_count": 330,
   "endpoints": [
     {
       "deprecated": false,
@@ -2701,6 +2701,17 @@
       "operation_id": "v1_query_history_api_v1_queries_history_get",
       "path": "/api/v1/queries/history",
       "summary": "V1 Query History",
+      "tags": [
+        "v1 query workspace"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Run a query and answer with its rows, for a program that waits. It changes nothing.",
+      "method": "POST",
+      "operation_id": "v1_query_rows_api_v1_queries_rows_post",
+      "path": "/api/v1/queries/rows",
+      "summary": "V1 Query Rows",
       "tags": [
         "v1 query workspace"
       ]

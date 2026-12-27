@@ -16,7 +16,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 - `http://localhost:4000/docs` shows the parameters and answers of each one, and lets you try it.
 - The API is alpha: it can still change between releases. The [stability policy](stability-policy.md) has the rules.
 
-## Endpoints (329)
+## Endpoints (330)
 
 ### action-availability
 
@@ -535,6 +535,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `POST /api/v1/queries` | Run SQL: a query, or a change to the tables that your role lets you change. |
 | `POST /api/v1/queries/explain` | Show how the engine would run a query, without running it. |
 | `GET /api/v1/queries/history` | List the queries that finished, with your own SQL. That of others is left out. |
+| `POST /api/v1/queries/rows` | Run a query and answer with its rows, for a program that waits. It changes nothing. |
 | `GET /api/v1/queries/saved` | List your own saved queries and those of the workspace. |
 | `POST /api/v1/queries/saved` | Save a query, for yourself or for the workspace. |
 | `DELETE /api/v1/queries/saved/{query_id}` | Delete a saved query: one of yours, or one of the workspace. |

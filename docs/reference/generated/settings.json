@@ -6784,6 +6784,18 @@
     },
     {
       "default": null,
+      "description": "Token by which Superset reads tables through the API, for a query engine without an address of its own, such as DuckDB",
+      "environment_names": [
+        "SUPERSET_API_TOKEN"
+      ],
+      "name": "SUPERSET_API_TOKEN",
+      "package": "phlo-superset",
+      "required": false,
+      "secret": true,
+      "service": "superset"
+    },
+    {
+      "default": null,
       "description": "Superset secret key for session encryption",
       "environment_names": [
         "SUPERSET_SECRET_KEY"

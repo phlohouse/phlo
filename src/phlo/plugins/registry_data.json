@@ -409,14 +409,10 @@
         "title": "Superset",
         "does": "Make charts from your tables, and put them together as dashboards.",
         "group": "look",
-        "shows": "A website of its own, already connected to your tables through Trino. There are no dashboards in it yet. Nothing new in Observatory.",
+        "shows": "A website of its own, already connected to your tables. There are no dashboards in it yet. Nothing new in Observatory.",
         "first": "Sign in as admin. The password is SUPERSET_ADMIN_PASSWORD, under Passwords and keys. Then make a chart.",
         "keeps": "Your dashboards are kept, and are back when you add it again.",
-        "opens": "8088",
-        "no_use_without_needs": "It asks Trino for its charts, and this lakehouse answers with DuckDB instead.",
-        "needs": {
-          "query_engine": "trino"
-        }
+        "opens": "8088"
       }
     },
     "hasura": {

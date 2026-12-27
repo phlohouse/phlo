@@ -35,7 +35,21 @@ Metabase, through Trino SQL
   SSL / HTTPS  off
 ```
 
-[Connect tools](connect-tools.md) covers read-only sign-ins and tools outside your network. For dashboards inside the stack, run `phlo services add superset`.
+[Connect tools](connect-tools.md) covers read-only sign-ins and tools outside your network.
+
+### Make dashboards in Superset
+
+```bash
+uv run phlo services add superset
+```
+
+This works on a puddle, a pond and a lake. Superset comes up with your tables already connected. On a lake, it sends its queries to Trino. On a puddle and a pond, DuckDB runs inside Phlo's API, so Superset sends them to the API. You do not install a driver or type an address.
+
+- **It only reads.** Loads carry on while people look at charts.
+- **It sees what you let it see.** To hide columns or rows from Superset, name the user `superset` in your [access rules](../reference/access-policies.md#superset).
+- **One chart can show up to 100,000 rows** on a puddle and a pond. Superset tells you when a query returns more than that, so add a `LIMIT` or group the rows.
+
+[Metrics that you define](define-metrics.md) appear in Superset too. If you add Superset before your first load, run `uv run phlo semantic publish` once the tables are there.
 
 ## Publish tables to Postgres
 

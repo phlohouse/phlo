@@ -765,6 +765,8 @@ async def _execute_session(session: QuerySession) -> None:
     except ReadOnlyQueryUnavailable as exc:
         session.status = "cancelled" if session.cancel_requested else "failed"
         if not session.cancel_requested:
+            # The caller is not told why, since it can name hosts and files.
+            logger.warning("query_engine_unavailable", env=session.env, error=str(exc))
             session.error = (
                 str(exc)
                 if session.change is not None
@@ -1028,6 +1030,7 @@ async def _catalog_read(workspace: Workspace, sql: str, limit: int) -> dict[str,
     except ReadOnlyQueryRejected as exc:
         raise BackendUnavailableError("The engine refused to list this catalog level.") from exc
     except (ReadOnlyQueryUnavailable, ReadOnlyQueryLimitExceeded) as exc:
+        logger.warning("query_catalog_unavailable", error=str(exc))
         raise BackendUnavailableError("Query catalog is unavailable.") from exc
 
 
@@ -1196,6 +1199,7 @@ async def v1_query_catalog_details(
     try:
         described = await browser.describe_table(workspace.scope, schema, table, kind, pairs)
     except (ReadOnlyQueryUnavailable, ReadOnlyQueryLimitExceeded) as exc:
+        logger.warning("query_catalog_unavailable", error=str(exc))
         raise BackendUnavailableError("Query catalog is unavailable.") from exc
     words = await asyncio.to_thread(described_in_project, project_root(), f"{schema}.{table}")
     comments = {

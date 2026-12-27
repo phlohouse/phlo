@@ -370,6 +370,23 @@ def test_generator_rejects_symlinks_at_and_below_output_directory(tmp_path, boun
     assert link.is_symlink()
 
 
+def test_what_python_compiled_in_a_package_is_not_copied(tmp_path):
+    """pip compiles what it installs, also code that is only there for a container."""
+    source = tmp_path / "package"
+    (source / "driver" / "__pycache__").mkdir(parents=True)
+    (source / "driver" / "code.py").write_text("x = 1\n")
+    (source / "driver" / "__pycache__" / "code.cpython-312.pyc").write_bytes(b"\xcb\r")
+    service = ServiceDefinition(
+        name="charts",
+        description="",
+        files=[{"source": "driver", "dest": "charts/driver"}],
+        source_path=source,
+    )
+    composer = ComposeGenerator(ServiceDiscovery())
+    assert composer.copy_service_files([service], tmp_path / ".phlo") == ["charts/driver/code.py"]
+    assert "__pycache__" not in composer.generate_gitignore([service])
+
+
 def test_no_overrides_preserve_bundled_files_across_every_provider(tmp_path):
     discovery = ServiceDiscovery()
     services = list(discovery.discover().values())
@@ -386,7 +403,7 @@ def test_no_overrides_preserve_bundled_files_across_every_provider(tmp_path):
                             Path(spec["dest"]) / leaf.relative_to(source)
                         ).as_posix(): leaf.read_bytes()
                         for leaf in source.rglob("*")
-                        if leaf.is_file()
+                        if leaf.is_file() and "__pycache__" not in leaf.parts
                     }
                 )
             else:
@@ -404,7 +421,7 @@ def test_no_overrides_preserve_bundled_files_across_every_provider(tmp_path):
             source = service.source_path / spec["source"]
             leaves = list(source.rglob("*")) if source.is_dir() else [source]
             for leaf in leaves:
-                if not leaf.is_file():
+                if not leaf.is_file() or "__pycache__" in leaf.parts:
                     continue
                 destination = (
                     (Path(spec["dest"]) / leaf.relative_to(source)).as_posix()

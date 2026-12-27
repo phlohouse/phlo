@@ -30,7 +30,8 @@ class Error(Exception):
     """A query that phlo did not answer."""
 
 
-class Warning(UserWarning):  # noqa: A001 - PEP 249 asks for this name
+# reason: PEP 249 asks for this name
+class Warning(UserWarning):  # noqa: A001
     """Not raised; PEP 249 asks for it."""
 
 
@@ -190,7 +191,7 @@ class Cursor:
         names = [column["name"] for column in columns]
         readers = [_reader(column["type"]) for column in columns]
         self._rows = [
-            tuple(_read(row[name], reader) for name, reader in zip(names, readers))  # noqa: B905
+            tuple(_read(row[name], reader) for name, reader in zip(names, readers, strict=True))
             for row in answer["rows"]
         ]
         self._next, self.rowcount = 0, len(self._rows)

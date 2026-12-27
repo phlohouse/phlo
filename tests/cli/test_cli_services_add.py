@@ -555,6 +555,38 @@ def test_added_services_run_their_post_start_hooks_once_ready(
     assert hooks == [("post_start", ["postgrest"])]
 
 
+def test_what_a_new_service_talks_to_has_its_new_settings_before_the_setup(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    """Superset asks the API for tables in its setup, with a token that the API must know."""
+    (tmp_path / "docker-compose.yml").write_text(yaml.dump({"services": {"superset": {}}}))
+    done: list[tuple[str, list[str]]] = []
+
+    class Ready:
+        def wait_healthy(self, names: list[str], _timeout: float) -> list[str]:
+            done.append(("wait", names))
+            return []
+
+    monkeypatch.setattr(first_start, "_stack", Ready)
+    monkeypatch.setattr(
+        first_start, "restart_services", lambda _dir, _name, names: done.append(("restart", names))
+    )
+    monkeypatch.setattr(
+        first_start, "_run_service_hooks", lambda _name, names, **_: done.append(("setup", names))
+    )
+
+    first_start.finish_setup(
+        phlo_dir=tmp_path, project_name="shop", started=["superset"], restarts=["phlo-api"]
+    )
+
+    assert done == [
+        ("wait", ["superset"]),
+        ("restart", ["phlo-api"]),
+        ("wait", ["phlo-api"]),
+        ("setup", ["superset"]),
+    ]
+
+
 def test_a_new_service_that_is_only_slow_is_reported_and_kept(
     monkeypatch: pytest.MonkeyPatch, tmp_path, capsys
 ) -> None:

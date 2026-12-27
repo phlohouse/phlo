@@ -150,6 +150,7 @@ def test_documented_route_decisions_partition_the_mounted_inventory() -> None:
         "/api/v1/queries",
         "/api/v1/queries/history",
         "/api/v1/queries/explain",
+        "/api/v1/queries/rows",
         "/api/v1/queries/{query_id}",
         "/api/v1/queries/{query_id}/cancel",
         "/api/v1/queries/{query_id}/csv",

@@ -602,3 +602,46 @@ def test_consumers_are_told_whether_the_project_chose_the_store(
     )
     (bound,) = [service for service in services if service.name == "lake"]
     assert bound.compose["environment"]["CHOSEN"] == selected
+
+
+def test_a_service_runs_in_every_profile_of_what_needs_it(tmp_path) -> None:
+    """Compose refuses a stack where a running service needs one whose profile is off."""
+    import yaml
+
+    from phlo.plugins.compose.generator import ComposeGenerator
+
+    def service(name: str, profile: str | None, *needs: str) -> ServiceDefinition:
+        return ServiceDefinition(
+            name=name,
+            description=name,
+            category="core",
+            image=f"{name}:1",
+            profile=profile,
+            depends_on=list(needs),
+        )
+
+    stack = [
+        service("charts", None, "api"),
+        service("api", "api", "keys"),
+        service("keys", "api"),
+        service("logs", "seen", "store"),
+        service("store", "kept"),
+    ]
+
+    class _Discovery:
+        def resolve_dependencies(self, services):
+            return services
+
+        def get_service(self, name):
+            return next(one for one in stack if one.name == name)
+
+    rendered = yaml.safe_load(
+        ComposeGenerator(_Discovery(), host_identity=(1000, 1000)).generate_compose(stack, tmp_path)
+    )["services"]
+    assert {name: config.get("profiles") for name, config in rendered.items()} == {
+        "charts": None,
+        "api": None,
+        "keys": None,
+        "logs": ["seen"],
+        "store": ["kept", "seen"],
+    }

@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import sys
 import time
+from collections.abc import Sequence
 from pathlib import Path
 
 import click
 
 from phlo.cli.commands.services.common import load_compose_service_names, run_compose
-from phlo.cli.commands.services.running import broken_among
+from phlo.cli.commands.services.running import broken_among, restart_services
 from phlo.cli.commands.services.utils import _run_service_hooks
 from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.logging import get_logger
@@ -71,16 +72,22 @@ def start_new(
     )
 
 
-def finish_setup(*, phlo_dir: Path, project_name: str, started: list[str]) -> None:
+def finish_setup(
+    *, phlo_dir: Path, project_name: str, started: list[str], restarts: Sequence[str] = ()
+) -> None:
     """Finish the setup of the new services, as ``phlo services start`` does.
 
     A service can need a step once it is ready (PostgREST is pointed at the
     published schemas, Hasura tracks their tables, Superset gets its database).
+
+    ``restarts`` run already, and have new settings because of the new ones, such as a password
+    by which to know them. They get those once nothing new has failed, and before those steps.
     """
     compose_file = phlo_dir / "docker-compose.yml"
     rendered = load_compose_service_names(compose_file)
     names = [name for name in started if name in rendered]
     if not names:
+        restart_services(phlo_dir, project_name, restarts)
         return
     if slow := _wait_until_ready(project_name, names):
         logger.warning("services_add_not_ready", services=slow)
@@ -89,6 +96,9 @@ def finish_setup(*, phlo_dir: Path, project_name: str, started: list[str]) -> No
             "and may still be starting. Run `phlo services start` later to finish setting it up.",
             err=True,
         )
+    if restarts:
+        restart_services(phlo_dir, project_name, restarts)
+        _stack().wait_healthy(list(restarts), _READY_SECONDS)
     _run_service_hooks(
         "post_start",
         [name for name in names if name not in slow],

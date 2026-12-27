@@ -20,6 +20,13 @@ _PRIVATE_NAMES = {
 }
 
 
+def files_in(folder: Path) -> list[Path]:
+    """Every file that a package has in a folder, without what Python compiled there."""
+    return sorted(
+        path for path in folder.rglob("*") if path.is_file() and "__pycache__" not in path.parts
+    )
+
+
 def shared_artifact_files(root: Path, relative: str) -> list[Path]:
     """Return explicit regular artifact files without following links or state paths."""
     path = Path(relative)

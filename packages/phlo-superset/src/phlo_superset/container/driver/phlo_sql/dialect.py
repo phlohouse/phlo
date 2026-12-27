@@ -6,14 +6,13 @@ The first part of a connection's address is the query engine's own SQL, such as
 
 from __future__ import annotations
 
-from types import ModuleType
 from typing import Any
 
 from sqlalchemy.engine import default
-from sqlalchemy.exc import NoSuchTableError
+from sqlalchemy.exc import DBAPIError, NoSuchTableError
 from sqlalchemy.types import UserDefinedType
 
-from phlo_sql import dbapi
+from . import dbapi
 
 
 class NamedType(UserDefinedType):
@@ -38,12 +37,12 @@ class ByPhlo(default.DefaultDialect):
     default_paramstyle = dbapi.paramstyle
 
     @classmethod
-    def dbapi(cls) -> ModuleType:  # type: ignore[override]
-        # reason: SQLAlchemy 1.4 declares an attribute here and calls it as a class method
+    # reason: SQLAlchemy 1.4 declares an attribute here and calls it as a class method
+    def dbapi(cls) -> Any:  # ty: ignore[incompatible-attribute-override]
         return dbapi
 
     @classmethod
-    def import_dbapi(cls) -> ModuleType:
+    def import_dbapi(cls) -> Any:
         """The same under the name that SQLAlchemy 2 has for it."""
         return dbapi
 
@@ -69,7 +68,11 @@ class ByPhlo(default.DefaultDialect):
         found: list[dict[str, Any]] = []
         offset: int | None = 0
         while offset is not None:
-            page = api.ask("GET", "query/catalog/objects", offset=offset, **query)
+            try:
+                page = api.ask("GET", "query/catalog/objects", offset=offset, **query)
+            except dbapi.Error as exc:
+                # Superset shows these, and calls any other a fatal error.
+                raise DBAPIError.instance("", None, exc, dbapi.Error) from exc
             found.extend(page["items"])
             offset = page["next_offset"]
         return found
@@ -99,7 +102,7 @@ class ByPhlo(default.DefaultDialect):
 
     def get_columns(
         self, connection: Any, table_name: str, schema: str | None = None, **_: Any
-    ) -> list[dict[str, Any]]:
+    ) -> Any:
         if not schema:
             raise NoSuchTableError(f"{table_name} (choose the schema that it is in)")
         columns = self._listed(connection, schema=schema, table=table_name)
@@ -117,7 +120,7 @@ class ByPhlo(default.DefaultDialect):
 
     # A lakehouse's tables have none of these, or keep them from tools.
 
-    def get_pk_constraint(self, *_: Any, **__: Any) -> dict[str, Any]:
+    def get_pk_constraint(self, *_: Any, **__: Any) -> Any:
         return {"constrained_columns": [], "name": None}
 
     def get_foreign_keys(self, *_: Any, **__: Any) -> list[Any]:
@@ -125,7 +128,7 @@ class ByPhlo(default.DefaultDialect):
 
     get_indexes = get_unique_constraints = get_check_constraints = get_foreign_keys
 
-    def get_table_comment(self, *_: Any, **__: Any) -> dict[str, Any]:
+    def get_table_comment(self, *_: Any, **__: Any) -> Any:
         return {"text": None}
 
 

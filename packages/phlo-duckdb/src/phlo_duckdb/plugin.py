@@ -74,8 +74,8 @@ class DuckDBResourceProvider(ResourceProviderPlugin):
                     AccessPolicySurface(
                         name="duckdb",
                         description=(
-                            "Observatory's Query page, asset data previews and notebook SQL "
-                            "cells, where phlo says who reads"
+                            "Observatory's Query page, asset data previews, notebook SQL "
+                            "cells and Superset, where phlo says who reads"
                         ),
                         applies_to="readers",
                         in_observatory=True,
