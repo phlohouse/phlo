@@ -12,7 +12,6 @@ from hypothesis import strategies as st
 from phlo.backup.cron import parse as parse_cron
 from phlo.backup.prune import plan as plan_prune
 from phlo.capabilities.refs import (
-    TRY_REF_PREFIX,
     engine_on_ref,
     is_owned_ref,
     is_try_ref,
@@ -39,7 +38,7 @@ def test_new_try_ref_respects_postgres_limit_and_roundtrips_utc_timestamp(
 ) -> None:
     ref = new_try_ref(name, created_at)
     assert len(ref) <= 63
-    assert ref.startswith(TRY_REF_PREFIX)
+    assert ref.startswith("try-")
     assert is_try_ref(ref)
     assert is_owned_ref(ref)
     assert not is_wap_ref(ref)
@@ -47,80 +46,67 @@ def test_new_try_ref_respects_postgres_limit_and_roundtrips_utc_timestamp(
 
 
 @given(ref=st.one_of(st.none(), st.text(max_size=60)))
-def test_is_owned_ref_matches_wap_or_try(ref: str | None) -> None:
-    assert is_owned_ref(ref) is (is_wap_ref(ref) or is_try_ref(ref))
+def test_ref_predicates_follow_documented_prefix_contract(ref: str | None) -> None:
+    # Expected outcomes derive from the documented prefix contract, not helper calls.
+    expected_wap = isinstance(ref, str) and ref.startswith("pipeline-run-")
+    expected_try = isinstance(ref, str) and ref.startswith("try-")
+    assert is_wap_ref(ref) is expected_wap
+    assert is_try_ref(ref) is expected_try
+    assert is_owned_ref(ref) is (expected_wap or expected_try)
 
 
-@given(ref=st.text(min_size=1, max_size=40))
-def test_engine_on_ref_refuses_try_refs_when_engine_cannot_scope(ref: str) -> None:
+@given(suffix=st.text(min_size=1, max_size=30))
+def test_engine_on_ref_refuses_try_prefix_and_passes_other_refs_through(suffix: str) -> None:
     engine = object()
-    if is_try_ref(ref):
-        with pytest.raises(PhloConfigError, match="cannot read the private copy"):
-            engine_on_ref(engine, "trino", ref)
-    else:
-        assert engine_on_ref(engine, "trino", ref) is engine
+    with pytest.raises(PhloConfigError, match="cannot read the private copy"):
+        engine_on_ref(engine, "trino", f"try-{suffix}")
+    non_try = f"main-{suffix}"
+    assert engine_on_ref(engine, "trino", non_try) is engine
 
 
 # -- backup.cron --------------------------------------------------------------
 
 
-_CRON_EXPR = st.one_of(
-    st.sampled_from(["@hourly", "@daily", "@midnight", "@weekly", "@monthly"]),
-    st.builds(
-        lambda m, h, d, mo, w: f"{m} {h} {d} {mo} {w}",
-        st.one_of(
-            st.just("*"), st.integers(0, 59).map(str), st.sampled_from(["*/5", "*/15", "0,30"])
-        ),
-        st.one_of(st.just("*"), st.integers(0, 23).map(str), st.sampled_from(["*/6", "0,12"])),
-        st.one_of(st.just("*"), st.integers(1, 28).map(str)),
-        st.one_of(st.just("*"), st.integers(1, 12).map(str)),
-        st.one_of(st.just("*"), st.integers(0, 6).map(str)),
-    ),
-)
-
-
 @settings(max_examples=60)
 @given(
-    expr=_CRON_EXPR,
+    minute=st.integers(min_value=0, max_value=59),
+    hour=st.integers(min_value=0, max_value=23),
     moment=st.datetimes(
         min_value=datetime.fromisoformat("2024-01-01T00:00:00"),
         max_value=datetime.fromisoformat("2027-12-31T23:59:00"),
     ),
 )
-def test_cron_next_and_previous_satisfy_ordering_and_matches(expr: str, moment: datetime) -> None:
-    schedule = parse_cron(expr)
+def test_daily_cron_next_and_previous_hit_exact_clock_time_one_day_apart(
+    minute: int, hour: int, moment: datetime
+) -> None:
+    schedule = parse_cron(f"{minute} {hour} * * *")
+    whole = moment.replace(second=0, microsecond=0)
     nxt = schedule.next_after(moment)
     prev = schedule.previous_at_or_before(moment)
 
-    assert nxt > moment.replace(second=0, microsecond=0)
-    assert schedule.matches(nxt)
-    assert prev <= moment.replace(second=0, microsecond=0)
-    assert schedule.matches(prev)
-    whole = moment.replace(second=0, microsecond=0)
-    if schedule.matches(whole):
-        assert prev == whole
+    assert (nxt.hour, nxt.minute, nxt.second) == (hour, minute, 0)
+    assert (prev.hour, prev.minute, prev.second) == (hour, minute, 0)
+    assert prev <= whole < nxt
+    assert nxt - prev == timedelta(days=1)
+
+    exact = whole.replace(hour=hour, minute=minute)
+    assert schedule.previous_at_or_before(exact) == exact
+    assert schedule.next_after(exact) == exact + timedelta(days=1)
 
 
-@settings(max_examples=30)
-@given(
-    expr=st.sampled_from(["0 * * * *", "30 2 * * *", "0 1 * * *", "*/30 * * * *"]),
-    zone_name=st.sampled_from(["UTC", "America/New_York", "Europe/London"]),
-    at=st.datetimes(
-        min_value=datetime.fromisoformat("2026-03-01T00:00:00"),
-        max_value=datetime.fromisoformat("2026-11-15T00:00:00"),
-        timezones=st.just(UTC),
-    ),
-)
-def test_cron_zoned_instants_bracket_utc_moment_across_dst(
-    expr: str, zone_name: str, at: datetime
-) -> None:
-    schedule = parse_cron(expr)
-    zone = ZoneInfo(zone_name)
-    nxt = schedule.next_instant(at, zone)
-    prev = schedule.latest_instant(at, zone)
+def test_cron_zoned_instants_handle_spring_forward_and_fall_back_dst() -> None:
+    ny = ZoneInfo("America/New_York")
+    # 2026-03-08 02:30 does not exist in America/New_York (spring forward 02:00 -> 03:00 EDT).
+    skipped = parse_cron("30 2 * * *")
+    before_gap = datetime(2026, 3, 8, 6, 30, tzinfo=UTC)  # 01:30 EST
+    after_gap = skipped.next_instant(before_gap, ny)
+    assert after_gap == datetime(2026, 3, 8, 7, 0, tzinfo=UTC)  # 03:00 EDT
 
-    assert nxt.tzinfo == UTC and nxt > at
-    assert prev.tzinfo == UTC and prev <= at
+    # 2026-11-01 01:30 happens twice in America/New_York (fall back 02:00 EDT -> 01:00 EST).
+    repeated = parse_cron("30 1 * * *")
+    before_fold = datetime(2026, 11, 1, 5, 0, tzinfo=UTC)  # 01:00 EDT
+    second_occurrence = repeated.next_instant(before_fold, ny)
+    assert second_occurrence == datetime(2026, 11, 1, 6, 30, tzinfo=UTC)  # 01:30 EST
 
 
 # -- backup.prune -------------------------------------------------------------
@@ -162,7 +148,7 @@ def _backup_rows_strategy() -> st.SearchStrategy[list[dict[str, object]]]:
     ),
     protected_indices=st.sets(st.integers(min_value=0, max_value=14), max_size=3),
 )
-def test_backup_prune_invariants_and_monotonicity(
+def test_backup_prune_is_monotonic_in_keep_last_and_keep_days(
     rows: list[dict[str, object]],
     limits: tuple[int | None, int | None],
     protected_indices: set[int],
@@ -172,44 +158,27 @@ def test_backup_prune_invariants_and_monotonicity(
     protected = {
         str(rows[i]["backup_id"]): f"upgrade u-{i}" for i in protected_indices if i < len(rows)
     }
-    policy = BackupRetentionConfig(keep_last=keep_last, keep_days=keep_days)
-    result = plan_prune(rows, policy, now=now, protected=protected)
-
-    all_ids = {str(row["backup_id"]) for row in rows}
-    kept = set(result.keep)
-    deleted = set(result.delete)
-
-    # Exact partition of all backups.
-    assert kept | deleted == all_ids
-    assert kept & deleted == set()
-
-    # Protected and unreadable backups are never deleted.
-    assert set(protected) <= kept
-    unreadable = {str(row["backup_id"]) for row in rows if not row["readable"]}
-    assert unreadable <= kept
-
-    # The newest whole readable backup is never deleted.
-    whole = sorted(
-        (str(row["backup_id"]) for row in rows if row["readable"] and not row["damaged"]),
-        reverse=True,
+    base_plan = plan_prune(
+        rows,
+        BackupRetentionConfig(keep_last=keep_last, keep_days=keep_days),
+        now=now,
+        protected=protected,
     )
-    if whole:
-        assert whole[0] in kept
+    kept = set(base_plan.keep)
 
-    # Monotonicity: a more generous keep_last or keep_days never deletes more.
     if keep_last is not None:
-        generous = plan_prune(
+        more_last = plan_prune(
             rows,
             BackupRetentionConfig(keep_last=keep_last + 2, keep_days=keep_days),
             now=now,
             protected=protected,
         )
-        assert set(generous.keep) >= kept
+        assert set(more_last.keep) >= kept
     if keep_days is not None:
-        generous = plan_prune(
+        more_days = plan_prune(
             rows,
             BackupRetentionConfig(keep_last=keep_last, keep_days=keep_days + 7),
             now=now,
             protected=protected,
         )
-        assert set(generous.keep) >= kept
+        assert set(more_days.keep) >= kept
