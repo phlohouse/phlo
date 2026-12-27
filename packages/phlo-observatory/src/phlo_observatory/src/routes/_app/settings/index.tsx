@@ -542,6 +542,7 @@ const elsewhere = [
   { label: 'People and access', to: '/people' },
   { label: 'Passwords and keys', to: '/passwords' },
   { label: 'Jobs and schedules', to: '/pipelines' },
+  { label: 'What agents may do', to: '/requests', show: 'permissions' },
 ] as const
 
 function Sections({
@@ -604,13 +605,15 @@ function Sections({
           ))}
         </Listed>
         <Listed title="On a page of their own">
-          {elsewhere.map(({ label, to }) => (
+          {elsewhere.map(({ label, to, ...more }) => (
             <li key={to}>
               <Button
                 variant="item"
                 className="min-h-7 px-2 py-0"
                 nativeButton={false}
-                render={<Link to={to} search={({ env }) => ({ env })} />}
+                render={
+                  <Link to={to} search={({ env }) => ({ env, ...more })} />
+                }
               >
                 {label}
               </Button>

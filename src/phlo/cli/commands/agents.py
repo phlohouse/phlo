@@ -40,7 +40,7 @@ def agents_group() -> None:
 def list_levels(output_json: bool) -> None:
     """List the actions that do not wait for a person, or never happen.
 
-    Observatory lists every action, under Settings.
+    Observatory lists every action, under Agent requests.
 
     Examples:
         phlo agents list

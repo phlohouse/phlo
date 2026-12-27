@@ -426,6 +426,28 @@ async function hidePersonalData() {
   await browser('wait', '--text', '2 columns to decide about')
 }
 
+/** Approves what an agent asked for up to the step that deletes, stops there, and undoes another. */
+async function decideForAgents() {
+  const press = (name) =>
+    browser('find', 'role', 'button', 'click', '--name', name, '--exact')
+  await browser('open', `${base}/requests?env=staging`)
+  await browser('wait', '--text', 'revenue counts VAT')
+  await capture('01zg-agent-requests')
+  await press('Do all 3 steps')
+  await browser('wait', '--text', 'Go on with step 3')
+  await press('Stop here')
+  await browser('wait', '--text', 'Whoever asked can read this')
+  await press('Stop here')
+  await browser('wait', '--text', '2 requests to decide about')
+  await press('Describe a table')
+  await browser('wait', '--text', 'The number on the bill')
+  await press('Undo it')
+  await browser('wait', '--text', 'grace took it back')
+  await browser('open', `${base}/requests?env=staging&show=permissions`)
+  await browser('wait', '--text', 'Go back to an earlier version of a table')
+  await capture('01zg-agent-permissions')
+}
+
 try {
   let ready = false
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -461,6 +483,7 @@ try {
   await lookAfter()
   await decideAccess()
   await hidePersonalData()
+  await decideForAgents()
   const before = fixture.requests.length
   // Navigate through the real application link, not a direct route load.
   fixture.controls.delayMs = 1_500

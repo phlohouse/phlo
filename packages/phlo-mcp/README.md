@@ -4,9 +4,9 @@ MCP server for Phlo observability and lakehouse operations.
 
 ## Overview
 
-`phlo-mcp` gives an agent the tools to read a running lakehouse and, when you
-turn them on, to change it. Every tool calls `phlo-api`, so the API decides what
-the caller may do. The tools work the same on a puddle, a pond and a lake, except that
+`phlo-mcp` gives an agent the tools to read a running lakehouse, and to ask for
+changes that a person approves in Observatory. Every tool calls `phlo-api`, so the
+API decides what the caller may do. The tools work the same on a puddle, a pond and a lake, except that
 only a lake's tables have branches.
 
 ## Install
@@ -36,22 +36,15 @@ so access policies, masking, limits and the query audit apply. `run_query` retur
 100 rows unless the agent asks for more, up to 1,000. `list_metrics` and `query_metrics` need a
 [`semantic/` folder](../../docs/guides/define-metrics.md).
 
-These tools change things. They are off until you
-[turn them on](#turn-on-the-tools-that-change-things):
+These tools cover the rest of what a person can do in Observatory and with the
+`phlo` command:
 
 | To | Tools |
 |---|---|
-| Run assets | `materialize_asset`, `backfill_asset`, `retry_failed_run`, `cancel_run`, `set_schedule` |
-| Approve or reject a held run | `decide_held_run` |
-| Work on branches | `create_branch`, `delete_branch` |
-| Bring back a dropped table | `undrop_table` |
-| Record incidents | `create_incident`, `update_incident` |
-| Write workflows and models | `create_workflow`, `validate_workflow`, `validate_schema`, `save_model_change`, `try_model_change`, `ask_for_model_review` |
-| Add a package | `install_plugin` |
-
-Merging a branch, resolving an incident, rolling a table back, and approving a
-change to a model or putting it live have no tool. A person does those in
-Observatory.
+| Find an action, and what it takes | `find_actions`, `describe_action` |
+| Do one that only reads | `read_with_action` |
+| [Ask for one that changes something](#ask-for-a-change) | `do_action`, `do_plan` |
+| See what a person decided, and what came of it | `get_request`, `list_requests` |
 
 Resources:
 
@@ -173,33 +166,30 @@ phlo-mcp \
   --api-token "$PHLO_API_TOKEN"
 ```
 
-### Turn on the tools that change things
+### Ask for a change
 
-Set `PHLO_MCP_ENABLE_WRITE_TOOLS=true`, or pass `--enable-write-tools`. To put it
-in your client's configuration, run
-`uv run phlo mcp install claude-code --enable-write-tools`.
+The agent finds an action with `find_actions`, reads what it takes with
+`describe_action`, and asks for it with `do_action`. With `do_plan`, it can ask
+for up to 12 steps that a person approves together. The request
+waits in Observatory, under **Agent requests**, until someone approves it.
+[Let an agent work](../../docs/guides/let-agents-ask.md) shows that side, and how
+to let some actions run at once or never.
 
-A project without sign-in needs no token. With sign-in, give the server a token
-that has the [scopes](#scopes) below. `phlo-api` checks scopes, rate limits and
-repeated requests, and writes every change to its audit log. Each tool also
-returns what it did as `audit_context`.
+- phlo makes the change as the person who approves it. The agent needs the
+  permission for it too, so give its token the scopes of what it may ask for.
+- The person gives the signature or the password that an action needs. The
+  answer names those in `person_gives`, and the agent leaves them out.
+- A later step of a plan can use the result of an earlier one:
+  `{"$ref": "1.id"}` stands for the `id` in the result of step 1.
+- With `wait_seconds`, `get_request` waits up to 50 seconds for the request to
+  end.
+- If the agent asks again with the same `idempotency_key`, it gets the same
+  request back.
+- No tool approves a request.
 
-- `materialize_asset`, `backfill_asset`, `retry_failed_run` and `cancel_run` only
-  check the request until you pass `dry_run=false`. All but the first also need
-  `confirmed=true`.
-- `set_schedule`, `decide_held_run` and `delete_branch` do nothing until you pass
-  `confirmed=true`.
-- `materialize_asset` and `backfill_asset` run in the job the API picks for the
-  asset. Pass `job_name` to choose another.
-- `backfill_asset` takes `selection`: `explicit` (with `partitions`), `latest`
-  or `all`.
-- `retry_failed_run` retries from the failure. Other retry strategies are not
-  available.
-- When `idempotency_key` is omitted, the client generates a new key for each
-  call. Pass your own key so that a repeated call replays the first result.
-- `save_model_change` keeps new SQL as a [change](../../docs/guides/change-a-model.md)
-  and leaves the model's file alone. `try_model_change` builds it on a copy.
-- `install_plugin` plans the install, then applies exactly that plan.
+To leave out the tools that ask for changes, pass `--read-only` or set
+`PHLO_MCP_READ_ONLY=true`. To set this in your client's configuration, run
+`uv run phlo mcp install claude-code --read-only`.
 
 HTTP and SSE transports accept loopback binds only (`127.0.0.1` or `::1`).
 `PHLO_MCP_API_TOKEN` authenticates outbound requests to phlo-api, not inbound
@@ -210,10 +200,9 @@ authenticated reverse proxy in front of it.
 
 | Tool | Scope |
 |---|---|
-| Every tool that only reads | `lakehouse:read` |
-| `materialize_asset`, `backfill_asset`, `retry_failed_run`, `cancel_run`, `set_schedule`, `decide_held_run`, `create_branch`, `delete_branch`, `create_incident`, `update_incident`, `undrop_table` | `lakehouse:operate` |
-| `create_workflow`, `validate_workflow`, `validate_schema`, `lint_project`, `save_model_change`, `try_model_change`, `ask_for_model_review` | `project:write` |
-| `install_plugin` | `admin` |
+| Every tool that only reads a set thing, such as `list_runs` | `lakehouse:read` |
+| `lint_project` | `project:write` |
+| `read_with_action`, `do_action`, `do_plan` | That of the action: `lakehouse:read`, `lakehouse:operate`, `project:write` or `admin` |
 
 Claude Code example:
 
@@ -281,24 +270,15 @@ which is ignored by git.
 When the configured observability backend requires credentials, pass them to
 the backing `phlo-api` process with that backend's environment variables.
 
-To verify write-tool registration without calling mutation endpoints:
-
-```bash
-uv run python packages/phlo-mcp/tests/smoke_stack.py \
-  --enable-write-tools
-```
-
-To call write tools in dry-run mode, add `--exercise-write-tools` and
+To also ask for a run, which then waits for a person, add `--ask-for-a-run` and
 `--start-stack`, or provide `--asset-key` when testing an existing project.
-This requires the backing `phlo-api` write endpoints to be available.
-Environment-scoped checks use `--env` (default `prod`). The materialisation
-check launches `--job-name` (default `__ASSET_JOB`, the Dagster asset job).
+Environment-scoped checks use `--env` (default `prod`). The request names
+`--job-name` (default `__ASSET_JOB`, the Dagster asset job).
 
 ```bash
 uv run python packages/phlo-mcp/tests/smoke_stack.py \
   --start-stack \
-  --enable-write-tools \
-  --exercise-write-tools
+  --ask-for-a-run
 ```
 
 Use real data assertions when you have a known run or asset:

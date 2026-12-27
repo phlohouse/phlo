@@ -302,7 +302,7 @@ def test_migrated_settings_inventory_is_complete(live_inventory) -> None:
         "PHLO_NO_AUTO_DISCOVER",
         "PHLO_DBT_INCLUDE_COMPILED_SQL_IN_DESCRIPTION",
         "PHLO_DBT_COMPILED_SQL_MAX_BYTES",
-        "PHLO_MCP_ENABLE_WRITE_TOOLS",
+        "PHLO_MCP_READ_ONLY",
         "PHLO_OBSERVE_PRETTY",
         "PHLO_OBSERVE_PRETTY_VERBOSE",
         "PHLO_OBSERVE_ENABLED",

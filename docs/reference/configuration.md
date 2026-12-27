@@ -92,6 +92,7 @@ Files in `access/tables/` need no `include`. They hold only the rules about [who
 | Stop long queries, or record every query | `trino` | [Trino limits and query log](trino-settings.md) |
 | Let a language model write SQL and drafts in Observatory | [`assistant`](#assistant) | [Ask phlo](../guides/ask-phlo.md) |
 | Let SQL sort and read texts with that model | [`assistant`](#assistant) | [Sort and read texts with SQL](../guides/ask-a-model-in-sql.md) |
+| Choose what agents may do without a person | [`agents`](#agents) | [Let an agent work](../guides/let-agents-ask.md) |
 | Let notebooks reach the network | [`notebooks`](#notebooks) | [Use notebooks](../guides/use-notebooks.md) |
 | Open a terminal from Observatory | [`terminal`](#terminal) | [Monitor and debug](../guides/monitor-and-debug.md#open-a-terminal-in-the-browser) |
 | Give your own workflows settings | [`settings`, `workflows`](#settings-and-workflows) | |
@@ -429,6 +430,21 @@ retention:
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `enabled` | `false` | Lets administrators open a shell on this computer from Observatory. It is the shell of the person who started Phlo. Observatory can turn it off, and can turn it on only while no other computer can open it. Anywhere else, use `uv run phlo settings set terminal.enabled=true`. It needs macOS or Linux, and the helper. |
+
+### `agents`
+
+What an agent may do without a person, when it asks over MCP or the API. [Let an agent work](../guides/let-agents-ask.md) says how requests work, and Observatory lists every action.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `actions` | `{}` | What happens when an agent asks for an action, set by the action's name: `auto` runs it at once, `ask` waits until a person approves it in Observatory, and `never` refuses it. Any action that you do not list is `ask`. Actions that change access, passwords, settings or files, run a command or need a signature always wait for a person. |
+
+```yaml
+agents:
+  actions:
+    asset_materialize: auto
+    branch_delete: never
+```
 
 ### `assistant`
 

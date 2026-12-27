@@ -14,6 +14,7 @@ export type NavPage = {
   label: string
   to:
     | '/'
+    | '/requests'
     | '/assets'
     | '/sources'
     | '/data-products'
@@ -62,7 +63,10 @@ const areas: Array<NavArea> = [
     id: 'home',
     label: 'Home',
     Icon: HomeIcon,
-    pages: [{ label: 'Home', to: '/' }],
+    pages: [
+      { label: 'Home', to: '/' },
+      { label: 'Agent requests', to: '/requests' },
+    ],
   },
   {
     id: 'data',

@@ -5,6 +5,7 @@ import { readHostHealth } from './host'
 import { incidentSchema } from './incidents'
 import { readActivity } from './activity'
 import { getActionAvailability } from './action-availability'
+import { readWaiting } from './requests'
 import { extensionListSchema } from './extensions'
 import {
   adminSettingsSchema,
@@ -65,6 +66,7 @@ export const nothingKnown = (env: string): Known => ({
     activity: null,
     services: null,
     health: null,
+    asked: 0,
     panelErrors: [],
     environmentBinding: { dagsterLocation: null, nessieRef: null },
     me: {
@@ -158,6 +160,7 @@ export const getShell = createServerFn({ method: 'GET' })
       extensions,
       adminSettings,
       health,
+      asked,
     ] = await Promise.all([
       optionalPermittedRead(readActivity(env, '24h')),
       optionalPermittedRead(
@@ -187,6 +190,7 @@ export const getShell = createServerFn({ method: 'GET' })
       ),
       // Every page asks, so this must not keep the computer looking all day.
       optionalPermittedRead(readHostHealth(env, false)),
+      optionalPermittedRead(readWaiting(env)),
     ])
     const featureState =
       adminSettings.state === 'available'
@@ -203,6 +207,7 @@ export const getShell = createServerFn({ method: 'GET' })
       services:
         serviceList.state === 'available' ? serviceList.data.items : null,
       health: health.state === 'available' ? health.data : null,
+      asked: asked.state === 'available' ? asked.data.waiting : 0,
       panelErrors: [activity, serviceList, incidents].flatMap(
         (result, index) =>
           result.state === 'unavailable' && !result.denied

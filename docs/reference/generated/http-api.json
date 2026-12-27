@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 320,
+  "endpoint_count": 329,
   "endpoints": [
     {
       "deprecated": false,
@@ -15,6 +15,94 @@
       "summary": "V1 Action Availability",
       "tags": [
         "v1 readiness"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "List what agents asked for, newest first: yours, or everyone's where you could do it.",
+      "method": "GET",
+      "operation_id": "v1_action_requests_api_v1_action_requests_get",
+      "path": "/api/v1/action-requests",
+      "summary": "V1 Action Requests",
+      "tags": [
+        "v1 agents"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Ask for one action, or for several in order. A person approves it first, unless the project lets all of it run.",
+      "method": "POST",
+      "operation_id": "v1_action_request_create_api_v1_action_requests_post",
+      "path": "/api/v1/action-requests",
+      "summary": "V1 Action Request Create",
+      "tags": [
+        "v1 agents"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Read one request: what it changes, what was decided, and how far it is.",
+      "method": "GET",
+      "operation_id": "v1_action_request_api_v1_action_requests__request_id__get",
+      "path": "/api/v1/action-requests/{request_id}",
+      "summary": "V1 Action Request",
+      "tags": [
+        "v1 agents"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Approve a request, which does it as you, or reject it.",
+      "method": "POST",
+      "operation_id": "v1_action_request_decide_api_v1_action_requests__request_id__decide_post",
+      "path": "/api/v1/action-requests/{request_id}/decide",
+      "summary": "V1 Action Request Decide",
+      "tags": [
+        "v1 agents"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Take back what a request did, where phlo has a way.",
+      "method": "POST",
+      "operation_id": "v1_action_request_undo_api_v1_action_requests__request_id__undo_post",
+      "path": "/api/v1/action-requests/{request_id}/undo",
+      "summary": "V1 Action Request Undo",
+      "tags": [
+        "v1 agents"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Search everything that can be done in Observatory and with the phlo command.",
+      "method": "GET",
+      "operation_id": "v1_actions_api_v1_actions_get",
+      "path": "/api/v1/actions",
+      "summary": "V1 Actions",
+      "tags": [
+        "v1 agents"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Say what one action takes.",
+      "method": "GET",
+      "operation_id": "v1_action_api_v1_actions__name__get",
+      "path": "/api/v1/actions/{name}",
+      "summary": "V1 Action",
+      "tags": [
+        "v1 agents"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Do an action that only reads, with your own rights.",
+      "method": "POST",
+      "operation_id": "v1_action_look_api_v1_actions__name__look_post",
+      "path": "/api/v1/actions/{name}/look",
+      "summary": "V1 Action Look",
+      "tags": [
+        "v1 agents"
       ]
     },
     {
@@ -191,6 +279,17 @@
       "summary": "V1 Admin Settings Put",
       "tags": [
         "v1 admin identity"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Say which actions an agent may do at once, has to ask for, or never does.",
+      "method": "PUT",
+      "operation_id": "v1_agent_levels_put_api_v1_agents_levels_put",
+      "path": "/api/v1/agents/levels",
+      "summary": "V1 Agent Levels Put",
+      "tags": [
+        "v1 agents"
       ]
     },
     {

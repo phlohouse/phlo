@@ -21,11 +21,21 @@ export function navBadges(
   activity: Activity | null,
   services: ObservatoryServiceList['items'] | null,
   health: HostHealth | null,
+  /** How many things that agents asked for wait for a person. */
+  asked: number,
 ): NavBadges {
   const failing = activity ? standingReasons(activity).length : 0
   const down = services ? servicesDown(services).length : 0
   const short = health ? runningShort(health) : []
-  const badges: Record<'runs' | 'lakehouse', Array<NavBadge>> = {
+  const badges: Record<'home' | 'runs' | 'lakehouse', Array<NavBadge>> = {
+    home: [
+      {
+        count: asked,
+        tone: 'warn',
+        says: `${counted(asked, 'agent request')} to decide about`,
+        page: '/requests',
+      },
+    ],
     runs: [
       {
         count: failing,
@@ -50,5 +60,9 @@ export function navBadges(
     ],
   }
   const needed = (all: Array<NavBadge>) => all.filter(({ count }) => count > 0)
-  return { runs: needed(badges.runs), lakehouse: needed(badges.lakehouse) }
+  return {
+    home: needed(badges.home),
+    runs: needed(badges.runs),
+    lakehouse: needed(badges.lakehouse),
+  }
 }

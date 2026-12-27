@@ -20,7 +20,7 @@ _OPEN = frozenset({"pending", "running", "paused"})
 _LOOKS_EVERY = 1.0
 _SAYS = {
     "pending": "This waits for a person, who approves or rejects it in Observatory under "
-    "Requests. Nothing has changed yet. Tell them, then use get_request to see what they said.",
+    "Agent requests. Nothing has changed yet. Tell them, then use get_request to see what they said.",
     "running": "This is being done now. Use get_request to see how it goes.",
     "paused": "Some of it is done. A person has to look again before the next step.",
     "done": "This is done.",
