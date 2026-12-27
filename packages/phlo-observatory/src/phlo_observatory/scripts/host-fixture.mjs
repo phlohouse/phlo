@@ -34,6 +34,25 @@ const plan = () => ({
   services: ['postgres', 'warehouse'],
   blockers: [],
   not_answering: ['warehouse'],
+  whats_new: {
+    problem: null,
+    from_at: '2026-12-11T12:00:00Z',
+    to_at: now(),
+    link: 'https://github.com/phlohouse/phlo/compare/v0.20.0...v0.21.0',
+    sections: [
+      {
+        name: 'Added',
+        count: 1,
+        notes: [
+          {
+            about: [],
+            text: 'Try a model change on a private copy with `phlo try`',
+          },
+        ],
+      },
+    ],
+    left_out: 2,
+  },
 })
 
 const upgraded = () => ({
@@ -210,6 +229,7 @@ export function hostAnswers() {
     command: null,
     looked: null,
     plan: null,
+    newer: null,
     upgrades: [],
   }
   const stack = (name, more) => ({

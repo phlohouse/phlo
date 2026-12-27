@@ -1025,8 +1025,8 @@ KINDS: dict[str, HostJobKind] = {
         HostJobKind(
             name="upgrades.packages",
             title="Upgrade phlo",
-            details=Nothing,
-            command=lambda _details: Command(["upgrade", "packages", "--json"]),
+            details=AnUpgrade,
+            command=lambda details: Command(["upgrade", "packages", details.token, "--json"]),
         ),
     )
 }

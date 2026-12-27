@@ -5,6 +5,7 @@ import {
   headline,
   imagePoints,
   imageVersion,
+  newerWords,
   outcome,
   warnings,
 } from './upgrades'
@@ -34,6 +35,7 @@ const plan: UpgradePlan = {
   services: [],
   blockers: [],
   not_answering: [],
+  whats_new: null,
 }
 const upgrade: Upgrade = {
   token: plan.token,
@@ -80,6 +82,7 @@ it('says whether there is a newer phlo', () => {
     command: null,
     looked: null,
     plan: null,
+    newer: null,
     upgrades: [],
   }
   const newest = (version: string) => ({ at: now, newest: version })
@@ -93,6 +96,33 @@ it('says whether there is a newer phlo', () => {
   expect(headline({ ...none, plan }, now).title).toBe(
     'Upgrade phlo from 0.20.0 to 0.21.0',
   )
+})
+
+it('says what newer packages bring', () => {
+  const newer = {
+    token: plan.token,
+    created_at: now,
+    from: '0.20.0 (aaaaaaa)',
+    to: '0.20.0 (bbbbbbb)',
+    packages: [{ name: 'phlo', before: '1', after: '2' }],
+    whats_new: {
+      problem: null,
+      from_at: '2026-12-20T12:00:00Z',
+      to_at: '2026-12-23T12:00:00Z',
+      link: null,
+      sections: [],
+      left_out: 0,
+    },
+  }
+  expect(newerWords(newer, 'UTC')).toEqual({
+    title: 'phlo 0.20.0 (aaaaaaa) to 0.20.0 (bbbbbbb)',
+    more: 'Yours is from 20 Dec, and this one is from 23 Dec.',
+  })
+  expect(newerWords({ ...newer, whats_new: null }, 'UTC').more).toBe('')
+  expect(newerWords({ ...newer, to: newer.from }, 'UTC')).toEqual({
+    title: '1 newer package',
+    more: 'phlo itself stays at 0.20.0 (aaaaaaa).',
+  })
 })
 
 it('says how an upgrade went', () => {

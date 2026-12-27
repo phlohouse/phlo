@@ -21,8 +21,11 @@ from phlo.upgrade.engine import (
     locked_release,
     upgrade_history,
 )
+from phlo.upgrade.packages import installed_phlo, planned_packages
+from phlo.upgrade.whats_new import whats_new
 
 _LOOKED = "looked.json"
+_WHATS_NEW = "whats-new.json"
 _WITHOUT_CONTAINERS = "phlo upgrade packages"
 _SHOWN = 20
 # An upgrade in one of these states changed the lakehouse, so it can be undone.
@@ -37,12 +40,29 @@ def note_newest(root: Path, version: str) -> None:
     (folder / _LOOKED).write_text(json.dumps(seen), encoding="utf-8")
 
 
+def keep_whats_new(root: Path, token: str) -> dict[str, Any] | None:
+    """Read what is new in the phlo that a plan upgrades to, and keep it beside the plan."""
+    folder = Path(root) / UPGRADES_DIR / token
+    planned = folder / "project" / "uv.lock"
+    notes = whats_new((Path(root) / "uv.lock").read_bytes(), planned.read_bytes())
+    (folder / _WHATS_NEW).write_text(json.dumps(notes), encoding="utf-8")
+    return notes
+
+
+def _whats_new(root: Path, token: str) -> dict[str, Any] | None:
+    try:
+        return json.loads((root / UPGRADES_DIR / token / _WHATS_NEW).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
 def overview(project_dir: Path, stack: Stack | None = None) -> dict[str, Any]:
     """Everything someone needs to know before they upgrade, or go back. Asks nobody outside."""
     root = Path(project_dir).resolve()
     release, not_possible = None, None
     without_containers = runs_without_containers(root)
     if without_containers:
+        release = installed_phlo(root)
         not_possible = (
             "It runs without containers, so an upgrade is a backup, new packages and a restart."
         )
@@ -59,9 +79,14 @@ def overview(project_dir: Path, stack: Stack | None = None) -> dict[str, Any]:
         "not_possible": not_possible,
         "command": _WITHOUT_CONTAINERS if without_containers else None,
         "looked": _looked(root),
-        "plan": {**_what_changes(plan), "not_answering": _not_answering(plan, stack)}
+        "plan": {
+            **_what_changes(plan),
+            "not_answering": _not_answering(plan, stack),
+            "whats_new": _whats_new(root, plan.token),
+        }
         if plan
         else None,
+        "newer": planned_packages(root) if without_containers else None,
         "upgrades": _past(root, history)[:_SHOWN],
     }
 

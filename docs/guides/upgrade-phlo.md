@@ -4,13 +4,21 @@
 
 The services are down for a few minutes while it runs. Scheduled runs wait from the backup until the new version is up.
 
-You can do this from Observatory too, on **Lakehouse**, then **Upgrades**. The page looks for a newer Phlo, shows what it would change, upgrades, and goes back. The upgrade runs outside the pages, so it goes on while they are offline. Only administrators see it.
+You can do this from Observatory too, on **Lakehouse**, then **Upgrades**. The page looks for a newer Phlo, shows what is new in it and what it would change here, upgrades, and goes back. The upgrade runs outside the pages, so it goes on while they are offline. Only administrators see it.
 
-The steps below are for a project whose services run in containers. A project without containers, such as a puddle, needs one command, which backs up, installs the newest packages and starts the services again:
+The steps below are for a project whose services run in containers. A project without containers, such as a puddle, needs two commands. The first shows the newer packages and what is new in Phlo, and installs nothing:
 
 ```bash
-uv run phlo upgrade packages
+uv run phlo upgrade plan
 ```
+
+The plan ends with the second command. It makes a backup, installs exactly the packages that the plan showed and starts the services again:
+
+```bash
+uv run phlo upgrade packages <token>
+```
+
+Without the token, it installs the newest packages without showing them first.
 
 ## Before you start
 
@@ -26,7 +34,9 @@ If your tables are in [your own bucket](keep-tables-in-your-bucket.md), the back
 uv run phlo upgrade plan
 ```
 
-This changes nothing. It lists the packages, files and services that will change, and ends with the command for the next step, which contains a code. To choose a version, add `--to 0.20.0`.
+This changes nothing. It shows what is new in Phlo since your version, lists the packages, files and services that will change, and ends with the command for the next step, which contains a code. To choose a version, add `--to 0.20.0`.
+
+These release notes cover only the tools that your project has. Phlo reads them with Git from the repository it comes from. If it cannot read them, the plan says so, and you can still upgrade.
 
 If your version of Phlo is too old to have this command, use the newest one:
 

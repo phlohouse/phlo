@@ -3,13 +3,17 @@ import { HostChangeDialog } from '@/components/host/change-dialog'
 import { dayAndClock } from '@/lib/time'
 import { counted } from '@/lib/words'
 import type { HostChange } from '@/components/host/change-dialog'
-import type { Upgrade, UpgradePlan } from '@/lib/data/api/upgrades'
+import type {
+  NewerPackages,
+  Upgrade,
+  UpgradePlan,
+} from '@/lib/data/api/upgrades'
 import type { Env } from '@/lib/data/types'
 
 export type UpgradeAsk =
   | { what: 'apply'; plan: UpgradePlan }
   | { what: 'back'; upgrade: Upgrade }
-  | { what: 'packages'; command: string }
+  | { what: 'packages'; newer: NewerPackages }
 
 export function UpgradeDialog({
   ask,
@@ -28,7 +32,7 @@ export function UpgradeDialog({
       ? apply(ask.plan)
       : ask.what === 'back'
         ? back(ask.upgrade, zone)
-        : packages(ask.command)
+        : packages(ask.newer)
   return <HostChangeDialog change={change} {...common} />
 }
 
@@ -56,18 +60,17 @@ const apply = ({
   done: `This lakehouse runs phlo ${to} now. Every table has the rows it had.`,
 })
 
-const packages = (command: string): HostChange => ({
+const packages = ({ token, packages: moves }: NewerPackages): HostChange => ({
   kind: 'upgrades.packages',
-  details: {},
+  details: { token },
   title: 'Upgrade phlo',
   changes: [
-    'phlo makes a backup, installs the newest packages that the project accepts, and starts the services with them.',
+    `phlo makes a backup, installs ${counted(moves.length, 'newer package')}, and starts the services with them.`,
     'Everything stops for a minute or so, these pages too. A run that is going on now is cut off.',
     'If a step does not work, phlo puts the packages of before back.',
-    'If there is nothing newer, nothing changes.',
   ],
   stays: ['Your tables, and who can see what in them.'],
-  command,
+  command: `phlo upgrade packages ${token}`,
   action: 'Upgrade now',
   doing: 'Upgrading',
   done: 'This lakehouse has the newest packages now.',
