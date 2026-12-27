@@ -63,5 +63,80 @@
     "mutant": "phlo.security.mode.x_is_regulated__mutmut_43",
     "diff_sha256": "7d647982bced1a897dfc18fc23edaf2752240430e6cd0a393204146d82b4ad80",
     "reason": "Only deprecated-environment diagnostics change; Boolean precedence and authorization decisions are unchanged."
+  },
+  {
+    "mutant": "phlo.helpers.sql.x_validate_read_only_sql__mutmut_9",
+    "diff_sha256": "1d9bf66c7650bab2eca9b394ab7a497095f7e5b21b3b035c83fad23dc49d9772",
+    "reason": "Equivalent mutant: sql[:None] and cleaned[:None] are identical to sql[:len(sql)] and cleaned[:len(sql)]."
+  },
+  {
+    "mutant": "phlo.helpers.sql.x_validate_read_only_sql__mutmut_20",
+    "diff_sha256": "9fd7143683a79d7f944dd9f1544b12eaf10f1d9b1d78654cb2d346c3026c3b60",
+    "reason": "Equivalent mutant: backslash-escape replacement inside string literals is stripped by strip_sql_literals_and_comments."
+  },
+  {
+    "mutant": "phlo.helpers.sql.x_validate_read_only_sql__mutmut_28",
+    "diff_sha256": "23e8e27d0e518de591799895b67834ef717e837cb0d9f11929f127b52db94d71",
+    "reason": "Only diagnostic suggestions wording changes; PhloConfigError and accept/reject behavior are unchanged."
+  },
+  {
+    "mutant": "phlo.helpers.sql.x_validate_read_only_sql__mutmut_30",
+    "diff_sha256": "afd8bd8b753edbb8784edc52648dc10b7f4353ed06d9ec343ad8a10b7a2a414a",
+    "reason": "Only diagnostic suggestions wording changes; PhloConfigError and accept/reject behavior are unchanged."
+  },
+  {
+    "mutant": "phlo.helpers.sql.x_validate_read_only_sql__mutmut_34",
+    "diff_sha256": "eaae6ee52859fcb126dbb1c76d8876317ed4680e893a37c6a2680e67db8fb196",
+    "reason": "Only diagnostic suggestions wording changes; PhloConfigError and accept/reject behavior are unchanged."
+  },
+  {
+    "mutant": "phlo.helpers.sql.x_validate_read_only_sql__mutmut_35",
+    "diff_sha256": "bdad044ad428c545811872e7129e10bcc448fe1439414d863f50f39a38c19896",
+    "reason": "Only diagnostic suggestions wording changes; PhloConfigError and accept/reject behavior are unchanged."
+  },
+  {
+    "mutant": "phlo.helpers.sql.x_validate_read_only_sql__mutmut_36",
+    "diff_sha256": "0c8d2c33495fdd531e228ea277956683f7447b94ae9aa82cdd54bd9eb028acbc",
+    "reason": "Only diagnostic suggestions wording changes; PhloConfigError and accept/reject behavior are unchanged."
+  },
+  {
+    "mutant": "phlo.helpers.sql.x_validate_read_only_sql__mutmut_40",
+    "diff_sha256": "a57cc81959c694868f2319d3106a4598f405c603beac4123b6f33ab2161485b6",
+    "reason": "Only diagnostic suggestions wording changes; PhloConfigError and accept/reject behavior are unchanged."
+  },
+  {
+    "mutant": "phlo.helpers.sql.x_validate_read_only_sql__mutmut_42",
+    "diff_sha256": "823032b6fa2c8efa4c3c98c35ee6e402e80d0b40ea55fe8fc747caa2df546012",
+    "reason": "Only diagnostic suggestions wording changes; PhloConfigError and accept/reject behavior are unchanged."
+  },
+  {
+    "mutant": "phlo.helpers.sql.x_validate_read_only_sql__mutmut_46",
+    "diff_sha256": "2529192643dadf09c573e124053294b761333f82c3cee562752cf7fe0264cc66",
+    "reason": "Only diagnostic suggestions wording changes; PhloConfigError and accept/reject behavior are unchanged."
+  },
+  {
+    "mutant": "phlo.helpers.sql.x_validate_read_only_sql__mutmut_47",
+    "diff_sha256": "67f4bbd45a9ddf67b57e195b76a600be52ae3e33cc7217cce704c8d3044e56b5",
+    "reason": "Only diagnostic suggestions wording changes; PhloConfigError and accept/reject behavior are unchanged."
+  },
+  {
+    "mutant": "phlo.helpers.sql.x_validate_read_only_sql__mutmut_48",
+    "diff_sha256": "5c8a9f82f90c0eeae2936de3522f10a7d448c456ce155a5fdf2d391e54c0f964",
+    "reason": "Only diagnostic suggestions wording changes; PhloConfigError and accept/reject behavior are unchanged."
+  },
+  {
+    "mutant": "phlo.helpers.sql.x_validate_read_only_sql__mutmut_49",
+    "diff_sha256": "4e9f68038cefe52624a56d667a2875aa8cf843900b051f09e0b98d25d405dcd4",
+    "reason": "Only diagnostic suggestions wording changes; PhloConfigError and accept/reject behavior are unchanged."
+  },
+  {
+    "mutant": "phlo.helpers.sql.x_validate_read_only_sql__mutmut_50",
+    "diff_sha256": "c5e06dae627928b8431f9496f67f78b61b84631aa1f736c69022d3efbc5278e5",
+    "reason": "Only diagnostic suggestions wording changes; PhloConfigError and accept/reject behavior are unchanged."
+  },
+  {
+    "mutant": "phlo.helpers.sql.x_validate_read_only_sql__mutmut_51",
+    "diff_sha256": "d7d071febca87e9f5b52ab3cac5b2496ee77e6be6c16152ddefaf5196c7becb7",
+    "reason": "Only diagnostic suggestions wording changes; PhloConfigError and accept/reject behavior are unchanged."
   }
 ]

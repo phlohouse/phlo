@@ -126,6 +126,25 @@ def test_validate_read_only_sql_agrees_with_sqlglot_oracle(sql: str) -> None:
     assert accepted is expected_read_only, f"disagreement for SQL: {sql!r}"
 
 
+def test_validate_read_only_sql_edge_cases_and_error_categories() -> None:
+    # A non-EXPLAIN query referencing a column named after an EXPLAIN option must still pass,
+    # and a non-ANALYZE EXPLAIN over SHOW does not execute its body.
+    assert validate_read_only_sql("SELECT analyze FROM t") == "SELECT analyze FROM t"
+    assert validate_read_only_sql("EXPLAIN SHOW TABLES") == "EXPLAIN SHOW TABLES"
+
+    with pytest.raises(PhloConfigError) as empty_exc:
+        validate_read_only_sql(";SELECT 1")
+    assert empty_exc.value.message == "SQL query cannot be empty"
+
+    with pytest.raises(PhloConfigError) as multi_exc:
+        validate_read_only_sql("SELECT 1; X")
+    assert multi_exc.value.message == "SQL query must contain a single statement"
+
+    with pytest.raises(PhloConfigError) as write_exc:
+        validate_read_only_sql("DELETE FROM t")
+    assert write_exc.value.message == "SQL query must be read-only"
+
+
 @given(
     table=_IDENT,
     limit=st.integers(min_value=1, max_value=10_000),
