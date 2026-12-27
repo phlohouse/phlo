@@ -158,6 +158,8 @@ def test_read_only_sql_refuses_everything_else(sql: str) -> None:
 
 def test_limit_sql_survives_a_closing_comment() -> None:
     assert limit_sql("SELECT 1 -- note", limit=5) == "SELECT 1 -- note\nLIMIT 5"
+    assert limit_sql("SELECT 1 -- limit 9", limit=5) == "SELECT 1 -- limit 9\nLIMIT 5"
+    assert limit_sql("SELECT 1 LIMIT 3 -- few", limit=5) == "SELECT 1 LIMIT 3 -- few"
 
 
 def test_read_dataframe_delegates_to_query_engine() -> None:

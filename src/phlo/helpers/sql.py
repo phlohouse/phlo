@@ -85,7 +85,8 @@ def limit_sql(sql: str, *, limit: int | None) -> str:
     stripped = sql.strip().rstrip(";")
     if limit is None:
         return stripped
-    if re.search(r"\blimit\s+\d+\s*$", stripped, flags=re.IGNORECASE):
+    cleaned = strip_sql_literals_and_comments(stripped)
+    if re.search(r"\blimit\s+\d+\s*$", cleaned, flags=re.IGNORECASE):
         return stripped
     # After a closing line comment, a LIMIT on the same line would be part of the comment.
     separator = "\n" if "--" in stripped.rsplit("\n", 1)[-1] else " "
