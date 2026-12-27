@@ -9,12 +9,15 @@ tool:
   group: look
   shows: >-
     A website of its own, already connected to your tables. There are no dashboards in it yet.
-    Nothing new in Observatory.
+    Observatory's menu opens it.
   first: >-
     Sign in as admin. The password is SUPERSET_ADMIN_PASSWORD, under Passwords and keys. Then make
     a chart.
   keeps: Your dashboards are kept, and are back when you add it again.
   opens: "8088"
+
+web_page:
+  password: SUPERSET_ADMIN_PASSWORD
 
 image: apache/superset:6.1.0@sha256:fb3464528ec7076f91195f0ff7835755aa023e281f1bb78a84782ce7a36b3705
 

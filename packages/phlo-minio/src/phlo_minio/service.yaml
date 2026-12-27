@@ -10,6 +10,12 @@ default: true
 # Only the stack's own services talk to it, so --production closes its ports.
 internal: true
 
+web_page:
+  title: MinIO
+  port: 9001
+  first: Sign in as minio, unless you changed MINIO_ROOT_USER.
+  password: MINIO_ROOT_PASSWORD
+
 depends_on:
   - minio-volume-setup
 

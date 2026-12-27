@@ -83,6 +83,25 @@ class EnvironmentsResponse(WireModel):
     audited: bool
 
 
+class ServicePage(WireModel):
+    """The web page that a service has of its own."""
+
+    title: str
+    # Where the lakehouse's own computer has it.
+    port: int
+    path: str
+    scheme: Literal["http", "https"]
+    # Whether other computers can reach that port too.
+    open_to_others: bool
+    # The whole address, for a project that gave the page one of its own.
+    public_url: str | None
+    # What to do before it is of any use, and the secret that signs someone in.
+    first: str | None
+    password: str | None
+    # Whether a page of Observatory can show it.
+    inside: bool
+
+
 class ServiceSnapshot(WireModel):
     id: str = Field(min_length=1)
     status: ServiceStatus
@@ -95,6 +114,8 @@ class ServiceSnapshot(WireModel):
     health_origin: str | None = None
     # What it is for, in a few words.
     about: str | None = None
+    # Where people open it, for one that has a web page and belongs to this lakehouse.
+    page: ServicePage | None = None
 
     @model_validator(mode="after")
     def require_observation_for_measured_status(self) -> ServiceSnapshot:

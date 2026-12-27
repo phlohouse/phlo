@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from collections.abc import Mapping
 from typing import Any
 
 from phlo.plugins.discovery._service_definition import ServiceDefinition, ServicePort
@@ -80,6 +81,15 @@ def gateway_ports(compose: dict[str, Any], services: list[ServiceDefinition]) ->
                 }
             )
     return published
+
+
+def entrypoint_port(gateway: Mapping[str, Any], service: str, target: int) -> int | None:
+    """The port on which a rendered gateway listens for a service's page, if it does."""
+    start = f"--entrypoints.{service}-{target}.address=:"
+    for argument in gateway.get("command") or []:
+        if str(argument).startswith(start):
+            return int(str(argument).removeprefix(start))
+    return None
 
 
 def callback_urls(ports: list[dict]) -> list[str]:

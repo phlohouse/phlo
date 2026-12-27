@@ -12,7 +12,7 @@ tool:
   group: run
   shows: >-
     A website of its own, with two dashboards in the folder Phlo Lakehouse. They are made for a
-    lake: Trino, Nessie, MinIO, PostgreSQL and Dagster. Nothing new in Observatory.
+    lake: Trino, Nessie, MinIO, PostgreSQL and Dagster. Observatory's menu opens it.
   first: Sign in as admin. The password is GRAFANA_ADMIN_PASSWORD, under Passwords and keys.
   keeps: Its dashboards are kept, and are back when you add it again.
   brings: [prometheus, loki, alloy]
@@ -21,6 +21,10 @@ tool:
   no_use_without_containers: >-
     It draws what Prometheus and Loki collect from containers, and this lakehouse's own services
     are not in any.
+
+web_page:
+  password: GRAFANA_ADMIN_PASSWORD
+  public_url: GRAFANA_PUBLIC_URL
 
 image: grafana/grafana:13.1.1@sha256:7cb8c64c4d57a57e734073f3cc94620adb24a0acb929bd80ba9f14017e3a975b
 

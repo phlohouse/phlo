@@ -5,6 +5,13 @@ default: true
 # Only the stack's own services talk to it, so --production closes its ports.
 internal: true
 
+web_page:
+  title: Trino
+  port: 8080
+  path: /ui/
+  first: Any name signs you in, unless this lakehouse asks for a password.
+  inside: true
+
 image: trinodb/trino:484@sha256:0d22d9d4333a49dbb3194118d9a14e6726ed90f7eb76afdfe883df90a8b6ece1
 
 upgrade:
