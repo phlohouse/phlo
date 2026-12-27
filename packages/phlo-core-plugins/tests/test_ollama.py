@@ -13,6 +13,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import httpx
@@ -127,7 +128,9 @@ def test_a_model_is_downloaded_with_its_progress(ollama: Fake) -> None:
 
 
 def test_a_download_that_breaks_off_goes_on(ollama: Fake, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("phlo_core.ollama.server.time.sleep", lambda _seconds: None)
+    monkeypatch.setattr(
+        "phlo_core.ollama.server.time", SimpleNamespace(sleep=lambda _seconds: None)
+    )
     ollama.pulls = [[{"status": "pulling manifest"}], [{"status": "success"}]]
     Ollama().get(ollama.address, SMALL, _quiet)
     assert ollama.asked.count("/api/pull") == 2

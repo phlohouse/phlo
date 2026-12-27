@@ -120,7 +120,7 @@ cli.add_command(support_group)
 _BUILTIN_COMMANDS = {
     "assistant": (
         "phlo.cli.commands.assistant:assistant_group",
-        "Set up the language model that helps in Observatory.",
+        "Choose the language model that helps in Observatory, or turn it off.",
     ),
     "audit": ("phlo.cli.commands.audit:audit_group", "Inspect local Phlo audit records."),
     "authz": (
