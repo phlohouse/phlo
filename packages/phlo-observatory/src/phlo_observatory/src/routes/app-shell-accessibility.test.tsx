@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { ThemeProvider } from '@/lib/theme'
 import { activity } from '@/lib/activity.fixture'
@@ -67,8 +67,16 @@ vi.mock('@tanstack/react-router', () => ({
   }) => select({ matches: [], location: { pathname: '/runs' } }),
 }))
 
+beforeEach(() => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }))
+})
 afterEach(() => {
   cleanup()
+  vi.unstubAllGlobals()
   away = false
 })
 

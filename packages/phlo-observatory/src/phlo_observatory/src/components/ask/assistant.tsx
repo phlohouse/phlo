@@ -1,7 +1,8 @@
 /** Whether the project has a language model to ask, and the chat that every page can open. */
 import * as React from 'react'
-import { useRouterState } from '@tanstack/react-router'
+import { useNavigate, useRouter, useRouterState } from '@tanstack/react-router'
 import { getAssistant } from '@/lib/data/api/assistant'
+import { useNarrow } from '@/lib/use-narrow'
 import { useRead } from '@/lib/use-read'
 import { useActionPermission } from '@/components/phlo/action-availability'
 import type { AskAbout, AssistantState } from '@/lib/data/api/assistant'
@@ -10,12 +11,22 @@ import type { Env } from '@/lib/data/types'
 type Shown = {
   env: Env
   state: AssistantState | null
+  /** Why nobody knows whether there is a model. */
+  error: string | null
+  /** You may ask, where there is a model. */
+  allowed: boolean
   /** It can write SQL and drafts for you now. */
   ready: boolean
   /** It is on, and you may ask. The way to the chat shows also when nobody answers there yet. */
   shows: boolean
   open: boolean
   setOpen: (open: boolean) => void
+  /** The chat is the whole page now, instead of beside one. */
+  full: boolean
+  /** Gives the chat the whole page. It goes on being about what it was about. */
+  fill: (about: AskAbout | null) => void
+  /** Goes back to the page before, with the chat beside it or without it. */
+  leave: (beside: boolean) => void
   /** What the chat takes along, when a button chose that rather than the page. */
   chosen: AskAbout | null
   openChat: (about: AskAbout) => void
@@ -27,9 +38,12 @@ const AssistantContext = React.createContext<Shown | null>(null)
 
 export function AssistantProvider({
   env,
+  away,
   children,
 }: {
   env: Env
+  /** Nothing answers, and every page says so instead of what it shows. */
+  away: boolean
   children: React.ReactNode
 }) {
   const allowed = useActionPermission('v1_assistant_ask').allowed
@@ -43,17 +57,46 @@ export function AssistantProvider({
   const sql = React.useRef('')
   // A button's choice holds for the page it was on.
   const page = useRouterState({ select: (state) => state.location.pathname })
-  React.useEffect(() => setChosen(null), [page])
+  const href = useRouterState({ select: (state) => state.location.href })
+  const onItsPage = page === '/ask'
+  React.useEffect(() => {
+    // Its own page has nothing to be about, so there it keeps what it came with.
+    if (!onItsPage) setChosen(null)
+  }, [page, onItsPage])
+  const router = useRouter()
+  const navigate = useNavigate()
+  const before = React.useRef<string | null>(null)
+  React.useEffect(() => {
+    if (!onItsPage) before.current = href
+  }, [href, onItsPage])
   const state = read.value
   const on = allowed && state?.enabled === true
+  const full = on && onItsPage && !away
+  const narrow = useNarrow()
+  React.useEffect(() => {
+    // Whoever goes on to another page finds the chat beside it. A small screen has no room.
+    if (full) setOpen(!narrow)
+  }, [full, narrow])
   const value = React.useMemo(
     () => ({
       env,
       state,
+      error: read.error,
+      allowed,
       shows: on,
       ready: on && state.ready,
       open: open && on,
       setOpen,
+      full,
+      fill: (about: AskAbout | null) => {
+        setChosen(about)
+        void navigate({ to: '/ask', search: { env } })
+      },
+      leave: (beside: boolean) => {
+        setOpen(beside)
+        if (before.current) router.history.push(before.current)
+        else void navigate({ to: '/', search: { env } })
+      },
       chosen,
       openChat: (about: AskAbout) => {
         setChosen(about)
@@ -61,7 +104,7 @@ export function AssistantProvider({
       },
       sql,
     }),
-    [env, state, on, open, chosen],
+    [env, state, read.error, allowed, on, open, full, chosen, navigate, router],
   )
   return <AssistantContext value={value}>{children}</AssistantContext>
 }
@@ -69,10 +112,15 @@ export function AssistantProvider({
 const without: Shown = {
   env: '',
   state: null,
+  error: null,
+  allowed: false,
   ready: false,
   shows: false,
   open: false,
   setOpen: () => undefined,
+  full: false,
+  fill: () => undefined,
+  leave: () => undefined,
   chosen: null,
   openChat: () => undefined,
   sql: { current: '' },
