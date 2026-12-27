@@ -121,7 +121,7 @@ Phlo reads these settings again for each question, so you do not need to restart
 
 - **On the Query page**, type in the line above the SQL, such as "revenue per city, highest first". The SQL changes in place, and the lines that are new are marked. Read it, then run it, or choose **Undo**.
 - **On a table's page**, open **Columns** and choose **Draft descriptions**. Accept, change or skip each one, then save them together. "Not sure" marks what to check first. To describe all your tables at once, ask the chat.
-- **In the chat**, if you chose a model for it, press `Ctrl+J` (`⌘J` on a Mac). It knows which page you have open. Under an answer you see what it looked up. You can also ask it to take you somewhere. For example, say "show me the last failed run", and it opens that page.
+- **In the chat**, if you chose a model for it, press `Ctrl+J` (`⌘J` on a Mac). It knows which page you have open. Under an answer you see what it looked up. You can also ask it to take you somewhere. For example, say "show me the last failed run", and it opens that page. It can also [open several pages beside each other](#let-the-chat-open-a-page).
 
 Better descriptions give better answers, because the model reads them. So does a [metric](define-metrics.md): the model counts revenue the way your project does.
 
@@ -167,6 +167,8 @@ If the chat can find something out or choose it for itself, such as a name for a
 You can ask the chat to take you to a page, or to a particular table, model, run, change, incident, job or notebook. The page opens beside the chat, and the chat stays open. On a phone, the chat covers the page, so it closes instead. Your conversation is still there when you open the chat again.
 
 When the chat has made something new, such as a table, its answer has a button that takes you there, such as **Open gold.orders_by_city**. You stay on your current page until you press the button.
+
+The chat can also open several pages [beside each other](../reference/observatory-pages.md#open-pages-beside-each-other), each on the right tab and with filters set. For example, say "Show me this week's failed runs, with the logs and the history of daily sales beside them". It opens as many as fit on your screen, and gives you a button for each of the rest. It also knows which pages you have open, so you can say "put a query on this table beside it". It fills in the SQL, and you run it.
 
 Sometimes you have typed something on your page that you may not have saved. In that case, you stay on that page, and the chat gives you a button to press instead.
 
