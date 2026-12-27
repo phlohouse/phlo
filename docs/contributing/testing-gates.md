@@ -203,3 +203,11 @@ it does not prove arbitrary new algorithms have no backend semantics.
 trusted forwarded bearer fallback, absence of a configured shared-token bypass,
 method/body/environment preservation, HTTP failures, unavailable API failures,
 and rejection of cross-environment responses.
+
+## Property, stateful, fake, and timing rules
+
+- **Marker discipline**: Keep only the three established markers — unmarked (default unit/component lane), `integration`, and `live`. Do not move slow unit tests into the integration lane; speed them up in place or replace real waits with injected clocks/events.
+- **Property and stateful tests**: Place Hypothesis property tests and `RuleBasedStateMachine` suites beside the domain they test (`tests/<domain>/`), keeping cross-cutting protocol proofs in `tests/formal/`. Every property test must assert against an independent oracle (a parser, reference model, round-trip engine, or brute-force scan), not by restating the implementation. Keep PR runs fast under the default `phlo` profile (under 5 s per stateful machine) so Nightly (`--hypothesis-profile=explore`) scales to 1,000 examples automatically.
+- **Shared fakes**: Move a fake into `phlo-testing` only when three or more copies exist, and pair every shared fake with a contract test that runs the same assertions against both the fake and the real service in the integration lane.
+- **Process leak checks**: Run `make test-leaks` (or `make test-leaks TEST_PATHS=...`) to execute `scripts/pytest_leaks.py` and verify test files do not leak environment variables, working directory changes, signal handlers, log handlers, threads, or child processes.
+- **Shard weights and slow-test budgets**: Refresh `SLOW_FILES` in `scripts/ci_shard.py` from JUnit XML CI reports with `python3 scripts/refresh_slow_files.py --write <junit.xml...>` instead of hand-editing durations, and inspect per-test budgets with `python3 scripts/check_slow_tests.py --max-seconds 5 <junit.xml...>`.
