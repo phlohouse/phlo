@@ -70,9 +70,9 @@ def inbox(monkeypatch):
     monkeypatch.setattr(notifications, "_notification_candidates", lambda *args: rows)
 
     async def no_loads(*args):
-        return []
+        return [], True
 
-    monkeypatch.setattr(notifications, "_read_failed_loads", no_loads)
+    monkeypatch.setattr(notifications, "_read_news", no_loads)
     return TestClient(app), actor, calls
 
 

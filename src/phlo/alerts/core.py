@@ -99,8 +99,11 @@ def project_root_or_default(project_root: Path | None) -> Path:
 
 def _config(project_root: Path | None):
     # As it is now: alerts can be turned on and off while an orchestrator runs.
+    root = project_root_or_default(project_root)
+    if not (root / "phlo.yaml").is_file():
+        return None
     try:
-        return alerts_setting(project_root_or_default(project_root))
+        return alerts_setting(root)
     except YAMLError as exc:
         raise AlertsConfigError(f"alerts: phlo.yaml cannot be read: {exc}") from exc
 
