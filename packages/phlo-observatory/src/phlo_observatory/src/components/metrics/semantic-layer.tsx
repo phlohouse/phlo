@@ -121,7 +121,7 @@ export function SemanticLayerView({
     )
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-auto lg:flex-row lg:overflow-hidden">
+    <div className="flex min-h-0 flex-1 flex-col overflow-auto @two/page:flex-row @two/page:overflow-hidden">
       <SideList
         name="metrics"
         usual={320}
@@ -180,7 +180,7 @@ export function SemanticLayerView({
       <section
         aria-label="Run them"
         hidden={Boolean(children)}
-        className="flex min-w-0 shrink-0 flex-col gap-2.5 px-3 py-2 lg:min-h-0 lg:flex-1 lg:shrink lg:overflow-auto"
+        className="flex min-w-0 shrink-0 flex-col gap-2.5 px-3 py-2 @two/page:min-h-0 @two/page:flex-1 @two/page:shrink @two/page:overflow-auto"
       >
         <fieldset className="m-0 border-0 p-0">
           <legend className="mb-1 p-0 text-[12.5px] text-muted-foreground">
@@ -228,7 +228,7 @@ export function SemanticLayerView({
             ) : null}
           </div>
         </fieldset>
-        <div className="grid gap-2.5 md:grid-cols-[minmax(0,1fr)_200px_110px]">
+        <div className="grid gap-2.5 @two/page:grid-cols-[minmax(0,1fr)_200px_110px]">
           <Labelled label="Only where (one on each line)">
             <Textarea
               value={filters}

@@ -184,7 +184,7 @@ export function SourceKindForm({ kind }: { kind: SourceKind }) {
         </div>
       ) : (
         <form
-          className="grid gap-3 sm:grid-cols-2"
+          className="grid gap-3 @min-[40rem]/page:grid-cols-2"
           onSubmit={(event) => {
             event.preventDefault()
             const form = new FormData(event.currentTarget)

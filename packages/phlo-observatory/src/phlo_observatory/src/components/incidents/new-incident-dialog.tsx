@@ -115,7 +115,7 @@ export function NewIncidentDialog({
                 ))}
               </RadioGroup>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 @min-[40rem]/page:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <span
                   id="incident-severity"
@@ -240,7 +240,7 @@ export function NewIncidentDialog({
             {error ? <Said tone="bad">{error}</Said> : null}
           </DialogBody>
           <DialogFooter>
-            <span className="hidden text-[13px] text-muted-foreground sm:inline">
+            <span className="hidden text-[13px] text-muted-foreground @min-[40rem]/page:inline">
               {complete
                 ? 'It is kept, also after it is resolved'
                 : 'Needs a title, a table and what’s wrong'}

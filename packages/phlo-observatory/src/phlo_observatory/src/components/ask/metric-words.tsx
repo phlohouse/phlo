@@ -124,7 +124,7 @@ export function MetricWords({
   return (
     <section
       aria-label="Descriptions"
-      className="@container flex min-w-0 flex-1 flex-col lg:min-h-0 lg:overflow-auto"
+      className="@container flex min-w-0 flex-1 flex-col @two/page:min-h-0 @two/page:overflow-auto"
     >
       <PickHeader
         title="Descriptions"
@@ -165,7 +165,7 @@ export function MetricWords({
             kind: 'code',
             heads: true,
             wrap: true,
-            className: 'max-lg:flex-1',
+            className: '@max-two/page:flex-1',
             cell: ({ name }) => name,
           },
           {

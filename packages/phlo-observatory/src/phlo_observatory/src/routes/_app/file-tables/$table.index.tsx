@@ -148,7 +148,7 @@ function Settled() {
     <>
       <NotLoaded env={env} file={file} failed={failed} hasRows={hasRows} />
       {rows ? (
-        <div className="px-3 pb-3 lg:px-4 lg:pb-4">
+        <div className="px-3 pb-3 @two/page:px-4 @two/page:pb-4">
           <FirstRows file={file} total={page.rows} rows={rows} />
         </div>
       ) : null}
@@ -163,7 +163,11 @@ function Loading({ file, story }: { file: FileTable; story: RunStory | null }) {
     (stage) => stage.name === 'write' && stage.state === 'worked',
   )
   return (
-    <Said tone="info" as="div" className="flex flex-col gap-4 px-3 py-3 lg:p-4">
+    <Said
+      tone="info"
+      as="div"
+      className="flex flex-col gap-4 px-3 py-3 @two/page:p-4"
+    >
       <PageTitle
         title={
           many === file.table
@@ -210,7 +214,7 @@ function NotLoaded({
   const { one, many } = things(file.table)
   const wrong = file.problem_count > 0
   return (
-    <div className="flex flex-col items-start gap-4 px-3 py-3 lg:p-4">
+    <div className="flex flex-col items-start gap-4 px-3 py-3 @two/page:p-4">
       <PageTitle
         title={
           failed

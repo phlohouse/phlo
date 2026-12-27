@@ -255,7 +255,7 @@ function Filters({
         value={search.q ?? ''}
         placeholder="Search every line, or a table’s name"
         onChange={(q) => onPick({ q: q || undefined, more: undefined })}
-        className="w-full min-w-40 sm:flex-1"
+        className="w-full min-w-40 @min-[40rem]/page:flex-1"
       />
       <Select
         aria-label="Team"

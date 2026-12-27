@@ -95,7 +95,7 @@ export function NewBranchDialog({
             {error ? <Said tone="bad">{error}</Said> : null}
           </DialogBody>
           <DialogFooter className="flex-wrap">
-            <span className="w-full min-w-0 truncate text-[13px] text-muted-foreground sm:w-auto">
+            <span className="w-full min-w-0 truncate text-[13px] text-muted-foreground @min-[40rem]/page:w-auto">
               Creates <Mono className="text-xs">{name}</Mono>
             </span>
             <ActionButton

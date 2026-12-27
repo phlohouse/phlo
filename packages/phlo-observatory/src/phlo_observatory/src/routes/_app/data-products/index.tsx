@@ -54,7 +54,7 @@ const columns = (
     key: 'name',
     head: 'Data product',
     title: ({ name }) => name,
-    className: 'max-lg:flex-1',
+    className: '@max-two/page:flex-1',
     cell: (item) => (
       <RowButton
         onClick={() => onPick(item.product_id)}
@@ -150,7 +150,7 @@ function ProductsPage() {
                   setQuery(words)
                   set({ pick: undefined })
                 }}
-                className="w-full min-w-40 sm:flex-1"
+                className="w-full min-w-40 @min-[40rem]/page:flex-1"
               />
               <CheckLine
                 checked={archived}

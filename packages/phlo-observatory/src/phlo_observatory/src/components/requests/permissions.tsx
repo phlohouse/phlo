@@ -156,7 +156,7 @@ export function Permissions({
           value={words}
           onChange={({ target }) => setWords(target.value)}
         />
-        <Said className="basis-full lg:basis-auto">
+        <Said className="basis-full @two/page:basis-auto">
           {admin
             ? 'Passwords, access, files and what someone has to sign always wait for a person.'
             : 'Only an admin can change this.'}

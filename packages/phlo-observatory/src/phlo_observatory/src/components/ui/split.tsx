@@ -11,25 +11,25 @@ import { RowButton } from '@/components/ui/table'
 
 // `--usual` is the width of the part that keeps its own, until someone drags the line.
 const usual = {
-  list: 'lg:[--usual:50%] xl:[--usual:472px] 2xl:[--usual:max(560px,40%)]',
-  slim: 'lg:[--usual:50%] xl:[--usual:472px] 2xl:[--usual:560px]',
-  detail: 'lg:[--usual:420px]',
+  list: '@two/page:[--usual:50%] @5xl/page:[--usual:472px] @7xl/page:[--usual:max(560px,40%)]',
+  slim: '@two/page:[--usual:50%] @5xl/page:[--usual:472px] @7xl/page:[--usual:560px]',
+  detail: '@two/page:[--usual:420px]',
 }
 
 const room = {
   lg: {
-    first: 'lg:grid-cols-[var(--sized)_0px_minmax(0,1fr)]',
-    last: 'lg:grid-cols-[minmax(0,1fr)_0px_var(--sized)]',
-    line: 'lg:border-r lg:border-line',
-    shows: 'lg:flex',
-    drags: 'lg:block -translate-x-[0.5px]',
+    first: '@two/page:grid-cols-[var(--sized)_0px_minmax(0,1fr)]',
+    last: '@two/page:grid-cols-[minmax(0,1fr)_0px_var(--sized)]',
+    line: '@two/page:border-r @two/page:border-line',
+    shows: '@two/page:flex',
+    drags: '@two/page:block -translate-x-[0.5px]',
   },
   xl: {
-    first: 'xl:grid-cols-[var(--sized)_0px_minmax(0,1fr)]',
-    last: 'xl:grid-cols-[minmax(0,1fr)_0px_var(--sized)]',
-    line: 'xl:border-r xl:border-line',
-    shows: 'xl:flex',
-    drags: 'xl:block -translate-x-[0.5px]',
+    first: '@5xl/page:grid-cols-[var(--sized)_0px_minmax(0,1fr)]',
+    last: '@5xl/page:grid-cols-[minmax(0,1fr)_0px_var(--sized)]',
+    line: '@5xl/page:border-r @5xl/page:border-line',
+    shows: '@5xl/page:flex',
+    drags: '@5xl/page:block -translate-x-[0.5px]',
   },
 }
 
@@ -64,7 +64,9 @@ export function Split({
       className={cn(
         'grid min-h-0 flex-1',
         detail && [usual[side], last ? both.last : both.first],
-        from === 'xl' && last && 'xl:[--usual:340px] 2xl:[--usual:400px]',
+        from === 'xl' &&
+          last &&
+          '@5xl/page:[--usual:340px] @7xl/page:[--usual:400px]',
       )}
       style={sized(`split-${name}`, {
         least: '260px',
@@ -222,12 +224,12 @@ export function PickLine({
 
 // On a small screen the list hides what was picked, so nothing is.
 const pickedClass =
-  'lg:bg-primary-soft lg:shadow-[inset_2px_0_0_var(--primary)]'
+  '@two/page:bg-primary-soft @two/page:shadow-[inset_2px_0_0_var(--primary)]'
 
 /** The way back on a small screen, for a pane that has no header yet, or never gets one. */
 export function BackToList({ onBack }: { onBack?: () => void }) {
   return onBack ? (
-    <Button variant="link" onClick={onBack} className="mb-1.5 lg:hidden">
+    <Button variant="link" onClick={onBack} className="mb-1.5 @two/page:hidden">
       <ArrowLeftIcon /> Back to the list
     </Button>
   ) : null
@@ -270,7 +272,7 @@ export function PickHeader({
       </div>
       <ActionGroup controlsClassName="justify-end gap-1.5">
         {previous || next ? (
-          <span className="hidden lg:flex">
+          <span className="hidden @two/page:flex">
             <Button
               variant="ghost"
               size="icon-sm"
@@ -304,7 +306,7 @@ export function ClosePane({ onClose }: { onClose: () => void }) {
       variant="ghost"
       size="icon-sm"
       aria-label="Close"
-      className="hidden lg:inline-flex"
+      className="hidden @two/page:inline-flex"
       onClick={onClose}
     >
       <XIcon />

@@ -54,7 +54,7 @@ function ReportsPage() {
         title="Run report"
         crumbs={[{ label: 'Runs', to: '/runs' }]}
       />
-      <div className="min-h-0 overflow-y-auto p-3 lg:p-4">
+      <div className="min-h-0 overflow-y-auto p-3 @two/page:p-4">
         <p className="text-[13px] text-muted-foreground">
           Everything phlo kept about one try of a run. The page of a run opens
           its report. To find another, fill in the names it was kept under,

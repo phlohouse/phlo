@@ -237,7 +237,7 @@ export function DataTab({
   ]
   return (
     <div
-      className="flex min-h-0 flex-col gap-4 px-3 py-3 lg:p-4"
+      className="flex min-h-0 flex-col gap-4 px-3 py-3 @two/page:p-4"
       aria-busy={pending}
     >
       {hidden ? <HiddenNotice hidden={hidden} /> : null}
@@ -245,7 +245,7 @@ export function DataTab({
         <SearchBox
           value={find}
           placeholder="Find a row"
-          className="w-full sm:w-[260px]"
+          className="w-full @min-[40rem]/page:w-[260px]"
           onChange={(text) => {
             setFind(text)
             void read({ limit: pageSize, find: text, filters })
@@ -276,7 +276,10 @@ export function DataTab({
         <Link
           to="/query"
           search={() => ({ env: data.env, sql: data.sql })}
-          className={cn(buttonVariants({ variant: 'outline' }), 'sm:ml-auto')}
+          className={cn(
+            buttonVariants({ variant: 'outline' }),
+            '@min-[40rem]/page:ml-auto',
+          )}
         >
           Open as a query
         </Link>

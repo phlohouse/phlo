@@ -1,7 +1,7 @@
 /** Provides keyboard-driven navigation through the Observatory command palette. */
 import * as React from 'react'
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
-import { useNavigate } from '@tanstack/react-router'
+import { useNavigate, useRouter } from '@tanstack/react-router'
 import {
   CodeIcon,
   CornerDownLeftIcon,
@@ -26,8 +26,10 @@ import { Kbd } from '@/components/ui/separator'
 import { Said } from '@/components/ui/notice'
 import { Button } from '@/components/ui/button'
 import { BareInput } from '@/components/ui/input'
+import { usePanes } from '@/lib/panes/context'
 import { useActionPermission } from './action-availability'
 import { pageKey } from './nav-items'
+import type { NavigateOptions } from '@tanstack/react-router'
 import type { NavArea } from './nav-items'
 import type { Env } from '@/lib/data/types'
 
@@ -46,15 +48,18 @@ type Cmd = {
   mono?: boolean
   hint?: string
   icon: React.ReactNode
-  run: (nav: ReturnType<typeof useNavigate>) => void
+  run: (nav: (to: NavigateOptions) => void) => void
 }
 
 const PaletteContext = React.createContext<{
   open: boolean
   setOpen: (o: boolean) => void
+  /** Asks for a page to open beside the one that is there. */
+  askBeside: () => void
 }>({
   open: false,
   setOpen: () => {},
+  askBeside: () => {},
 })
 
 export const useCommandPalette = () => React.useContext(PaletteContext)
@@ -69,10 +74,20 @@ export function CommandPaletteProvider({
   children: React.ReactNode
 }) {
   const [open, setOpen] = React.useState(false)
+  const [beside, setBeside] = React.useState(false)
+  const askBeside = React.useCallback(() => {
+    setBeside(true)
+    setOpen(true)
+  }, [])
+  const change = (next: boolean) => {
+    if (next) setBeside(false)
+    setOpen(next)
+  }
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
+        setBeside(false)
         setOpen((o) => !o)
       }
     }
@@ -80,13 +95,14 @@ export function CommandPaletteProvider({
     return () => window.removeEventListener('keydown', onKey)
   }, [])
   return (
-    <PaletteContext.Provider value={{ open, setOpen }}>
+    <PaletteContext.Provider value={{ open, setOpen: change, askBeside }}>
       {children}
       <CommandPalette
         key={env}
         env={env}
         menu={menu}
         open={open}
+        beside={beside}
         onOpenChange={setOpen}
       />
     </PaletteContext.Provider>
@@ -253,11 +269,14 @@ function CommandPalette({
   env,
   menu,
   open,
+  beside,
   onOpenChange,
 }: {
   env: Env
   menu: Array<NavArea>
   open: boolean
+  /** Opens what is picked beside the page that is there. */
+  beside: boolean
   onOpenChange: (o: boolean) => void
 }) {
   const navigate = useNavigate()
@@ -365,8 +384,12 @@ function CommandPalette({
     [targets, work, env, menu, canBranch, canSetUp],
   )
   const results = React.useMemo(
-    () => matching(all, q.trim().toLowerCase()),
-    [q, all],
+    () =>
+      matching(
+        beside ? all.filter(({ group }) => group !== 'Actions') : all,
+        q.trim().toLowerCase(),
+      ),
+    [q, all, beside],
   )
   const activeIndex = results.length ? Math.min(active, results.length - 1) : -1
 
@@ -381,11 +404,18 @@ function CommandPalette({
     if (!open) setQ('')
   }, [open])
 
-  const runAt = (i: number) => {
+  const router = useRouter()
+  const panes = usePanes()
+  const runAt = (i: number, next = beside) => {
     const c = results[i]
     if (!c) return
     onOpenChange(false)
-    c.run(navigate)
+    // An action opens a dialog on a page, so it is no page to put beside another.
+    if (next && panes && c.group !== 'Actions')
+      c.run((to) => {
+        panes.openBeside(router.buildLocation(to).href)
+      })
+    else c.run((to) => void navigate(to))
   }
 
   let lastGroup = ''
@@ -418,10 +448,14 @@ function CommandPalette({
                   setActive((a) => Math.max(a - 1, 0))
                 } else if (e.key === 'Enter') {
                   e.preventDefault()
-                  runAt(activeIndex)
+                  runAt(activeIndex, beside || e.altKey)
                 }
               }}
-              placeholder="Search pages, tables, queries and notebooks"
+              placeholder={
+                beside
+                  ? 'Open a page, table, query or notebook beside this one'
+                  : 'Search pages, tables, queries and notebooks'
+              }
               aria-label="Search"
               className="h-12 flex-1 text-[15px]"
             />
@@ -465,7 +499,7 @@ function CommandPalette({
                     role="option"
                     aria-selected={i === activeIndex}
                     onMouseEnter={() => setActive(i)}
-                    onClick={() => runAt(i)}
+                    onClick={(e) => runAt(i, beside || e.altKey)}
                     className="min-h-10 gap-3 px-3"
                   >
                     {c.icon}
@@ -496,8 +530,13 @@ function CommandPalette({
               <Kbd>↓</Kbd> Move
             </span>
             <span className="flex items-center gap-1.5">
-              <Kbd>↵</Kbd> Open
+              <Kbd>↵</Kbd> {beside ? 'Open beside' : 'Open'}
             </span>
+            {beside ? null : (
+              <span className="flex items-center gap-1.5 max-lg:hidden">
+                <Kbd>⌥ / Alt ↵</Kbd> Open beside
+              </span>
+            )}
           </div>
         </DialogPrimitive.Popup>
       </DialogPrimitive.Portal>

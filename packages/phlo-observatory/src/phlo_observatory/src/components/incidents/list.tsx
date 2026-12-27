@@ -73,7 +73,7 @@ export function IncidentFilters({
         value={filters.q ?? ''}
         placeholder="Find an incident or table"
         onChange={(q) => onPick({ ...filters, q: q || undefined })}
-        className="w-full min-w-40 sm:flex-1"
+        className="w-full min-w-40 @min-[40rem]/page:flex-1"
       />
       {partNames.map((part) => {
         const { every, of } = parts[part]
@@ -122,7 +122,7 @@ const columns = (
     key: 'incident',
     head: 'Incident',
     title: ({ title }) => title,
-    className: 'max-lg:w-full',
+    className: '@max-two/page:w-full',
     cell: (incident) => (
       <span className="flex min-w-0 items-center gap-2">
         <StateMark tone={incidentStates[incident.status].tone} />

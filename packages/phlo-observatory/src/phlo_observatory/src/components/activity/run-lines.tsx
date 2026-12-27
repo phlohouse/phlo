@@ -42,10 +42,10 @@ function LineRow({
       id={`line-${line.number}`}
       data-target={target || undefined}
       className={cn(
-        'grid grid-cols-[48px_minmax(0,1fr)] gap-x-3 px-3 py-px [contain-intrinsic-size:auto_20px] [content-visibility:auto] lg:px-3',
+        'grid grid-cols-[48px_minmax(0,1fr)] gap-x-3 px-3 py-px [contain-intrinsic-size:auto_20px] [content-visibility:auto] @two/page:px-3',
         many
-          ? 'md:grid-cols-[52px_96px_minmax(64px,220px)_minmax(0,1fr)]'
-          : 'md:grid-cols-[52px_96px_minmax(64px,100px)_minmax(0,1fr)]',
+          ? '@two/page:grid-cols-[52px_96px_minmax(64px,220px)_minmax(0,1fr)]'
+          : '@two/page:grid-cols-[52px_96px_minmax(64px,100px)_minmax(0,1fr)]',
         bad && 'bg-bad-wash text-bad-ink',
         line.level === 'warning' && 'bg-warn-wash text-warn-ink',
         line.level === 'debug' && 'text-muted-foreground',
@@ -65,10 +65,10 @@ function LineRow({
           {line.number}
         </span>
       )}
-      <span className="hidden text-muted-foreground md:inline">
+      <span className="hidden text-muted-foreground @two/page:inline">
         {preciseClock(line.at, zone)}
       </span>
-      <span className="hidden truncate md:inline" title={line.source}>
+      <span className="hidden truncate @two/page:inline" title={line.source}>
         {where}
       </span>
       <span className="min-w-0 break-words whitespace-pre-wrap">
@@ -218,6 +218,7 @@ export function RunLog({
   const [debug, setDebug] = React.useState(false)
   const [text, setText] = React.useState('')
   const [line, setLine] = React.useState<number | null>(null)
+  const heading = React.useId()
   const q = text.trim()
   const reading = useRunLog(
     env,
@@ -229,11 +230,11 @@ export function RunLog({
   return (
     <section
       id="log"
-      aria-labelledby="log-heading"
+      aria-labelledby={heading}
       className="flex min-h-[60vh] flex-1 flex-col"
     >
       <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2.5 border-y border-line bg-card px-3 py-1">
-        <Heading level={2} id="log-heading">
+        <Heading level={2} id={heading}>
           Logs
         </Heading>
         <span
@@ -255,7 +256,7 @@ export function RunLog({
               }
               value={text}
               onChange={(event) => setText(event.target.value)}
-              className="h-8 w-full sm:w-[260px]"
+              className="h-8 w-full @min-[40rem]/page:w-[260px]"
             />
           </>
         )}
@@ -358,7 +359,7 @@ function Lines({
       )}
     >
       {error ? (
-        <Said tone="bad" className="px-4 py-3 lg:px-3">
+        <Said tone="bad" className="px-4 py-3 @two/page:px-3">
           {error}
         </Said>
       ) : null}
@@ -383,7 +384,7 @@ function Lines({
           ))}
         </ol>
       ) : busy ? null : (
-        <p className="m-0 px-4 py-5 font-sans text-[13px] text-text-3 lg:px-3">
+        <p className="m-0 px-4 py-5 font-sans text-[13px] text-text-3 @two/page:px-3">
           {nothing}
         </p>
       )}
@@ -393,7 +394,7 @@ function Lines({
         </MoreLines>
       ) : null}
       {following ? (
-        <p className="m-0 px-4 pt-3 font-sans text-[12.5px] text-muted-foreground lg:px-3">
+        <p className="m-0 px-4 pt-3 font-sans text-[12.5px] text-muted-foreground @two/page:px-3">
           Still running. New lines show up here.
         </p>
       ) : null}
@@ -453,7 +454,7 @@ function RawLog({
   }, [env, jobId, runId])
   if (events === undefined)
     return (
-      <Said tone="info" className="px-3 py-3 lg:p-4">
+      <Said tone="info" className="px-3 py-3 @two/page:p-4">
         Reading what the orchestrator kept…
       </Said>
     )

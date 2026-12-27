@@ -1,6 +1,6 @@
 /** What the chat offers to do: exactly what would happen, a button, and how it went. */
 import * as React from 'react'
-import { Link, useRouter } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import {
   GlobeIcon,
   LetterTextIcon,
@@ -32,6 +32,7 @@ import { Button } from '@/components/ui/button'
 import { Fold } from '@/components/ui/fold'
 import { StateMark } from '@/components/ui/marks'
 import { Said } from '@/components/ui/notice'
+import { useReadAgain } from '@/lib/panes/context'
 import type { LucideIcon } from 'lucide-react'
 import type { Ask, Offer } from '@/lib/data/api/assistant'
 import type { HostJob } from '@/lib/data/api/host'
@@ -271,7 +272,7 @@ function WrittenCard({
   offer: first,
   onOver,
 }: CardProps<Written>) {
-  const router = useRouter()
+  const readAgain = useReadAgain()
   const [offer, setOffer] = React.useState(first)
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -279,7 +280,7 @@ function WrittenCard({
   const started = React.useRef(false)
   const goOn = () => {
     started.current = false
-    void router.invalidate()
+    void readAgain()
     onOver()
   }
   const { job, away } = useFollowedJob(

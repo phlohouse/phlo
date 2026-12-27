@@ -130,7 +130,7 @@ function CapturedOutput({ capture }: { capture: CapturedLog }) {
       </p>
     )
   return (
-    <div className="mt-3 grid gap-3 md:grid-cols-2">
+    <div className="mt-3 grid gap-3 @two/page:grid-cols-2">
       {(['stdout', 'stderr'] as const).map((stream) => {
         const content = capture[stream]
         return content === null ? null : (
@@ -150,7 +150,7 @@ function CapturedOutput({ capture }: { capture: CapturedLog }) {
         )
       })}
       {capture.truncated ? (
-        <p className="m-0 text-xs text-muted-foreground md:col-span-2">
+        <p className="m-0 text-xs text-muted-foreground @two/page:col-span-2">
           Captured output was truncated at 256 KiB per stream.
         </p>
       ) : null}
@@ -544,6 +544,7 @@ export function RunLogsPanel({
     setStep('all')
     setSort('time-oldest')
   }, [runId])
+  const heading = React.useId()
   const search = searchText.trim().toLowerCase()
   const levels = uniqueValues(items.map((item) => item.level))
   const eventTypes = uniqueValues(items.map((item) => item.event_type))
@@ -566,10 +567,10 @@ export function RunLogsPanel({
   if (!events)
     return (
       <section
-        aria-labelledby="run-logs-heading"
-        className="flex min-w-0 flex-col gap-3 border-b border-line px-4 py-5 lg:px-6"
+        aria-labelledby={heading}
+        className="flex min-w-0 flex-col gap-3 border-b border-line px-4 py-5 @two/page:px-6"
       >
-        <Heading level={2} id="run-logs-heading">
+        <Heading level={2} id={heading}>
           Logs
         </Heading>
         <Said tone="bad">
@@ -579,11 +580,11 @@ export function RunLogsPanel({
     )
   return (
     <section
-      aria-labelledby="run-logs-heading"
-      className="flex min-w-0 flex-col gap-3 border-b border-line px-4 py-5 lg:px-6"
+      aria-labelledby={heading}
+      className="flex min-w-0 flex-col gap-3 border-b border-line px-4 py-5 @two/page:px-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Heading level={2} id="run-logs-heading">
+        <Heading level={2} id={heading}>
           Logs
         </Heading>
         <div className="flex flex-wrap items-center justify-end gap-3">
@@ -601,13 +602,13 @@ export function RunLogsPanel({
           </Button>
         </div>
       </div>
-      <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-2 xl:grid-cols-6">
+      <div className="grid min-w-0 grid-cols-2 gap-2 @min-[40rem]/page:grid-cols-2 @5xl/page:grid-cols-6">
         <Input
           aria-label="Search run logs"
           placeholder="Search logs, steps, messages and errors"
           value={searchText}
           onChange={(event) => setSearchText(event.currentTarget.value)}
-          className="col-span-2 min-w-0 xl:col-span-2"
+          className="col-span-2 min-w-0 @5xl/page:col-span-2"
         />
         <Labelled label="Level" beside>
           <Select
@@ -661,7 +662,7 @@ export function RunLogsPanel({
           Refresh to try again.
         </p>
       ) : null}
-      <p className="m-0 text-xs text-muted-foreground sm:hidden">
+      <p className="m-0 text-xs text-muted-foreground @min-[40rem]/page:hidden">
         Scroll the log table horizontally to view every column.
       </p>
       <RunLogTable

@@ -47,7 +47,7 @@ const columns = (
     key: 'name',
     head: 'File or run',
     title: loadName,
-    className: 'max-lg:flex-1',
+    className: '@max-two/page:flex-1',
     cell: (item) => (
       <span className="flex min-w-0 items-center gap-2">
         <StateMark tone={toneOf(item.status)} />

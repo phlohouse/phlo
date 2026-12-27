@@ -66,7 +66,7 @@ export function JobFilters({
         value={search.q ?? ''}
         placeholder="Find a job"
         onChange={(q) => onPick({ q: q || undefined })}
-        className="w-full min-w-40 sm:flex-1"
+        className="w-full min-w-40 @min-[40rem]/page:flex-1"
       />
       <Select
         aria-label="How it went"

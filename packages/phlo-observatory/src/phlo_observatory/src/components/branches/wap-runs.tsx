@@ -243,7 +243,7 @@ const columns = (
     key: 'tables',
     head: 'Tables',
     title: (run) => run.tables.join(', ') || run.staging_ref,
-    className: 'max-lg:w-full',
+    className: '@max-two/page:w-full',
     cell: (run) => (
       <span className="flex min-w-0 items-center gap-2">
         <StateMark tone={standing(run).tone} />

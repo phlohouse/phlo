@@ -45,7 +45,7 @@ export function SettingRow({
   return (
     <li
       ref={line}
-      className="grid min-h-11 grid-cols-[minmax(0,1fr)] items-center gap-x-6 gap-y-1.5 border-b border-line-soft px-3 py-1.5 text-[13px] sm:grid-cols-[minmax(0,1fr)_240px]"
+      className="grid min-h-11 grid-cols-[minmax(0,1fr)] items-center gap-x-6 gap-y-1.5 border-b border-line-soft px-3 py-1.5 text-[13px] @min-[40rem]/page:grid-cols-[minmax(0,1fr)_240px]"
     >
       <div className="min-w-0">
         <span className="flex flex-wrap items-center gap-x-2">
@@ -73,11 +73,11 @@ export function SettingRow({
           </div>
         ) : null}
       </div>
-      <span className="flex min-w-0 items-center gap-3 sm:justify-end">
+      <span className="flex min-w-0 items-center gap-3 @min-[40rem]/page:justify-end">
         {isChosen(row, draft) && !waits ? (
           <Button
             variant="link"
-            className="order-last text-[12.5px] sm:order-none"
+            className="order-last text-[12.5px] @min-[40rem]/page:order-none"
             title={`phlo starts with: ${labelOf(row, row.start)}`}
             aria-label={`Put ${row.title} back to ${labelOf(row, row.start)}`}
             onClick={() => onChoose(row.start)}

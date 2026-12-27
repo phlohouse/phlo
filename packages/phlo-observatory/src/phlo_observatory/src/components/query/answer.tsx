@@ -113,7 +113,7 @@ export function AnswerBar({
         <span>You changed it since. Run it again.</span>
       ) : null}
       <span
-        className="ml-auto hidden text-muted-foreground sm:inline"
+        className="ml-auto hidden text-muted-foreground @min-[40rem]/page:inline"
         title={
           canWrite
             ? `Stops at ${number(queryRows)} rows`
@@ -219,7 +219,7 @@ function Changed({
       }
     })
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-start gap-3 overflow-y-auto p-4 lg:p-5">
+    <div className="flex min-h-0 flex-1 flex-col items-start gap-3 overflow-y-auto p-4 @two/page:p-5">
       <Notice tone="ok" className="w-full">
         {said}
       </Notice>
@@ -282,7 +282,7 @@ function Without({
   writer: SqlWriter
 }) {
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto p-4 lg:p-5">
+    <div className="min-h-0 flex-1 overflow-y-auto p-4 @two/page:p-5">
       {tab.error ? (
         <div className="flex flex-col items-start gap-2.5">
           <Notice tone="bad" className="w-full">
@@ -336,7 +336,7 @@ export function Answer({
     return <Changed key={tab.session.id} session={tab.session} env={env} />
   const view = viewOf(tab)
   return (
-    <div className="flex min-h-[320px] flex-1 flex-col lg:min-h-0">
+    <div className="flex min-h-[320px] flex-1 flex-col @two/page:min-h-0">
       {tab.session?.warning ? (
         <Notice
           tone={view === 'plan' ? 'quiet' : 'warn'}
@@ -363,7 +363,7 @@ export function Answer({
       ) : result.rows.length ? (
         <ResultsGrid result={result} picked={picked} onPick={onPick} />
       ) : (
-        <div className="p-4 lg:p-5">
+        <div className="p-4 @two/page:p-5">
           <EmptyState title="No rows">
             It worked, and nothing matches what you asked for.
           </EmptyState>

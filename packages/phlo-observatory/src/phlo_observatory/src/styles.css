@@ -196,6 +196,8 @@
 }
 
 @theme inline {
+  /* A page this wide has room for two parts: `@two/page:`, next to the menu of a small laptop. */
+  --container-two: 47.5rem;
   --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
 

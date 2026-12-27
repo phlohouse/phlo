@@ -705,7 +705,7 @@ function RunTables({ env, tables }: { env: Env; tables: Array<RunTable> }) {
           key: 'table',
           head: 'What it updates',
           kind: 'code',
-          className: 'max-lg:flex-1',
+          className: '@max-two/page:flex-1',
           title: (table) => table.asset_id,
           cell: (table) =>
             table.in_project ? (

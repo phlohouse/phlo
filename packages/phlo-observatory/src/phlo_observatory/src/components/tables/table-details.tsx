@@ -128,7 +128,7 @@ function Facts({ details }: { details: CatalogDetails }) {
   facts.push(['Data as of', <Mono key="r">{details.nessie_ref}</Mono>])
   return (
     <FactGrid
-      className="grid-cols-2 px-4 py-3 sm:grid-cols-3"
+      className="grid-cols-2 px-4 py-3 @min-[40rem]/page:grid-cols-3"
       items={facts.map(([label, value]) => [label, value] as const)}
     />
   )

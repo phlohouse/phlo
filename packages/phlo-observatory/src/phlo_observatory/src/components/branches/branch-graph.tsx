@@ -7,6 +7,7 @@ import { Tooltip } from '@/components/ui/menu'
 import { Skeleton } from '@/components/ui/separator'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
+import { useNarrow } from '@/lib/use-narrow'
 import type { Commit, BranchGraph as Graph } from '@/lib/data/types'
 import type { BuiltInEdge, Edge, Node, NodeProps } from '@xyflow/react'
 
@@ -293,9 +294,7 @@ function Flow(props: Props & { label: string }) {
     ],
   )
   // Phones: draw at full size in a native scroller so touches scroll the page rather than the canvas.
-  const [narrow] = React.useState(
-    () => window.matchMedia('(max-width: 767px)').matches,
-  )
+  const narrow = useNarrow()
   const scroller = React.useRef<HTMLDivElement>(null)
   React.useLayoutEffect(() => {
     const el = scroller.current

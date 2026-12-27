@@ -65,7 +65,7 @@ const columnTable = (
     kind: 'code',
     heads: true,
     wrap: true,
-    className: 'max-lg:flex-1',
+    className: '@max-two/page:flex-1',
     cell: (column) => (
       <>
         {column.name}
@@ -198,7 +198,7 @@ export function ColumnsTab({
   const changes = history ? schemaChanges(history.items) : []
   if (!asset.columns.length)
     return (
-      <div className="px-3 py-3 lg:p-4">
+      <div className="px-3 py-3 @two/page:p-4">
         <EmptyState title="Its columns aren’t known yet">
           They show up here once the table has loaded.
         </EmptyState>
@@ -207,7 +207,7 @@ export function ColumnsTab({
   return (
     <>
       <div className="flex flex-col @4xl:flex-row">
-        <div className="flex min-w-0 flex-col gap-4 px-3 py-3 @4xl:flex-1 lg:p-4">
+        <div className="flex min-w-0 flex-col gap-4 px-3 py-3 @4xl:flex-1 @two/page:p-4">
           <section aria-label="What the table is" className="text-[13px]">
             <Heading level={3} size="small">
               What the table is

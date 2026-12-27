@@ -29,7 +29,7 @@ export function ListTop({
       {busy ? null : <GoingOn jobs={host?.items} strip />}
       <SeenBefore look={look} zone={zone} />
       {look.looking && isOutdated(look.seen_at, host?.items ?? []) ? (
-        <Said className="shrink-0 border-b border-line px-4 py-1.5 lg:px-5">
+        <Said className="shrink-0 border-b border-line px-4 py-1.5 @two/page:px-5">
           Looking again after the last change. Until then, this is how it was
           before.
         </Said>

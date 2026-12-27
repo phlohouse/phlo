@@ -119,7 +119,7 @@ function PagedLoadsInventory({ initial }: { initial: LoadsPage }) {
                 setSearch(words)
                 setPick(undefined)
               }}
-              className="w-full min-w-40 sm:flex-1"
+              className="w-full min-w-40 @min-[40rem]/page:flex-1"
             />
             <Select
               aria-label="Source"

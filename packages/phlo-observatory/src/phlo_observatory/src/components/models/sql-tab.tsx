@@ -201,7 +201,7 @@ export function SqlTab({
           {others[0].by} is changing this model too.
         </Notice>
       ) : null}
-      <Said tone="bad" className="px-4 py-2 lg:px-5">
+      <Said tone="bad" className="px-4 py-2 @two/page:px-5">
         {writing.error}
       </Said>
       <div
@@ -225,7 +225,7 @@ export function SqlTab({
           className="h-full"
         />
       </div>
-      <section className="flex min-w-0 flex-col gap-2.5 border-t border-line p-4 lg:px-5">
+      <section className="flex min-w-0 flex-col gap-2.5 border-t border-line p-4 @two/page:px-5">
         <Heading level={3}>What the live table holds</Heading>
         {!read ? (
           <Said>Reading its first rows…</Said>

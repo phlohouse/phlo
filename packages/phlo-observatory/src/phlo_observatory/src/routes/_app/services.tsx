@@ -174,7 +174,7 @@ const columns = (
     head: 'Service',
     heads: true,
     title: ({ id, about }) => [id, about].filter(Boolean).join(': '),
-    className: 'max-lg:flex-1',
+    className: '@max-two/page:flex-1',
     cell: ({ id }) => (
       <RowButton
         onClick={() => onPick(id)}

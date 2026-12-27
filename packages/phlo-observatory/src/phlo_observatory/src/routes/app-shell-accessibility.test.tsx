@@ -9,6 +9,13 @@ import { Route } from './_app'
 import type * as React from 'react'
 
 let away = false
+const router = {
+  invalidate: vi.fn(),
+  history: {
+    block: () => () => undefined,
+    location: { href: '/runs', state: {} },
+  },
+}
 vi.mock('@/lib/reach', () => ({
   answers: () => Promise.resolve(false),
   useAway: () => null,
@@ -54,17 +61,23 @@ vi.mock('@tanstack/react-router', () => ({
       {children}
     </a>
   ),
+  RouterContextProvider: ({ children }: { children: React.ReactNode }) =>
+    children,
   Outlet: () => <h1>Current route content</h1>,
   useNavigate: () => () => undefined,
-  useRouter: () => ({ invalidate: vi.fn() }),
+  useRouter: () => router,
   useRouterState: ({
     select,
   }: {
     select: (state: {
       matches: Array<never>
-      location: { pathname: string }
+      location: { pathname: string; href: string; state: object }
     }) => unknown
-  }) => select({ matches: [], location: { pathname: '/runs' } }),
+  }) =>
+    select({
+      matches: [],
+      location: { pathname: '/runs', href: '/runs', state: {} },
+    }),
 }))
 
 afterEach(() => {

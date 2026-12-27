@@ -130,7 +130,7 @@ export function Later({
           <Button
             variant="link"
             size="sm"
-            className="px-0 text-muted-foreground lg:px-0"
+            className="px-0 text-muted-foreground @two/page:px-0"
             onClick={() => remember(showsHelper(env), false)}
           >
             No thanks
@@ -149,7 +149,7 @@ export function Later({
         <Button
           variant="link"
           size="sm"
-          className="px-0 lg:px-0"
+          className="px-0 @two/page:px-0"
           onClick={() => setAsking(true)}
         >
           Turn alerts on

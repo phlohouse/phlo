@@ -11,7 +11,7 @@ import type { AssetChecks } from '@/lib/data/api/assets'
 import type { Env } from '@/lib/data/types'
 
 const columns =
-  'lg:grid lg:grid-cols-[10px_minmax(0,1.4fr)_minmax(0,1fr)_110px_250px] lg:items-center lg:gap-4'
+  '@two/page:grid @two/page:grid-cols-[10px_minmax(0,1.4fr)_minmax(0,1fr)_110px_250px] @two/page:items-center @two/page:gap-4'
 
 const bar = (passed: boolean | null) =>
   passed === null ? 'bg-border' : passed ? 'bg-ok-bar' : 'bg-bad'
@@ -44,7 +44,7 @@ function CheckRow({
     >
       <Dot tone={outcomeWords[check.outcome].tone} />
       <span
-        className="w-[calc(100%-1.5rem)] min-w-0 lg:w-auto"
+        className="w-[calc(100%-1.5rem)] min-w-0 @two/page:w-auto"
         title={check.name}
       >
         <span className="block [overflow-wrap:anywhere]">{check.words}</span>
@@ -102,14 +102,14 @@ export function ChecksTab({
   const all = checksOf(checks)
   const now = new Date().toISOString()
   return (
-    <div className="flex flex-col gap-4 px-3 py-3 lg:p-4">
+    <div className="flex flex-col gap-4 px-3 py-3 @two/page:p-4">
       <div className="flex flex-wrap items-center gap-3">
         <p className="m-0 text-[13px] text-text-2">
           {all.length
             ? 'These should always be true. They run each time the table loads.'
             : 'It has no checks yet. A check is something that should always be true, such as “every row has an id”. phlo tells you when it stops being true.'}
         </p>
-        <span className="sm:ml-auto">{addCheck}</span>
+        <span className="@min-[40rem]/page:ml-auto">{addCheck}</span>
       </div>
       {all.length ? (
         <div>

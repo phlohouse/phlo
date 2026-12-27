@@ -53,7 +53,7 @@ const columns = (
     key: 'table',
     head: 'Table',
     title: ({ id }) => id,
-    className: 'max-lg:flex-1',
+    className: '@max-two/page:flex-1',
     cell: (source) => (
       <span className="flex min-w-0 items-center gap-2">
         <StateMark tone={freshnessOf(source).tone} />

@@ -63,7 +63,7 @@ type Available = Extract<Loaded, { state: 'available' }>
 function QueryUnavailable(props: ErrorComponentProps) {
   const { env } = appRoute.useSearch()
   return (
-    <div className="min-h-0 overflow-y-auto p-3 lg:p-4">
+    <div className="min-h-0 overflow-y-auto p-3 @two/page:p-4">
       <RouteError {...props} />
       <QueryHistory key={env} env={env} />
     </div>
@@ -80,7 +80,7 @@ function QueryPage() {
     const { query_preview: preview, environment } =
       loaded.readiness.capabilities
     return (
-      <div className="flex min-h-0 flex-col gap-4 overflow-y-auto p-3 lg:p-4">
+      <div className="flex min-h-0 flex-col gap-4 overflow-y-auto p-3 @two/page:p-4">
         <Heading level={1} size="page" data-check="page-problem">
           Queries can’t run here yet
         </Heading>
@@ -404,7 +404,7 @@ function Workspace({
               id={`query-panel-${tab.id}`}
               role="tabpanel"
               aria-labelledby={`query-tab-${tab.id}`}
-              className="flex min-h-full min-w-0 flex-col lg:h-full lg:min-h-0"
+              className="flex min-h-full min-w-0 flex-col @two/page:h-full @two/page:min-h-0"
             >
               <AskLine key={`ask-${tab.id}`} writer={writer} run="press Run" />
               <div

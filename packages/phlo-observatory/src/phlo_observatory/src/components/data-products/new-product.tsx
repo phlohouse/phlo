@@ -142,7 +142,7 @@ export function NewProduct({
         </div>
       ) : (
         <form
-          className="grid gap-3 sm:grid-cols-2"
+          className="grid gap-3 @min-[40rem]/page:grid-cols-2"
           onSubmit={(event) => {
             event.preventDefault()
             const form = new FormData(event.currentTarget)
@@ -211,7 +211,10 @@ export function NewProduct({
               {problem(field.name)}
             </Labelled>
           ))}
-          <Labelled label="What it is for" className="sm:col-span-2">
+          <Labelled
+            label="What it is for"
+            className="@min-[40rem]/page:col-span-2"
+          >
             <Textarea
               name="purpose"
               defaultValue={values.purpose}
@@ -220,7 +223,7 @@ export function NewProduct({
             />
             {problem('purpose')}
           </Labelled>
-          <fieldset className="m-0 flex flex-col gap-1 border-0 p-0 sm:col-span-2">
+          <fieldset className="m-0 flex flex-col gap-1 border-0 p-0 @min-[40rem]/page:col-span-2">
             <legend className="pb-1 text-[13px]">Its tables</legend>
             {relations.length ? (
               relations.map((relation) => (
@@ -240,7 +243,7 @@ export function NewProduct({
             )}
             {problem('member_dataset_ids')}
           </fieldset>
-          <div className="flex gap-2 sm:col-span-2">
+          <div className="flex gap-2 @min-[40rem]/page:col-span-2">
             <ActionButton type="submit" disabled={!relations.length}>
               Continue
             </ActionButton>
