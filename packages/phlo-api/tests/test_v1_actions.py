@@ -487,6 +487,13 @@ def test_the_next_step_knows_what_a_file_defines(
     assert waits["before"] is None
     write("workflows/new.py")
     assert reload.await_args.kwargs["before"] == {"orders"}
+    # A file that is gone changed its folder at that moment.
+    gone = _ask(admin, _step("project_file_write", path="workflows/new.py", content=None)).json()
+    _decide(admin, gone)
+    _finish(root, "files.write", before=(root / "workflows/new.py").unlink)
+    assert _until(admin, gone, "done", "failed")["state"] == "done"
+    folder = datetime.fromtimestamp((root / "workflows").stat().st_mtime, UTC)
+    assert reload.await_args.kwargs["written"] == folder
     # An orchestrator does not watch this one, so nobody waits for it to notice.
     write("other.yml")
     reload.assert_awaited_with("phlo-prod", written=None, before=None)

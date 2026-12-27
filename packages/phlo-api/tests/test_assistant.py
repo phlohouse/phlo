@@ -41,7 +41,7 @@ from security_test_support import (
 from phlo_api.actions import kept
 from phlo_api.actions.catalogue import call_of, the_action
 from phlo_api.actions.requests import target_of, title_of
-from phlo_api.api import operation_controls
+from phlo_api.api import operation_controls, v1_assistant
 from phlo_api.api.v1_changes import NewChange
 from phlo_api.assistant import (
     chat,
@@ -59,7 +59,7 @@ from phlo_api.assistant.asking import CODE, FILE_DATA, ROWS, Asking, Stopped, re
 from phlo_api.assistant.failures import explain_failure
 from phlo_api.assistant.lookups import LookupRefused
 from phlo_api.assistant.schema_text import KnownTable, metrics_text, pick_tables
-from phlo_api.errors import PhloApiError
+from phlo_api.errors import ForbiddenError, PhloApiError
 from phlo_api.main import app
 
 SALES = KnownTable(
@@ -2025,6 +2025,34 @@ def test_a_question_that_someone_read_goes_out_once(
     assert [turn.text for turn in searched.turns] == ["How does it page?"]
     assert "It pages by `skip`." in answered.turns[-1].text
     assert admin.post(ASKS, json=after).status_code == 409
+
+
+def test_a_program_cannot_send_a_question_out(
+    admin: TestClient, project: Path, model: Model, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first, store = _wants_the_web(project)
+    after = {"kind": "chat", "chat": "c1", "after": {"ask": first, "number": 0}}
+
+    def refuse(_: object) -> None:
+        raise ForbiddenError("Only a person can decide about this.")
+
+    monkeypatch.setattr(v1_assistant, "require_person", refuse)
+    assert admin.post(ASKS, json=after).status_code == 403
+    found = store.find(first, None)
+    assert found is not None and found.result is not None
+    assert (found.result["offers"][0]["done"], model.asked) == (False, [])
+
+
+def test_a_question_that_could_not_be_sent_can_be_sent_again(
+    admin: TestClient, project: Path, model: Model, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first, _ = _wants_the_web(project)
+    after = {"kind": "chat", "chat": "c1", "after": {"ask": first, "number": 0}}
+    with monkeypatch.context() as busy:
+        busy.setattr(v1_assistant, "_MOST_AT_ONCE", 0)
+        assert "being answered already" in admin.post(ASKS, json=after).text
+    model.replies = ["With `skip`."]
+    assert _finished(admin, admin.post(ASKS, json=after))["said"] == "With `skip`."
 
 
 def test_a_question_that_someone_does_not_want_out_stays_here(
