@@ -243,6 +243,7 @@ _BUILTIN_COMMANDS = {
     "env": ("phlo.cli.env:env", "Manage environment configuration."),
 }
 cli.lazy_commands.update(_BUILTIN_COMMANDS)
+cli.hidden_commands = frozenset({"approved"})
 
 
 def _load_cli_plugin_commands() -> None:

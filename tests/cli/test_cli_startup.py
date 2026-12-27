@@ -63,6 +63,8 @@ def test_help_metadata_matches_loaded_commands() -> None:
     assert before.output == after.output
     for name, (_, description) in _BUILTIN_COMMANDS.items():
         assert cli.commands[name].get_short_help_str(limit=1000) == description
+    hidden = {name for name in _BUILTIN_COMMANDS if cli.commands[name].hidden}
+    assert cli.hidden_commands == hidden
     for name, description in extensions.items():
         assert cli.commands[name].get_short_help_str(limit=1000) == description
     for entry_point in entry_points_for_group("phlo.plugins.cli"):
