@@ -78,11 +78,17 @@ def test_telemetry_reset_for_tests_stops_observe_core_threads() -> None:
     """Calling phlo.telemetry.reset_for_tests() must not leave observe-core worker threads alive."""
     import threading
 
+    import pytest
+
+    # reason: observe-core SDK is optional in minimal core-only environments
+    pytest.importorskip("observe_core")
     from phlo import telemetry
 
-    before = {t.ident for t in threading.enumerate() if t.name.startswith("observe-core")}
     telemetry.reset_for_tests()
+    before = {t.ident for t in threading.enumerate() if t.name.startswith("observe-core")}
     telemetry.emit("test.leak_check", category="application", attributes={"ok": True})
+    during = {t.ident for t in threading.enumerate() if t.name.startswith("observe-core")}
+    assert during - before, "expected observe-core worker thread to start before reset"
     telemetry.reset_for_tests()
     after = {t.ident for t in threading.enumerate() if t.name.startswith("observe-core")}
     assert after <= before

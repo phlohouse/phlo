@@ -53,7 +53,7 @@ UNIT_TEST_PATHS ?=
 	dependency-refresh dependency-refresh-check \
 	check-example-locks \
 	validate-support-manifest \
-	lint-ts format-ts typecheck-ts test-core-regression test-quickstart-smoke fix-sql \
+	lint-ts format-ts typecheck-ts test-core-regression test-quickstart-smoke test-leaks fix-sql \
 	prek-install prek-run prek-files prek-validate zizmor actionlint docs-reference-generate docs-reference-check \
 	observatory-server
 
