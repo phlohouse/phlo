@@ -121,6 +121,21 @@ def test_socket_and_root_exceptions_are_bounded_by_runtime_waivers() -> None:
     assert used == set(waivers)
 
 
+def test_socket_proxies_list_only_the_containers_of_their_own_project() -> None:
+    checked = set()
+    for path, document in manifests():
+        configs = [
+            path.parent / file["source"]
+            for file in document.get("files", [])
+            if file["source"] == "docker-proxy.cfg"
+        ]
+        for config in configs:
+            assert "com.docker.compose.project%%3D${COMPOSE_PROJECT_NAME}" in config.read_text()
+            assert document["compose"]["environment"]["COMPOSE_PROJECT_NAME"]
+            checked.add(document["name"])
+    assert checked == {"alloy-docker", "prometheus-docker", "traefik-docker"}
+
+
 @pytest.mark.parametrize(
     ("env", "expected"),
     [
