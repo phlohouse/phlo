@@ -88,7 +88,12 @@ export function useAsk(env: Env) {
       const last = await follow(first, mine)
       return last?.state === 'done' ? last : null
     } catch (error) {
-      if (turn.current === mine) setTrouble(errorWords(error))
+      if (turn.current === mine) {
+        const why = errorWords(error)
+        setTrouble(why)
+        // Nobody follows it any more, so it must not look as if it still goes on.
+        setAsked((last) => last && { ...last, state: 'failed', why })
+      }
       return null
     } finally {
       if (turn.current === mine) setStarting(false)
@@ -106,7 +111,7 @@ export function useAsk(env: Env) {
   return {
     /** The question, with as much of the answer as there is. */
     asked,
-    busy: starting || (asked?.state === 'working' && trouble === null),
+    busy: starting || asked?.state === 'working',
     doing: starting ? 'Asking' : (asked?.doing ?? 'Asking'),
     trouble: trouble ?? (asked?.state === 'failed' ? asked.why : null),
     ask: (ask: NewAsk) => run(() => askAssistant({ data: { env, ask } })),

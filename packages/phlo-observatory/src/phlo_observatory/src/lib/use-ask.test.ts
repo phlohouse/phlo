@@ -53,6 +53,7 @@ it('lets people ask again when phlo stays away', async () => {
   await wait(130_000)
   expect(result.current.trouble).toBe('Phlo API is unreachable.')
   expect(result.current.busy).toBe(false)
+  expect(result.current.asked?.state).toBe('failed')
 })
 
 it('does not wait that long for another error', async () => {

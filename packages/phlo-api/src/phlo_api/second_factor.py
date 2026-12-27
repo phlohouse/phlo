@@ -1,7 +1,8 @@
-"""The second sign-in step, for the setting that asks for it."""
+"""The second sign-in step, for what asks for it."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from fastapi import Request
@@ -20,13 +21,7 @@ def require_factor_to_change_it(request: Request, changes: Any) -> None:
 
     ``changes`` are written as ``phlo settings set`` takes them.
     """
-    if not isinstance(changes, list | tuple):
-        return  # whoever takes the changes says what is wrong with them
-    named = {str(change).partition("=")[0] for change in changes}
-    if _SETTING not in named or not needs_second_factor():
-        return
-    session = authenticate_request(request).session
-    if isinstance(session, AuthenticatedSession) and project_challenge().challenge(session).success:
+    if not _names_it(changes) or not lacks_factor(request):
         return
     raise ForbiddenError(
         f"Changing {_SETTING} needs a sign-in with a second factor from the last five minutes. "
@@ -35,4 +30,30 @@ def require_factor_to_change_it(request: Request, changes: Any) -> None:
     )
 
 
-__all__ = ["require_factor_to_change_it"]
+def _names_it(changes: Any) -> bool:
+    # Whoever takes the changes says what is wrong with them.
+    return isinstance(changes, list | tuple) and _SETTING in {
+        str(change).partition("=")[0] for change in changes
+    }
+
+
+def lacks_factor(request: Request) -> bool:
+    """Whether the project asks for a recent second factor and this sign-in has none."""
+    if not needs_second_factor():
+        return False
+    session = authenticate_request(request).session
+    return not (
+        isinstance(session, AuthenticatedSession) and project_challenge().challenge(session).success
+    )
+
+
+def takes_factor(action: str, given: Mapping[str, Any]) -> bool:
+    """Whether an action is refused without the second factor, besides those that are signed."""
+    if action == "settings.set":
+        return _names_it(given.get("changes"))
+    if action == "asset_materialize":
+        return given.get("mode") == "full" and not given.get("dry_run")
+    return action in {"admin_access_change", "table_rollback"}
+
+
+__all__ = ["lacks_factor", "require_factor_to_change_it", "takes_factor"]
