@@ -7,6 +7,7 @@ import {
   useRouter,
 } from '@tanstack/react-router'
 import { z } from 'zod'
+import { SetupDialog, setupSteps } from '@/components/ask/setup'
 import { AssistantNow, KeyRow, useModelNames } from '@/components/ask/settings'
 import { AdminsOnly } from '@/components/host/admins-only'
 import { ListTop } from '@/components/host/list-top'
@@ -60,6 +61,8 @@ export const Route = createFileRoute('/_app/settings/')({
   validateSearch: z.object({
     /** The part of the list that shows. */
     show: z.enum(views).optional().catch(undefined),
+    /** The step of setting up Ask phlo that is open. */
+    setup: z.enum(setupSteps).optional().catch(undefined),
   }),
   loaderDeps: ({ search }) => ({ env: search.env }),
   loader: async ({ deps: { env } }) => {
@@ -109,7 +112,7 @@ function SettingsPage() {
 
 function AllSettings() {
   const { look } = Route.useLoaderData()
-  const { env } = Route.useSearch()
+  const { env, setup } = Route.useSearch()
   const router = useRouter()
   const [draft, setDraft] = React.useState<Draft>({})
   const [words, setWords] = React.useState('')
@@ -167,6 +170,20 @@ function AllSettings() {
           />
         </div>
       </div>
+      {setup ? (
+        <SetupDialog
+          key={setup}
+          env={env}
+          step={setup}
+          onClose={() =>
+            void router.navigate({
+              to: '/settings',
+              search: { env, show: 'assistant' },
+              replace: true,
+            })
+          }
+        />
+      ) : null}
       {asking ? (
         <SaveDialog
           env={env}
@@ -231,6 +248,8 @@ function Choices({
 }) {
   const { shell, look, readiness } = Route.useLoaderData()
   const { rows, draft } = list
+  // Until the computer answers, only the settings of these pages are there.
+  const waits = !look?.result && !words
   const isIn = (row: Row) =>
     show === 'all' ||
     row.group === show ||
@@ -244,6 +263,7 @@ function Choices({
       <Groups
         {...list}
         env={shell.env}
+        waits={waits}
         shown={rows.filter(
           (row) =>
             isIn(row) && matches(row, words) && applies(rows, row, draft),
@@ -442,6 +462,7 @@ function useSave({
 
 function Groups({
   env,
+  waits,
   rows,
   shown,
   draft,
@@ -449,6 +470,7 @@ function Groups({
   onDraft,
 }: {
   env: string
+  waits: boolean
   rows: Array<Row>
   shown: Array<Row>
   draft: Draft
@@ -479,7 +501,7 @@ function Groups({
   const talks = chatter ? valueOf(chatter, draft) : ''
   const chatHasKey = talks && provider && talks !== valueOf(provider, draft)
   if (!shown.length && rows.length)
-    return (
+    return waits ? null : (
       <ListPad>
         <EmptyState title="No setting like that">
           Look for another word, or in another part of the list.

@@ -76,6 +76,7 @@ from phlo.config.project_secrets import (
     update_project_secrets,
 )
 from phlo.logging import get_logger
+from phlo.plugins.compose.beside_processes import never_in_container
 from phlo.plugins.compose.env import missing_generated_secrets, update_env_settings
 from phlo.plugins.compose.git_source import git_source_env
 from phlo.plugins.compose.native import forget_stopped, stopped_processes
@@ -1240,10 +1241,11 @@ def _beside_processes(
     alone. Returns what to start, and which of that are processes. Without names it is all as
     asked for.
     """
+    always = {service.name for service in services if never_in_container(service)}
     if not names:
-        return services, set()
+        return services, always
     root = Path.cwd()
-    up, own = set(processes.running(root)), set(processes.own(root))
+    up, own = set(processes.running(root)), set(processes.own(root)) | always
     known = {service.name: service for service in services}
     needed, waiting = set[str](), [name for name in names if name in known]
     while waiting:

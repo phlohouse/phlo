@@ -42,6 +42,7 @@ export function HostChangeDialog({
   onDone,
   children,
   after,
+  next,
 }: {
   env: Env
   change: HostChange
@@ -54,6 +55,8 @@ export function HostChangeDialog({
   children?: React.ReactNode
   /** More about what it changes. */
   after?: React.ReactNode
+  /** What comes after it, once it is done. */
+  next?: React.ReactNode
 }) {
   const { job, busy, away, error, ask, startOver } = useHostJob(env, onDone)
   const finished = job !== null && isOver(job)
@@ -93,7 +96,9 @@ export function HostChangeDialog({
           <Button variant="outline" onClick={onClose}>
             {finished || busy ? 'Close' : 'Cancel'}
           </Button>
-          {finished && job.state === 'done' ? null : (
+          {finished && job.state === 'done' ? (
+            next
+          ) : (
             <Button
               disabled={busy || !can}
               onClick={() =>

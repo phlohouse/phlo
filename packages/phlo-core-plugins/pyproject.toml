@@ -11,6 +11,9 @@ dependencies = [
     "minio>=7.2.20",
     "paramiko>=3.5.0",
     "requests>=2.28.0",
+    "httpx>=0.28.1",
+    # Ollama's releases for Linux are packed with it.
+    "zstandard>=0.23; sys_platform == 'linux'",
 ]
 description = "Core plugin package for Phlo"
 name = "phlo-core-plugins"
@@ -31,6 +34,10 @@ uniqueness_check = "phlo_core.quality.uniqueness_check:UniquenessCheckPlugin"
 
 [project.entry-points."phlo.plugins.resources"]
 export_destinations = "phlo_core.exports.provider:ExportDestinationsProvider"
+ollama = "phlo_core.ollama.plugin:OllamaResourceProvider"
+
+[project.entry-points."phlo.plugins.services"]
+ollama = "phlo_core.ollama.plugin:OllamaServicePlugin"
 
 [project.entry-points."phlo.plugins.sources"]
 rest_api = "phlo_core.sources.rest_api:RestAPIPlugin"
@@ -52,6 +59,12 @@ extend = "../../pyproject.toml"
 line-length = 100
 target-version = "py312"
 
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.package-data]
+phlo_core = ["ollama/service.yaml"]
 
 [tool.setuptools.package-dir]
 "" = "src"

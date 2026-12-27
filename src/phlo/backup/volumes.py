@@ -16,6 +16,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from phlo.backup.capabilities import has_own_volumes
 from phlo.backup.stack import POSTGRES_SERVICE, ComposeStack
 from phlo.plugins.compose.tls import SETUP_IMAGE
 
@@ -53,6 +54,7 @@ def volumes_to_copy(stack: ComposeStack) -> dict[str, str]:
     used = {
         mount.source
         for service in model.services.values()
+        if has_own_volumes(service)
         for mount in service.mounts
         if mount.type == "volume"
     }

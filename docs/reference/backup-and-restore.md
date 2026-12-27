@@ -60,6 +60,8 @@ With `backup.online: true` in `phlo.yaml`, or `phlo backup create --online`, the
 2. Volumes and project state are copied next. A running service that writes copied state is stopped for that copy only, together with the running services that depend on it, unless it declares the Compose label `phlo.backup.online: "true"`. Exited setup jobs never cause a stop.
 3. A volume copied while its service runs gets its content digest from the archive itself, and restore checks the volume against that digest.
 
+A service whose volumes hold only what it can download again, such as a language model, declares `phlo.backup.volumes: "false"`, and no backup has them.
+
 A service declares `phlo.backup.online` when it replaces files atomically (write, then rename) and only deletes files no committed catalogue state refers to. MinIO and the Dagster services declare it; the API (SQLite and settings files) does not, so it and Observatory pause for the few seconds their files take. Because data files are written before a catalogue commit names them, every table version in the dumped catalogue is in the copied object store. A file that snapshot expiry or orphan-file removal deletes while the copy runs can be missing, so do not schedule table maintenance at the same time as an online backup. The manifest records `mode` and `paused_services`.
 
 A per-project lock at `.phlo/backup.lock` stops two backups or restores of one project running at once.

@@ -60,6 +60,12 @@ def refusal(status: int, body: bytes, endpoint: ModelEndpoint) -> RefusedByServe
     return RefusedByServerError(f"{plain} It said: {said}" if said else plain, status)
 
 
+def stopped(event: Mapping[str, Any], endpoint: ModelEndpoint) -> ModelUnavailable:
+    """An answer that broke off with an error, in words."""
+    said = _reason(json.dumps(event).encode(), endpoint)
+    return ModelUnavailable(f"The model stopped. It said: {said}" if said else "The model stopped.")
+
+
 @asynccontextmanager
 async def _reached(endpoint: ModelEndpoint) -> AsyncGenerator[httpx.AsyncClient]:
     try:
@@ -117,10 +123,7 @@ async def events(
                 raise ModelUnavailable("The model's answer could not be read.") from exc
             if isinstance(event, dict):
                 if event.get("error"):
-                    said = _reason(data.encode(), endpoint)
-                    raise ModelUnavailable(
-                        f"The model stopped. It said: {said}" if said else "The model stopped."
-                    )
+                    raise stopped(event, endpoint)
                 yield event
 
 

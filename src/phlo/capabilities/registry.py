@@ -57,6 +57,7 @@ from phlo.capabilities.specs import (
     MaintenanceReadModelSpec,
     MetadataCatalogSpec,
     ModelProviderSpec,
+    ModelServerSpec,
     MonitoringSourceSpec,
     NamespaceResolverSpec,
     ObjectStoreSpec,
@@ -269,6 +270,12 @@ CAPABILITY_FAMILIES: dict[str, CapabilityFamilyDefinition[Any, Any]] = {
         spec_type=ModelProviderSpec,
         key=lambda spec: spec.name,
         provider_method="get_model_providers",
+    ),
+    "model_server": CapabilityFamilyDefinition(
+        name="model_server",
+        spec_type=ModelServerSpec,
+        key=lambda spec: spec.name,
+        provider_method="get_model_servers",
     ),
     "alert_source": CapabilityFamilyDefinition(
         name="alert_source",

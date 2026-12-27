@@ -93,6 +93,7 @@ NAMED_CLAIM_BINDINGS: dict[str, dict[str, object]] = {
     },
 }
 SERVICE_PRIMARY_OVERRIDES = {
+    "phlo-core-plugins": {"ollama": "src/phlo_core/ollama/service.yaml"},
     "phlo-airflow": {
         "airflow-scheduler": "src/phlo_airflow/airflow-scheduler.yaml",
         "airflow-dag-processor": "src/phlo_airflow/airflow-dag-processor.yaml",

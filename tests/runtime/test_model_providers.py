@@ -24,10 +24,12 @@ from phlo.capabilities.model_providers import (
 )
 from phlo.model_providers.chat_completions import ChatCompletions
 from phlo.model_providers.messages import Messages
+from phlo.model_providers.responses import Responses
 
 KEY = "a-key-for-tests"
 OWN = ChatCompletions("Your own server")
-OPENAI = ChatCompletions("OpenAI", address="https://api.openai.com/v1", needs_key=True)
+COMPANY = ChatCompletions("A company", address="https://api.example.com/v1", needs_key=True)
+OPENAI = Responses()
 CLAUDE = Messages()
 TOOL = ModelTool("look", "Looks.", {"type": "object", "properties": {}, "required": []})
 
@@ -136,7 +138,7 @@ def test_chat_completions_arrive_piece_by_piece(server: StandIn) -> None:
             ],
         )
     ]
-    answer, pieces = _ask(OPENAI, server)
+    answer, pieces = _ask(COMPANY, server)
     assert (answer.turn.text, pieces) == ("Hello", ["Hell", "o"])
     assert (answer.read, answer.wrote, answer.cut_off) == (9, 2, False)
     path, headers, body = server.asked[0]
@@ -167,7 +169,7 @@ def test_claude_arrives_piece_by_piece(server: StandIn) -> None:
     assert not {"temperature", "top_p", "top_k", "thinking"} & set(body)
 
 
-def test_a_look_up_goes_back_to_openai_as_it_wants(server: StandIn) -> None:
+def test_a_look_up_goes_back_over_chat_completions(server: StandIn) -> None:
     server.answers = [
         (
             200,
@@ -186,12 +188,12 @@ def test_a_look_up_goes_back_to_openai_as_it_wants(server: StandIn) -> None:
         )
     ]
     asked = ModelTurn("person", "Look")
-    first, _ = _ask(OPENAI, server, ModelQuestion("m", "t", [asked], tools=[TOOL]))
+    first, _ = _ask(COMPANY, server, ModelQuestion("m", "t", [asked], tools=[TOOL]))
     assert first.turn.calls == (ToolCall("c1", "look", {"at": "x"}),)
     assert server.asked[0][2]["tools"][0]["function"]["name"] == "look"
 
     turns = [asked, first.turn, ModelTurn("tool", "It is x.", call_id="c1")]
-    _ask(OPENAI, server, ModelQuestion("m", "t", turns, tools=[TOOL], no_more_calls=True))
+    _ask(COMPANY, server, ModelQuestion("m", "t", turns, tools=[TOOL], no_more_calls=True))
     body = server.asked[1][2]
     assert "tools" not in body
     assert body["messages"][2]["tool_calls"][0] == {
@@ -200,6 +202,112 @@ def test_a_look_up_goes_back_to_openai_as_it_wants(server: StandIn) -> None:
         "function": {"name": "look", "arguments": '{"at": "x"}'},
     }
     assert body["messages"][3] == {"role": "tool", "tool_call_id": "c1", "content": "It is x."}
+
+
+def _openai(*items: dict[str, Any], why: str | None = None) -> list[Any]:
+    """OpenAI's events for an answer that is made of these items."""
+    events: list[Any] = [{"type": "response.created", "response": {}}]
+    for item in items:
+        for part in item.get("content") or ():
+            events += [
+                {"type": "response.output_text.delta", "delta": piece} for piece in part["text"]
+            ]
+        events.append({"type": "response.output_item.done", "item": item})
+    ended: dict[str, Any] = {"usage": {"input_tokens": 9, "output_tokens": 2}}
+    if why:
+        ended["incomplete_details"] = {"reason": why}
+    kind = "incomplete" if why else "completed"
+    return [*events, {"type": f"response.{kind}", "response": ended}]
+
+
+def _openai_says(text: str) -> dict[str, Any]:
+    return {
+        "type": "message",
+        "role": "assistant",
+        "content": [{"type": "output_text", "text": text}],
+    }
+
+
+_OPENAI_LOOKS = {
+    "type": "function_call",
+    "id": "fc_1",
+    "call_id": "c1",
+    "name": "look",
+    "arguments": '{"at": "x"}',
+}
+
+
+def test_openai_arrives_piece_by_piece(server: StandIn) -> None:
+    server.answers = [(200, _openai(_openai_says("Hi")))]
+    shape = {"type": "object", "properties": {}, "required": []}
+    question = ModelQuestion("m", "Be short.", [ModelTurn("person", "Hello?")], shape=shape)
+    answer, pieces = _ask(OPENAI, server, question)
+    assert (answer.turn.text, pieces) == ("Hi", ["H", "i"])
+    assert (answer.read, answer.wrote, answer.cut_off) == (9, 2, False)
+    path, headers, body = server.asked[0]
+    assert (path, headers["authorization"]) == ("/v1/responses", f"Bearer {KEY}")
+    assert (body["instructions"], body["store"]) == ("Be short.", False)
+    assert body["input"] == [{"role": "user", "content": "Hello?"}]
+    assert body["text"]["format"]["schema"] == shape
+    # Its thoughts count too.
+    assert body["max_output_tokens"] > question.longest
+
+
+def test_a_look_up_goes_back_to_openai_with_its_thoughts(server: StandIn) -> None:
+    sealed = {"type": "reasoning", "id": "rs_1", "summary": [], "encrypted_content": "sealed"}
+    unsealed = {"type": "reasoning", "id": "rs_2", "summary": []}
+    server.answers = [(200, _openai(sealed, unsealed, _OPENAI_LOOKS))]
+    asked = ModelTurn("person", "Look")
+    first, _ = _ask(OPENAI, server, ModelQuestion("m", "t", [asked], tools=[TOOL]))
+    assert first.turn.calls == (ToolCall("c1", "look", {"at": "x"}),)
+    assert server.asked[0][2]["tools"][0]["name"] == "look"
+    assert "tool_choice" not in server.asked[0][2]
+
+    turns = [asked, first.turn, ModelTurn("tool", "It is x.", call_id="c1")]
+    _ask(OPENAI, server, ModelQuestion("m", "t", turns, tools=[TOOL], no_more_calls=True))
+    body = server.asked[1][2]
+    assert body["tool_choice"] == "none"
+    assert body["input"][1:] == [
+        sealed,
+        _OPENAI_LOOKS,
+        {"type": "function_call_output", "call_id": "c1", "output": "It is x."},
+    ]
+
+
+def test_openai_reads_what_was_said_before(server: StandIn) -> None:
+    """A chat that goes on later has the words, and not what OpenAI sent with them."""
+    server.answers = [(200, _openai(_openai_says("Hi")))]
+    turns = [
+        ModelTurn("person", "One"),
+        ModelTurn("model", "Two", (ToolCall("c1", "look", {"at": "x"}),)),
+        ModelTurn("tool", "x", call_id="c1"),
+        ModelTurn("person", "Three"),
+    ]
+    _ask(OPENAI, server, ModelQuestion("m", "t", turns))
+    assert server.asked[0][2]["input"][1:3] == [
+        {"role": "assistant", "content": "Two"},
+        {"type": "function_call", "call_id": "c1", "name": "look", "arguments": '{"at": "x"}'},
+    ]
+
+
+def test_an_openai_model_that_does_not_think_first(server: StandIn) -> None:
+    refused = {"error": {"message": "Unsupported parameter: 'reasoning.effort'"}}
+    server.answers = [(400, refused), (200, _openai(_openai_says("Yes")))]
+    assert _ask(OPENAI, server)[0].turn.text == "Yes"
+    first, second = (body for _, _, body in server.asked)
+    assert set(first) - set(second) == {"reasoning", "include"}
+
+
+def test_the_models_of_openai_that_answer_questions(server: StandIn) -> None:
+    listed = [
+        {"id": "gpt-5.6", "created": 1},
+        {"id": "text-embedding-4", "created": 4},
+        {"id": "gpt-6-luna", "created": 3},
+        {"id": "gpt-6-astra", "created": 3},
+    ]
+    server.answers = [(200, {"data": listed})]
+    found = asyncio.run(OPENAI.models(ModelEndpoint(server.address, KEY)))
+    assert found == ["gpt-6-astra", "gpt-6-luna", "gpt-5.6"]
 
 
 def test_a_look_up_goes_back_to_claude_with_its_thoughts(server: StandIn) -> None:
@@ -263,6 +371,12 @@ def test_a_call_that_was_cut_off_is_not_made(server: StandIn) -> None:
     assert (answer.turn.calls, answer.cut_off) == ((), True)
 
 
+def test_a_call_of_openai_that_was_cut_off_is_not_made(server: StandIn) -> None:
+    server.answers = [(200, _openai(_OPENAI_LOOKS | {"arguments": '{"a'}, why="max_output_tokens"))]
+    answer, _ = _ask(OPENAI, server)
+    assert (answer.turn.calls, answer.cut_off) == ((), True)
+
+
 def test_an_own_server_can_do_without_what_it_does_not_know(server: StandIn) -> None:
     server.answers = [(400, {"error": "unknown field"}), (200, [_choice({"content": "Yes"})])]
     answer, _ = _ask(OWN, server)
@@ -296,8 +410,13 @@ def test_a_refusal_says_why_without_the_key(
 @pytest.mark.parametrize(
     ("provider", "events", "words"),
     [
-        (OPENAI, [_choice({"refusal": "No"})], "does not want"),
-        (OPENAI, [_choice({}, "content_filter")], "stopped this answer"),
+        (COMPANY, [_choice({"refusal": "No"})], "does not want"),
+        (COMPANY, [_choice({}, "content_filter")], "stopped this answer"),
+        (OPENAI, [{"type": "response.refusal.delta", "delta": "No"}], "does not want"),
+        (OPENAI, _openai(why="content_filter"), "stopped this answer"),
+        (OPENAI, [{"type": "error", "code": "x", "message": "Overloaded"}], "Overloaded"),
+        (OPENAI, [{"type": "response.failed", "response": {"error": {"message": "Bad"}}}], "Bad"),
+        (OPENAI, [{"type": "response.created"}], "broke off"),
         (CLAUDE, _claude_says(stop="refusal"), "does not want"),
         (CLAUDE, _claude_says(stop="schema_enforcement_failed"), "did not have the form"),
         (CLAUDE, [{"type": "error", "error": {"message": "Overloaded"}}], "Overloaded"),

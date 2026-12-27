@@ -23,6 +23,10 @@ Compose files and never names a service or consults installed plugins:
     mount alone does not make backup state. ``phlo services init`` adds the
     label from the packages' ``phlo.project_state`` entry points.
 
+``phlo.backup.volumes: "false"``
+    The service's named volumes hold only what it can download again, such as a
+    language model, so no backup has them.
+
 ``phlo.backup.tables: "true"``
     The service holds the project's tables, or the list of them: an object
     store, a table catalogue or a database that is a table store. A restore of
@@ -45,12 +49,18 @@ PITR_POSTGRES_WAL = "postgres-wal"
 # Written by phlo.plugins.compose (phlo.plugins.base.project_state.STATE_LABEL).
 STATE_LABEL = "phlo.backup.state"
 TABLES_LABEL = "phlo.backup.tables"
+VOLUMES_LABEL = "phlo.backup.volumes"
 _TRUE = frozenset({"true", "1", "yes", "on"})
 
 
 def copies_online(spec: ServiceSpec) -> bool:
     """Return whether ``spec`` declares its state safe to copy while it runs."""
     return spec.labels.get(ONLINE_LABEL, "").strip().lower() in _TRUE
+
+
+def has_own_volumes(spec: ServiceSpec) -> bool:
+    """Whether the volumes of ``spec`` hold something that only they have."""
+    return spec.labels.get(VOLUMES_LABEL, "").strip().lower() not in {"false", "0", "no", "off"}
 
 
 def holds_tables(labels: Mapping[str, str]) -> bool:
