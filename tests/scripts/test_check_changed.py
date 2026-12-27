@@ -61,9 +61,10 @@ def test_git_paths_include_committed_staged_unstaged_and_untracked(tmp_path: Pat
             {"README.md"},
             [
                 "check_markdown_links",
+                "scripts.docs_diagrams",
                 "check_adr_index",
                 "release_changes_transformer",
-                "docs-build",
+                "docs-reference-check",
             ],
             "docs",
         ),
@@ -80,7 +81,7 @@ def test_main_executes_only_selected_commands(
         assert cwd == select_ci.ROOT
         assert check is True
         if command[0] == "python3":
-            checks = [Path(command[1]).stem]
+            checks = [command[2] if command[1] == "-m" else Path(command[1]).stem]
         elif command[0] == "make":
             checks = command[1:]
         elif command[0] == "npm":

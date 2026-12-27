@@ -60,7 +60,7 @@ def test_observatory_metadata_selects_frontend() -> None:
     assert select({page})["frontend"] is True
 
 
-def test_release_notes_do_not_require_a_full_docs_site_build() -> None:
+def test_release_notes_do_not_select_the_documentation_checks() -> None:
     only_note = select({"changes/ci-faster-pr.md"})
     assert only_note["python"] is False
     assert only_note["docs"] is False

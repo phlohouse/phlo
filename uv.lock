@@ -5041,7 +5041,6 @@ dev = [
     { name = "phlo-trino" },
     { name = "psycopg2-binary" },
     { name = "pyiceberg" },
-    { name = "pymdx", marker = "platform_machine != 'aarch64' or sys_platform != 'linux'" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "pytest-timeout" },
@@ -5239,7 +5238,6 @@ dev = [
     { name = "phlo-trino", editable = "packages/phlo-trino" },
     { name = "psycopg2-binary", specifier = ">=2.9.11" },
     { name = "pyiceberg", specifier = ">=0.12,<0.13" },
-    { name = "pymdx", marker = "platform_machine != 'aarch64' or sys_platform != 'linux'", specifier = ">=0.1.1" },
     { name = "pytest", specifier = ">=9.0.3" },
     { name = "pytest-cov", specifier = ">=6.0" },
     { name = "pytest-timeout", specifier = ">=2.4" },
@@ -7775,17 +7773,6 @@ wheels = [
 [package.optional-dependencies]
 crypto = [
     { name = "cryptography" },
-]
-
-[[package]]
-name = "pymdx"
-version = "0.1.4"
-source = { registry = "https://pypi.org/simple" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/87/a4/0da12246824c058f50c895d8b65d24ebbef3c8592d08e0fd00766f314930/pymdx-0.1.4-py3-none-macosx_10_12_x86_64.whl", hash = "sha256:1eb1faaf9c22b62e5e644a1bf27bc3fbe549099549301642356692af9d16261a", size = 4351991, upload-time = "2026-04-01T00:46:16.863Z" },
-    { url = "https://files.pythonhosted.org/packages/7e/b9/6c8ab62bf53445f35e2bb12564cc42eeaeec9b6853e23ed7965346bf91a7/pymdx-0.1.4-py3-none-macosx_11_0_arm64.whl", hash = "sha256:076978c5ea2a15e2dff16dbcccaa57c934b2915054049aa6003faa64079233b3", size = 4146409, upload-time = "2026-04-01T00:46:18.33Z" },
-    { url = "https://files.pythonhosted.org/packages/51/aa/3720571a85949a20757b67a9712414a8a74f4f2e1bab45fb1d65947f9432/pymdx-0.1.4-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:7ee08f3866407214ffff4b926f3b14dbee087cdce49040de6f9fd955b032b841", size = 4612241, upload-time = "2026-04-01T00:46:19.486Z" },
-    { url = "https://files.pythonhosted.org/packages/06/d8/206cbce25876c47d31c0f1d0f0b257cf8910d0f485c7ceb75a01b847af9d/pymdx-0.1.4-py3-none-win_amd64.whl", hash = "sha256:edc4097bd967833704fbe9156d0396c61732fe4fe48938879a490e9bfb18b7fe", size = 4065573, upload-time = "2026-04-01T00:46:20.754Z" },
 ]
 
 [[package]]
