@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import threading
-from collections.abc import Iterator
-from dataclasses import replace
 from typing import Any
 
 import duckdb
 import pytest
 from phlo.capabilities.interfaces import EngineAttachment
 from phlo.capabilities.read_only_query import ReadOnlyQueryBudget
+from phlo.config.env import resolve_project_root, use_project_root
 
 from phlo_duckdb import engine, ready
 from phlo_duckdb.read_only import DuckDBReadOnlyQuery
@@ -20,11 +19,17 @@ from phlo_duckdb.settings import DuckDBSettings
 
 def _query(sql: str = "SELECT count(*) AS n FROM raw.events") -> list[dict[str, Any]]:
     budget = ReadOnlyQueryBudget(rows=100, seconds=10, response_bytes=1_000_000)
-    result = asyncio.run(DuckDBReadOnlyQuery().run(sql, scope="lake", limit=10, budget=budget))
+    try:
+        result = asyncio.run(DuckDBReadOnlyQuery().run(sql, scope="lake", limit=10, budget=budget))
+    finally:
+        _wait()
+    return result["rows"]
+
+
+def _wait() -> None:
     for thread in threading.enumerate():
         if thread.name == "duckdb-ready":
             thread.join()
-    return result["rows"]
 
 
 def _waiting() -> list[duckdb.DuckDBPyConnection]:
@@ -32,7 +37,7 @@ def _waiting() -> list[duckdb.DuckDBPyConnection]:
 
 
 @pytest.fixture
-def started(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[duckdb.DuckDBPyConnection]]:
+def started(monkeypatch: pytest.MonkeyPatch) -> list[duckdb.DuckDBPyConnection]:
     made: list[duckdb.DuckDBPyConnection] = []
     real = engine.start_duckdb
 
@@ -40,12 +45,8 @@ def started(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[duckdb.DuckDBPyCon
         made.append(real(attachment, directory))
         return made[-1]
 
-    monkeypatch.setattr(ready, "_ready", {})
-    monkeypatch.setattr(ready, "_asked", set())
     monkeypatch.setattr(engine, "start_duckdb", start)
-    yield made
-    for conn in _waiting():
-        conn.close()
+    return made
 
 
 def _is_closed(conn: duckdb.DuckDBPyConnection) -> bool:
@@ -119,13 +120,45 @@ def test_a_start_that_fails_in_the_background_is_tried_again(
     def broken(*_args: Any) -> duckdb.DuckDBPyConnection:
         raise duckdb.IOException("no extension")
 
-    store = replace(attachment)
     monkeypatch.setattr(engine, "start_duckdb", broken)
-    ready.start_next(store)
-    for thread in threading.enumerate():
-        if thread.name == "duckdb-ready":
-            thread.join()
+    ready.start_next(engine.table_store_attachment(read_only=True))
+    _wait()
     assert _waiting() == []
     monkeypatch.setattr(engine, "start_duckdb", working)
     assert _query() == [{"n": 3}]
     assert len(_waiting()) == ready.MAX_READY
+
+
+def test_the_next_ones_are_started_for_the_same_project(attachment, monkeypatch, tmp_path) -> None:
+    roots = []
+    real = engine.start_duckdb
+
+    def start(store: EngineAttachment, directory: str) -> duckdb.DuckDBPyConnection:
+        roots.append(resolve_project_root(None))
+        return real(store, directory)
+
+    monkeypatch.setattr(engine, "start_duckdb", start)
+    with use_project_root(tmp_path):
+        _query()
+        _query()
+    assert len(roots) == 2 + ready.MAX_READY
+    assert {str(root) for root in roots} == {str(tmp_path.resolve())}
+
+
+def test_one_started_while_the_settings_changed_is_not_kept(
+    attachment, started, monkeypatch, tmp_path
+) -> None:
+    _query()
+    settings = DuckDBSettings(duckdb_extension_directory=str(tmp_path / "ext"), duckdb_threads=3)
+    real = engine.start_duckdb
+
+    def start(store: EngineAttachment, directory: str) -> duckdb.DuckDBPyConnection:
+        monkeypatch.setattr(engine, "get_settings", lambda: settings)
+        return real(store, directory)
+
+    store = engine.table_store_attachment(read_only=True)
+    monkeypatch.setattr(engine, "start_duckdb", start)
+    ready.start_next(store)
+    _wait()
+    assert _waiting() == []
+    assert _is_closed(started[-1])

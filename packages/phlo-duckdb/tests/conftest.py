@@ -2,14 +2,31 @@
 
 from __future__ import annotations
 
+import threading
+from collections.abc import Iterator
 from pathlib import Path
 
 import duckdb
 import pytest
 from phlo.capabilities.interfaces import EngineAttachment
 
-from phlo_duckdb import engine, read_only
+from phlo_duckdb import engine, read_only, ready
 from phlo_duckdb.settings import DuckDBSettings
+
+
+@pytest.fixture(autouse=True)
+def _none_ready(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """No test leaves a DuckDB, or the start of one, to the next."""
+    kept: dict = {}
+    monkeypatch.setattr(ready, "_ready", kept)
+    monkeypatch.setattr(ready, "_asked", set())
+    yield
+    for thread in threading.enumerate():
+        if thread.name == "duckdb-ready":
+            thread.join()
+    for conns in kept.values():
+        for conn in conns:
+            conn.close()
 
 
 @pytest.fixture

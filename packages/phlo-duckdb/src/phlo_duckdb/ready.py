@@ -2,14 +2,15 @@
 
 Starting DuckDB and loading its extensions takes longer than most queries. One from here
 has done only that: it has the project's settings, nothing is attached, no secret is
-registered in it and no one has used it.
-Each serves one statement and is then closed, so nothing can carry over from one person
-to the next. The next one is started once that statement is over.
+registered in it and no one has used it. Each serves one statement and is then closed, so
+nothing can carry over from one person to the next. The next one is started once that
+statement is over.
 """
 
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import os
 import threading
 from typing import Any
@@ -57,12 +58,19 @@ def start_next(attachment: EngineAttachment) -> None:
             # What goes wrong here goes wrong for the next statement too, which then says so.
             with contextlib.suppress(Exception):
                 while len(kept) < MAX_READY:
-                    kept.append(engine.start_duckdb(attachment, directory))
+                    conn = engine.start_duckdb(attachment, directory)
+                    if engine.start_key(attachment, directory) != key:
+                        # The settings changed meanwhile, and it may have either.
+                        conn.close()
+                        break
+                    kept.append(conn)
         finally:
             _starting.release()
 
     # Not a daemon: Python must not end while DuckDB loads an extension.
-    thread = threading.Thread(target=start, name="duckdb-ready")
+    # It works in the caller's context, which says which project this is.
+    context = contextvars.copy_context()
+    thread = threading.Thread(target=context.run, args=(start,), name="duckdb-ready")
     try:
         thread.start()
     except RuntimeError:  # Python is ending.
