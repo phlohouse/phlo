@@ -9,6 +9,7 @@ Prevents regressions into:
 from __future__ import annotations
 
 import ast
+import logging
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -76,3 +77,13 @@ def test_no_new_tempfile_imports_in_tests() -> None:
     assert violations == [], (
         f"New tempfile usages in tests (use tmp_path fixture instead): {violations}"
     )
+
+
+def test_the_tests_do_not_log_to_the_checkout() -> None:
+    """phlo takes the checkout for the project, whose ``.phlo/logs`` belong to its developer."""
+    files = [
+        handler.baseFilename
+        for handler in logging.getLogger().handlers
+        if isinstance(handler, logging.FileHandler) and hasattr(handler, "_phlo_handler")
+    ]
+    assert files == []
