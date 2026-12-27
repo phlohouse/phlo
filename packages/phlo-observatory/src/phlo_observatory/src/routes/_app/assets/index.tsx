@@ -171,7 +171,7 @@ function TablesPage() {
                 value={q ?? ''}
                 onChange={(text) => narrow({ q: text || undefined })}
                 placeholder="Search names, columns and descriptions"
-                className="w-full min-w-40 sm:flex-1"
+                className="w-full min-w-40 @min-[40rem]/page:flex-1"
               />
               {kind ? null : (
                 <>
@@ -380,7 +380,7 @@ const tableColumns = (
       ]
         .filter(Boolean)
         .join(': '),
-    className: 'max-lg:flex-1',
+    className: '@max-two/page:flex-1',
     cell: (table) => (
       <span className="flex min-w-0 items-center gap-2">
         <KindMark kind={table.kind} layer={table.layer} />
@@ -617,7 +617,7 @@ function TablePane({
 
 function NothingYet({ total }: { total: number }) {
   return (
-    <div className="p-3 lg:p-4">
+    <div className="p-3 @two/page:p-4">
       <EmptyState
         title={total ? 'Nothing is picked' : 'There are no tables yet'}
       >

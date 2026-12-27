@@ -87,8 +87,8 @@ function Ready({ access }: { access: Terminals }) {
     void terminals?.open()
   }, [none, access, terminals])
   return (
-    <div className="flex min-h-0 flex-1 flex-col max-lg:overflow-y-auto lg:flex-row">
-      <div className="flex min-h-0 min-w-0 flex-1 max-lg:min-h-[60svh]">
+    <div className="flex min-h-0 flex-1 flex-col @max-two/page:overflow-y-auto @two/page:flex-row">
+      <div className="flex min-h-0 min-w-0 flex-1 @max-two/page:min-h-[60svh]">
         <TerminalWindow />
       </div>
       <SidePanel name="terminal" usual={280} aria-label="About the terminal">

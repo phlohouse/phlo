@@ -384,7 +384,7 @@ function PlanBackups({ found, zone: _zone, ...common }: Common) {
       ready={cron !== null}
       {...common}
     >
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 @min-[40rem]/page:grid-cols-2">
         <Field>
           <FieldLabel>Every day at</FieldLabel>
           <Input
@@ -489,7 +489,7 @@ function SendAway({ found: _found, zone: _zone, ...common }: Common) {
             computer: the copies are for the day it breaks.
           </FieldDescription>
         </Field>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 @min-[40rem]/page:grid-cols-2">
           <Field>
             <FieldLabel>Bucket</FieldLabel>
             <Input autoComplete="off" {...text('bucket')} />

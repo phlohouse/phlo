@@ -7,7 +7,7 @@ export function SearchBox({
   value,
   onChange,
   placeholder = 'Find a table or run',
-  className = 'w-full sm:w-[220px]',
+  className = 'w-full @min-[40rem]/page:w-[220px]',
 }: {
   value: string
   onChange: (value: string) => void

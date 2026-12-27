@@ -11,8 +11,8 @@ from phlo.capabilities.model_providers import ModelTool
 from phlo_api.assistant.asking import answer_shape
 from phlo_api.assistant.lookups import LookupRefused, Lookups
 
-_MOST = 3
-_YES = {"yes", "true", "1"}
+# A large screen has room for about this many, and Observatory opens as many as it has room for.
+_MOST = 12
 # Every page by the name that the model gives it, with its name in the menu.
 PAGES: Mapping[str, str] = {
     "home": "Home",
@@ -46,12 +46,62 @@ PAGES: Mapping[str, str] = {
     "settings": "Settings",
 }
 _OF_A_TABLE = frozenset({"tables", "models", "map"})
+# What the address of a page can say about how it opens. No values means any words.
+_OF_ONE: Mapping[str, Mapping[str, tuple[str, ...]]] = {
+    "tables": {
+        "tab": ("overview", "data", "columns", "lineage", "history", "checks", "access"),
+    },
+    "models": {"tab": ("sql", "columns", "checks", "changes")},
+    "map": {"reach": ("near", "all")},
+}
+_OF_ALL: Mapping[str, Mapping[str, tuple[str, ...]]] = {
+    "tables": {
+        "q": (),
+        "team": (),
+        "state": ("attention", "ready", "never_loaded"),
+        "layer": ("bronze", "silver", "gold"),
+        "sort": ("used", "name", "updated"),
+    },
+    "runs": {
+        "range": ("24h", "7d", "30d"),
+        "state": ("failed", "worked", "running", "waiting", "cancelled"),
+        "team": (),
+        "q": (),
+    },
+    "logs": {
+        "range": ("6h", "24h", "3d"),
+        "show": ("unusual", "everything"),
+        "team": (),
+        "service": (),
+        "q": (),
+    },
+    "jobs": {"last": ("failed", "worked", "other"), "owner": (), "q": ()},
+    "incidents": {"view": ("open", "resolved")},
+    "changes": {"show": ("open", "finished")},
+    "branches": {"view": ("references", "wap")},
+    "sources": {"tab": ("connected", "add", "upload", "loads", "retained")},
+    "metrics": {"view": ("semantic", "drafts")},
+    "query": {"sql": ()},
+    "services": {"pick": ()},
+    "tools": {"pick": ()},
+    "audit_log": {"range": ("week", "all"), "actor": (), "action": ()},
+}
+
+
+def _listed(ways: Mapping[str, Mapping[str, tuple[str, ...]]]) -> str:
+    return "; ".join(
+        f"{page}: "
+        + ", ".join(f"{key}={'|'.join(values) or '...'}" for key, values in keys.items())
+        for page, keys in ways.items()
+    )
+
 
 OPEN_PAGE = ModelTool(
     "open_page",
-    "Take the person to a page of Observatory, or put a button to it below your answer. Use it "
-    "when they ask to see or be taken to something, and for what was just made, such as a new "
-    "table.",
+    "Take the person to a page of Observatory, open one beside the page that they are on, or put a "
+    "button to it below your answer. Use it when they ask to see or be taken to something, and for "
+    "what was just made, such as a new table. When they want to compare things or see several at "
+    "once, call it once for each page, the most important one first.",
     answer_shape(
         page={"type": "string", "enum": list(PAGES)},
         of={
@@ -62,8 +112,16 @@ OPEN_PAGE = ModelTool(
         },
         now={
             "type": "string",
-            "description": "yes only when the person asked to be taken there. Otherwise empty: "
-            "they get a button.",
+            "enum": ["", "here", "beside"],
+            "description": "here takes them there from the page that they are on. beside leaves "
+            "that page open, and opens this one next to it. Only when the person asked to see "
+            "it. Otherwise empty: they get a button.",
+        },
+        show={
+            "type": "string",
+            "description": "How the page opens, as key=value with & between them, or empty. "
+            f"With one thing in of: {_listed(_OF_ONE)}. As a whole: {_listed(_OF_ALL)}. "
+            "sql goes into the editor and does not run.",
         },
     ),
 )
@@ -87,21 +145,28 @@ class Pages:
         if page not in PAGES:
             raise LookupRefused(f"There is no page {page}. There are: {', '.join(PAGES)}.")
         of, title = await self._one(page, of) if of else (None, PAGES[page])
-        # Only one page can be in front of someone.
-        now = given["now"].strip().lower() in _YES and not any(one["now"] for one in self.found)
-        same = next((one for one in self.found if (one["page"], one["of"]) == (page, of)), None)
+        show = _shown(page, of, given["show"])
+        if show:
+            title = f"{title}, {'with your SQL' if 'sql' in show else ', '.join(show.values())}"
+        where = given["now"].strip().lower()
+        now = where in {"here", "beside"}
+        # Only one page can take the place of the one that someone is on.
+        beside = now and (where == "beside" or any(one["now"] for one in self.found))
+        opens = {"page": page, "of": of, "show": show}
+        same = next((one for one in self.found if opens.items() <= one.items()), None)
         if same is not None:
-            same["now"] = same["now"] or now
+            if now and not same["now"]:
+                same |= {"now": True, "beside": beside}
         elif len(self.found) >= _MOST:
             raise LookupRefused(f"An answer has room for {_MOST} pages.")
         else:
-            self.found.append({"page": page, "of": of, "title": title, "now": now})
+            self.found.append(opens | {"title": title, "now": now, "beside": beside})
         await self._so_far()
         if now:
             return (
-                f"Observatory opens {title} when your answer ends. When the person has something "
-                "unsaved where they are, it stays there and they get a button. Say in a few words "
-                "what they will see, and not that it is open."
+                f"Observatory opens {title} when your answer ends, if there is room for it on the "
+                "screen, and otherwise there is a button. What the person has not saved stays "
+                "open. Say in a few words what they will see, and not that it is open."
             )
         return f"Below your answer is a button that opens {title}. You need not describe it."
 
@@ -130,6 +195,23 @@ class Pages:
             await self._lookups.get("notebooks/content", path=of)
             return of, of.rsplit("/", 1)[-1]
         raise LookupRefused(f"The page {PAGES[page]} opens as a whole. Leave of empty.")
+
+
+def _shown(page: str, of: str | None, asked: str) -> dict[str, str]:
+    """The tab and the filters that a page opens with. Each has to be one that it knows."""
+    ways = (_OF_ONE if of else _OF_ALL).get(page, {})
+    shown: dict[str, str] = {}
+    # SQL has its own = and &, so it is everything after its name.
+    parts = [asked] if asked.strip().startswith("sql=") else asked.split("&")
+    for part in filter(str.strip, parts):
+        key, _, value = (word.strip() for word in part.partition("="))
+        if key not in ways:
+            there = ", ".join(ways) or "nothing"
+            raise LookupRefused(f"{PAGES[page]} can't open with {key}. It knows: {there}.")
+        if not value or (ways[key] and value not in ways[key]):
+            raise LookupRefused(f"{key} is one of: {', '.join(ways[key]) or 'any words'}.")
+        shown[key] = value
+    return shown
 
 
 __all__ = ["OPEN_PAGE", "PAGES", "Pages"]

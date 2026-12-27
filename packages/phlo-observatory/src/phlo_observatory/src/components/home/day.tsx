@@ -261,7 +261,7 @@ const loadColumns = (
   {
     key: 'table',
     head: 'Table',
-    className: 'max-lg:flex-1',
+    className: '@max-two/page:flex-1',
     cell: (table) => (
       <span className="flex min-w-0 items-center gap-2">
         <KindMark kind={table.kind} layer={table.layer} />
@@ -283,7 +283,7 @@ const loadColumns = (
     phone: 'line',
     className: (table) =>
       cn(
-        'tabular-nums max-lg:text-[12.5px]',
+        'tabular-nums @max-two/page:text-[12.5px]',
         rowsLoaded(table)?.odd && 'text-warn-ink',
       ),
     cell: (table) => <Rows table={table} />,
@@ -332,7 +332,7 @@ function Loaded({ env, read, view, teams, zone, activity }: DayProps) {
       {() =>
         tables.length ? (
           <DataTable
-            className="max-lg:[&_tbody>tr:nth-child(n+6)]:hidden"
+            className="@max-two/page:[&_tbody>tr:nth-child(n+6)]:hidden"
             label="What was loaded"
             frameless
             stacks
@@ -354,7 +354,7 @@ function Splits({ read }: DayProps) {
   if (!found?.splits.length) return null
   return (
     // A phone has room for the numbers themselves, not for what they are made of.
-    <div className="max-lg:hidden">
+    <div className="@max-two/page:hidden">
       <BlockPair>
         {found.splits.map(({ metric, label, dimension, ...split }) => {
           const by = dimensionName(dimension, split.dimension_label)
@@ -474,7 +474,7 @@ function LatestRuns({ env, read, teams, activity, zone }: DayProps) {
             <Said className="px-3 pb-2.5">Nothing ran in the last 7 days.</Said>
           )
         return (
-          <div className="border-t border-line-soft max-lg:[&_li:nth-child(n+6)]:hidden">
+          <div className="border-t border-line-soft @max-two/page:[&_li:nth-child(n+6)]:hidden">
             <Lines label="Latest runs" lined>
               {runs.map((run) => (
                 <Line

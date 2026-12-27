@@ -107,7 +107,7 @@ function BucketFields({
           </FieldDescription>
         </Field>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 @min-[40rem]/page:grid-cols-2">
           <Field>
             <FieldLabel>Bucket</FieldLabel>
             <Input placeholder="s3://my-lake" {...text('address')} />
@@ -127,7 +127,7 @@ function BucketFields({
           />
         </Field>
       ) : null}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 @min-[40rem]/page:grid-cols-2">
         <Field>
           <FieldLabel>Access key</FieldLabel>
           <Input {...text('access')} />

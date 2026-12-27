@@ -1,7 +1,8 @@
 /** Whether the project has a language model to ask, and the chat that every page can open. */
 import * as React from 'react'
-import { useNavigate, useRouter, useRouterState } from '@tanstack/react-router'
+import { useRouterState } from '@tanstack/react-router'
 import { getAssistant } from '@/lib/data/api/assistant'
+import { useMainRouter } from '@/lib/panes/context'
 import { useNarrow } from '@/lib/use-narrow'
 import { useRead } from '@/lib/use-read'
 import { useActionPermission } from '@/components/phlo/action-availability'
@@ -57,14 +58,21 @@ export function AssistantProvider({
   const sql = React.useRef('')
   // A button's choice holds for the page it was on.
   const page = useRouterState({ select: (state) => state.location.pathname })
-  const href = useRouterState({ select: (state) => state.location.href })
-  const onItsPage = page === '/ask'
+  // Its own page is never beside another, so it goes by the browser's address.
+  const router = useMainRouter()
+  const href = useRouterState({
+    router,
+    select: (state): string => state.location.href,
+  })
+  const onItsPage = useRouterState({
+    router,
+    select: (state) => state.location.pathname === '/ask',
+  })
   React.useEffect(() => {
     // Its own page has nothing to be about, so there it keeps what it came with.
     if (!onItsPage) setChosen(null)
   }, [page, onItsPage])
-  const router = useRouter()
-  const navigate = useNavigate()
+  const navigate = router.navigate
   const before = React.useRef<string | null>(null)
   React.useEffect(() => {
     if (!onItsPage) before.current = href

@@ -82,10 +82,10 @@ export function IncidentDetail({
     })
   const open = followUps.filter((item) => !item.completed_at).length
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto @two/page:flex-row @two/page:overflow-hidden">
       <section
         aria-label="What is known about it"
-        className="@container flex min-w-0 shrink-0 flex-col lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
+        className="@container flex min-w-0 shrink-0 flex-col @two/page:min-h-0 @two/page:flex-1 @two/page:overflow-y-auto"
       >
         <FactStrip
           items={[

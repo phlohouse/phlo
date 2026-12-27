@@ -371,7 +371,7 @@ function CandidateProgress({
   return (
     <div className="space-y-4">
       <FactGrid
-        className="sm:grid-cols-2"
+        className="@min-[40rem]/page:grid-cols-2"
         items={[
           ['Table', <Mono>{receipt.relation}</Mono>],
           ['Branched from', <Mono>{receipt.base_ref}</Mono>],
@@ -517,7 +517,7 @@ function CandidateEvidence({
     <div className="space-y-3 border-t border-line pt-4 text-xs">
       <Fold title="What phlo wrote down">
         <FactGrid
-          className="mt-4 sm:grid-cols-2"
+          className="mt-4 @min-[40rem]/page:grid-cols-2"
           items={fields
             .filter(([, value]) => value !== null && value !== undefined)
             .map(([label, value]) => [label, <Mono>{value}</Mono>] as const)}
@@ -530,7 +530,7 @@ function CandidateEvidence({
               <li key={attempt.run_id} className="space-y-2">
                 <p className="font-medium">{attempt.status}</p>
                 <FactGrid
-                  className="sm:grid-cols-2"
+                  className="@min-[40rem]/page:grid-cols-2"
                   items={Object.entries(attempt)
                     .filter(([name]) => name !== 'status')
                     .map(

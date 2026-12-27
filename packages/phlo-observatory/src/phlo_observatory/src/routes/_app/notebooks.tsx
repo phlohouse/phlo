@@ -286,7 +286,7 @@ function EmptyPage({
           <PlusIcon /> Notebook
         </Button>
       </header>
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+      <div className="flex min-h-0 flex-1 flex-col @two/page:flex-row">
         <SideList name="notebooks" aria-label="Notebook files">
           <NotebookExplorer
             env={env}
@@ -981,12 +981,12 @@ function NotebookWorkspace({
           <SideList name="notebooks" hides aria-label="Notebook files">
             {sidebar}
           </SideList>
-          <div className="flex min-w-0 flex-1 flex-col overflow-y-auto xl:flex-row xl:overflow-hidden">
+          <div className="flex min-w-0 flex-1 flex-col overflow-y-auto @5xl/page:flex-row @5xl/page:overflow-hidden">
             <section
               aria-label={`Notebook ${fileName(path)}`}
-              className="min-w-0 xl:flex-1 xl:overflow-y-auto"
+              className="min-w-0 @5xl/page:flex-1 @5xl/page:overflow-y-auto"
             >
-              <div className="flex flex-col gap-3 px-3 py-5 sm:px-6">
+              <div className="flex flex-col gap-3 px-3 py-5 @min-[40rem]/page:px-6">
                 {cells.map((cell, index) => (
                   <NotebookCellView
                     key={cell.id}

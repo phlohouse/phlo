@@ -277,7 +277,7 @@ function Filters({ activity, search, onPick }: ListProps) {
         key={search.range}
         value={search.q ?? ''}
         onChange={(q) => onPick({ q: q || undefined })}
-        className="w-full min-w-32 sm:flex-1"
+        className="w-full min-w-32 @min-[40rem]/page:flex-1"
       />
       <Select
         aria-label="Team"
@@ -352,7 +352,7 @@ const runColumns = (
     head: 'What it updates',
     title: (run) =>
       `${run.tables.join(', ') || run.job_id}${run.backfill ? ` for ${partsWords(run.backfill)}, ${stretchWords(run.backfill)}` : ''}`,
-    className: 'max-lg:flex-1',
+    className: '@max-two/page:flex-1',
     cell: (run) => (
       <RowButton
         onClick={() => onPick(rowId(run))}

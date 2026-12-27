@@ -34,7 +34,11 @@ import {
   clearQueryWorkspaces,
   clearQueryWorkspacesForOtherActors,
 } from '@/lib/query-workspace'
+import { PanesProvider } from '@/components/panes/panes'
+import { PaneStage } from '@/components/panes/stage'
+import { usePane } from '@/lib/panes/context'
 import { cn } from '@/lib/utils'
+import type { NavArea } from '@/components/phlo/nav-items'
 import type { Known } from '@/lib/data/api/core'
 
 /** What this browser heard last. The server answers many people, so it keeps nothing here. */
@@ -58,6 +62,21 @@ async function orLast<TPart extends keyof Known>(
     const known: Known[TPart] = last?.[part] ?? nothingKnown(env)[part]
     return { ...known, away: true }
   }
+}
+
+/** Pages beside each other ask for the same at once. One answer serves them all. */
+let asking: { env: string; answer: Promise<Known['shell']> } | null = null
+function askShell(env: string) {
+  if (typeof window === 'undefined') return getShell({ data: env })
+  if (asking?.env === env) return asking.answer
+  const mine = {
+    env,
+    answer: getShell({ data: env }).finally(() => {
+      if (asking === mine) asking = null
+    }),
+  }
+  asking = mine
+  return mine.answer
 }
 
 /**
@@ -94,22 +113,22 @@ export const Route = createFileRoute('/_app')({
   loader: ({ deps: { env }, context: { away } }) =>
     away
       ? (last?.shell ?? nothingKnown(env).shell)
-      : orLast('shell', getShell({ data: env }), env),
+      : orLast('shell', askShell(env), env),
   pendingComponent: PageSkeleton,
   errorComponent: RouteError,
   component: AppLayout,
 })
 
+/** The page of the browser's address has the shell around it. One beside it is inside. */
 function AppLayout() {
+  return usePane() ? <OpenPage /> : <Shell />
+}
+
+function Shell() {
   const { away } = Route.useRouteContext()
   const {
     env,
-    activity,
-    services,
-    health,
-    asked,
     me,
-    panelErrors,
     availability,
     extensions = [],
     workspaceFeatures,
@@ -130,14 +149,94 @@ function AppLayout() {
       clearQueryWorkspaces()
     }
   }, [actor, me.subject])
-  const apiUnavailable = useRouterState({
-    select: (s) => s.matches.some((match) => match.status === 'error'),
-  })
   const menu = React.useMemo(
     () => navAreas(workspaceFeatures, enabledExtensions),
     // Read again only when the workspace itself was read again.
     [workspaceFeatures, extensions, disabledExtensions],
   )
+  const owner = JSON.stringify([env, actor])
+
+  return (
+    <ActionAvailabilityProvider key={owner} env={env} initial={availability}>
+      <PanesProvider env={env} owner={owner}>
+        <AssistantProvider env={env} away={away}>
+          <TerminalsProvider role={me.role}>
+            <RunsProvider env={env}>
+              <CommandPaletteProvider env={env} menu={menu}>
+                <Frame env={env} menu={menu} />
+              </CommandPaletteProvider>
+            </RunsProvider>
+          </TerminalsProvider>
+        </AssistantProvider>
+      </PanesProvider>
+    </ActionAvailabilityProvider>
+  )
+}
+
+/** The menu, and what lies around the pages. It goes by the page that someone works in. */
+function Frame({ env, menu }: { env: string; menu: Array<NavArea> }) {
+  const { away } = Route.useRouteContext()
+  const { activity, services, health, asked, me, panelErrors } =
+    Route.useLoaderData()
+  const apiUnavailable = useRouterState({
+    select: (s) => s.matches.some((match) => match.status === 'error'),
+  })
+  const badges = apiUnavailable
+    ? {}
+    : navBadges(activity, services, health, asked)
+  return (
+    <div className="flex h-dvh overflow-hidden bg-background">
+      <a
+        href="#main-content"
+        className="fixed top-2 left-2 z-[100] -translate-y-16 rounded-md bg-card px-4 py-2 font-medium text-foreground focus:translate-y-0 focus:shadow-dialog focus:outline-2 focus:outline-offset-2 focus:outline-ring"
+      >
+        Skip to main content
+      </a>
+      <div className="hidden lg:flex">
+        <Sidebar env={env} menu={menu} badges={badges} identity={me} />
+      </div>
+      <PagePart
+        top={
+          <>
+            <MobileTopBar env={env} identity={me} />
+            <MobileAreaPages env={env} menu={menu} />
+          </>
+        }
+        bottom={<MobileTabBar env={env} menu={menu} badges={badges} />}
+      >
+        {panelErrors.length ? (
+          <Fold
+            title={
+              <>
+                {panelErrors
+                  .map(({ panel }) => `${panel} unavailable`)
+                  .join(' · ')}
+                . Details and retry
+              </>
+            }
+            className="shrink-0 border-b"
+          >
+            <div className="mt-2 grid max-h-[40vh] gap-2 overflow-auto lg:grid-cols-3">
+              {panelErrors.map(({ panel, message }) => (
+                <PanelUnavailable key={panel} title={panel} message={message} />
+              ))}
+            </div>
+          </Fold>
+        ) : null}
+        {away ? null : <AwayStrip />}
+        <PaneStage>
+          <OpenPage />
+        </PaneStage>
+        <TerminalDock env={env} />
+      </PagePart>
+      <ChatPanel />
+    </div>
+  )
+}
+
+function OpenPage() {
+  const { away } = Route.useRouteContext()
+  const { me } = Route.useLoaderData()
   // Another role sees other things, so pages start again. These two keep what
   // someone typed there, and read their tables again themselves.
   const keepsWork = useRouterState({
@@ -146,87 +245,10 @@ function AppLayout() {
         ['/_app/query', '/_app/notebooks'].includes(match.routeId),
       ),
   })
-  const inRole = keepsWork ? actor : JSON.stringify([actor, me.role])
-  const badges = apiUnavailable
-    ? {}
-    : navBadges(activity, services, health, asked)
-
+  if (away) return <AwayPage />
+  const someone = [me.principal_type, me.subject]
   return (
-    <ActionAvailabilityProvider
-      key={JSON.stringify([env, actor])}
-      env={env}
-      initial={availability}
-    >
-      <AssistantProvider env={env} away={away}>
-        <TerminalsProvider role={me.role}>
-          <RunsProvider env={env}>
-            <CommandPaletteProvider env={env} menu={menu}>
-              <div className="flex h-dvh overflow-hidden bg-background">
-                <a
-                  href="#main-content"
-                  className="fixed top-2 left-2 z-[100] -translate-y-16 rounded-md bg-card px-4 py-2 font-medium text-foreground focus:translate-y-0 focus:shadow-dialog focus:outline-2 focus:outline-offset-2 focus:outline-ring"
-                >
-                  Skip to main content
-                </a>
-                <div className="hidden lg:flex">
-                  <Sidebar
-                    env={env}
-                    menu={menu}
-                    badges={badges}
-                    identity={me}
-                  />
-                </div>
-                <PagePart
-                  top={
-                    <>
-                      <MobileTopBar env={env} identity={me} />
-                      <MobileAreaPages env={env} menu={menu} />
-                    </>
-                  }
-                  bottom={
-                    <MobileTabBar env={env} menu={menu} badges={badges} />
-                  }
-                >
-                  {panelErrors.length ? (
-                    <Fold
-                      title={
-                        <>
-                          {panelErrors
-                            .map(({ panel }) => `${panel} unavailable`)
-                            .join(' · ')}
-                          . Details and retry
-                        </>
-                      }
-                      className="shrink-0 border-b"
-                    >
-                      <div className="mt-2 grid max-h-[40vh] gap-2 overflow-auto lg:grid-cols-3">
-                        {panelErrors.map(({ panel, message }) => (
-                          <PanelUnavailable
-                            key={panel}
-                            title={panel}
-                            message={message}
-                          />
-                        ))}
-                      </div>
-                    </Fold>
-                  ) : null}
-                  {away ? (
-                    <AwayPage />
-                  ) : (
-                    <>
-                      <AwayStrip />
-                      <Outlet key={inRole} />
-                    </>
-                  )}
-                  <TerminalDock env={env} />
-                </PagePart>
-                <ChatPanel />
-              </div>
-            </CommandPaletteProvider>
-          </RunsProvider>
-        </TerminalsProvider>
-      </AssistantProvider>
-    </ActionAvailabilityProvider>
+    <Outlet key={JSON.stringify(keepsWork ? someone : [...someone, me.role])} />
   )
 }
 

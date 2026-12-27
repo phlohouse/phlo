@@ -34,7 +34,7 @@ export function SuggestedMetrics({
   return (
     <section
       aria-label="Suggested metrics"
-      className="@container flex min-w-0 flex-1 flex-col lg:min-h-0 lg:overflow-auto"
+      className="@container flex min-w-0 flex-1 flex-col @two/page:min-h-0 @two/page:overflow-auto"
     >
       {done && (found.data.items.length || found.data.splits.length) ? (
         <Suggested
@@ -60,7 +60,7 @@ export function SuggestedMetrics({
             <div className="flex flex-wrap items-center gap-2">
               <Select
                 aria-label="Table to count from"
-                className="w-full sm:w-[320px]"
+                className="w-full @min-[40rem]/page:w-[320px]"
                 disabled={asking.busy}
                 value={table}
                 onValueChange={setTable}

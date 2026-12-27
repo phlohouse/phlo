@@ -33,7 +33,7 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        'flex min-h-[42px] shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-3 py-2 lg:flex-nowrap lg:py-0',
+        'flex min-h-[42px] shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-3 py-2 @two/page:flex-nowrap @two/page:py-0',
         className,
       )}
     >
@@ -59,7 +59,7 @@ export function PageHeader({
       </div>
       {views}
       {meta ? (
-        <span className="hidden shrink-[99] truncate text-[13px] text-muted-foreground md:inline">
+        <span className="hidden shrink-[99] truncate text-[13px] text-muted-foreground @two/page:inline">
           {meta}
         </span>
       ) : null}
@@ -77,7 +77,7 @@ export function PageBody({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       className={cn(
-        'flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3 lg:p-4',
+        'flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3 @two/page:p-4',
         className,
       )}
       {...props}

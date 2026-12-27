@@ -126,7 +126,7 @@ export function FollowUps({
           <Said>Nothing is left to do.</Said>
         )}
         <form
-          className="mt-2 flex flex-col gap-1.5 sm:flex-row"
+          className="mt-2 flex flex-col gap-1.5 @min-[40rem]/page:flex-row"
           onSubmit={(event) => {
             event.preventDefault()
             void run(
@@ -155,7 +155,7 @@ export function FollowUps({
             type="date"
             value={due}
             onChange={(event) => setDue(event.target.value)}
-            className="sm:w-40"
+            className="@min-[40rem]/page:w-40"
           />
           <Button type="submit" disabled={pending || !what.trim()}>
             Add

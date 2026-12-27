@@ -36,8 +36,8 @@ export function WithNext({
   children: React.ReactNode
 }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
-      <div className="flex min-w-0 flex-col gap-4 px-3 py-3 lg:flex-1 lg:overflow-y-auto lg:p-4 lg:*:shrink-0">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto @two/page:flex-row @two/page:overflow-hidden">
+      <div className="flex min-w-0 flex-col gap-4 px-3 py-3 @two/page:flex-1 @two/page:overflow-y-auto @two/page:p-4 @two/page:*:shrink-0">
         {children}
       </div>
       <SidePanel name="file-table" aria-label="What to do next">

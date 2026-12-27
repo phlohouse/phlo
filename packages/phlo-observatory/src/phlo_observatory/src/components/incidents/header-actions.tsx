@@ -193,7 +193,10 @@ export function IncidentActions({
         <DropdownMenuContent align="end">
           <DropdownMenuItem
             onClick={() => {
-              void navigator.clipboard.writeText(window.location.href)
+              void navigator.clipboard.writeText(
+                // This page can be beside the one of the browser's address.
+                `${window.location.origin}${router.state.location.href}`,
+              )
               setCopied(true)
             }}
           >

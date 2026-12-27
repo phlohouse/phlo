@@ -133,7 +133,7 @@ function KeepPage() {
           aria-label={`Where new ${words.many} come from`}
           value={way}
           onValueChange={(value) => setWay(value as Way)}
-          className="grid gap-3 sm:grid-cols-3"
+          className="grid gap-3 @min-[40rem]/page:grid-cols-3"
         >
           {ways.map(({ value, title, says }) => (
             <label

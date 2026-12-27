@@ -465,7 +465,7 @@ function LoadingFields({
       ) : null}
       {op.mode === 'backfill' ? (
         <>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 @min-[40rem]/page:grid-cols-2">
             <Field>
               <FieldLabel htmlFor="mz-from">From (UTC)</FieldLabel>
               <Input
@@ -710,7 +710,7 @@ function OperationFooter({
 }) {
   return (
     <DialogFooter className="flex-wrap">
-      <span className="w-full text-[13px] text-muted-foreground sm:w-auto">
+      <span className="w-full text-[13px] text-muted-foreground @min-[40rem]/page:w-auto">
         Runs exactly what is listed above
       </span>
       <ActionButton

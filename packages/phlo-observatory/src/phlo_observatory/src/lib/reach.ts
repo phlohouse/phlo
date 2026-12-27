@@ -1,7 +1,7 @@
 /** Whether anything answers these pages, so that they keep what they show while nothing does. */
 import * as React from 'react'
-import { useRouter } from '@tanstack/react-router'
 import { getApiAnswers } from '@/lib/data/api/reach'
+import { useReadAgain } from '@/lib/panes/context'
 
 const lookAgainAfter = 3000
 
@@ -44,9 +44,9 @@ export const useAway = () =>
     () => null,
   )
 
-/** Ask again until there is an answer, then read the page again. */
+/** Ask again until there is an answer, then read every open page again. */
 export function useComesBack(gone: boolean) {
-  const router = useRouter()
+  const readAgain = useReadAgain()
   React.useEffect(() => {
     if (!gone) return
     let asking = false
@@ -54,7 +54,7 @@ export function useComesBack(gone: boolean) {
       if (asking || document.hidden) return
       asking = true
       try {
-        if (await answers()) await router.invalidate()
+        if (await answers()) await readAgain()
       } finally {
         asking = false
       }
@@ -66,5 +66,5 @@ export function useComesBack(gone: boolean) {
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', ask)
     }
-  }, [router, gone])
+  }, [readAgain, gone])
 }

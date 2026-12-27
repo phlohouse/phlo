@@ -131,6 +131,41 @@ async function findTable() {
   await browser('wait', '--text', 'holding up 2 of 7 tables')
 }
 
+/** Two pages beside each other, in a pane of their own each, also after loading again. */
+async function openBeside() {
+  const panes = async () =>
+    (
+      await browser(
+        'eval',
+        `JSON.stringify([...document.querySelectorAll('[data-pane]')].map((one) => one.getAttribute('aria-label')))`,
+      )
+    ).result
+  const both = JSON.stringify(['Tables', 'Runs'])
+  await browser('open', `${base}/assets?env=staging`)
+  await browser('wait', '--text', 'All 402')
+  // It can be pressed once the page knows how much room there is.
+  const open = '[aria-label="Open a page beside this one"]:enabled'
+  await browser('wait', open)
+  await browser('click', open)
+  await browser('wait', '[aria-label="Search"]')
+  await browser('fill', '[aria-label="Search"]', 'All runs')
+  await browser('press', 'Enter')
+  await browser('wait', '--text', 'What it holds up')
+  assert.equal(await panes(), both)
+  await capture('01f2-beside')
+  await browser('reload')
+  await browser('wait', '--text', 'What it holds up')
+  assert.equal(await panes(), both)
+  await browser('click', '[aria-label="Close Runs"]')
+  await browser(
+    'wait',
+    '--fn',
+    `!document.querySelector('[role="region"][data-pane]')`,
+  )
+  await browser('open', `${base}/?env=staging`)
+  await browser('wait', '--text', 'holding up 2 of 7 tables')
+}
+
 /** The bell says that something is unread, and its list says why loads fail. */
 async function readNotifications() {
   await browser('wait', '[aria-label="Notifications, some unread"]')
@@ -512,6 +547,7 @@ try {
   await followFailure()
   await followLoad()
   await findTable()
+  await openBeside()
   await readNotifications()
   await makeTable()
   await changeModel()

@@ -69,7 +69,7 @@ export function Notice({
       className={cn(
         'm-0 text-[13px] leading-normal [overflow-wrap:anywhere]',
         strip
-          ? 'shrink-0 border-y border-line px-4 py-2 lg:px-5'
+          ? 'shrink-0 border-y border-line px-4 py-2 @two/page:px-5'
           : 'rounded-lg px-3 py-2',
         boxes[tone],
         className,

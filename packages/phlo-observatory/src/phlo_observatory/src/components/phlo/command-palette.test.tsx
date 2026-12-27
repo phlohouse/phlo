@@ -10,7 +10,10 @@ const { navigate, saved } = vi.hoisted(() => ({
   navigate: vi.fn(),
   saved: vi.fn(),
 }))
-vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }))
+vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => navigate,
+  useRouter: () => ({}),
+}))
 vi.mock('@/lib/data/api/query', () => ({ getSavedQueries: saved }))
 vi.mock('@/lib/data/api/notebooks', () => ({
   getNotebookPaths: () => Promise.resolve(['notebooks/late-orders.ipynb']),

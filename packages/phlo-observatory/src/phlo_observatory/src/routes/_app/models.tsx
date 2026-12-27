@@ -84,7 +84,7 @@ function ModelsPage() {
       <>
         <PageHeader title="Models" actions={<SuggestModels ideas={ideas} />} />
         <EmptyState
-          className="m-4 lg:m-6"
+          className="m-4 @two/page:m-6"
           title="No models yet"
           action={
             <Link to="/query" search={{ env }}>
@@ -117,7 +117,7 @@ function ModelsPage() {
             <SuggestedModels ideas={ideas} />
           ) : model ? (
             <EmptyState
-              className="m-4 flex-1 self-start lg:m-6"
+              className="m-4 flex-1 self-start @two/page:m-6"
               title="There is no such model"
               action={
                 <Link to="/models" search={{ env }}>
@@ -142,7 +142,10 @@ function ModelsPage() {
           <SideList name="models" hides aria-label="Models">
             {list}
           </SideList>
-          <Notice tone="bad" className="m-4 min-w-0 flex-1 self-start lg:m-6">
+          <Notice
+            tone="bad"
+            className="m-4 min-w-0 flex-1 self-start @two/page:m-6"
+          >
             {picked.source.error}
           </Notice>
         </div>
@@ -166,7 +169,7 @@ function OnPhone({ list }: { list: React.ReactNode }) {
       <PopoverTrigger
         className={buttonVariants({
           variant: 'outline',
-          className: 'lg:hidden',
+          className: '@two/page:hidden',
         })}
       >
         Models
@@ -310,7 +313,7 @@ function Model({
           </TabsList>
           <TabsContent value={tab} className="flex flex-col">
             {tab === 'sql' ? (
-              <div className="flex min-w-0 flex-1 flex-col xl:flex-row">
+              <div className="flex min-w-0 flex-1 flex-col @5xl/page:flex-row">
                 <SqlTab
                   env={env}
                   picked={picked}
@@ -415,7 +418,7 @@ function Detail({ env, detail }: { env: Env; detail: Page['detail'] }) {
       />
     )
   return (
-    <Notice tone="warn" className="m-4 lg:m-6">
+    <Notice tone="warn" className="m-4 @two/page:m-6">
       {detail?.kind === 'unavailable'
         ? detail.message
         : 'This could not be read.'}

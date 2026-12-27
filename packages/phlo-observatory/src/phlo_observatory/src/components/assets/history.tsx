@@ -30,7 +30,7 @@ import type { Env } from '@/lib/data/types'
 type Version = AssetSnapshots['items'][number]
 
 const columns =
-  'lg:grid lg:grid-cols-[10px_130px_minmax(0,1fr)_110px_120px_130px] lg:items-center lg:gap-4'
+  '@two/page:grid @two/page:grid-cols-[10px_130px_minmax(0,1fr)_110px_120px_130px] @two/page:items-center @two/page:gap-4'
 
 function Row({
   item,
@@ -51,7 +51,7 @@ function Row({
   return (
     <li
       className={cn(
-        'flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line-soft py-2.5 text-[13px] last:border-0 lg:min-h-11 lg:py-1.5',
+        'flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line-soft py-2.5 text-[13px] last:border-0 @two/page:min-h-11 @two/page:py-1.5',
         columns,
       )}
     >
@@ -61,7 +61,7 @@ function Row({
       </time>
       <span
         className={cn(
-          'w-full min-w-0 [overflow-wrap:anywhere] lg:w-auto',
+          'w-full min-w-0 [overflow-wrap:anywhere] @two/page:w-auto',
           item.failed && 'text-bad-text',
         )}
       >
@@ -70,7 +70,7 @@ function Row({
           <span className="text-muted-foreground"> for {item.partition}</span>
         ) : null}
       </span>
-      <span className="text-muted-foreground tabular-nums lg:text-right">
+      <span className="text-muted-foreground tabular-nums @two/page:text-right">
         {item.rows === null ? '' : `${number(item.rows)} rows`}
       </span>
       <span>
@@ -80,7 +80,7 @@ function Row({
           </Link>
         ) : null}
       </span>
-      <span className="lg:text-right">
+      <span className="@two/page:text-right">
         {current ? (
           <Badge variant="ok">In use now</Badge>
         ) : version && onGoBack ? (
@@ -118,7 +118,7 @@ export function HistoryTab({
   )
   if (!all.length)
     return (
-      <div className="px-3 py-3 lg:p-4">
+      <div className="px-3 py-3 @two/page:p-4">
         <EmptyState title="Nothing has happened to it yet">
           {file
             ? 'Each time it is written shows up here.'
@@ -127,7 +127,7 @@ export function HistoryTab({
       </div>
     )
   return (
-    <div className="flex flex-col gap-4 px-3 py-3 lg:p-4">
+    <div className="flex flex-col gap-4 px-3 py-3 @two/page:p-4">
       <p className="m-0 text-[13px] text-text-2">
         {file
           ? `Each time it was written in the last 7 days.${kept ? ` Every version of it is kept in ${kept}.` : ''}`

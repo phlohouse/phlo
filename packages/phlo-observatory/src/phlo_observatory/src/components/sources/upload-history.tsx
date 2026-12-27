@@ -124,7 +124,7 @@ const uploadColumns = (
     key: 'file',
     head: 'File',
     title: (upload) => upload.filename,
-    className: 'max-lg:flex-1',
+    className: '@max-two/page:flex-1',
     cell: (upload) => (
       <RowButton
         onClick={() => onPick(upload.upload_id)}

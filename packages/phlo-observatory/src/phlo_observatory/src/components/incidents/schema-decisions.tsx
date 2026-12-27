@@ -164,7 +164,7 @@ function ColumnChoice({
       </div>
       <RadioGroup
         aria-label={`The definition of ${column.name}`}
-        className="grid gap-1.5 p-1.5 sm:grid-cols-2"
+        className="grid gap-1.5 p-1.5 @min-[40rem]/page:grid-cols-2"
         value={choice ?? ''}
         onValueChange={(side) => onChange(side as Choice)}
       >
@@ -202,7 +202,7 @@ function SchemaBranchSelection({
 }) {
   return (
     <>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-2 @min-[40rem]/page:grid-cols-2">
         <Labelled label="Source branch">
           <Select
             aria-label="Source branch"

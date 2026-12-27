@@ -15,6 +15,17 @@ function partOf(line: HTMLElement, sizes: Sizes) {
   return sizes === 'after' ? line.nextElementSibling : line.parentElement
 }
 
+/** The page has its own thin line there. Only this small grip shows that it can be moved. */
+export const Grip = ({ up, dragging }: { up: boolean; dragging: boolean }) => (
+  <div
+    className={cn(
+      'absolute top-1/2 left-1/2 -translate-1/2 rounded-full bg-faint opacity-0 transition-opacity group-hover/line:opacity-100 group-focus-visible/line:bg-foreground group-focus-visible/line:opacity-100',
+      up ? 'h-[3px] w-8' : 'h-8 w-[3px]',
+      dragging && 'opacity-100',
+    )}
+  />
+)
+
 export function ResizeLine({
   name,
   label,
@@ -159,14 +170,7 @@ export function ResizeLine({
         className,
       )}
     >
-      {/* The page has its own thin line here. Only a small grip shows that it can be moved. */}
-      <div
-        className={cn(
-          'absolute top-1/2 left-1/2 -translate-1/2 rounded-full bg-faint opacity-0 transition-opacity group-hover/line:opacity-100 group-focus-visible/line:bg-foreground group-focus-visible/line:opacity-100',
-          up ? 'h-[3px] w-8' : 'h-8 w-[3px]',
-          dragging && 'opacity-100',
-        )}
-      />
+      <Grip up={up} dragging={dragging} />
     </div>
   )
 }

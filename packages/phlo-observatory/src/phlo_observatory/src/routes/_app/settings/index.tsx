@@ -142,11 +142,11 @@ function AllSettings() {
           />
         }
       />
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto @two/page:flex-row @two/page:overflow-hidden">
         <Sections show={show} rows={rows} draft={draft} />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {save.said}
-          <div className="flex min-h-0 flex-1 flex-col lg:overflow-y-auto">
+          <div className="flex min-h-0 flex-1 flex-col @two/page:overflow-y-auto">
             <Top busy={asking} />
             {show === 'connections' ? (
               <Where />
@@ -301,7 +301,7 @@ function SaveBar({
   onSave: () => void
 }) {
   return count ? (
-    <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line bg-sunken px-3 py-2 text-[13px] max-lg:sticky max-lg:bottom-0">
+    <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line bg-sunken px-3 py-2 text-[13px] @max-two/page:sticky @max-two/page:bottom-0">
       <span className="mr-auto font-medium" role="status">
         {countUnsaved(count)}
       </span>
@@ -581,7 +581,7 @@ function Sections({
     })
   return (
     <>
-      <ListPad className="border-b border-line lg:hidden">
+      <ListPad className="border-b border-line @two/page:hidden">
         <Select
           aria-label="Part of the settings"
           value={show}

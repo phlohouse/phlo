@@ -167,11 +167,11 @@ export function NotebookHeader({
   onFile: (action: FileAction | { kind: 'link'; path: string }) => void
 }) {
   return (
-    <header className="flex min-h-[42px] shrink-0 flex-wrap items-center gap-x-2.5 gap-y-2 border-b border-line px-3 py-2 lg:flex-nowrap lg:py-0">
+    <header className="flex min-h-[42px] shrink-0 flex-wrap items-center gap-x-2.5 gap-y-2 border-b border-line px-3 py-2 @two/page:flex-nowrap @two/page:py-0">
       <Heading level={1} className="mr-2">
         Notebooks
       </Heading>
-      <div className="order-last flex w-full min-w-0 items-center gap-1 lg:order-none lg:w-auto lg:flex-1">
+      <div className="order-last flex w-full min-w-0 items-center gap-1 @two/page:order-none @two/page:w-auto @two/page:flex-1">
         <NotebookTabs env={env} active={path} known={known} />
         <Button
           variant="ghost"
@@ -184,10 +184,13 @@ export function NotebookHeader({
           <PlusIcon />
         </Button>
       </div>
-      <div className="ml-auto flex flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end">
+      <div className="ml-auto flex flex-wrap items-center gap-2 @two/page:shrink-0 @two/page:justify-end">
         <Popover>
           <PopoverTrigger
-            className={cn(buttonVariants({ variant: 'outline' }), 'lg:hidden')}
+            className={cn(
+              buttonVariants({ variant: 'outline' }),
+              '@two/page:hidden',
+            )}
           >
             <FilesIcon /> Browse
           </PopoverTrigger>
@@ -196,7 +199,7 @@ export function NotebookHeader({
           </PopoverContent>
         </Popover>
         {access.edit ? (
-          <span className="hidden text-[12.5px] text-muted-foreground 2xl:inline">
+          <span className="hidden text-[12.5px] text-muted-foreground @7xl/page:inline">
             {dirty ? 'Not saved yet' : 'Saved'}
           </span>
         ) : (

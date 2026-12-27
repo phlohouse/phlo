@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/menu'
 import { Select } from '@/components/ui/select'
 import { Said } from '@/components/ui/notice'
+import { useIsFocused } from '@/lib/panes/context'
 import type { AssetPreview, PreviewFilter } from '@/lib/data/api/assets'
 
 type PreviewColumn = AssetPreview['columns'][number]
@@ -196,7 +197,9 @@ export function DataTableCommandFilterMenu({
 
   React.useEffect(() => setDrafts(filters.map(toDraft)), [filters])
 
+  const focused = useIsFocused()
   React.useEffect(() => {
+    if (!focused) return
     function onKeyDown(event: KeyboardEvent) {
       if (disabled || getIsEditableTarget(event.target)) return
       if (
@@ -213,7 +216,7 @@ export function DataTableCommandFilterMenu({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [disabled, open, onOpenChange])
+  }, [disabled, open, onOpenChange, focused])
 
   const changeOpen = (next: boolean) => {
     setOpen(next)

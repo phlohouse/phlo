@@ -37,7 +37,7 @@ export function IncidentRuns({
           {
             key: 'run',
             head: 'Run',
-            className: 'max-lg:w-full',
+            className: '@max-two/page:w-full',
             title: (run) => run.run_id,
             cell: (run) => (
               <span className="flex min-w-0 items-center gap-2">

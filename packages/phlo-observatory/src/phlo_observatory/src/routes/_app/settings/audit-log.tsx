@@ -395,7 +395,7 @@ function Unchanged({ verification }: { verification: Page['verification'] }) {
   const { valid, first_invalid_sequence: at, error_message: why } = verification
   return valid ? (
     <span
-      className="hidden items-center gap-1.5 text-[13px] text-ok-text sm:flex"
+      className="hidden items-center gap-1.5 text-[13px] text-ok-text @min-[40rem]/page:flex"
       title="phlo checked every event just now"
     >
       <ShieldCheckIcon className="size-3.5" aria-hidden /> Nobody has changed it
