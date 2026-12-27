@@ -2,19 +2,34 @@
 
 from __future__ import annotations
 
+import ctypes
 import logging
 import os
 import threading
 import uuid
 from collections.abc import Callable, Iterator
+from concurrent.futures import thread as executor
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from phlo.capabilities.specs import AssetSpec, MaterializeResult, RunSpec
+from phlo.capabilities.registry import get_capability_registry
+from phlo.capabilities.specs import (
+    AssetSpec,
+    CapabilitySupport,
+    CatalogSpec,
+    MaterializeResult,
+    RunSpec,
+)
+from phlo.hooks.bus import get_hook_bus
+from phlo.infrastructure import clear_config_cache
+from phlo.run_evidence.hooks import CoreRunEvidenceHookProvider
 
 import phlo_dbos
 from phlo_dbos import engine
+from phlo_dbos.adapter import DbosOrchestratorAdapter
 from phlo_dbos.calls import Calls
 from phlo_dbos.locks import FileLocks
 from phlo_dbos.project import Project, plan_launch
@@ -51,7 +66,8 @@ def _asset(
 class Shop:
     """Runs launches of a project in this process."""
 
-    def __init__(self, folder: Any) -> None:
+    def __init__(self, folder: Path) -> None:
+        self.folder = folder
         url = f"sqlite:///{folder / 'runs.sqlite'}"
         self.settings = DbosSettings(phlo_dbos_database_url=url)
         self.store = Store(url)
@@ -146,8 +162,12 @@ class Left(BaseException):
 def leaving(monkeypatch) -> Iterator[type[Left]]:
     """Where a stopped launch would end the process, raise :class:`Left` instead."""
     over = threading.Event()
+    stopped: list[engine.Session] = []
+    workers = set(executor._threads_queues)
 
     def leave(code: int) -> None:
+        if engine._session is not None:
+            stopped.append(engine._session)
         raise Left(code)
 
     def park(_calls: Any) -> None:
@@ -160,6 +180,171 @@ def leaving(monkeypatch) -> Iterator[type[Left]]:
     Calls.park = park
     yield Left
     over.set()
+    for session in stopped:
+        # A unit that still waits for one before it would keep pytest from exiting too.
+        for outcome in list(session._outcomes.values()):
+            if not outcome.done():
+                outcome.set_exception(SystemExit())
+    for thread in set(executor._threads_queues) - workers:
+        # And so would a launch that asks DBOS for ever how such a unit ended.
+        if thread.is_alive() and thread.ident is not None:
+            ctypes.pythonapi.PyThreadState_SetAsyncExc(
+                ctypes.c_ulong(thread.ident), ctypes.py_object(SystemExit)
+            )
+
+
+class Branches:
+    """Refs that point at commits; a commit is what was written, and its parent."""
+
+    def __init__(self) -> None:
+        self.commits: dict[str, tuple[str | None, str]] = {"c0": (None, "start")}
+        self.heads = {"main": "c0"}
+        # What happens to the next merge: its answer or its request gets lost.
+        self.trouble: str | None = None
+        self._guard = threading.Lock()
+
+    def write(self, ref: str, what: str) -> None:
+        with self._guard:
+            commit = f"c{len(self.commits)}"
+            self.commits[commit] = (self.heads[ref], what)
+            self.heads[ref] = commit
+
+    def contents(self, ref: str) -> list[str]:
+        written, commit = [], self.heads.get(ref)
+        while commit is not None:
+            commit, what = self.commits[commit]
+            written.append(what)
+        return written[-2::-1]
+
+    def wap_backend_identity(self):
+        return {"endpoint": "http://catalog:19120/api/v1", "warehouse": "lake"}
+
+    def list_branches(self):
+        old = datetime.now(UTC) - timedelta(days=365)
+        return [
+            SimpleNamespace(name=name, hash=head, created_at=old)
+            for name, head in self.heads.items()
+        ]
+
+    def get_branch_hash(self, name):
+        return self.heads.get(name)
+
+    def create_branch(self, name, from_ref="main", *, from_hash=None):
+        return self.heads.setdefault(name, from_hash or self.heads[from_ref])
+
+    def merge_branch(
+        self,
+        source,
+        target="main",
+        *,
+        message=None,
+        expected_target_hash=None,
+        expected_source_hash=None,
+        commit_meta=None,
+    ):
+        with self._guard:
+            if (self.heads[source], self.heads[target]) != (
+                expected_source_hash,
+                expected_target_hash,
+            ):
+                return False
+            trouble, self.trouble = self.trouble, None
+            if trouble != "request lost":
+                self.heads[target] = self.heads[source]
+            if trouble is not None:
+                raise ConnectionError(f"the catalog went away: {trouble}")
+            return True
+
+    def _history(self, commit):
+        while commit is not None:
+            yield commit
+            commit = self.commits[commit][0]
+
+    def rebase_branch(self, name, *, onto, expected_hash, onto_hash, message=None):
+        """Replay a ref's writes on another, unless both wrote the same table."""
+        with self._guard:
+            assert (self.heads[name], self.heads[onto]) == (expected_hash, onto_hash)
+            both = set(self._history(expected_hash)) & set(self._history(onto_hash))
+            own, theirs = (
+                [self.commits[c][1] for c in self._history(head) if c not in both]
+                for head in (expected_hash, onto_hash)
+            )
+            if {what.split()[0] for what in own} & {what.split()[0] for what in theirs}:
+                return None
+            head = onto_hash
+            for what in reversed(own):
+                commit = f"c{len(self.commits)}"
+                self.commits[commit] = (head, what)
+                head = commit
+            self.heads[name] = head
+            return head
+
+    def was_published(self, ref, *, source_hash, since_hash):
+        for commit in self._history(self.heads[ref]):
+            if commit in (source_hash, since_hash):
+                return commit == source_hash
+        return None
+
+    def delete_branch(self, name, *, expected_hash=None):
+        if expected_hash is not None and self.heads.get(name) != expected_hash:
+            return False
+        return self.heads.pop(name, None) is not None
+
+
+def _only_catalog(catalog: Any, support: CapabilitySupport) -> Callable[..., Any]:
+    def resolve(kind: str, *_args: Any, **_options: Any) -> Any:
+        if kind != "catalog":
+            return None
+        return SimpleNamespace(name="branches", provider=catalog, support=support)
+
+    return resolve
+
+
+@pytest.fixture
+def only_catalog() -> Callable[..., Any]:
+    """Makes a capability lookup that finds one catalog and nothing else."""
+    return _only_catalog
+
+
+@pytest.fixture
+def lake_of(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[Shop], Branches]]:
+    """Turns Write-Audit-Publish on for a shop and returns its catalog."""
+    registry = get_capability_registry()
+
+    def turn_on(shop: Shop) -> Branches:
+        location = DbosOrchestratorAdapter().code_location()
+        (shop.folder / "phlo.yaml").write_text(
+            "name: shop\n"
+            "environments:\n"
+            f"  prod: {{nessie_ref: main, dagster_location: {location}}}\n"
+            "wap: {enabled: true}\n",
+            encoding="utf-8",
+        )
+        monkeypatch.chdir(shop.folder)
+        monkeypatch.setenv("PHLO_PROJECT_PATH", str(shop.folder))
+        monkeypatch.setenv("PHLO_PROJECT", "shop")
+        monkeypatch.setenv("PHLO_ORCHESTRATOR", "dbos")
+        monkeypatch.setattr(engine, "SETTLE_SECONDS", 0.2)
+        clear_config_cache()
+        # The recorder of run evidence keeps the store of the project it saw first.
+        for hook in get_hook_bus()._ordered_hooks():
+            recorder = getattr(hook.handler, "__self__", None)
+            if isinstance(recorder, CoreRunEvidenceHookProvider):
+                monkeypatch.setattr(recorder, "_store", None)
+        catalog = Branches()
+        registry.clear("catalog")
+        support = CapabilitySupport(supports_refs=True, supports_promote=True)
+        registry.register("catalog", CatalogSpec("branches", catalog, support=support))
+        for module in ("launch", "promotion", "context"):
+            monkeypatch.setattr(
+                f"phlo.orchestrators.wap.{module}.resolve_capability",
+                _only_catalog(catalog, support),
+            )
+        return catalog
+
+    yield turn_on
+    registry.clear("catalog")
+    clear_config_cache()
 
 
 @pytest.fixture

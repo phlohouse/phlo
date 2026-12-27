@@ -1,8 +1,9 @@
 """Pytest plugin that fails a test file which leaves the process changed.
 
 A test that passes alone and fails beside another file has met what that file left
-behind. Run a file with ``-n 0 -p scripts.pytest_leaks`` to see what it leaves: the
-last test of the file gets an error that names each change.
+behind. Run with ``-p scripts.pytest_leaks`` to see what a file leaves: the last test
+of the file gets an error that names each change. With several workers, add
+``--dist loadfile``, so that each file runs whole on one of them.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ import logging
 import os
 import signal
 import threading
+import time
 from collections.abc import Generator
 from concurrent.futures import thread as executor
 from pathlib import Path
@@ -21,10 +23,17 @@ import pytest
 _BEFORE = pytest.StashKey[dict[str, dict[str, object]]]()
 
 
-def _is_resource_tracker(child: psutil.Process) -> bool:
-    """Ignore Python's own multiprocessing resource_tracker helper process."""
+# What a file may start, and then lives as long as the process: Python's own helpers for
+# multiprocessing, and the one thread on which fsspec runs every filesystem call.
+_KEPT_PROCESSES = ("multiprocessing.resource_tracker", "multiprocessing.forkserver")
+_KEPT_THREADS = frozenset({"fsspecIO"})
+# How long a thread or process that is already ending gets for it.
+_GRACE_SECONDS = 2.0
+
+
+def _lives_on(child: psutil.Process) -> bool:
     try:
-        return any("multiprocessing.resource_tracker" in arg for arg in child.cmdline())
+        return any(kept in arg for arg in child.cmdline() for kept in _KEPT_PROCESSES)
     except (psutil.NoSuchProcess, psutil.AccessDenied):
         return False
 
@@ -50,14 +59,28 @@ def process_state() -> dict[str, dict[str, object]]:
             f"{thread.name} ({thread.ident})": thread
             for thread in threading.enumerate()
             # A pool keeps its idle workers, and asyncio keeps a pool, until the process ends.
-            if thread not in executor._threads_queues
+            if thread not in executor._threads_queues and thread.name not in _KEPT_THREADS
         },
         "child process": {
-            str(child.pid): child
-            for child in psutil.Process().children()
-            if not _is_resource_tracker(child)
+            str(child.pid): child for child in psutil.Process().children() if not _lives_on(child)
         },
     }
+
+
+def _wait_for_ending(before: dict[str, dict[str, object]]) -> None:
+    """Let the threads and processes that the file started, and already stopped, end."""
+    deadline = time.monotonic() + _GRACE_SECONDS
+    now = process_state()
+    for name in now["thread"].keys() - before["thread"].keys():
+        thread = now["thread"][name]
+        if isinstance(thread, threading.Thread):
+            thread.join(max(0.0, deadline - time.monotonic()))
+    started = [
+        child
+        for pid, child in now["child process"].items()
+        if pid not in before["child process"] and isinstance(child, psutil.Process)
+    ]
+    psutil.wait_procs(started, timeout=max(0.0, deadline - time.monotonic()))
 
 
 def changes(before: dict[str, dict[str, object]], after: dict[str, dict[str, object]]) -> list[str]:
@@ -68,6 +91,8 @@ def changes(before: dict[str, dict[str, object]], after: dict[str, dict[str, obj
         for new in (after[kind],)
         for name in sorted(old.keys() | new.keys())
         if old.get(name) != new.get(name) or (name in old) != (name in new)
+        # One that an earlier file left behind may end during this one.
+        if name in new or kind not in {"thread", "child process"}
     ]
 
 
@@ -86,6 +111,7 @@ def pytest_runtest_teardown(item: pytest.Item, nextitem: pytest.Item | None) -> 
     # Dropped first: a teardown that raises must not leave it for the next file.
     del item.session.stash[_BEFORE]
     result = yield
+    _wait_for_ending(before)
     if left := changes(before, process_state()):
         pytest.fail(
             f"{item.path.name} leaves the process changed:\n" + "\n".join(left), pytrace=False

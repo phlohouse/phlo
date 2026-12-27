@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def test_the_file_that_leaves_something_behind_is_named(tmp_path: Path) -> None:
     (tmp_path / "test_a_tidy.py").write_text(
-        "import pytest\n"
+        "import pytest, threading, time\n"
         "@pytest.fixture(scope='module', autouse=True)\n"
         "def value():\n"
         "    with pytest.MonkeyPatch.context() as patch:\n"
@@ -20,6 +20,8 @@ def test_the_file_that_leaves_something_behind_is_named(tmp_path: Path) -> None:
         "        yield\n"
         "def test_case(monkeypatch, tmp_path):\n"
         "    monkeypatch.chdir(tmp_path)\n"
+        "    ending = threading.Thread(target=time.sleep, args=(0.2,), name='ending')\n"
+        "    ending.start()\n"
     )
     (tmp_path / "test_b_leaky.py").write_text(
         "import logging, os, signal, subprocess, sys, threading\n"
@@ -61,6 +63,7 @@ def test_the_file_that_leaves_something_behind_is_named(tmp_path: Path) -> None:
     assert "5 passed, 2 errors" in result.stdout, result.stdout + result.stderr
     assert "test_b_leaky.py leaves the process changed" in result.stdout
     assert "teardown failed" in result.stdout
+    assert "test_a_tidy.py leaves" not in result.stdout
     assert "test_d_tidy.py leaves" not in result.stdout
     for change in (
         "environment LEFT_SECRET: added",
