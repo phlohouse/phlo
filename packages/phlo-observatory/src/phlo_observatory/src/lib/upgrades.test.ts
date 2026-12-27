@@ -5,6 +5,7 @@ import {
   headline,
   imagePoints,
   imageVersion,
+  isDue,
   newerWords,
   outcome,
   warnings,
@@ -86,16 +87,43 @@ it('says whether there is a newer phlo', () => {
     upgrades: [],
   }
   const newest = (version: string) => ({ at: now, newest: version })
-  expect(headline(none, now).title).toBe('This lakehouse runs phlo 0.20.0')
-  expect(headline({ ...none, looked: newest('0.20.0') }, now).title).toBe(
-    'phlo 0.20.0 is the newest',
-  )
-  expect(headline({ ...none, looked: newest('0.21.0') }, now).more).toContain(
+  const said = (more: object) =>
+    headline({ ...none, ...more }, 'UTC', '2026-12-23T15:00:00Z')
+  expect(said({}).title).toBe('This lakehouse runs phlo 0.20.0')
+  expect(said({ looked: newest('0.20.0') })).toEqual({
+    title: 'phlo is up to date',
+    more: 'phlo 0.20.0 was the newest when this was checked at 12:00.',
+    newest: true,
+  })
+  expect(said({ looked: newest('0.21.0') }).more).toContain(
     'The newest was 0.21.0',
   )
-  expect(headline({ ...none, plan }, now).title).toBe(
-    'Upgrade phlo from 0.20.0 to 0.21.0',
-  )
+})
+
+it('checks for someone who opens the page, unless the answer is fresh', () => {
+  const known = {
+    release: '0.20.0',
+    not_possible: null,
+    command: null,
+    looked: { at: now, newest: '0.20.0' },
+    plan: null,
+    newer: null,
+    upgrades: [],
+  }
+  const after = (minutes: number, more: object = {}) =>
+    isDue(
+      { ...known, ...more },
+      new Date(Date.parse(now) + minutes * 60_000).toISOString(),
+    )
+  expect(after(0, { looked: null })).toBe(true)
+  expect([after(9), after(11)]).toEqual([false, true])
+  // Someone reads what was found, so it stays for longer.
+  expect([after(50, { plan }), after(70, { plan })]).toEqual([false, true])
+  // The project changed since, so what was found does not fit it any more.
+  expect(after(1, { looked: { at: now, newest: '0.21.0' } })).toBe(true)
+  const why = { looked: null, not_possible: 'No lock file.' }
+  expect(after(0, why)).toBe(false)
+  expect(after(0, { ...why, command: 'phlo upgrade packages' })).toBe(true)
 })
 
 it('says what newer packages bring', () => {
@@ -110,18 +138,27 @@ it('says what newer packages bring', () => {
       from_at: '2026-12-20T12:00:00Z',
       to_at: '2026-12-23T12:00:00Z',
       link: null,
-      sections: [],
+      sections: [
+        { name: 'Added' as const, count: 50, notes: [] },
+        { name: 'Fixed' as const, count: 13, notes: [] },
+      ],
       left_out: 0,
     },
   }
-  expect(newerWords(newer, 'UTC')).toEqual({
-    title: 'phlo 0.20.0 (aaaaaaa) to 0.20.0 (bbbbbbb)',
-    more: 'Yours is from 20 Dec, and this one is from 23 Dec.',
+  expect(newerWords(newer)).toEqual({
+    title: 'A newer phlo, with 63 changes',
+    more: 'It is 3 days newer than yours.',
   })
-  expect(newerWords({ ...newer, whats_new: null }, 'UTC').more).toBe('')
-  expect(newerWords({ ...newer, to: newer.from }, 'UTC')).toEqual({
+  expect(newerWords({ ...newer, to: '0.21.0' }).title).toBe(
+    'phlo 0.21.0, with 63 changes',
+  )
+  expect(newerWords({ ...newer, whats_new: null })).toEqual({
+    title: 'A newer phlo',
+    more: '',
+  })
+  expect(newerWords({ ...newer, to: newer.from })).toEqual({
     title: '1 newer package',
-    more: 'phlo itself stays at 0.20.0 (aaaaaaa).',
+    more: 'phlo itself is the newest already.',
   })
 })
 

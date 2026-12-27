@@ -61,9 +61,22 @@ export function useHostJob(env: Env, onOver?: (job: HostJob) => void) {
       setAsking(false)
     }
   }
+  /** Goes on with something that was asked for before, here or by someone else. */
+  const follow = (known: HostJob) => {
+    setError(null)
+    setJob({ ...known, lines: [] })
+  }
   const startOver = () => {
     setJob(null)
     setError(null)
   }
-  return { startOver, job, busy: asking || id !== null, away, error, ask }
+  return {
+    startOver,
+    job,
+    busy: asking || id !== null,
+    away,
+    error,
+    ask,
+    follow,
+  }
 }

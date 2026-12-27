@@ -476,7 +476,11 @@ export function hostAnswers() {
         },
         keep_days: days,
       }),
-    'upgrades.plan': () => Object.assign(upgrades, { plan: plan() }),
+    'upgrades.plan': () =>
+      Object.assign(upgrades, {
+        plan: plan(),
+        looked: { at: now(), newest: '0.21.0' },
+      }),
     'upgrades.apply': () =>
       Object.assign(upgrades, {
         release: '0.21.0',

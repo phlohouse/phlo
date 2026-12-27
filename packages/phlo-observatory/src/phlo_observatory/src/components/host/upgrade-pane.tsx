@@ -9,10 +9,10 @@ import { FactStrip } from '@/components/ui/facts'
 import { Fold } from '@/components/ui/fold'
 import { StateMark } from '@/components/ui/marks'
 import { Notice } from '@/components/ui/notice'
-import { Block, BlockPair, Pane, PickHeader } from '@/components/ui/split'
+import { Block, BlockPair, PickHeader } from '@/components/ui/split'
 import { DataTable } from '@/components/ui/table'
 import { markOf } from '@/lib/marks'
-import { moment, span } from '@/lib/time'
+import { span, whenWords } from '@/lib/time'
 import {
   imagePoints,
   newerWords,
@@ -21,7 +21,6 @@ import {
   when,
 } from '@/lib/upgrades'
 import { counted } from '@/lib/words'
-import type * as React from 'react'
 import type { Steps } from '@/components/activity/cause'
 import type {
   Move,
@@ -53,11 +52,12 @@ export function PlanPane({
   onStart: () => void
 }) {
   const blocked = plan.blockers.length > 0
+  const { title, more } = newerWords(plan)
   return (
     <>
       <PickHeader
         mark={<StateMark tone="now" />}
-        title={`${plan.from} to ${plan.to}`}
+        title={title}
         {...around}
         actions={
           <Button disabled={disabled || blocked} onClick={onStart}>
@@ -65,13 +65,12 @@ export function PlanPane({
           </Button>
         }
       >
-        Nothing has changed yet. This is from{' '}
-        {moment(plan.created_at, zone, now)}. If someone changes the project’s
-        settings or packages, look again.
+        {more} This lakehouse runs {plan.from}. Nothing has changed yet. Checked{' '}
+        {whenWords(plan.created_at, zone, now)}.
       </PickHeader>
       {blocked ? (
         <Notice tone="bad" strip className="flex flex-col gap-2">
-          <span>This has to be sorted out first. Then look again.</span>
+          <span>This has to be sorted out first. Then check again.</span>
           <Bullets points={plan.blockers} />
         </Notice>
       ) : null}
@@ -116,7 +115,6 @@ export function PlanPane({
 /** The newer packages of a lakehouse without containers, with what is new in them. */
 export function NewerPane({
   newer,
-  above,
   zone,
   now,
   disabled,
@@ -124,17 +122,15 @@ export function NewerPane({
   onStart,
 }: {
   newer: NewerPackages
-  above: React.ReactNode
   zone: string
   now: string
   disabled: boolean
   helperRuns: boolean
   onStart: () => void
 }) {
-  const { title, more } = newerWords(newer, zone)
+  const { title, more } = newerWords(newer)
   return (
-    <Pane>
-      {above}
+    <>
       <PickHeader
         mark={<StateMark tone="now" />}
         title={title}
@@ -144,8 +140,8 @@ export function NewerPane({
           </Button>
         }
       >
-        {more} Nothing is installed yet. phlo looked at{' '}
-        {moment(newer.created_at, zone, now)}.
+        {more} Nothing is installed yet. Checked{' '}
+        {whenWords(newer.created_at, zone, now)}.
       </PickHeader>
       {newer.whats_new ? <WhatsNewBlock notes={newer.whats_new} /> : null}
       <Block title="What will change">
@@ -158,7 +154,7 @@ export function NewerPane({
         helperRuns={helperRuns}
         onRun={disabled ? null : onStart}
       />
-    </Pane>
+    </>
   )
 }
 
