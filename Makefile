@@ -150,6 +150,9 @@ test-core-regression:
 test-quickstart-smoke:
 	uv run --locked pytest tests/cli/test_quickstart_smoke.py $(QUICKSTART_SMOKE_PYTEST_ARGS)
 
+test-leaks:
+	uv run --locked python -m pytest -n 0 -p scripts.pytest_leaks -m 'not integration and not live' $(if $(TEST_PATHS),$(TEST_PATHS),tests packages/*/tests)
+
 dagster:
 	@open http://localhost:$${DAGSTER_PORT:-10006}
 

@@ -21,6 +21,14 @@ import pytest
 _BEFORE = pytest.StashKey[dict[str, dict[str, object]]]()
 
 
+def _is_resource_tracker(child: psutil.Process) -> bool:
+    """Ignore Python's own multiprocessing resource_tracker helper process."""
+    try:
+        return any("multiprocessing.resource_tracker" in arg for arg in child.cmdline())
+    except (psutil.NoSuchProcess, psutil.AccessDenied):
+        return False
+
+
 def process_state() -> dict[str, dict[str, object]]:
     """Read the state that tests share: each kind maps a name to its value."""
     return {
@@ -44,7 +52,11 @@ def process_state() -> dict[str, dict[str, object]]:
             # A pool keeps its idle workers, and asyncio keeps a pool, until the process ends.
             if thread not in executor._threads_queues
         },
-        "child process": {str(child.pid): child for child in psutil.Process().children()},
+        "child process": {
+            str(child.pid): child
+            for child in psutil.Process().children()
+            if not _is_resource_tracker(child)
+        },
     }
 
 
