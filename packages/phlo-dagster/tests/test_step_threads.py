@@ -18,6 +18,7 @@ from phlo_dagster import step_threads
 # Steps that overlap only if they truly run at once.
 _OVERLAP_SECONDS = 0.05
 _SPINS_STARTED = threading.Event()
+_CALL_RETURNS = threading.Event()
 
 
 @dg.op
@@ -79,7 +80,7 @@ def survivor() -> None:
 def cancels_then_blocks() -> None:
     _SPINS_STARTED.wait(timeout=5)  # let the other step start
     _thread.interrupt_main()  # what cancelling a run does to the run's process
-    time.sleep(20)  # a call that does not return until it is done
+    _CALL_RETURNS.wait(20)  # a call that does not return until it is done
 
 
 @dg.op
@@ -147,6 +148,9 @@ def _crashing_batch() -> dg.JobDefinition:
 
 
 def _reconstructable(function: str) -> ReconstructableJob:
+    if function == "_cancelled_mid_step":
+        # Loaded from its file, the job would wait on events of a second copy of this module.
+        return ReconstructableJob.for_module(__name__, function)
     return ReconstructableJob.for_file(__file__, function)
 
 
@@ -231,10 +235,14 @@ def test_a_worker_process_that_dies_fails_its_unfinished_steps() -> None:
 
 def test_a_cancelled_run_stops_its_steps_on_threads(monkeypatch: pytest.MonkeyPatch) -> None:
     _SPINS_STARTED.clear()
+    _CALL_RETURNS.clear()
     monkeypatch.setattr(step_threads, "INTERRUPT_GRACE_SECONDS", 0.2)
     started = time.monotonic()
 
-    result = _Run("_cancelled_mid_step")
+    try:
+        result = _Run("_cancelled_mid_step")
+    finally:
+        _CALL_RETURNS.set()
 
     # Ends with the grace, not when the blocked step's call returns.
     assert time.monotonic() - started < 15
