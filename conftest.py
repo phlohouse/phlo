@@ -146,7 +146,7 @@ def monkeypatch(restore_environment, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def reset_discovery_caches():
-    """Keep mocked entry points and manifest inputs isolated between tests."""
+    """Keep mocked entry points, manifest inputs, and telemetry workers isolated between tests."""
     discovery = sys.modules.get("phlo.plugins.discovery")
     if discovery is not None:
         discovery.refresh()
@@ -158,6 +158,9 @@ def reset_discovery_caches():
     discovery = sys.modules.get("phlo.plugins.discovery")
     if discovery is not None:
         discovery.refresh()
+    telemetry = sys.modules.get("phlo.telemetry")
+    if telemetry is not None:
+        telemetry.reset_for_tests()
 
 
 @pytest.fixture(autouse=True)
