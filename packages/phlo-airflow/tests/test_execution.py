@@ -76,7 +76,7 @@ def test_requested_partition_and_tags_come_from_conf():
     assert runtime.tags["phlo/trigger"] == "cli"
     assert runtime.tags["phlo/orchestrator"] == "airflow"
     assert runtime.routing.attempt == 3
-    assert runtime.routing.run_id == "manual__1"
+    assert (runtime.routing.run_id, runtime.dag_run_id) == ("phlo_orders~manual__1", "manual__1")
 
 
 def test_a_run_that_starts_after_midnight_builds_the_day_its_schedule_was_due_for():
@@ -354,8 +354,9 @@ def test_a_contract_that_fails_before_the_error_is_recorded():
     ]
 
 
+@pytest.mark.parametrize("swallowed", [False, True])
 @pytest.mark.parametrize(("state", "cancelled"), [("failed", True), ("running", False)])
-def test_a_load_that_airflow_stops_ends_at_once(monkeypatch, state, cancelled):
+def test_a_load_that_airflow_stops_ends_at_once(monkeypatch, state, cancelled, swallowed):
     """The plain operator carried on, so a cancelled run still wrote its rows."""
     from phlo_airflow import alerting, run_end
     from phlo_airflow.operators import PhloTask
@@ -367,11 +368,18 @@ def test_a_load_that_airflow_stops_ends_at_once(monkeypatch, state, cancelled):
     wrote: list = []
 
     def load(_runtime):
-        PhloTask(task_id="materialize", python_callable=load).on_kill()
+        try:
+            PhloTask(task_id="materialize", python_callable=load).on_kill()
+        except KeyboardInterrupt:
+            if swallowed:
+                raise RuntimeError("the step failed") from None
+            raise
         wrote.append(1)
 
     context = _context()
-    context["ti"].get_dagrun_state = lambda _dag_id, _run_id: state
+    # The first question gets the answer that the interrupted one was waiting for.
+    answers = iter([None, state])
+    context["ti"].get_dagrun_state = lambda _dag_id, _run_id: next(answers)
     with pytest.raises(KeyboardInterrupt) as stopped:
         execution.run_asset(_spec(load), {}, **context)
     alerting.task_failed({**context, "exception": stopped.value})

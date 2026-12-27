@@ -811,6 +811,40 @@ export function startApiFixture({
       missing_count: 0,
       jobs: [],
     }
+    // Two years of days, a third of which are loaded.
+    const loadedDays = 240
+    const loadDays = Array.from({ length: 725 }, (_, index) =>
+      new Date(Date.UTC(2025, 0, 1 + index)).toISOString().slice(0, 10),
+    )
+    const load = {
+      run_id: 'run-day',
+      job_id: 'materialize',
+      state: 'running',
+      created_at: failedAt,
+      started_at: failedAt,
+      ended_at: null,
+      duration_seconds: null,
+      tables: ['bronze/entries'],
+      table_count: 1,
+      file_count: 0,
+      teams: ['warehouse'],
+      partition: null,
+      reason_id: null,
+      reason: null,
+      backfill: {
+        id: 'two-years',
+        first: loadDays[0],
+        last: loadDays.at(-1),
+        total: loadDays.length,
+        worked: loadedDays - 1,
+        failed: 1,
+        running: 1,
+        waiting: loadDays.length - loadedDays - 1,
+        cancelled: 0,
+        current: loadDays[loadedDays],
+        left_seconds: 720,
+      },
+    }
     const activity = {
       env,
       observed_at: new Date().toISOString(),
@@ -818,7 +852,7 @@ export function startApiFixture({
       buckets_since: since,
       bucket_seconds: 3600,
       complete: true,
-      runs: { worked: 5, failed: 2, running: 0, waiting: 0, cancelled: 0 },
+      runs: { worked: 5, failed: 2, running: 1, waiting: 0, cancelled: 0 },
       buckets,
       tables: {
         total: tables,
@@ -845,7 +879,21 @@ export function startApiFixture({
           buckets,
         },
       ],
-      running: [],
+      running: [
+        {
+          run_id: load.run_id,
+          tables: load.tables,
+          table_count: 1,
+          file_count: 0,
+          teams: load.teams,
+          started_at: failedAt,
+          doing: null,
+          backfill: load.backfill,
+          elapsed_seconds: 360,
+          usual_seconds: null,
+          slow: false,
+        },
+      ],
     }
     const failedRun = {
       run_id: 'run-orders',
@@ -862,6 +910,7 @@ export function startApiFixture({
       partition: null,
       reason_id: reason.id,
       reason: reason.title,
+      backfill: null,
     }
     const lineCount = 1200
     const failedLine = 900
@@ -981,9 +1030,36 @@ export function startApiFixture({
       },
       '/api/v1/run-activity/runs': {
         env,
-        total: 1,
-        items: [failedRun],
+        total: 2,
+        items: [failedRun, load],
         next_cursor: null,
+      },
+      '/api/v1/run-activity/backfills/two-years': {
+        env,
+        observed_at: new Date().toISOString(),
+        run: load,
+        progress: load.backfill,
+        stopping: false,
+        launched_by: null,
+        parts: loadDays.map((partition, index) => ({
+          partition,
+          state:
+            index === 100
+              ? 'failed'
+              : index < loadedDays
+                ? 'worked'
+                : index === loadedDays
+                  ? 'running'
+                  : 'waiting',
+          run_id: index === loadedDays ? load.run_id : `run-${partition}`,
+          reason: index === 100 ? reason.title : null,
+        })),
+        rest: [
+          { asset_id: 'silver/entries', state: 'waiting', run_id: 'run-rest' },
+        ],
+        reasons: [{ id: reason.id, title: reason.title, count: 1 }],
+        retry_run_ids: [`run-${loadDays[100]}`],
+        goes_on_regardless: false,
       },
       '/api/v1/run-activity/reasons/warehouse-down': {
         env,
@@ -1011,6 +1087,7 @@ export function startApiFixture({
       '/api/v1/runs/run-orders/story': {
         env,
         run: failedRun,
+        part_of: null,
         status: 'FAILURE',
         launched_by: null,
         tags: {},

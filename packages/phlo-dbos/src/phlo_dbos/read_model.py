@@ -47,6 +47,7 @@ from phlo.capabilities.orchestrator_reads import (
     RunStatus,
 )
 from phlo.orchestrators.asset_selection import SelectionError
+from phlo.orchestrators.backfills import BACKFILL_ENDS_TOGETHER_TAG, BACKFILL_TAG, backfill_tags
 from phlo.orchestrators.partition_windows import scheduled_partition_key
 from phlo.orchestrators.read_model_support import (
     asset_key,
@@ -462,7 +463,12 @@ class DbosReadModel:
                     list(left),
                     lambda spec: left[spec.key],
                     job=run["job"],
-                    tags={**run["tags"], **dict(tags or {}), RETRY_OF_TAG: run_id},
+                    tags={
+                        **_backfills(store, rows)[run["launch_id"]],
+                        **run["tags"],
+                        **dict(tags or {}),
+                        RETRY_OF_TAG: run_id,
+                    },
                 )
             except SelectionError as exc:
                 raise OrchestratorActionRefused(str(exc)) from exc
@@ -496,9 +502,23 @@ def _rows(store: Store, run_id: str) -> list[dict[str, Any]]:
 
 
 def _runs(store: Store, rows: Sequence[Mapping[str, Any]]) -> list[OrchestratorRun]:
-    assets = store.assets_in([row["run_id"] for row in rows]) if rows else {}
+    if not rows:
+        return []
+    assets = store.assets_in([row["run_id"] for row in rows])
+    together = _backfills(store, rows)
     ref = default_ref()
-    return [_run(row, assets[row["run_id"]], ref) for row in rows]
+    return [_run(row, assets[row["run_id"]], ref, together[row["launch_id"]]) for row in rows]
+
+
+def _backfills(store: Store, rows: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, str]]:
+    """What the runs of each launch are tagged with when it builds several partitions."""
+    asked = {row["launch_id"]: row["created_at"] for row in rows}
+    return {
+        launch_id: backfill_tags(
+            partitions, backfill_id=launch_id, started_at=_at(asked[launch_id])
+        )
+        for launch_id, partitions in store.partitions_of(list(asked)).items()
+    }
 
 
 def _runs_by_id(store: Store, rows: Sequence[Mapping[str, Any]]) -> dict[str, OrchestratorRun]:
@@ -508,9 +528,15 @@ def _runs_by_id(store: Store, rows: Sequence[Mapping[str, Any]]) -> dict[str, Or
 
 
 def _run(
-    row: Mapping[str, Any], assets: Sequence[Mapping[str, Any]], ref: str | None
+    row: Mapping[str, Any],
+    assets: Sequence[Mapping[str, Any]],
+    ref: str | None,
+    together: Mapping[str, str],
 ) -> OrchestratorRun:
     tags = {str(key): str(value) for key, value in row["tags"].items()}
+    # A launch that is part of a backfill, or tries one of its days again, says so itself.
+    if BACKFILL_TAG not in tags and together:
+        tags |= {**together, BACKFILL_ENDS_TOGETHER_TAG: "true"}
     if ref and not any(tags.get(key) for key in ("phlo/wap_branch", "phlo/ref")):
         tags["phlo/ref"] = ref
     tags["phlo/orchestrator"] = "dbos"

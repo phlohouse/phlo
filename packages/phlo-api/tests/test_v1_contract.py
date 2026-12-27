@@ -206,6 +206,8 @@ def test_documented_route_decisions_partition_the_mounted_inventory() -> None:
         "/api/v1/run-activity/upcoming",
         "/api/v1/run-activity/runs",
         "/api/v1/run-activity/logs",
+        "/api/v1/run-activity/backfills/{backfill_id}",
+        "/api/v1/run-activity/backfills/{backfill_id}/cancel",
         "/api/v1/run-activity/reasons/{reason_id}",
         "/api/v1/run-activity/reasons/{reason_id}/retry",
         "/api/v1/runs/{run_id}/story",

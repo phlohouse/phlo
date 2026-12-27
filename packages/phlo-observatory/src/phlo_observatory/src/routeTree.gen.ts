@@ -64,6 +64,7 @@ import { Route as AppFileTablesTableChecksRouteImport } from './routes/_app/file
 import { Route as AppFileTablesTableFixRouteImport } from './routes/_app/file-tables/$table.fix'
 import { Route as AppFileTablesTableKeepRouteImport } from './routes/_app/file-tables/$table.keep'
 import { Route as AppRunsCausesCauseIdRouteImport } from './routes/_app/runs/causes.$causeId'
+import { Route as AppRunsLoadsLoadIdRouteImport } from './routes/_app/runs/loads.$loadId'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -341,6 +342,11 @@ const AppRunsCausesCauseIdRoute = AppRunsCausesCauseIdRouteImport.update({
   path: '/runs/causes/$causeId',
   getParentRoute: () => AppRoute,
 } as any)
+const AppRunsLoadsLoadIdRoute = AppRunsLoadsLoadIdRouteImport.update({
+  id: '/runs/loads/$loadId',
+  path: '/runs/loads/$loadId',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -396,6 +402,7 @@ export interface FileRoutesByFullPath {
   '/file-tables/$table/fix': typeof AppFileTablesTableFixRoute
   '/file-tables/$table/keep': typeof AppFileTablesTableKeepRoute
   '/runs/causes/$causeId': typeof AppRunsCausesCauseIdRoute
+  '/runs/loads/$loadId': typeof AppRunsLoadsLoadIdRoute
   '/file-tables/$table/': typeof AppFileTablesTableIndexRoute
 }
 export interface FileRoutesByTo {
@@ -452,6 +459,7 @@ export interface FileRoutesByTo {
   '/file-tables/$table/fix': typeof AppFileTablesTableFixRoute
   '/file-tables/$table/keep': typeof AppFileTablesTableKeepRoute
   '/runs/causes/$causeId': typeof AppRunsCausesCauseIdRoute
+  '/runs/loads/$loadId': typeof AppRunsLoadsLoadIdRoute
   '/file-tables/$table': typeof AppFileTablesTableIndexRoute
 }
 export interface FileRoutesById {
@@ -510,6 +518,7 @@ export interface FileRoutesById {
   '/_app/file-tables/$table/fix': typeof AppFileTablesTableFixRoute
   '/_app/file-tables/$table/keep': typeof AppFileTablesTableKeepRoute
   '/_app/runs/causes/$causeId': typeof AppRunsCausesCauseIdRoute
+  '/_app/runs/loads/$loadId': typeof AppRunsLoadsLoadIdRoute
   '/_app/file-tables/$table/': typeof AppFileTablesTableIndexRoute
 }
 export interface FileRouteTypes {
@@ -568,6 +577,7 @@ export interface FileRouteTypes {
     | '/file-tables/$table/fix'
     | '/file-tables/$table/keep'
     | '/runs/causes/$causeId'
+    | '/runs/loads/$loadId'
     | '/file-tables/$table/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -624,6 +634,7 @@ export interface FileRouteTypes {
     | '/file-tables/$table/fix'
     | '/file-tables/$table/keep'
     | '/runs/causes/$causeId'
+    | '/runs/loads/$loadId'
     | '/file-tables/$table'
   id:
     | '__root__'
@@ -681,6 +692,7 @@ export interface FileRouteTypes {
     | '/_app/file-tables/$table/fix'
     | '/_app/file-tables/$table/keep'
     | '/_app/runs/causes/$causeId'
+    | '/_app/runs/loads/$loadId'
     | '/_app/file-tables/$table/'
   fileRoutesById: FileRoutesById
 }
@@ -1077,6 +1089,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRunsCausesCauseIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/runs/loads/$loadId': {
+      id: '/_app/runs/loads/$loadId'
+      path: '/runs/loads/$loadId'
+      fullPath: '/runs/loads/$loadId'
+      preLoaderRoute: typeof AppRunsLoadsLoadIdRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -1131,6 +1150,7 @@ interface AppRouteChildren {
   AppFileTablesTableFixRoute: typeof AppFileTablesTableFixRoute
   AppFileTablesTableKeepRoute: typeof AppFileTablesTableKeepRoute
   AppRunsCausesCauseIdRoute: typeof AppRunsCausesCauseIdRoute
+  AppRunsLoadsLoadIdRoute: typeof AppRunsLoadsLoadIdRoute
   AppFileTablesTableIndexRoute: typeof AppFileTablesTableIndexRoute
 }
 
@@ -1185,6 +1205,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppFileTablesTableFixRoute: AppFileTablesTableFixRoute,
   AppFileTablesTableKeepRoute: AppFileTablesTableKeepRoute,
   AppRunsCausesCauseIdRoute: AppRunsCausesCauseIdRoute,
+  AppRunsLoadsLoadIdRoute: AppRunsLoadsLoadIdRoute,
   AppFileTablesTableIndexRoute: AppFileTablesTableIndexRoute,
 }
 

@@ -1,6 +1,7 @@
 /** Asks the project's language model for one thing, and follows the answer until it is there. */
 import * as React from 'react'
 import { askAssistant, getAsk, stopAsk } from './data/api/assistant'
+import { isAway } from './data/api/client'
 import { errorWords } from './words'
 import type { Ask, NewAsk } from './data/api/assistant'
 import type { Env } from './data/types'
@@ -9,6 +10,8 @@ const pause = (ms: number) =>
   new Promise((resolve) => window.setTimeout(resolve, ms))
 const slowest = 1500
 const mostMisses = 5
+// phlo starts again with some settings, and the answer itself can have changed one.
+const longestAway = 120_000
 
 export type Asking = ReturnType<typeof useAsk>
 
@@ -40,6 +43,7 @@ export function useAsk(env: Env) {
     let now = first
     let wait = 300
     let misses = 0
+    let heard = Date.now()
     setAsked(now)
     while (now.state === 'working') {
       working.current = now.id
@@ -48,9 +52,14 @@ export function useAsk(env: Env) {
       try {
         now = await getAsk({ data: { env, id: now.id } })
         misses = 0
+        heard = Date.now()
       } catch (error) {
         misses += 1
-        if (misses >= mostMisses) throw error
+        // The browser says TypeError when Observatory itself starts again.
+        const away = isAway(error) || error instanceof TypeError
+        const patient = away && Date.now() - heard < longestAway
+        if (misses >= mostMisses && !patient) throw error
+        wait = slowest
         continue
       }
       if (turn.current !== mine) return null
@@ -79,7 +88,12 @@ export function useAsk(env: Env) {
       const last = await follow(first, mine)
       return last?.state === 'done' ? last : null
     } catch (error) {
-      if (turn.current === mine) setTrouble(errorWords(error))
+      if (turn.current === mine) {
+        const why = errorWords(error)
+        setTrouble(why)
+        // Nobody follows it any more, so it must not look as if it still goes on.
+        setAsked((last) => last && { ...last, state: 'failed', why })
+      }
       return null
     } finally {
       if (turn.current === mine) setStarting(false)

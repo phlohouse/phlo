@@ -5,7 +5,8 @@ asked apart from the chat: it has one question and the web, and neither the conv
 tool of phlo. The chat gets its answer back as words.
 
 What the chat writes in that question leaves the lakehouse. Once the chat has seen rows, errors
-or logs, a person reads each question first and presses a button for it.
+or logs, a person reads each question first and presses a button for it, unless they approved
+all actions of the chat ahead.
 """
 
 from __future__ import annotations
@@ -105,7 +106,7 @@ class Web:
             raise LookupRefused(f"A question has at most {_LONGEST} characters.")
         if _ABOUT_PHLO.search(question):
             raise LookupRefused(_PHLO_IS_HERE)
-        if not _HOLDS_DATA & set(self._asking.shown):
+        if self._asking.approved_ahead or not _HOLDS_DATA & set(self._asking.shown):
             return await self.find(question)
         if all(one.get("question") != question for one in self._offers):
             self._room()

@@ -9,6 +9,7 @@ from collections import OrderedDict
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import AsyncMock
 
@@ -26,6 +27,7 @@ from phlo_api.actions.signing import SIGNED_ACTIONS
 from phlo_api.api import operation_controls
 from phlo_api.errors import BadGatewayError
 from phlo_api.main import app
+from phlo_api.second_factor import takes_factor
 from phlo_api.security_manifest import HTTP_ROUTE_KEY_MANIFEST
 
 LIST = {"env": "dev", "name": "Daily", "tables": ["orders"]}
@@ -566,21 +568,70 @@ def test_what_was_approved_ahead_says_so_and_does_not_stop(admin: TestClient) ->
     assert (done["state"], done["ahead"], done["by_itself"]) == ("done", True, False)
 
 
+def test_a_password_cannot_be_given_ahead(admin: TestClient) -> None:
+    secret = _step("secrets.set", name="KEY")
+    request = _ask(admin, _step("table_list_create", **LIST), secret).json()
+    refused = _decide(admin, request, run_all=True, ahead=True)
+    assert (refused.status_code, "only they can give" in refused.text) == (403, True)
+    assert _read(admin, request)["state"] == "pending"
+
+
 @pytest.mark.parametrize(
-    ("action", "given", "why"),
+    ("action", "given", "job"),
     [
-        ("secrets.set", {"name": "KEY"}, "only they can give"),
-        ("settings.set", {"changes": ["assistant.enabled=true"]}, "the settings"),
-        ("agent_levels_put", {"levels": {"table_list_create": "auto"}}, "who may do what"),
+        ("settings.set", {"changes": ["assistant.enabled=true"]}, "settings.set"),
+        ("agent_levels_put", {"levels": {"table_list_create": "auto"}}, "agents.set"),
     ],
 )
-def test_what_takes_a_person_cannot_be_approved_ahead(
-    admin: TestClient, action: str, given: dict[str, Any], why: str
+def test_settings_and_rights_can_be_approved_ahead(
+    root: Path, admin: TestClient, action: str, given: dict[str, Any], job: str
 ) -> None:
-    request = _ask(admin, _step("table_list_create", **LIST), _step(action, **given)).json()
-    refused = _decide(admin, request, run_all=True, ahead=True)
-    assert (refused.status_code, why in refused.text) == (403, True), refused.text
-    assert _read(admin, request)["state"] == "pending"
+    request = _ask(admin, _step(action, **given)).json()
+    assert _decide(admin, request, run_all=True, ahead=True).status_code == 202
+    _finish(root, job)
+    over = _until(admin, request, "done", "failed")
+    assert (over["state"], over["ahead"]) == ("done", True)
+
+
+@pytest.mark.parametrize("change", ["api.second_factor=false", "assistant.enabled=true"])
+def test_a_recent_sign_in_cannot_be_given_ahead(
+    root: Path, admin: TestClient, monkeypatch: pytest.MonkeyPatch, change: str
+) -> None:
+    monkeypatch.setattr("phlo_api.second_factor.needs_second_factor", lambda: True)
+    nobody = SimpleNamespace(session=None)
+    monkeypatch.setattr("phlo_api.second_factor.authenticate_request", lambda _request: nobody)
+    request = _ask(admin, _step("settings.set", changes=[change])).json()
+    answer = _decide(admin, request, run_all=True, ahead=True)
+    if change.startswith("api.second_factor"):
+        assert (answer.status_code, "second factor" in answer.text) == (403, True)
+        assert _read(admin, request)["state"] == "pending"
+    else:
+        assert answer.status_code == 202
+        _finish(root, "settings.set")
+        assert _until(admin, request, "done", "failed")["state"] == "done"
+
+
+@pytest.mark.parametrize(
+    ("action", "given", "takes"),
+    [
+        ("admin_access_change", {"sql": "GRANT"}, True),
+        ("table_rollback", {}, True),
+        ("asset_materialize", {"mode": "full"}, True),
+        ("asset_materialize", {"mode": "full", "dry_run": True}, False),
+        ("asset_materialize", {}, False),
+        ("agent_levels_put", {}, False),
+    ],
+)
+def test_what_takes_a_recent_sign_in_is_known(
+    action: str, given: dict[str, Any], takes: bool
+) -> None:
+    assert action in listed.catalogue(app)
+    assert takes_factor(action, given) is takes
+
+
+def test_only_reviews_are_left_to_a_person_each_time() -> None:
+    reviews = {action.name for action in listed.catalogue(app).values() if action.reviews}
+    assert reviews == {"change_review", "wap_approval"}
 
 
 def test_nothing_is_added_to_what_was_approved_ahead(admin: TestClient) -> None:

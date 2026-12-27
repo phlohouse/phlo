@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 330,
+  "endpoint_count": 332,
   "endpoints": [
     {
       "deprecated": false,
@@ -2894,6 +2894,28 @@
     },
     {
       "deprecated": false,
+      "description": "One load of many days, with how each day of it went.",
+      "method": "GET",
+      "operation_id": "v1_backfill_api_v1_run_activity_backfills__backfill_id__get",
+      "path": "/api/v1/run-activity/backfills/{backfill_id}",
+      "summary": "V1 Backfill",
+      "tags": [
+        "v1 activity"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Stop a load of many days: what waits for its turn first, and then what runs.",
+      "method": "POST",
+      "operation_id": "v1_backfill_cancel_api_v1_run_activity_backfills__backfill_id__cancel_post",
+      "path": "/api/v1/run-activity/backfills/{backfill_id}/cancel",
+      "summary": "V1 Backfill Cancel",
+      "tags": [
+        "v1 activity"
+      ]
+    },
+    {
+      "deprecated": false,
       "description": "What every run and service said, with what is unusual picked out.",
       "method": "GET",
       "operation_id": "v1_activity_logs_api_v1_run_activity_logs_get",
@@ -2927,7 +2949,7 @@
     },
     {
       "deprecated": false,
-      "description": "Search the runs, newest first.",
+      "description": "Search the runs, newest first. The runs of one backfill are one item together.",
       "method": "GET",
       "operation_id": "v1_activity_runs_api_v1_run_activity_runs_get",
       "path": "/api/v1/run-activity/runs",

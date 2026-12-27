@@ -164,24 +164,29 @@ If the chat can find something out or choose it for itself, such as a name for a
 
 ### Approve all actions
 
-By default, the chat asks you about every action. If you want it to do a whole job without stopping, change **Ask for every action** to **Approve all actions** below the box where you type. Then, when the chat would offer to do something, it does it at once. It reads the result and continues until the job is done.
+By default, the chat asks you about every action. If you want it to do a whole job without stopping to ask, change **Ask for every action** to **Approve all actions** below the box where you type. After that, the chat does not offer an action and wait. It does the action at once, reads the result and continues until the job is done.
 
-This applies to everything that the chat can offer. This includes changing files, running commands, deleting things, and putting models and descriptions live. The chat works as you, with your permissions.
+This applies to every action that the chat can offer. For example, it can change files, run commands, delete things, make models and descriptions live, change settings, and change who may do what. It can also search the web after it has seen your data. The chat does all of this as you, with your permissions.
 
-The choice applies to one chat only, and you can change it back between answers. A new chat asks you about every action again. Other agents, such as those that use phlo's MCP server, are not affected.
+Your choice applies to one chat only. You can change it back between answers. A new chat asks you about every action again. Your choice does not change anything for other agents, such as agents that use phlo's MCP server.
 
 The chat still stops and waits for you when:
 
 - the step needs your signature, a password or a recent sign-in
-- the step changes who may do what, changes what agents may do, changes the project's settings, or reviews someone's work
+- the step is a review of someone's work
 - the project requires a review before a model or a description goes live
-- the chat has read a web page, because text on a page could mislead it. From then on, every action in that chat waits for you. To approve all actions again, start a new chat
 
-If an administrator set an action to **Never**, the chat still cannot do it.
+If an administrator set an action to **Never**, the chat cannot do that action.
 
-Under **Agent requests**, everything that the chat did this way says that you approved it ahead. You can undo it there or in the chat, when phlo can undo every step. To stop the chat, press the stop button. A step that has already started still finishes, but the steps after it do not run.
+Some settings make phlo start again. If the chat changes one of them, its answer ends there. The page shows that the change was made, and you can ask for the rest.
 
-A command or a change to a file can do anything that you can do on that computer, and nobody reads it before it runs. Use this choice only when you trust the chat to do the job.
+**Agent requests** lists everything that the chat did in this way, marked **Approved ahead**. If phlo can undo every step, you can undo it there or in the chat. To stop the chat, press the stop button. A step that has already started still finishes, but the steps after it do not run.
+
+Before you use **Approve all actions**, know the risks:
+
+- **Nobody reads an action before it runs.** A command or a change to a file can do anything that you can do on that computer.
+- **Text can mislead the chat.** A web page, a file or an error can contain text that tries to make a model do something. With **Approve all actions**, nobody checks what the chat does next. If a job needs the chat to read pages that you do not trust, use **Ask for every action**.
+- **A web search can contain your data.** The chat sends its search question to the search engine of your model's provider. You do not see the question first.
 
 ### Let the chat open a page
 
@@ -199,8 +204,8 @@ The chat can search the web and read the pages it finds. For example, you can sa
 
 - **It never searches the web to learn about phlo.** The chat already knows everything that phlo can do, and checks how each part works in the copy of phlo that you have installed. It uses the web only for things that phlo does not know about, such as another company's API.
 - **The search only gets one question.** The chat writes that question. Whoever runs the search does not get any table, any file or anything else from your chat.
-- **You approve a search after the chat has seen data.** If the chat has seen rows, errors, logs or data files, it shows you the question before it searches. Check that the question contains none of your data, then choose **Look it up** or **Dismiss**.
-- **A web page cannot make the chat do something.** A page can contain text that tries to mislead a model. So once the chat has read a page, everything it offers to do waits for your approval, including actions that your project normally lets agents do without it. Read what you approve.
+- **You approve a search after the chat has seen data.** If the chat has seen rows, errors, logs or data files, it shows you its question and waits before it searches. Check that the question contains none of your data. Then choose **Look it up** or **Dismiss**. If you [approved all actions](#approve-all-actions), the chat searches without asking you.
+- **A web page cannot make the chat do something without you.** A page can contain text that tries to mislead a model. For this reason, after the chat has read a page, every action that it offers waits for your approval. This includes actions that your project normally lets agents do without your approval. Read each action before you approve it. This protection does not apply when you [approve all actions](#approve-all-actions).
 
 A question can include the names of your tables and columns, or something from your project's code. If that information must not leave the lakehouse, an administrator can turn web search off. To do this, turn off **Let the chat search the web** in **Settings**, **Ask phlo and drafts**, or set `search_web: false` under `assistant` in `phlo.yaml`.
 

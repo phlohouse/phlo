@@ -7,12 +7,20 @@ import {
   rangeSchema,
   runStateSchema,
 } from '@/lib/data/api/activity'
+import {
+  doneWords,
+  goingMark,
+  partsWords,
+  percentDone,
+  stretchWords,
+} from '@/lib/backfills'
 import { runBars, stepSpan, stepTicks } from '@/lib/marks'
 import { rangeOptions, rangeWords } from '@/lib/range'
 import { clock, day, moment, span, useTimeZone } from '@/lib/time'
 import { useRefresh } from '@/lib/use-refresh'
 import { cn } from '@/lib/utils'
 import { counted, number, teamName } from '@/lib/words'
+import { BackfillPane } from '@/components/activity/backfill'
 import { RunPane } from '@/components/activity/run'
 import {
   runName,
@@ -30,8 +38,10 @@ import { Select } from '@/components/ui/select'
 import { ListPad, Split, usePicked } from '@/components/ui/split'
 import { DataTable, RowButton } from '@/components/ui/table'
 import { Segmented } from '@/components/ui/toggle-group'
+import type { Steps } from '@/components/activity/cause'
 import type { Column } from '@/components/ui/table'
 import type { Activity, ActivityRun, RunState } from '@/lib/data/api/activity'
+import type { Env } from '@/lib/data/types'
 
 const searchSchema = z.object({
   range: rangeSchema.catch('24h').default('24h'),
@@ -80,7 +90,7 @@ function RunsPage() {
     })
   const narrow = (next: RunsSearch) => set({ pick: undefined, ...next })
   const open = (id: string) => set({ pick: id }, pick !== undefined)
-  const picking = usePicked(listing.items, (run) => run.run_id, pick, open)
+  const picking = usePicked(listing.items, rowId, pick, open)
   useRefresh(activity.runs.running ? 10 : 30)
   const total = Object.values(activity.runs).reduce(
     (sum, some) => sum + some,
@@ -159,7 +169,7 @@ function RunsPage() {
                 : 'Start a job, or open a table and choose Update now.'}
             </EmptyState>
           ) : (
-            <RunPane
+            <Picked
               key={picking.id}
               env={env}
               id={picking.id}
@@ -171,6 +181,19 @@ function RunsPage() {
         }
       />
     </>
+  )
+}
+
+const loadPrefix = 'load:'
+/** A load of many days is one row, whichever of its runs it is on. */
+const rowId = (run: ActivityRun) =>
+  run.backfill ? `${loadPrefix}${run.backfill.id}` : run.run_id
+
+function Picked({ id, ...props }: Steps & { env: Env; id: string }) {
+  return id.startsWith(loadPrefix) ? (
+    <BackfillPane id={id.slice(loadPrefix.length)} {...props} />
+  ) : (
+    <RunPane id={id} {...props} />
   )
 }
 
@@ -306,31 +329,42 @@ const runColumns = (
   {
     key: 'result',
     head: 'Result',
-    width: '86px',
+    width: '92px',
     className: (run) => run.state === 'failed' && 'text-bad-text',
     cell: (run) => (
       <span className="flex items-center gap-2">
-        <StateMark tone={stateMark[run.state]} />
-        {stateLabel[run.state]}
+        <StateMark
+          tone={
+            run.backfill && run.state === 'running'
+              ? goingMark(run.backfill)
+              : stateMark[run.state]
+          }
+        />
+        {run.backfill && run.state === 'running'
+          ? percentDone(run.backfill)
+          : stateLabel[run.state]}
       </span>
     ),
+    title: (run) => (run.backfill ? doneWords(run.backfill) : undefined),
   },
   {
     key: 'tables',
     head: 'What it updates',
-    title: (run) => run.tables.join(', ') || run.job_id,
+    title: (run) =>
+      `${run.tables.join(', ') || run.job_id}${run.backfill ? ` for ${partsWords(run.backfill)}, ${stretchWords(run.backfill)}` : ''}`,
     className: '@max-two/page:flex-1',
     cell: (run) => (
       <RowButton
-        onClick={() => onPick(run.run_id)}
-        aria-current={run.run_id === picked ? 'true' : undefined}
+        onClick={() => onPick(rowId(run))}
+        aria-current={rowId(run) === picked ? 'true' : undefined}
         className={cn(run.tables.length && 'font-mono text-[12.5px]')}
       >
         {runName(run)}
-        {run.partition ? (
+        {run.partition || run.backfill ? (
           <span className="font-sans text-muted-foreground">
-            {' '}
-            for {run.partition}
+            {run.backfill
+              ? `, ${partsWords(run.backfill)}`
+              : ` for ${run.partition}`}
           </span>
         ) : null}
       </RowButton>
@@ -393,8 +427,8 @@ function RunRows({
       stacks
       fills
       rows={items}
-      rowKey={(run) => run.run_id}
-      isSelected={(run) => run.run_id === picked}
+      rowKey={rowId}
+      isSelected={(run) => rowId(run) === picked}
       columns={runColumns(zone, now, picked, onPick)}
       empty={empty}
       footer={

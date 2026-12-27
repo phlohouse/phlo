@@ -14,6 +14,7 @@ from typing import Any
 
 from phlo import telemetry
 
+from phlo_airflow.naming import phlo_run_id
 from phlo_airflow.runtime import CONF_PARTITION
 
 RUN_EVENT = "pipeline.run"
@@ -36,6 +37,8 @@ def note_run_end(context: Mapping[str, Any], *, outcome: str) -> None:
             return
         dag = context.get("dag")
         dag_id = getattr(dag, "dag_id", None) or getattr(dag_run, "dag_id", None)
+        if dag_id:
+            run_id = phlo_run_id(str(dag_id), str(run_id))
         conf = getattr(dag_run, "conf", None) or {}
         partition = conf.get(CONF_PARTITION) if isinstance(conf, Mapping) else None
         ended = _as_utc(getattr(dag_run, "end_date", None)) or datetime.now(UTC)

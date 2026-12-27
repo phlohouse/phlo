@@ -25,7 +25,7 @@ def test_run_result_is_emitted_with_its_window(monkeypatch):
     assert name == "pipeline.run"
     assert fields["outcome"] == "failure"
     assert fields["correlation"] == {
-        "run_id": "manual__1",
+        "run_id": "phlo_orders~manual__1",
         "job_id": "phlo_orders",
         "job_name": "phlo_orders",
         "partition_key": "2026-01-01",

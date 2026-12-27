@@ -16,12 +16,15 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 import click
-from phlo.cli.backfill import Backfill, backfill_command
+from phlo.cli.backfill import Backfill, backfill_command, stopped_elsewhere
 from phlo.cli.contract import PhloCommand
 from phlo.cli.full_refresh import full_refresh_option, rebuild_words, refuse_full_refresh_of_a_day
 from phlo.cli.output import json_envelope, service_unavailable_error
 from phlo.cli.partitions import parse_partitions
 from phlo.cli.starts_runs import starts_runs
+from phlo.config.env import resolve_project_root
+from phlo.orchestrators.backfill_stops import stoppable
+from phlo.orchestrators.backfills import BACKFILL_TAG, backfill_tags
 
 SCHEDULER = "airflow-scheduler"
 
@@ -193,18 +196,22 @@ def materialize(
 
         default_key = last_daily_partition_key()
         partitions = [default_key] if default_key else []
-    returncode = _run(
-        selection,
-        partitions,
-        tags=tags,
-        full_refresh=full_refresh,
-        timeout=timeout,
-        keep_going=keep_going,
-        no_contract_refresh=no_contract_refresh,
-        wait=wait,
-        dry_run=dry_run,
-        output_json=output_json,
-    )
+    together = {} if dry_run else backfill_tags(partitions)
+    with stoppable(
+        resolve_project_root(None), together.get(BACKFILL_TAG), interrupt=stopped_elsewhere
+    ):
+        returncode = _run(
+            selection,
+            partitions,
+            tags=(*(f"{name}={value}" for name, value in together.items()), *tags),
+            full_refresh=full_refresh,
+            timeout=timeout,
+            keep_going=keep_going,
+            no_contract_refresh=no_contract_refresh,
+            wait=wait,
+            dry_run=dry_run,
+            output_json=output_json,
+        )
     if returncode:
         sys.exit(returncode)
 
@@ -285,7 +292,7 @@ def _backfill(request: Backfill, ended: list[tuple[str | None, bool]]) -> int:
     return _run(
         request.selection,
         request.partitions,
-        tags=(),
+        tags=tuple(f"{name}={value}" for name, value in request.tags.items()),
         timeout=request.timeout or 6 * 3600.0,
         keep_going=True,
         no_contract_refresh=False,

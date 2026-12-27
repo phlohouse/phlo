@@ -395,9 +395,11 @@ def test_wap_backfill_creates_branch_before_each_partition(monkeypatch, capsys, 
     else:
         assert "2024-01-01" in printed.out
     assert [call["partition_key"] for call in launched] == ["2024-01-01", "2024-01-02"]
-    assert all(
-        call["tags"] == {"phlo/wap_branch": "branch", "phlo/ref": "branch"} for call in launched
-    )
+    # Each run is routed to its branch, and says that the two belong together.
+    [first, second] = [call["tags"] for call in launched]
+    assert first == second
+    assert first.items() >= {"phlo/wap_branch": "branch", "phlo/ref": "branch"}.items()
+    assert (first["phlo/backfill_size"], first["phlo/backfill_last"]) == ("2", "2024-01-02")
     assert len(promoted) == 2
 
 
@@ -1062,6 +1064,7 @@ class TestBackfillCLI:
             ANY,
             "mock-container",
             ANY,
+            {},
         )
 
     @patch("phlo_dagster.cli_backfill.find_dagster_container", return_value="mock-container")
@@ -1364,7 +1367,7 @@ def test_a_failed_partition_names_its_cause_and_how_to_look_closer(monkeypatch, 
     monkeypatch.setattr(cli_backfill._Launches, "run", lambda _self, cmd: run_command(cmd))
 
     ok, error = cli_backfill._materialize_partition(
-        "dlt_orders", "2026-12-20", cli_backfill._Launches(), "demo-dagster-1", DockerBackend()
+        "dlt_orders", "2026-12-20", cli_backfill._Launches(), "demo-dagster-1", DockerBackend(), {}
     )
 
     assert not ok
@@ -1386,7 +1389,7 @@ def test_a_failure_with_no_journal_keeps_the_process_output(monkeypatch):
     )
 
     assert cli_backfill._materialize_partition(
-        "nope", "2026-12-20", cli_backfill._Launches(), "demo-dagster-1", DockerBackend()
+        "nope", "2026-12-20", cli_backfill._Launches(), "demo-dagster-1", DockerBackend(), {}
     ) == (False, "no such asset")
 
 
@@ -1429,6 +1432,72 @@ def test_ctrl_c_ends_a_backfill_and_keeps_what_is_left(monkeypatch, tmp_path) ->
     assert not (tmp_path / "2026-01-02").exists()
     state = json.loads((tmp_path / ".phlo/backfill_state.json").read_text())
     assert state["remaining_partitions"] == [f"2026-01-0{day}" for day in range(1, 5)]
+
+
+def test_a_stop_from_elsewhere_ends_a_backfill_that_a_resume_carries_on(
+    monkeypatch, tmp_path
+) -> None:
+    """Observatory knows none of the days to come, and a resumed load was a second one there."""
+    from phlo.orchestrators.backfill_stops import note_stop, read_note
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    _backfill_of(
+        monkeypatch,
+        "import sys, pathlib; pathlib.Path('DAY').touch(); 'DAY'.endswith('1') or sys.stdin.read()",
+    )
+    given: list[dict[str, str]] = []
+    from phlo_dagster import cli_backfill
+
+    build = cli_backfill.build_materialization_command
+    monkeypatch.setattr(
+        cli_backfill,
+        "build_materialization_command",
+        lambda *args, **options: given.append(options["tags"]) or build(*args, **options),
+    )
+
+    def stop() -> None:
+        while not (tmp_path / "2026-01-02").exists():
+            time.sleep(0.02)  # reason: the second day of the command is awaited.
+        note_stop(tmp_path, given[0]["phlo/backfill"])
+
+    threading.Thread(target=stop, daemon=True).start()
+    days = ["--start-date", "2026-01-01", "--end-date", "2026-01-04"]
+    result = CliRunner().invoke(backfill, ["orders", *days])
+    assert result.exit_code != 0
+    assert "stopped in Observatory" in result.output
+    assert not (tmp_path / "2026-01-03").exists()
+
+    _backfill_of(monkeypatch, "")
+    again = cli_backfill.build_materialization_command
+    monkeypatch.setattr(
+        cli_backfill,
+        "build_materialization_command",
+        lambda *args, **options: given.append(options["tags"]) or again(*args, **options),
+    )
+    result = CliRunner().invoke(backfill, ["--resume"])
+    assert result.exit_code == 0, result.output
+    assert len(given) == 5 and all(tags == given[0] for tags in given)
+    assert given[0]["phlo/backfill_size"] == "4"
+    assert read_note(tmp_path, given[0]["phlo/backfill"]).resumed_at is not None
+
+
+def test_every_day_of_a_backfill_says_that_it_is_part_of_it(monkeypatch, tmp_path) -> None:
+    monkeypatch.chdir(tmp_path)
+    _backfill_of(monkeypatch, "")
+    given: list[dict[str, str]] = []
+    from phlo_dagster import cli_backfill
+
+    build = cli_backfill.build_materialization_command
+    monkeypatch.setattr(
+        cli_backfill,
+        "build_materialization_command",
+        lambda *args, **options: given.append(options["tags"]) or build(*args, **options),
+    )
+    result = CliRunner().invoke(backfill, ["orders", "--partitions", "2026-01-01,2026-01-02"])
+    assert result.exit_code == 0, result.output
+    assert given[0] == given[1]
+    assert given[0]["phlo/backfill"] and given[0]["phlo/backfill_size"] == "2"
 
 
 def test_delay_keeps_launches_apart_with_several_at_once(monkeypatch, tmp_path) -> None:

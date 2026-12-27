@@ -77,6 +77,9 @@ def test_resume_builds_only_the_days_that_failed(run, orchestrator, tmp_path: Pa
     orchestrator.failing = set()
     assert run("--resume").exit_code == 0
     assert orchestrator.asked[-1].partitions == [DAYS[1]]
+    first, again = orchestrator.asked
+    assert again.tags == first.tags  # Observatory shows both as one load.
+    assert first.tags["phlo/backfill_size"] == "3"
     assert run("--resume").exit_code == 1  # nothing is left
 
 

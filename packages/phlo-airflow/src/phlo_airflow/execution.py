@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
 from contextlib import suppress
+from threading import Event
 from types import SimpleNamespace
 from typing import Any
 
@@ -202,11 +203,19 @@ def _record_writes(runtime: AirflowRuntime, summary: Mapping[str, Any]) -> None:
         )
 
 
+# Set once Airflow told this process, which runs one task, to stop.
+stop_asked = Event()
+
+
 def _run_was_ended(runtime: AirflowRuntime) -> bool:
     """Whether someone ended the run, rather than Airflow this one process."""
     ti: Any = runtime.context.get("ti")
+    # The stop can come while the task waits for an answer from Airflow. That answer
+    # is then read as the one to the next question, so the first answer is not used.
+    with suppress(Exception):
+        ti.get_dagrun_state(runtime.dag_id, runtime.dag_run_id)
     try:
-        return ti.get_dagrun_state(runtime.dag_id, runtime.run_id) not in {"running", "queued"}
+        return ti.get_dagrun_state(runtime.dag_id, runtime.dag_run_id) not in {"running", "queued"}
     except Exception:  # noqa: BLE001  # reason: unknown counts as not ended, which sends an alert
         return False
 
@@ -243,6 +252,7 @@ def _observed_step(
     check: str | None,
     notes: Mapping[str, Any],
 ) -> Any:
+    stop_asked.clear()
     ti = runtime.context.get("ti")
     retry_number = max(0, int(getattr(ti, "try_number", 1) or 1) - 1)
     with (
@@ -264,6 +274,8 @@ def _observed_step(
         try:
             return run()
         except Exception as exc:
+            if stop_asked.is_set():
+                raise KeyboardInterrupt("Airflow stopped this task.") from exc
             # Annotating the step must never replace the error itself.
             with suppress(Exception):
                 step.set(**describe_error(exc))

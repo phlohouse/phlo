@@ -34,6 +34,7 @@ from phlo.capabilities.sql_write import person_of
 from phlo.config.project import load_project_model
 from phlo.descriptions import described, project_descriptions
 from phlo.logging import get_logger
+from phlo.orchestrators.backfills import BACKFILL_TAGS, backfill_tags
 from phlo.plugins.observatory_settings import (
     OperationalSettings,
     StorageUnavailableError,
@@ -2848,7 +2849,13 @@ def _wap_launches_queued() -> bool:
 
 
 # Run tags that say who asked and what for; routing tags come from the launch.
-_WAP_REQUEST_TAGS = ("phlo/actor", "phlo/materialize_mode", "phlo/full_refresh_asset", "phlo/plan")
+_WAP_REQUEST_TAGS = (
+    "phlo/actor",
+    "phlo/materialize_mode",
+    "phlo/full_refresh_asset",
+    "phlo/plan",
+    *BACKFILL_TAGS,
+)
 
 
 async def _start_queued(model: Any, queue: Any, logical_run_id: str) -> None:
@@ -3749,6 +3756,7 @@ async def _queue_wap_backfill(
         if len(keys) > 500:
             raise HTTPException(status_code=422, detail="Backfill exceeds the 500-partition limit.")
     queued: list[str] = []
+    together = backfill_tags(keys)
     # Queue every partition first, in order (their place in line), then ask
     # the orchestrator to start them a few at a time, so a large backfill
     # answers in seconds rather than one round trip after another.
@@ -3763,7 +3771,7 @@ async def _queue_wap_backfill(
                     "idempotency_key": hashlib.sha256(
                         f"{actor}:{idempotency_key}:{key}".encode()
                     ).hexdigest(),
-                    "tags": {"phlo/actor": actor},
+                    "tags": {"phlo/actor": actor, **together},
                     "environment": environment,
                 },
                 start=False,
@@ -3819,13 +3827,14 @@ async def _read_model_backfill(
             "details": {"partitions": keys, "partition_count": len(keys)},
         }
     run_ids = []
+    together = backfill_tags(keys)
     for key in keys:
         run = await orchestrator_call(
             model.launch(
                 job_name,
                 assets=[tuple(asset_id.split("/"))],
                 partition=key,
-                tags={**tags, "phlo/backfill": "true"},
+                tags={**tags, **together},
             )
         )
         run_ids.append(run.run_id)

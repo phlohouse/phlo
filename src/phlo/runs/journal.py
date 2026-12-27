@@ -527,7 +527,7 @@ def short_run_id(run_id: str) -> str:
 
     Most ids (Dagster's UUIDs) shorten to their first eight characters. Ids
     shaped ``<kind>__<detail>``, as Airflow names its runs (``manual__<time>``,
-    ``scheduled__<time>``), all start alike, so they shorten to the start of
+    ``scheduled__<time>``, behind ``<dag>~`` since two DAGs can use one name), all start alike, so they shorten to the start of
     their hash instead and each still names one run.
     """
     if not _KIND_PREFIXED_ID.match(run_id):
@@ -535,7 +535,7 @@ def short_run_id(run_id: str) -> str:
     return hashlib.sha1(run_id.encode("utf-8"), usedforsecurity=False).hexdigest()[:8]
 
 
-_KIND_PREFIXED_ID = re.compile(r"[a-z_]+__\S")
+_KIND_PREFIXED_ID = re.compile(r"(?:[^~]+~)?[a-z_]+__\S")
 
 
 def resolve_run(root: Path, reference: str) -> RunSummary | None:

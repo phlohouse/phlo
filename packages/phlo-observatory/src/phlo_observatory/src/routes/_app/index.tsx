@@ -7,6 +7,7 @@ import { getUpcoming } from '@/lib/data/api/activity'
 import { getWapRuns } from '@/lib/data/api/branches'
 import { environmentServices, serviceHealthLabel } from '@/lib/data/api/client'
 import { getHostJobs, getHostServices } from '@/lib/data/api/host'
+import { doneWords, goingMark, leftWords, shareDone } from '@/lib/backfills'
 import { homeTitle, homeView } from '@/lib/home'
 import { failureMarks } from '@/lib/marks'
 import { isRetrying, isStanding, missingWords, overWords } from '@/lib/reasons'
@@ -21,6 +22,7 @@ import { cn } from '@/lib/utils'
 import { are, counted, number, tableName, teamName } from '@/lib/words'
 import { CausePane } from '@/components/activity/cause'
 import { stoppedTables } from '@/components/activity/reason'
+import { BackfillPane } from '@/components/activity/backfill'
 import { RunPane } from '@/components/activity/run'
 import { runName } from '@/components/activity/run-list'
 import { Start } from '@/components/file-tables/start'
@@ -37,7 +39,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Facts } from '@/components/ui/facts'
 import { Fold } from '@/components/ui/fold'
-import { Marks, StateMark } from '@/components/ui/marks'
+import { Marks, Meter, StateMark } from '@/components/ui/marks'
 import { Said } from '@/components/ui/notice'
 import {
   Block,
@@ -277,7 +279,8 @@ function Home({
   const now = activity.observed_at
   const all = services ? servicesNow(services, seen) : []
   const { onChange, dialog, going } = useServiceChange(env, host, all)
-  useRefresh(30, !going)
+  // What runs changes by the second, and the rest does not.
+  useRefresh(activity.runs.running ? 10 : 30, !going)
   const teams = useTeams(env, activity)
   const view = homeView(activity, teams.shown)
   const wrong = troubled(all)
@@ -295,7 +298,10 @@ function Home({
     teams: teams.shown,
     zone,
   }
-  const slow = teams.shown ? [] : activity.running.filter((run) => run.slow)
+  const running = activity.running.filter(
+    (run) =>
+      !teams.shown || run.teams.some((team) => teams.shown?.includes(team)),
+  )
   const fixed = teams.shown
     ? []
     : activity.reasons.filter((reason) => !isStanding(reason))
@@ -338,9 +344,14 @@ function Home({
         <ApprovalPane env={env} run={run} zone={zone} now={now} {...steps} />
       ),
     })),
-    ...slow.map((run) => ({
-      id: `run:${run.run_id}`,
-      pane: (steps: Steps) => <RunPane env={env} id={run.run_id} {...steps} />,
+    ...running.slice(0, shownRunning).map((run) => ({
+      id: runningId(run),
+      pane: (steps: Steps) =>
+        run.backfill ? (
+          <BackfillPane env={env} id={run.backfill.id} {...steps} />
+        ) : (
+          <RunPane env={env} id={run.run_id} {...steps} />
+        ),
     })),
     ...fixed.map(reasonPane),
   ]
@@ -477,7 +488,12 @@ function Home({
                 <Said>Nothing. phlo says so here when something does.</Said>
               </ListPad>
             )}
-            <SlowRuns runs={slow} line={line} />
+            <RunningNow
+              env={env}
+              runs={running}
+              waiting={activity.runs.waiting}
+              line={line}
+            />
             <Over reasons={fixed} now={now} line={line} />
             <TeamsBehind env={env} view={view} />
             <Later
@@ -546,29 +562,88 @@ function Beside({
 type LineProps = { picked: boolean; onPick: () => void }
 type LineOf = (id: string) => LineProps
 
-function SlowRuns({ runs, line }: { runs: Activity['running']; line: LineOf }) {
-  if (!runs.length) return null
+type Running = Activity['running'][number]
+
+/** A load of many days stays picked while it goes from one day to the next. */
+const runningId = ({ run_id, backfill }: Running) =>
+  backfill ? `load:${backfill.id}` : `run:${run_id}`
+
+const shownRunning = 6
+
+/** What is being loaded, and how far that is. Those slower than usual come first. */
+function RunningNow({
+  env,
+  runs,
+  waiting,
+  line,
+}: {
+  env: Env
+  runs: Array<Running>
+  /** How many wait for their turn, whoever's they are. */
+  waiting: number
+  line: LineOf
+}) {
+  const more = runs.length - shownRunning
   return (
     <>
-      <ListStrip title="Slower than usual">{number(runs.length)}</ListStrip>
-      <PickLines label="Slower than usual">
-        {runs.map((run) => (
-          <PickLine
-            key={run.run_id}
-            mark={<StateMark tone="now" />}
-            title={runName({ ...run, job_id: 'A job' })}
-            when={span(run.elapsed_seconds)}
-            {...line(`run:${run.run_id}`)}
-          >
-            {run.usual_seconds === null
-              ? ''
-              : `Usually ${span(run.usual_seconds)}. `}
-            {run.doing}
-          </PickLine>
-        ))}
-      </PickLines>
+      <ListStrip title="Running now">
+        {waiting ? (
+          <Link to="/runs" search={{ env, state: 'waiting' }}>
+            {number(waiting)} waiting
+          </Link>
+        ) : null}
+        {number(runs.length)}
+      </ListStrip>
+      {runs.length ? (
+        <PickLines label="Running now">
+          {runs.slice(0, shownRunning).map((run) => (
+            <PickLine
+              key={runningId(run)}
+              mark={<StateMark tone={runningMark(run)} />}
+              title={runName({ ...run, job_id: 'A job' })}
+              marks={
+                run.backfill ? (
+                  <Meter share={shareDone(run.backfill)} tone="now" />
+                ) : null
+              }
+              when={span(run.elapsed_seconds)}
+              {...line(runningId(run))}
+            >
+              {runningSays(run)}
+            </PickLine>
+          ))}
+        </PickLines>
+      ) : (
+        <ListPad>
+          <Said>Nothing right now.</Said>
+        </ListPad>
+      )}
+      {more > 0 ? (
+        <ListPad>
+          <Link to="/runs" search={{ env, state: 'running' }}>
+            {counted(more, 'more run')}
+          </Link>
+        </ListPad>
+      ) : null}
     </>
   )
+}
+
+const runningMark = ({ slow, backfill }: Running) =>
+  backfill ? goingMark(backfill) : slow ? 'warn' : 'now'
+
+function runningSays({ backfill, slow, usual_seconds: usual, doing }: Running) {
+  if (backfill) {
+    const left = leftWords(backfill)
+    return `${doneWords(backfill)}${left ? `, ${left} left` : ''}`
+  }
+  const than =
+    usual === null
+      ? ''
+      : slow
+        ? `Slower than the usual ${span(usual)}.`
+        : `Usually ${span(usual)}.`
+  return [than, doing].filter(Boolean).join(' ')
 }
 
 function Over({

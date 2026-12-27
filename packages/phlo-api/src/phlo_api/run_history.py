@@ -75,6 +75,10 @@ class RunHistory[R: HistoryRun]:
             known = self._known_since is not None and self._known_since <= moment
             return found, known or self._full
 
+    def stale(self) -> None:
+        """Ask the orchestrator again on the next request: something here has just changed."""
+        self._read_at = None
+
     async def _refresh(self, moment: datetime, *, covered: bool) -> None:
         known = set(self._runs)
         going = {run_id for run_id, run in self._runs.items() if run.status not in TERMINAL}

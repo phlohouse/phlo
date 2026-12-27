@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import contextlib
 import json
+from dataclasses import replace
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
-from phlo.capabilities.specs import AssetSpec, RunSpec
+from phlo.capabilities.specs import AssetSpec, PartitionSpec, RunSpec
 
 from phlo_airflow import runs
 from phlo_airflow.dags import asset_dag_ids
@@ -149,6 +150,28 @@ def test_materialize_runs_upstream_first_and_stops_at_a_failure(monkeypatch, pro
     )
     assert code == 1
     assert [dag for dag, _ in started] == ["phlo_raw_orders", "phlo_orders"]
+    assert started[0][1] == {}
+
+
+def test_the_runs_of_several_days_say_that_they_belong_together(monkeypatch):
+    daily = [replace(asset, partitions=PartitionSpec(kind="daily")) for asset in ASSETS[:1]]
+    assets = [*daily, _asset("shops")]
+    monkeypatch.setattr(runs, "_load", lambda: (assets, asset_dag_ids(assets)))
+    given: list = []
+    monkeypatch.setattr(runs, "_trigger", lambda run, tags: given.append(tags))
+    monkeypatch.setattr(runs, "_wait", lambda run, t, e: setattr(run, "state", "success"))
+    monkeypatch.setattr(runs, "_refresh_contracts", lambda keys, emit: None)
+    days = ["2026-01-01", "2026-01-02"]
+    runs.materialize(
+        "raw_orders", days, tags={"k": "v"}, keep_going=False, timeout=5, emit=lambda _event: None
+    )
+    assert len(given) == 2 and given[0] == given[1]
+    assert (given[0]["k"], given[0]["phlo/backfill_size"]) == ("v", "2")
+
+    # A table without days is built once, however many days were named.
+    given.clear()
+    runs.materialize("shops", days, tags={}, keep_going=False, timeout=5, emit=lambda _event: None)
+    assert given == [{}]
 
 
 def test_contract_refresh_failure_is_a_warning(monkeypatch):

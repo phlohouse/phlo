@@ -25,6 +25,7 @@ from phlo.capabilities.orchestrator_reads import (
     FEATURE_SCHEDULE_TOGGLE,
     OrchestratorActionRefused,
 )
+from phlo.orchestrators.backfills import BACKFILL_TAGS
 from pydantic import AwareDatetime, Field
 
 from phlo_api.api import operation_controls
@@ -585,6 +586,8 @@ def _run(row: Any, location: str, ref: str) -> Run | None:
             for tag in row["tags"]
             if tag["key"]
             in {
+                *BACKFILL_TAGS,
+                "dagster/backfill",
                 "dagster/partition",
                 "dagster/schedule_name",
                 "dagster/sensor_name",

@@ -27,6 +27,7 @@ from phlo_api.activity import (
     ActivityRun,
     AssetKind,
     ReasonKind,
+    SeenRun,
     Table,
     count_files,
     history,
@@ -84,11 +85,22 @@ class RunReason(WireModel):
     attempts: int = Field(ge=1)
 
 
+class PartOf(WireModel):
+    """A load of many days, or other partitions, that a run belongs to."""
+
+    backfill_id: str
+    total: int | None = Field(ge=1)
+    # The orchestrator can only cancel all of it, and not this run by itself.
+    ends_together: bool
+
+
 class RunStory(WireModel):
     """One run: what it was for, how far it got, and why it stopped."""
 
     env: Environment
     run: ActivityRun
+    # The backfill that it is one run of.
+    part_of: PartOf | None
     # The orchestrator's own word for the state, which cancelling asks for.
     status: v1_jobs.RunStatus
     launched_by: str | None
@@ -271,8 +283,9 @@ async def v1_run_story(request: Request, run_id: str, env: Environment = Query()
             reason_id=reason.id if reason else None,
             reason=reason.title if reason else None,
         ),
+        part_of=_part_of(run),
         status=run.status,
-        launched_by=_launched_by(run),
+        launched_by=launched_by(run),
         tags=run.tags,
         tables=listed,
         reason=RunReason(**reason.to_dict()) if reason else None,
@@ -293,7 +306,14 @@ _ASKED_IN = {
 }
 
 
-def _launched_by(run: Run) -> str | None:
+def _part_of(run: Run) -> PartOf | None:
+    whole = SeenRun(run, None, ()).backfill
+    if whole is None:
+        return None
+    return PartOf(backfill_id=whole.id, total=whole.size, ends_together=whole.ends_together)
+
+
+def launched_by(run: Run) -> str | None:
     """What started a run, when the orchestrator recorded it."""
     tags = run.tags
     for kind in ("schedule", "sensor"):

@@ -402,7 +402,8 @@ class Store:
         query = sa.select(
             runs,
             launches.c.created_at,
-            launches.c.plan,
+            # Not the whole plan: it names every run of the launch, and each of them is a row here.
+            launches.c.plan["tags"].label("tags"),
             launches.c.cancel_requested,
         ).join(launches, launches.c.launch_id == runs.c.launch_id)
         if job is not None:
@@ -418,9 +419,19 @@ class Store:
             launches.c.created_at.desc(), launches.c.launch_id, runs.c.position.desc()
         )
         with self._db.connect() as db:
-            found = [_row(row) for row in db.execute(query.limit(limit).offset(offset))]
-        for row in found:
-            row["tags"] = row.pop("plan")["tags"]
+            return [_row(row) for row in db.execute(query.limit(limit).offset(offset))]
+
+    def partitions_of(self, launch_ids: Sequence[str]) -> dict[str, list[str]]:
+        """The partitions that each launch builds."""
+        found: dict[str, list[str]] = {launch_id: [] for launch_id in launch_ids}
+        query = (
+            sa.select(runs.c.launch_id, runs.c.partition_key)
+            .where(runs.c.launch_id.in_(launch_ids), runs.c.partition_key.is_not(None))
+            .distinct()
+        )
+        with self._db.connect() as db:
+            for launch_id, partition in db.execute(query):
+                found[launch_id].append(partition)
         return found
 
     def assets_in(self, run_ids: Sequence[str]) -> dict[str, list[dict[str, Any]]]:
