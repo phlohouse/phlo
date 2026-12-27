@@ -3,8 +3,8 @@
 Starts a new project's default stack, runs the template pipeline, then
 launches ``phlo mcp serve`` the way an MCP client would (over stdio) and
 calls its tools. The assets and runs it returns are the ones the pipeline
-just produced. The tools that change things run without a token, as they do for
-a new project.
+just produced. What changes something waits until the test approves it, as a person
+would in Observatory.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ import sys
 from collections.abc import Iterator
 from typing import Any
 
+import httpx
 import pytest
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
@@ -61,17 +62,11 @@ def _call(
     project: LiveProject,
     tool: str | None,
     arguments: dict[str, Any] | None = None,
-    *,
-    changes: bool = False,
 ) -> Any:
     """Run one MCP session against the project: list tools, or call one."""
-    may_change = ["--enable-write-tools"] if changes else []
     server = StdioServerParameters(
         command=sys.executable,
-        args=[
-            *("-m", "phlo", "mcp", "serve", "--api-base-url", project.url("phlo-api")),
-            *may_change,
-        ],
+        args=["-m", "phlo", "mcp", "serve", "--api-base-url", project.url("phlo-api")],
         cwd=str(project.directory),
     )
 
@@ -87,10 +82,9 @@ def _call(
     return asyncio.run(session())
 
 
-def test_server_offers_the_read_tools_and_no_write_tools(project: LiveProject) -> None:
+def test_server_offers_its_tools(project: LiveProject) -> None:
     tools = _call(project, None)
-    assert {"list_assets", "list_runs", "get_platform_health"} <= set(tools)
-    assert "materialize_asset" not in tools
+    assert {"list_assets", "list_runs", "find_actions", "do_action"} <= set(tools)
 
 
 def test_list_assets_returns_the_pipeline_asset(project: LiveProject) -> None:
@@ -142,8 +136,26 @@ def test_an_agent_cannot_change_data(project: LiveProject) -> None:
     assert "only to read" in _call(project, "run_query", query)["payload"]["error"]["message"]
 
 
-def _change(project: LiveProject, tool: str, **arguments: Any) -> Any:
-    return _call(project, tool, arguments, changes=True)["payload"]
+def _ask(project: LiveProject, action: str, **arguments: Any) -> Any:
+    """Ask for a change as an agent."""
+    asked = {"action": action, "arguments": arguments, "why": "The live test needs it."}
+    return _call(project, "do_action", asked)["payload"]
+
+
+def _change(project: LiveProject, action: str, **arguments: Any) -> Any:
+    """Ask for a change, approve it as a person, and wait for its end."""
+    asked = _ask(project, action, **arguments)
+    assert asked.get("state") == "pending", asked
+    url = f"{project.url('phlo-api')}/api/v1/action-requests/{asked['id']}/decide"
+    httpx.post(url, json={"decision": "approve"}, timeout=30).raise_for_status()
+    ended: dict[str, Any] = {}
+
+    def over() -> bool:
+        ended.update(_call(project, "get_request", {"request_id": asked["id"], "wait_seconds": 30}))
+        return ended["payload"]["state"] in {"done", "failed"}
+
+    wait_until(over, timeout=300, describe=f"the end of {action}")
+    return ended["payload"]
 
 
 def test_an_agent_finds_the_environment_it_must_name(project: LiveProject) -> None:
@@ -166,44 +178,42 @@ def test_an_agent_finds_out_why_a_run_failed(project: LiveProject) -> None:
     assert "source API said no" in json.dumps(_call(project, "list_failures", {"env": ENVIRONMENT}))
 
 
-def test_an_agent_runs_an_asset_without_a_token(project: LiveProject) -> None:
-    asked = {"env": ENVIRONMENT, "asset_key_path": "dlt_events", "partition_key": "2025-01-16"}
-    checked = _change(project, "materialize_asset", **asked)
-    assert checked["result"]["status"] == "DRY_RUN"
-    started = _change(project, "materialize_asset", **asked, dry_run=False)
-    assert "result" in started, started
-    run = started["result"]["run_id"]
+def test_nothing_runs_until_a_person_approves_it(project: LiveProject) -> None:
+    asked = {"env": ENVIRONMENT, "asset_id": "dlt_events", "partition_key": "2025-01-16"}
+    before = _call(project, "list_runs", {"env": ENVIRONMENT})["payload"]["items"]
+    waiting = _ask(project, "asset_materialize", **asked)
+    assert waiting["state"] == "pending"
+    assert _call(project, "list_runs", {"env": ENVIRONMENT})["payload"]["items"] == before
 
-    def finished() -> bool:
-        found = _call(project, "get_run", {"env": ENVIRONMENT, "run_id": run})["payload"]
-        assert found["status"] != "FAILURE", found
-        return found["status"] == "SUCCESS"
+    done = _change(project, "asset_materialize", **asked)
+    assert done["id"] == waiting["id"]
+    assert done["state"] == "done", done
+    (run,) = done["steps"][0]["result"]["run_ids"]
+    found = _call(project, "get_run", {"env": ENVIRONMENT, "run_id": run})["payload"]
+    assert found["status"] == "SUCCESS"
 
-    wait_until(finished, timeout=300, describe="the run the agent started")
 
-
-def test_a_refused_workflow_does_not_block_the_next_one(project: LiveProject) -> None:
-    asked = {"domain": "csv", "table": "events", "unique_key": "id", "provider": "dlt"}
-    for _ in range(2):
-        refused = _change(project, "create_workflow", **asked)["error"]
-        assert "already exist" in refused["message"]
-    made = _change(project, "create_workflow", **{**asked, "table": "gears"})
-    assert "workflows/ingestion/csv/gears.py" in made["files"]
+def test_an_agent_finds_what_it_can_do(project: LiveProject) -> None:
+    found = _call(project, "find_actions", {"search": "scaffold workflow"})["payload"]
+    assert "create_workflow" in [item["name"] for item in found["items"]]
+    takes = _call(project, "describe_action", {"action": "create_workflow"})["payload"]["takes"]
+    assert {"domain", "table", "unique_key"} <= set(takes["required"])
+    made = _change(project, "create_workflow", domain="csv", table="gears", unique_key="id")
+    assert made["state"] == "done", made
 
 
 def test_an_agent_works_on_a_branch(project: LiveProject) -> None:
     name = f"{ENVIRONMENT}-agent"
-    created = _change(project, "create_branch", env=ENVIRONMENT, name=name)
-    assert created["status"] == "succeeded", created
+    created = _change(project, "branch_create", env=ENVIRONMENT, name=name)
+    assert created["state"] == "done", created
     page = _call(project, "list_branches", {"env": ENVIRONMENT})["payload"]
     (branch,) = [item for item in page["items"] if item["name"] == name]
-    asked = {"env": ENVIRONMENT, "name": name}
-    stale = _change(project, "delete_branch", **asked, expected_hash="0" * 64, confirmed=True)
-    assert "changed" in stale["error"]["message"]
-    deleted = _change(
-        project, "delete_branch", **asked, expected_hash=branch["hash"], confirmed=True
-    )
-    assert deleted["status"] == "succeeded", deleted
+    asked = {"env": ENVIRONMENT, "branch_name": name}
+    stale = _change(project, "branch_delete", **asked, expected_hash="0" * 64)
+    assert stale["state"] == "failed"
+    assert "changed" in stale["steps"][0]["said"]
+    deleted = _change(project, "branch_delete", **asked, expected_hash=branch["hash"])
+    assert deleted["state"] == "done", deleted
 
 
 def test_an_agent_reads_a_tables_history_and_records_an_incident(project: LiveProject) -> None:
@@ -218,7 +228,7 @@ def test_an_agent_reads_a_tables_history_and_records_an_incident(project: LivePr
         title="Events are late",
         evidence_id="late-1",
         evidence={"seen_by": "agent"},
-    )
+    )["steps"][0]["result"]
     change = {"env": ENVIRONMENT, "incident_id": opened["id"], "version": opened["version"]}
     seen = _change(project, "update_incident", **change, status="acknowledged")
-    assert seen["status"] == "acknowledged"
+    assert seen["steps"][0]["result"]["status"] == "acknowledged"

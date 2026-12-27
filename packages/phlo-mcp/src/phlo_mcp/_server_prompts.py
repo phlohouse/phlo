@@ -38,15 +38,15 @@ def _register_prompts(mcp: MCPServer) -> None:
         """Guide an agent through safe backfill planning."""
         return (
             f"Plan a safe backfill for Phlo asset {asset_key} over {partition_range}. Use "
-            "list_partitions and backfill_asset with dry_run=true first. Call out expected "
-            "partitions, caveats, and the exact live command only if the plan is safe."
+            "list_partitions first, and describe_action for asset_backfill. Call out expected "
+            "partitions and caveats, and ask for it with do_action only if the plan is safe."
         )
 
     @mcp.prompt(name="phlo.scaffold_workflow")
     def scaffold_workflow(domain: str, table: str) -> str:
-        """Guide an agent through workflow scaffolding once authoring tools are available."""
+        """Guide an agent through workflow scaffolding ."""
         return (
-            f"Scaffold a Phlo workflow for domain {domain} and table {table}. Prefer MCP "
-            "authoring tools when available; otherwise inspect templates and provide a "
-            "minimal workflow plan with validation and materialization steps."
+            f"Scaffold a Phlo workflow for domain {domain} and table {table}. Look at "
+            "list_templates, then ask for create_workflow with do_action. Validate it with "
+            "validate_workflow, and say how to load its first data."
         )

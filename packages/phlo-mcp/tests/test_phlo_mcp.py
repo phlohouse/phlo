@@ -1,8 +1,8 @@
 """Tests for phlo-mcp package surfaces.
 
 Exercises the API client route wrapping (with faked HTTP responses),
-server tool/resource registration including the auth-gated write
-tools, CLI/env config parsing, and run-log/trace rendering helpers.
+server tool/resource registration including the tools that ask for
+changes, CLI/env config parsing, and run-log/trace rendering helpers.
 All HTTP is stubbed; no server or network is involved.
 """
 
@@ -12,13 +12,13 @@ import asyncio
 import json
 import sys
 import time
-from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
 import pytest
 from click.testing import CliRunner
 
+from phlo_mcp._tools_actions import PlanStep
 from phlo_mcp.api_client import PhloApiClient
 from phlo_mcp.cli import main, parse_args
 from phlo_mcp.config import McpConfig, config_from_env
@@ -320,152 +320,6 @@ def test_api_client_adds_bearer_token_header(monkeypatch) -> None:
     assert captured["headers"] == {"Authorization": "Bearer secret"}
 
 
-def test_api_client_wraps_operational_routes(monkeypatch) -> None:
-    seen_posts: list[dict[str, object]] = []
-    seen_gets: list[tuple[str, object]] = []
-
-    def fake_post(url: str, params=None, json=None, headers=None, timeout=30.0):
-        seen_posts.append({"url": url, "params": params, "json": json})
-        assert headers == {"Authorization": "Bearer secret"}
-        return _FakeResponse({"queued": True})
-
-    def fake_get(url: str, params=None, headers=None, timeout=10.0):  # noqa: ANN001
-        seen_gets.append((url, params))
-        return _FakeResponse({"run_id": "run-123", "status": "STARTED"})
-
-    monkeypatch.setattr("phlo_mcp.api_client.httpx.post", fake_post)
-    monkeypatch.setattr("phlo_mcp.api_client.httpx.get", fake_get)
-    client = PhloApiClient(McpConfig(api_base_url="http://example.test", api_token="secret"))
-
-    client.create_workflow(domain="sales", table="orders", unique_key="id", provider="sling")
-    client.materialize_asset(
-        "silver/orders",
-        "staging",
-        job_name="orders_job",
-        partition_key="2026-04-26",
-        idempotency_key="key-1",
-    )
-    client.retry_run("run-123", "prod", dry_run=False, confirmed=True, idempotency_key="key-2")
-    client.cancel_run("run-123", "prod", reason="stuck", idempotency_key="key-3")
-    client.backfill_asset(
-        "silver/orders",
-        "staging",
-        job_name="orders_job",
-        partitions=["2026-04-26"],
-        idempotency_key="key-4",
-    )
-
-    assert [post["url"] for post in seen_posts] == [
-        "http://example.test/api/v1/authoring/workflows",
-        "http://example.test/api/v1/assets/silver/orders/materialize",
-        "http://example.test/api/v1/runs/run-123/retry",
-        "http://example.test/api/v1/runs/run-123/cancel",
-        "http://example.test/api/v1/assets/silver/orders/backfill",
-    ]
-    assert [post["params"] for post in seen_posts] == [
-        None,
-        {"env": "staging"},
-        {"env": "prod"},
-        {"env": "prod"},
-        {"env": "staging"},
-    ]
-    assert [post["json"] for post in seen_posts[1:]] == [
-        {
-            "job_name": "orders_job",
-            "dry_run": True,
-            "idempotency_key": "key-1",
-            "partition_key": "2026-04-26",
-        },
-        {
-            "expected_status": "FAILURE",
-            "dry_run": False,
-            "confirmed": True,
-            "idempotency_key": "key-2",
-        },
-        {
-            "expected_status": "STARTED",
-            "dry_run": True,
-            "confirmed": False,
-            "reason": "stuck",
-            "idempotency_key": "key-3",
-        },
-        {
-            "job_name": "orders_job",
-            "selection": "explicit",
-            "dry_run": True,
-            "confirmed": False,
-            "idempotency_key": "key-4",
-            "partitions": ["2026-04-26"],
-        },
-    ]
-    # Cancelling reads the state that the run is in first.
-    assert seen_gets == [("http://example.test/api/v1/runs/run-123", {"env": "prod"})]
-
-
-def test_actions_generate_distinct_idempotency_keys_when_caller_omits_one(monkeypatch) -> None:
-    keys: list[str] = []
-
-    def fake_post(url: str, params=None, json=None, headers=None, timeout=30.0):
-        keys.append(json["idempotency_key"])
-        return _FakeResponse({"queued": True})
-
-    monkeypatch.setattr("phlo_mcp.api_client.httpx.post", fake_post)
-    client = PhloApiClient(McpConfig(api_base_url="http://example.test"))
-
-    client.retry_run("run-123", "prod")
-    client.retry_run("run-123", "prod")
-
-    assert len(set(keys)) == 2
-    assert all(key.startswith("phlo-mcp-") for key in keys)
-
-
-def test_install_plugin_applies_exactly_the_planned_install(monkeypatch) -> None:
-    plan = {
-        "plan_id": "abc",
-        "registry_name": "trino",
-        "package_name": "phlo-trino",
-        "package_spec": "phlo-trino==1.0",
-        "installed_version": None,
-    }
-    seen: list[tuple[str, object]] = []
-
-    def fake_post(url: str, params=None, json=None, headers=None, timeout=30.0):
-        seen.append((url, json))
-        if url.endswith("/install-plan"):
-            return _FakeResponse({"plan": plan, "plan_token": "tok", "operation_id": "op"})
-        return _FakeResponse({"status": "succeeded", "plan_token": "tok"})
-
-    monkeypatch.setattr("phlo_mcp.api_client.httpx.post", fake_post)
-    client = PhloApiClient(McpConfig(api_base_url="http://example.test", api_token="secret"))
-
-    assert client.install_plugin("trino")["status"] == "succeeded"
-    assert seen == [
-        ("http://example.test/api/v1/admin/packages/trino/install-plan", {}),
-        (
-            "http://example.test/api/v1/admin/packages/trino/install",
-            {
-                "plan": plan,
-                "confirmation_token": "tok",
-                "idempotency_key": "phlo-mcp-install-tok",
-            },
-        ),
-    ]
-
-
-def test_install_plugin_does_not_apply_a_rejected_plan(monkeypatch) -> None:
-    seen: list[str] = []
-
-    def fake_post(url: str, params=None, json=None, headers=None, timeout=30.0):
-        seen.append(url)
-        return httpx.Response(400, json={"detail": "untrusted"}, request=httpx.Request("POST", url))
-
-    monkeypatch.setattr("phlo_mcp.api_client.httpx.post", fake_post)
-    result = PhloApiClient(McpConfig(api_base_url="http://example.test")).install_plugin("evil")
-
-    assert result["error"]["code"] == "phlo.api.bad_request"
-    assert seen == ["http://example.test/api/v1/admin/packages/evil/install-plan"]
-
-
 def test_search_quality_lineage_and_schema_reads_use_environment_scoped_routes(
     monkeypatch,
 ) -> None:
@@ -628,47 +482,91 @@ def test_create_server_registers_expected_tools() -> None:
         "get_model_source",
         "list_model_changes",
         "get_model_change",
+        "find_actions",
+        "describe_action",
+        "read_with_action",
+        "do_action",
+        "do_plan",
+        "get_request",
+        "list_requests",
     ]
-
-
-def test_create_server_hides_write_tools_by_default() -> None:
-    server = create_server(McpConfig(api_token="secret"))
-
-    tool_names = [tool.name for tool in server._tool_manager.list_tools()]
-
-    assert "materialize_asset" not in tool_names
-    assert "retry_failed_run" not in tool_names
-    assert "get_run_status" not in tool_names
 
 
 def _tools(config: McpConfig) -> dict:
     return {tool.name: tool for tool in create_server(config)._tool_manager.list_tools()}
 
 
-def test_write_tools_need_the_gate_and_no_token() -> None:
-    # A project without sign-in has no token to give; the API decides who may write.
-    added = set(_tools(McpConfig(enable_write_tools=True))) - set(_tools(McpConfig()))
+def test_a_read_only_server_cannot_ask_for_changes(monkeypatch) -> None:
+    everything = set(_tools(McpConfig()))
+    reads = _tools(McpConfig(read_only=True))
+    assert everything - set(reads) == {"do_action", "do_plan", "get_request", "list_requests"}
 
-    assert added == {
-        "create_workflow",
-        "validate_workflow",
-        "validate_schema",
-        "materialize_asset",
-        "retry_failed_run",
-        "cancel_run",
-        "backfill_asset",
-        "install_plugin",
-        "set_schedule",
-        "decide_held_run",
-        "create_branch",
-        "delete_branch",
-        "undrop_table",
-        "create_incident",
-        "update_incident",
-        "save_model_change",
-        "try_model_change",
-        "ask_for_model_review",
+    api = _Api(monkeypatch, {})
+    reads["find_actions"].fn("merge branch", kind="all")
+    assert api.seen[0][2] == {"q": "merge branch", "changes": False, "limit": 15}
+
+
+def _request(ended: str, **step: object) -> dict[str, object]:
+    kept = {"number": 1, "action": "branch_merge", "title": "Merge", "target": "x into main"}
+    told = {"state": "waiting", "said": None, "result": None, "foretold": {"tables": 1}}
+    hidden = {"was": "the old text", "arguments": {}}
+    return {
+        "id": "r1",
+        "title": "Merge",
+        "state": ended,
+        "decided_name": None,
+        "reason": None,
+        "steps": [{**kept, **told, **hidden, **step}],
     }
+
+
+def test_a_change_is_asked_for_and_says_that_it_waits(monkeypatch) -> None:
+    api = _Api(monkeypatch, {"/action-requests": _request("pending")})
+    tools = _tools(McpConfig())
+
+    asked = tools["do_action"].fn("branch_merge", {"env": "dev"}, "It is ready.")["payload"]
+
+    method, path, _, body = api.seen[0]
+    assert (method, path) == ("POST", "/action-requests")
+    assert body == {
+        "steps": [{"action": "branch_merge", "arguments": {"env": "dev"}}],
+        "why": "It is ready.",
+        "title": None,
+        "key": None,
+        "through": "mcp",
+    }
+    assert asked["state"] == "pending"
+    assert "Nothing has changed yet" in asked["message"]
+    assert asked["steps"][0]["would_do"] == {"tables": 1}
+    assert "the old text" not in json.dumps(asked)
+
+
+def test_an_agent_can_wait_for_the_answer(monkeypatch) -> None:
+    api = _Api(monkeypatch, {"/action-requests/r1": _request("pending")})
+    done = _request("done", state="done", result={"hash": "a"})
+    pauses: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        pauses.append(seconds)
+        if len(pauses) == 2:
+            api.replies["/action-requests/r1"] = done
+
+    clock = SimpleNamespace(monotonic=time.monotonic, sleep=sleep)
+    monkeypatch.setattr("phlo_mcp._tools_actions.time", clock)
+    tool = _tools(McpConfig())["get_request"]
+
+    assert tool.fn("r1")["payload"]["state"] == "pending"
+    found = tool.fn("r1", wait_seconds=30)["payload"]
+
+    assert (found["state"], found["steps"][0]["result"]) == ("done", {"hash": "a"})
+    assert len(pauses) == 2
+
+
+def test_a_refusal_reaches_the_agent_as_it_is(monkeypatch) -> None:
+    _Api(monkeypatch, {"/action-requests": 422})
+    plan = [PlanStep(action="branch_create"), PlanStep(action="branch_merge")]
+    refused = _tools(McpConfig())["do_plan"].fn("Two things", plan, "Why")
+    assert refused["payload"]["error"]["code"] == "phlo.api.validation_failed"
 
 
 class _Api:
@@ -677,7 +575,6 @@ class _Api:
     def __init__(self, monkeypatch, replies: dict[str, object]) -> None:
         self.replies = replies
         self.seen: list[tuple[str, str, dict | None, dict | None]] = []
-        self.headers: list[dict[str, str]] = []
         monkeypatch.setattr(
             "phlo_mcp.api_client.httpx.get",
             lambda url, params=None, **_: self.answer("GET", url, params, None),
@@ -686,12 +583,6 @@ class _Api:
             "phlo_mcp.api_client.httpx.post",
             lambda url, params=None, json=None, **_: self.answer("POST", url, params, json),
         )
-
-        def request(method, url, *, params, json, headers, timeout):
-            self.headers.append(headers)
-            return self.answer(method, url, params, json)
-
-        monkeypatch.setattr("phlo_mcp.api_client.httpx.request", request)
 
     def answer(self, method: str, url: str, params, json) -> httpx.Response:
         path = httpx.URL(url).raw_path.decode().removeprefix("/api/v1")
@@ -746,121 +637,6 @@ def test_a_refused_environment_points_at_the_list_of_environments(monkeypatch) -
     assert "list_environments" in error["hint"]
 
 
-def test_the_api_picks_the_job_when_none_is_named(monkeypatch) -> None:
-    api = _Api(monkeypatch, {"/assets/orders/materialization-estimate": {"job_name": "daily"}})
-    tools = _tools(McpConfig(enable_write_tools=True))
-
-    tools["materialize_asset"].fn("orders", "sandbox")
-    tools["backfill_asset"].fn("orders", "sandbox", partitions=["2026-01-01"])
-
-    posts = [json for method, _, _, json in api.seen if method == "POST"]
-    assert [post["job_name"] for post in posts] == ["daily", "daily"]
-
-
-def test_nothing_starts_when_the_job_cannot_be_found(monkeypatch) -> None:
-    api = _Api(monkeypatch, {"/assets/orders/materialization-estimate": 404})
-
-    result = _tools(McpConfig(enable_write_tools=True))["materialize_asset"].fn("orders", "sandbox")
-
-    assert result["payload"]["error"]["code"] == "phlo.resource.not_found"
-    assert [method for method, *_ in api.seen] == ["GET"]
-
-
-@pytest.mark.parametrize(
-    "name,arguments",
-    [
-        ("set_schedule", {"schedule_id": "daily", "running": False}),
-        (
-            "decide_held_run",
-            {"logical_run_id": "run-1", "candidate": "abc", "decision": "approved"},
-        ),
-        ("delete_branch", {"name": "sandbox-x", "expected_hash": "abc"}),
-    ],
-)
-def test_an_unconfirmed_change_sends_nothing(monkeypatch, name, arguments) -> None:
-    api = _Api(monkeypatch, {"/schedules": {"items": [{"id": "daily", "status": "RUNNING"}]}})
-    tool = _tools(McpConfig(enable_write_tools=True))[name]
-
-    skipped = tool.fn("sandbox", **arguments)
-
-    assert skipped["payload"]["status"] == "skipped"
-    assert skipped["audit_context"]["dry_run"] is True
-    assert api.seen == []
-
-    done = tool.fn("sandbox", **arguments, confirmed=True)
-
-    assert done["audit_context"]["dry_run"] is False
-    assert api.headers[0]["Idempotency-Key"].startswith("phlo-mcp-")
-
-
-def test_a_schedule_is_stopped_only_from_the_state_it_was_seen_in(monkeypatch) -> None:
-    api = _Api(monkeypatch, {"/schedules": {"items": [{"id": "daily", "status": "RUNNING"}]}})
-    tool = _tools(McpConfig(enable_write_tools=True))["set_schedule"]
-
-    tool.fn("sandbox", "daily", running=False, confirmed=True)
-    unknown = tool.fn("sandbox", "weekly", running=False, confirmed=True)
-
-    method, path, _, body = api.seen[1]
-    assert (method, path) == ("POST", "/schedules/daily/pause")
-    assert body["expected_status"] == "RUNNING"
-    assert unknown["payload"]["error"]["code"] == "phlo.resource.not_found"
-
-
-def test_an_incident_change_names_the_version_it_was_read_at(monkeypatch) -> None:
-    api = _Api(monkeypatch, {})
-    tool = _tools(McpConfig(enable_write_tools=True))["update_incident"]
-
-    tool.fn("sandbox", "inc-1", 3, status="acknowledged")
-
-    assert api.seen == [
-        ("PATCH", "/incidents/inc-1", {"env": "sandbox"}, {"status": "acknowledged"})
-    ]
-    assert api.headers[0]["If-Match"] == "3"
-    # Resolving needs a person's signature, so it is not offered.
-    assert "resolved" not in json.dumps(tool.parameters)
-
-
-def test_write_tool_returns_audit_context_without_token(monkeypatch, tmp_path: Path) -> None:
-    monkeypatch.chdir(tmp_path)
-
-    def fake_materialize_asset(
-        self,  # noqa: ANN001
-        asset_key_path: str,
-        env: str,
-        *,
-        job_name: str,
-        dry_run: bool = True,
-        partition_key: str | None = None,
-        idempotency_key: str | None = None,
-    ) -> dict[str, object]:
-        return {"asset_key_path": asset_key_path, "env": env, "queued": False}
-
-    monkeypatch.setattr(PhloApiClient, "materialize_asset", fake_materialize_asset)
-    server = create_server(McpConfig(api_token="secret-token", enable_write_tools=True))
-    tool = next(
-        tool for tool in server._tool_manager.list_tools() if tool.name == "materialize_asset"
-    )
-
-    result = tool.fn(
-        "silver/orders", "staging", "orders_job", dry_run=True, partition_key="2026-04-26"
-    )
-
-    assert result["payload"]["env"] == "staging"
-    assert result["audit_context"] == {
-        "operation": "materialize_asset",
-        "target": {
-            "asset_key_path": "silver/orders",
-            "env": "staging",
-            "job_name": "orders_job",
-            "partition_key": "2026-04-26",
-        },
-        "dry_run": True,
-        "authenticated": True,
-        "api_base_url": "http://127.0.0.1:4000",
-    }
-    assert "secret-token" not in json.dumps(result)
-
-
 def test_parse_args_overrides_env(monkeypatch) -> None:
     monkeypatch.setenv("PHLO_MCP_API_BASE_URL", "http://env.test:4000")
     monkeypatch.setenv("PHLO_MCP_API_TOKEN", "env-token")
@@ -877,7 +653,7 @@ def test_parse_args_overrides_env(monkeypatch) -> None:
             "http://cli.test:4100",
             "--api-token",
             "cli-token",
-            "--enable-write-tools",
+            "--read-only",
             "--port",
             "9000",
         ],
@@ -888,7 +664,7 @@ def test_parse_args_overrides_env(monkeypatch) -> None:
     assert config.transport == "streamable-http"
     assert config.api_base_url == "http://cli.test:4100"
     assert config.api_token == "cli-token"
-    assert config.enable_write_tools is True
+    assert config.read_only is True
     assert config.port == 9000
 
 
@@ -901,12 +677,12 @@ def test_parse_args_preserves_zero_port(monkeypatch) -> None:
     assert config.port == 0
 
 
-def test_config_from_env_reads_write_tool_gate(monkeypatch) -> None:
-    monkeypatch.setenv("PHLO_MCP_ENABLE_WRITE_TOOLS", "true")
+def test_config_from_env_reads_whether_agents_only_read(monkeypatch) -> None:
+    monkeypatch.setenv("PHLO_MCP_READ_ONLY", "true")
 
     config = config_from_env()
 
-    assert config.enable_write_tools is True
+    assert config.read_only is True
 
 
 def test_run_analysis_helpers_render_materialization_view() -> None:
@@ -1232,37 +1008,29 @@ def test_canonical_unreachable_api_is_not_empty_inventory(monkeypatch) -> None:
 
 
 @pytest.mark.parametrize(
-    "name,write_tool",
+    "name",
     [
-        ("search_assets", False),
-        ("search_runs", False),
-        ("get_service_status", False),
-        ("get_quality_results", False),
-        ("get_lineage", False),
-        ("diff_schema", False),
-        ("get_materialization_history", False),
-        ("inspect_materialization", False),
-        ("get_asset_materialization_trace", False),
-        ("render_materialization_trace_tree", False),
-        ("materialize_asset", True),
-        ("retry_failed_run", True),
-        ("cancel_run", True),
-        ("backfill_asset", True),
-        ("list_partitions", False),
-        ("get_run_logs", False),
-        ("explain_run", False),
-        ("render_run_trace_tree", False),
-        ("list_branches", False),
-        ("get_table_history", False),
-        ("decide_held_run", True),
-        ("delete_branch", True),
-        ("list_dropped_tables", False),
-        ("undrop_table", True),
-        ("save_model_change", True),
+        "search_assets",
+        "search_runs",
+        "get_service_status",
+        "get_quality_results",
+        "get_lineage",
+        "diff_schema",
+        "get_materialization_history",
+        "inspect_materialization",
+        "get_asset_materialization_trace",
+        "render_materialization_trace_tree",
+        "list_partitions",
+        "get_run_logs",
+        "explain_run",
+        "render_run_trace_tree",
+        "list_branches",
+        "get_table_history",
+        "list_dropped_tables",
     ],
 )
-def test_environment_scoped_tools_require_a_valid_env(name, write_tool) -> None:
-    server = create_server(McpConfig(api_token="secret", enable_write_tools=write_tool))
+def test_environment_scoped_tools_require_a_valid_env(name) -> None:
+    server = create_server(McpConfig(api_token="secret"))
     tool = server._tool_manager.get_tool(name)
 
     assert "env" in tool.parameters["required"]
@@ -1325,10 +1093,10 @@ def test_install_snippet_runs_the_server_through_uv_for_a_uv_project(tmp_path, m
 
     (tmp_path / "pyproject.toml").write_text("[project]\n")
     (tmp_path / "uv.lock").touch()
-    writing = cli_plugin._server_launch(subfolder, write_tools=True)
-    assert writing["args"][-1] == "--enable-write-tools"
+    reading = cli_plugin._server_launch(subfolder, read_only=True)
+    assert reading["args"][-1] == "--read-only"
     launch = cli_plugin._server_launch(subfolder)
-    assert "--enable-write-tools" not in launch["args"]
+    assert "--read-only" not in launch["args"]
     assert launch["command"] == "uv"
     assert launch["args"][:4] == expected
 
@@ -1422,50 +1190,6 @@ def test_run_query_reports_a_refusal_and_cancels_a_slow_query(monkeypatch) -> No
     slow = client.run_query("prod", "select slow", timeout=-1)
     assert slow["error"]["code"] == "phlo.query.timeout"
     assert calls[-1][0] == "/queries/q1/cancel"
-
-
-def test_a_change_to_a_model_is_written_again_against_the_text_it_had(monkeypatch) -> None:
-    path = "/changes/orders-1"
-    kept = {"contents": [{"path": "models/orders.yml"}, {"path": "models/orders.sql"}]}
-    api = _Api(monkeypatch, {path: kept})
-    tool = _tools(McpConfig(enable_write_tools=True))["save_model_change"]
-
-    tool.fn(env="dev", model="orders", sql="select 2", note="Why", change_id="orders-1", digest="d")
-
-    method, url, _, body = api.seen[-1]
-    assert (method, url) == ("PUT", path)
-    assert body == {"digest": "d", "note": "Why", "contents": {"models/orders.sql": "select 2"}}
-
-
-@pytest.mark.parametrize(
-    ("new_model", "route", "name"),
-    [(False, "/changes", "model"), (True, "/changes/new-model", "name")],
-)
-def test_a_change_starts_from_a_model_or_a_query(monkeypatch, new_model, route, name) -> None:
-    api = _Api(monkeypatch, {route: {"id": "orders-1"}})
-    tool = _tools(McpConfig(enable_write_tools=True))["save_model_change"]
-
-    tool.fn(env="dev", model="orders", sql="select 1", note="Why", new_model=new_model)
-
-    method, url, _, body = api.seen[-1]
-    assert (method, url) == ("POST", route)
-    assert body == {name: "orders", "sql": "select 1", "note": "Why"}
-
-
-def test_cancel_run_expects_the_state_that_the_run_is_in(monkeypatch) -> None:
-    client = PhloApiClient(McpConfig(api_base_url="http://example.test"))
-    posted: list[dict[str, object]] = []
-    monkeypatch.setattr(client, "get_run", lambda run_id, env: {"status": "QUEUED"})
-    monkeypatch.setattr(
-        client, "_post_object", lambda path, *, json, params: posted.append(json) or {}
-    )
-    client.cancel_run("run-1", "prod")
-    assert posted[0]["expected_status"] == "QUEUED"
-
-    gone = {"error": {"code": "phlo.resource.not_found"}}
-    monkeypatch.setattr(client, "get_run", lambda run_id, env: gone)
-    assert client.cancel_run("run-1", "prod") == gone
-    assert len(posted) == 1
 
 
 def test_traces_that_cannot_be_read_are_not_reported_as_none(monkeypatch) -> None:

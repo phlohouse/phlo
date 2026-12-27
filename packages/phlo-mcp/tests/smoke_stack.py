@@ -99,22 +99,10 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         help="Optional bearer token for protected phlo-api instances",
     )
     parser.add_argument(
-        "--enable-write-tools",
+        "--ask-for-a-run",
         action="store_true",
-        default=_truthy_env("PHLO_MCP_SMOKE_ENABLE_WRITE_TOOLS"),
-        help="Enable guarded MCP write-tool registration during the smoke",
-    )
-    parser.add_argument(
-        "--exercise-write-tools",
-        action="store_true",
-        default=_truthy_env("PHLO_MCP_SMOKE_EXERCISE_WRITE_TOOLS"),
-        help="Call guarded write tools in dry-run mode; requires live phlo-api write endpoints",
-    )
-    parser.add_argument(
-        "--exercise-live-write-tools",
-        action="store_true",
-        default=_truthy_env("PHLO_MCP_SMOKE_EXERCISE_LIVE_WRITE_TOOLS"),
-        help="Call guarded write tools with dry_run=false against the selected smoke asset",
+        default=_truthy_env("PHLO_MCP_SMOKE_ASK_FOR_A_RUN"),
+        help="Ask for a run of --asset-key, which waits for a person",
     )
     parser.add_argument(
         "--env",
@@ -124,7 +112,7 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument(
         "--job-name",
         default=os.environ.get("PHLO_MCP_SMOKE_JOB_NAME", _DEFAULT_JOB_NAME),
-        help="Job of --asset-key that the materialize_asset write-tool smoke launches",
+        help="Job of --asset-key that the --ask-for-a-run smoke asks for",
     )
     parser.add_argument(
         "--run-id",
@@ -314,8 +302,6 @@ async def _check_mcp_stdio(args: argparse.Namespace, repo_root: Path) -> None:
     ]
     if args.api_token:
         command_args.extend(["--api-token", args.api_token])
-    if args.enable_write_tools:
-        command_args.append("--enable-write-tools")
 
     params = StdioServerParameters(command="uv", args=command_args, cwd=repo_root)
     async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
@@ -329,23 +315,12 @@ async def _check_mcp_stdio(args: argparse.Namespace, repo_root: Path) -> None:
             "get_trace_spans",
             "render_trace_spans_tree",
             "get_materialization_history",
+            "find_actions",
+            "do_action",
         }
         missing = sorted(expected - names)
         if missing:
             raise SmokeFailure(f"MCP server is missing expected tools: {missing}")
-        write_tools = {"materialize_asset", "retry_failed_run", "set_schedule"}
-        registered_write_tools = names & write_tools
-        if args.enable_write_tools:
-            missing_write_tools = sorted(write_tools - names)
-            if missing_write_tools:
-                raise SmokeFailure(
-                    f"MCP server is missing enabled write tools: {missing_write_tools}"
-                )
-        elif registered_write_tools:
-            raise SmokeFailure(
-                f"MCP server registered write tools without being asked to: {registered_write_tools}"
-            )
-
         await _check_mcp_resources(session, args.env)
 
         await _call_tool_json(session, "get_platform_health", {})
@@ -392,28 +367,23 @@ async def _check_mcp_stdio(args: argparse.Namespace, repo_root: Path) -> None:
             if args.require_materialization and not events:
                 raise SmokeFailure(f"asset {args.asset_key!r} returned no materializations")
 
-            if args.exercise_write_tools or args.exercise_live_write_tools:
-                if not args.enable_write_tools:
-                    raise SmokeFailure("write-tool smoke requires --enable-write-tools")
-                materialize = await _call_tool_json(
+            if args.ask_for_a_run:
+                asked = await _call_tool_json(
                     session,
-                    "materialize_asset",
+                    "do_action",
                     {
-                        "asset_key_path": args.asset_key,
-                        "env": args.env,
-                        "job_name": args.job_name,
-                        "dry_run": not args.exercise_live_write_tools,
-                        "idempotency_key": "phlo-mcp-smoke-materialize",
+                        "action": "asset_materialize",
+                        "arguments": {
+                            "asset_id": args.asset_key,
+                            "env": args.env,
+                            "job_name": args.job_name,
+                        },
+                        "why": "The smoke test asks for it.",
                     },
                 )
-                audit = materialize.get("audit_context") if isinstance(materialize, dict) else None
-                if (
-                    not isinstance(audit, dict)
-                    or audit.get("dry_run") is args.exercise_live_write_tools
-                ):
-                    raise SmokeFailure(
-                        f"materialize_asset returned unexpected audit context: {materialize}"
-                    )
+                payload = asked.get("payload") if isinstance(asked, dict) else None
+                if not isinstance(payload, dict) or payload.get("state") != "pending":
+                    raise SmokeFailure(f"do_action returned unexpected payload: {asked}")
 
 
 async def _check_mcp_resources(session: ClientSession, env: str) -> None:

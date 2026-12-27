@@ -9,9 +9,12 @@ to exercise.
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any, Literal
 
 import pytest
+from anyio.from_thread import start_blocking_portal
 from fastapi.testclient import TestClient
 from phlo.capabilities import (
     AuthenticationProviderSpec,
@@ -28,6 +31,7 @@ from phlo.security.adapters import EnforcementResult
 
 from phlo_api.main import app
 
+_TEST_CLIENT = "test-client"
 PrincipalName = Literal["viewer", "analyst", "operator", "admin"]
 
 _READ_ACTIONS = {
@@ -112,43 +116,56 @@ class _AuthenticatedTestClient(TestClient):
         super().__init__(app, headers={"X-Test-Principal": principal})
 
     def request(self, *args: Any, **kwargs: Any):  # noqa: ANN201
-        registry = get_capability_registry()
-        previous_auth = registry.list("authentication_provider")
-        previous_backend = registry.list("authorization_policy_backend")
-        previous_provider_name = os.environ.get("PHLO_AUTHENTICATION_PROVIDER")
-        previous_backend_name = os.environ.get("PHLO_AUTHORIZATION_BACKEND")
-        # Install the test providers for this request only, then restore the
-        # previous registrations and env names. Swapping per request keeps tests
-        # that exercise real providers isolated from these overrides.
-        register_capability(
-            "authentication_provider",
-            AuthenticationProviderSpec(
-                name="test-client", provider=_HeaderAuthenticationProvider()
-            ),
-        )
-        register_capability(
-            "authorization_policy_backend",
-            AuthorizationPolicyBackendSpec(name="test-client", provider=_backend()),
-        )
-        os.environ["PHLO_AUTHENTICATION_PROVIDER"] = "test-client"
-        os.environ["PHLO_AUTHORIZATION_BACKEND"] = "test-client"
-        try:
+        if os.environ.get("PHLO_AUTHENTICATION_PROVIDER") == _TEST_CLIENT:
             return super().request(*args, **kwargs)
-        finally:
-            clear_capabilities("authentication_provider")
-            clear_capabilities("authorization_policy_backend")
-            for spec in previous_auth:
-                register_capability("authentication_provider", spec)
-            for spec in previous_backend:
-                register_capability("authorization_policy_backend", spec)
-            if previous_provider_name is None:
-                os.environ.pop("PHLO_AUTHENTICATION_PROVIDER", None)
+        # Swapping per request keeps tests that exercise real providers isolated from these.
+        with signed_in_by_header():
+            return super().request(*args, **kwargs)
+
+
+@contextmanager
+def signed_in_by_header() -> Iterator[None]:
+    """Sign requests in by their header for a while, then bring back what was there."""
+    registry = get_capability_registry()
+    previous_auth = registry.list("authentication_provider")
+    previous_backend = registry.list("authorization_policy_backend")
+    names = ("PHLO_AUTHENTICATION_PROVIDER", "PHLO_AUTHORIZATION_BACKEND")
+    previous_names = {name: os.environ.get(name) for name in names}
+    register_capability(
+        "authentication_provider",
+        AuthenticationProviderSpec(name=_TEST_CLIENT, provider=_HeaderAuthenticationProvider()),
+    )
+    register_capability(
+        "authorization_policy_backend",
+        AuthorizationPolicyBackendSpec(name=_TEST_CLIENT, provider=_backend()),
+    )
+    os.environ.update(dict.fromkeys(names, _TEST_CLIENT))
+    try:
+        yield
+    finally:
+        clear_capabilities("authentication_provider")
+        clear_capabilities("authorization_policy_backend")
+        for spec in previous_auth:
+            register_capability("authentication_provider", spec)
+        for spec in previous_backend:
+            register_capability("authorization_policy_backend", spec)
+        for name, value in previous_names.items():
+            if value is None:
+                os.environ.pop(name, None)
             else:
-                os.environ["PHLO_AUTHENTICATION_PROVIDER"] = previous_provider_name
-            if previous_backend_name is None:
-                os.environ.pop("PHLO_AUTHORIZATION_BACKEND", None)
-            else:
-                os.environ["PHLO_AUTHORIZATION_BACKEND"] = previous_backend_name
+                os.environ[name] = value
+
+
+@contextmanager
+def client_that_stays(principal: PrincipalName) -> Iterator[TestClient]:
+    """A client whose event loop and sign-in stay, for work that goes on after an answer.
+
+    The app's own start is left out, because it connects to a real lakehouse.
+    """
+    client = authenticated_client(principal)
+    with signed_in_by_header(), start_blocking_portal() as portal:
+        client.portal = portal
+        yield client
 
 
 def authenticated_client(principal: PrincipalName) -> TestClient:

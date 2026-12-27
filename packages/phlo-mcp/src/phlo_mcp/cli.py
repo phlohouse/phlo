@@ -23,9 +23,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--api-base-url", help="Base URL for the backing phlo-api instance")
     parser.add_argument("--api-token", help="Bearer token for authenticated phlo-api requests")
     parser.add_argument(
-        "--enable-write-tools",
+        "--read-only",
         action="store_true",
-        help="Register guarded operational tools (requires authenticated phlo-api)",
+        help="Leave out the tools that ask for changes",
     )
     parser.add_argument("--host", help="Bind host for streamable-http transport")
     parser.add_argument("--port", type=int, help="Bind port for streamable-http transport")
@@ -41,7 +41,7 @@ def parse_args() -> McpConfig:
     return McpConfig(
         api_base_url=(args.api_base_url or env_config.api_base_url).rstrip("/"),
         api_token=args.api_token if args.api_token is not None else env_config.api_token,
-        enable_write_tools=args.enable_write_tools or env_config.enable_write_tools,
+        read_only=args.read_only or env_config.read_only,
         transport=parse_transport(args.transport or env_config.transport),
         host=args.host or env_config.host,
         port=args.port if args.port is not None else env_config.port,

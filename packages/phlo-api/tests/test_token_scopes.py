@@ -69,6 +69,11 @@ def test_what_a_reading_token_may_still_send_is_known() -> None:
         "DELETE /assistant/asks/{ask_id}",
         "DELETE /assistant/chats/{chat_id}",
         "DELETE /table-lists/{list_id}",
+        # The action that is asked for has its own scope, which the token needs too.
+        "POST /action-requests",
+        "POST /action-requests/{request_id}/decide",
+        "POST /action-requests/{request_id}/undo",
+        "POST /actions/{name}/look",
         "POST /assets/{asset_id:path}/row-count",
         "POST /assistant/asks",
         "POST /continuity/plan",
