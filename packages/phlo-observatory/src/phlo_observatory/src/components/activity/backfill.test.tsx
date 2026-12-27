@@ -125,7 +125,7 @@ it('gives a stopped load the command for the rest', () => {
   ).toBeTruthy()
 })
 
-test('what failed after every day loaded is not called a day', () => {
+it('what failed after every day loaded is not called a day', () => {
   open(
     stoppedLoad({
       run: { ...stopped.run, state: 'failed' },
