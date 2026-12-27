@@ -4,16 +4,16 @@ There are four ways to let people and programs read your tables. Find the one yo
 
 | Who reads | Use | Runs by default |
 | --- | --- | --- |
-| A BI tool, SQL client or another engine | [`phlo connect`](#connect-a-bi-tool-or-sql-client), straight to Trino | Yes |
+| A BI tool, SQL client or another engine | [`phlo connect`](#connect-a-bi-tool-or-sql-client), straight to the query engine | Yes |
 | An application that wants REST | [PostgREST](#serve-tables-over-rest) over published tables | No |
 | An application that wants GraphQL | [Hasura](#serve-tables-over-graphql) over published tables | No |
 | A script that wants assets, runs and previews | [The Phlo API](#read-assets-through-the-phlo-api) | With Observatory |
 
-REST and GraphQL read copies in Postgres, which answers many small lookups faster than Trino. You choose which tables to copy.
+REST and GraphQL read copies in Postgres, which answers many small lookups faster than Trino or DuckDB. You choose which tables to copy.
 
 ## Before you start
 
-- The services are running and there is a table to share. The examples use `raw.events` and a dbt model `event_summary`.
+- The services are running and there is a table to share. The examples use `raw.events`.
 - Decide who may read the data. In a plain project, nothing here asks for a sign-in; see [who can read what](#who-can-read-what).
 
 ## Connect a BI tool or SQL client
@@ -39,40 +39,43 @@ Metabase, through Trino SQL
 
 ## Publish tables to Postgres
 
-REST and GraphQL serve what is in the `marts` schema of the stack's Postgres. A small piece of code copies tables there. Save this as `workflows/marts.py`:
+REST and GraphQL serve the tables in the schema `marts` of the project's own PostgreSQL. You say in `phlo.yaml` which tables to copy there. This works the same on a puddle, a pond and a lake.
 
-```python
-import dagster as dg
+First add the tool that will read the copies, [PostgREST](#serve-tables-over-rest) or [Hasura](#serve-tables-over-graphql). On a puddle, this also adds PostgreSQL. Then name the tables:
 
-from phlo_trino.publishing import publish_marts_to_postgres
-
-
-@dg.asset(deps=["event_summary"], required_resource_keys={"trino", "postgres"})
-def publish_marts(context):
-    publish_marts_to_postgres(
-        context=context,
-        trino=context.resources.trino,
-        postgres=context.resources.postgres,
-        tables_to_publish={"event_summary": "iceberg.raw.event_summary"},
-        data_source="events",
-    )
+```yaml
+exports:
+  tables:
+    events:
+      table: raw.events
+      columns: [event_id, name, value]
+      to: postgres
 ```
 
-`tables_to_publish` maps the name in Postgres to the table in Trino. `deps` names the assets that build those tables, so the copy is made after them.
-
-Each run replaces the rows in one step. The views, grants and indexes that you made on the table stay. If the columns changed, the table itself is replaced: that stops with an error while a view reads it, and grants and indexes have to be made again.
+- `events` is a name that you choose. It becomes the name of the table in PostgreSQL and of its address in the API. It cannot be the name of an asset that you already have, such as a model.
+- `table` is the table in your lakehouse, as `schema.table`.
+- `columns` is optional. Without it, all columns are copied.
+- `to: postgres` is the project's own PostgreSQL. Phlo knows the address and the password.
 
 ```bash
-uv run phlo materialize publish_marts
+uv run phlo materialize events
 ```
 
-Each run replaces the copy. If you [hide columns or rows](secure-the-stack.md#limit-who-sees-which-data) of the table from some people, they are left out of the copy, because everyone who reads the copy sees all of it.
+If the project has a [schedule](../reference/configuration.md#schedules), each scheduled run makes the copy again, right after the table itself.
+
+**What readers see.** Each run replaces all rows in one step, so nobody reads half a copy. If you [hide columns or rows](secure-the-stack.md#limit-who-sees-which-data) of the table from anyone, the copy leaves them out for everyone, because whoever reads the copy sees all of it.
+
+**When the columns change.** As long as the columns stay the same, the views, grants and indexes that you made on the copy stay too. If the columns change, the copy is made again from the start. This stops with an error while a view reads the copy. You also have to make your grants and indexes again.
+
+**Large tables.** Phlo holds the whole table in memory while it copies. For millions of rows, copy a summary, or fewer columns. On a lake, you can instead write an asset in Python that uses `publish_marts_to_postgres` from `phlo_trino.publishing`. It copies in small batches.
+
+`uv run phlo exports test postgres` checks the connection. [Export and send files](export-files.md#export-a-table) has the other settings, and shows how to send the same table to other places as well.
 
 ## Serve tables over REST
 
 ```bash
 uv run phlo services add postgrest
-curl "http://localhost:3002/event_summary?name=eq.alpha&select=event_id,value"
+curl "http://localhost:3002/events?name=eq.alpha&select=event_id,value"
 ```
 
 ```json
@@ -82,11 +85,7 @@ curl "http://localhost:3002/event_summary?name=eq.alpha&select=event_id,value"
 
 Every published table is a path. Filters, ordering and paging are query parameters, described in the [PostgREST documentation](https://docs.postgrest.org/). `http://localhost:3002/` returns an OpenAPI description of all of them.
 
-PostgREST keeps a list of tables in memory. After you publish a table under a new name, refresh it:
-
-```bash
-uv run phlo postgrest reload-schema
-```
+A table that you publish under a new name appears by itself after about a second.
 
 ### Serve only chosen dbt models
 
@@ -103,14 +102,16 @@ This does not restrict the schema `marts`. Anything you publish there can still 
 
 ## Serve tables over GraphQL
 
+Hasura does not work on a puddle. A puddle runs PostgreSQL without Docker, and that PostgreSQL lacks an extension that Hasura needs.
+
 ```bash
 uv run phlo services add hasura
 curl http://localhost:8082/v1/graphql \
-  -d '{"query": "{ marts_event_summary(limit: 2) { event_id value } }"}'
+  -d '{"query": "{ marts_events(limit: 2) { event_id value } }"}'
 ```
 
 ```json
-{"data":{"marts_event_summary":[{"event_id":"1-2025-01-17","value":10}, {"event_id":"1-2025-01-15","value":10}]}}
+{"data":{"marts_events":[{"event_id":"1-2025-01-17","value":10}, {"event_id":"1-2025-01-15","value":10}]}}
 ```
 
 A field is named after its schema and table. After you publish a table under a new name, add it to the API:
@@ -182,7 +183,8 @@ All ports listen on this machine only unless you change that.
 
 | You see | Do this |
 | --- | --- |
-| `PGRST205 Could not find the table` | Run `phlo postgrest reload-schema`. If it stays, check that the publish asset ran: `phlo logs --runs`. |
+| `PGRST205 Could not find the table` | Check that the export ran: `phlo logs --runs`. If it did, run `phlo postgrest reload-schema`. |
+| `POSTGRES_PASSWORD is not set` from the export | The project has no PostgreSQL yet. Add PostgREST or Hasura first. |
 | `field 'marts_...' not found` from GraphQL | Run `phlo hasura auto-setup`. |
 | Connection refused | Run `phlo services status`, then `phlo services ports` for the port in use. |
 

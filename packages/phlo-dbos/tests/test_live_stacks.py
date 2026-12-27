@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import subprocess
 from collections.abc import Iterator
+from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -317,6 +318,36 @@ def test_a_puddle_runs_only_added_tools_in_containers() -> None:
             project.phlo("services", "remove", "pgweb", "--yes", timeout=300)
             assert containers() == []
             assert not (project.phlo_dir / "docker-compose.yml").exists()
+        finally:
+            project.phlo("services", "stop", check=False)
+
+
+def test_a_puddle_serves_chosen_tables_over_rest() -> None:
+    def publish(config: dict[str, Any]) -> None:
+        table = {"table": "gold.by_name", "to": "postgres"}
+        config["exports"] = {"tables": {"names": table}}
+        hidden = {"table": "gold.by_name", "except_roles": ["admin"]}
+        masks = {"column_masks": {"total": "0"}, "row_filter": "name <> 'beta'"}
+        config["access_policies"] = [hidden | masks]
+
+    with live_project(
+        "puddle-rest", template="csv-batch", stack="puddle", configure=publish, services=False
+    ) as project:
+        try:
+            _build(project)
+            project.phlo("services", "add", "postgrest", timeout=600)
+            project.phlo("materialize", "names", timeout=600)
+
+            def served() -> list[dict[str, object]]:
+                answer = requests.get(project.url("postgrest", "/names"), timeout=30)
+                assert answer.ok, answer.text
+                return answer.json()
+
+            assert wait_until(served, describe="PostgREST to serve names") == [
+                {"name": "alpha", "events": 1, "total": 0}
+            ]
+            described = requests.get(project.url("postgrest", "/"), timeout=30).json()
+            assert sorted(described["paths"]) == ["/", "/names"]
         finally:
             project.phlo("services", "stop", check=False)
 

@@ -332,7 +332,7 @@ exports:
 | --- | --- | --- |
 | `table` | required | The table, as `schema.table`. |
 | `columns` | all | The columns to export, in this order. |
-| `to` | none | One of the destinations above, or a list of them. |
+| `to` | none | One of the destinations above, or a list of them. `postgres` is the project's own PostgreSQL and needs no entry above. |
 | `file` | the table's name | The file name, ending in `.csv` or `.parquet`. |
 | `cron` | [`schedules.cron`](#schedules) | A schedule for this export alone, or `never`. |
 

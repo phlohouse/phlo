@@ -842,7 +842,10 @@ class TableExportConfig(BaseModel):
     )
     to: list[Annotated[str, StringConstraints(pattern=_DESTINATION_NAME)]] = Field(
         default_factory=list,
-        description="Names under `exports.destinations` to send it to. One name needs no list.",
+        description=(
+            "Names under `exports.destinations` to send it to, or `postgres` for the project's own "
+            "PostgreSQL, which PostgREST and Hasura read. One name needs no list."
+        ),
     )
     file: Annotated[str, StringConstraints(pattern=r"^[^\s/\\]+\.(csv|parquet)$")] | None = Field(
         default=None,

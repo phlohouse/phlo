@@ -352,6 +352,48 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA {mart_schema} GRANT SELECT ON TABLES TO {ANON
 """
 
 
+def follow_tables_sql(mart_schema: str) -> str:
+    """Return idempotent SQL that makes PostgREST see a new or changed table by itself.
+
+    PostgREST keeps its list of tables in memory and rereads it when told to. An
+    event trigger tells it after every change of a served table, whoever makes it.
+    Only a superuser may create one, so another database user keeps
+    ``phlo postgrest reload-schema``.
+    """
+    return f"""
+CREATE SCHEMA IF NOT EXISTS phlo;
+CREATE OR REPLACE FUNCTION phlo.postgrest_follow_tables() RETURNS event_trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+DECLARE
+  changed boolean;
+BEGIN
+  IF TG_EVENT = 'sql_drop' THEN
+    SELECT bool_or(schema_name IN ('{mart_schema}', '{API_SCHEMA}')) INTO changed
+      FROM pg_event_trigger_dropped_objects();
+  ELSE
+    SELECT bool_or(schema_name IN ('{mart_schema}', '{API_SCHEMA}')) INTO changed
+      FROM pg_event_trigger_ddl_commands();
+  END IF;
+  IF changed THEN
+    NOTIFY pgrst, 'reload schema';
+  END IF;
+END
+$$;
+DO $$
+BEGIN
+  DROP EVENT TRIGGER IF EXISTS phlo_postgrest_tables_changed;
+  DROP EVENT TRIGGER IF EXISTS phlo_postgrest_tables_dropped;
+  CREATE EVENT TRIGGER phlo_postgrest_tables_changed ON ddl_command_end
+    EXECUTE FUNCTION phlo.postgrest_follow_tables();
+  CREATE EVENT TRIGGER phlo_postgrest_tables_dropped ON sql_drop
+    EXECUTE FUNCTION phlo.postgrest_follow_tables();
+EXCEPTION WHEN insufficient_privilege THEN
+  RAISE NOTICE 'PostgREST needs phlo postgrest reload-schema after a new table';
+END
+$$;
+"""
+
+
 def _project_db_uri(config_db_uri: str) -> str:
     """Use the project's POSTGRES_USER and POSTGRES_DB over the static template.
 
@@ -388,7 +430,8 @@ def configure_schemas() -> None:
 
     Creates the ``anon`` role, grants it SELECT on the published mart schema
     (``POSTGRES_MART_SCHEMA``, default ``marts``) and USAGE on ``api``, then
-    points PostgREST at those schemas. PostgREST applies both while it runs.
+    points PostgREST at those schemas and has it follow the tables in them.
+    PostgREST applies all of it while it runs.
 
     A missing PostgREST configuration is logged and skipped. Raises:
     ValueError when db-uri is missing or POSTGRES_MART_SCHEMA is unsafe;
@@ -405,7 +448,10 @@ def configure_schemas() -> None:
     mart_schema = _mart_schema()
     database = _parse_db_uri(db_uri)["database"]
     _run_psql(
-        db_uri, anonymous_access_sql(mart_schema) + _exposed_schemas_sql(database, mart_schema)
+        db_uri,
+        anonymous_access_sql(mart_schema)
+        + follow_tables_sql(mart_schema)
+        + _exposed_schemas_sql(database, mart_schema),
     )
     logger.info("postgrest_schemas_exposed", schemas=f"{mart_schema},{API_SCHEMA}")
 

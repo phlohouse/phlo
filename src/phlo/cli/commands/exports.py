@@ -82,6 +82,16 @@ def run_in_orchestrator(child: list[str], *, orchestrator: str | None = None) ->
     return completed.returncode
 
 
+def _own_databases_in_use() -> set[str]:
+    """The project's own databases that a table under ``exports.tables`` goes to."""
+    from phlo.config.project import _default_project_root, load_project_model
+    from phlo.export_delivery import serving_targets
+
+    config = load_project_model(_default_project_root()).exports
+    named = {name for entry in config.tables.values() for name in entry.to} if config else set()
+    return named & serving_targets().keys()
+
+
 @exports_group.command("destinations", cls=PhloCommand)
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
 def destinations_cmd(output_json: bool = False) -> None:
@@ -91,8 +101,10 @@ def destinations_cmd(output_json: bool = False) -> None:
 
     discover_resources()
     rows: list[dict[str, Any]] = []
-    for name, entry in sorted(configured_destinations().items()):
-        row: dict[str, Any] = {"name": name, "layout": entry.layout}
+    layouts = dict.fromkeys(_own_databases_in_use(), "runs")
+    layouts |= {name: entry.layout for name, entry in configured_destinations().items()}
+    for name, layout in sorted(layouts.items()):
+        row: dict[str, Any] = {"name": name, "layout": layout}
         try:
             (resolved,) = resolve_targets([name])
         except ExportsConfigError as exc:
