@@ -103,10 +103,12 @@ jobs:
           oras push "$image" --artifact-type application/vnd.phlo.monitor-screen \
             --annotation "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             "${files[@]/%/:application/octet-stream}"
+      # An already published screen can hold another package version, so this
+      # compares which platforms it has, not its bytes.
       - name: Check that anyone can download it
         run: |
           set -euo pipefail
           mkdir anonymous
           docker run --rm --volume "$PWD/anonymous:/workspace" "$ORAS" \
             pull "$REPOSITORY:$(cat screen/screen-source)"
-          diff -r screen/bin anonymous
+          diff <(cd screen/bin && find . -type f | sort) <(cd anonymous && find . -type f | sort)
