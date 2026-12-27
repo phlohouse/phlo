@@ -1049,7 +1049,7 @@ def test_away_from_the_computer_only_models_can_change(
     [("", ""), ("/", ""), ("./workflows/", "workflows"), (".phlo", ".phlo"), ("../x", "../x")],
 )
 def test_a_folder_is_looked_up_as_it_was_named(
-    ask: Callable[..., Any], shop: Looks, said: str, asked: str
+    ask: Callable[..., Any], shop: Looks, monkeypatch: pytest.MonkeyPatch, said: str, asked: str
 ) -> None:
     folders = []
     plain = shop.get
@@ -1059,7 +1059,7 @@ def test_a_folder_is_looked_up_as_it_was_named(
             folders.append(given["folder"])
         return await plain(path, **given)
 
-    shop.get = get  # type: ignore[method-assign]
+    monkeypatch.setattr(shop, "get", get)
     ask(chat.answer, Model([_call("list_files", folder=said), "So."]), shop, text="?", may=ALL)
     assert folders == [asked]
 
