@@ -161,6 +161,7 @@ ONLY_LOOKS: frozenset[str] = frozenset(
         "v1_package_install_plan",
         "v1_post_continuity_plan",
         "v1_query_explain",
+        "v1_query_rows",
         "v1_semantic_compile",
         "v1_semantic_query",
         "v1_validate_schema",

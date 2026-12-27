@@ -28,7 +28,15 @@ depends_on:
 
 # Each enabled query engine service hands the API what its read-only path
 # needs (for example credentials) through client_settings.query_engine.
-client_of: [query_engine, telemetry, observability, orchestrator]
+# A tool that reads tables through the API hands it a token of its own in sql_endpoint.
+client_of: [query_engine, telemetry, observability, orchestrator, sql_endpoint]
+
+# A tool that writes SQL, such as Superset, asks the API when the project's query engine has
+# no address of its own. DuckDB has none: it runs inside the program that asks.
+provides:
+    sql_endpoint:
+        query_engine: "*"
+        uri: phlo://phlo-api:4000
 
 # Optional: with a data catalogue service enabled, /api/v1/catalog proxies to it.
 # The API reads table files itself, from whichever object store the stack runs.
@@ -455,17 +463,7 @@ files:
 # Dev mode: run as subprocess (no Docker)
 dev:
     depends_on: [postgres]
-    command:
-        [
-            "python",
-            "-m",
-            "uvicorn",
-            "phlo_api.main:app",
-            "--host",
-            "127.0.0.1",
-            "--port",
-            "${PHLO_API_PORT:-4000}",
-        ]
+    command: ["python", "-m", "phlo_api.native", "${PHLO_API_PORT:-4000}"]
     environment:
         PYTHONUNBUFFERED: "1"
         PHLO_DEV_MODE: "true"
@@ -525,6 +523,32 @@ dev:
         CLICKSTACK_QUERY_PASSWORD: ${CLICKSTACK_QUERY_PASSWORD:-}
     health_check: "http://127.0.0.1:${PHLO_API_PORT:-4000}/health"
     cwd: "{project_root}"
+    # How a tool in a container reads tables through this process: a small proxy on the
+    # tools' network that is called phlo-api there. The API asks for the tool's token.
+    for_containers:
+        image: haproxy:3.2-alpine@sha256:5d97434a423c2533cfeb42874d45cf6d69a840b60334582dfbfd5008e94c80be
+        compose:
+            mem_limit: 128m
+            restart: unless-stopped
+            read_only: true
+            cap_drop: [ALL]
+            security_opt: [no-new-privileges:true]
+            environment:
+                PHLO_API_PORT: ${PHLO_API_PORT:-4000}
+            # Docker Desktop and Colima run containers in a virtual machine, where a socket of
+            # this computer does nothing; there this name reaches the computer's own ports.
+            extra_hosts: ["host.docker.internal:host-gateway"]
+            volumes:
+                - ./api-socket:/run/api-socket:ro
+                - ./api-proxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+            healthcheck:
+                test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8404/ready"]
+                interval: 5s
+                timeout: 3s
+                retries: 12
+        files:
+            - source: for-containers.cfg
+              dest: api-proxy/haproxy.cfg
 
 # Credentials reach the process from a file only its user can read, not
 # from the container configuration (docs/guides/secure-the-stack.md).

@@ -52,6 +52,15 @@ settings:
 requires:
   - object_store
 
+# Where a tool that writes SQL, such as Superset, asks when Trino answers for the project.
+provides:
+  sql_endpoint:
+    query_engine: trino
+    uri: trino://trino:8080/iceberg
+    database: iceberg
+    # The Python packages that speak to it, for a program that has none of its own.
+    python_driver: trino==0.340.0 tzlocal==5.4.5 lz4==4.4.5
+
 depends_on:
   - nessie
 

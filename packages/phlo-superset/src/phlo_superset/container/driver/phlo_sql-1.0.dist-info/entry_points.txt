@@ -1,0 +1,3 @@
+[sqlalchemy.dialects]
+clickhouse.phlo = phlo_sql.dialect:ClickHouseByPhlo
+duckdb.phlo = phlo_sql.dialect:DuckDBByPhlo

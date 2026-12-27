@@ -33,6 +33,7 @@ Example:
 from __future__ import annotations
 
 import json
+from collections.abc import Collection
 from contextvars import ContextVar
 from dataclasses import replace
 from hmac import compare_digest
@@ -55,6 +56,7 @@ from phlo.logging import get_logger
 from phlo.security import is_regulated
 from phlo.security.oidc_identity import OIDCVerificationUnavailable
 
+from phlo_api.settings import api_readers
 from phlo_api.settings import get_process_settings as get_api_process_settings
 
 logger = get_logger(__name__)
@@ -149,6 +151,9 @@ _GROUP_OF_SCOPE = {
     "project:write": "developers",
     "lakehouse:read": "analysts",
 }
+# How a tool of the lakehouse signs in that reads tables through the API, such as Superset.
+READER_TOKEN = "phlo-reader-token"
+
 _AUTH_PRINCIPAL_CACHE_KEY = "_phlo_auth_principal"
 _AUTH_RESULT_CACHE_KEY = "_phlo_auth_result"
 
@@ -257,7 +262,37 @@ def get_request_principal(request: Request) -> AuthPrincipal | None:
 
 def _authenticate_own_token(request: Request) -> AuthResult | None:
     """Authenticate a token that Phlo itself knows, whatever the sign-in service is."""
-    return _authenticate_api_token(request) or _authenticate_managed_service_account(request)
+    return (
+        _authenticate_api_token(request)
+        or _authenticate_reader(request)
+        or _authenticate_managed_service_account(request)
+    )
+
+
+def bearer(request: Request) -> str:
+    """The token that the request carries, or an empty text."""
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    return token if scheme.lower() == "bearer" else ""
+
+
+def reader_named(token: str) -> str | None:
+    """Which tool the token of ``PHLO_API_READER_<TOOL>`` belongs to, if any."""
+    if not token or is_regulated():
+        return None
+    return next(
+        (
+            name
+            for name, known in api_readers().items()
+            if compare_digest(known.encode(), token.encode())
+        ),
+        None,
+    )
+
+
+def _authenticate_reader(request: Request) -> AuthResult | None:
+    """Authenticate a tool that reads tables here, under its own name and for nothing else."""
+    name = reader_named(bearer(request))
+    return None if name is None else _of_token(name, ("lakehouse:read",), READER_TOKEN)
 
 
 def _authenticate_api_token(request: Request) -> AuthResult | None:
@@ -266,9 +301,9 @@ def _authenticate_api_token(request: Request) -> AuthResult | None:
     Its scopes say what it may do at most. Its subject has the roles that the
     project gives it, or else the starting role that covers its scopes.
     """
-    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    token = bearer(request)
     raw = get_api_process_settings().phlo_api_tokens
-    if scheme.lower() != "bearer" or not token or not raw or is_regulated():
+    if not token or not raw or is_regulated():
         return None
     entry = next(
         (
@@ -282,15 +317,20 @@ def _authenticate_api_token(request: Request) -> AuthResult | None:
         return None
     scopes = entry.get("scopes") or []
     scopes = scopes.replace(",", " ").split() if isinstance(scopes, str) else list(scopes)
+    return _of_token(str(entry.get("subject") or "token"), scopes, "phlo-api-token")
+
+
+def _of_token(subject: str, scopes: Collection[str], source: str) -> AuthResult:
+    """The caller that a token stands for, with the starting role of its widest scope."""
     groups = [group for scope, group in _GROUP_OF_SCOPE.items() if scope in scopes]
     principal = AuthPrincipal(
-        subject=str(entry.get("subject") or "token"),
+        subject=subject,
         principal_type="service",
         issuer=API_TOKENS,
         groups=tuple(groups[:1]),
         attributes={
             "scopes": " ".join(map(str, scopes)),
-            "authentication_source": "phlo-api-token",
+            "authentication_source": source,
         },
     )
     return AuthResult(

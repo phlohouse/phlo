@@ -114,6 +114,7 @@ include-package-data = true
 [tool.setuptools.package-data]
 phlo_api = [
     "service.yaml",
+    "for-containers.cfg",
     "notebook-kernels.yaml",
     "notebook-kernels-token-setup.yaml",
     "notebook_host/*",

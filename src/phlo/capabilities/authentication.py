@@ -212,6 +212,8 @@ class StaticAuthenticationProvider(AuthenticationProvider):
                 auth_method="bearer_token",
                 path=request_context.path,
             )
+            # Someone who says who they are is not whoever is at this computer.
+            return AuthResult(authenticated=False, reason_code="invalid_token")
 
         if self._dev_mode:
             dev_principal = AuthPrincipal(

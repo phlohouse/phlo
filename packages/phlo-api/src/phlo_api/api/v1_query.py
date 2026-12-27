@@ -9,7 +9,7 @@ import io
 import json
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from functools import partial
 from typing import Any, Literal
@@ -97,6 +97,10 @@ _MAX_CATALOG_TABLES = 5000
 _QUERY_BUDGET = ReadOnlyQueryBudget(
     rows=_MAX_DOWNLOAD_ROWS, response_bytes=2 * 1024 * 1024, seconds=120, admission_wait=10
 )
+
+
+# A chart holds more than a page does, and nothing of it is kept.
+_ROWS_BUDGET = replace(_QUERY_BUDGET, response_bytes=32 * 1024 * 1024)
 
 
 class CatalogSchema(WireModel):
@@ -378,8 +382,13 @@ class QuerySession:
         access: OwnWork | None = None,
         typed: str | None = None,
         name: str | None = None,
+        budget: ReadOnlyQueryBudget = _QUERY_BUDGET,
+        keep: bool = True,
     ) -> None:
         self.id = query_id
+        self.budget = budget
+        # Whether the answer goes into the history. A dashboard asks the same all day.
+        self.keep = keep
         # What someone wrote. ``sql`` is what the engine made of it.
         self.typed = typed
         self.access = access
@@ -570,10 +579,10 @@ def _audit_query(
 
 
 def _prepare_query_attempt(
-    request: Request, env: Environment, *, operation: str, sql: str
+    request: Request, env: Environment, *, operation: str, sql: str, sessions: bool = True
 ) -> Workspace:
     try:
-        workspace = _workspace(request, env)
+        workspace = _workspace(request, env, sessions=sessions)
     except Exception:
         _audit_query(
             request,
@@ -701,7 +710,7 @@ async def _execute_session(session: QuerySession) -> None:
     def progress(words: str) -> None:
         session.doing = words
 
-    budget = _QUERY_BUDGET
+    budget = session.budget
     try:
         if session.access is not None:
             await run_own_sql(session.access)
@@ -773,7 +782,7 @@ async def _execute_session(session: QuerySession) -> None:
 
 async def _keep_execution(session: QuerySession, workspace: Workspace, executed: str) -> None:
     """Keep a finished query and its answer in the API's database, where there is one."""
-    if not get_process_settings().api_database_url:
+    if not session.keep or not get_process_settings().api_database_url:
         return
     from phlo_api.incidents import persist_query_execution
 
@@ -1452,6 +1461,58 @@ async def v1_query_submit(
     )
     _remember_session(session)
     return _query_view(session)
+
+
+async def _caller_left(request: Request) -> None:
+    """Return when the caller hangs up. `is_disconnected` never sees it behind middleware."""
+    while (await request.receive())["type"] != "http.disconnect":
+        pass
+
+
+@router.post("/queries/rows", response_model=QueryResult)
+async def v1_query_rows(request: Request, env: Environment, payload: QueryRequest) -> Response:
+    """Run a query and answer with its rows, for a program that waits. It changes nothing."""
+    payload = payload.model_copy(update={"read_only": True})
+    workspace = _prepare_query_attempt(
+        request, env, operation="query.attempt", sql=payload.sql, sessions=False
+    )
+    try:
+        refuse_own_statement(payload.sql)
+        _check_engine(workspace, payload)
+        sql, _ = await _checked_sql(request, env, workspace, payload)
+    except (ReadOnlyQueryInvalid, StatementInvalid, QueryDeniedError) as exc:
+        _audit_query(
+            request,
+            operation="query.attempt",
+            target=f"{env}:{workspace.nessie_ref}",
+            sql=payload.sql,
+            outcome="denied",
+        )
+        if isinstance(exc, QueryDeniedError):
+            raise
+        raise UnprocessableInputError(str(exc)) from exc
+    session = QuerySession(
+        query_id=uuid4().hex,
+        actor=_actor(request),
+        env=env,
+        nessie_ref=workspace.nessie_ref,
+        sql=sql,
+        workspace=workspace,
+        row_limit=payload.row_limit,
+        budget=_ROWS_BUDGET,
+        keep=False,
+    )
+    running = asyncio.create_task(_execute_session(session))
+    leaving = asyncio.create_task(_caller_left(request))
+    await asyncio.wait({running, leaving}, return_when=asyncio.FIRST_COMPLETED)
+    leaving.cancel()
+    # Nobody waits for the answer of a chart that was closed.
+    session.cancel_requested = not running.done()
+    await running
+    if session.status != "completed" or session.result is None:
+        raise UnprocessableInputError(session.error or "The query was stopped.")
+    answer = await asyncio.to_thread(QueryResult(**session.result).model_dump_json)
+    return Response(answer, media_type="application/json")
 
 
 @router.post("/queries/explain", response_model=QuerySessionView, status_code=202)
