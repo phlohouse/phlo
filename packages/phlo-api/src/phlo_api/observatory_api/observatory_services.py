@@ -19,8 +19,10 @@ import shutil
 import socket
 import subprocess
 from collections.abc import Iterable, Mapping, Sequence
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import yaml
 from phlo.config.env import load_project_env
@@ -262,52 +264,67 @@ def docker_status_from_container(
     return "unknown", ObservatoryHealth(state="unknown", message=status_text or None)
 
 
-def docker_inspect_container(container_id: str) -> DockerInspectContainer | None:
-    """Inspect via the CLI, distinguishing unavailability from malformed responses."""
-    if not container_id:
-        return None
+def docker_inspect_containers(ids: Iterable[str]) -> dict[str, DockerInspectContainer]:
+    """Inspect containers together; one that is gone or cannot be asked about is left out."""
+    wanted = [container_id for container_id in dict.fromkeys(ids) if container_id]
+    if not wanted:
+        return {}
+    socket_path = docker_context_socket()
+    if socket_path is not None:
+        found = docker_socket_inspect(socket_path, wanted)
+        if found is not None:
+            return found
+    return _docker_cli_inspect(wanted)
+
+
+def _docker_cli_inspect(wanted: Sequence[str]) -> dict[str, DockerInspectContainer]:
+    """Ask with one ``docker inspect``, as each start of the program takes tens of milliseconds."""
     docker_cli = docker_cli_path()
     if docker_cli is None:
-        return None
-    command = [docker_cli, "inspect", container_id]
+        return {}
     try:
         result = subprocess.run(
-            command,
+            [docker_cli, "inspect", "--type", "container", *wanted],
             capture_output=True,
             text=True,
             check=False,
             timeout=DOCKER_PS_TIMEOUT_SECONDS,
         )
     except (OSError, subprocess.TimeoutExpired):
-        return None
-    if result.returncode != 0:
-        return None
+        return {}
+    # It ends with 1 when one of them is gone, and still prints the others.
+    if result.returncode != 0 and not result.stdout.strip():
+        return {}
     try:
         payload = json.loads(result.stdout)
     except json.JSONDecodeError as exc:
         raise DockerPayloadError("Docker inspect returned invalid JSON") from exc
-    if not isinstance(payload, list) or len(payload) != 1:
-        raise DockerPayloadError("Docker inspect must return one container")
-    return parse_docker_payload(DockerInspectContainer, payload[0])
+    if not isinstance(payload, list) or len(payload) > len(wanted):
+        raise DockerPayloadError("Docker inspect must return one entry for each container")
+    if len(payload) < len(wanted):
+        if result.returncode == 0:
+            raise DockerPayloadError("Docker inspect must return one entry for each container")
+        wanted = [found for found in wanted if any(_has_id(item, found) for item in payload)]
+    # Docker answers in the order it was asked.
+    return {
+        container_id: parse_docker_payload(DockerInspectContainer, item)
+        for container_id, item in zip(wanted, payload, strict=False)
+    }
 
 
-def docker_runtime_metadata(
-    container: DockerPsContainer | DockerInspectContainer | Mapping[str, Any],
-) -> dict[str, Any]:
-    """Extract restart, exit, and health-probe metadata, inspecting the container if needed."""
-    if not isinstance(container, (DockerPsContainer, DockerInspectContainer)):
-        container = (
-            parse_docker_payload(DockerInspectContainer, container)
-            if "RestartCount" in container or isinstance(container.get("State"), Mapping)
-            else ps_container(container)
-        )
-    inspected = (
-        container
-        if isinstance(container, DockerInspectContainer)
-        else docker_inspect_container(container.id)
-    )
-    if inspected is None:
-        return {}
+def _has_id(item: object, container_id: str) -> bool:
+    return isinstance(item, Mapping) and str(item.get("Id") or "").startswith(container_id)
+
+
+def docker_runtime_metadata_by_id(
+    containers: Iterable[DockerPsContainer | Mapping[str, Any]],
+) -> dict[str, dict[str, Any]]:
+    """Restarts, exits and health checks of each container, which are inspected in one go."""
+    found = docker_inspect_containers(ps_container(container).id for container in containers)
+    return {container_id: _runtime_metadata(inspected) for container_id, inspected in found.items()}
+
+
+def _runtime_metadata(inspected: DockerInspectContainer) -> dict[str, Any]:
     state = inspected.state
     health = state.health
     recent_health_exits = [entry.exit_code for entry in health.log if entry.exit_code != 0]
@@ -365,15 +382,14 @@ def scoped_service_observations(
 ) -> dict[str, tuple[ServiceStatus, ObservatoryHealth]]:
     """Observe only the explicitly bound project, keeping failed replicas visible."""
     observations: dict[str, tuple[ServiceStatus, ObservatoryHealth]] = {}
-    for container in containers:
-        labels = container_labels(container)
-        if labels.get("com.docker.compose.project") != compose_project:
-            continue
-        name = labels.get("com.docker.compose.service")
+    ours = _of_project(containers, compose_project)
+    runtime = docker_runtime_metadata_by_id(ours)
+    for container in ours:
+        name = container.labels.get("com.docker.compose.service")
         if not name:
             continue
         status, health = docker_status_from_container(container)
-        metadata = docker_runtime_metadata(container)
+        metadata = runtime.get(container.id, {})
         health = health_with_runtime_evidence(health, metadata)
         if status == "stopped" and metadata.get("ended_on_request"):
             health = STOPPED_BY_SOMEONE
@@ -388,6 +404,16 @@ def scoped_service_observations(
         if current is None or rank[health.state] > rank[current[1].state]:
             observations[name] = (status, health)
     return observations
+
+
+def _of_project(
+    containers: Iterable[DockerPsContainer | Mapping[str, Any]], compose_project: str
+) -> list[DockerPsContainer]:
+    return [
+        container
+        for container in map(ps_container, containers)
+        if container.labels.get("com.docker.compose.project") == compose_project
+    ]
 
 
 def container_labels(container: DockerPsContainer | Mapping[str, Any]) -> dict[str, str]:
@@ -452,6 +478,75 @@ def docker_socket_json(path: str, socket_path: str = DOCKER_SOCKET) -> Any:
         return None
     finally:
         connection.close()
+
+
+def docker_context_socket() -> str | None:
+    """The Unix socket that the Docker CLI itself would use here, or None when it uses another way.
+
+    Asking the engine directly takes a few milliseconds. Starting the CLI takes many times
+    that, which every page of Observatory would wait for.
+    """
+    docker_cli = docker_cli_path()
+    if docker_cli is None:
+        return None
+    config = Path(os.environ.get("DOCKER_CONFIG") or Path.home() / ".docker") / "config.json"
+    try:
+        changed = config.stat().st_mtime_ns
+    except OSError:
+        changed = 0
+    host = _docker_context_host(
+        docker_cli, os.environ.get("DOCKER_HOST"), os.environ.get("DOCKER_CONTEXT"), changed
+    )
+    if not host.startswith("unix://"):
+        return None
+    socket_path = host.removeprefix("unix://")
+    return socket_path if Path(socket_path).exists() else None
+
+
+@lru_cache(maxsize=8)
+def _docker_context_host(
+    docker_cli: str, host: str | None, context: str | None, config_changed: int
+) -> str:
+    """Ask the CLI once for as long as nothing that it goes by changes."""
+    del context, config_changed
+    if host:
+        return host
+    try:
+        result = subprocess.run(
+            [docker_cli, "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=DOCKER_PS_TIMEOUT_SECONDS,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
+def docker_socket_inspect(
+    socket_path: str, wanted: Iterable[str]
+) -> dict[str, DockerInspectContainer] | None:
+    """Inspect over one connection; None when the engine does not answer there."""
+    found: dict[str, DockerInspectContainer] = {}
+    connection = UnixSocketHTTPConnection(socket_path)
+    try:
+        for container_id in wanted:
+            connection.request("GET", f"/containers/{quote(container_id, safe='')}/json")
+            response = connection.getresponse()
+            body = response.read()
+            if response.status == 404:
+                continue
+            if response.status >= 400:
+                return None
+            found[container_id] = parse_docker_payload(DockerInspectContainer, json.loads(body))
+    except json.JSONDecodeError as exc:
+        raise DockerPayloadError("Docker Engine returned invalid JSON") from exc
+    except (OSError, http.client.HTTPException):
+        return None
+    finally:
+        connection.close()
+    return found
 
 
 def normalize_docker_api_container(container: object) -> DockerPsContainer:
@@ -520,14 +615,27 @@ def docker_ps_containers(*filters: str) -> list[DockerPsContainer] | None:
     return parse_docker_ps_output(result.stdout)
 
 
-def load_docker_containers() -> list[DockerPsContainer]:
-    """Load all containers via the Docker CLI, falling back to the Engine socket API."""
-    containers = docker_ps_containers()
+def load_docker_containers(compose_project: str | None = None) -> list[DockerPsContainer]:
+    """Load all containers, from the engine that the Docker CLI would ask if there is one.
+
+    With ``compose_project`` only that project's: the engine needs time for each one it lists.
+    """
+    label = f"com.docker.compose.project={compose_project}" if compose_project else None
+    path = "/containers/json?all=1"
+    if label:
+        path += f"&filters={quote(json.dumps({'label': [label]}))}"
+    socket_path = docker_context_socket()
+    if socket_path is not None:
+        payload = docker_socket_json(path, socket_path=socket_path)
+        if isinstance(payload, list):
+            return [normalize_docker_api_container(container) for container in payload]
+
+    containers = docker_ps_containers(*([f"label={label}"] if label else []))
     if containers is not None:
         return containers
 
     for socket_path in docker_socket_candidates():
-        payload = docker_socket_json("/containers/json?all=1", socket_path=socket_path)
+        payload = docker_socket_json(path, socket_path=socket_path)
         if payload is not None:
             if not isinstance(payload, list):
                 raise DockerPayloadError("Docker container list must be an array")
@@ -539,14 +647,7 @@ def load_project_docker_containers(project_root: Path | None) -> list[DockerPsCo
     """Load containers belonging to the project's compose project, empty when unknown."""
     compose_project = project_compose_name(project_root)
     if compose_project:
-        containers = docker_ps_containers(f"label=com.docker.compose.project={compose_project}")
-        if containers is not None:
-            return containers
-        return [
-            container
-            for container in load_docker_containers()
-            if container_labels(container).get("com.docker.compose.project") == compose_project
-        ]
+        return load_docker_containers(compose_project)
     return []
 
 
@@ -665,11 +766,10 @@ def load_docker_service_statuses(
     if not compose_project:
         return statuses
 
-    for container in containers:
-        labels = container_labels(container)
-        if labels.get("com.docker.compose.project") != compose_project:
-            continue
-        name = ps_container(container).name
+    ours = _of_project(containers, compose_project)
+    runtime = docker_runtime_metadata_by_id(ours)
+    for container in ours:
+        name = container.name
         service_id = compose_service_name(container) or service_name_from_container(
             name, service_ids
         )
@@ -678,7 +778,7 @@ def load_docker_service_statuses(
         if service_id is None:
             continue
         status, health = docker_status_from_container(container)
-        runtime_metadata = docker_runtime_metadata(container)
+        runtime_metadata = runtime.get(container.id, {})
         health = health_with_runtime_evidence(health, runtime_metadata)
         current = statuses.get(service_id)
         if (
@@ -706,11 +806,10 @@ def load_docker_service_metadata(
     if not compose_project:
         return metadata_by_service
 
-    for container in containers:
-        labels = container_labels(container)
-        if labels.get("com.docker.compose.project") != compose_project:
-            continue
-        name = ps_container(container).name
+    ours = _of_project(containers, compose_project)
+    runtime = docker_runtime_metadata_by_id(ours)
+    for container in ours:
+        name = container.name
         service_id = compose_service_name(container) or service_name_from_container(
             name, service_ids
         )
@@ -718,7 +817,7 @@ def load_docker_service_metadata(
             service_id = service_name_from_container(name, service_ids)
         if service_id is None:
             continue
-        metadata_by_service[service_id] = docker_runtime_metadata(container)
+        metadata_by_service[service_id] = runtime.get(container.id, {})
     return metadata_by_service
 
 
@@ -733,15 +832,15 @@ def runtime_services_from_containers(
         return []
 
     services: list[ObservatoryService] = []
-    for container in containers:
-        labels = container_labels(container)
-        if labels.get("com.docker.compose.project") != compose_project:
-            continue
+    ours = _of_project(containers, compose_project)
+    runtime = docker_runtime_metadata_by_id(ours)
+    for container in ours:
+        labels = container.labels
         service_id = compose_service_name(container)
         if not service_id or service_id in known_ids:
             continue
         status, health = docker_status_from_container(container)
-        runtime_metadata = docker_runtime_metadata(container)
+        runtime_metadata = runtime.get(container.id, {})
         health = health_with_runtime_evidence(health, runtime_metadata)
         services.append(
             ObservatoryService(

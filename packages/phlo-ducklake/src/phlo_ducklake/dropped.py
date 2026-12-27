@@ -38,16 +38,86 @@ class NamedRange:
 
 
 def _ranges(conn: Any, metadata: str, where: str, values: list[Any]) -> list[NamedRange]:
+    return [found for found, _live in _ranges_and_live(conn, metadata, where, values)]
+
+
+def _ranges_and_live(
+    conn: Any, metadata: str, where: str, values: list[Any]
+) -> list[tuple[NamedRange, bool]]:
+    """The ranges, the newest first, and whether each is there now, in a schema that is too."""
     return [
-        NamedRange(int(table_id), int(begin), None if end is None else int(end), schema, name)
-        for table_id, begin, end, schema, name in conn.execute(
+        (
+            NamedRange(int(table_id), int(begin), None if end is None else int(end), schema, name),
+            end is None and schema_end is None,
+        )
+        for table_id, begin, end, schema, name, schema_end in conn.execute(
             "SELECT DISTINCT t.table_id, t.begin_snapshot, t.end_snapshot, s.schema_name, "
-            f"t.table_name FROM {metadata}.ducklake_table t "
+            f"t.table_name, s.end_snapshot FROM {metadata}.ducklake_table t "
             f"JOIN {metadata}.ducklake_schema s ON s.schema_id = t.schema_id "
             f"WHERE {where} ORDER BY t.begin_snapshot DESC",
             values,
         ).fetchall()
     ]
+
+
+class _Ranges:
+    """The ranges of the tables that one table can have been, read a name at a time.
+
+    A table that is built again every day has been a different one each day. Asking for
+    those one after the other takes longer every day.
+    """
+
+    def __init__(self, conn: Any, metadata: str) -> None:
+        self._conn, self._metadata = conn, metadata
+        self._read: set[tuple[str, str]] = set()
+        self._tables: dict[int, list[NamedRange]] = {}
+        self._live: dict[tuple[str, str], int] = {}
+
+    def _read_name(self, namespace: str, table: str) -> None:
+        """Read every range of every table that ever had this name."""
+        if (namespace, table) in self._read:
+            return
+        self._read.add((namespace, table))
+        self._keep(
+            f"t.table_id IN (SELECT n.table_id FROM {self._metadata}.ducklake_table n "
+            f"JOIN {self._metadata}.ducklake_schema m ON m.schema_id = n.schema_id "
+            "WHERE m.schema_name = ? AND n.table_name = ?)",
+            [namespace, table],
+        )
+
+    def _keep(self, where: str, values: list[Any]) -> None:
+        found: dict[int, list[NamedRange]] = {}
+        for one, live in _ranges_and_live(self._conn, self._metadata, where, values):
+            known = found.setdefault(one.table_id, [])
+            if one not in known:
+                known.append(one)
+            if live:
+                self._live.setdefault((one.namespace, one.table), one.table_id)
+        self._tables.update(found)
+
+    def current(self, name: TableName) -> int | None:
+        """The table that has this name now."""
+        self._read_name(name.namespace, name.table)
+        return self._live.get((name.namespace, name.table))
+
+    def of(self, table_id: int) -> list[NamedRange]:
+        """The names of one table, the newest first."""
+        if table_id not in self._tables:
+            self._keep("t.table_id = ?", [table_id])
+        return self._tables.get(table_id, [])
+
+    def ended_as(self, first: NamedRange) -> int | None:
+        """The older table that ended with the name of ``first`` where that begins."""
+        self._read_name(first.namespace, first.table)
+        ended = [
+            one
+            for ranges in self._tables.values()
+            for one in ranges
+            if (one.namespace, one.table) == (first.namespace, first.table)
+            and one.end == first.begin
+            and one.table_id < first.table_id
+        ]
+        return max(ended, key=lambda one: one.begin).table_id if ended else None
 
 
 def names_of(conn: Any, metadata: str, name: TableName) -> list[NamedRange]:
@@ -56,32 +126,21 @@ def names_of(conn: Any, metadata: str, name: TableName) -> list[NamedRange]:
     A table that was brought back is a new one to DuckLake, and so is one that was
     built again. Its history goes on in the table that it was before.
     """
-    found = _ranges(
-        conn,
-        metadata,
-        "s.schema_name = ? AND t.table_name = ? AND t.end_snapshot IS NULL "
-        "AND s.end_snapshot IS NULL",
-        [name.namespace, name.table],
-    )
+    known = _Ranges(conn, metadata)
     ranges: list[NamedRange] = []
-    table_id = found[0].table_id if found else None
+    table_id = known.current(name)
     while table_id is not None:
-        older = _ranges(conn, metadata, "t.table_id = ?", [table_id])
+        older = known.of(table_id)
         ranges.extend(older)
-        table_id = _before(conn, metadata, older[-1]) if older else None
+        table_id = _before(conn, metadata, known, older[-1]) if older else None
     return ranges
 
 
-def _before(conn: Any, metadata: str, first: NamedRange) -> int | None:
+def _before(conn: Any, metadata: str, known: _Ranges, first: NamedRange) -> int | None:
     """The table that this one took the place of."""
     # CREATE OR REPLACE ends one table and begins another in the same snapshot.
-    replaced = _ranges(
-        conn,
-        metadata,
-        "s.schema_name = ? AND t.table_name = ? AND t.end_snapshot = ? AND t.table_id < ?",
-        [first.namespace, first.table, first.begin, first.table_id],
-    )
-    return replaced[0].table_id if replaced else _undropped_in(conn, metadata, first.begin)
+    replaced = known.ended_as(first)
+    return replaced if replaced is not None else _undropped_in(conn, metadata, first.begin)
 
 
 def _undropped_in(conn: Any, metadata: str, snapshot: int) -> int | None:

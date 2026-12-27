@@ -43,28 +43,48 @@ def _belongs(service: ServiceDefinition | None) -> bool:
     )
 
 
+class Tools:
+    """What the project's Compose file has beside its processes, read once.
+
+    ``known`` is what ``ServiceDiscovery().discover()`` says, when the caller asked that already.
+    """
+
+    def __init__(self, root: Path, known: Mapping[str, ServiceDefinition] | None = None) -> None:
+        self.rendered = _rendered(root, known)
+        # The tools and helpers the project has in containers, without ways to processes.
+        self.names: list[str] = []
+        if self.rendered:
+            known = ServiceDiscovery().discover() if known is None else known
+            self.names = sorted(name for name in self.rendered if not is_process(known[name]))
+
+    @property
+    def lasting(self) -> list[str]:
+        """The ones that stay up, so not the jobs that prepare them."""
+        return [name for name in self.names if not is_job(self.rendered[name])]
+
+
+def _rendered(root: Path, known: Mapping[str, ServiceDefinition] | None = None) -> dict[str, Any]:
+    compose_file = root / ".phlo" / "docker-compose.yml"
+    if not compose_file.is_file() or not runs_without_containers(root):
+        return {}
+    found = (load_yaml(compose_file.read_text(encoding="utf-8")) or {}).get("services") or {}
+    known = ServiceDiscovery().discover() if known is None else known
+    return found if all(_belongs(known.get(name)) for name in found) else {}
+
+
 def rendered(root: Path) -> dict[str, Any]:
     """The Compose services of the project's tools; none for a stack of containers.
 
     A project that moved here from containers can still have that stack's file.
     """
-    compose_file = root / ".phlo" / "docker-compose.yml"
-    if not compose_file.is_file() or not runs_without_containers(root):
-        return {}
-    found = (load_yaml(compose_file.read_text(encoding="utf-8")) or {}).get("services") or {}
-    known = ServiceDiscovery().discover()
-    return found if all(_belongs(known.get(name)) for name in found) else {}
+    return _rendered(root)
 
 
 def names(root: Path) -> list[str]:
     """The tools and helpers the project has in containers, without ways to processes."""
-    if not (found := rendered(root)):
-        return []
-    known = ServiceDiscovery().discover()
-    return sorted(name for name in found if not is_process(known[name]))
+    return Tools(root).names
 
 
 def lasting(root: Path) -> list[str]:
     """The ones that stay up, so not the jobs that prepare them."""
-    found = rendered(root)
-    return [name for name in names(root) if not is_job(found[name])]
+    return Tools(root).lasting

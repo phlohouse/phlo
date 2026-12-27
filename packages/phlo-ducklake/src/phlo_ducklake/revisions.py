@@ -13,11 +13,13 @@ totals are reported as zero. The lake has no refs: only ``main`` is served.
 
 from __future__ import annotations
 
+import threading
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from phlo_ducklake.connection import by_a_person
-from phlo_ducklake.dropped import names_of
+from phlo_ducklake.dropped import NamedRange, names_of
 from phlo_ducklake.names import TableName
 
 if TYPE_CHECKING:
@@ -168,6 +170,77 @@ def _numbered(columns: list[tuple[Any, ...]], ends: dict[int, int | None]) -> li
     return [(numbers[row[0], row[1]], *row[2:]) for row in columns]
 
 
+@dataclass(frozen=True)
+class _Version:
+    """A table as it was in one snapshot of the lake."""
+
+    snapshot_id: int
+    named: NamedRange
+
+
+# The rows that a table had in a snapshot never change, so each version is counted once.
+# The time of the snapshot tells a lake from another that was made in the same place.
+_ROW_COUNTS_KEPT = 50_000
+_row_counts_kept: OrderedDict[tuple[str, str, int, int, str], int] = OrderedDict()
+_row_counts_lock = threading.Lock()
+
+
+def _row_counts(
+    conn: Any, settings: DuckLakeSettings, versions: list[_Version], times: dict[int, str]
+) -> dict[int, int]:
+    """The rows of each version, counting only those that were not counted before."""
+    lake = (settings.attach_path(), str(settings.metadata_schema()))
+    keys = {
+        version.snapshot_id: (
+            *lake,
+            version.named.table_id,
+            version.snapshot_id,
+            times.get(version.snapshot_id, ""),
+        )
+        for version in versions
+    }
+    with _row_counts_lock:
+        counts = {
+            number: _row_counts_kept[key] for number, key in keys.items() if key in _row_counts_kept
+        }
+    catalog = settings.ducklake_catalog_name
+    missing = [version for version in versions if version.snapshot_id not in counts]
+    if missing:
+        counted = conn.execute(
+            " UNION ALL ".join(
+                f"SELECT {version.snapshot_id}, count(*) FROM "
+                f"{TableName(version.named.namespace, version.named.table).qualified(catalog)} "
+                f"AT (VERSION => {version.snapshot_id})"
+                for version in missing
+            )
+        ).fetchall()
+        with _row_counts_lock:
+            for snapshot_id, count in counted:
+                counts[int(snapshot_id)] = int(count)
+                if keys[int(snapshot_id)][-1]:
+                    _row_counts_kept[keys[int(snapshot_id)]] = int(count)
+            while len(_row_counts_kept) > _ROW_COUNTS_KEPT:
+                _row_counts_kept.popitem(last=False)
+    return counts
+
+
+def _file_sizes(
+    conn: Any, metadata: str, table_ids: list[int], snapshots: list[int]
+) -> dict[int, int]:
+    """The bytes in the files of each version."""
+    return {
+        int(snapshot_id): int(size)
+        for snapshot_id, size in conn.execute(
+            "SELECT v.snapshot_id, coalesce(sum(f.file_size_bytes), 0) "
+            "FROM (SELECT unnest(?::BIGINT[]) AS snapshot_id) v "
+            f"JOIN {metadata}.ducklake_data_file f ON list_contains(?::BIGINT[], f.table_id) "
+            "AND f.begin_snapshot <= v.snapshot_id "
+            "AND (f.end_snapshot IS NULL OR f.end_snapshot > v.snapshot_id) GROUP BY 1",
+            [snapshots, table_ids],
+        ).fetchall()
+    }
+
+
 def read_table_revision(
     conn: Any, settings: DuckLakeSettings, name: TableName
 ) -> DuckLakeTableRevision:
@@ -181,7 +254,9 @@ def read_table_revision(
         raise LookupError(f"Table {name} does not exist in the lake")
     table_id = names[0].table_id
     ids = sorted({named.table_id for named in names})
-    history = list(reversed(_table_snapshots(conn, settings, name, limit=HISTORY_LIMIT)))
+    history = list(
+        reversed(_table_snapshots(conn, settings, name, limit=HISTORY_LIMIT, names=names))
+    )
     columns = conn.execute(
         "SELECT table_id, column_id, column_name, column_type, nulls_allowed, begin_snapshot, "
         "end_snapshot "
@@ -199,9 +274,23 @@ def read_table_revision(
         for snapshot_id, snapshot_time, author, extra in conn.execute(
             f"SELECT s.snapshot_id, s.snapshot_time, c.author, c.commit_extra_info "
             f"FROM {metadata}.ducklake_snapshot s "
-            f"LEFT JOIN {metadata}.ducklake_snapshot_changes c USING (snapshot_id)"
+            f"LEFT JOIN {metadata}.ducklake_snapshot_changes c USING (snapshot_id) "
+            "WHERE list_contains(?::BIGINT[], s.snapshot_id)",
+            [[int(entry["snapshot_id"]) for entry in history]],
         ).fetchall()
     }
+    versions = [
+        # The table can have had another name then.
+        _Version(
+            int(entry["snapshot_id"]),
+            next((named for named in names if named.covers(int(entry["snapshot_id"]))), names[0]),
+        )
+        for entry in history
+    ]
+    rows = _row_counts(
+        conn, settings, versions, {number: str(told[0]) for number, told in details.items()}
+    )
+    sizes = _file_sizes(conn, metadata, ids, [version.snapshot_id for version in versions])
     schemas: dict[int, Schema] = {}
     schema_ids: dict[tuple[Field, ...], int] = {}
     snapshots: list[Snapshot] = []
@@ -220,21 +309,9 @@ def read_table_revision(
         )
         schema_id = schema_ids.setdefault(fields, len(schema_ids))
         schemas.setdefault(schema_id, Schema(schema_id=schema_id, fields=fields))
-        # The table can have had another name then.
-        then = next((named for named in names if named.covers(snapshot_id)), names[0])
-        qualified = TableName(then.namespace, then.table).qualified(catalog)
-        records = conn.execute(
-            f"SELECT count(*) FROM {qualified} AT (VERSION => {snapshot_id})"
-        ).fetchone()
-        size = conn.execute(
-            f"SELECT coalesce(sum(file_size_bytes), 0) FROM {metadata}.ducklake_data_file "
-            "WHERE list_contains(?::BIGINT[], table_id) AND begin_snapshot <= ? "
-            "AND (end_snapshot IS NULL OR end_snapshot > ?)",
-            [ids, snapshot_id, snapshot_id],
-        ).fetchone()
         snapshot_time, author, extra = details.get(snapshot_id, (None, None, None))
         changes = entry.get("changes") or {}
-        row_count, bytes_in_files = int(records[0]) if records else 0, int(size[0]) if size else 0
+        row_count, bytes_in_files = rows[snapshot_id], sizes.get(snapshot_id, 0)
         properties = {
             "total-records": str(row_count),
             "total-position-deletes": "0",

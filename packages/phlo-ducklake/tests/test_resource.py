@@ -6,6 +6,7 @@ import dataclasses
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import duckdb
 import pyarrow as pa
@@ -544,3 +545,51 @@ def test_a_decimal_field_keeps_every_digit(store: DuckLakeResource, tmp_path: Pa
     lossy = _parquet(tmp_path, "lossy", id=[3], price=[1], fee=[1.005])
     with pytest.raises(ValueError, match=r"Unsafe cast for raw\.prices\.fee"):
         store.append_parquet(table_name="raw.prices", data_path=lossy)
+
+
+class _Counted:
+    """A connection that keeps the statements that go through it."""
+
+    def __init__(self, conn: Any) -> None:
+        self._conn = conn
+        self.statements: list[str] = []
+
+    def execute(self, statement: str, *args: Any) -> Any:
+        self.statements.append(statement)
+        return self._conn.execute(statement, *args)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._conn, name)
+
+
+def test_reading_a_history_takes_as_many_queries_however_long_it_is(
+    store: DuckLakeResource,
+) -> None:
+    """Observatory's lists read the history of every table, so each query counts."""
+    from phlo_ducklake.revisions import read_table_revision
+
+    def read() -> tuple[int, int, list[str]]:
+        with store.connect(read_only=True) as conn:
+            counted = _Counted(conn)
+            table = read_table_revision(counted, store.settings, store._name("raw.events"))
+        rows = [s.summary.additional_properties["total-records"] for s in table.snapshots()]
+        counting = sum("AT (VERSION" in statement for statement in counted.statements)
+        return len(counted.statements), counting, rows
+
+    with store.connect() as conn:
+        conn.execute("CREATE SCHEMA lake.raw")
+        conn.execute("CREATE TABLE lake.raw.events (id INT)")
+        conn.execute("INSERT INTO lake.raw.events VALUES (1)")
+    first, _, _ = read()
+    with store.connect() as conn:
+        for number in range(2, 12):
+            conn.execute(f"INSERT INTO lake.raw.events VALUES ({number})")
+        # Rebuilt under the same name, as dbt does.
+        conn.execute("CREATE OR REPLACE TABLE lake.raw.events AS SELECT 1 AS id")
+
+    longer, counting, rows = read()
+    assert longer <= first
+    assert counting == 1
+    assert rows[-3:] == ["10", "11", "1"]
+    # What was counted once is not counted again.
+    assert read()[1:] == (0, rows)

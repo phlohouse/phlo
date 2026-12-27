@@ -463,18 +463,20 @@ async def _service_snapshots(target: EnvironmentTarget) -> list[ServiceSnapshot]
     items.update(processes)
     root = project_root()
     here_as_processes = _has_processes(root, target)
-    if target.compose_project and (beside_processes.names(root) or not here_as_processes):
-        containers = await run_sync(load_docker_containers)
+    tools = beside_processes.Tools(root, definitions) if here_as_processes else None
+    if target.compose_project and (tools is None or tools.names):
+        containers = await run_sync(load_docker_containers, target.compose_project)
         observations = await run_sync(
             scoped_service_observations, target.compose_project, containers
         )
-        if here_as_processes:
+        if tools is not None:
             # A container with the name of a process only leads to that process.
-            tools = set(beside_processes.names(root))
-            observations = {name: seen for name, seen in observations.items() if name in tools}
+            observations = {
+                name: seen for name, seen in observations.items() if name in tools.names
+            }
             # Someone who stops a tool takes its container away.
             seen_or_stopped = observations.keys() | processes.keys()
-            for name in set(beside_processes.lasting(root)) - seen_or_stopped:
+            for name in set(tools.lasting) - seen_or_stopped:
                 items[name] = ServiceSnapshot(
                     id=name,
                     status="unhealthy",

@@ -180,6 +180,9 @@ def test_load_docker_containers_allows_multi_stack_local_daemon_latency(monkeypa
     monkeypatch.setattr(
         "phlo_api.observatory_api.observatory_services.docker_cli_path", lambda: "/usr/bin/docker"
     )
+    monkeypatch.setattr(
+        "phlo_api.observatory_api.observatory_services.docker_context_socket", lambda: None
+    )
 
     assert load_docker_containers() == []
     assert observed["timeout"] == DOCKER_PS_TIMEOUT_SECONDS

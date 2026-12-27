@@ -15,6 +15,7 @@ from dataclasses import dataclass, replace
 from hashlib import sha256
 from typing import Any, NoReturn
 from uuid import uuid4
+from weakref import WeakKeyDictionary
 
 from fastapi import HTTPException, Request
 from phlo.capabilities import AuthPrincipal, DecisionContext, ResourceRef
@@ -1208,8 +1209,37 @@ def validate_manifest(app: Any) -> tuple[OperationSpec, ...]:
     return tuple(resolved)
 
 
+_flat_routes_of: WeakKeyDictionary[Any, tuple[list[list[Any]], list[tuple[str, str, Any, str]]]] = (
+    WeakKeyDictionary()
+)
+
+
+def _route_lists(routes: Iterable[Any]) -> list[list[Any]]:
+    """What ``routes`` holds now, and each router that it includes."""
+    own = list(routes)
+    found = [own]
+    for route in own:
+        if (included := getattr(route, "original_router", None)) is not None:
+            found.extend(_route_lists(included.routes))
+    return found
+
+
+def _served_routes(app: Any) -> list[tuple[str, str, Any, str]]:
+    """The routes of ``app``, made into one list again only after one of them changed.
+
+    A route that is missing here would be served without a check, so the routes themselves
+    are compared, and not how many there are.
+    """
+    now = _route_lists(app.routes)
+    known = _flat_routes_of.get(app)
+    if known is None or known[0] != now:
+        known = (now, _http_routes(app.routes))
+        _flat_routes_of[app] = known
+    return known[1]
+
+
 def _route_for_request(app: Any, request: Request) -> tuple[OperationSpec, dict[str, str]] | None:
-    for _name, path, route, prefix in _http_routes(app.routes):
+    for _name, path, route, prefix in _served_routes(app):
         methods = getattr(route, "methods", None)
         if not methods or request.method not in methods:
             continue

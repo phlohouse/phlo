@@ -201,3 +201,21 @@ def test_phlo_yaml_env_counts_for_settings_that_read_only_the_environment(tmp_pa
         assert Typed().limit == cached().limit == 11
     finally:
         source_cache.fall_back_on(None)
+
+
+def test_each_caller_gets_settings_of_its_own(monkeypatch):
+    monkeypatch.setenv("SOURCE_CACHE_LIST", '["a"]')
+    made = []
+
+    def settings() -> _EnvOnly:
+        made.append(1)
+        return _EnvOnly()
+
+    cached = source_cache.per_environment(settings)
+    first = cached()
+    first.source_cache_list.append("mine")
+    first.source_cache_probe = "mine"
+
+    second = cached()
+    assert (second.source_cache_list, second.source_cache_probe) == (["a"], None)
+    assert len(made) == 1

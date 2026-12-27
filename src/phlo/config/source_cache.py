@@ -34,9 +34,13 @@ import stat
 import threading
 from collections import OrderedDict
 from collections.abc import Callable, Mapping
-from pathlib import Path
+from copy import deepcopy
+from enum import Enum
+from pathlib import Path, PurePath
+from types import NoneType
 from typing import Any
 
+from pydantic import BaseModel, SecretStr
 from pydantic_settings import DotEnvSettingsSource, EnvSettingsSource
 from pydantic_settings.sources import PydanticBaseEnvSettingsSource
 
@@ -253,11 +257,10 @@ def per_environment[T](factory: Callable[[], T]) -> Callable[[], T]:
 
     For settings that read only the process environment: the value is built
     again as soon as any environment variable changes, so it is as fresh as
-    building it on every call. Pydantic models are returned as deep copies, so a
-    caller that changes its result, lists included, cannot change what another
-    caller sees.
+    building it on every call. Each caller gets a copy, so one that changes its
+    result, lists included, cannot change what another caller sees.
     """
-    slot: list[tuple[tuple[int, Mapping[str, str] | None], T]] = []
+    slot: list[tuple[tuple[int, Mapping[str, str] | None], T, Callable[[], T]]] = []
 
     @functools.wraps(factory)
     def build() -> T:
@@ -268,13 +271,38 @@ def per_environment[T](factory: Callable[[], T]) -> Callable[[], T]:
         # The project's values are the same object for as long as nothing changed.
         project = _fallback() if _fallback is not None else None
         if current is None or current[0][0] != generation or current[0][1] is not project:
-            current = ((generation, project), factory())
+            value = factory()
+            current = ((generation, project), value, _copier(value))
             slot[:] = [current]
-        value = current[1]
-        copy = getattr(value, "model_copy", None)
-        return copy(deep=True) if callable(copy) else value
+        return current[2]()
 
     return build
+
+
+# Values that nobody can change, so a copy of a model can hold the same ones.
+_UNCHANGEABLE = (str, bytes, int, float, complex, bool, NoneType, SecretStr, PurePath, Enum)
+
+
+def _copier[T](value: T) -> Callable[[], T]:
+    """Return what makes copies of ``value`` that share nothing that can be changed.
+
+    A request asks for settings many times. Nearly every field of them is text, a number
+    or nothing, and a deep copy looks into each one again.
+    """
+    if not isinstance(value, BaseModel):
+        return lambda: value
+    held = {
+        name: item for name, item in value.__dict__.items() if not isinstance(item, _UNCHANGEABLE)
+    }
+    if value.__pydantic_extra__ or value.__pydantic_private__:
+        return lambda: value.model_copy(deep=True)
+
+    def copy_of() -> T:
+        made = value.model_copy()
+        made.__dict__.update({name: deepcopy(item) for name, item in held.items()})
+        return made
+
+    return copy_of
 
 
 def clear() -> None:
