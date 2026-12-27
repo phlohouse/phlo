@@ -1,4 +1,4 @@
-"""How the chat finds, offers and does the actions that every agent can ask for.
+"""How the chat offers and does the actions that every agent can ask for.
 
 It goes through the same list and the same requests as a program with the API's address
 (:mod:`phlo_api.actions`). An offer is checked at once, so that the model hears why it
@@ -12,6 +12,7 @@ import asyncio
 import json
 from collections.abc import Awaitable, Callable, Mapping
 from contextlib import suppress
+from functools import partial
 from typing import Any
 
 from phlo import project_files
@@ -32,6 +33,7 @@ from phlo_api.assistant.asking import (
 )
 from phlo_api.assistant.lookups import LookupRefused
 from phlo_api.assistant.outcomes import how_it_went, in_words
+from phlo_api.assistant.phlo_itself import LOOK_AT_PHLO, look_at_phlo, sees_everything
 
 WRITES_A_FILE = "project_file_write"
 RUNS_A_COMMAND = "command_run"
@@ -49,23 +51,12 @@ OFFERED = (
 _HERE = frozenset({WRITES_A_FILE, RUNS_A_COMMAND})
 _MOST_OFFERS = 6
 _MOST_DONE = 12
-_FOUND = 12
 _LOOKS_EVERY = 1.0
 _WAITS = 600.0
 _ARGUMENTS = {"type": "string", "description": "What the action takes, as a JSON object."}
 
-_FINDS = (
-    ModelTool(
-        "find_actions",
-        "Search everything that can be done in phlo, such as schedules, checks, incidents, "
-        "branches, backups, services, access and settings.",
-        answer_shape(words={"type": "string", "description": "What it is about, in a few words."}),
-    ),
-    ModelTool(
-        "look_at_action",
-        "What one action does and takes. Use it before you offer the action.",
-        answer_shape(action=TEXT),
-    ),
+_TOOLS = (
+    LOOK_AT_PHLO,
     ModelTool(
         "offer_actions",
         "Offer one action, or several that are done in order with one press of a button. For all "
@@ -85,33 +76,14 @@ _FINDS = (
 )
 _READ = ModelTool(
     "read_with_action",
-    "Look something up with an action that only reads. find_actions says which those are.",
+    "Look something up with an action that only reads. Your list of phlo says which those are.",
     answer_shape(action=TEXT, arguments=_ARGUMENTS),
 )
 
 
 def action_tools(asking: Asking) -> list[ModelTool]:
     """The tools of the list. What each action needs is checked when it is offered."""
-    return [*_FINDS, *((_READ,) if _sees_everything(asking) else ())]
-
-
-def _without_env(takes: Mapping[str, Any]) -> dict[str, Any]:
-    """What an action takes, but for the environment, which phlo fills in."""
-    fields = {name: kind for name, kind in takes.get("properties", {}).items() if name != "env"}
-    needs = [name for name in takes.get("required", ()) if name != "env"]
-    return {
-        **{key: value for key, value in takes.items() if key not in {"properties", "required"}},
-        "properties": fields,
-        "required": needs,
-    }
-
-
-def _sees_everything(asking: Asking) -> bool:
-    """An answer of any action can hold rows, errors, logs or files."""
-    settings = asking.assistant.settings
-    return (
-        settings.show_rows and settings.show_errors and settings.show_logs and settings.show_files
-    )
+    return [*_TOOLS, *((_READ,) if sees_everything(asking) else ())]
 
 
 class Acting:
@@ -127,52 +99,16 @@ class Acting:
         self.offers: list[dict[str, Any]] = []
         self._step, self._so_far = step, so_far
         self.does: dict[str, Callable[[Mapping[str, str]], Awaitable[str]]] = {
-            "find_actions": self._find,
-            "look_at_action": self._look,
+            "look_at_phlo": partial(look_at_phlo, asking),
             "offer_actions": self._offer,
             "read_with_action": self._read,
         }
 
-    async def _find(self, given: Mapping[str, str]) -> str:
-        words = given["words"].strip()
-        await self._step("search", f"What phlo can do about {words}")
-        reads = _sees_everything(self.asking)
-        only = {} if reads else {"changes": True}
-        found = await self.asking.lookups.get("actions", q=words, limit=_FOUND, **only)
-        lines = [
-            f"- {one['name']}: {one['does']}" + (" (only reads)" if one["looks"] else "")
-            for one in found["items"]
-            if one["level"] != "never"
-        ]
-        if self.asking.may.here:
-            lines += [
-                f"- {RUNS_A_COMMAND} with `{one['command']}`: {one['does']}"
-                for one in found["commands"]
-            ]
-        return "\n".join(lines) or "Nothing fits. Try other words."
-
-    async def _look(self, given: Mapping[str, str]) -> str:
-        name = given["action"].strip().strip("`")
-        found = await self.asking.lookups.get(f"actions/{name}")
-        gives, takes = found["person_gives"], _without_env(found["takes"])
-        env = self.asking.lookups.env
-        return "\n".join(
-            [
-                f"{found['name']}: {found['does']}",
-                f"It takes: {json.dumps(takes)}",
-                *(
-                    [f"It is for {env}. Give another env only when the person named one."]
-                    if "env" in found["takes"].get("properties", {})
-                    else []
-                ),
-                *([f"Leave out {', '.join(gives)}: the person gives that."] if gives else []),
-            ]
-        )
-
     async def _read(self, given: Mapping[str, str]) -> str:
         name = given["action"].strip().strip("`")
         arguments = await self._in_env(name, _json(given["arguments"] or "{}", dict))
-        await self._step("search", name.replace("_", " ").replace(".", " "))
+        listed = await self.asking.lookups.get(f"actions/{name}")
+        await self._step("search", f"In this project: {listed['title']}")
         found = await self.asking.lookups.post(f"actions/{name}/look", {"arguments": arguments})
         self.asking.show(ROWS, ERROR_TEXT, OUTPUT, FILE_DATA)
         if not found["works"]:

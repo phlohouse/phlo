@@ -275,7 +275,7 @@ class DLTIngestionProvider(IngestionProviderPlugin):
 
     def get_decorator(self) -> Callable:
         """Return the ``@phlo_ingestion`` decorator."""
-        from phlo_dlt import phlo_ingestion
+        from phlo_dlt.decorator import phlo_ingestion
 
         return phlo_ingestion
 

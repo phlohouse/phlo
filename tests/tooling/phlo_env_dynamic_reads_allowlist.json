@@ -1,20 +1,4 @@
 {
-  "packages/phlo-airbyte/src/phlo_airbyte/secrets.py": [
-    "name"
-  ],
-  "packages/phlo-files/src/phlo_files/secrets.py": [
-    "name"
-  ],
-  "packages/phlo-fivetran/src/phlo_fivetran/secrets.py": [
-    "name"
-  ],
-  "packages/phlo-otel/src/phlo_otel/provider.py": [
-    "exporter_env",
-    "signal_endpoint_env"
-  ],
-  "packages/phlo-testing/src/phlo_testing/profile_harness.py": [
-    "key"
-  ],
   "src/phlo/application/observability.py": [
     "key"
   ],
@@ -45,5 +29,24 @@
   ],
   "src/phlo/telemetry.py": [
     "name"
+  ],
+  "packages/phlo-airbyte/src/phlo_airbyte/secrets.py": [
+    "name"
+  ],
+  "packages/phlo-api/src/phlo_api/assistant/phlo_itself.py": [
+    "name"
+  ],
+  "packages/phlo-files/src/phlo_files/secrets.py": [
+    "name"
+  ],
+  "packages/phlo-fivetran/src/phlo_fivetran/secrets.py": [
+    "name"
+  ],
+  "packages/phlo-otel/src/phlo_otel/provider.py": [
+    "exporter_env",
+    "signal_endpoint_env"
+  ],
+  "packages/phlo-testing/src/phlo_testing/profile_harness.py": [
+    "key"
   ]
 }

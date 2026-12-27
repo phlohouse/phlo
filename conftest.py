@@ -104,15 +104,15 @@ _register_workspace_plugins()
 def _log_to_no_file() -> None:
     """Keep phlo's log file out of this checkout.
 
-    Importing phlo sets its logging up, and here the project it finds is the checkout,
-    so the tests would write to the developer's own ``.phlo/logs``.
+    The first logger sets phlo's logging up, and here the project it finds is the checkout,
+    so the tests would write to the developer's own ``.phlo/logs``. This comes before it.
     """
-    module = sys.modules.get("phlo.logging")
-    if module is not None:
-        settings = dataclasses.replace(
-            module.LoggingSettings.from_settings(), log_file_template=None
-        )
-        module.setup_logging(settings, force=True)
+    try:
+        from phlo.logging import LoggingSettings, setup_logging
+    except ImportError:  # The release harness tests run without phlo.
+        return
+    settings = dataclasses.replace(LoggingSettings.from_settings(), log_file_template=None)
+    setup_logging(settings, force=True)
 
 
 _log_to_no_file()

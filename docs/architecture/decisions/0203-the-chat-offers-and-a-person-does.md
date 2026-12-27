@@ -28,6 +28,7 @@ A model that reads files and changes things is a risk of another kind. A text in
 10. **The chat may open a page, and nothing on it.** It names a page from a fixed list, and phlo checks that the thing is there for this person. It opens by itself only when they asked for that, and never over something that they typed. Otherwise there is a button.
 11. **The web is read apart from the chat.** The provider's own search does it, so phlo visits no page and needs no key of a search engine. A provider says that it can with the capability `WebReader`. Whoever reads the pages is a request of its own that holds one question. It has no conversation, no table and no tool of phlo, so a page has nothing there to steal or to use.
 12. **Data closes the way out.** The question is the only thing that goes out. Once the chat has seen rows, errors, logs or data files, also in an earlier answer that it still remembers, a person reads each question and presses a button. After it read a page, its offers wait for a person, whatever `agents.actions` allows. Both are rules in phlo and not requests to the model. `search_web` turns all of it off.
+13. **It knows phlo from the start.** Every action and command that phlo has stands in its instructions by name, so it has no search for them. What one of them takes, and how a name in Python such as `phlo.ingest.dlt` works, it reads from the phlo that is installed. Phlo refuses a question to the web that names phlo: a page can describe another version, or be wrong.
 
 ## Consequences
 
@@ -37,6 +38,7 @@ A model that reads files and changes things is a risk of another kind. A text in
 - Every step is a job of the host helper, with a record of who asked for it. Without the helper, the chat can only offer changes to models.
 - A model has more rounds of looking, 16 instead of 8, so a hard question costs more. The monthly limit still holds.
 - A question about the web can name tables and columns or quote code. The guide says so.
+- The list of actions and commands adds about 3,500 tokens to each question. Both providers keep the start of a chat and charge less for it the next time.
 
 ## Alternatives considered
 

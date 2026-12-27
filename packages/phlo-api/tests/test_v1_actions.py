@@ -197,7 +197,7 @@ def test_an_action_says_what_it_takes_and_who_decides(root: Path, admin: TestCli
 
 def test_commands_are_found_too(admin: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     commands = [{"command": "phlo contracts check", "does": "Check contracts", "takes": ["--json"]}]
-    monkeypatch.setattr(sys.modules["phlo_api.api.v1_actions"], "_commands", commands)
+    monkeypatch.setattr(sys.modules["phlo_api.actions.commands"], "_known", commands)
     found = admin.get("/api/v1/actions?q=contracts check").json()
     assert found["commands"] == commands
     assert admin.get("/api/v1/actions?q=zebra").json()["commands"] == []
