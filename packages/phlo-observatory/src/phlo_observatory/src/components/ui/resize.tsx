@@ -84,7 +84,7 @@ export function ResizeLine({
     event.preventDefault()
   }
 
-  // A separator that can be moved is a control, which these two rules don't know.
+  // reason: a separator that can be moved is a control, which these two rules don't know.
   /* eslint-disable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex */
   return (
     <div
