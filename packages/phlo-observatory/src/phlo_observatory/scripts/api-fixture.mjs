@@ -1059,7 +1059,7 @@ export function startApiFixture({
         ],
         reasons: [{ id: reason.id, title: reason.title, count: 1 }],
         retry_run_ids: [`run-${loadDays[100]}`],
-        unstarted: 0,
+        goes_on_regardless: false,
       },
       '/api/v1/run-activity/reasons/warehouse-down': {
         env,

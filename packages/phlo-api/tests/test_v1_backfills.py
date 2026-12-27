@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from datetime import timedelta
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 import test_v1_run_activity as shop
+from phlo.orchestrators.backfill_stops import FOLDER, read_note
 from phlo.orchestrators.backfills import backfill_tags
 
 from phlo_api import activity
+from phlo_api.api import v1_backfills
 
 client = shop.client
 airflowish = shop.airflowish
@@ -117,7 +121,7 @@ def test_a_backfill_says_how_each_day_went(lakehouse) -> None:
         *["waiting"] * 5,
     ]
     assert detail["rest"] == [{"asset_id": "finance_0", "state": "waiting", "run_id": "after"}]
-    assert (detail["unstarted"], detail["retry_run_ids"]) == (0, [])
+    assert (detail["stopping"], detail["retry_run_ids"]) == (False, [])
     assert detail["stopping"] is False
     story = _get(http, f"runs/day-{DAYS[4]}/story")
     assert story["part_of"] == {"backfill_id": "whole", "total": 10, "ends_together": False}
@@ -153,19 +157,75 @@ def test_days_that_nothing_started_yet_still_count(lakehouse) -> None:
     [whole] = _get(http, "run-activity/runs")["items"]
     assert (whole["state"], whole["backfill"]["waiting"]) == ("running", 9)
     detail = _get(http, "run-activity/backfills/whole")
-    assert (detail["unstarted"], len(detail["parts"])) == (9, 10)
+    assert len(detail["parts"]) == 10
     assert detail["parts"][-1] == {
         "partition": DAYS[-1],
         "state": "waiting",
         "run_id": None,
         "reason": None,
     }
-    refused = http.post(
+
+
+def _stop(http: Any) -> dict[str, Any]:
+    answer = http.post(
         "/api/v1/run-activity/backfills/whole/cancel?env=prod",
         json={"idempotency_key": "stop", "confirmed": True},
     )
-    assert refused.status_code == 409
-    assert "one after the other" in refused.text
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
+def test_a_command_that_starts_the_days_is_told_to_stop(lakehouse, tmp_path) -> None:
+    http, house = lakehouse
+    _place(house, DAYS[0], "SUCCESS", ended=1, asked=3)
+    _place(house, DAYS[1], "STARTED", asked=3)
+    assert _stop(http)["left"] == 0
+    assert read_note(tmp_path, "whole").stopped_at is not None
+
+    detail = _get(http, "run-activity/backfills/whole")
+    assert (detail["stopping"], detail["run"]["state"]) == (True, "running")
+    # The command cancels the run that it was on, and starts no other.
+    house.runs[-1] = replace(house.runs[-1], status="CANCELED", ended_at=shop.NOW)
+    activity.forget()
+    detail = _get(http, "run-activity/backfills/whole")
+    assert (detail["stopping"], detail["run"]["state"]) == (False, "cancelled")
+    assert (detail["progress"]["worked"], detail["progress"]["cancelled"]) == (1, 9)
+    assert detail["goes_on_regardless"] is False
+
+
+def test_a_command_that_heard_of_no_stop_is_said_to_go_on(lakehouse, tmp_path) -> None:
+    http, house = lakehouse
+    _place(house, DAYS[0], "SUCCESS", ended=5, asked=20)
+    _place(house, DAYS[1], "STARTED", asked=3)
+    folder = tmp_path / FOLDER
+    folder.mkdir(parents=True)
+    stopped = (shop.NOW - timedelta(minutes=10)).isoformat()
+    (folder / "whole.json").write_text(json.dumps({"stopped_at": stopped}))
+
+    detail = _get(http, "run-activity/backfills/whole")
+    assert (detail["goes_on_regardless"], detail["stopping"]) == (True, False)
+    assert (detail["run"]["state"], detail["progress"]["waiting"]) == ("running", 8)
+
+
+def test_a_run_that_the_orchestrator_does_not_stop_is_not_counted_as_stopped(lakehouse) -> None:
+    http, house = lakehouse
+    _half_done(house)
+
+    async def act(*_args: Any, **_options: Any) -> Any:
+        return SimpleNamespace(status="rejected", result={"accepted": False})
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(v1_backfills.v1_jobs, "_act_on_run", act)
+        answer = _stop(http)
+    assert (answer["stopped"], answer["problem"]) == (0, "The orchestrator did not stop it.")
+
+
+def test_a_team_has_one_run_for_a_whole_backfill(lakehouse) -> None:
+    http, house = lakehouse
+    _half_done(house)
+    teams = {team["team"]: team for team in _get(http, "run-activity")["teams"]}
+    assert {team["runs"] for team in teams.values()} == {1}
+    assert sum(bucket["runs"] for bucket in teams["shop"]["buckets"]) == 1
 
 
 def test_a_backfill_whose_command_ended_is_not_running_for_ever(lakehouse) -> None:

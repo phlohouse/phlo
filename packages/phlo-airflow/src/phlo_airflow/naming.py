@@ -21,6 +21,9 @@ TAG = "phlo"
 # Marks the DAGs that run assets (not watch or platform DAGs), for readers.
 ASSET_TAG = "phlo-asset"
 
+# Between the DAG and the run in a phlo run ID.
+RUN_ID_SEPARATOR = "~"
+
 _UNSAFE = re.compile(r"[^A-Za-z0-9_.-]")
 
 
@@ -57,6 +60,19 @@ def wap_cron_dag_id(cron: str) -> str:
 def platform_dag_id(name: str) -> str:
     """A DAG for one of phlo's own jobs (retention, alerts)."""
     return f"{PLATFORM_DAG_PREFIX}{_safe(name)}"
+
+
+def phlo_run_id(dag_id: str, dag_run_id: str) -> str:
+    """The ID phlo gives a DAG run: two DAGs can have a run of the same name."""
+    return f"{dag_id}{RUN_ID_SEPARATOR}{dag_run_id}"
+
+
+def split_run_id(run_id: str) -> tuple[str, str]:
+    """The DAG id and DAG run id of a phlo run id; ValueError when it is not one."""
+    dag_id, separator, dag_run_id = run_id.partition(RUN_ID_SEPARATOR)
+    if not separator or not dag_id or not dag_run_id:
+        raise ValueError(f"{run_id!r} is not an Airflow run id")
+    return dag_id, dag_run_id
 
 
 def asset_uri(asset_key: str) -> str:

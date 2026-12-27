@@ -6,6 +6,7 @@ from collections import Counter
 from time import monotonic
 
 from fastapi import APIRouter, HTTPException, Query, Request
+from phlo.orchestrators.backfill_stops import note_stop
 from pydantic import AwareDatetime, Field
 
 from phlo_api.activity import (
@@ -70,8 +71,8 @@ class BackfillDetail(WireModel):
     # Why days failed that still lack their data, the most common first.
     reasons: list[BackfillReason]
     retry_run_ids: list[str]
-    # Days for which nothing has started a run yet. Whatever starts them has to be stopped itself.
-    unstarted: int = Field(ge=0)
+    # It was stopped, and a command that did not hear of that still starts its days.
+    goes_on_regardless: bool
 
 
 class BackfillCancelRequest(WireModel):
@@ -131,8 +132,7 @@ async def v1_backfill(
         observed_at=scene.observed_at,
         run=entry.summary(scene),
         progress=progress,
-        stopping=bool(entry.unfinished)
-        and all(seen.run.status == "CANCELING" for seen in entry.unfinished),
+        stopping=entry.stopping,
         launched_by=launched_by(entry.runs[-1].run),
         parts=[_part(part, entry) for part in entry.parts],
         rest=[
@@ -145,7 +145,7 @@ async def v1_backfill(
         ],
         # A day that is being loaded again needs no other try.
         retry_run_ids=[seen.run.run_id for seen in entry.failed if seen.state == "failed"],
-        unstarted=0 if entry.given_up else entry.unstarted,
+        goes_on_regardless=entry.goes_on_regardless and not entry.over,
     )
 
 
@@ -165,9 +165,20 @@ async def v1_backfill_cancel(
         raise HTTPException(status_code=422, detail="Stopping a load requires confirmation.")
     _, entry = await _find(request, env, backfill_id, _MONTH, frozenset({"env"}))
     if entry.unstarted and not entry.given_up:
-        raise ConflictError(
-            "The command that began this load starts its days one after the other. Stop that "
-            "command, or it goes on with the next day."
+        # A command starts its days one after the other. Told to stop, it cancels its run itself.
+        try:
+            note_stop(operation_controls.project_root(), backfill_id)
+        except OSError as exc:
+            raise ConflictError(
+                "The command that starts these days could not be told to stop. "
+                "Press Ctrl-C where it runs."
+            ) from exc
+        return BackfillCancelResult(
+            env=env,
+            backfill_id=backfill_id,
+            stopped=len(entry.unfinished),
+            left=0,
+            problem=None,
         )
     left = [seen.run for seen in entry.unfinished if seen.run.status != "CANCELING"]
     stopped, problem = 0, None
@@ -175,7 +186,7 @@ async def v1_backfill_cancel(
     while left and problem is None and monotonic() < until:
         run = left.pop(0)
         try:
-            await v1_jobs._act_on_run(
+            outcome = await v1_jobs._act_on_run(
                 request,
                 run.run_id,
                 v1_jobs.RunActionRequest(
@@ -188,14 +199,19 @@ async def v1_backfill_cancel(
                 "cancel",
                 auth,
             )
-            stopped += 1
+            refused = outcome.status != "accepted"
+            words = "The orchestrator did not stop it."
         except (HTTPException, PhloApiError) as exc:
-            # It started or ended meanwhile, or went with another run of its launch.
-            now, _ = await v1_jobs._run_detail(request, env, run.run_id, 1)
-            if now.status == run.status:
-                problem = problem_words(exc)
-            elif now.status in {"QUEUED", "STARTING", "STARTED"}:
-                left.append(now)
+            refused, words = True, problem_words(exc)
+        if not refused:
+            stopped += 1
+            continue
+        # It started or ended meanwhile, or went with another run of its launch.
+        now, _ = await v1_jobs._run_detail(request, env, run.run_id, 1)
+        if now.status == run.status:
+            problem = words
+        elif now.status in {"QUEUED", "STARTING", "STARTED"}:
+            left.append(now)
     # The page reads the load again at once.
     history(_target(request, env, allowed_query=frozenset({"env"}))).stale()
     return BackfillCancelResult(

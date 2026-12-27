@@ -94,19 +94,32 @@ it('says why it could not be stopped', async () => {
   expect(cancelBackfill).toHaveBeenCalledOnce()
 })
 
-it('leaves a load alone that is being stopped, or that a command goes on with', () => {
+it('does not end while runs are left, and says so when none of them stops', async () => {
+  const none = { ...answer(2), stopped: 0 }
+  vi.mocked(cancelBackfill)
+    .mockResolvedValueOnce(none)
+    .mockResolvedValue({ ...none })
+  open(going())
+  await stop()
+  expect(screen.getByText(/2 runs could not be stopped yet/)).toBeTruthy()
+  expect(cancelBackfill).toHaveBeenCalledTimes(2)
+})
+
+it('says that a load is being stopped, or that its command goes on', () => {
   open(going({ stopping: true }))
   expect(screen.queryByRole('button', { name: 'Stop the load' })).toBeNull()
   expect(screen.getByText(/It is being stopped/)).toBeTruthy()
   cleanup()
-  open(going({ unstarted: 1 }))
-  expect(screen.queryByRole('button', { name: 'Stop the load' })).toBeNull()
-  expect(screen.getByText(/press Ctrl-C where it runs/)).toBeTruthy()
+  open(going({ goes_on_regardless: true }))
+  expect(screen.getByText(/Press Ctrl-C where it runs/)).toBeTruthy()
 })
 
 it('gives a stopped load the command for the rest', () => {
   open(stopped)
   expect(screen.getByText(/with 2 days not loaded/)).toBeTruthy()
+  cleanup()
+  // Some of it failing before that takes nothing away.
+  open(stoppedLoad({ run: { ...stopped.run, state: 'failed' } }))
   expect(
     screen.getByText(/--start-date 2025-03-03 --end-date 2025-03-04/),
   ).toBeTruthy()

@@ -211,13 +211,18 @@ def _table_counts(scene: Scene) -> TableCounts:
     )
 
 
-def _team_activity(scene: Scene, columns: Grid) -> list[TeamActivity]:
+def _team_activity(scene: Scene, listed: list[Entry], columns: Grid) -> list[TeamActivity]:
     grid: dict[str, list[list[int]]] = defaultdict(lambda: [[0, 0] for _ in range(columns.count)])
     totals: Counter[str] = Counter()
-    for seen in scene.runs:
-        bucket = columns.column(seen.run.created_at)
-        failed = set(scene.teams(seen.reasons)) if seen.state == "failed" else set()
-        for team in scene.teams(seen.tables):
+    for entry in listed:
+        bucket = columns.column(entry.created_at)
+        bad = entry.runs if entry.whole is None else entry.failed
+        failed = (
+            set(scene.teams(asset for seen in bad for asset in seen.reasons))
+            if entry.state == "failed"
+            else set()
+        )
+        for team in scene.teams(asset for seen in entry.runs for asset in seen.tables):
             totals[team] += 1
             grid[team][bucket][0] += 1
             if team in failed:
@@ -294,7 +299,7 @@ async def v1_activity(request: Request, env: Environment = Query(), hours: Hours
         buckets=columns.count_runs((entry.created_at, entry.state == "failed") for entry in listed),
         tables=_table_counts(scene),
         reasons=[reason for reason, _ in failure_reasons(scene)],
-        teams=_team_activity(scene, columns),
+        teams=_team_activity(scene, listed, columns),
         running=_running(scene, listed),
     )
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import time
 
 import pytest
 from click.testing import CliRunner
@@ -65,7 +66,8 @@ def test_partition_defaults_to_latest_complete_day(scheduler, monkeypatch):
     assert "Successfully materialized orders" in result.output
 
 
-def test_range_and_flags_are_passed(scheduler):
+def test_range_and_flags_are_passed(scheduler, tmp_path, monkeypatch):
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     calls = scheduler([])
     result = CliRunner().invoke(
         cli.materialize,
@@ -84,7 +86,41 @@ def test_range_and_flags_are_passed(scheduler):
     command = calls["command"]
     assert command.count("--partition") == 2
     assert "--keep-going" in command and "--no-contract-refresh" in command
-    assert command[command.index("--tag") + 1] == "team=a"
+    tags = dict(command[at + 1].split("=", 1) for at, word in enumerate(command) if word == "--tag")
+    assert (tags["team"], tags["phlo/backfill_size"]) == ("a", "2")
+
+
+def test_a_stop_from_elsewhere_ends_the_days_and_a_resume_goes_on_with_them(
+    scheduler, tmp_path, monkeypatch
+):
+    """The runner in the scheduler alone knows the days to come."""
+    from phlo.orchestrators.backfill_stops import note_stop
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    given = []
+
+    def stream(command, on_event):
+        tags = dict(
+            command[at + 1].split("=", 1) for at, word in enumerate(command) if word == "--tag"
+        )
+        given.append((command.count("--partition"), tags))
+        on_event({"event": "finished", "partition": "2026-01-01", "state": "success"})
+        if len(given) == 1:
+            note_stop(tmp_path, tags["phlo/backfill"])
+            time.sleep(30)  # reason: the noted stop interrupts it.
+        return 0, []
+
+    monkeypatch.setattr(cli, "_exec_command", list)
+    monkeypatch.setattr(cli, "_stream", stream)
+    days = ["--start-date", "2026-01-01", "--end-date", "2026-01-03"]
+    result = CliRunner().invoke(cli.backfill, ["orders", *days])
+    assert result.exit_code == 130
+    assert "stopped in Observatory" in result.output
+    assert "2 of 3 day(s) are still to build" in result.output
+
+    CliRunner().invoke(cli.backfill, ["--resume"])
+    assert [days for days, _tags in given] == [3, 2]
+    assert given[0][1] == given[1][1]
 
 
 def test_failed_run_exits_non_zero_and_names_tasks(scheduler):

@@ -24,6 +24,7 @@ from phlo.cli.full_refresh import full_refresh_option, refuse_full_refresh_of_a_
 from phlo.cli.output import json_envelope, only_looks
 from phlo.cli.partitions import parse_partitions
 from phlo.cli.starts_runs import starts_runs
+from phlo.orchestrators.backfills import BACKFILL_ENDS_TOGETHER_TAG
 
 _WAIT_SECONDS = 3600.0
 
@@ -166,11 +167,13 @@ def _forward_backfill(ctx: click.Context) -> bool:
 
 def _backfill(request: Backfill, ended: list[tuple[str | None, bool]]) -> int:
     """Build the days as one launch, so models that read them all run once, after them."""
+    # Its runs are one launch, which is cancelled as one.
+    together = {**request.tags, BACKFILL_ENDS_TOGETHER_TAG: "true"} if request.tags else {}
     with _answer_only_on_stdout(request.output_json):
         answer, code = _materialize(
             request.selection,
             request.partitions,
-            tags=_launch_tags(()),
+            tags={**_launch_tags(()), **together},
             keep_going=True,
             refresh=True,
             wait=request.timeout or _WAIT_SECONDS,
@@ -305,8 +308,7 @@ def _materialize(
 
     def emit(event: dict[str, Any]) -> None:
         printed(event)
-        stopped = event["event"] == "stopped" and event["cancelled"]
-        if stopped and ended is not None and keep is not None:
+        if event["event"] == "stopped" and ended is not None and keep is not None:
             ended.extend(_ended(store, launch_id, held))
             keep()
 

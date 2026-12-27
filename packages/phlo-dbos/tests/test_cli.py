@@ -282,14 +282,15 @@ def test_ctrl_c_cancels_and_leaves_nothing_to_resume(project):
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows cannot send another process Ctrl-C")
-def test_a_stopped_backfill_resumes_with_the_days_it_did_not_build(project):
+@pytest.mark.parametrize("number", [signal.SIGINT, signal.SIGTERM])
+def test_a_stopped_backfill_resumes_with_the_days_it_did_not_build(project, number):
     """The process ends as it is stopped, and that had kept every day as still to build."""
     days = ("--start-date", "2026-01-01", "--end-date", "2026-01-03")
     process = _start(project, "backfill", "daily", *days)
     _until_the_second_day(project, process)
-    process.send_signal(signal.SIGINT)
+    process.send_signal(number)
     _out, err = process.communicate(timeout=60)
-    assert process.returncode == 130
+    assert process.returncode != 0
     assert "2 of 3 day(s) are still to build" in err
     code, out, _err = _phlo(project, "backfill", "--resume", "--dry-run", "--json")
     assert code == 0

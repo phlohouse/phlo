@@ -93,11 +93,11 @@ export function BackfillView({
   /** It has a page to itself. */
   alone?: boolean
 }) {
-  const { env, run, progress, parts, rest, reasons, unstarted, stopping } = load
+  const { env, run, progress, parts, rest, reasons, stopping } = load
   const zone = useTimeZone()
   const going = isGoing(run)
   const kind = partKind(progress)
-  const left = run.state === 'cancelled' ? restCommand(load) : null
+  const left = going ? null : restCommand(load)
   const days = new Map(parts.map((part) => [part.run_id, part.partition]))
   const retries = useRetries({
     env,
@@ -118,9 +118,7 @@ export function BackfillView({
         {...steps}
         actions={
           <>
-            {going && !unstarted && !stopping ? (
-              <StopButton load={load} />
-            ) : null}
+            {going && !stopping ? <StopButton load={load} /> : null}
             {alone ? null : (
               <Link
                 to="/runs/loads/$loadId"
@@ -145,10 +143,10 @@ export function BackfillView({
         />
       </div>
       <FactStrip items={facts(load, zone)} />
-      {going && unstarted ? (
+      {load.goes_on_regardless ? (
         <Notice strip>
-          A command starts these {kind}s one after the other. To stop the load,
-          press Ctrl-C where it runs.
+          This load was stopped, and the command that starts its {kind}s goes
+          on. Press Ctrl-C where it runs.
         </Notice>
       ) : null}
       {reasons.length ? (
@@ -405,7 +403,7 @@ function StopButton({ load: { env, run, progress } }: { load: Backfill }) {
     try {
       const key = crypto.randomUUID()
       // Hundreds of runs can take more than one request.
-      for (let left = 1; left > 0;) {
+      for (let left = Infinity; left > 0;) {
         const answer = await cancelBackfill({
           data: {
             env,
@@ -415,7 +413,11 @@ function StopButton({ load: { env, run, progress } }: { load: Backfill }) {
           },
         })
         if (answer.problem) throw new Error(answer.problem)
-        left = answer.stopped ? answer.left : 0
+        if (!answer.stopped && answer.left >= left)
+          throw new Error(
+            `${counted(answer.left, 'run')} could not be stopped yet. Try again.`,
+          )
+        left = answer.left
       }
       setOpen(false)
       await router.invalidate()

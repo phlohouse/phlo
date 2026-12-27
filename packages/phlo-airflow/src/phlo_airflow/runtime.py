@@ -27,6 +27,8 @@ from phlo.capabilities.runtime import (
 from phlo.capabilities.specs import PartitionSpec
 from phlo.orchestrators.partition_windows import partition_interval, scheduled_partition_key
 
+from phlo_airflow import naming
+
 # Keys of a DAG run's conf that phlo reads.
 CONF_PARTITION = "partition"
 CONF_TAGS = "tags"
@@ -64,9 +66,16 @@ class AirflowRuntime(RuntimeContext):
         return self.dag_id
 
     @property
-    def run_id(self) -> str | None:
+    def dag_run_id(self) -> str | None:
+        """What Airflow itself calls this run, which another DAG's run can be called too."""
         value = self.context.get("run_id")
         return str(value) if value else None
+
+    @property
+    def run_id(self) -> str | None:
+        """What phlo calls this run, in its journal as in Observatory."""
+        name = self.dag_run_id
+        return naming.phlo_run_id(self.dag_id, name) if name and self.dag_id else name
 
     @property
     def conf(self) -> dict[str, Any]:

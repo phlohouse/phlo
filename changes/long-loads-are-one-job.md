@@ -8,5 +8,10 @@
 ### Changed
 - phlo-api: count the runs of a backfill as one in `/api/v1/run-activity` and list them as one in `/api/v1/run-activity/runs`
 
+- phlo: `phlo backfill --resume` goes on with the same load in Observatory
+- phlo-airflow: name a run `<dag>~<run>` in the journal, alerts, `_phlo_run_id` and `phlo materialize`, as Observatory does
+
 ### Fixed
+- phlo-airflow: show the log and the cause of a run in Observatory, which looked for them under another name and found none
+- phlo-airflow: count a run that was cancelled while it loaded as cancelled, not as failed, and send no alert for it
 - phlo-dbos: `phlo backfill --resume` skips the days that were loaded before the backfill was stopped, where it built all of them again

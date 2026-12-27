@@ -30,6 +30,8 @@ from phlo.orchestrators.asset_selection import (
 )
 from phlo.orchestrators.backfills import backfill_tags
 
+from phlo_airflow.naming import CANCEL_NOTE_PREFIX, phlo_run_id
+
 TERMINAL_STATES = {"success", "failed"}
 POLL_SECONDS = 2.0
 
@@ -45,6 +47,10 @@ class PlannedRun:
     state: str | None = None
     tasks: dict[str, str] = field(default_factory=dict)
     summary: Any = None
+
+    @property
+    def phlo_id(self) -> str | None:
+        return phlo_run_id(self.dag_id, self.run_id) if self.run_id else None
 
 
 def plan_runs(
@@ -134,8 +140,6 @@ def _cancel(run: PlannedRun) -> None:
     from airflow.models.dagrun import DagRun
     from airflow.models.serialized_dag import SerializedDagModel
     from airflow.utils.session import create_session
-
-    from phlo_airflow.naming import CANCEL_NOTE_PREFIX
 
     with create_session() as session:
         dag_run = (
@@ -371,7 +375,7 @@ def _run_all(
             {
                 "event": "started",
                 "dag_id": run.dag_id,
-                "run_id": run.run_id,
+                "run_id": run.phlo_id,
                 "assets": run.assets,
                 "partition": run.partition,
             }
@@ -387,7 +391,7 @@ def _run_all(
             {
                 "event": "finished",
                 "dag_id": run.dag_id,
-                "run_id": run.run_id,
+                "run_id": run.phlo_id,
                 "assets": run.assets,
                 "partition": run.partition,
                 "state": run.state,
@@ -425,7 +429,7 @@ def status(emit: Any) -> int:
                     "dag_id": dag_id,
                     "assets": sorted(keys),
                     "state": str(getattr(latest.state, "value", latest.state)) if latest else None,
-                    "run_id": latest.run_id if latest else None,
+                    "run_id": phlo_run_id(dag_id, latest.run_id) if latest else None,
                     "finished_at": latest.end_date.isoformat()
                     if latest and latest.end_date
                     else None,

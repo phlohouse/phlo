@@ -101,8 +101,13 @@ def test_failed_run_and_check_alerts():
         "exception": "boom",
     }
     run = alerting.run_failed_event(context)
-    assert (run.kind, run.subject, run.run_id) == ("run_failed", "phlo_orders", "manual__1")
-    assert run.message.startswith("boom")
+    assert (run.kind, run.subject, run.run_id) == (
+        "run_failed",
+        "phlo_orders",
+        "phlo_orders~manual__1",
+    )
+    # Airflow itself is searched by its own name for the run.
+    assert run.message.startswith("boom\nRun id: manual__1.")
     check = alerting.run_failed_event(
         {
             **context,

@@ -230,7 +230,7 @@ const backfillSchema = z.object({
   reasons: z.array(z.object({ id: z.string(), title: z.string(), count })),
   retry_run_ids: z.array(z.string()),
   /** Days that a command has yet to start, which only stops with the command. */
-  unstarted: count,
+  goes_on_regardless: z.boolean(),
 })
 const runPageSchema = z.object({
   env: environmentSchema,

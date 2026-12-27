@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from functools import cached_property
 
+from phlo.orchestrators.backfill_stops import BackfillNote, read_note
 from phlo.orchestrators.backfills import BackfillIdentity
 
 from phlo_api.activity import (
@@ -24,9 +25,12 @@ from phlo_api.activity import (
     SeenRun,
     load_of,
 )
+from phlo_api.api.operation_controls import project_root
 
 # Between two runs of a command that starts them one by one, nothing runs for a moment.
 _BETWEEN_RUNS = timedelta(minutes=10)
+# A command that is told to stop cancels its run first.
+_TO_STOP = timedelta(minutes=1)
 # The pace is that of the latest ones, since the first can wait for a source to wake up.
 _PACE_OF = 30
 _PACE_AT_LEAST = 3
@@ -84,6 +88,8 @@ class Entry:
     runs: list[SeenRun]
     whole: BackfillIdentity | None
     observed_at: datetime
+    # Whether someone stopped the command that starts its runs, or it went on after that.
+    note: BackfillNote = BackfillNote()
 
     @cached_property
     def id(self) -> str:
@@ -132,20 +138,42 @@ class Entry:
         return max(seen.moment for seen in self.runs)
 
     @cached_property
+    def goes_on_regardless(self) -> bool:
+        """Whether another day began well after it was stopped, so nothing listened to that."""
+        stopped = self.note.stopped_at
+        firsts = [
+            min(seen.run.created_at for seen in part.runs) for part in self.parts if part.runs
+        ]
+        return stopped is not None and any(first - stopped > _TO_STOP for first in firsts)
+
+    @cached_property
     def given_up(self) -> bool:
         """Whether nothing starts the days that have no run, such as after Ctrl-C."""
-        idle = all(seen.state not in {"running", "waiting"} for seen in self.runs)
-        return bool(self.unstarted) and idle and self.observed_at - self.last_moment > _BETWEEN_RUNS
+        if not self.unstarted:
+            return False
+        if self.note.stopped_at is not None and not self.goes_on_regardless:
+            return True
+        return not self.unfinished and self.observed_at - self.last_moment > _BETWEEN_RUNS
+
+    @cached_property
+    def stopping(self) -> bool:
+        """Whether it was stopped, and what was running then is not over yet."""
+        if not self.unfinished:
+            return False
+        if all(seen.run.status == "CANCELING" for seen in self.unfinished):
+            return True
+        stopped = self.note.stopped_at
+        # A day that is tried again later has nothing to do with that.
+        return stopped is not None and self.given_up and self.observed_at - stopped < _TO_STOP
 
     @cached_property
     def state(self) -> RunState:
         if self.whole is None:
             return self.runs[0].state
-        states = {part.state for part in self.parts} | {state for state, _ in self.rest.values()}
+        states = {part.state for part in self.parts if part.runs}
+        states |= {state for state, _ in self.rest.values()}
         if self.unstarted:
-            states |= {"waiting"}
-        if self.given_up:
-            return "cancelled"
+            states |= {"cancelled" if self.given_up else "waiting"}
         return _together(states)
 
     @cached_property
@@ -192,7 +220,10 @@ class Entry:
         ends = sorted(
             seen.run.ended_at
             for seen in self.runs
-            if seen.partition and seen.run.ended_at and seen.state != "cancelled"
+            if seen.partition
+            and seen.run.ended_at
+            and seen.state != "cancelled"
+            and (self.note.resumed_at is None or seen.run.ended_at > self.note.resumed_at)
         )[-_PACE_OF:]
         if len(ends) < _PACE_AT_LEAST:
             return None
@@ -274,7 +305,11 @@ def entries(scene: Scene) -> list[Entry]:
     for seen in scene.earlier:
         if (whole := seen.backfill) is not None and whole.id in together:
             together[whole.id].append(seen)
-    grouped = [Entry(runs, _identity(runs), scene.observed_at) for runs in together.values()]
+    root = project_root()
+    grouped = [
+        Entry(runs, _identity(runs), scene.observed_at, read_note(root, backfill_id))
+        for backfill_id, runs in together.items()
+    ]
     return sorted([*alone, *grouped], key=place, reverse=True)
 
 

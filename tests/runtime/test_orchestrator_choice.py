@@ -84,4 +84,6 @@ def test_short_run_ids_tell_airflow_runs_apart(tmp_path):
     assert short_run_id(dagster) == "1f3f59e2"
     first = short_run_id("manual__2026-12-16T23:30:59.453980+00:00")
     second = short_run_id("manual__2026-12-16T23:31:09.607892+00:00")
+    of_a_dag = short_run_id("phlo_orders~manual__2026-12-16T23:30:59.453980+00:00")
+    assert not of_a_dag.startswith("phlo") and of_a_dag != first
     assert first != second and len(first) == 8

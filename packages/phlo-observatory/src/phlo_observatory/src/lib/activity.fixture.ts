@@ -132,7 +132,7 @@ export const stoppedLoad = (change: Partial<Backfill> = {}): Backfill => {
     rest: [{ asset_id: 'daily_sales', state: 'cancelled', run_id: 'run-5' }],
     reasons: [],
     retry_run_ids: [],
-    unstarted: 0,
+    goes_on_regardless: false,
     ...change,
   }
 }
