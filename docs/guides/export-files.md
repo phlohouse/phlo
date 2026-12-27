@@ -47,7 +47,7 @@ exports:
 | --- | --- |
 | `table` | The table, as `schema.table`. |
 | `columns` | The columns to export, in this order. Default: all of them. |
-| `to` | One destination, or a list. Default: the files stay in the project. |
+| `to` | One destination, or a list. `postgres` is the project's own PostgreSQL, which [REST and GraphQL](expose-data.md#publish-tables-to-postgres) read. It needs no entry under `destinations`. Default: the files stay in the project. |
 | `file` | The file name. It ends in `.csv` or `.parquet`. Default: the table's name. |
 | `cron` | A schedule for this export alone, or `never`. |
 
@@ -231,12 +231,12 @@ If several exports use the same destination, write `<export>.<output>` so that e
 
 | URL | Settings |
 | --- | --- |
-| `postgresql://user@host[:port]/database` | `password`, `schema` (default `public`, created when missing), `tables`, `mode`. libpq query keys such as `?sslmode=require` pass through. One transaction loads every table, so readers see all of a run or none of it. |
+| `postgresql://user@host[:port]/database` | `password`, `schema` (default `public`, created when missing), `ledger_schema`, `tables`, `mode`. libpq query keys such as `?sslmode=require` pass through. One transaction loads every table, so readers see all of a run or none of it. |
 | `clickhouse://user@host:8123/database` (`clickhouses://` for HTTPS) | `password`, `tables`, `mode`. Each table is swapped with `EXCHANGE TABLES`, one at a time. |
 
 `mode: replace` (the default) replaces the rows in the table. `mode: append` adds to them. Column types come from Parquet files as they are, and are guessed for CSV files. A CSV column stays text when a number would lose digits, such as the postcode `01069`. Lists and nested values are stored as JSON text, and intervals as ISO 8601 text such as `P1M2DT3.5S`.
 
-Phlo adds a small table called `phlo_export_deliveries` next to yours. It uses that to notice when a run has been sent before.
+Phlo adds a small table called `phlo_export_deliveries` next to yours. It uses that to notice when a run has been sent before. In Postgres, you can use `ledger_schema` to put it in another schema.
 
 ## If a run fails
 
@@ -256,6 +256,8 @@ This is for plugin authors. A resource provider returns `ExportDestinationSpec`s
 - `check(target)` rejects a wrong URL or setting before anything runs;
 - `probe(target)` connects without writing, for `phlo exports test`;
 - `deliver(target, delivery)` delivers one complete set and returns a `DeliveryReceipt`.
+
+A publish target that also has `export_target(name)` can be named in `to` and `deliver_to` without an entry in `phlo.yaml`. `export_target(name)` returns the address and settings of the project's own database. The destination that recognises the address does the rest.
 
 File destinations can reuse `deliver_file_set`, which writes the set in commit order through an object with `put_file`, `put_bytes` and `get_bytes`. Table destinations can reuse `table_loads`, `check_table_options` and `read_arrow`. Error messages must never repeat a URL or setting value, which may hold a credential.
 

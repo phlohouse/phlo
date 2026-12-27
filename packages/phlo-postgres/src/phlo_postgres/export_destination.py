@@ -6,13 +6,15 @@ project secrets):
 
 * ``password``: the login's password (or put ``${NAME}`` in the URL).
 * ``schema``: where the tables go; default ``public``. Created when missing.
+* ``ledger_schema``: where Phlo's own table of deliveries goes; default the
+  same schema. The project's own database keeps it away from the served tables.
 * ``tables``: rename outputs, ``{<output>: <table or schema.table>}``; by
   default each CSV or Parquet output loads into ``<export>_<output>``.
 * ``mode``: ``replace`` (default) swaps each table's rows for the run's;
   ``append`` adds the run's rows.
 
 One transaction loads every table and records the run in
-``<schema>.phlo_export_deliveries``, so a receiver sees all of a run or none
+``phlo_export_deliveries``, so a receiver sees all of a run or none
 of it, and delivering the same run again changes nothing.
 """
 
@@ -36,7 +38,7 @@ from phlo.capabilities.export_destinations import (
     table_loads,
 )
 
-_SETTINGS = ("password", "schema")
+_SETTINGS = ("password", "schema", "ledger_schema")
 _LEDGER = "phlo_export_deliveries"
 _TIMEOUT_SECONDS = 30
 
@@ -145,6 +147,10 @@ def _schema(target: ExportTarget) -> str:
     return str(target.options.get("schema") or "public")
 
 
+def _ledger_schema(target: ExportTarget) -> str:
+    return str(target.options.get("ledger_schema") or _schema(target))
+
+
 _REGCLASS = "to_regclass(quote_ident(%s) || '.' || quote_ident(%s))"
 
 
@@ -206,9 +212,10 @@ class PostgresTableDestination:
         parts = urlsplit(target.url)
         if not parts.hostname or parts.path.strip("/") == "":
             raise ValueError("the URL must be postgresql://user@host[:port]/database")
-        schema = target.options.get("schema")
-        if schema is not None and (not isinstance(schema, str) or not schema):
-            raise ValueError("schema must be a schema name")
+        for setting in ("schema", "ledger_schema"):
+            schema = target.options.get(setting)
+            if schema is not None and (not isinstance(schema, str) or not schema):
+                raise ValueError(f"{setting} must be a schema name")
 
     def probe(self, target: ExportTarget) -> str:
         connection = _connect(target)
@@ -241,10 +248,12 @@ class PostgresTableDestination:
         connection = _connect(target)
         try:
             with connection, connection.cursor() as cursor:
-                cursor.execute(
-                    sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(sql.Identifier(default_schema))
-                )
-                ledger = sql.Identifier(default_schema, _LEDGER)
+                ledger_schema = _ledger_schema(target)
+                for schema in dict.fromkeys((default_schema, ledger_schema)):
+                    cursor.execute(
+                        sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(sql.Identifier(schema))
+                    )
+                ledger = sql.Identifier(ledger_schema, _LEDGER)
                 cursor.execute(
                     sql.SQL(
                         "CREATE TABLE IF NOT EXISTS {} (export_name text NOT NULL, run_id text NOT NULL,"

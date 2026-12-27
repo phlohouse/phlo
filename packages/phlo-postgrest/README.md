@@ -38,6 +38,7 @@ This package is **fully auto-configured**:
 | **Database Connection** | Auto-connects to Phlo's PostgreSQL     |
 | **Schema Exposure**     | Exposes the published marts schema (`POSTGRES_MART_SCHEMA`, default `marts`) and `api` |
 | **Anonymous Role**      | A `NOLOGIN` `anon` role with read-only `SELECT` on published marts, including tables published later |
+| **New Tables**          | An event trigger in PostgreSQL tells PostgREST about each new, changed or dropped table |
 | **OpenAPI Docs**        | Auto-generates OpenAPI spec            |
 
 Anonymous callers cannot write, and cannot see Dagster, Nessie, Polaris or

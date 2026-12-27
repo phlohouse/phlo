@@ -25,7 +25,6 @@ def project() -> Iterator[LiveProject]:
             "create table marts.live_orders (id integer primary key, label text not null);"
             "insert into marts.live_orders values (1, 'first'), (2, 'second');"
         )
-        project.phlo("postgrest", "reload-schema")
         yield project
 
 
@@ -39,6 +38,18 @@ def test_postgrest_serves_a_published_table(project: LiveProject) -> None:
         {"id": 1, "label": "first"},
         {"id": 2, "label": "second"},
     ]
+
+
+def test_postgrest_follows_changed_and_dropped_tables(project: LiveProject) -> None:
+    def answer(status: int) -> requests.Response:
+        response = requests.get(project.url("postgrest", "/live_changes"), timeout=10)
+        assert response.status_code == status, response.text
+        return response
+
+    project.psql("create table marts.live_changes (id integer);")
+    wait_until(lambda: answer(200), describe="PostgREST to serve a new table")
+    project.psql("drop table marts.live_changes;")
+    wait_until(lambda: answer(404), describe="PostgREST to forget a dropped table")
 
 
 def test_postgrest_filters_rows(project: LiveProject) -> None:

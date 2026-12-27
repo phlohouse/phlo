@@ -8,7 +8,9 @@ provider's single postgres resource plus serving-role publish target.
 import shlex
 import subprocess
 
+import pytest
 from phlo.capabilities import PublishTargetSpec
+from phlo.capabilities.export_destinations import ServingTarget
 
 from phlo_postgres.plugin import (
     PostgresExporterServicePlugin,
@@ -19,6 +21,7 @@ from phlo_postgres.plugin import (
     volume_setup_command,
 )
 from phlo_postgres.publish_target import PostgresPublishTarget
+from phlo_postgres.resource import PostgresResource
 
 
 def test_postgres_service_definition():
@@ -102,6 +105,32 @@ def test_postgres_resource_provider():
     assert len(resources) == 2
     assert resources[0].name == "postgres"
     assert resources[1].name == "ingestion_checkpoints"
+
+
+def test_the_projects_own_database_takes_exports(monkeypatch: pytest.MonkeyPatch) -> None:
+    from phlo_postgres.export_destination import PostgresTableDestination
+
+    own = PostgresPublishTarget(
+        resource=PostgresResource(
+            host="db", port=5433, user="a b", password="p@ss", database="lake house"
+        )
+    )
+    assert isinstance(own, ServingTarget)
+    target = own.export_target("postgres")
+
+    PostgresTableDestination().check(target)
+    assert target.url == "postgresql://a%20b@db:5433/lake%20house"
+    assert target.options["password"] == "p@ss"
+    # Everything in the mart schema is served, so Phlo's own table stays out of it.
+    assert (target.options["schema"], target.options["ledger_schema"]) == ("marts", "phlo")
+
+    monkeypatch.setattr(
+        "phlo_postgres.publish_target.postgres_ssl_params",
+        lambda: {"sslmode": "verify-full", "sslrootcert": "/certs/ca.crt"},
+    )
+    assert own.export_target("postgres").url.endswith(
+        "?sslmode=verify-full&sslrootcert=%2Fcerts%2Fca.crt"
+    )
 
 
 def test_postgres_resource_provider_exposes_publish_target() -> None:
