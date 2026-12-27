@@ -24,6 +24,7 @@ const { api, navigate, assistant } = vi.hoisted(() => ({
     doOffer: vi.fn(),
     undoOffer: vi.fn(),
     getHostJob: vi.fn(),
+    getChange: vi.fn(),
   },
   navigate: vi.fn(),
   assistant: {
@@ -73,6 +74,10 @@ vi.mock('@/lib/data/api/assistant', async (original) => ({
 vi.mock('@/lib/data/api/host', async (original) => ({
   ...(await original()),
   getHostJob: api.getHostJob,
+}))
+vi.mock('@/lib/data/api/changes', async (original) => ({
+  ...(await original()),
+  getChange: api.getChange,
 }))
 vi.mock('@/components/ask/assistant', async (original) => ({
   ...(await original()),
@@ -500,7 +505,17 @@ describe('the chat', () => {
 
     it('keeps a change to a model to try first', async () => {
       const models = { ...file, kind: 'models' as const }
-      api.askAssistant.mockResolvedValue(offering(models))
+      api.askAssistant.mockResolvedValueOnce(offering(models))
+      api.askAssistant.mockResolvedValueOnce(
+        ask({
+          ...answer,
+          id: 'q2',
+          goes_on: true,
+          text: 'Change shop.py: kept as a change',
+          said: 'Try it on a copy next.',
+          result: null,
+        }),
+      )
       api.doOffer.mockResolvedValue(offering({ ...models, change: 'c9' }))
       render(<ChatPanel />)
       await say('Fix it{Enter}')
@@ -509,7 +524,33 @@ describe('the chat', () => {
       const link = await screen.findByRole('link', { name: 'Open the change' })
       expect(link.getAttribute('href')).toBe('/changes/c9?env=prod')
       expect(api.doOffer.mock.calls[0][0].data.keep).toBe(true)
+      expect(await screen.findByText('Try it on a copy next.')).toBeTruthy()
+      expect(api.askAssistant).toHaveBeenCalledTimes(2)
     })
+
+    it.each([
+      ['j1', 'live'],
+      ['a-newer-one', 'undone'],
+    ])(
+      'follows a model that goes live without being an admin, with %s there',
+      async (id, state) => {
+        const live = {
+          ...file,
+          kind: 'models' as const,
+          change: 'c9',
+          job: 'j1',
+        }
+        api.askAssistant.mockResolvedValue(offering(live))
+        api.getHostJob.mockRejectedValue(new Error('Only for admins.'))
+        api.getChange.mockResolvedValue({ state, job: { ...job('done'), id } })
+        render(<ChatPanel />)
+        await say('Fix it{Enter}')
+        expect(
+          await screen.findByText('It is live, and the tables are built.'),
+        ).toBeTruthy()
+        expect(api.getHostJob).not.toHaveBeenCalled()
+      },
+    )
 
     it('says so when it is refused', async () => {
       api.askAssistant.mockResolvedValue(offering(command))

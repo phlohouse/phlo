@@ -86,7 +86,7 @@ A script cannot answer questions, so give both in the command: `uv run phlo assi
 
 Phlo keeps the key with the project's passwords, and sends it only to that company. After you save a new key, the API restarts once.
 
-When the chat needs a query, the model that writes SQL writes it. The chat's model sees that query, but not its result.
+When the chat needs a query, the model that writes SQL writes it. The chat's model sees that query. It sees rows only when `show_rows` is on.
 
 ### Change it, or turn it off
 
