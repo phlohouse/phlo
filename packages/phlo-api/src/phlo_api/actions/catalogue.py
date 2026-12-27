@@ -375,10 +375,10 @@ def call_of(action: Action, given: Mapping[str, Any], *, key: str, dry_run: bool
     if action.kind is not None:
         return _job_call(action, given)
     problems: list[str] = []
-    dependant = action.route.dependant
+    takes = action.route.dependant
     path_params: dict[str, str] = {}
     path = action.path
-    for one in dependant.path_params:
+    for one in takes.path_params:
         value = _fits(one, given.get(one.alias), one.alias in given, problems)
         if value is None:
             continue
@@ -387,7 +387,7 @@ def call_of(action: Action, given: Mapping[str, Any], *, key: str, dry_run: bool
         path = path.replace(whole, quote(str(value).strip("/"), safe="/"))
         path = path.replace(f"{{{one.alias}}}", quote(str(value), safe=""))
     query: list[tuple[str, str]] = []
-    for one in dependant.query_params:
+    for one in takes.query_params:
         if one.alias not in given:
             _fits(one, None, False, problems)
         elif given[one.alias] is not None:
@@ -395,7 +395,7 @@ def call_of(action: Action, given: Mapping[str, Any], *, key: str, dry_run: bool
             values = given[one.alias] if isinstance(given[one.alias], list) else [given[one.alias]]
             query += [(one.alias, _written(value)) for value in values]
     headers: dict[str, str] = {}
-    for one in dependant.header_params:
+    for one in takes.header_params:
         name = argument_of(one.alias)
         if name == "idempotency_key":
             headers["Idempotency-Key"] = key

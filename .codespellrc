@@ -1,4 +1,5 @@
 [codespell]
 skip = *.lock,uv.lock,*.svg,*/package-lock.json,package-lock.json,*.min.js
 # ND is the laboratory qualifier for a result that was not detected.
-ignore-words-list = iterm,temperatur,coo,vew,nd,notin
+# "dependant" is the name of an attribute of FastAPI's routes.
+ignore-words-list = iterm,temperatur,coo,vew,nd,notin,dependant
