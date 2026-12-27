@@ -1373,8 +1373,13 @@ def test_a_question_waits_for_a_person_once_the_chat_saw_rows(
     assert "the person reads this question" in model.asked[-1].turns[-1].text
 
 
-def test_what_phlo_can_do_is_never_looked_up_on_the_web(ask: Callable[..., Any]) -> None:
-    model = Reader([(_on_the_web("How does Phlo load an API?"),), "I know."])
+@pytest.mark.parametrize(
+    "question", ["How does Phlo load an API?", "What does phlo_dlt take?", "phlohouse docs"]
+)
+def test_what_phlo_can_do_is_never_looked_up_on_the_web(
+    ask: Callable[..., Any], question: str
+) -> None:
+    model = Reader([(_on_the_web(question),), "I know."])
     found = ask(chat.answer, model, _lakehouse(), text="How?")
     assert (model.searched, found["offers"], found["steps"]) == ([], [], [])
     assert "look_at_phlo says how it works" in model.asked[1].turns[-1].text
@@ -1408,6 +1413,8 @@ def test_the_chat_knows_what_phlo_can_do_from_the_start(ask: Callable[..., Any])
         ("phlo.ingest.dlt", "phlo.ingest.dlt(table_name: "),
         ("phlo.nothing", "There is no phlo.nothing here: "),
         ("phlo.export.__globals__", "There is no "),
+        ("phlo.helpers.connections", "phlo.helpers.connections: "),
+        ("phlo.helpers.connections.os.environ", "os is not part of phlo"),
     ],
 )
 def test_phlo_itself_says_how_it_works(ask: Callable[..., Any], name: str, told: str) -> None:

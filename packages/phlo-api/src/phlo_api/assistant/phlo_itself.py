@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import re
 import subprocess
 import sys
@@ -21,9 +22,11 @@ from phlo_api.actions.commands import all_commands
 from phlo_api.api.operation_controls import project_root
 from phlo_api.assistant.asking import Asking, answer_shape
 from phlo_api.assistant.lookups import LookupRefused
+from phlo_api.assistant.python_names import NOT_THERE
 
 _WITHIN = 60.0
 _MOST_ACTIONS = 500
+_ENVIRONMENT = ("PATH", "HOME", "VIRTUAL_ENV", "PYTHONPATH", "SYSTEMROOT")
 _PYTHON = re.compile(r"phlo(\.[A-Za-z]\w*)*")
 
 LOOK_AT_PHLO = ModelTool(
@@ -107,12 +110,15 @@ def _python(name: str) -> str:
             capture_output=True,
             text=True,
             timeout=_WITHIN,
+            # It needs no setting and no password of the API.
+            env={name: os.environ[name] for name in _ENVIRONMENT if name in os.environ},
         )
     except (OSError, subprocess.SubprocessError) as exc:
         raise LookupRefused(f"{name} could not be looked at.") from exc
+    if done.returncode == NOT_THERE:
+        raise LookupRefused(f"There is no {name} here: {done.stderr.strip().splitlines()[-1]}")
     if done.returncode:
-        why = done.stderr.strip().splitlines()[-1:] or ["no reason given"]
-        raise LookupRefused(f"There is no {name} here: {why[0]}")
+        raise LookupRefused(f"{name} could not be looked at.")
     return done.stdout
 
 

@@ -38,7 +38,7 @@ from phlo_api.assistant.lookups import LookupRefused
 _HOLDS_DATA = frozenset({ROWS, ERROR_TEXT, LOG_LINES, OUTPUT, FILE_DATA})
 _MOST = 5
 _LONGEST = 2000
-_ABOUT_PHLO = re.compile(r"\bphlo(house)?\b", re.IGNORECASE)
+_ABOUT_PHLO = re.compile(r"(?<![a-z])phlo(house)?(?![a-z])", re.IGNORECASE)
 _PHLO_IS_HERE = (
     "The web is not for questions about phlo. Your list has all that phlo can do, and look_at_phlo "
     "says how it works. For something else, ask again without naming phlo."
