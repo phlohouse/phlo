@@ -251,6 +251,56 @@ def test_metric_inventory_isolates_stale_and_unauthorized_models(metric_setup, m
     )
 
 
+def test_metric_inventory_caches_shared_missing_and_forbidden_assets(metric_setup, monkeypatch):
+    """Models sharing a missing or forbidden asset reuse the cached failure once per request."""
+    original_source = metrics.v1_asset_detail
+    original_enforce = metrics.enforce_http_operation
+    enforce_calls: list[str] = []
+    detail_calls: list[str] = []
+    revoke = False
+
+    async def source(request, asset_id, env):
+        if revoke:
+            detail_calls.append(asset_id)
+            if asset_id == "gone":
+                raise NotFoundError("Gone")
+        return await original_source(request, "gold/batch_release_metrics", env)
+
+    async def authorize(request, spec, params):
+        asset_id = params.get("asset_id")
+        if revoke and asset_id is not None:
+            enforce_calls.append(asset_id)
+            if asset_id == "denied":
+                raise HTTPException(403, "Forbidden")
+        await original_enforce(request, spec, params)
+
+    monkeypatch.setattr(metrics, "v1_asset_detail", source)
+    monkeypatch.setattr(metrics, "enforce_http_operation", authorize)
+    client = authenticated_client("operator")
+    for model_id, asset_id in (
+        ("gone_a", "gone"),
+        ("gone_b", "gone"),
+        ("denied_a", "denied"),
+        ("denied_b", "denied"),
+    ):
+        created = client.post(
+            "/api/v1/metric-models?env=sandbox",
+            json={**metric_setup, "model_id": model_id, "asset_id": asset_id},
+        )
+        assert created.status_code == 201, created.text
+
+    revoke = True
+    response = client.get("/api/v1/metric-models?env=sandbox")
+    assert response.status_code == 200, response.text
+    items = {item["model_id"]: item for item in response.json()["items"]}
+    assert set(items) == {"gone_a", "gone_b"}
+    assert all(item["source_status"] == "unavailable" for item in items.values())
+    assert enforce_calls.count("gone") == 1
+    assert detail_calls.count("gone") == 1
+    assert enforce_calls.count("denied") == 1
+    assert detail_calls.count("denied") == 0
+
+
 def test_metric_audit_records_actor_and_committed_version(metric_setup, tmp_path):
     assert (
         authenticated_client("operator")

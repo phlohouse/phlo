@@ -206,11 +206,29 @@ def column_kind(value: str | None) -> ColumnKind | None:
     return None
 
 
-async def _source(request: Request, env: Environment, definition: MetricDefinition) -> AssetDetail:
-    await enforce_http_operation(
-        request, HTTP_ROUTE_MANIFEST["v1_asset_detail"], {"asset_id": definition.asset_id}
-    )
-    source = await v1_asset_detail(request, definition.asset_id, env)
+async def _source(
+    request: Request,
+    env: Environment,
+    definition: MetricDefinition,
+    asset_cache: dict[str, AssetDetail | BaseException] | None = None,
+) -> AssetDetail:
+    if asset_cache is not None and definition.asset_id in asset_cache:
+        cached = asset_cache[definition.asset_id]
+        if isinstance(cached, BaseException):
+            raise cached
+        source = cached
+    else:
+        try:
+            await enforce_http_operation(
+                request, HTTP_ROUTE_MANIFEST["v1_asset_detail"], {"asset_id": definition.asset_id}
+            )
+            source = await v1_asset_detail(request, definition.asset_id, env)
+        except Exception as exc:
+            if asset_cache is not None:
+                asset_cache[definition.asset_id] = exc
+            raise
+        if asset_cache is not None:
+            asset_cache[definition.asset_id] = source
     relation = source.relation or ""
     if len(relation.split(".")) != 2 or any(not part for part in relation.split(".")):
         raise UnprocessableInputError(
@@ -230,8 +248,13 @@ async def _source(request: Request, env: Environment, definition: MetricDefiniti
     return source
 
 
-async def _validate_record_source(request: Request, env: Environment, record: MetricRecord) -> None:
-    source = await _source(request, env, record)
+async def _validate_record_source(
+    request: Request,
+    env: Environment,
+    record: MetricRecord,
+    asset_cache: dict[str, AssetDetail | BaseException] | None = None,
+) -> None:
+    source = await _source(request, env, record, asset_cache=asset_cache)
     if source.relation != record.relation:
         raise ConflictError(
             "The source relation changed. Save a current draft before reading this model."
@@ -276,6 +299,7 @@ async def v1_metric_models(
     target = _target(request, env, allowed_query=frozenset({"env", "include_archived"}))
     scoped = Request({**request.scope, "query_string": urlencode({"env": env}).encode()})
     records = _records(env, target.nessie_ref)
+    asset_cache: dict[str, AssetDetail | BaseException] = {}
     items = []
     for record in records:
         if isinstance(record, MetricTombstone):
@@ -283,7 +307,7 @@ async def v1_metric_models(
         if record.status == "archived" and not include_archived:
             continue
         try:
-            items.append(await _inventory_item(scoped, env, record))
+            items.append(await _inventory_item(scoped, env, record, asset_cache=asset_cache))
         except HTTPException as exc:
             if exc.status_code == 403:
                 continue
@@ -292,11 +316,14 @@ async def v1_metric_models(
 
 
 async def _inventory_item(
-    request: Request, env: Environment, record: MetricRecord
+    request: Request,
+    env: Environment,
+    record: MetricRecord,
+    asset_cache: dict[str, AssetDetail | BaseException] | None = None,
 ) -> MetricInventoryItem:
     reason = None
     try:
-        await _validate_record_source(request, env, record)
+        await _validate_record_source(request, env, record, asset_cache=asset_cache)
     except HTTPException as exc:
         if exc.status_code != 404:
             raise
