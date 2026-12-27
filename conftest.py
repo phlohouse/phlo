@@ -7,14 +7,17 @@ to all tests in the repository.
 
 import atexit
 import contextlib
+import dataclasses
 import importlib
 import importlib.metadata
 import importlib.util
 import logging
 import os
 import shutil
+import signal
 import sys
 import tempfile
+import threading
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -97,6 +100,23 @@ def _register_workspace_plugins() -> None:
 
 _register_workspace_plugins()
 
+
+def _log_to_no_file() -> None:
+    """Keep phlo's log file out of this checkout.
+
+    The first logger sets phlo's logging up, and here the project it finds is the checkout,
+    so the tests would write to the developer's own ``.phlo/logs``. This comes before it.
+    """
+    try:
+        from phlo.logging import LoggingSettings, setup_logging
+    except ImportError:  # The release harness tests run without phlo.
+        return
+    settings = dataclasses.replace(LoggingSettings.from_settings(), log_file_template=None)
+    setup_logging(settings, force=True)
+
+
+_log_to_no_file()
+
 # The release harness tests run with only pytest installed.
 if importlib.util.find_spec("hypothesis") is not None:
     from hypothesis import settings
@@ -142,6 +162,46 @@ def restore_environment():
 def monkeypatch(restore_environment, monkeypatch):
     """Undone before the environment is put back: undoing sets again what a test took out."""
     return monkeypatch
+
+
+@pytest.fixture(autouse=True)
+def restore_logging():
+    """Put back phlo's logging after a test that set it up again, as every Dagster run does.
+
+    The next test would log to the project of this one, whose folder is gone by then.
+    """
+    module = sys.modules.get("phlo.logging")
+    if module is None:
+        yield
+        return
+    import structlog
+
+    root = logging.getLogger()
+    saved = [handler for handler in root.handlers if hasattr(handler, "_phlo_handler")]
+    level, configured, config = root.level, module._LOGGING_CONFIGURED, structlog.get_config()
+    yield
+    if saved == [handler for handler in root.handlers if hasattr(handler, "_phlo_handler")]:
+        return
+    module._remove_phlo_handlers(root)
+    root.handlers[:0] = saved
+    root.setLevel(level)
+    module._LOGGING_CONFIGURED = configured
+    structlog.configure(**config)
+
+
+@pytest.fixture(autouse=True)
+def restore_signal_handlers():
+    """Put back the handlers of stop signals: a Dagster run in this process keeps SIGTERM."""
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    names = [name for name in ("SIGINT", "SIGTERM", "SIGHUP") if hasattr(signal, name)]
+    saved = {name: signal.getsignal(getattr(signal, name)) for name in names}
+    yield
+    for name, handler in saved.items():
+        # None is a handler that was not set from Python, which Python cannot put back.
+        if handler is not None and signal.getsignal(getattr(signal, name)) is not handler:
+            signal.signal(getattr(signal, name), handler)
 
 
 @pytest.fixture(autouse=True)

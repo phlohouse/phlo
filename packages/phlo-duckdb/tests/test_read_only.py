@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import dataclasses
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -160,6 +161,8 @@ def test_run_can_be_cancelled(attachment: EngineAttachment) -> None:
         asyncio.run(
             QUERY.run(slow, scope="lake", limit=1, budget=_budget(), should_cancel=lambda: True)
         )
+    # It was cancelled before it began, and left a thread that tried to stop it for ever.
+    assert "duckdb-stop" not in {thread.name for thread in threading.enumerate()}
 
 
 def _rows(sql: str, limit: int = 100) -> list[dict]:

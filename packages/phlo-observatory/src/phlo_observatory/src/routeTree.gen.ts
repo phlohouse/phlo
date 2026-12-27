@@ -13,6 +13,7 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as HealthzRouteImport } from './routes/healthz'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppSplatRouteImport } from './routes/_app/$'
+import { Route as AppAskRouteImport } from './routes/_app/ask'
 import { Route as AppBackupsRouteImport } from './routes/_app/backups'
 import { Route as AppBranchesRouteImport } from './routes/_app/branches'
 import { Route as AppConnectRouteImport } from './routes/_app/connect'
@@ -82,6 +83,11 @@ const AppIndexRoute = AppIndexRouteImport.update({
 const AppSplatRoute = AppSplatRouteImport.update({
   id: '/$',
   path: '/$',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAskRoute = AppAskRouteImport.update({
+  id: '/ask',
+  path: '/ask',
   getParentRoute: () => AppRoute,
 } as any)
 const AppBackupsRoute = AppBackupsRouteImport.update({
@@ -346,6 +352,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/healthz': typeof HealthzRoute
   '/$': typeof AppSplatRoute
+  '/ask': typeof AppAskRoute
   '/backups': typeof AppBackupsRoute
   '/branches': typeof AppBranchesRoute
   '/connect': typeof AppConnectRoute
@@ -401,6 +408,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/healthz': typeof HealthzRoute
   '/$': typeof AppSplatRoute
+  '/ask': typeof AppAskRoute
   '/backups': typeof AppBackupsRoute
   '/branches': typeof AppBranchesRoute
   '/connect': typeof AppConnectRoute
@@ -459,6 +467,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/healthz': typeof HealthzRoute
   '/_app/$': typeof AppSplatRoute
+  '/_app/ask': typeof AppAskRoute
   '/_app/backups': typeof AppBackupsRoute
   '/_app/branches': typeof AppBranchesRoute
   '/_app/connect': typeof AppConnectRoute
@@ -518,6 +527,7 @@ export interface FileRouteTypes {
     | '/'
     | '/healthz'
     | '/$'
+    | '/ask'
     | '/backups'
     | '/branches'
     | '/connect'
@@ -573,6 +583,7 @@ export interface FileRouteTypes {
   to:
     | '/healthz'
     | '/$'
+    | '/ask'
     | '/backups'
     | '/branches'
     | '/connect'
@@ -630,6 +641,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/healthz'
     | '/_app/$'
+    | '/_app/ask'
     | '/_app/backups'
     | '/_app/branches'
     | '/_app/connect'
@@ -718,6 +730,13 @@ declare module '@tanstack/react-router' {
       path: '/$'
       fullPath: '/$'
       preLoaderRoute: typeof AppSplatRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/ask': {
+      id: '/_app/ask'
+      path: '/ask'
+      fullPath: '/ask'
+      preLoaderRoute: typeof AppAskRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/backups': {
@@ -1082,6 +1101,7 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
+  AppAskRoute: typeof AppAskRoute
   AppBackupsRoute: typeof AppBackupsRoute
   AppBranchesRoute: typeof AppBranchesRoute
   AppConnectRoute: typeof AppConnectRoute
@@ -1136,6 +1156,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppSplatRoute: AppSplatRoute,
+  AppAskRoute: AppAskRoute,
   AppBackupsRoute: AppBackupsRoute,
   AppBranchesRoute: AppBranchesRoute,
   AppConnectRoute: AppConnectRoute,
