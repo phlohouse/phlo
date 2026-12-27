@@ -163,7 +163,7 @@ def leaving(monkeypatch) -> Iterator[type[Left]]:
     """Where a stopped launch would end the process, raise :class:`Left` instead."""
     over = threading.Event()
     stopped: list[engine.Session] = []
-    workers = set(executor._threads_queues)
+    before = set(threading.enumerate())
 
     def leave(code: int) -> None:
         if engine._session is not None:
@@ -185,12 +185,15 @@ def leaving(monkeypatch) -> Iterator[type[Left]]:
         for outcome in list(session._outcomes.values()):
             if not outcome.done():
                 outcome.set_exception(SystemExit())
-    for thread in set(executor._threads_queues) - workers:
-        # And so would a launch that asks DBOS for ever how such a unit ended.
+    # And so would a launch that asks DBOS for ever how such a unit ended, or whoever follows it.
+    followers = {thread for thread in threading.enumerate() if "(follow)" in thread.name}
+    for thread in (set(executor._threads_queues) | followers) - before:
         if thread.is_alive() and thread.ident is not None:
             ctypes.pythonapi.PyThreadState_SetAsyncExc(
                 ctypes.c_ulong(thread.ident), ctypes.py_object(SystemExit)
             )
+    for thread in followers - before:
+        thread.join(timeout=5)
 
 
 class Branches:
