@@ -30,6 +30,7 @@ import { useRead } from '@/lib/use-read'
 import { cn } from '@/lib/utils'
 import { counted, errorWords, tableName } from '@/lib/words'
 import { useAssistant } from '@/components/ask/assistant'
+import { SetupDialog, useAssistantChoices } from '@/components/ask/setup'
 import { SqlText } from '@/components/ask/sql-text'
 import { Markdown } from '@/components/notebooks/markdown'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -126,22 +127,49 @@ export function ChatPanel() {
       ) : (
         <>
           <Top onClose={() => setOpen(false)} />
-          <div className="flex flex-col gap-2 p-3 text-[13px]">
-            <Notice tone="warn">
-              {state?.chat?.why ?? 'It cannot answer now.'}
-            </Notice>
-            <Link
-              to="/settings"
-              search={{ env, show: 'assistant' }}
-              className="text-link underline-offset-4 hover:underline"
-            >
-              Who answers is in Settings
-            </Link>
-          </div>
+          <NobodyAnswers env={env} why={state?.chat?.why ?? null} />
         </>
       )}
     </section>
   ) : null
+}
+
+/** Why nobody answers here yet, and the way to someone who does. */
+function NobodyAnswers({ env, why }: { env: Env; why: string | null }) {
+  const [open, setOpen] = React.useState(false)
+  // Only someone who may choose who answers gets an answer to this.
+  const choices = useAssistantChoices(env)
+  const mayChoose = choices.value !== null
+  return (
+    <div className="flex flex-col items-start gap-3 p-3 text-[13px] leading-normal">
+      {why ? (
+        <Notice tone="warn" className="self-stretch">
+          {why}
+        </Notice>
+      ) : (
+        <>
+          <p className="m-0">
+            The chat isn’t set up yet. It needs a model from a company, such as
+            OpenAI or Claude, and a key from there. The model on your own server
+            goes on writing SQL and drafts.
+          </p>
+          <p className="m-0 text-muted-foreground">
+            In the chat you can ask about your data in your own words. phlo
+            looks up the tables, runs and metrics that you may see, and shows
+            the SQL.
+          </p>
+        </>
+      )}
+      {mayChoose ? (
+        <Button onClick={() => setOpen(true)}>Set up the chat</Button>
+      ) : choices.pending ? null : (
+        <p className="m-0">An admin can set it up, in Settings.</p>
+      )}
+      {open ? (
+        <SetupDialog env={env} step="chat" onClose={() => setOpen(false)} />
+      ) : null}
+    </div>
+  )
 }
 
 function Top({
@@ -706,7 +734,7 @@ function Earlier({
   )
 }
 
-/** Opens the chat from the menu. It shows only when an admin chose who answers there. */
+/** Opens the chat from the menu. It shows once Ask phlo is on. */
 export function AskButton() {
   const { shows, open, setOpen } = useAssistant()
   return shows ? (

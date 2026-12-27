@@ -1,4 +1,4 @@
-"""Servers that speak OpenAI's chat completions: OpenAI, and Ollama, vLLM, LM Studio and others.
+"""Servers that speak OpenAI's chat completions, such as Ollama, vLLM and LM Studio.
 
 https://platform.openai.com/docs/api-reference/chat
 """
@@ -26,6 +26,7 @@ class ChatCompletions:
     """A server that takes ``POST /chat/completions``."""
 
     title: str
+    # The project says where it is.
     address: str | None = None
     needs_key: bool = False
 

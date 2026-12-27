@@ -52,6 +52,7 @@ from phlo.capabilities.interfaces import (
     WorkflowValidator,
 )
 from phlo.capabilities.model_providers import ModelProvider
+from phlo.capabilities.model_servers import ModelServer
 from phlo.capabilities.read_only_query import ReadOnlyQueryEngine
 from phlo.capabilities.refs import is_owned_ref
 from phlo.capabilities.runtime import RuntimeContext
@@ -594,6 +595,20 @@ class ModelProviderSpec:
 
     name: str
     provider: ModelProvider
+    metadata: dict[str, Any] = field(default_factory=dict)
+    support: CapabilitySupport = field(default_factory=CapabilitySupport)
+    # The page where someone makes a key, for a provider that needs one.
+    key_page: str = ""
+    # The model to choose for someone who has no preference. It costs little and is good enough.
+    suggests: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class ModelServerSpec:
+    """Model server capability: runs language models on this computer (``phlo assistant use here``)."""
+
+    name: str
+    provider: ModelServer
     metadata: dict[str, Any] = field(default_factory=dict)
     support: CapabilitySupport = field(default_factory=CapabilitySupport)
 

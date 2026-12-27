@@ -31,6 +31,7 @@ from phlo.capabilities.specs import (
     MaintenanceReadModelSpec,
     MetadataCatalogSpec,
     ModelProviderSpec,
+    ModelServerSpec,
     MonitoringSourceSpec,
     ObjectStoreSpec,
     ObservabilityBackendSpec,
@@ -175,6 +176,10 @@ class ResourceProviderPlugin(Plugin, ABC):
 
     def get_model_providers(self) -> Iterable[ModelProviderSpec]:
         """Return model provider capability specs (``assistant.provider``) of this plugin."""
+        return []
+
+    def get_model_servers(self) -> Iterable[ModelServerSpec]:
+        """Return model server capability specs (``phlo assistant use here``) of this plugin."""
         return []
 
     def get_alert_sources(self) -> Iterable[AlertSourceSpec]:

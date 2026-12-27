@@ -1,11 +1,11 @@
 # Ask phlo, with a model of your choice
 
-Observatory can write SQL from plain words, draft descriptions, suggest models and metrics, explain a failed run, and answer questions about your tables in a chat. A language model does this, and you choose which:
+Observatory can write SQL from plain words, draft descriptions, suggest models and metrics, explain a failed run, and answer questions about your tables in a chat. A language model does this work, and you choose the model:
 
-- **SQL and drafts**: a small model that runs on your own computer, or one from OpenAI or Anthropic.
-- **The chat**: only a model from OpenAI or Anthropic. It is optional, and everything else works without it.
+- **SQL and drafts**: use a small model that runs on your own computer, or one from OpenAI or Anthropic.
+- **The chat**: use a model from OpenAI or Anthropic. The chat is optional, and everything else works without it.
 
-It is off until you turn it on. Phlo installs no model and picks none for you.
+All of this is off until you turn it on. Once you have chosen, Phlo sets the model up for you.
 
 ## What it can do, and what it cannot
 
@@ -24,88 +24,100 @@ It is off until you turn it on. Phlo installs no model and picks none for you.
 - **It sees what you may see.** It looks things up with the rights of the person who asks.
 - **It can be wrong.** Phlo checks that SQL works on your query engine. It cannot check that the SQL counts what you meant.
 
-## 1. Choose a model
+## Set it up
 
-### On your own computer
+In Observatory, open **Settings**, then **Ask phlo and drafts**, and choose **Set it up**. You can also get there from Home or the search box. You then make two choices:
 
-Any server that speaks OpenAI's chat completions works, such as [Ollama](https://ollama.com), vLLM or LM Studio. Nothing leaves your computer, unless you also choose a company's model for the chat.
+1. **Who writes SQL and drafts.** Choose a model on this computer, OpenAI or Claude.
+2. **Who answers in the chat.** Choose OpenAI or Claude. You can skip this step, and do it later with the **Ask phlo** button.
 
-Which model depends on your query engine:
+Before it changes a setting, Phlo asks the model a question. If the model does not answer, everything stays as it was, and you see why.
 
-| Query engine | Model | Memory | Right SQL for 48 questions about a shop |
-| --- | --- | --- | --- |
-| DuckDB, as in a puddle or a pond | [PrismSQL-DuckDB](https://huggingface.co/flintglass/Gemma-4-E4B-PrismSQL-DuckDB-GGUF), a small model tuned for DuckDB | 6 GB | 37 |
-| Another, such as Trino | `qwen3.5:9b` | 8 GB | 32, on DuckDB |
-
-With Ollama and DuckDB:
+You can do the same in a terminal:
 
 ```bash
-ollama pull hf.co/flintglass/Gemma-4-E4B-PrismSQL-DuckDB-GGUF:Q4_K_M
+uv run phlo assistant use here      # a model on this computer
+uv run phlo assistant chat openai   # and OpenAI in the chat
 ```
 
-About one answer in four is wrong, most of them without an error, so read a query before you trust its number. The small model also writes the drafts. Its descriptions are good. The metrics that it suggests work, but often need a better name. Without a graphics card an answer takes from half a minute to a few minutes.
+### A model on this computer
 
-Ollama often reads only about 4,000 tokens at a time, which is too little for a lakehouse with many columns. Start it with `OLLAMA_CONTEXT_LENGTH=16000`, or set the context length in its app.
+This model is free, and what you ask it stays on this computer. Phlo does the setup for you:
 
-If the lakehouse runs in containers on Linux, Ollama must also listen to them, not only to its own computer. Start it with `OLLAMA_HOST=0.0.0.0`, and let your firewall keep others out. Docker Desktop and Colima on a Mac need nothing extra.
+- It uses [Ollama](https://ollama.com), a program that runs models, if it already runs on this computer. If not, Phlo gets Ollama and runs it as one of the project's services.
+- It downloads the model that suits your query engine, as in the table below.
+- It lets the model read enough text at a time for a lakehouse with many columns. Ollama's own default is only 4,096 tokens on a computer with less than 24 GiB of graphics memory.
 
-### From OpenAI or Anthropic
+| Query engine | Model | Download | Memory | Right SQL for 48 questions about a shop |
+| --- | --- | --- | --- | --- |
+| DuckDB, as in a puddle or a pond | [PrismSQL-DuckDB](https://huggingface.co/flintglass/Gemma-4-E4B-PrismSQL-DuckDB-GGUF), a small model tuned for DuckDB | 5.3 GB | 6 GB | 37 |
+| Another, such as Trino | `qwen3.5:9b` | 6.6 GB | 8 GB | 32, on DuckDB |
 
-You need a key from the provider, and it charges you for each question. Your table names, descriptions and SQL go to that company: [What the model sees](#what-the-model-sees) has the full list.
+So one answer in four or in three is wrong, and most wrong answers show no error. Read a query before you trust its number.
 
-A key is a project secret. It does not go in `phlo.yaml`. Which one you save depends on what the company's model does:
+The small model also writes the drafts. Its descriptions are good. The metrics that it suggests work, but they often need a better name. Without a graphics card, an answer takes from half a minute to a few minutes.
 
-| The company's model does | Save its key as |
+To use a different model that Ollama has, give its name:
+
+```bash
+uv run phlo assistant use here --model qwen3.5:9b
+```
+
+The chat does not use a small model, because small models often answer there without looking anything up.
+
+### OpenAI or Claude
+
+You need a key from OpenAI, or from Anthropic for Claude. That company charges you for each question.
+
+1. In the setup, follow the link to the page where you make a key, and make one.
+2. Paste the key and choose **Try the key**.
+3. Pick one of the models that the key gives you.
+
+Your table names, descriptions and SQL go to that company. [What the model sees](#what-the-model-sees) has the full list.
+
+If you use a terminal, Phlo asks you for the key and the model:
+
+```bash
+uv run phlo assistant use anthropic   # for everything
+uv run phlo assistant chat openai     # only for the chat
+```
+
+A script cannot answer questions, so give both in the command: `uv run phlo assistant chat openai --model gpt-6-luna --stdin < key.txt`.
+
+Phlo keeps the key with the project's passwords, and sends it only to that company. After you save a new key, the API restarts once.
+
+When the chat needs a query, the model that writes SQL writes it. The chat's model sees that query, but never its result.
+
+### Change it, or turn it off
+
+Open **Settings**, then **Ask phlo and drafts**. The page shows which models answer now, and has a button for each change. Choose **Try it now** to ask each model again. In a terminal, use these commands:
+
+| To do this | Run |
 | --- | --- |
-| Everything, or only SQL and drafts | `PHLO_ASSISTANT_KEY` |
-| Only the chat, beside a model of your own | `PHLO_ASSISTANT_CHAT_KEY` |
+| See who answers, and what else you can choose | `uv run phlo assistant show` |
+| Have no chat, and forget its key | `uv run phlo assistant chat none` |
+| Turn everything off. Keys, chats and settings stay | `uv run phlo assistant off` |
+| The same, and delete the model from this computer | `uv run phlo assistant off --delete-model` |
 
-```bash
-uv run phlo secrets set PHLO_ASSISTANT_CHAT_KEY
-```
+### A server that you run yourself
 
-You can also save it on the **Passwords and keys** page. Phlo sends each key only to the provider that it is for. If a server of your own asks for a key, that is `PHLO_ASSISTANT_KEY`.
-
-## 2. Turn it on
-
-Open **Settings** in Observatory and choose **Ask phlo and drafts**. Turn on **Let people ask and draft**, choose who writes SQL and drafts, type the address and the model's name, and save. For a chat, also choose who answers there. Phlo then asks each model one short question and shows whether it answered. **Try it now** asks again.
-
-The same in a terminal, for a model of your own and no chat:
-
-```bash
-uv run phlo settings set assistant.enabled=true \
-  assistant.address=http://localhost:11434/v1 \
-  assistant.model=hf.co/flintglass/Gemma-4-E4B-PrismSQL-DuckDB-GGUF:Q4_K_M
-```
-
-Or in `phlo.yaml`, here with a chat too:
+You can use any server that speaks OpenAI's chat completions, such as vLLM or LM Studio. It can run on this computer or another one. Write its address and model in `phlo.yaml` or on the Settings page:
 
 ```yaml
 assistant:
   enabled: true
   provider: own
-  address: http://localhost:11434/v1
-  model: hf.co/flintglass/Gemma-4-E4B-PrismSQL-DuckDB-GGUF:Q4_K_M
-  chat_provider: anthropic
-  chat_model: claude-haiku-5-5
+  address: http://models.example.com:8000/v1
+  model: my-model
 ```
 
-When the chat needs a query, your own model writes it. The chat's model sees that query, but never its result.
+Set your server to read at least 16,000 tokens at a time. If it asks for a key, save the key as `PHLO_ASSISTANT_KEY`.
 
-To have one company's model do everything, name it as `provider`. There is no `address` then:
+On Linux, your lakehouse may run in containers. A model server on the same computer must then accept connections from the containers, not only from the computer itself. For Ollama, set `OLLAMA_HOST=0.0.0.0`. Use your firewall to keep others out.
 
-```yaml
-assistant:
-  enabled: true
-  provider: anthropic
-  model: claude-haiku-5-5
-```
+Phlo reads these settings again for each question, so you do not need to restart anything. [All settings](../reference/configuration.md#assistant) are in the reference.
 
-Phlo reads these settings again for each question, so nothing has to restart. After you save a new key, the API restarts once.
-
-[All settings](../reference/configuration.md#assistant) are in the reference.
-
-## 3. Ask
+## Ask
 
 - **On the Query page**, type in the line above the SQL, such as "revenue per city, highest first". The SQL changes in place, and the lines that are new are marked. Read it, then run it, or choose **Undo**.
 - **On a table's page**, open **Columns** and choose **Draft descriptions**. Accept, change or skip each one, then save them together. "Not sure" marks what to check first.
@@ -152,11 +164,12 @@ Phlo counts tokens and not money, because prices differ and change. Your provide
 
 | It says | Do this |
 | --- | --- |
-| Nothing answers at that address | Check that the server runs. In containers on Linux, see [On your own computer](#on-your-own-computer) |
-| The model's server does not have that model | Check the name with `ollama list`, or at your provider |
-| The model's server did not accept the key | Save its key again: `PHLO_ASSISTANT_KEY`, or `PHLO_ASSISTANT_CHAT_KEY` for the chat |
-| The question is longer than the context size | Raise Ollama's `OLLAMA_CONTEXT_LENGTH`, as in [On your own computer](#on-your-own-computer) |
+| Nothing answers at that address | Run `uv run phlo assistant use here` again, or `uv run phlo services start`. If you use your own server, see [A server that you run yourself](#a-server-that-you-run-yourself) |
+| The model's server does not have that model | In **Settings**, choose **Change the model** or **Change the chat**, and pick a model again |
+| The model's server did not accept the key | In **Settings**, choose **Change the model** or **Change the chat**, and give a different key |
+| The question is longer than the context size | Run `uv run phlo assistant use here` again. If you use your own server, set it to read more at a time |
 | The model's answer could not be read | Use a larger model |
-| There is no **Ask phlo** button | The chat needs a hosted model. Choose who answers in the chat, in **Settings** |
+| There is no **Ask phlo** button | Ask phlo is off. Ask an admin to set it up in **Settings** |
+| The chat isn't set up yet | Choose **Set up the chat**. It needs a key from OpenAI or Claude |
 
 A package can add another provider: see [Write a plugin](write-a-plugin.md) and `get_model_providers` in the [plugin API](../reference/plugin-api.md).

@@ -269,6 +269,16 @@
       "verified": true,
       "core": true
     },
+    "ollama": {
+      "type": "service",
+      "package": "phlo-core-plugins",
+      "description": "Runs the language model for Ask phlo",
+      "author": "Phlo Team",
+      "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-core-plugins",
+      "tags": ["service", "ai"],
+      "verified": true,
+      "core": true
+    },
     "null_check": {
       "type": "quality",
       "package": "phlo-core-plugins",

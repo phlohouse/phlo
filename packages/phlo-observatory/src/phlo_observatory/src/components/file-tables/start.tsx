@@ -101,7 +101,7 @@ const journey = [
     says: 'Say what must be true, like “amount is never below 0”.',
   },
   {
-    title: 'Ask a question',
+    title: 'Ask it something',
     says: 'Write a query, or start from one phlo suggests.',
   },
   {

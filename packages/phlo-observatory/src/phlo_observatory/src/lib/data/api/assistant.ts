@@ -2,7 +2,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { environmentSchema, phloApi, query } from './client'
-import { forAdmins } from './host'
+import { forAdmins, lookSchema } from './host'
 
 const count = z.number().int().nonnegative()
 const inEnv = z.object({ env: environmentSchema })
@@ -208,6 +208,65 @@ export const chatPartsSchema = z.object({
     .array(z.object({ name: z.string(), asset_id: z.string() }))
     .default([]),
 })
+
+const answererSchema = z
+  .object({ provider: z.string(), model: z.string(), where: z.string() })
+  .nullable()
+const bytes = count
+const modelHereSchema = z.object({
+  name: z.string(),
+  title: z.string(),
+  about: z.string(),
+  download_bytes: bytes,
+  memory_bytes: bytes,
+  /** It is on the computer already. */
+  here: z.boolean(),
+})
+const companySchema = z.object({
+  name: z.string(),
+  title: z.string(),
+  key_page: z.string(),
+  suggests: z.string(),
+  has_key: z.boolean(),
+})
+const choicesSchema = z.object({
+  enabled: z.boolean(),
+  writer: answererSchema,
+  chat: answererSchema,
+  /** What it takes to run a model here, or null when nothing installed can. */
+  here: z
+    .object({
+      title: z.string(),
+      running: z.boolean(),
+      program_bytes: bytes,
+      in_container: z.boolean(),
+      suggests: z.string(),
+      models: z.array(modelHereSchema),
+      memory_bytes: bytes.nullable(),
+      free_bytes: bytes.nullable(),
+    })
+    .nullable(),
+  companies: z.array(companySchema),
+})
+export type AssistantChoices = z.infer<typeof choicesSchema>
+export type ModelsHere = NonNullable<AssistantChoices['here']>
+export type Company = z.infer<typeof companySchema>
+/** What a company said of a key: the models that it opens. */
+export const companyModelsSchema = z.object({
+  models: z.array(z.string()),
+  suggests: z.string(),
+})
+
+/** Who can answer, as the lakehouse's computer sees it. Null for someone who may not choose. */
+export const getAssistantChoices = createServerFn({ method: 'GET' })
+  .validator(inEnv)
+  .handler(({ data: { env } }) =>
+    forAdmins(
+      phloApi('api/v1/host-looks/assistant.look', lookSchema(choicesSchema), {
+        env,
+      }),
+    ),
+  )
 
 export const getAssistant = createServerFn({ method: 'GET' })
   .validator(inEnv)

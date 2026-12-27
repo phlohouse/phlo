@@ -271,6 +271,44 @@ def test_the_token_of_motherduck_is_no_word_of_the_command() -> None:
         kinds.checked("storage.use.motherduck", {"database": "--back", "token": "t"})
 
 
+@pytest.mark.parametrize(
+    ("name", "details", "arguments"),
+    [
+        ("models", {"company": "one", "key": "the-key"}, ["models", "one", "--stdin"]),
+        ("models", {"company": "one"}, ["models", "one"]),
+        (
+            "use.company",
+            {"company": "one", "key": "the-key", "model": "m-1"},
+            ["use", "one", "--model", "m-1", "--stdin"],
+        ),
+        (
+            "use.company",
+            {"company": "one", "model": "m-1", "only_chat": True},
+            ["chat", "one", "--model", "m-1"],
+        ),
+        ("use.here", {"model": "small:4b"}, ["use", "here", "--model", "small:4b", "--yes"]),
+        ("chat.none", {}, ["chat", "none"]),
+        ("off", {"delete_model": True}, ["off", "--delete-model"]),
+        ("off", {}, ["off"]),
+    ],
+)
+def test_a_key_for_a_model_is_no_word_of_the_command(
+    name: str, details: dict, arguments: list[str]
+) -> None:
+    kind, checked = kinds.checked(f"assistant.{name}", details)
+    command = kind.command(checked)
+    assert command.arguments == ["assistant", *arguments, "--json"]
+    assert command.secret_input == details.get("key")
+
+
+@pytest.mark.parametrize(
+    "details", [{"company": "--yes"}, {"company": "one", "model": "--stdin"}, {"company": ""}]
+)
+def test_an_option_is_no_company_and_no_model(details: dict) -> None:
+    with pytest.raises(kinds.UnknownHostJob):
+        kinds.checked("assistant.use.company", details)
+
+
 def test_a_secret_reaches_the_command_and_is_kept_nowhere(root: Path) -> None:
     asked = store.ask(root, "secret", {"password": "hunter2"}, "dana")
     assert asked.details == {"password": None}

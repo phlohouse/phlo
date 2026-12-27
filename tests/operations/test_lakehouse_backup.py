@@ -730,6 +730,20 @@ def test_volumes_to_copy_skips_postgres_and_unused_volumes(tmp_path) -> None:
     assert volumes.volumes_to_copy(stack) == {"minio-data": "demo_minio-data"}
 
 
+def test_volumes_that_can_be_downloaded_again_are_not_copied(tmp_path) -> None:
+    model = _model(tmp_path)
+    model.services["models"] = ServiceSpec(
+        name="models",
+        image="models",
+        mounts=(Mount("volume", "models-data", "/models", False),),
+        labels={"phlo.backup.volumes": "false"},
+    )
+    model.volumes["models-data"] = "demo_models-data"
+    stack = FakeStack(tmp_path, running=[], model=model)
+
+    assert volumes.volumes_to_copy(stack) == {"minio-data": "demo_minio-data"}
+
+
 def test_volume_reconcile_compares_in_volume_digests() -> None:
     evidence = {
         "volumes": {

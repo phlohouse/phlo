@@ -225,6 +225,10 @@ dev:
   depends_on: [postgres]                 # defaults to the service's own depends_on
 ```
 
+`not_in_containers_on: [darwin]` in this section keeps the service out of
+containers on a Mac, also in a project that uses them. A program that needs the
+graphics processor wants that, because containers on a Mac cannot reach it.
+
 A credential that the service sets in its own data each time it starts goes in
 `dev.sets_at_start`. Rotating it then only restarts the process.
 

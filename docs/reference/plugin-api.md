@@ -165,6 +165,7 @@ Each method returns a list. Write only those that you need.
 | Give metrics to a BI tool | `get_semantic_sinks` |
 | Serve tables through an API | `get_api_backends` |
 | Answer questions with a language model | [`get_model_providers`](#a-language-model) |
+| Run a language model on this computer | [`get_model_servers`](#a-model-server) |
 | Explain how to connect a tool | `get_connect_endpoints`, `get_connect_clients` |
 | Check that the setup is secure | `get_security_advisor_checks` |
 
@@ -182,9 +183,15 @@ A package that brings a new kind of endpoint can also teach the tools that Phlo 
 - `models(endpoint)`, the names of the models it has.
 - `ask(endpoint, question, on_text)`, which asks once and tells `on_text` each piece of the answer as it arrives.
 
+The spec can also name a `key_page`, where someone makes a key, and the model that it `suggests` to someone without a preference. The guided setup shows both.
+
 Raise `ModelUnavailable` with a sentence for people when there is no answer. The types are in [`phlo.capabilities.model_providers`](../../src/phlo/capabilities/model_providers.py).
 
 A package that keeps descriptions of tables in files of its own, as dbt does, can write them too: see `plan_descriptions` of a transformation provider.
+
+### A model server
+
+`get_model_servers` adds a program that runs language models on the project's own computer. `phlo assistant use here` and the guided setup in Observatory use it to find a server that runs already, or else to add one as a service, get the model that suits the query engine, and make it read enough at a time. Return a `ModelServerSpec` with a provider. It names its service and the models that it recommends, and it can find, start and ask the server. The methods are in [`phlo.capabilities.model_servers`](../../src/phlo/capabilities/model_servers.py), and Ollama in `phlo-core-plugins` is an example.
 
 ### Which package is used
 

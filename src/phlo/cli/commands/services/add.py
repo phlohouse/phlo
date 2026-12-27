@@ -13,7 +13,7 @@ from pathlib import Path
 import click
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
-from phlo.cli.commands.services import package_tools
+from phlo.cli.commands.services import package_tools, processes
 from phlo.cli.commands.services.change_plan import (
     ServiceChange,
     plan_change,
@@ -55,6 +55,7 @@ from phlo.config.project import (
 )
 from phlo.config.project_file import changed_names
 from phlo.logging import get_logger
+from phlo.plugins.compose.beside_processes import never_in_container
 from phlo.plugins.discovery.services import ServiceDiscovery
 from phlo.plugins.registry_client import RegistryPlugin
 
@@ -216,7 +217,7 @@ def check_add(
     if tools := _package_tools(service_name, profiles, services):
         return package_tools.check_add(tools)
     if runs_without_containers(Path.cwd()):
-        from phlo.cli.commands.services import containerless, processes
+        from phlo.cli.commands.services import containerless
 
         processes.refuse_container_options({"--profile": profiles})
         return containerless.check_add(_names_without_profiles(service_name, services))
@@ -266,7 +267,7 @@ def _add_services(
     if tools := _package_tools(service_name, profiles, services):
         return package_tools.add(tools, restart=not no_start)
     if runs_without_containers(Path.cwd()):
-        from phlo.cli.commands.services import containerless, processes
+        from phlo.cli.commands.services import containerless
 
         processes.refuse_container_options({"--profile": profiles})
         return containerless.add(
@@ -348,17 +349,15 @@ def _add_services(
     restarts = [part.name for part in change.restarts]
     volumes = project_volumes(project_name)
     click.echo("Starting newly-added services...")
+    as_processes = [name for name in services_to_start if never_in_container(all_services[name])]
+    # Added again while it runs: Compose gives it the settings of now.
+    starting = [name for name in new or services_to_start if name not in as_processes]
     try:
-        start_new(
-            phlo_dir=phlo_dir,
-            project_name=project_name,
-            profile_names=asked.profiles,
-            # Added again while it runs: Compose gives it the settings of now.
-            service_names=new or services_to_start,
-        )
-        finish_setup(phlo_dir=phlo_dir, project_name=project_name, started=new or services_to_start)
+        _start_containers(phlo_dir, asked.profiles, starting)
+        _start_processes(as_processes)
     except NotStarted as exc:
         click.echo("Putting the project back as it was...")
+        _stop_processes(as_processes)
         remove_containers(phlo_dir, project_name, new)
         remove_new_volumes(project_name, volumes)
         before.put_back()
@@ -373,6 +372,28 @@ def _add_services(
     result["started"] = True
     click.echo("Services added and started.")
     return result
+
+
+def _start_containers(phlo_dir: Path, profiles: tuple[str, ...], names: list[str]) -> None:
+    """Start them and finish their setup, or raise NotStarted."""
+    if not names:
+        return
+    project = get_project_name()
+    start_new(phlo_dir=phlo_dir, project_name=project, profile_names=profiles, service_names=names)
+    finish_setup(phlo_dir=phlo_dir, project_name=project, started=names)
+
+
+def _start_processes(names: list[str]) -> None:
+    """Start those that run beside the containers, or raise NotStarted."""
+    try:
+        processes.restart(names)
+    except click.ClickException as exc:
+        raise NotStarted(exc.format_message()) from exc
+
+
+def _stop_processes(names: list[str]) -> None:
+    if up := set(processes.running(Path.cwd())).intersection(names):
+        processes.stop(sorted(up))
 
 
 def _configured_services(phlo_dir: Path, all_services: dict, service_names: list[str]) -> list[str]:

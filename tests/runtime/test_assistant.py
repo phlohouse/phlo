@@ -133,6 +133,25 @@ def test_a_container_reaches_a_model_on_its_computer(
     assert ready_assistant(root).writer.endpoint.address == seen
 
 
+def test_a_process_reaches_a_model_in_a_container_by_its_port(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    address = "http://ollama:11434/v1"
+    root = _project(tmp_path, _OWN.replace("http://localhost:11434/v1", address))
+    ports = {("ollama", 11434): SimpleNamespace(port=11435)}
+    stack = SimpleNamespace(published_port=lambda host, port: ports.get((host, port)))
+    monkeypatch.setattr("phlo.connect.context.load_context", lambda _root: stack)
+    monkeypatch.setattr("phlo.config.network.inside_container", lambda: False)
+    assert ready_assistant(root).writer.endpoint.address == "http://localhost:11435/v1"
+    # Another container of the stack knows it by its name.
+    monkeypatch.setenv("PHLO_HOST_ADDRESS", "host.docker.internal")
+    assert ready_assistant(root).writer.endpoint.address == address
+    # A name on the network that is no service stays what it is.
+    monkeypatch.delenv("PHLO_HOST_ADDRESS")
+    ports.clear()
+    assert ready_assistant(root).writer.endpoint.address == address
+
+
 def test_the_settings_page_and_the_command_have_the_same_cards() -> None:
     cards = {
         card.name: card

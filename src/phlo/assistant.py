@@ -1,6 +1,7 @@
 """The language model that helps in Observatory, from ``assistant:`` in ``phlo.yaml``.
 
-It is off until a project turns it on::
+It is off until a project turns it on. ``phlo assistant use`` sets all of this up, on this
+computer or with a company::
 
     assistant:
       enabled: true
@@ -124,20 +125,36 @@ def assistant_settings(root: Path) -> AssistantConfig:
         raise AssistantNotReady("The project's settings cannot be read.") from exc
 
 
-def _from_here(address: str) -> str:
-    """The address as this process reaches it: a container is not on its computer's localhost."""
+def _from_here(root: Path, address: str) -> str:
+    """The address as this process reaches it.
+
+    A container is not on its computer's localhost, and only containers know a service of the
+    stack by its name.
+    """
+    from phlo.config.network import inside_container
     from phlo.config.process import get_process_settings
 
     computer = get_process_settings().phlo_host_address
     try:
         url = urlsplit(address)
-        if not computer or url.hostname not in {"localhost", "127.0.0.1", "::1"}:
-            return address
-        port = f":{url.port}" if url.port else ""
+        host, port = url.hostname, url.port
     except ValueError:
         return address
+    if host in {"localhost", "127.0.0.1", "::1"}:
+        if not computer:
+            return address
+        host = computer
+    elif host and "." not in host and port and not computer and not inside_container():
+        from phlo.connect.context import load_context
+
+        published = load_context(root).published_port(host, port)
+        if published is None:
+            return address
+        host, port = "localhost", published.port
+    else:
+        return address
     who, at, _ = url.netloc.rpartition("@")
-    return url._replace(netloc=f"{who}{at}{computer}{port}").geturl()
+    return url._replace(netloc=f"{who}{at}{host}{f':{port}' if port else ''}").geturl()
 
 
 def ready_assistant(root: Path) -> Assistant:
@@ -187,7 +204,7 @@ def answerer_of(
         raise AssistantNotReady(
             "The chat needs a hosted model, such as one from OpenAI or Anthropic."
         )
-    address = provider.address or _from_here(settings.address)
+    address = provider.address or _from_here(root, settings.address)
     if not address:
         raise AssistantNotReady("Settings do not say yet where the model's server is.")
     same = name == settings.provider

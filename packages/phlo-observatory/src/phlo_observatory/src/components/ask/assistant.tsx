@@ -12,7 +12,7 @@ type Shown = {
   state: AssistantState | null
   /** It can write SQL and drafts for you now. */
   ready: boolean
-  /** The project has a chat, and you may ask, so the way to it shows also when it can't answer. */
+  /** It is on, and you may ask. The way to the chat shows also when nobody answers there yet. */
   shows: boolean
   open: boolean
   setOpen: (open: boolean) => void
@@ -46,14 +46,13 @@ export function AssistantProvider({
   React.useEffect(() => setChosen(null), [page])
   const state = read.value
   const on = allowed && state?.enabled === true
-  const shows = on && state.chat !== null
   const value = React.useMemo(
     () => ({
       env,
       state,
-      shows,
+      shows: on,
       ready: on && state.ready,
-      open: open && shows,
+      open: open && on,
       setOpen,
       chosen,
       openChat: (about: AskAbout) => {
@@ -62,7 +61,7 @@ export function AssistantProvider({
       },
       sql,
     }),
-    [env, state, on, shows, open, chosen],
+    [env, state, on, open, chosen],
   )
   return <AssistantContext value={value}>{children}</AssistantContext>
 }
