@@ -942,6 +942,7 @@ def test_pages_open_beside_each_other_with_tabs_and_filters(ask: Callable[..., A
         _open("runs", now="here", show="state=failed & range=7d"),
         _open("query", now="beside", show="sql=select 1 where 'a=b&c' = ''"),
         _open("map"),
+        _open("jobs", show="last=never"),
         _open("nowhere"),
         _open("settings", "alerts"),
         _open("runs", show="state=broken"),
@@ -955,6 +956,7 @@ def test_pages_open_beside_each_other_with_tabs_and_filters(ask: Callable[..., A
         ("runs", "All runs, failed, 7d", True, True),
         ("query", "Query, with your SQL", True, True),
         ("map", "Map", False, False),
+        ("jobs", "Jobs and schedules, never", False, False),
     ]
     assert found["pages"][1]["show"] == {"state": "failed", "range": "7d"}
     assert found["pages"][2]["show"] == {"sql": "select 1 where 'a=b&c' = ''"}

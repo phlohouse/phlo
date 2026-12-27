@@ -75,7 +75,7 @@ _OF_ALL: Mapping[str, Mapping[str, tuple[str, ...]]] = {
         "service": (),
         "q": (),
     },
-    "jobs": {"last": ("failed", "worked", "other"), "owner": (), "q": ()},
+    "jobs": {"last": ("failed", "worked", "other", "never"), "owner": (), "q": ()},
     "incidents": {"view": ("open", "resolved")},
     "changes": {"show": ("open", "finished")},
     "branches": {"view": ("references", "wap")},

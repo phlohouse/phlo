@@ -396,7 +396,12 @@ function CommandPalette({
   const results = React.useMemo(
     () =>
       matching(
-        beside ? all.filter(({ group }) => group !== 'Actions') : all,
+        beside
+          ? all.filter(
+              // The chat as a whole page leaves no room beside it.
+              ({ id, group }) => group !== 'Actions' && id !== 'page:/ask',
+            )
+          : all,
         q.trim().toLowerCase(),
       ),
     [q, all, beside],

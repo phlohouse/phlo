@@ -973,6 +973,18 @@ describe('the chat', () => {
     })
   })
 
+  it('says which pages are open with a question to start with too', async () => {
+    api.askAssistant.mockResolvedValue(answer)
+    render(<ChatPanel />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: /^What would break/ }),
+    )
+    expect(api.askAssistant.mock.lastCall?.[0].data.ask.about).toEqual({
+      table: 'sales',
+      open: ['/?show=all'],
+    })
+  })
+
   describe('as a page', () => {
     const earlier = {
       items: [{ id: 'c1', title: 'Who uses it?', last_at: answer.asked_at }],

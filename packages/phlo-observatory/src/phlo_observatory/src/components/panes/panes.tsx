@@ -354,7 +354,8 @@ export function PanesProvider({
     (asked, { place, quietly } = {}) => {
       const href = inEnv(asked, env)
       const go = quietly ? focus : goTo
-      if (pathOf(hrefOf(MAIN)) === CHAT) {
+      // The chat as a page takes the place of all panes, and any page takes its place.
+      if ([hrefOf(MAIN), href].some((one) => pathOf(one) === CHAT)) {
         go(MAIN)
         outer.history.push(href)
         return true

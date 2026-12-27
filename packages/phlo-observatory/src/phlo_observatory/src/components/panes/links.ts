@@ -15,12 +15,15 @@ const linkAt = (target: EventTarget | null) => {
     : null
 }
 
-/** Whether a link or a pane is on its way to a new place. */
+/** What is on its way to a new place: a pane, or a link when that is null. */
+export type Dragged = { pane: string | null }
+
+/** Follows Alt and a click, and says what is being dragged. */
 export function useOpenedLinks() {
   const panes = usePanes()
   const latest = React.useRef(panes)
   latest.current = panes
-  const [dragging, setDragging] = React.useState(false)
+  const [dragging, setDragging] = React.useState<Dragged | null>(null)
   React.useEffect(() => {
     const pageOf = (target: EventTarget | null) => {
       const link = linkAt(target)
@@ -56,9 +59,10 @@ export function useOpenedLinks() {
         data.effectAllowed = 'copyLink'
       }
       // Chrome ends a drag when something comes to lie over it as it starts.
-      setTimeout(() => setDragging(true), 0)
+      const pane = data.getData(PANE) || null
+      setTimeout(() => setDragging({ pane }), 0)
     }
-    const over = () => setTimeout(() => setDragging(false), 0)
+    const over = () => setTimeout(() => setDragging(null), 0)
     window.addEventListener('click', onClick, true)
     // After the pane itself said that it is the one that moves.
     window.addEventListener('dragstart', onDragStart)

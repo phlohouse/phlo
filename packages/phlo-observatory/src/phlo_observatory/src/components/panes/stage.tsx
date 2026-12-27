@@ -21,6 +21,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Grip } from '@/components/ui/resize'
 import { LINK, PANE, useOpenedLinks } from './links'
 import { useScroll } from './use-scroll'
+import type { Dragged } from './links'
 import type { Divider, Edge, Rect } from '@/lib/panes/geometry'
 import type { AnyRouter } from '@tanstack/react-router'
 import type { Panes } from '@/lib/panes/context'
@@ -97,7 +98,7 @@ function PaneBox({
   inSight: boolean
   bar: boolean
   panes: Panes
-  dragging: boolean
+  dragging: Dragged | null
   children: React.ReactNode
 }) {
   const title = usePaneTitle(id)
@@ -136,7 +137,9 @@ function PaneBox({
           {children}
         </PaneBody>
       </PaneContext>
-      {dragging && inSight ? <DropPlace id={id} panes={panes} /> : null}
+      {dragging && inSight ? (
+        <DropPlace id={id} moves={dragging.pane} panes={panes} />
+      ) : null}
     </div>
   )
 }
@@ -339,6 +342,9 @@ function PaneLine({ divider, panes }: { divider: Divider; panes: Panes }) {
     if (event.key === 'Enter') even()
     else if (event.key === (inRow ? 'ArrowRight' : 'ArrowDown')) move(by)
     else if (event.key === (inRow ? 'ArrowLeft' : 'ArrowUp')) move(-by)
+    // No further than leaves both their least room.
+    else if (event.key === 'Home') move(-1e6)
+    else if (event.key === 'End') move(1e6)
     else return
     event.preventDefault()
   }
@@ -412,7 +418,16 @@ const half: Record<Edge, string> = {
 }
 
 /** Lies over a pane while something is dragged, and shows the half that it would get. */
-function DropPlace({ id, panes }: { id: string; panes: Panes }) {
+function DropPlace({
+  id,
+  moves,
+  panes,
+}: {
+  id: string
+  /** The pane that is dragged, or null for a link. */
+  moves: string | null
+  panes: Panes
+}) {
   const [edge, setEdge] = React.useState<Edge | null>(null)
   const placeAt = (event: React.DragEvent) => {
     const { left, top, width, height } =
@@ -423,10 +438,10 @@ function DropPlace({ id, panes }: { id: string; panes: Panes }) {
     )
     const room = panes.stage.current?.getBoundingClientRect()
     const place = { beside: id, ...atEdge(nearest) }
-    // What moves is not known until it is dropped. A link always adds a pane.
-    const tree = event.dataTransfer.types.includes(PANE)
-      ? panes.now.tree
-      : addPane(panes.now.tree, id, 'new', place.direction)
+    if (moves === id) return null
+    const { tree } = moves
+      ? movedPane(panes.now, moves, place)
+      : { tree: addPane(panes.now.tree, id, 'new', place.direction) }
     return room && fits(tree, room) ? { nearest, place } : null
   }
   return (
@@ -442,15 +457,10 @@ function DropPlace({ id, panes }: { id: string; panes: Panes }) {
         const found = placeAt(event)
         if (!found) return
         event.preventDefault()
-        const moves = event.dataTransfer.getData(PANE)
         const href = event.dataTransfer.getData(LINK)
-        if (moves) {
-          const room = panes.stage.current?.getBoundingClientRect()
-          const next = movedPane(panes.now, moves, found.place)
-          if (room && fits(next.tree, room)) panes.move(moves, found.place)
-        } else if (panes.pageAt(href)) {
+        if (moves) panes.move(moves, found.place)
+        else if (panes.pageAt(href))
           panes.openBeside(href, { place: found.place })
-        }
       }}
     >
       {edge ? (

@@ -88,6 +88,12 @@ function asShown(href: string) {
   return `${pathname}${search && `?${search}`}`.slice(0, 1000)
 }
 
+/** The pages that are open, as the chat takes them along. */
+const useShownPages = () =>
+  useOpenPaths()
+    .filter((href) => !href.startsWith('/ask'))
+    .map(asShown)
+
 /** What the page beside the chat is about, as the chat takes it along. */
 function usePageAbout(): { about: AskAbout; name: string } | null {
   const { chosen, sql } = useAssistant()
@@ -830,6 +836,7 @@ const ideas = {
 function Empty({ onAsk }: { onAsk: (words: string, about: AskAbout) => void }) {
   const { state, full } = useAssistant()
   const page = usePageAbout()
+  const open = useShownPages()
   const own = page
     ? page.about.run
       ? ideas.run
@@ -863,7 +870,7 @@ function Empty({ onAsk }: { onAsk: (words: string, about: AskAbout) => void }) {
               <Button
                 variant="outline"
                 className="h-auto w-full justify-start py-1.5 text-left whitespace-normal lg:h-auto"
-                onClick={() => onAsk(one, page?.about ?? {})}
+                onClick={() => onAsk(one, { ...page?.about, open })}
               >
                 {one}
               </Button>
@@ -910,9 +917,7 @@ function Composer({
 }) {
   const { state, full } = useAssistant()
   const page = usePageAbout()
-  const pages = useOpenPaths()
-    .filter((href) => !href.startsWith('/ask'))
-    .map(asShown)
+  const pages = useShownPages()
   const [left, setLeft] = React.useState<string | null>(null)
   const taken = page && left !== page.name ? page : null
   const field = React.useRef<HTMLTextAreaElement>(null)

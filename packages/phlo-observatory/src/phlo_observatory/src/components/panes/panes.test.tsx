@@ -3,6 +3,7 @@ import * as React from 'react'
 import {
   act,
   cleanup,
+  createEvent,
   fireEvent,
   render,
   screen,
@@ -258,5 +259,53 @@ describe('pages beside each other', () => {
     expect(line.getAttribute('aria-valuenow')).toBe('55')
     fireEvent.keyDown(line, { key: 'Enter' })
     expect(line.getAttribute('aria-valuenow')).toBe('50')
+    fireEvent.keyDown(line, { key: 'Home' })
+    expect(line.getAttribute('aria-valuenow')).toBe('33')
+    fireEvent.keyDown(line, { key: 'End' })
+    expect(line.getAttribute('aria-valuenow')).toBe('67')
   })
+
+  it.each([
+    ['room for it', 800, true],
+    ['no room for it', 500, false],
+  ])(
+    'shows where a pane can go when there is %s there',
+    async (_, height, can) => {
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 0, 1200, height),
+      )
+      open('/a')
+      await screen.findByLabelText('Words of a')
+      await beside('/b')
+      const moved = await screen.findByRole('region', { name: 'Page /b' })
+      const kept = new Map<string, string>()
+      const dataTransfer = {
+        setData: (type: string, value: string) => kept.set(type, value),
+        getData: (type: string) => kept.get(type) ?? '',
+        setDragImage: () => {},
+        get types() {
+          return [...kept.keys()]
+        },
+      }
+      const bar = moved.querySelector('[draggable="true"]')
+      if (!bar) throw new Error('There is no bar.')
+      fireEvent.dragStart(bar, { dataTransfer })
+      const places = await waitFor(() => {
+        const found = [...document.querySelectorAll('.z-40')]
+        expect(found).toHaveLength(2)
+        return found
+      })
+      // Below the other one, and then on itself.
+      const over = (place: Element) => {
+        const event = createEvent.dragOver(place, { dataTransfer })
+        Object.defineProperties(event, {
+          clientX: { value: 600 },
+          clientY: { value: height - 1 },
+        })
+        fireEvent(place, event)
+        return place.childElementCount > 0
+      }
+      expect(places.map(over)).toEqual([can, false])
+    },
+  )
 })
