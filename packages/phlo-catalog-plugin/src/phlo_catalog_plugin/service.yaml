@@ -5,12 +5,21 @@ default: false
 
 tool:
   title: phlo-catalog
-  does: Look tables up, and read what they mean and who owns them.
+  does: >-
+    Give everyone a place to look tables up: what they mean, who owns them, and what they are
+    built from.
   group: find
+  shows: >-
+    A new page in Observatory: Catalogue, under Data. Each run adds the tables that it built, and
+    people add descriptions, owners and terms.
+  first: "Send it the tables that you already have:"
+  first_command: phlo catalog sync
   keeps: What people wrote in it is kept, and is back when you add it again.
-  opens: "/extensions/catalog"
+  opens: /extensions/catalog
+  guide: https://phlohouse.com/docs/guides/fill-a-data-catalogue#phlo-catalog
   no_use_without_containers: >-
-    It needs the pg_trgm extension of PostgreSQL, which the PostgreSQL of this lakehouse comes without.
+    It needs the pg_trgm extension of PostgreSQL, which the PostgreSQL of this lakehouse comes
+    without.
 
 image: ghcr.io/phlohouse/phlo-catalog:sha-787627c@sha256:69d6408292e5d9b6b32ef8e08bd2417ff054c09a7e20307356e92442a5bf74a9
 

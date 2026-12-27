@@ -13,15 +13,20 @@ import { Said } from '@/components/ui/notice'
 import { commandsIn } from '@/lib/commands'
 import { useRunner } from '@/lib/use-runs'
 import { errorWords } from '@/lib/words'
+import type { KnownCommand } from '@/lib/commands'
 
 /** A project's phlo is in its own environment, so a terminal finds it through uv. */
 const runnable = (command: string) =>
   command.replace(/^phlo /gm, 'uv run phlo ')
 
 /** Runs the command where the page or the lakehouse's computer can. */
-function useRun(command: string, onRun: (() => void) | null | undefined) {
+function useRun(
+  command: string,
+  onRun: (() => void) | null | undefined,
+  as: KnownCommand | undefined,
+) {
   const runner = useRunner()
-  const run = onRun === undefined ? runner(command) : onRun
+  const run = onRun === undefined ? runner(command, as) : onRun
   const [running, setRunning] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const start = async () => {
@@ -122,6 +127,7 @@ export function CommandLine({
   prompt = '$',
   what = 'the command',
   onRun,
+  as,
 }: {
   command: string
   /** What stands before it. Nothing for something that is not a command. */
@@ -132,9 +138,11 @@ export function CommandLine({
    * cannot be done. Without it, the lakehouse's computer runs the commands that it knows.
    */
   onRun?: (() => void) | null
+  /** What runs it there, for a command that they do not all know. */
+  as?: KnownCommand
 }) {
   const command = prompt ? runnable(said) : said
-  const run = useRun(said, onRun)
+  const run = useRun(said, onRun, as)
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <div className="flex min-w-0 items-center gap-2 rounded-lg border border-border bg-sunken py-1.5 pr-1.5 pl-3 font-mono text-[12px]">

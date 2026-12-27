@@ -1,22 +1,35 @@
 name: grafana
-description: Dashboards about the lakehouse itself
+description: Charts of how the services are doing
 category: observability
 default: false
 profile: observability
 
 tool:
   title: Grafana
-  does: See how the lakehouse itself is doing, as charts.
+  does: >-
+    See charts of how the lakehouse's services are doing, and search their logs. It is not for
+    charts of your tables.
   group: run
+  shows: >-
+    A website of its own, with two dashboards in the folder Phlo Lakehouse. They are made for a
+    lake: Trino, Nessie, MinIO, PostgreSQL and Dagster. Nothing new in Observatory.
+  first: Sign in as admin. The password is GRAFANA_ADMIN_PASSWORD, under Passwords and keys.
   keeps: Its dashboards are kept, and are back when you add it again.
+  brings: [prometheus, loki, alloy]
   opens: "3000"
-  no_use_without_containers: It draws what Prometheus and Loki collect from containers, and this lakehouse's own services are not in any.
+  guide: https://phlohouse.com/docs/guides/add-observability#add-grafana-prometheus-and-loki
+  no_use_without_containers: >-
+    It draws what Prometheus and Loki collect from containers, and this lakehouse's own services
+    are not in any.
 
 image: grafana/grafana:13.1.1@sha256:7cb8c64c4d57a57e734073f3cc94620adb24a0acb929bd80ba9f14017e3a975b
 
 depends_on:
   - prometheus
   - loki
+  # Its charts read these two through Loki and Prometheus.
+  - alloy
+  - postgres-exporter
   - postgres
 
 # With the sign-in gateway in the stack, Grafana is published through it

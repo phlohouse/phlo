@@ -1,5 +1,5 @@
 name: traefik-docker
-description: Read-only Docker metadata proxy for Traefik
+description: Shows Traefik which services have a page, and lets it change nothing
 category: networking
 default: false
 profile: proxy

@@ -1,5 +1,5 @@
 name: prometheus-setup
-description: Prepare Prometheus storage for its fixed non-root identity
+description: Prepares the place where Prometheus keeps its measurements
 category: observability
 default: false
 profile: observability

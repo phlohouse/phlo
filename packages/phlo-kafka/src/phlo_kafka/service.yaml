@@ -5,9 +5,16 @@ default: false
 
 tool:
   title: Kafka
-  does: Take in events as they happen, such as orders or sensor readings.
+  does: >-
+    Run Kafka, which other programs send events to, such as orders or sensor readings. phlo loads
+    them into a table every few minutes.
   group: bring_in
-  keeps: The events it holds are kept, and are back when you add it again.
+  shows: >-
+    Nothing until you write a load. Then its table is under Tables, and its runs are under All
+    runs. Kafka has no page of its own.
+  first: Write a load that says which events go into which table.
+  keeps: The events are kept for 7 days, also while the tool is out. Tables made from them stay.
+  guide: https://phlohouse.com/docs/guides/load-from-kafka
 
 image: apache/kafka:4.2.1@sha256:9916d60eca5d599550e2c320230808fda342124ba550bb4ac4ea8591803262a0
 

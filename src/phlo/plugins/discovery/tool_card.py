@@ -20,7 +20,11 @@ _KEYS = {
     "title",
     "does",
     "group",
+    "shows",
+    "first",
+    "first_command",
     "keeps",
+    "brings",
     "add_as",
     "opens",
     "no_use_without_containers",
@@ -31,7 +35,7 @@ _KEYS = {
 }
 
 
-_NOT_TEXTS = {"needs", "only_package"}
+_NOT_TEXTS = {"needs", "only_package", "brings"}
 
 
 def _all_texts(values: Iterable[Any]) -> bool:
@@ -46,8 +50,17 @@ class ToolCard:
     # One sentence, for someone who does not know the product by name.
     does: str
     group: ToolGroup
+    # What someone sees in Observatory or the browser once it is in, also when that is nothing.
+    shows: str | None = None
+    # What someone has to do before it is of any use. Without this, it works by itself.
+    first: str | None = None
+    # The one command that does it, if there is one.
+    first_command: str | None = None
     # What is still there after the tool is removed.
     keeps: str | None = None
+    # The tools it is of little use without, such as Prometheus for Grafana. Their packages
+    # come into the project with it; a service also names them in ``depends_on``.
+    brings: tuple[str, ...] = ()
     # What to type after ``phlo services add``, when that is not the service's own name.
     add_as: str | None = None
     # Where people use it: the container port of its web page, or a page of Observatory
@@ -87,6 +100,9 @@ class ToolCard:
         needs = value.get("needs", {})
         if not isinstance(needs, dict) or not _all_texts([*needs, *needs.values()]):
             raise ValueError(f"{owner}: tool.needs is a provider for each capability")
+        brings = value.get("brings", [])
+        if not isinstance(brings, list) or not _all_texts(brings):
+            raise ValueError(f"{owner}: tool.brings is a list of tools")
         if not _all_texts(text for key, text in value.items() if key not in _NOT_TEXTS):
             raise ValueError(f"{owner}: every part of tool is a text")
         if not isinstance(value.get("only_package", False), bool):
@@ -97,7 +113,9 @@ class ToolCard:
             raise ValueError(f"{owner}: tool lacks {', '.join(sorted(missing))}")
         if value["group"] not in get_args(ToolGroup):
             raise ValueError(f"{owner}: tool.group is one of {', '.join(get_args(ToolGroup))}")
+        if not value.get("first_command", "phlo ").startswith("phlo "):
+            raise ValueError(f"{owner}: tool.first_command is a phlo command")
         opens = value.get("opens", "/")
         if not opens.startswith("/") and not opens.isdigit():
             raise ValueError(f"{owner}: tool.opens is a port or a page such as /notebooks")
-        return cls(**value)
+        return cls(**{**value, "brings": tuple(brings)})

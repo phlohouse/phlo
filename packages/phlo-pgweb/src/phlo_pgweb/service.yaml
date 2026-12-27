@@ -5,9 +5,14 @@ default: true
 
 tool:
   title: pgweb
-  does: Look inside the PostgreSQL database from the browser.
+  does: >-
+    Look inside PostgreSQL, the database where phlo keeps its own records, and run SQL there. Your
+    tables are not in it, except copies that you publish.
   group: run
-  keeps: The database itself does not change.
+  shows: >-
+    A website of its own. It does not ask who you are, and it can change and delete what it shows.
+    Nothing new in Observatory.
+  keeps: The database itself stays as it is.
   opens: "8081"
 
 image: sosedoff/pgweb:0.17.0@sha256:a5256d416e2e8b92d69a4459058e3eca33a9f075d8325491644411d0bc3bd70b

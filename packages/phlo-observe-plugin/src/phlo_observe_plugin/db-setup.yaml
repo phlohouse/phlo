@@ -1,5 +1,5 @@
 name: phlo-observer-db-setup
-description: Create the phlo-observer database on the shared PostgreSQL instance
+description: Makes the database for phlo-observe
 category: observability
 default: false
 profile: observability

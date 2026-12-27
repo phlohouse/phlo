@@ -6,11 +6,20 @@ profile: openmetadata
 
 tool:
   title: OpenMetadata
-  does: Look tables up in a large catalogue with glossaries and ownership. It needs a lot of memory.
+  does: >-
+    Look tables up in a large, separate catalogue with glossaries and ownership. It needs about 3
+    GB of memory. phlo-catalog is the light choice.
   group: find
+  shows: A website of its own. Its first start takes several minutes. Nothing new in Observatory.
+  first: >-
+    Sign in as admin@open-metadata.org, with the password OPENMETADATA_PASSWORD from Passwords and
+    keys. Then send it your tables, and again when there are new ones:
+  first_command: phlo openmetadata sync
   keeps: What people wrote in it is kept, and is back when you add it again.
   opens: "8585"
-  no_use_without_needs: It gets its tables from Nessie, and this lakehouse keeps them in DuckLake instead.
+  guide: https://phlohouse.com/docs/guides/fill-a-data-catalogue#openmetadata
+  no_use_without_needs: >-
+    It gets its tables from Nessie, and this lakehouse keeps them in DuckLake instead.
   needs: {catalog: nessie}
 
 depends_on:

@@ -1,15 +1,22 @@
 name: clickstack
-description: Keeps logs, traces and metrics of the lakehouse
+description: Stores the logs, timings and measurements of your runs
 category: observability
 default: false
 profile: observability
 
 tool:
   title: ClickStack
-  does: Search the logs, traces and measurements of every service in one place.
+  does: >-
+    Store the logs, timings and measurements of your runs and of phlo's own API, and search them
+    in one place.
   group: run
+  shows: A website of its own, where you search them. Nothing new in Observatory.
+  first: >-
+    Create an account when its website asks for one, then run something. It has nothing from
+    before you added it.
   keeps: What it collected is kept, and is back when you add it again.
   opens: "8080"
+  guide: https://phlohouse.com/docs/guides/add-observability#add-clickstack
 
 image: docker.io/hyperdx/hyperdx-all-in-one:2.31.0@sha256:b01cc48cb5aaf30d630865a88217c826ab86fb9828374201f6cd7c539d5beed1
 

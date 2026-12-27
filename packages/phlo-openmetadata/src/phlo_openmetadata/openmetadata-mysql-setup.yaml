@@ -1,5 +1,5 @@
 name: openmetadata-mysql
-description: OpenMetadata MySQL datastore
+description: Stores what OpenMetadata knows
 category: catalog
 default: false
 profile: openmetadata

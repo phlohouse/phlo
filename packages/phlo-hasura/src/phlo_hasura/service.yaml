@@ -1,17 +1,23 @@
 name: hasura
-description: Offers the published tables to programs over GraphQL
+description: Serves published tables to programs over GraphQL
 category: api
 default: false
 profile: api
 
 tool:
   title: Hasura
-  does: Let other programs read the published tables over GraphQL.
+  does: Let other programs read copies of the tables you choose, over GraphQL.
   group: share
-  keeps: The published tables stay in PostgreSQL.
-  opens: "8080"
+  shows: >-
+    Nothing new in Observatory, and it has no page to look at: programs send their questions to
+    port 8082, unless you changed that. Without sign-in, anyone who can reach it can read what you
+    publish.
+  first: Choose the tables. It serves nothing until you publish one.
+  keeps: The copies stay in PostgreSQL.
+  guide: https://phlohouse.com/docs/guides/expose-data#publish-tables-to-postgres
   no_use_without_containers: >-
-    It needs the pgcrypto extension of PostgreSQL, which the PostgreSQL of this lakehouse comes without.
+    It needs the pgcrypto extension of PostgreSQL, which the PostgreSQL of this lakehouse comes
+    without.
 
 image: ${HASURA_IMAGE:-hasura/graphql-engine:v2.49.5@sha256:a9f427a9078b75c5f43ea40abd4ba4e426f45777f862eff7265f411a5ac96086}
 
@@ -53,7 +59,7 @@ env_vars:
     description: Complete Hasura GraphQL Engine image reference
   HASURA_PORT:
     default: 8082
-    description: Hasura console and API port
+    description: Hasura API port
   HASURA_ADMIN_SECRET:
     description: Hasura admin secret for console access
     secret: true

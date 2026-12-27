@@ -6,12 +6,15 @@ default: false
 profile: notebooks
 
 tool:
-    title: Notebooks
-    does: Mix queries and Python on one page, and keep the working next to the answer.
-    group: look
-    keeps: Your notebooks stay in the project's notebooks folder.
-    add_as: notebooks
-    opens: "/notebooks"
+  title: Notebooks
+  does: Run SQL and Python side by side on one page, and keep the working next to the answer.
+  group: look
+  shows: >-
+    The page Notebooks, under Build, can run Python. Before you add this, it only shows notebooks.
+  keeps: Your notebooks stay in the project's notebooks folder.
+  add_as: notebooks
+  opens: /notebooks
+  guide: https://phlohouse.com/docs/guides/use-notebooks
 
 # What people can choose about it in phlo.yaml.
 settings:

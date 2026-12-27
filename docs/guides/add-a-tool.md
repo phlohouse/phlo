@@ -16,7 +16,7 @@ To stop a tool for a while and keep it, use **Lakehouse**, then **Services**. Se
 
 A puddle runs without Docker, and most tools need it. When you add one, that tool runs in a container and everything else stays as it is. So you need Docker or Podman from then on, but only for that tool. Without either, Phlo says so and changes nothing.
 
-Notebooks, ClickHouse, ClickStack, Kafka, pgweb and PostgREST work this way. A few tools do not work on a puddle, and the list says why for each. Superset, for example, asks Trino for its charts, and a puddle has no Trino. [Move the project](move-between-stacks.md) to a lake to use those.
+Notebooks, ClickHouse, ClickStack, Kafka, pgweb, phlo-observe and PostgREST work this way. A few tools do not work on a puddle, and the list says why for each. Superset, for example, asks Trino for its charts, and a puddle has no Trino. [Move the project](move-between-stacks.md) to a lake to use those.
 
 ### Tools that run nothing
 
@@ -37,13 +37,15 @@ uv run phlo services tools
 
 Each one has a line that says what it is for, and whether it runs here.
 
+Pick one on the Tools page to read more: what you will see once it is in, and what you have to do before it is of use. Many tools have a website of their own and add nothing to Observatory, and the page says so.
+
 ## 2. See what adding one changes
 
 ```bash
 uv run phlo services add superset --check
 ```
 
-This changes nothing. It names:
+This changes nothing. It says what you will see and what to do once the tool is in, and names:
 
 - the services that start, and those that start again
 - the packages that the project gets
@@ -59,7 +61,7 @@ The first check of a tool that is not installed can take a minute, because Phlo 
 uv run phlo services add superset
 ```
 
-Phlo starts only what is new. Your other services keep running, except those the check named.
+Phlo starts only what is new, and then says what to do first. If a tool is of little use without another one, that one comes too. Grafana, for example, brings Prometheus, Loki and Alloy, because it draws what they collect. Your other services keep running, except those the check named.
 
 If the tool does not start, Phlo shows the last lines of its log and puts everything back: files, packages and containers. A tool that is only slow stays, with a warning after five minutes.
 

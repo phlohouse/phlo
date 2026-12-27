@@ -22,7 +22,7 @@ Part of the `api` profile.
 
 | Variable              | Default                    | Description             |
 | --------------------- | -------------------------- | ----------------------- |
-| `HASURA_PORT`         | `8082`                     | Hasura console/API port |
+| `HASURA_PORT`         | `8082`                     | Hasura API port |
 | `HASURA_IMAGE`        | `hasura/graphql-engine:v2.49.5@sha256:...` | Complete immutable Hasura image reference |
 | `HASURA_ADMIN_SECRET` | auto-generated | Admin secret            |
 
@@ -55,7 +55,9 @@ phlo services add hasura
 ## Endpoints
 
 - **GraphQL**: `http://localhost:8082/v1/graphql`
-- **Console**: `http://localhost:8082/console`
+- **Console**: off. To turn it on at `http://localhost:8082/console`, set
+  `HASURA_GRAPHQL_ENABLE_CONSOLE: "true"` under `services.hasura.environment` in
+  `phlo.yaml`, then run `phlo services init` and `phlo services start`
 
 ## Entry Points
 

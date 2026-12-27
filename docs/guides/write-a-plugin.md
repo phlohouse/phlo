@@ -123,6 +123,8 @@ tool:
   title: MyDB
   does: Keep small lookup tables that people edit by hand.
   group: look
+  shows: A website of its own. Nothing new in Observatory.
+  first: Make a table there.
   keeps: Your lookup tables are kept, and are back when you add it again.
   opens: "8080"
 ```
@@ -132,8 +134,13 @@ tool:
 | `title` | The name people know it by. |
 | `does` | One sentence for someone who has never heard of it. |
 | `group` | `look` (look at data), `bring_in`, `find`, `share` (share data with programs) or `run` (run the lakehouse). |
+| `shows` | What someone sees in Observatory or the browser once it is in. If that is nothing, say so. |
+| `first` | Optional. What someone has to do before it is of use. Leave it out if the tool works by itself. |
+| `first_command` | Optional. The one `phlo` command that does it. Observatory shows it with a button that runs it. |
 | `keeps` | Optional. What is still there after someone removes it. |
 | `opens` | Optional. The port of its web page inside the container, in quotes, or a page of Observatory such as `/notebooks`. |
+| `brings` | Optional. The tools it is of little use without, such as `[prometheus, loki]` for Grafana. Their packages are installed with it. Name them in `depends_on` too, so that they start with it. |
+| `guide` | Optional. The address of the page that says how to use it. |
 | `add_as` | Optional. What to type after `phlo services add`, if that is not the service's name. |
 | `no_use_without_containers` | Optional. Why the tool is no use on a puddle, in one or two sentences. People read it on the Tools page. |
 | `needs` | Optional. The providers it cannot work without, such as `{query_engine: trino}`. A lakehouse that picks others does not offer the tool, and the Tools page names the stacks that have them. |

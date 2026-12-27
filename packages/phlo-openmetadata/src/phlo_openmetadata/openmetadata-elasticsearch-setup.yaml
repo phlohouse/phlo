@@ -1,5 +1,5 @@
 name: openmetadata-elasticsearch
-description: OpenMetadata search backend
+description: Finds things in OpenMetadata
 category: catalog
 default: false
 profile: openmetadata

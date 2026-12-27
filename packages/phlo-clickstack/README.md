@@ -32,8 +32,8 @@ That is the whole setup. From the first start:
 - The pipeline services (Dagster and the Phlo API) send their logs, traces and
   metrics to ClickStack. The stack hands them the collector's address and a
   generated ingestion key; nothing is set in `phlo.yaml`.
-- The API serves run traces back from ClickStack (`/api/v1/observability/traces`),
-  which Observatory shows on a run.
+- The API serves run traces back from ClickStack (`/api/v1/observability/traces`)
+  to programs that ask. Observatory's pages do not show them.
 - The API serves run and asset logs from ClickStack (`/api/v1/logs/runs/<run id>`,
   `/api/v1/logs/assets/<asset key>`), and links to the ClickStack UI
   (`/api/v1/observability/dashboards`).

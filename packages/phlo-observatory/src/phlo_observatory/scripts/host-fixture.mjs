@@ -57,6 +57,9 @@ const tool = (name, title, does, more = {}) => ({
   title,
   does,
   group: 'look',
+  shows: null,
+  first: null,
+  first_command: null,
   keeps: null,
   added: false,
   running: false,
@@ -166,6 +169,8 @@ const service = (name) => ({ name, description: `What ${name} does` })
 
 export function hostAnswers() {
   const superset = tool('superset', 'Superset', 'Make charts from tables.', {
+    shows: 'A website of its own.',
+    first: 'Sign in as admin, then make a chart.',
     keeps: 'Your dashboards are kept.',
     port: 8088,
   })

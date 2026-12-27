@@ -52,6 +52,10 @@ class Tool:
     title: str
     does: str
     group: str
+    # What someone sees once it is in, and what they have to do first.
+    shows: str | None
+    first: str | None
+    first_command: str | None
     keeps: str | None
     # Whether the project has it, and whether it runs now.
     added: bool
@@ -153,6 +157,9 @@ def tools_of(root: Path) -> list[Tool]:
             title=card.title,
             does=card.does,
             group=card.group,
+            shows=card.shows,
+            first=card.first,
+            first_command=card.first_command,
             keeps=card.keeps,
             added=name in added,
             running=name in running,
@@ -199,6 +206,9 @@ def _package_tool(
         title=card.title,
         does=card.does,
         group=card.group,
+        shows=card.shows,
+        first=card.first,
+        first_command=card.first_command,
         keeps=card.keeps,
         added=installed,
         running=installed,
