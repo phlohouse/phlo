@@ -173,9 +173,9 @@ The choice applies to one chat only, and you can change it back between answers.
 The chat still stops and waits for you when:
 
 - the step needs your signature, a password or a recent sign-in
-- the step changes who may do what, changes what agents may do, or reviews someone's work
+- the step changes who may do what, changes what agents may do, changes the project's settings, or reviews someone's work
 - the project requires a review before a model or a description goes live
-- the chat has read a web page while it worked on this answer, because text on a page could mislead it
+- the chat has read a web page, because text on a page could mislead it. From then on, every action in that chat waits for you. To approve all actions again, start a new chat
 
 If an administrator set an action to **Never**, the chat still cannot do it.
 

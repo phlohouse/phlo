@@ -379,6 +379,14 @@ async def answer(asking: Asking) -> dict[str, Any]:
         for table in (tables if len(tables) <= _LISTED else pick_tables(tables, given["text"]))
     ]
     more = "" if len(tables) <= _LISTED else f"\nThere are {len(tables)} in all. Use find_tables."
+    text = given["text"]
+    if question := given.get("web"):
+        # The person read this question and pressed its button.
+        text = f"({text}.)\n{await talk.web.find(question)}\n\n{_GO_ON}"
+    if outcome := given.get("outcome"):
+        text = f"({text}.)\n{outcome}\n\n{_GO_ON}"
+        asking.show(*given["outcome_shows"])
+    # Reading the web changes what the model may do.
     rules = _TASK.format(
         today=asking.today,
         env=lookups.env,
@@ -387,13 +395,6 @@ async def answer(asking: Asking) -> dict[str, Any]:
         waits="" if asking.approved_ahead else _WAITS,
     )
     task = f"{rules}\n\nTables in this lakehouse:\n" + ("\n".join(names) or "none yet") + more
-    text = given["text"]
-    if question := given.get("web"):
-        # The person read this question and pressed its button.
-        text = f"({text}.)\n{await talk.web.find(question)}\n\n{_GO_ON}"
-    if outcome := given.get("outcome"):
-        text = f"({text}.)\n{outcome}\n\n{_GO_ON}"
-        asking.show(*given["outcome_shows"])
     if about := await _about(asking):
         text = f"{text}\n\n(This is open on the page beside the chat, and may be what I mean:\n{about})"
     turns = [*asking.earlier, ModelTurn("person", text)]

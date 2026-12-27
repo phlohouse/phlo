@@ -570,6 +570,7 @@ def test_what_was_approved_ahead_says_so_and_does_not_stop(admin: TestClient) ->
     ("action", "given", "why"),
     [
         ("secrets.set", {"name": "KEY"}, "only they can give"),
+        ("settings.set", {"changes": ["assistant.enabled=true"]}, "the settings"),
         ("agent_levels_put", {"levels": {"table_list_create": "auto"}}, "who may do what"),
     ],
 )
@@ -580,6 +581,31 @@ def test_what_takes_a_person_cannot_be_approved_ahead(
     refused = _decide(admin, request, run_all=True, ahead=True)
     assert (refused.status_code, why in refused.text) == (403, True), refused.text
     assert _read(admin, request)["state"] == "pending"
+
+
+def test_nothing_is_added_to_what_was_approved_ahead(admin: TestClient) -> None:
+    request = _ask(admin, _step("table_list_create", **LIST)).json()
+    for more in ({"secrets": {"name": "Other"}}, {"words": "Because."}):
+        assert _decide(admin, request, ahead=True, **more).status_code == 422
+    assert _read(admin, request)["state"] == "pending"
+
+
+def test_a_stop_between_two_steps_keeps_the_next_from_starting(
+    admin: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fill = requests._fill
+
+    async def slow(request: Any, now: kept.Request, step: kept.Step) -> kept.Request:
+        filled = await fill(request, now, step)
+        await requests.turn_down(request, now.id, "Enough.")
+        return filled
+
+    monkeypatch.setattr(requests, "_fill", slow)
+    delete = _step("table_list_delete", env="dev", list_id={"$ref": "1.id"})
+    request = _ask(admin, _step("table_list_create", **LIST), delete).json()
+    _decide(admin, request, run_all=True)
+    stopped = _until(admin, request, "stopped", "done", "failed")
+    assert [step["state"] for step in stopped["steps"]] == ["done", "skipped"]
 
 
 def test_a_signature_cannot_be_given_ahead(

@@ -374,6 +374,8 @@ async def approve(
         raise _over(now)
     if not ahead:
         _has_all(request, coming, given)
+    elif given.words or given.secrets:
+        raise UnprocessableInputError("What was approved ahead takes no signature or password.")
     for step in now.steps:
         if step.state == "waiting":
             action = the_action(request.app, step.action)
@@ -407,7 +409,7 @@ def _can_be_ahead(action: Action, step: kept.Step) -> None:
     elif step.secrets:
         why = f"it takes {', '.join(step.secrets)}, which only they can give"
     elif action.in_person:
-        why = "it changes who may do what, or it is a review"
+        why = "it changes who may do what or the settings, or it is a review"
     else:
         return
     raise ForbiddenError(f"A person has to look at this first, because {why}: {action.title}.")
@@ -665,6 +667,17 @@ async def _steps(request: Request, request_id: str, given: Given) -> None:
         if not first and _stops_before(now, step):
             await _change(request_id, _pause)
             return
+
+        def begin(one: kept.Request, number: int = step.number) -> None:
+            if one.ends_early:
+                kept.end(one, "stopped", None)
+                return
+            that = one.step(number)
+            that.state, that.started_at = "running", datetime.now(UTC)
+
+        now = await _change(request_id, begin)
+        if now.state != "running":
+            return
         outcome = await _one(request, now, step, given if first else Given())
         first = False
 
@@ -719,11 +732,6 @@ def _ended(step: kept.Step, outcome: Outcome) -> None:
 
 
 async def _one(request: Request, now: kept.Request, step: kept.Step, given: Given) -> Outcome:
-    def begin(one: kept.Request) -> None:
-        that = one.step(step.number)
-        that.state, that.started_at = "running", datetime.now(UTC)
-
-    await _change(now.id, begin)
     action = the_action(request.app, step.action)
 
     async def tell(said: str, job: str | None) -> None:

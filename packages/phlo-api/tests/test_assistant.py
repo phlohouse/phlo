@@ -2235,6 +2235,15 @@ def test_after_the_web_everything_waits_again(
     assert states == ["done", "pending"]
     assert "from here on all that you offer waits" in model.seen
 
+    # What it read there stays in the chat, and so does the care.
+    model.replies = [_plan({**LIST, "arguments": {"name": "Monthly", "tables": ["a"]}}), "Look."]
+    second = _finished(admin, admin.post(ASKS, json={**APPROVED, "chat": done["chat"]}))
+    assert "pages on the web" in second["shown"]
+    (offer,) = second["result"]["offers"]
+    request = admin.get(f"/api/v1/action-requests/{offer['request']}").json()
+    assert request["state"] == "pending"
+    assert "Nothing happens until the person presses the button" in model.asked[-1].task
+
 
 def test_the_chat_hears_that_what_it_did_at_once_did_not_work(
     admin: TestClient, project: Path, model: Model

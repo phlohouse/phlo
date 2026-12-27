@@ -23,7 +23,7 @@ class About:
     # It answers with a password or a token, which only the person who approves it sees.
     gives_secret: bool = False
     # Someone looks at each one, also after they approved all actions ahead: it changes who
-    # may do what, or it is a review.
+    # may do what or how the project is guarded, or it is a review.
     in_person: bool = False
 
 
@@ -35,7 +35,7 @@ CHANGES: dict[str, About] = {
         "Make an account for a program", always_asks=True, gives_secret=True, in_person=True
     ),
     "v1_admin_service_account_revoke": About(
-        "Stop a program's account", ends=True, always_asks=True
+        "Stop a program's account", ends=True, always_asks=True, in_person=True
     ),
     "v1_admin_settings_put": About(
         "Change the governance settings", always_asks=True, in_person=True
@@ -206,19 +206,19 @@ KINDS_THAT_END: frozenset[str] = frozenset(
     }
 )
 
-#: Jobs that change who can get in, or what may be done from a page.
-KINDS_IN_PERSON: frozenset[str] = frozenset(
+#: Jobs that change who can get in, or what may be done from a page. Nobody approves them ahead.
+KINDS_THAT_ALWAYS_ASK: frozenset[str] = frozenset(
     {
         "secrets.encrypt",
         "secrets.remove",
         "secrets.set",
         "secrets.swap",
         "secrets.swap.undo",
+        "settings.set",
         "sign_in.apply",
         "terminal.on",
     }
 )
-KINDS_THAT_ALWAYS_ASK: frozenset[str] = KINDS_IN_PERSON | {"settings.set"}
 
 #: Jobs that only show something, though the computer runs a command for it.
 KINDS_THAT_SHOW: frozenset[str] = frozenset(

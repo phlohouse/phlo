@@ -430,7 +430,7 @@ describe('the chat', () => {
         items: [{ id: 'c1', title: 'Fix it', last_at: answer.asked_at }],
       })
       api.getChat.mockResolvedValue({
-        items: [{ ...answer, approve_all: true }],
+        items: [{ ...answer, approve_all: true, shown: ['pages on the web'] }],
       })
       render(<ChatPanel />)
       await userEvent.click(
@@ -442,6 +442,9 @@ describe('the chat', () => {
       await waitFor(() =>
         expect(picker().textContent).toBe('Approve all actions'),
       )
+      expect(
+        screen.getByText(/so each action waits for you again/),
+      ).toBeTruthy()
     })
   })
 

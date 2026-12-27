@@ -81,7 +81,8 @@ class Asking:
     def approved_ahead(self) -> bool:
         """Whether the person has all actions done without looking at each first.
 
-        Not once it read the web, because a page there can talk a model into something.
+        Not once the chat read the web, also in an earlier answer, because a page there can
+        talk a model into something.
         """
         return self.given.get("approve_all") is True and WEB not in self._shown
 

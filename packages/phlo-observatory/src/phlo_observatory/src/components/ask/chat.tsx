@@ -521,6 +521,7 @@ function Chat({
             text={text}
             busy={asking.busy}
             approveAll={approveAll}
+            readWeb={all.some(({ shown }) => shown.includes(theWeb))}
             onApproveAll={setApproveAll}
             onWords={setText}
             onSend={(about) => void ask(text.trim(), about)}
@@ -862,6 +863,12 @@ function Empty({ onAsk }: { onAsk: (words: string) => void }) {
   )
 }
 
+/** How phlo says that a chat read the web. */
+const theWeb = 'pages on the web'
+const aboutApproving = (readWeb: boolean) =>
+  readWeb
+    ? 'This chat read a web page, which could mislead it, so each action waits for you again. In a new chat you can approve all. '
+    : 'In this chat it does what it offers at once. It still asks for a signature, a password, and changes to settings and to who may do what. '
 const approvals = [
   { value: 'each', label: 'Ask for every action' },
   { value: 'all', label: 'Approve all actions' },
@@ -872,6 +879,7 @@ function Composer({
   text,
   busy,
   approveAll,
+  readWeb,
   onApproveAll,
   onWords,
   onSend,
@@ -881,6 +889,8 @@ function Composer({
   text: string
   busy: boolean
   approveAll: boolean
+  /** The chat read a page that could mislead it, so phlo does nothing without a yes. */
+  readWeb: boolean
   onApproveAll: (all: boolean) => void
   onWords: (text: string) => void
   onSend: (about: AskAbout) => void
@@ -991,9 +1001,7 @@ function Composer({
         </div>
       </div>
       <p className="m-0 px-1 pt-1.5 text-xs text-muted-foreground">
-        {approveAll
-          ? 'In this chat it does what it offers at once. It still asks for a signature, a password, and changes to who may do what. '
-          : null}
+        {approveAll ? aboutApproving(readWeb) : null}
         {state?.chat?.model
           ? `Answers come from ${state.chat.model} at ${state.chat.where}. `
           : null}
