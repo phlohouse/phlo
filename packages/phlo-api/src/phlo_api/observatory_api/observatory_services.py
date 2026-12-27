@@ -430,10 +430,10 @@ class UnixSocketHTTPConnection(http.client.HTTPConnection):
 
     def connect(self) -> None:
         """Connect over the Unix socket instead of TCP."""
-        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        sock.settimeout(DOCKER_SOCKET_TIMEOUT_SECONDS)
-        sock.connect(self.socket_path)
-        self.sock = sock
+        # Kept before it connects, so that close() also closes one that nobody answered.
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(DOCKER_SOCKET_TIMEOUT_SECONDS)
+        self.sock.connect(self.socket_path)
 
 
 def docker_socket_candidates() -> list[str]:
@@ -489,27 +489,47 @@ def docker_context_socket() -> str | None:
     docker_cli = docker_cli_path()
     if docker_cli is None:
         return None
-    config = Path(os.environ.get("DOCKER_CONFIG") or Path.home() / ".docker") / "config.json"
+    folder = Path(os.environ.get("DOCKER_CONFIG") or Path.home() / ".docker")
     try:
-        changed = config.stat().st_mtime_ns
-    except OSError:
-        changed = 0
-    host = _docker_context_host(
-        docker_cli, os.environ.get("DOCKER_HOST"), os.environ.get("DOCKER_CONTEXT"), changed
-    )
+        host = _docker_context_host(
+            docker_cli,
+            os.environ.get("DOCKER_HOST"),
+            os.environ.get("DOCKER_CONTEXT"),
+            _docker_config_state(folder),
+        )
+    except _NoDockerContextError:
+        return None
     if not host.startswith("unix://"):
         return None
     socket_path = host.removeprefix("unix://")
     return socket_path if Path(socket_path).exists() else None
 
 
+class _NoDockerContextError(Exception):
+    """The CLI did not say which engine it uses, so the next caller asks again."""
+
+
+def _docker_config_state(folder: Path) -> tuple[tuple[str, int], ...]:
+    """The files that name the context and its engine, and when each last changed."""
+    state = []
+    for file in (folder / "config.json", *sorted(folder.glob("contexts/meta/*/meta.json"))):
+        try:
+            state.append((str(file), file.stat().st_mtime_ns))
+        except OSError:
+            state.append((str(file), 0))
+    return tuple(state)
+
+
 @lru_cache(maxsize=8)
 def _docker_context_host(
-    docker_cli: str, host: str | None, context: str | None, config_changed: int
+    docker_cli: str,
+    host: str | None,
+    context: str | None,
+    config_state: tuple[tuple[str, int], ...],
 ) -> str:
     """Ask the CLI once for as long as nothing that it goes by changes."""
-    del context, config_changed
-    if host:
+    del context, config_state
+    if host:  # The CLI goes by it before any context, DOCKER_CONTEXT included.
         return host
     try:
         result = subprocess.run(
@@ -519,9 +539,13 @@ def _docker_context_host(
             check=False,
             timeout=DOCKER_PS_TIMEOUT_SECONDS,
         )
-    except (OSError, subprocess.TimeoutExpired):
-        return ""
-    return result.stdout.strip() if result.returncode == 0 else ""
+    except subprocess.TimeoutExpired:
+        return ""  # Kept: waiting for it again would hold up every page.
+    except OSError as exc:
+        raise _NoDockerContextError from exc
+    if result.returncode != 0 or not result.stdout.strip():
+        raise _NoDockerContextError
+    return result.stdout.strip()
 
 
 def docker_socket_inspect(
@@ -832,7 +856,11 @@ def runtime_services_from_containers(
         return []
 
     services: list[ObservatoryService] = []
-    ours = _of_project(containers, compose_project)
+    ours = [
+        container
+        for container in _of_project(containers, compose_project)
+        if compose_service_name(container) not in known_ids
+    ]
     runtime = docker_runtime_metadata_by_id(ours)
     for container in ours:
         labels = container.labels

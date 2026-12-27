@@ -623,6 +623,91 @@ def test_docker_is_asked_without_starting_its_program(monkeypatch, tmp_path) -> 
     assert set(asked) == {str(engine)}
 
 
+def test_the_docker_context_is_asked_for_again_when_it_changes(monkeypatch, tmp_path) -> None:
+    first, second = tmp_path / "first.sock", tmp_path / "second.sock"
+    first.touch()
+    second.touch()
+    answers = [(1, ""), (0, f"unix://{first}\n"), (0, f"unix://{second}\n")]
+    asked = []
+
+    def run(command, **kwargs):
+        asked.append(command)
+        code, text = answers[len(asked) - 1]
+        return SimpleNamespace(returncode=code, stdout=text)
+
+    monkeypatch.setenv("DOCKER_CONFIG", str(tmp_path))
+    monkeypatch.delenv("DOCKER_HOST", raising=False)
+    monkeypatch.setattr(observatory_services, "docker_cli_path", lambda: "docker")
+    monkeypatch.setattr(observatory_services.subprocess, "run", run)
+
+    # A failure isn't kept; an answer is.
+    assert observatory_services.docker_context_socket() is None
+    assert observatory_services.docker_context_socket() == str(first)
+    assert observatory_services.docker_context_socket() == str(first)
+    assert len(asked) == 2
+
+    # What `docker context update` writes.
+    meta = tmp_path / "contexts" / "meta" / "abc" / "meta.json"
+    meta.parent.mkdir(parents=True)
+    meta.write_text("{}")
+    assert observatory_services.docker_context_socket() == str(second)
+
+
+def test_the_engine_is_asked_about_each_container_over_one_connection(monkeypatch) -> None:
+    opened = []
+    replies = {
+        "/containers/here/json": (200, json.dumps({"RestartCount": 3, "State": {}})),
+        "/containers/gone/json": (404, "{}"),
+        "/containers/broken/json": (500, "{}"),
+    }
+
+    class Connection:
+        def __init__(self, socket_path):
+            opened.append(socket_path)
+
+        def request(self, method, path):
+            self.path = path
+
+        def getresponse(self):
+            status, body = replies[self.path]
+            return SimpleNamespace(status=status, read=lambda: body.encode())
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(observatory_services, "UnixSocketHTTPConnection", Connection)
+
+    found = observatory_services.docker_socket_inspect("engine", ["here", "gone"])
+    assert found is not None
+    assert {name: item.restart_count for name, item in found.items()} == {"here": 3}
+    assert opened == ["engine"]
+    # The caller then asks the program.
+    assert observatory_services.docker_socket_inspect("engine", ["here", "broken"]) is None
+
+
+def test_only_containers_that_nothing_else_lists_are_inspected_for_the_rest(monkeypatch) -> None:
+    inspected = []
+
+    def look(ids):
+        inspected.extend(ids)
+        return {}
+
+    monkeypatch.setenv("PHLO_COMPOSE_PROJECT", "shop")
+    monkeypatch.setattr(observatory_services, "docker_inspect_containers", look)
+    containers = [
+        {
+            "ID": name,
+            "Names": f"shop-{name}-1",
+            "State": "running",
+            "Labels": f"com.docker.compose.project=shop,com.docker.compose.service={name}",
+        }
+        for name in ("known", "extra")
+    ]
+    services = observatory_services.runtime_services_from_containers(containers, {"known"})
+    assert [service.id for service in services] == ["extra"]
+    assert inspected == ["extra"]
+
+
 def test_service_registry_rejects_malformed_entry(monkeypatch) -> None:
     from phlo.plugins.registry_models import RegistryPayloadError
 
