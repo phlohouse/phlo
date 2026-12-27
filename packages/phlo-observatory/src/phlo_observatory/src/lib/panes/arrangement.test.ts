@@ -1,3 +1,4 @@
+/** Tests which pages are open beside each other, and where the next one goes. */
 import { describe, expect, it } from 'vitest'
 import {
   LEAST,

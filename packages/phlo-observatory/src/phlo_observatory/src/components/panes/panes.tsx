@@ -34,7 +34,7 @@ const CHAT = '/ask'
  * Pages that keep work which is not saved yet, or that share one thing. Two of the same would
  * write over each other, so there is only ever one, and a link to it goes there.
  */
-const onlyOnce = [
+const singles = [
   '/query',
   '/notebooks',
   '/terminal',
@@ -44,7 +44,7 @@ const onlyOnce = [
 const onceOf = (path: string) =>
   path.startsWith('/settings/audit-log')
     ? undefined
-    : onlyOnce.find((one) => path === one || path.startsWith(`${one}/`))
+    : singles.find((one) => path === one || path.startsWith(`${one}/`))
 
 const pathOf = (href: string) => new URL(href, 'http://page.invalid').pathname
 
