@@ -39,6 +39,7 @@ jobs:
             'phlo.backup.prune.x_plan__mutmut_*' \
             'phlo.config.dotenv.x_value_of__mutmut_*' \
             'phlo.config.dotenv.x_text_of__mutmut_*' \
+            'phlo.helpers.sql.x_quote_identifier__mutmut_*' \
             'phlo.helpers.sql.x_validate_read_only_sql__mutmut_*' \
             'phlo.helpers.sql.x__only_reads__mutmut_*'
 
@@ -54,7 +55,7 @@ jobs:
           mkdir -p mutation-reports
           if [ -d mutants ]; then
             uv run --locked --with mutmut==3.9.0 mutmut results --all true | \
-              grep -E 'phlo.security.mode.x_(is_regulated__|requires_http_authorization__)|phlo.quality_rules.x_range_between__|phlo.config.project.x_get_enabled_disabled_service_names__|phlo.backup.prune.x_plan__|phlo.config.dotenv.x_(value_of__|text_of__)|phlo.helpers.sql.x_(validate_read_only_sql__|_only_reads__)' \
+              grep -E 'phlo.security.mode.x_(is_regulated__|requires_http_authorization__)|phlo.quality_rules.x_range_between__|phlo.config.project.x_get_enabled_disabled_service_names__|phlo.backup.prune.x_plan__|phlo.config.dotenv.x_(value_of__|text_of__)|phlo.helpers.sql.x_(quote_identifier__|validate_read_only_sql__|_only_reads__)' \
               > mutation-reports/policy.txt
           fi
           if [ -d packages/phlo-api/mutants ]; then

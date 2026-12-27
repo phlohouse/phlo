@@ -930,18 +930,24 @@ def _scheduled(
     )
 
 
-def _three_days_of(assets: list[AssetSpec]) -> list[tuple[int, int, str]]:
+def _three_days_of(
+    assets: list[AssetSpec], *, every_half_hour: bool = False
+) -> list[tuple[int, int, str]]:
     """The day, hour and asset of each run that Dagster's schedule sensor would start."""
     definitions = adapter.DagsterOrchestratorAdapter().build_definitions(
         assets=assets, checks=[], resources=[]
     )
     instance, cursor, started = dg.DagsterInstance.ephemeral(), None, []
-    # Evaluate before, on, between, and after the 05:00/06:00 cron windows across 3 days.
-    moments = [
-        datetime(2026, 12, day, hour, minute, tzinfo=UTC)
-        for day in (1, 2, 3)
-        for hour, minute in ((4, 30), (5, 0), (5, 30), (6, 0), (6, 30), (12, 0))
-    ]
+    if every_half_hour:
+        start = datetime(2026, 12, 1, 3, 30, tzinfo=UTC)
+        moments = [start + timedelta(minutes=30 * step) for step in range(144)]
+    else:
+        # Evaluate before, on, between, and after the 05:00/06:00 cron windows across 3 days.
+        moments = [
+            datetime(2026, 12, day, hour, minute, tzinfo=UTC)
+            for day in (1, 2, 3)
+            for hour, minute in ((4, 30), (5, 0), (5, 30), (6, 0), (6, 30), (12, 0))
+        ]
     for moment in moments:
         result = dg.evaluate_automation_conditions(
             definitions, instance, evaluation_time=moment, cursor=cursor
@@ -960,18 +966,26 @@ def _three_days_of(assets: list[AssetSpec]) -> list[tuple[int, int, str]]:
 
 @pytest.mark.filterwarnings("ignore::dagster_shared.utils.warnings.BetaWarning")
 @pytest.mark.parametrize(
-    "reads",
+    ("reads", "every_half_hour"),
     [
-        pytest.param([_scheduled("load", "0 5 * * *")], id="another schedule"),
-        pytest.param([_scheduled("load", "0 5 * * 0")], id="a weekly schedule"),
-        pytest.param([_scheduled("load", None)], id="no schedule"),
-        pytest.param([_scheduled("load", "0 6 * * *", daily=True)], id="days, at the same time"),
+        pytest.param([_scheduled("load", "0 5 * * *")], True, id="another schedule"),
+        pytest.param([_scheduled("load", "0 5 * * 0")], False, id="a weekly schedule"),
+        pytest.param([_scheduled("load", None)], False, id="no schedule"),
+        pytest.param(
+            [_scheduled("load", "0 6 * * *", daily=True)], False, id="days, at the same time"
+        ),
     ],
 )
-def test_a_schedule_runs_whatever_the_asset_reads(reads: list[AssetSpec]) -> None:
+def test_a_schedule_runs_whatever_the_asset_reads(
+    reads: list[AssetSpec], every_half_hour: bool
+) -> None:
     """Dagster's on_cron waited for every table to be loaded since the tick, some of them for ever."""
     model = _scheduled("model", "0 6 * * *", ("load", "outside.table"))
-    started = [run for run in _three_days_of([*reads, model]) if run[2] == "model"]
+    started = [
+        run
+        for run in _three_days_of([*reads, model], every_half_hour=every_half_hour)
+        if run[2] == "model"
+    ]
     assert started == [(day, 6, "model") for day in (1, 2, 3)]
 
 

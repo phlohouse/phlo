@@ -193,6 +193,9 @@ jobs:
       - name: Publish unit test summary
         if: always()
         run: python3 scripts/test_summary.py "test-results/unit-${{ matrix.shard }}" >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Warn on slow unit tests
+        if: always()
+        run: python3 scripts/check_slow_tests.py --warn --max-seconds 20 "test-results/unit-${{ matrix.shard }}/results.xml"
 
   frontend:
     name: behaviour / JavaScript

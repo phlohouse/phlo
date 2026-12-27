@@ -58,14 +58,27 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Optional newline-separated file of fully qualified classname::name labels to allow",
     )
+    parser.add_argument(
+        "--warn",
+        action="store_true",
+        help="Emit GitHub Actions ::warning annotations, ignore missing reports, and exit 0",
+    )
     args = parser.parse_args(argv)
 
+    junit_paths = [p for p in args.junit_xml if p.is_file()] if args.warn else args.junit_xml
+    if args.warn and not junit_paths:
+        return 0
+
     offenders = find_slow_tests(
-        args.junit_xml,
+        junit_paths,
         max_seconds=args.max_seconds,
         allowlist=_load_allowlist(args.allowlist),
     )
     if offenders:
+        if args.warn:
+            for seconds, label in offenders:
+                print(f"::warning::Slow test ({seconds:.2f}s > {args.max_seconds:.1f}s): {label}")
+            return 0
         print(
             f"Found {len(offenders)} test(s) exceeding {args.max_seconds:.1f}s:",
             file=sys.stderr,

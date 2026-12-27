@@ -305,7 +305,7 @@ jobs:
   leak-check:
     name: nightly / process leak check
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -313,14 +313,50 @@ jobs:
       - uses: ./.github/actions/python-workspace
         with:
           python-version: "3.12"
-      - name: Check core domain, backup, operations, and DBOS suites for process leaks
+      - name: Check full test suite for process leaks
+        run: |
+          mkdir -p test-results
+          uv run --locked python -m pytest -n 4 --dist loadfile -p scripts.pytest_leaks \
+            -m "not integration and not live" --tb=short \
+            --junitxml=test-results/leaks.xml \
+            tests packages/*/tests
+      - name: Enforce slow-test duration budget
+        run: python3 scripts/check_slow_tests.py --max-seconds 20 test-results/leaks.xml
+
+  trino-integration:
+    name: nightly / Trino real integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      trino:
+        image: mirror.gcr.io/trinodb/trino:484@sha256:0d22d9d4333a49dbb3194118d9a14e6726ed90f7eb76afdfe883df90a8b6ece1
+        ports:
+          - 8080:8080
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/python-workspace
+        with:
+          python-version: "3.12"
+      - name: Wait for Trino to finish starting
+        run: |
+          for _ in $(seq 1 60); do
+            if curl -fsS http://localhost:8080/v1/info | grep -q '"starting":false'; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Trino did not become ready in time" >&2
+          exit 1
+      - name: Run real Trino integration tests
+        env:
+          TRINO_HOST: localhost
+          TRINO_PORT: "8080"
         run: >-
-          uv run --locked python -m pytest -n 0 -p scripts.pytest_leaks
-          -m "not integration and not live" --tb=short
-          tests/capabilities tests/security tests/formal
-          tests/backup tests/operations tests/helpers tests/scripts
-          packages/phlo-dbos/tests
-          packages/phlo-ducklake/tests
+          uv run --locked python -m pytest -p scripts.ci_required -o addopts=
+          -m integration --tb=short
+          packages/phlo-trino/tests/test_integration_trino.py -k TestTrinoIntegrationReal
 
   nightly-status:
     name: nightly / status
@@ -346,6 +382,7 @@ jobs:
       - provider-artifacts
       - wap-matrix
       - leak-check
+      - trino-integration
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -372,6 +409,7 @@ jobs:
           PROVIDER_ARTIFACTS: ${{ needs.provider-artifacts.result }}
           WAP_MATRIX: ${{ needs.wap-matrix.result }}
           LEAK_CHECK: ${{ needs.leak-check.result }}
+          TRINO_INTEGRATION: ${{ needs.trino-integration.result }}
         run: |
           set -euo pipefail
           echo "Fresh dependency resolution: $UPSTREAM_COMPATIBILITY" >> "$GITHUB_STEP_SUMMARY"
@@ -380,7 +418,7 @@ jobs:
             echo "::error::Scheduled fresh resolution failed: $UPSTREAM_COMPATIBILITY"
             exit 1
           fi
-          for result in "$FULL_INTEGRATION" "$RELEASE_GOLDEN_PATH" "$OPERATIONS_EVIDENCE" "$NEWER_PYTHON" "$PACKAGE_TESTS" "$WINDOWS_PORTABILITY" "$SCALE_ENVELOPE" "$PLATFORM_SUPPORT" "$CRASH_RECOVERY" "$DUCKLAKE_STACK" "$TRANSFORM_STACK" "$LIVE_PACKAGES" "$LIVED_IN_PROJECT" "$COURSE" "$COVERAGE" "$PROVIDER_ARTIFACTS" "$WAP_MATRIX" "$LEAK_CHECK"; do
+          for result in "$FULL_INTEGRATION" "$RELEASE_GOLDEN_PATH" "$OPERATIONS_EVIDENCE" "$NEWER_PYTHON" "$PACKAGE_TESTS" "$WINDOWS_PORTABILITY" "$SCALE_ENVELOPE" "$PLATFORM_SUPPORT" "$CRASH_RECOVERY" "$DUCKLAKE_STACK" "$TRANSFORM_STACK" "$LIVE_PACKAGES" "$LIVED_IN_PROJECT" "$COURSE" "$COVERAGE" "$PROVIDER_ARTIFACTS" "$WAP_MATRIX" "$LEAK_CHECK" "$TRINO_INTEGRATION"; do
             if [ "$result" != "success" ]; then
               echo "::error::Required nightly check finished with result: $result"
               exit 1

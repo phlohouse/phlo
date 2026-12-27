@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import json
 import math
+import sqlite3
+from contextlib import closing
 
 import duckdb
 import pytest
 import sqlglot
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 from sqlglot import exp
 
@@ -25,9 +27,43 @@ from phlo.ingest_policies.pii import make_item_transform
 # -- helpers.sql --------------------------------------------------------------
 
 
+_SQLITE_IDENT_CHAR = st.characters(blacklist_categories=("Cs",), blacklist_characters="\x00")
+
+
+@given(name=st.text(alphabet=_SQLITE_IDENT_CHAR, min_size=1, max_size=40))
+@example('col"name')
+@example('a""b')
+def test_quote_identifier_default_roundtrips_through_sqlite(name: str) -> None:
+    quoted = quote_identifier(name)
+    assert quoted.startswith('"') and quoted.endswith('"')
+    with closing(sqlite3.connect(":memory:")) as conn:
+        cursor = conn.execute(f"SELECT 1 AS {quoted}")
+        assert cursor.description is not None
+        assert cursor.description[0][0] == name
+
+
+@given(name=st.text(alphabet=_SQLITE_IDENT_CHAR, min_size=1, max_size=40))
+@example("col`name")
+@example("a``b")
+def test_quote_identifier_backtick_roundtrips_through_sqlite(name: str) -> None:
+    quoted = quote_identifier(name, quote_char="`")
+    assert quoted.startswith("`") and quoted.endswith("`")
+    with closing(sqlite3.connect(":memory:")) as conn:
+        cursor = conn.execute(f"SELECT 1 AS {quoted}")
+        assert cursor.description is not None
+        assert cursor.description[0][0] == name
+
+
+def test_quote_identifier_error_messages() -> None:
+    with pytest.raises(ValueError, match="^Identifier cannot be empty$"):
+        quote_identifier("")
+    with pytest.raises(ValueError, match="^Identifier cannot contain NUL bytes$"):
+        quote_identifier("a\x00b")
+
+
 @given(prefix=st.text(max_size=10), suffix=st.text(max_size=10))
 def test_quote_identifier_rejects_nul_bytes(prefix: str, suffix: str) -> None:
-    with pytest.raises(ValueError, match="NUL"):
+    with pytest.raises(ValueError, match="^Identifier cannot contain NUL bytes$"):
         quote_identifier(f"{prefix}\x00{suffix}")
 
 
@@ -56,7 +92,8 @@ def test_sql_literal_roundtrips_through_duckdb_oracle(value: object) -> None:
         assert actual == value
 
 
-_IDENT = st.from_regex(r"[a-z][a-z0-9_]{0,10}", fullmatch=True)
+# No SQL keyword ends in an underscore, and `FROM on` is no statement to disagree about.
+_IDENT = st.from_regex(r"[a-z][a-z0-9_]{0,10}_", fullmatch=True)
 _TRICKY_WORDS = st.sampled_from(
     ["update", "delete", "drop", "insert", "merge", "grant", "into", "select"]
 )
