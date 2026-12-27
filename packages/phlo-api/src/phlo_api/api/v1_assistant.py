@@ -28,6 +28,7 @@ from phlo.capabilities.model_providers import ModelUnavailable, WebReader
 from phlo.config_schema import AssistantConfig
 from pydantic import AwareDatetime, Field, StringConstraints, model_validator
 
+from phlo_api.actions.requests import require_person
 from phlo_api.api.authentication import CURRENT_ROLE, get_request_principal
 from phlo_api.api.operation_controls import (
     audit_operation,
@@ -348,8 +349,14 @@ async def v1_assistant_ask(
             raise ConflictError("The last question of this chat is still being answered.")
     given = body.model_dump(exclude={"kind", "chat"}, exclude_none=True)
     if body.after is not None:
-        given |= await _went(body.after, earlier, assistant.settings)
-    return await _begin(request, env, body.kind, given, assistant, auth, chat, earlier)
+        given |= await _went(request, body.after, earlier, assistant.settings)
+    try:
+        return await _begin(request, env, body.kind, given, assistant, auth, chat, earlier)
+    except Exception:
+        if body.after is not None and "web" in given:
+            # It never went out, so they can press the button again.
+            await _mark_approved(body.after, False)
+        raise
 
 
 @router.post("/assistant/test", response_model=AskView, status_code=202)
@@ -366,7 +373,9 @@ async def v1_assistant_test(
     return await _begin(request, env, "test", given, assistant, auth, None, [])
 
 
-async def _went(after: AfterOffer, earlier: list[Ask], settings: AssistantConfig) -> dict[str, Any]:
+async def _went(
+    request: Request, after: AfterOffer, earlier: list[Ask], settings: AssistantConfig
+) -> dict[str, Any]:
     """How something that the chat offered went, as the question to go on from."""
     ask = next((ask for ask in earlier if ask.id == after.ask), None)
     offers = ((ask.result or {}).get("offers") or []) if ask else []
@@ -375,6 +384,7 @@ async def _went(after: AfterOffer, earlier: list[Ask], settings: AssistantConfig
     if offers[after.number]["kind"] not in KINDS:
         raise ConflictError("phlo no longer does this kind of offer. Ask for it again.")
     if offers[after.number]["kind"] == "web":
+        require_person(request)
         return await _look_up(after, offers[after.number])
     outcome = await outcome_of(offers[after.number], settings)
     if outcome is None:
@@ -389,11 +399,14 @@ async def _went(after: AfterOffer, earlier: list[Ask], settings: AssistantConfig
 
 async def _look_up(after: AfterOffer, offer: dict[str, Any]) -> dict[str, Any]:
     """A question about the web that someone read before it goes out. The answer starts with it."""
-    if offer["dismissed"] or not await asyncio.to_thread(
-        _store().change_offer, after.ask, after.number, "done", False, True
-    ):
+    if offer["dismissed"] or not await _mark_approved(after, True):
         raise ConflictError("This was decided already.")
     return {"text": in_words(offer), "web": offer["question"]}
+
+
+async def _mark_approved(after: AfterOffer, now: bool) -> bool:
+    change = _store().change_offer
+    return await asyncio.to_thread(change, after.ask, after.number, "done", not now, now)
 
 
 def _chat_of(assistant: Assistant) -> Answerer:

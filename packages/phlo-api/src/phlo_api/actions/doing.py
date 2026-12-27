@@ -13,6 +13,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
@@ -148,7 +149,6 @@ class _Reread:
         self._path = path
         self._files: Mapping[str, Any] = {}
         self._tables: frozenset[str] | None = None
-        self._asked = datetime.now(UTC)
 
     async def before(self, *, comes_or_goes: bool) -> None:
         if not self._path.endswith(_DEFINES):
@@ -166,8 +166,7 @@ class _Reread:
         files = await asyncio.to_thread(_files)
         # An orchestrator that watches the files passes over one that defines nothing.
         watched = files != self._files
-        file = files.get(str(project_root() / self._path))
-        written = self._asked if file is None else datetime.fromtimestamp(file[0] / 1e9, UTC)
+        written = await asyncio.to_thread(_written_at, project_root() / self._path)
         whys: dict[str, None] = {}
         try:
             # A file belongs to every environment, and each can have code of its own running.
@@ -188,6 +187,12 @@ class _Reread:
         except PhloApiError as exc:
             return exc.message
         return "It took too long. It may not be able to load the files of the project."
+
+
+def _written_at(path: Path) -> datetime:
+    """When it was written. A file that is gone changed its folder at that moment."""
+    changed = path if path.exists() else next(up for up in path.parents if up.exists())
+    return datetime.fromtimestamp(changed.stat().st_mtime, UTC)
 
 
 def _files() -> Mapping[str, Any]:
