@@ -79,6 +79,14 @@ class ModelQuestion:
 
 
 @dataclass(frozen=True, slots=True)
+class WebPage:
+    """A page on the web that an answer comes from."""
+
+    address: str
+    title: str
+
+
+@dataclass(frozen=True, slots=True)
 class ModelAnswer:
     """What came back. Calls mean that the model wants to look something up first."""
 
@@ -88,6 +96,8 @@ class ModelAnswer:
     wrote: int | None = None
     # It stopped because it reached the longest answer.
     cut_off: bool = False
+    # What it read on the web, when it was asked to look there.
+    pages: tuple[WebPage, ...] = ()
 
 
 # Told each piece of the answer as it arrives.
@@ -124,6 +134,23 @@ class ModelProvider(Protocol):
         ...
 
 
+@runtime_checkable
+class WebReader(Protocol):
+    """Optional provider capability to answer a question from the web.
+
+    The provider's own servers search and open the pages, so phlo itself visits none.
+    """
+
+    async def read_web(
+        self, endpoint: ModelEndpoint, question: ModelQuestion, on_text: OnWords
+    ) -> ModelAnswer:
+        """Ask once, with searches and pages on the web. The question's tools are not used.
+
+        The text is what it says after its last look-up. Raises :class:`ModelUnavailable`.
+        """
+        ...
+
+
 def is_hosted(provider: ModelProvider) -> bool:
     """Whether a company runs it, at an address that is always the same."""
     return provider.address is not None
@@ -139,5 +166,7 @@ __all__ = [
     "ModelUnavailable",
     "OnWords",
     "ToolCall",
+    "WebPage",
+    "WebReader",
     "is_hosted",
 ]

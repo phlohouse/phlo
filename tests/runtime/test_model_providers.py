@@ -21,6 +21,8 @@ from phlo.capabilities.model_providers import (
     ModelTurn,
     ModelUnavailable,
     ToolCall,
+    WebPage,
+    WebReader,
 )
 from phlo.model_providers.chat_completions import ChatCompletions
 from phlo.model_providers.messages import Messages
@@ -360,6 +362,116 @@ def test_a_look_up_goes_back_to_claude_with_its_thoughts(server: StandIn) -> Non
             {"type": "tool_result", "tool_use_id": "c2", "content": "Two."},
         ],
     }
+
+
+def _read_web(provider: WebReader, server: StandIn) -> ModelAnswer:
+    async def on_text(_: str) -> None:
+        return None
+
+    question = ModelQuestion("m", "Look it up.", [ModelTurn("person", "How?")], tools=[TOOL])
+    return asyncio.run(provider.read_web(ModelEndpoint(server.address, KEY), question, on_text))
+
+
+def test_claude_reads_the_web_and_goes_on_after_a_pause(server: StandIn) -> None:
+    search = {"type": "server_tool_use", "id": "s1", "name": "web_search"}
+    found = {
+        "type": "web_search_tool_result",
+        "tool_use_id": "s1",
+        "content": [{"type": "web_search_result", "url": "https://a.example", "title": "A"}],
+    }
+    first = _claude(
+        [
+            ({"type": "text", "text": ""}, [{"type": "text_delta", "text": "I look. "}]),
+            (search, [{"type": "input_json_delta", "partial_json": '{"query": "api"}'}]),
+            (found, []),
+        ],
+        "pause_turn",
+    )
+    opened = {
+        "type": "web_fetch_tool_result",
+        "tool_use_id": "s2",
+        "content": {
+            "type": "web_fetch_result",
+            "url": "https://a.example/api",
+            "content": {"type": "document", "title": "The API"},
+        },
+    }
+    failed = {
+        "type": "web_fetch_tool_result",
+        "tool_use_id": "s3",
+        "content": {"type": "web_fetch_tool_result_error", "error_code": "url_not_accessible"},
+    }
+    quote = {"type": "web_search_result_location", "url": "https://a.example", "title": "A"}
+    second = _claude(
+        [
+            (opened, []),
+            (failed, []),
+            (
+                {"type": "text", "text": ""},
+                [
+                    {"type": "text_delta", "text": "With a count."},
+                    {"type": "citations_delta", "citation": quote},
+                ],
+            ),
+        ],
+        "end_turn",
+    )
+    # What it read on the way is only counted at the end.
+    second[-2]["usage"]["input_tokens"] = 900
+    server.answers = [(200, first), (200, second)]
+    answer = _read_web(CLAUDE, server)
+    assert answer.turn.text == "With a count."
+    assert answer.pages == (
+        WebPage("https://a.example/api", "The API"),
+        WebPage("https://a.example", "A"),
+    )
+    assert (answer.read, answer.wrote) == (107 + 900, 10)
+    asked, again = (body for _, _, body in server.asked)
+    # Whoever reads strangers' pages has nothing but the web.
+    assert [tool["name"] for tool in asked["tools"]] == ["web_search", "web_fetch"]
+    assert again["messages"][1]["role"] == "assistant"
+    assert again["messages"][1]["content"][1:] == [search | {"input": {"query": "api"}}, found]
+
+
+def test_claude_does_not_read_the_web_for_ever(server: StandIn) -> None:
+    server.answers = [(200, _claude_says("Still", stop="pause_turn"))]
+    with pytest.raises(ModelUnavailable, match="took too long"):
+        _read_web(CLAUDE, server)
+
+
+def test_openai_reads_the_web(server: StandIn) -> None:
+    says = _openai_says("With a count.")
+    says["content"][0]["annotations"] = [
+        {"type": "url_citation", "url": "https://a.example/api", "title": "The API"}
+    ]
+
+    def looks(**action: Any) -> dict[str, Any]:
+        return {"type": "web_search_call", "status": "completed", "action": action}
+
+    server.answers = [
+        (
+            200,
+            _openai(
+                looks(type="search", queries=["api"]),
+                _openai_says("I look."),
+                looks(type="open_page", url="https://a.example/api"),
+                looks(type="open_page", url="https://b.example"),
+                says,
+            ),
+        )
+    ]
+    answer = _read_web(OPENAI, server)
+    assert answer.turn.text == "With a count."
+    assert answer.pages == (
+        WebPage("https://a.example/api", "The API"),
+        WebPage("https://b.example", "https://b.example"),
+    )
+    assert server.asked[0][2]["tools"] == [{"type": "web_search"}]
+
+
+def test_a_server_of_your_own_has_no_web() -> None:
+    assert isinstance(OPENAI, WebReader) and isinstance(CLAUDE, WebReader)
+    assert not isinstance(OWN, WebReader)
 
 
 def test_a_call_that_was_cut_off_is_not_made(server: StandIn) -> None:

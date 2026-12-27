@@ -11,7 +11,10 @@ export function useFollowEnd() {
   React.useLayoutEffect(() => {
     if (!list || !inside) return
     const toTheEnd = () => {
-      if (follows.current) list.scrollTop = list.scrollHeight
+      if (!follows.current) return
+      list.scrollTop = list.scrollHeight
+      // Whoever scrolls up before the browser tells of this one went up from here.
+      top.current = list.scrollTop
     }
     toTheEnd()
     // Whatever makes it longer counts: words, look-ups, and offers that load later.
@@ -41,7 +44,9 @@ export function useFollowEnd() {
   /** Goes to the end, also for someone who had scrolled up. */
   const follow = React.useCallback(() => {
     follows.current = true
-    if (list) list.scrollTop = list.scrollHeight
+    if (!list) return
+    list.scrollTop = list.scrollHeight
+    top.current = list.scrollTop
   }, [list])
   return { list: setList, inside: setInside, follow }
 }

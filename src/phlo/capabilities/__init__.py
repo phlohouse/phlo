@@ -219,6 +219,7 @@ from phlo.capabilities.orchestrator_reads import (
     OrchestratorReadModel,
     OrchestratorReadModelSpec,
     OrchestratorUnavailable,
+    ProjectReadTimes,
 )
 from phlo.capabilities.read_only_query import (
     ReadOnlyCatalog,
@@ -386,6 +387,7 @@ __all__ = [
     "ConnectionTypeSpec",
     "ExportDestinationSpec",
     "FreshnessLimitSpec",
+    "ProjectReadTimes",
     "PublishApprovalSpec",
     "AlertSinkSpec",
     "AlertSourceSpec",

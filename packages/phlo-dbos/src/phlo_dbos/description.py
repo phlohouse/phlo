@@ -58,13 +58,16 @@ def _asset(project: Project, spec: AssetSpec, runnable: set[str]) -> dict[str, A
     }
 
 
-def publish(project: Project, schedules: Schedules, store: Store) -> None:
-    """Write the project's description to the run database."""
+def publish(
+    project: Project, schedules: Schedules, store: Store, *, read_at: float | None = None
+) -> None:
+    """Write the description of the project, whose files were read at ``read_at``."""
     runnable = {spec.key for unit in project.units for spec in unit}
     store.set_cursor(
         CURSOR,
         {
             "version": VERSION,
+            "read_at": read_at,
             "assets": [
                 _asset(project, spec, runnable) for _key, spec in sorted(project.assets.items())
             ],

@@ -301,10 +301,12 @@ def main(supervisor: int | None = None) -> int:
         if stopping.is_set():
             return 0
     workflows: Path | None = None
+    read_at = time.time()
     files = project_files(root)
     try:
         load_environment()  # It can say where the run database is, and the workflows.
         workflows = workflows_folder(root)
+        read_at = time.time()
         files = project_files(root, workflows)
         settings = get_settings()
     except Exception as exc:  # noqa: BLE001  # reason: shown, and tried again once a file changes
@@ -322,7 +324,7 @@ def main(supervisor: int | None = None) -> int:
         try:
             project = load_project()
             schedules = Schedules(project, store, locks, _say)
-            publish(project, schedules, store)
+            publish(project, schedules, store, read_at=read_at)
         except Exception as exc:  # noqa: BLE001  # reason: shown, and tried again once a file changes
             _warn(f"The workflows could not be loaded; nothing runs until they change:\n{exc}")
             code = _wait_for_change(root, workflows, files, stopping, store)

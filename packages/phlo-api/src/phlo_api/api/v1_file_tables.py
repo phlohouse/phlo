@@ -26,6 +26,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from phlo.application.discovery import discover_capabilities
 from phlo.capabilities import (
     DefinitionsReloader,
+    ProjectReadTimes,
     TableRemovalStore,
     list_capabilities,
     resolve_capability,
@@ -72,7 +73,7 @@ from phlo_api.errors import (
     UnprocessableInputError,
 )
 from phlo_api.observatory_api.observatory_workflow_wizard import source_kind_for_flow
-from phlo_api.orchestrator_reads import active_read_model
+from phlo_api.orchestrator_reads import active_read_model, call
 from phlo_api.sql_access import hidden_from, reader_of
 from phlo_api.v1_contract import Environment, EnvironmentTarget, WireModel
 
@@ -435,32 +436,40 @@ async def tables_of_project() -> frozenset[str] | None:
     model = active_read_model()
     if model is None:
         return None
-    return frozenset("/".join(asset.key) for asset in await model.list_assets())
+    return frozenset("/".join(asset.key) for asset in await call(model.list_assets()))
 
 
 async def reload_project(
-    location: str, *, gone: str | None = None, before: frozenset[str] | None = None
-) -> None:
+    location: str,
+    *,
+    gone: str | None = None,
+    written: datetime | None = None,
+    before: frozenset[str] | None = None,
+) -> bool:
     """Have the orchestrator read the project again, and what is kept here with it.
 
-    An orchestrator that watches the files itself needs a moment. With ``gone``
-    that is waited for, so that the next page does not show the table again. With
-    the tables ``before``, it is waited for until there are others.
+    An orchestrator that watches the files itself needs a moment. With ``gone`` that
+    is waited for, so that the next page does not show the table again. With a file
+    ``written`` it is waited for until the files were read after that. Where the
+    orchestrator does not tell when it read them, other tables than ``before`` show it.
+    False when it took too long.
     """
-
-    def noticed(tables: frozenset[str] | None) -> bool:
-        return (gone is None or gone not in (tables or ())) and (before is None or tables != before)
-
     model = active_read_model()
+
+    async def noticed() -> bool:
+        if gone is not None and gone in (await tables_of_project() or ()):
+            return False
+        if written is not None and isinstance(model, ProjectReadTimes):
+            read_at = await call(model.project_read_at())
+            return read_at is not None and read_at >= written
+        return before is None or await tables_of_project() != before
+
     try:
         if model is not None:
             until = monotonic() + _NOTICED_WITHIN
-            waits = gone is not None or before is not None
-            while waits and monotonic() < until:
-                if noticed(await tables_of_project()):
-                    break
+            while not (seen := await noticed()) and monotonic() < until:
                 await asyncio.sleep(0.5)
-            return
+            return seen
         from phlo_api.observatory_api.orchestrator_operations import (
             resolve_orchestrator_operations,
         )
@@ -468,6 +477,7 @@ async def reload_project(
         provider = resolve_orchestrator_operations()
         if isinstance(provider, DefinitionsReloader):
             await provider.reload_definitions(location)
+        return True
     finally:
         v1_assets.forget_assets()
         activity.forget_tables()

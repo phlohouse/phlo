@@ -16,7 +16,7 @@ from phlo_api.assistant.asking import ERROR_TEXT, OUTPUT
 
 _LINES = 60
 _LONGEST = 6000
-KINDS = frozenset({"request", "models", "descriptions"})
+KINDS = frozenset({"request", "models", "descriptions", "web"})
 _STATES = {
     "done": "done",
     "failed": "did not work",
@@ -36,6 +36,8 @@ def in_words(offer: Mapping[str, Any]) -> str:
         case "descriptions":
             tables = offer["tables"]
             return f"Describe {tables[0]['table'] if len(tables) == 1 else f'{len(tables)} tables'}"
+        case "web":
+            return f"Look up on the web: {offer['question']}"
         case _:
             return f"Change {', '.join(file['path'] for file in offer['files'])}"
 
@@ -52,6 +54,8 @@ def offered(offer: Mapping[str, Any]) -> str:
             became = f"They pressed it. It is {now.state}."
     elif offer.get("dismissed"):
         became = "They said no."
+    elif offer["kind"] == "web":
+        became = "They pressed it." if offer["done"] else "They did not press it."
     else:
         became = "They pressed it." if offer["job"] or offer["change"] else "They did not press it."
     return f"(You offered: {in_words(offer)}. {became})"

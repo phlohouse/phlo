@@ -21,6 +21,7 @@ from phlo_api.assistant.pages import OPEN_PAGE, Pages
 from phlo_api.assistant.project import Project, limits_for, tools_for
 from phlo_api.assistant.schema_text import KnownTable, known_tables, pick_tables
 from phlo_api.assistant.sql import problem_with, sql_for
+from phlo_api.assistant.web import LOOK_ON_THE_WEB, Web, why_no_web
 
 _MOST_ROUNDS = 16
 _MOST_ROWS = 20
@@ -56,6 +57,9 @@ answer, because the page shows it below.
 When someone asks to see something or to be taken to it, use open_page. After something new was \
 made, such as a table, use open_page too, so that they have a button to it.
 When someone wants descriptions of tables or columns, use offer_descriptions once for all of them.
+What phlo and the project do not say, such as how someone else's API pages its answers, look up \
+with look_on_the_web, when you have that tool. Name the pages that you used. When you build \
+something from a page, check it against the project's own files.
 When someone wants a number or a query, use the tool write_query. The page shows the query below \
 your answer with a button to run it, so do not write it out yourself. Say in one or two sentences \
 what it counts and that you have not run it.
@@ -135,11 +139,13 @@ class _Talk:
     queries: list[dict[str, Any]] = field(default_factory=list)
     project: Project = field(init=False)
     pages: Pages = field(init=False)
+    web: Web = field(init=False)
 
     def __post_init__(self) -> None:
         self.project = Project(
             self.asking, self._step, self._asset, list(self.assets.values()), self._so_far
         )
+        self.web = Web(self.asking, self._step, self.project.offers, self.project.acting.room)
         self.pages = Pages(self.asking.lookups, self._asset, self._so_far)
 
     def result(self) -> dict[str, Any]:
@@ -154,6 +160,7 @@ class _Talk:
             "queries": self.queries,
             "offers": self.project.offers,
             "pages": self.pages.found,
+            "sources": self.web.sources,
             "tables": [{"name": name, "asset_id": asset} for name, asset in named.items()],
         }
 
@@ -161,7 +168,8 @@ class _Talk:
     def tools(self) -> list[ModelTool]:
         """The tools for this person and these settings."""
         rows = _ROWS if self.asking.assistant.settings.show_rows else ()
-        return [*_TOOLS, *rows, *tools_for(self.asking)]
+        web = () if why_no_web(self.asking) else (LOOK_ON_THE_WEB,)
+        return [*_TOOLS, *rows, *web, *tools_for(self.asking)]
 
     async def look(self, call: ToolCall) -> str:
         """Do one look-up, and say what it found or why it found nothing."""
@@ -178,6 +186,7 @@ class _Talk:
             "look_at_run": self._run,
             "write_query": self._query,
             "open_page": self.pages.open,
+            "look_on_the_web": self.web.look,
             "first_rows": self._rows,
             "run_query": self._ran,
         }
@@ -361,6 +370,9 @@ async def answer(asking: Asking) -> dict[str, Any]:
     rules = _TASK.format(today=asking.today, env=lookups.env, limits=limits_for(asking))
     task = f"{rules}\n\nTables in this lakehouse:\n" + ("\n".join(names) or "none yet") + more
     text = given["text"]
+    if question := given.get("web"):
+        # The person read this question and pressed its button.
+        text = f"({text}.)\n{await talk.web.find(question)}\n\n{_GO_ON}"
     if outcome := given.get("outcome"):
         text = f"({text}.)\n{outcome}\n\n{_GO_ON}"
         asking.show(*given["outcome_shows"])

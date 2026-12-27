@@ -274,6 +274,13 @@ def _assistant(providers: Iterable[ModelProviderSpec]) -> tuple[SettingCard, ...
             True,
         ),
         card(
+            "search_web",
+            "Let the chat search the web",
+            "With OpenAI's or Claude's own search, for example to read an API's documentation. "
+            "Once it has seen rows, errors or logs, you approve each search.",
+            True,
+        ),
+        card(
             "send_texts",
             "Send it texts for ai_ functions",
             (

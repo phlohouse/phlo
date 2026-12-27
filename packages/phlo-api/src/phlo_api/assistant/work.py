@@ -21,6 +21,7 @@ from phlo_api.assistant.asking import (
     LOG_LINES,
     OUTPUT,
     ROWS,
+    WEB,
     Asking,
     Stopped,
 )
@@ -152,6 +153,8 @@ def _remembered(earlier: list[Ask], settings: AssistantConfig) -> tuple[list[Mod
         OUTPUT: settings.show_logs,
         CODE: settings.show_files,
         FILE_DATA: settings.show_rows,
+        # It is no secret, and the chat stays careful with what it read there.
+        WEB: True,
     }
     turns: list[ModelTurn] = []
     again: list[str] = []

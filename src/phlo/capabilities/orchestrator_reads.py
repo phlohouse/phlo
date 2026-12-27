@@ -317,6 +317,15 @@ class OrchestratorReadModel(Protocol):
         ...
 
 
+@runtime_checkable
+class ProjectReadTimes(Protocol):
+    """A read model of an orchestrator that watches the files and tells when it read them."""
+
+    async def project_read_at(self) -> datetime | None:
+        """When the files were read that everything here is from. None when that is not known."""
+        ...
+
+
 @dataclass(frozen=True, slots=True)
 class OrchestratorReadModelSpec:
     """Read-model capability of one orchestrator; ``name`` is the orchestrator's name."""

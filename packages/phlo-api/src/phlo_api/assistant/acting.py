@@ -24,6 +24,7 @@ from phlo_api.assistant.asking import (
     OUTPUT,
     ROWS,
     TEXT,
+    WEB,
     Asking,
     answer_shape,
 )
@@ -214,6 +215,8 @@ class Acting:
             "title": (one_line(title) or None) if len(steps) == 1 else one_line(title) or "A plan",
             "why": one_line(why) or "Suggested by Ask phlo",
             "through": "chat",
+            # What it read there may have talked it into this.
+            "wait": WEB in self.asking.shown,
         }
         if instead_of is None:
             same = next(

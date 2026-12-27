@@ -5,6 +5,8 @@ https://platform.claude.com/docs/en/api/messages
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from phlo.capabilities.model_providers import (
@@ -15,12 +17,36 @@ from phlo.capabilities.model_providers import (
     ModelUnavailable,
     OnWords,
     ToolCall,
+    WebPage,
 )
 from phlo.model_providers import wire
 
 VERSION = "2026-10-21"
+_WEB_TOOLS = (
+    # These versions work with every model, and run no code to read a page.
+    {"type": "web_search_20250305", "name": "web_search", "max_uses": 5},
+    {
+        "type": "web_fetch_20250910",
+        "name": "web_fetch",
+        "max_uses": 8,
+        "max_content_tokens": 40_000,
+        "citations": {"enabled": True},
+    },
+)
+# How often a long look at the web may pause and go on.
+_MOST_PAUSES = 5
 # What a thought and a call grow by, as each event brings a piece of them.
 _GROWS = {"text_delta": "text", "thinking_delta": "thinking", "signature_delta": "signature"}
+
+
+@dataclass
+class _Said:
+    """What one request brought."""
+
+    blocks: list[dict[str, Any]] = field(default_factory=list)
+    stopped: str | None = None
+    read: int | None = None
+    wrote: int | None = None
 
 
 class Messages:
@@ -42,61 +68,116 @@ class Messages:
         self, endpoint: ModelEndpoint, question: ModelQuestion, on_text: OnWords
     ) -> ModelAnswer:
         """Ask once."""
+        said = await self._said(endpoint, _body(question), on_text)
+        return ModelAnswer(
+            turn=ModelTurn(
+                "model",
+                _text(said.blocks),
+                tuple(
+                    ToolCall(block["id"], block["name"], block["input"])
+                    for block in said.blocks
+                    # A call that was cut off may lack half of what it asks for.
+                    if block["type"] == "tool_use" and said.stopped == "tool_use"
+                ),
+                kept=said.blocks,
+            ),
+            read=said.read,
+            wrote=said.wrote,
+            cut_off=said.stopped == "max_tokens",
+        )
+
+    async def read_web(
+        self, endpoint: ModelEndpoint, question: ModelQuestion, on_text: OnWords
+    ) -> ModelAnswer:
+        """Ask once, with Anthropic's own search and reader of pages."""
+        body = _body(replace(question, tools=())) | {"tools": list(_WEB_TOOLS)}
+        blocks: list[dict[str, Any]] = []
+        read = wrote = 0
+        for _ in range(_MOST_PAUSES):
+            said = await self._said(endpoint, body, on_text)
+            blocks += said.blocks
+            read, wrote = read + (said.read or 0), wrote + (said.wrote or 0)
+            if said.stopped != "pause_turn":
+                break
+            # It goes on where it was when it gets its own words back.
+            body = body | {
+                "messages": [*body["messages"], {"role": "assistant", "content": said.blocks}]
+            }
+        else:
+            raise ModelUnavailable("Looking it up on the web took too long.")
+        last = max(
+            (at for at, block in enumerate(blocks) if block["type"].endswith("_tool_result")),
+            default=-1,
+        )
+        return ModelAnswer(
+            turn=ModelTurn("model", _text(blocks[last + 1 :])),
+            read=read,
+            wrote=wrote,
+            cut_off=said.stopped == "max_tokens",
+            pages=tuple(dict.fromkeys(_pages(blocks))),
+        )
+
+    async def _said(self, endpoint: ModelEndpoint, body: dict[str, Any], on_text: OnWords) -> _Said:
         blocks: dict[int, dict[str, Any]] = {}
         partial: dict[int, str] = {}
         read = wrote = None
         stopped: str | None = None
-        async for event in wire.events(
-            endpoint, "/messages", self._headers(endpoint), _body(question)
-        ):
+        async for event in wire.events(endpoint, "/messages", self._headers(endpoint), body):
             kind = event.get("type")
             if kind == "message_start":
-                usage = event["message"].get("usage") or {}
-                read = sum(
-                    usage.get(name) or 0
-                    for name in (
-                        "input_tokens",
-                        "cache_creation_input_tokens",
-                        "cache_read_input_tokens",
-                    )
-                )
+                read = _read(event["message"].get("usage") or {})
             elif kind == "content_block_start":
                 blocks[event["index"]] = dict(event["content_block"])
             elif kind == "content_block_delta":
                 index, delta = event["index"], event["delta"]
                 if delta["type"] == "input_json_delta":
                     partial[index] = partial.get(index, "") + delta["partial_json"]
+                elif delta["type"] == "citations_delta":
+                    block = blocks[index]
+                    block["citations"] = [*(block.get("citations") or []), delta["citation"]]
                 elif part := _GROWS.get(delta["type"]):
                     blocks[index][part] = (blocks[index].get(part) or "") + delta[part]
                     if part == "text":
                         await on_text(delta[part])
             elif kind == "message_delta":
                 stopped = event["delta"].get("stop_reason") or stopped
-                wrote = (event.get("usage") or {}).get("output_tokens", wrote)
+                usage = event.get("usage") or {}
+                wrote = usage.get("output_tokens", wrote)
+                # Pages from the web are read after it started, so they only count here.
+                read = max(read or 0, _read(usage))
         if stopped == "refusal":
             raise ModelUnavailable("The model does not want to answer this.")
         if stopped == "schema_enforcement_failed":
             raise ModelUnavailable("The model's answer did not have the form that was asked for.")
         for index, block in blocks.items():
-            if block["type"] == "tool_use":
+            if block["type"] in {"tool_use", "server_tool_use"} and (
+                index in partial or "input" not in block
+            ):
                 block["input"] = wire.given(partial.get(index, ""))
         said = [blocks[index] for index in sorted(blocks)]
-        return ModelAnswer(
-            turn=ModelTurn(
-                "model",
-                "".join(block["text"] for block in said if block["type"] == "text"),
-                tuple(
-                    ToolCall(block["id"], block["name"], block["input"])
-                    for block in said
-                    # A call that was cut off may lack half of what it asks for.
-                    if block["type"] == "tool_use" and stopped == "tool_use"
-                ),
-                kept=said,
-            ),
-            read=read,
-            wrote=wrote,
-            cut_off=stopped == "max_tokens",
-        )
+        return _Said(said, stopped, read, wrote)
+
+
+def _read(usage: dict[str, Any]) -> int:
+    names = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+    return sum(usage.get(name) or 0 for name in names)
+
+
+def _text(blocks: list[dict[str, Any]]) -> str:
+    return "".join(block["text"] for block in blocks if block["type"] == "text")
+
+
+def _pages(blocks: list[dict[str, Any]]) -> Iterator[WebPage]:
+    """The pages that it opened, and those that it quotes."""
+    for block in blocks:
+        if block["type"] == "web_fetch_tool_result":
+            found = block["content"]
+            if found.get("type") == "web_fetch_result":
+                address = found["url"]
+                yield WebPage(address, (found.get("content") or {}).get("title") or address)
+        for quoted in block.get("citations") or ():
+            if address := quoted.get("url"):
+                yield WebPage(address, quoted.get("title") or address)
 
 
 def _body(question: ModelQuestion) -> dict[str, Any]:

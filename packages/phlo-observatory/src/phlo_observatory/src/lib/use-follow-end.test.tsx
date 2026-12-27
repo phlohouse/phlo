@@ -6,7 +6,8 @@ import { useFollowEnd } from './use-follow-end'
 
 const shown = 100
 let height = 300
-let grown: () => void
+/** What the browser tells about, by the element whose size it watches. */
+let watched: Map<Element, () => void>
 
 function List() {
   const { list, inside, follow } = useFollowEnd()
@@ -28,7 +29,7 @@ const log = () => screen.getByRole('log')
 /** jsdom lays nothing out, so a test says how long the list is. */
 const grow = (to: number) => {
   height = to
-  grown()
+  watched.get(log().firstElementChild!)?.()
 }
 const scroll = (to: number) => {
   log().scrollTop = to
@@ -37,13 +38,12 @@ const scroll = (to: number) => {
 
 beforeEach(() => {
   height = 300
+  watched = new Map()
   vi.stubGlobal(
     'ResizeObserver',
     class {
-      constructor(onSize: () => void) {
-        grown = onSize
-      }
-      observe = vi.fn()
+      constructor(private onSize: () => void) {}
+      observe = (element: Element) => watched.set(element, this.onSize)
       disconnect = vi.fn()
     },
   )
@@ -70,6 +70,14 @@ it('goes on when it grew before the browser told of the last scroll', () => {
   fireEvent.scroll(log())
   grow(600)
   expect(log().scrollTop).toBe(600)
+})
+
+it('sees someone scroll up before the browser told of the last scroll', () => {
+  scroll(200)
+  grow(400)
+  scroll(260)
+  grow(600)
+  expect(log().scrollTop).toBe(260)
 })
 
 it('leaves whoever scrolled up where they are, until they are back at the end', () => {

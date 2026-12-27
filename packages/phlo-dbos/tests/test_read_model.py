@@ -13,6 +13,7 @@ from phlo.capabilities.orchestrator_reads import (
     OrchestratorActionRefused,
     OrchestratorReadModel,
     OrchestratorUnavailable,
+    ProjectReadTimes,
 )
 from phlo.capabilities.specs import (
     AssetCheckSpec,
@@ -101,6 +102,14 @@ def test_runs_kept_in_a_file_are_read_on_the_same_machine(monkeypatch, tmp_path)
     monkeypatch.delenv("PHLO_DBOS_DATABASE_URL", raising=False)
     get_settings.cache_clear()
     assert ask(DbosReadModel().locations())
+
+
+def test_it_tells_when_the_worker_read_the_files(shop, published):
+    assert isinstance(published, ProjectReadTimes)
+    assert ask(published.project_read_at()) is None
+    schedules = Schedules(shop.project, shop.store, shop.locks, print)
+    publish(shop.project, schedules, shop.store, read_at=60.0)
+    assert ask(published.project_read_at()) == datetime(1970, 1, 1, 0, 1, tzinfo=UTC)
 
 
 def test_assets_and_jobs_come_from_the_description(published):

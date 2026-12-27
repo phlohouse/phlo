@@ -160,6 +160,18 @@ When the chat has made something new, such as a table, its answer has a button t
 
 Sometimes you have typed something on your page that you may not have saved. In that case, you stay on that page, and the chat gives you a button to press instead.
 
+### Let the chat search the web
+
+The chat can search the web and read the pages it finds. For example, you can say "Read the Nightscout API docs and build a source for it". There is nothing to set up, because the chat uses the search from OpenAI or Claude, whichever one answers in your chat. Under the answer, you see links to the pages that the answer came from.
+
+- **The search only gets one question.** The chat writes that question. Whoever runs the search does not get any table, any file or anything else from your chat.
+- **You approve a search after the chat has seen data.** If the chat has seen rows, errors, logs or data files, it shows you the question before it searches. Check that the question contains none of your data, then choose **Look it up** or **Dismiss**.
+- **A web page cannot make the chat do something.** A page can contain text that tries to mislead a model. So once the chat has read a page, everything it offers to do waits for your approval, including actions that your project normally lets agents do without it. Read what you approve.
+
+A question can include the names of your tables and columns, or something from your project's code. If that information must not leave the lakehouse, an administrator can turn web search off. To do this, turn off **Let the chat search the web** in **Settings**, **Ask phlo and drafts**, or set `search_web: false` under `assistant` in `phlo.yaml`.
+
+A company can charge for each search, as well as for the tokens. If the company says that web search is not enabled, turn it on in your account with that company.
+
 ### Describe every table and column
 
 Ask the chat: "Add descriptions to all tables and columns". It writes a draft for each table and column that has no description, and shows you all the drafts together. Nothing is saved yet.
@@ -197,6 +209,7 @@ You can edit these files yourself and commit them. If you [require a review](cha
 | What is in the project's data files, such as a CSV file that a table is loaded from | In the chat, only with `show_rows`, and only for an administrator |
 | The output of a step that the chat offered | Only with `show_logs`. If the step failed, you also need `show_errors` |
 | Answers from any other part of phlo, such as the list of schedules | In the chat, only when `show_files`, `show_rows`, `show_errors` and `show_logs` are all on |
+| Pages on the web | In the chat, when it needs them. Turn `search_web` off to stop this |
 | Queries that people ran often | For **Suggest models**. Values in the queries of other people are left out |
 | Rows | Only with `show_rows`, and only what the person asking may see. A hidden column stays hidden. The chat can then also run a query that only reads, and sees up to 20 rows |
 | Texts that an [`ai_` function](ask-a-model-in-sql.md) asks about | A model on this computer or its own network gets them. A hosted model, or one at an address on the internet, does only with `send_texts` |
