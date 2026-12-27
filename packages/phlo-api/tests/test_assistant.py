@@ -1005,6 +1005,16 @@ def test_away_from_the_computer_only_models_can_change(
     assert "workflows/shop.py is not the SQL of a model. Open Observatory there." in model.seen
 
 
+def test_an_offer_can_be_taken_back(ask: Callable[..., Any], shop: Looks) -> None:
+    calls = [
+        _call("offer_command", command="phlo materialize sales", why=""),
+        _call("take_back_offers"),
+        _call("offer_command", command="python shop.py open", why=""),
+    ]
+    found = ask(chat.answer, Model([*calls, "Here."]), shop, text="Fix it", may=ALL)
+    assert [offer["command"] for offer in found["offers"]] == ["python shop.py open"]
+
+
 def test_the_same_offer_twice_is_one(ask: Callable[..., Any], shop: Looks) -> None:
     load = {"tables": "gold.daily_sales", "first_day": "2026-12-20", "last_day": ""}
     calls = [_call("offer_load", **load, onwards="yes", why=why) for why in ("A.", "B.")]

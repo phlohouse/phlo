@@ -85,17 +85,23 @@ _COMMAND = ModelTool(
     "Its python and phlo are on the path. For what no other tool does.",
     answer_shape(command=TEXT, why=_WHY),
 )
+_TAKE_BACK = ModelTool(
+    "take_back_offers",
+    "Take back all that you offered in this answer, when you found out that it does not help.",
+    answer_shape(),
+)
 
 
 def tools_for(asking: Asking) -> list[ModelTool]:
     """The tools that this person's answer may use."""
     may = asking.may
-    return [
-        *(_READS if may.code and asking.assistant.settings.show_files else ()),
-        *((_EDIT,) if may.code and asking.assistant.settings.show_files else ()),
+    files = may.code and asking.assistant.settings.show_files
+    offers = [
+        *((_EDIT,) if files else ()),
         *((_LOAD,) if may.loads else ()),
         *((_COMMAND,) if may.here else ()),
     ]
+    return [*(_READS if files else ()), *offers, *((_TAKE_BACK,) if offers else ())]
 
 
 def limits_for(asking: Asking) -> str:
@@ -133,6 +139,7 @@ class Project:
             "offer_edit": self._edit,
             "offer_load": self._load,
             "offer_command": self._command,
+            "take_back_offers": self._take_back,
         }
 
     async def _list(self, given: Mapping[str, str]) -> str:
@@ -237,6 +244,11 @@ class Project:
         self._add(kind="command", why=_line(given["why"]), command=command)
         await self._step("offer", f"Running {_first_words(command)}")
         return _OFFERED
+
+    async def _take_back(self, _: Mapping[str, str]) -> str:
+        self.offers.clear()
+        await self._step("offer", "Took back what it had offered")
+        return "The page shows none of it any more."
 
     def _of_kind(self, kind: str) -> dict[str, Any] | None:
         return next((one for one in self.offers if one["kind"] == kind), None)
