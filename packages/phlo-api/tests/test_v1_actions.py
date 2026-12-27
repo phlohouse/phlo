@@ -93,6 +93,7 @@ def _until(client: TestClient, request: Any, *states: str) -> Any:
         now = _read(client, request)
         if now["state"] in states:
             return now
+        # reason: the work runs in the API's own loop, on another thread, and tells nobody.
         time.sleep(0.05)
     raise AssertionError(f"It never became {states}: {now}")
 
@@ -102,6 +103,7 @@ def _until_true(check: Callable[[], Any]) -> Any:
     while time.monotonic() < ends:
         if found := check():
             return found
+        # reason: the work runs in the API's own loop, on another thread, and tells nobody.
         time.sleep(0.05)
     raise AssertionError("It never happened")
 
