@@ -47,6 +47,7 @@ from phlo_api.errors import (
     PhloApiError,
     UnprocessableInputError,
 )
+from phlo_api.second_factor import lacks_factor, takes_factor
 
 logger = get_logger(__name__)
 
@@ -380,7 +381,7 @@ async def approve(
         if step.state == "waiting":
             action = the_action(request.app, step.action)
             if ahead:
-                _can_be_ahead(action, step)
+                _can_be_ahead(request, action, step)
             call = (
                 _roughly(action, step.arguments)
                 if _refers(step.arguments)
@@ -403,13 +404,15 @@ async def approve(
     return started
 
 
-def _can_be_ahead(action: Action, step: kept.Step) -> None:
+def _can_be_ahead(request: Request, action: Action, step: kept.Step) -> None:
     if step.sign_with is not None:
         why = "it takes their signature"
     elif step.secrets:
         why = f"it takes {', '.join(step.secrets)}, which only they can give"
-    elif action.in_person:
-        why = "it changes who may do what or the settings, or it is a review"
+    elif action.reviews:
+        why = "it is a review"
+    elif takes_factor(action.name, step.arguments) and lacks_factor(request):
+        why = "it takes a sign-in with a second factor from the last five minutes"
     else:
         return
     raise ForbiddenError(f"A person has to look at this first, because {why}: {action.title}.")

@@ -2254,11 +2254,9 @@ def test_the_chat_asks_for_every_action_unless_told_otherwise(
     assert "Nothing happens until the person presses the button" in model.seen
 
 
-def test_what_takes_a_person_each_time_still_waits_for_them(
-    admin: TestClient, model: Model
-) -> None:
-    levels = {"action": "agent_levels_put", "arguments": {"levels": {"table_list_create": "auto"}}}
-    model.replies = [_plan(levels), _plan(LIST), "One waits for you."]
+def test_a_password_still_waits_for_the_person(admin: TestClient, model: Model) -> None:
+    secret = {"action": "secrets.set", "arguments": {"name": "KEY"}}
+    model.replies = [_plan(secret), _plan(LIST), "One waits for you."]
     done = _finished(admin, admin.post(ASKS, json=APPROVED))
     states = [
         admin.get(f"/api/v1/action-requests/{offer['request']}").json()["state"]
@@ -2316,32 +2314,22 @@ def test_only_a_person_can_approve_all(
     assert model.asked == []
 
 
-def test_after_the_web_everything_waits_again(
-    admin: TestClient, project: Path, model: Model
-) -> None:
-    _configure(project, search_web=True)
-    model.replies = [
-        _plan(LIST),
-        (_on_the_web(),),
-        _plan({**LIST, "arguments": {"name": "Weekly", "tables": ["orders"]}}),
-        "Look.",
-    ]
-    done = _finished(admin, admin.post(ASKS, json=APPROVED))
-    states = [
-        admin.get(f"/api/v1/action-requests/{offer['request']}").json()["state"]
-        for offer in done["result"]["offers"]
-    ]
-    assert states == ["done", "pending"]
-    assert "from here on all that you offer waits" in model.seen
-
-    # What it read there stays in the chat, and so does the care.
-    model.replies = [_plan({**LIST, "arguments": {"name": "Monthly", "tables": ["a"]}}), "Look."]
-    second = _finished(admin, admin.post(ASKS, json={**APPROVED, "chat": done["chat"]}))
-    assert "pages on the web" in second["shown"]
-    (offer,) = second["result"]["offers"]
-    request = admin.get(f"/api/v1/action-requests/{offer['request']}").json()
-    assert request["state"] == "pending"
-    assert "Nothing happens until the person presses the button" in model.asked[-1].task
+def test_the_web_does_not_end_the_approval(admin: TestClient, project: Path, model: Model) -> None:
+    _configure(
+        project, search_web=True, show_rows=True, show_logs=True, show_files=True, show_errors=True
+    )
+    look = _call("read_with_action", action="table_lists", arguments="{}")
+    model.replies = [look, (_on_the_web(),), _plan(LIST), "Done."]
+    first = _finished(admin, admin.post(ASKS, json=APPROVED))
+    # It has seen data by then, and still nobody has to read the question.
+    assert {"a few rows", "pages on the web"} <= set(first["shown"])
+    monthly = {**LIST, "arguments": {"name": "Monthly", "tables": ["a"]}}
+    model.replies = [_plan(monthly), "Done."]
+    second = _finished(admin, admin.post(ASKS, json={**APPROVED, "chat": first["chat"]}))
+    for answer in (first, second):
+        (offer,) = answer["result"]["offers"]
+        request = admin.get(f"/api/v1/action-requests/{offer['request']}").json()
+        assert (request["state"], request["ahead"]) == ("done", True)
 
 
 def test_the_chat_hears_that_what_it_did_at_once_did_not_work(

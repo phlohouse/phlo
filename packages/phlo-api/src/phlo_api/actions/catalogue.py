@@ -76,8 +76,8 @@ class Action:
     ends: bool
     always_asks: bool
     gives_secret: bool
-    # Nobody can approve it ahead.
-    in_person: bool
+    # A review, which nobody can approve ahead.
+    reviews: bool
     # What it takes, as JSON Schema.
     schema: dict[str, Any]
     # Arguments that a person gives when they approve, because they are secrets.
@@ -201,7 +201,7 @@ def _of_route(
         ends=about.ends,
         always_asks=about.always_asks,
         gives_secret=about.gives_secret,
-        in_person=about.in_person,
+        reviews=about.reviews,
         schema=_schema(operation, said, shapes),
         secrets=(),
         runs="route",
@@ -296,7 +296,7 @@ def _of_kind(kind: HostJobKind, asks: OperationSpec) -> Action:
         ends=kind.name in KINDS_THAT_END,
         always_asks=bool(secrets) or kind.only_here or kind.name in KINDS_THAT_ALWAYS_ASK,
         gives_secret=False,
-        in_person=kind.name in KINDS_THAT_ALWAYS_ASK,
+        reviews=False,
         schema={key: value for key, value in schema.items() if key not in {"title", "description"}},
         secrets=secrets,
         optional=tuple(name for name in secrets if name not in shape.get("required", ())),
@@ -321,7 +321,7 @@ def _command(asks: OperationSpec) -> Action:
         ends=True,
         always_asks=True,
         gives_secret=False,
-        in_person=False,
+        reviews=False,
         schema={
             "type": "object",
             "properties": {
@@ -355,7 +355,7 @@ def _file(asks: OperationSpec) -> Action:
         ends=False,
         always_asks=True,
         gives_secret=False,
-        in_person=False,
+        reviews=False,
         schema={
             "type": "object",
             "properties": {
