@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-17). Amended 2026-12-18: see the amendment at the end.
+Accepted (2026-12-17). Amended 2026-12-18 and 2026-12-26: see the amendments at the end.
 
 - Decision owner: Phlo project maintainers
 
@@ -37,3 +37,14 @@ People found the first screen laggy and hard to read: rows glided and numbers co
 - uses one key scheme on every tab (`enter` opens, `r` runs again, `c` cancels, `p` pauses a schedule), all lower case.
 
 The feed reads services every second from a container runtime's kept-running `stats` (the `ContainerUsageStream` capability, which Docker and Podman have), instead of a two second one-off reading each time. A runtime without it is read one-off, as before.
+
+## Amendment (2026-12-26): only a changed screen needs Go
+
+An install from GitHub compiled the screen for all six platforms when it found Go, which took most of a minute, and a Go that did not work stopped the whole install. Without Go it had no screen. This replaces decision 5:
+
+- A source build never runs Go. The wheel records a digest of the Go source instead of carrying a screen. Release and CI builds set `PHLO_MONITOR_COMPILE_SCREENS=1`, which compiles every platform's screen into the wheel and fails without a working Go.
+- Each version of the Go source on `main` is compiled once and published as `ghcr.io/phlohouse/phlo-monitor-screen`, tagged with that digest (`monitor-screen.yml`). A published tag is never replaced.
+- `phlo monitor` downloads this machine's screen on first use, checks it against the registry's checksum and keeps it in the user's cache.
+- A checkout whose Go source was changed has no published screen, so it compiles its own. That is the only case that needs Go.
+
+The first `phlo monitor` after an install from GitHub needs to reach ghcr.io. A released wheel does not.

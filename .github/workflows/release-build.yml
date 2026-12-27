@@ -102,6 +102,7 @@ jobs:
       - name: Build the release set once
         env:
           CANDIDATE_SHA: ${{ steps.sha.outputs.sha }}
+          PHLO_MONITOR_COMPILE_SCREENS: "1"
         run: |
           set -euo pipefail
           SOURCE_DATE_EPOCH="$(git show -s --format=%ct "$CANDIDATE_SHA")"

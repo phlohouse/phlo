@@ -1,8 +1,8 @@
 """Fail when a phlo-monitor wheel lacks the screen for any platform.
 
-A phlo-monitor wheel built without Go installs but cannot draw ``phlo
-monitor``. Release and CI builds have Go, so a wheel missing a platform's
-screen there is a broken build, not a choice.
+A phlo-monitor wheel built from source downloads its screen on first use.
+Released wheels carry it instead (``PHLO_MONITOR_COMPILE_SCREENS=1``), so a
+wheel missing a platform's screen there is a broken build, not a choice.
 """
 
 from __future__ import annotations

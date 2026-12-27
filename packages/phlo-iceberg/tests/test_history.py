@@ -385,33 +385,50 @@ def test_adoption_reports_incompatible_schema_even_when_empty(
     assert _state(catalog) == before
 
 
-@pytest.mark.parametrize("conflict", [False, True])
-def test_adoption_streams_all_pages_and_compares_versions_across_files(catalog, conflict):
+def _bulk_versions_table(count: int) -> pa.Table:
+    return pa.table(
+        {
+            "entity": [f"E{i}" for i in range(count)],
+            "version": ["V1"] * count,
+            "payload": [f"p{i}" for i in range(count)],
+            "hash": ["abc"] * count,
+            "_phlo_ingested_at": ["first"] * count,
+        },
+        schema=SCHEMA,
+    )
+
+
+def test_adoption_streams_all_pages_and_compares_versions_across_files(catalog):
     table = catalog.load_table("raw.versions")
-    table.append(
-        pa.Table.from_pylist(
-            [_row(entity=f"E{i}", payload=f"p{i}") for i in range(140_003)], schema=SCHEMA
-        )
-    )
-    table.append(
-        pa.Table.from_pylist(
-            [_row(entity="E0", payload="different" if conflict else "p0")], schema=SCHEMA
-        )
-    )
+    # > 2 * 65,536 rows ensures PyArrow streams multiple pages from one file.
+    table.append(_bulk_versions_table(140_003))
+    table.append(pa.Table.from_pylist([_row(entity="E0", payload="p0")], schema=SCHEMA))
     before = table.metadata_location
     report = validate_history_adoption("raw.versions", POLICY, ref="dev")
     assert report["rows_scanned"] == 140_004
     assert report["distinct_versions"] == 140_003
-    assert report["duplicate_rows"] == (0 if conflict else 1)
-    assert report["compatible"] is not conflict
-    assert len(report["issues"]) == int(conflict)
+    assert report["duplicate_rows"] == 1
+    assert report["compatible"] is True
+    assert report["issues"] == []
     assert catalog.load_table("raw.versions").metadata_location == before
-    if conflict:
-        with pytest.raises(ValueError, match="incompatible"):
-            _adopt(report)
-    else:
-        assert _adopt(report)["rows_scanned"] == 140_004
-        assert catalog.load_table("raw.versions").scan().count() == 140_004
+    assert _adopt(report)["rows_scanned"] == 140_004
+    assert catalog.load_table("raw.versions").scan().count() == 140_004
+
+
+def test_adoption_detects_conflicts_across_files(catalog):
+    table = catalog.load_table("raw.versions")
+    table.append(_bulk_versions_table(32))
+    table.append(pa.Table.from_pylist([_row(entity="E0", payload="different")], schema=SCHEMA))
+    before = table.metadata_location
+    report = validate_history_adoption("raw.versions", POLICY, ref="dev")
+    assert report["rows_scanned"] == 33
+    assert report["distinct_versions"] == 32
+    assert report["duplicate_rows"] == 0
+    assert report["compatible"] is False
+    assert len(report["issues"]) == 1
+    assert catalog.load_table("raw.versions").metadata_location == before
+    with pytest.raises(ValueError, match="incompatible"):
+        _adopt(report)
 
 
 def test_adoption_hash_policy_uses_native_opaque_digest_contract(catalog, tmp_path):

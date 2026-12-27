@@ -30,6 +30,8 @@ jobs:
           go-version-file: packages/phlo-monitor/go/go.mod
           cache-dependency-path: packages/phlo-monitor/go/go.sum
       - name: Build wheels and export locked external constraints once
+        env:
+          PHLO_MONITOR_COMPILE_SCREENS: "1"
         run: |
           uv build --all-packages --wheel --out-dir provider-wheelhouse
           python3 scripts/check_monitor_wheel.py provider-wheelhouse

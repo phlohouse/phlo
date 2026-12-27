@@ -16,7 +16,8 @@ from dagster._core.events import DagsterEventType
 from phlo_dagster import step_threads
 
 # Steps that overlap only if they truly run at once.
-_OVERLAP_SECONDS = 0.5
+_OVERLAP_SECONDS = 0.05
+_SPINS_STARTED = threading.Event()
 
 
 @dg.op
@@ -71,18 +72,19 @@ def z_crash() -> None:
 
 @dg.op
 def survivor() -> None:
-    time.sleep(0.2)
+    time.sleep(0.05)  # reason: keeps sibling steps running while z_crash exits its worker process
 
 
 @dg.op
 def cancels_then_blocks() -> None:
-    time.sleep(0.3)  # let the other step start
+    _SPINS_STARTED.wait(timeout=5)  # let the other step start
     _thread.interrupt_main()  # what cancelling a run does to the run's process
     time.sleep(20)  # a call that does not return until it is done
 
 
 @dg.op
 def spins() -> None:
+    _SPINS_STARTED.set()
     while True:
         pass
 
@@ -228,7 +230,8 @@ def test_a_worker_process_that_dies_fails_its_unfinished_steps() -> None:
 
 
 def test_a_cancelled_run_stops_its_steps_on_threads(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(step_threads, "INTERRUPT_GRACE_SECONDS", 1.0)
+    _SPINS_STARTED.clear()
+    monkeypatch.setattr(step_threads, "INTERRUPT_GRACE_SECONDS", 0.2)
     started = time.monotonic()
 
     result = _Run("_cancelled_mid_step")
@@ -268,3 +271,23 @@ def test_ready_steps_split_into_batches_worth_a_worker(
 
     assert [len(batch) for batch in batches] == expected
     assert [key for batch in batches for key in batch] == keys
+
+
+def test_split_batches_property_preserves_all_keys_and_bounds_workers() -> None:
+    from hypothesis import given
+    from hypothesis import strategies as st
+
+    @given(
+        ready=st.integers(min_value=0, max_value=120),
+        slots=st.integers(min_value=1, max_value=16),
+    )
+    def check(ready: int, slots: int) -> None:
+        keys = [f"step_{index}" for index in range(ready)]
+        batches = step_threads.split_batches(keys, slots)
+        assert [key for batch in batches for key in batch] == keys
+        assert all(batch for batch in batches)
+        assert len(batches) <= slots
+        if ready == 0:
+            assert batches == []
+
+    check()

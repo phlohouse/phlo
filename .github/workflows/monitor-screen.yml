@@ -1,0 +1,112 @@
+name: Monitor Screen
+
+# Publishes phlo monitor's compiled screen for each version of its Go source,
+# so installing phlo from GitHub needs no Go (ADR 0130). A pull request that
+# changes the source only builds it.
+
+on:
+  pull_request:
+    paths:
+      - "packages/phlo-monitor/go/**"
+      - "packages/phlo-monitor/setup.py"
+      - "packages/phlo-monitor/src/phlo_monitor/screen.py"
+      - ".github/workflows/monitor-screen.yml"
+  push:
+    branches: [main]
+    paths:
+      - "packages/phlo-monitor/go/**"
+      - "packages/phlo-monitor/setup.py"
+      - "packages/phlo-monitor/src/phlo_monitor/screen.py"
+      - ".github/workflows/monitor-screen.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: monitor-screen-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: monitor / build screens
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
+        with:
+          version: "0.14.0"
+          enable-cache: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version-file: packages/phlo-monitor/go/go.mod
+          cache: false
+      - name: Build the screen for every platform
+        env:
+          PHLO_MONITOR_COMPILE_SCREENS: "1"
+        run: |
+          set -euo pipefail
+          uv build --wheel packages/phlo-monitor --out-dir dist
+          python3 scripts/check_monitor_wheel.py dist
+          unzip -q dist/phlo_monitor-*.whl 'phlo_monitor/bin/*' phlo_monitor/screen-source -d wheel
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: monitor-screen
+          path: wheel/phlo_monitor
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: monitor / publish screens
+    needs: build
+    if: >-
+      github.repository == 'phlohouse/phlo' && github.ref == 'refs/heads/main' &&
+      github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    env:
+      ORAS: ghcr.io/oras-project/oras:v1.3.0@sha256:6ce045ce069a89934d6666b8b49f9c4c0145201bd6de6dbe2aee267814c55468
+      REPOSITORY: ghcr.io/phlohouse/phlo-monitor-screen
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: monitor-screen
+          path: screen
+      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Publish the screens under their source's digest
+        run: |
+          set -euo pipefail
+          digest="$(cat screen/screen-source)"
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          image="$REPOSITORY:$digest"
+          oras() {
+            docker run --rm --user "$(id -u):$(id -g)" --env DOCKER_CONFIG=/docker \
+              --volume "$HOME/.docker:/docker:ro" --volume "$PWD/screen/bin:/workspace" \
+              --workdir /workspace "$ORAS" "$@"
+          }
+          if oras manifest fetch --descriptor "$image"; then
+            echo "$image is already published"
+            exit 0
+          fi
+          mapfile -t files < <(cd screen/bin && find . -type f -printf '%P\n' | sort)
+          test "${#files[@]}" -eq 6
+          oras push "$image" --artifact-type application/vnd.phlo.monitor-screen \
+            --annotation "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            "${files[@]/%/:application/octet-stream}"
+      - name: Check that anyone can download it
+        run: |
+          set -euo pipefail
+          mkdir anonymous
+          docker run --rm --volume "$PWD/anonymous:/workspace" "$ORAS" \
+            pull "$REPOSITORY:$(cat screen/screen-source)"
+          diff -r screen/bin anonymous
