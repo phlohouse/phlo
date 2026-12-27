@@ -555,8 +555,8 @@ function Empty({ onAsk }: { onAsk: (words: string) => void }) {
           <p className="m-0 mt-1 text-muted-foreground">
             It looks up tables, metrics, runs
             {state?.shows_files ? ' and the project’s files' : ''} that you may
-            see, and offers to fix problems. Nothing happens until you press
-            the button.{state?.shows_rows ? '' : ' It does not see rows.'}
+            see, and offers to fix problems. Nothing happens until you press the
+            button.{state?.shows_rows ? '' : ' It does not see rows.'}
           </p>
         </div>
         <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
