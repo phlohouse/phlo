@@ -13,13 +13,24 @@ from phlo.assistant import Assistant, AssistantConfig
 from phlo.capabilities.model_providers import ModelTurn, ModelUnavailable
 from phlo.config.project import project_timezone
 
-from phlo_api.assistant.asking import ERROR_TEXT, LOG_LINES, ROWS, Asking, Stopped
+from phlo_api.assistant.abilities import Abilities
+from phlo_api.assistant.asking import (
+    CODE,
+    ERROR_TEXT,
+    FILE_DATA,
+    LOG_LINES,
+    OUTPUT,
+    ROWS,
+    Asking,
+    Stopped,
+)
 from phlo_api.assistant.chat import answer
 from phlo_api.assistant.descriptions import describe_metrics, describe_table
 from phlo_api.assistant.failures import explain_failure
 from phlo_api.assistant.lookups import LookupRefused, Lookups
 from phlo_api.assistant.metric_ideas import suggest_metrics
 from phlo_api.assistant.model_ideas import suggest_models
+from phlo_api.assistant.outcomes import offered
 from phlo_api.assistant.sql import fix_sql, write_sql
 
 logger = logging.getLogger(__name__)
@@ -76,6 +87,7 @@ def start(
     lookups: Lookups,
     store: AskStore,
     earlier: list[Ask],
+    may: Abilities,
 ) -> None:
     """Work on a question that is written down already."""
     turns, again = _remembered(earlier, assistant.settings)
@@ -88,6 +100,7 @@ def start(
         person=person,
         today=datetime.now(project_timezone()).strftime("%A %d %B %Y"),
         earlier=turns,
+        may=may,
     )
     # What an earlier answer says goes out again with it.
     asking.show(*again)
@@ -136,6 +149,9 @@ def _remembered(earlier: list[Ask], settings: AssistantConfig) -> tuple[list[Mod
         ROWS: settings.show_rows,
         ERROR_TEXT: settings.show_errors,
         LOG_LINES: settings.show_logs,
+        OUTPUT: settings.show_logs,
+        CODE: settings.show_files,
+        FILE_DATA: settings.show_rows,
     }
     turns: list[ModelTurn] = []
     again: list[str] = []
@@ -144,7 +160,13 @@ def _remembered(earlier: list[Ask], settings: AssistantConfig) -> tuple[list[Mod
         seen = [what for what in ask.shown if what in allowed]
         if all(allowed[what] for what in seen):
             again += seen
-            said = "\n\n".join([ask.said, *(f"```sql\n{item['sql']}\n```" for item in queries)])
+            said = "\n\n".join(
+                [
+                    ask.said,
+                    *(f"```sql\n{item['sql']}\n```" for item in queries),
+                    *map(offered, (ask.result or {}).get("offers") or []),
+                ]
+            )
         else:
             said = "(This answer is left out. You may no longer see what it was about.)"
         turns += [

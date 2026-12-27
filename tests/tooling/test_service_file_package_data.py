@@ -16,6 +16,7 @@ under a package's import directory must ship too, unless it is listed in
 
 from __future__ import annotations
 
+import os
 import subprocess
 import tomllib
 from collections.abc import Iterator
@@ -42,7 +43,14 @@ def _file_specs(node: Any) -> Iterator[dict[str, Any]]:
 
 
 def _definitions(package_dir: Path) -> Iterator[Path]:
-    for path in sorted((package_dir / "src").rglob("*.yaml")):
+    yaml_paths: list[Path] = []
+    for current, dirs, files in os.walk(package_dir / "src"):
+        dirs[:] = [d for d in dirs if not d.endswith(_NEVER_SHIPPED)]
+        current_path = Path(current)
+        for filename in files:
+            if filename.endswith(".yaml"):
+                yaml_paths.append(current_path / filename)
+    for path in sorted(yaml_paths):
         try:
             document = yaml.safe_load(path.read_text(encoding="utf-8"))
         except yaml.YAMLError:

@@ -27,6 +27,7 @@ from phlo.capabilities.model_providers import (
     ToolCall,
 )
 from phlo.config_schema import AssistantConfig
+from phlo.hostjobs import store as hostjobs
 from phlo.semantic import SemanticLayer
 from phlo.semantic.definitions import Metric, SemanticModel
 from security_test_support import (
@@ -37,7 +38,8 @@ from security_test_support import (
 from phlo_api.api import operation_controls
 from phlo_api.assistant import chat, failures, metric_ideas, model_ideas, sql, tidying, work
 from phlo_api.assistant import descriptions as drafts
-from phlo_api.assistant.asking import ROWS, Asking, Stopped, read_object, read_sql
+from phlo_api.assistant.abilities import Abilities
+from phlo_api.assistant.asking import CODE, FILE_DATA, ROWS, Asking, Stopped, read_object, read_sql
 from phlo_api.assistant.failures import explain_failure
 from phlo_api.assistant.lookups import LookupRefused
 from phlo_api.assistant.schema_text import KnownTable, metrics_text, pick_tables
@@ -121,7 +123,7 @@ class Looks:
     refuses: dict[str, str] = field(default_factory=dict)
     env: str = "dev"
 
-    async def get(self, path: str, **asked: Any) -> Any:
+    async def get(self, path: str, /, **asked: Any) -> Any:
         if path not in self.answers:
             raise LookupRefused(f"There is no {path}.")
         return self.answers[path]
@@ -172,6 +174,7 @@ def ask(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., dict[s
         job: Callable[[Asking], Any], model: Model, looks: Looks | None = None, **given: Any
     ) -> dict[str, Any]:
         settings = AssistantConfig(enabled=True, model="writer", **given.pop("settings", {}))
+        may = given.pop("may", Abilities())
         store = AskStore(tmp_path)
         ask_id = store.begin(
             env="dev",
@@ -195,6 +198,7 @@ def ask(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., dict[s
             given=given,
             person="ada",
             today="Friday 25 December 2026",
+            may=may,
         )
         result = asyncio.run(job(asking))
         return {**result, "shown": asking.shown, "said": asking.said}
@@ -613,7 +617,7 @@ def _failed_run() -> Looks:
     return Looks(
         {
             "runs/r1/story": {
-                "run": {"created_at": "today", "state": "failed"},
+                "run": {"created_at": "today", "state": "failed", "partition": None},
                 "reason": {
                     "kind": "error",
                     "title": "Column cty not found",
@@ -665,7 +669,7 @@ def test_the_log_goes_without_the_error_when_errors_stay_here(ask: Callable[...,
     looks.answers["runs/r1/lines"] = {
         "first_error": 3,
         "items": [
-            {"number": number, "level": level, "text": text}
+            {"number": number, "level": level, "text": text, "source": None}
             for number, (level, text) in enumerate([*said, ("info", "for 'Ada'")], start=1)
         ],
     }
@@ -801,10 +805,259 @@ def test_a_query_of_the_chat_stands_beside_its_words(ask: Callable[..., Any]) ->
 
 def test_the_chat_stops_looking_in_the_end(ask: Callable[..., Any]) -> None:
     look = (ToolCall("c1", "look_at_table", {"table": "nothing"}),)
-    model = Model([*[look] * 7, "I could not find it."])
+    model = Model([*[look] * 15, "I could not find it."])
     found = ask(chat.answer, model, _lakehouse(), text="What is it?")
     assert found["said"] == "I could not find it."
-    assert [item.no_more_calls for item in model.asked] == [False] * 7 + [True]
+    assert [item.no_more_calls for item in model.asked] == [False] * 15 + [True]
+
+
+def test_a_table_is_known_by_the_name_that_runs_use(ask: Callable[..., Any]) -> None:
+    looks = _lakehouse()
+    looks.answers["assets"]["items"] = [{"id": "dlt_payments", "relation": "raw.payments"}]
+    looks.answers["assets/dlt_payments"] = _table("raw.payments", {"id": None})
+    look = ToolCall("c1", "look_at_table", {"table": "dlt_payments"})
+    model = Model([(look,), "It is there."])
+    ask(chat.answer, model, looks, text="Is it there?")
+    assert "table raw.payments" in model.asked[1].turns[-1].text
+
+
+def test_the_chat_hears_where_a_failure_is_and_which_days_it_left(ask: Callable[..., Any]) -> None:
+    looks = _lakehouse()
+    reason = {
+        "title": "The file a/2026-12-20.csv is not there",
+        "detail": "No such file: 'a/2026-12-20.csv'",
+        "file": "workflows/shop.py",
+        "line": 35,
+        "affected": ["payments"],
+        "run_count": 4,
+        "first_failed_at": "Monday",
+        "last_failed_at": "Tuesday",
+        "latest_run_id": "r9",
+        "stopped_count": 1,
+        "missing": ["2026-12-20", "2026-12-21"],
+        "missing_count": 3,
+    }
+    looks.answers["run-activity"] = {"reasons": [reason], "runs": {"worked": 9, "failed": 4}}
+    look = ToolCall("c1", "recent_failures", {})
+    model = Model([(look,), "A file."])
+    found = ask(chat.answer, model, looks, text="What?", settings={"show_errors": True})
+    assert found["steps"][0]["text"] == "What failed in the last week: 1 reason"
+    for said in (
+        "No such file: 'a/2026-12-20.csv' It broke in workflows/shop.py, line 35.",
+        "It failed 4 runs of payments",
+        "3 days or parts: 2026-12-20, 2026-12-21 and 1 later ones.",
+    ):
+        assert said in model.seen
+
+    model = Model([(look,), "An error."])
+    ask(chat.answer, model, looks, text="What?")
+    assert "2026-12-20.csv" not in model.seen
+
+
+# -- the project's files, and what the chat offers -----------------------------------------
+
+
+ALL = Abilities(code=True, data=True, loads=True, here=True)
+LOAD = "import pandas as pd\n\n\ndef payments(day):\n    return pd.read_csv(day)\n"
+
+
+@pytest.fixture
+def shop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Looks:
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    (tmp_path / "workflows").mkdir()
+    (tmp_path / "workflows/shop.py").write_text(LOAD)
+    (tmp_path / "sales.sql").write_text("select 1 as id\n")
+    looks = _lakehouse()
+    looks.answers |= {
+        "transform": {"models": [{"path": "sales.sql", "asset_id": "sales"}]},
+        "project-files": {
+            "items": [{"path": "workflows/shop.py", "folder": False, "size": 9, "code": True}],
+            "more": False,
+        },
+        "project-files/text": {
+            "path": "workflows/shop.py",
+            "code": True,
+            "first_line": 1,
+            "line_count": 5,
+            "lines": LOAD.splitlines(),
+        },
+        "project-files/search": {
+            "items": [{"path": "workflows/shop.py", "line": 4, "text": "def payments(day):"}],
+            "more": False,
+        },
+    }
+    return looks
+
+
+def _call(name: str, **given: str) -> tuple[ToolCall, ...]:
+    return (ToolCall("c1", name, given),)
+
+
+def _edit(path: str, find: str, replace: str) -> tuple[ToolCall, ...]:
+    return _call("offer_edit", path=path, find=find, replace=replace, why="It helps.")
+
+
+def _told(model: Model) -> str:
+    """What the last look-up gave the model."""
+    return model.asked[-1].turns[-1].text
+
+
+@pytest.mark.parametrize(
+    ("may", "settings", "there"),
+    [
+        (Abilities(), {}, set()),
+        (Abilities(code=True), {}, {"list_files", "read_file", "search_files", "offer_edit"}),
+        (ALL, {"show_files": False}, {"offer_load", "offer_command"}),
+        (
+            ALL,
+            {},
+            {
+                "list_files",
+                "read_file",
+                "search_files",
+                "offer_edit",
+                "offer_load",
+                "offer_command",
+            },
+        ),
+    ],
+)
+def test_the_chat_gets_only_what_the_person_may_do(
+    ask: Callable[..., Any], shop: Looks, may: Abilities, settings: dict[str, Any], there: set[str]
+) -> None:
+    model = Model(["Yes."])
+    ask(chat.answer, model, shop, text="Hi", may=may, settings=settings)
+    known = {tool.name for tool in model.asked[0].tools}
+    assert {name for name in known if "file" in name or name.startswith("offer_")} == there
+    # A model that asks for more than it was given gets nothing.
+    model = Model([_call("offer_command", command="ls", why=""), "No."])
+    found = ask(chat.answer, model, shop, text="Hi", may=may, settings=settings)
+    assert bool(found["offers"]) is ("offer_command" in there)
+
+
+def test_the_chat_reads_code_and_the_page_says_so(ask: Callable[..., Any], shop: Looks) -> None:
+    model = Model(
+        [
+            _call("list_files", folder=""),
+            _call("search_files", text="payments"),
+            _call("read_file", path="workflows/shop.py", first_line=""),
+            "It reads a file.",
+        ]
+    )
+    found = ask(chat.answer, model, shop, text="How is it loaded?", may=ALL)
+    assert "workflows/shop.py, lines 1 to 5 of 5:\nimport pandas" in _told(model)
+    assert "workflows/shop.py:4: def payments" in model.seen
+    assert [step["kind"] for step in found["steps"]] == ["file", "search", "file"]
+    assert {CODE, "the names of the project's files"} <= set(found["shown"])
+
+    # A file of data is as private as the rows of a table.
+    data = _call("read_file", path="source/a.csv", first_line="")
+    model = Model([data, "No."])
+    found = ask(chat.answer, model, shop, text="What is in it?", may=ALL)
+    assert "a setting keeps rows from you" in _told(model)
+    assert FILE_DATA not in found["shown"]
+    found = ask(
+        chat.answer, Model([data, "This."]), shop, text="?", may=ALL, settings={"show_rows": True}
+    )
+    assert FILE_DATA in found["shown"]
+
+
+def test_edits_of_one_file_become_one_offer(ask: Callable[..., Any], shop: Looks) -> None:
+    model = Model(
+        [
+            _edit("workflows/shop.py", "import pandas as pd\n", "import pandas as pd\nimport os\n"),
+            _edit("workflows/shop.py", "    return pd", "    print(day)\n    return pd"),
+            _edit("sales.sql", "1 as id", "2 as id"),
+            _edit("workflows/new.py", "", "x = 1\n"),
+            "Here.",
+        ]
+    )
+    found = ask(chat.answer, model, shop, text="Change it", may=ALL)
+    kinds = [(offer["kind"], offer["files"][0]["path"]) for offer in found["offers"]]
+    assert kinds == [
+        ("file", "workflows/shop.py"),
+        ("models", "sales.sql"),
+        ("file", "workflows/new.py"),
+    ]
+    (shop_file,) = found["offers"][0]["files"]
+    assert shop_file["before"] == LOAD
+    assert (shop_file["added"], shop_file["removed"]) == (2, 0)
+    assert "import os" in shop_file["content"] and "print(day)" in shop_file["content"]
+    assert found["offers"][2]["files"][0]["before"] is None
+    assert all(offer["job"] is None for offer in found["offers"])
+
+
+@pytest.mark.parametrize(
+    ("call", "why"),
+    [
+        (_edit("workflows/shop.py", "nowhere", "x"), "0 times"),
+        (_edit("workflows/shop.py", "pd", "x"), "2 times"),
+        (_edit("workflows/shop.py", "", "x"), "is there already"),
+        (_edit("workflows/shop.py", "import", "import"), "changes nothing"),
+        (_edit("workflows/gone.py", "a", "b"), "There is no file"),
+        (_edit(".phlo/secrets/.env", "", "KEY=x"), "may hold secrets"),
+        (_edit("../other/x.py", "", "x"), "not a path in this project"),
+        (_edit("source/a.csv", "", "1"), "is data"),
+        (
+            _call("offer_load", tables="nothing", first_day="", last_day="", onwards="no", why=""),
+            "no table called nothing",
+        ),
+        (
+            _call(
+                "offer_load",
+                tables="gold.daily_sales",
+                first_day="2026-12-23",
+                last_day="2026-12-20",
+                onwards="no",
+                why="",
+            ),
+            "before the first",
+        ),
+        (_call("offer_command", command=" ", why=""), "command"),
+    ],
+)
+def test_an_offer_that_cannot_work_goes_back_to_the_model(
+    ask: Callable[..., Any], shop: Looks, call: tuple[ToolCall, ...], why: str
+) -> None:
+    model = Model([call, "I cannot."])
+    found = ask(chat.answer, model, shop, text="Do it", may=ALL)
+    assert why in _told(model)
+    assert found["offers"] == []
+
+
+def test_away_from_the_computer_only_models_can_change(
+    ask: Callable[..., Any], shop: Looks
+) -> None:
+    may = Abilities(code=True, why_not_here="Open Observatory there.")
+    model = Model(
+        [_edit("workflows/shop.py", "day", "date"), _edit("sales.sql", "1", "2"), "Here."]
+    )
+    found = ask(chat.answer, model, shop, text="Change it", may=may)
+    assert [offer["kind"] for offer in found["offers"]] == ["models"]
+    assert "Open Observatory there." in model.asked[0].task
+    assert "workflows/shop.py is not the SQL of a model. Open Observatory there." in model.seen
+
+
+def test_an_offer_can_be_taken_back(ask: Callable[..., Any], shop: Looks) -> None:
+    calls = [
+        _call("offer_command", command="phlo materialize sales", why=""),
+        _call("take_back_offers"),
+        _call("offer_command", command="python shop.py open", why=""),
+    ]
+    found = ask(chat.answer, Model([*calls, "Here."]), shop, text="Fix it", may=ALL)
+    assert [offer["command"] for offer in found["offers"]] == ["python shop.py open"]
+
+
+def test_the_same_offer_twice_is_one(ask: Callable[..., Any], shop: Looks) -> None:
+    load = {"tables": "gold.daily_sales", "first_day": "2026-12-20", "last_day": ""}
+    calls = [_call("offer_load", **load, onwards="yes", why=why) for why in ("A.", "B.")]
+    found = ask(chat.answer, Model([*calls, "Here."]), shop, text="Load it", may=ALL)
+    (offer,) = found["offers"]
+    assert (offer["first_day"], offer["last_day"], offer["onwards"]) == (
+        "2026-12-20",
+        "2026-12-20",
+        True,
+    )
 
 
 # -- what it costs, and stopping -----------------------------------------------------------
@@ -962,6 +1215,60 @@ def test_a_chat_goes_on_and_stays_with_its_person(viewer: TestClient, model: Mod
 
     assert viewer.delete(chat_url).status_code == 204
     assert viewer.get(chat_url).status_code == 404
+
+
+def test_the_chat_goes_on_when_an_offer_was_done(
+    viewer: TestClient, project: Path, model: Model, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(work, "_JOBS", {**work._JOBS, "chat": chat.answer})
+
+    async def no_tables(_: Any) -> list[KnownTable]:
+        return []
+
+    async def no_assets(_: Any) -> dict[str, str]:
+        return {}
+
+    monkeypatch.setattr(chat, "known_tables", no_tables)
+    monkeypatch.setattr(chat, "_assets", no_assets)
+    asks = "/api/v1/assistant/asks?env=dev"
+    model.replies = ["All is well."]
+    job = hostjobs.Job(
+        id="a" * 32,
+        kind="commands.run",
+        details={"command": "ls"},
+        asked_by="ada",
+        asked_at=datetime.now(UTC),
+        state="running",
+    )
+    hostjobs.keep(project, job)
+    offer = {"kind": "command", "command": "ls", "why": "", "change": None, "undo_job": None}
+    store = AskStore(project)
+    first = store.begin(
+        env="dev",
+        kind="chat",
+        person="test:analyst",
+        role=None,
+        chat="c1",
+        given={"text": "Fix it"},
+        provider="hosted",
+        model="talker",
+    )
+    result = {"steps": [], "queries": [], "tables": [], "offers": [{**offer, "job": job.id}]}
+    store.end(first, "done", said="Run this.", result=result)
+
+    after = {"kind": "chat", "chat": "c1", "after": {"ask": first, "number": 0}}
+    nothing = {**after, "after": {"ask": first, "number": 1}}
+    assert viewer.post(asks, json=nothing).status_code == 404
+    assert viewer.post(asks, json=after).status_code == 409
+
+    job.state, job.said = "failed", "There is no ls."
+    hostjobs.keep(project, job)
+    second = _finished(viewer, viewer.post(asks, json=after))
+    assert (second["goes_on"], second["text"]) == (True, "Run `ls`: did not work")
+    said = [turn.text for turn in model.asked[0].turns]
+    assert "Run `ls`. They pressed it." in said[1]
+    # What it said is an error, and a setting keeps those here.
+    assert "did not work" in said[2] and "There is no ls." not in said[2]
 
 
 def test_an_answer_about_rows_does_not_go_out_again_when_rows_may_not(

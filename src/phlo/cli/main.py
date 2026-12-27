@@ -118,6 +118,10 @@ cli.add_command(doctor_cmd)
 cli.add_command(support_group)
 
 _BUILTIN_COMMANDS = {
+    "approved": (
+        "phlo.cli.commands.approved:approved_group",
+        "Do what someone approved on a page of Observatory.",
+    ),
     "assistant": (
         "phlo.cli.commands.assistant:assistant_group",
         "Choose the language model that helps in Observatory, or turn it off.",
@@ -239,6 +243,7 @@ _BUILTIN_COMMANDS = {
     "env": ("phlo.cli.env:env", "Manage environment configuration."),
 }
 cli.lazy_commands.update(_BUILTIN_COMMANDS)
+cli.hidden_commands = frozenset({"approved"})
 
 
 def _load_cli_plugin_commands() -> None:

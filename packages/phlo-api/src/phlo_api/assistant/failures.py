@@ -84,8 +84,11 @@ async def story_of(asking: Asking, run: str) -> tuple[dict[str, Any], str, _Mode
     lookups, settings = asking.lookups, asking.assistant.settings
     story = await lookups.get(f"runs/{run}/story")
     reason = story["reason"]
+    partition = story["run"]["partition"]
     lines = [
-        f"The run was asked for at {story['run']['created_at']} and is {story['run']['state']}."
+        f"The run was asked for at {story['run']['created_at']}"
+        + (f", loads {partition}," if partition else "")
+        + f" and is {story['run']['state']}."
     ]
     for table in story["tables"][:20]:
         stages = ", ".join(f"{item['name']} {item['state']}" for item in table["stages"])
@@ -263,7 +266,12 @@ async def _lines(lookups: Lookups, run: str, *, with_error: bool) -> str:
     if not with_error:
         # Warnings are left out too: a load that tries again warns with the same error.
         items = [line for line in items if line["number"] < first and line["level"] != "warning"]
-    return "\n".join(f"{line['level']}: {line['text'][:500]}" for line in items)
+    return "\n".join(
+        f"{line['level']}, {line['source']}: {line['text'][:500]}"
+        if line["source"]
+        else f"{line['level']}: {line['text'][:500]}"
+        for line in items
+    )
 
 
 def _model_called(name: str, models: Mapping[str, Any]) -> str | None:

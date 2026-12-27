@@ -16,7 +16,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 - `http://localhost:4000/docs` shows the parameters and answers of each one, and lets you try it.
 - The API is alpha: it can still change between releases. The [stability policy](stability-policy.md) has the rules.
 
-## Endpoints (315)
+## Endpoints (320)
 
 ### action-availability
 
@@ -91,6 +91,8 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `POST /api/v1/assistant/asks` | Ask the model for something. Nothing is saved or run for it. |
 | `DELETE /api/v1/assistant/asks/{ask_id}` | Stop answering one of your questions. |
 | `GET /api/v1/assistant/asks/{ask_id}` | How far one of your questions is, with the answer so far. |
+| `POST /api/v1/assistant/asks/{ask_id}/offers/{number}/do` | Do one of the things that an answer in the chat offered. |
+| `POST /api/v1/assistant/asks/{ask_id}/offers/{number}/undo` | Write back what a file said before the chat's change to it. |
 | `GET /api/v1/assistant/chats` | Your own chats, the one you last wrote in first. |
 | `DELETE /api/v1/assistant/chats/{chat_id}` | Take a chat out of your list. What was asked stays in the project's record. |
 | `GET /api/v1/assistant/chats/{chat_id}` | One of your own chats. |
@@ -481,6 +483,14 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `GET /api/v1/plugins` | List the installed plugins by type. |
 | `GET /api/v1/plugins/{plugin_type}` | List plugins of a specific type. |
 | `GET /api/v1/plugins/{plugin_type}/{name}` | Describe one plugin. |
+
+### project-files
+
+| Request | What it does |
+| --- | --- |
+| `GET /api/v1/project-files` | What is in the project's folder, or in a folder of it. |
+| `GET /api/v1/project-files/search` | The lines of the project's code that have some text in them. |
+| `GET /api/v1/project-files/text` | Some lines of a file. Passwords in them are left out. |
 
 ### projects
 

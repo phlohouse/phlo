@@ -55,6 +55,35 @@ function newColumn(subject: Failed['subject']): Array<Fix> {
   ]
 }
 
+function fileGone(
+  subject: Failed['subject'],
+  where: string | null,
+): Array<Fix> {
+  return [
+    {
+      title: 'It should be there',
+      says: `Get ${subject} from where the data comes from, then run this again.`,
+      run: true,
+    },
+    {
+      title: 'There is none to load',
+      says: `Change the load${where ? `, in ${where}` : ''} so that it takes no rows when there is no file.`,
+    },
+  ]
+}
+
+const checkFailed = (where: string | null): Array<Fix> => [
+  {
+    title: 'The data is wrong',
+    says: 'Correct it where it comes from, then run this again.',
+    run: true,
+  },
+  {
+    title: 'The data is right',
+    says: `Change the check to allow it${where ? `, in ${where}` : ', in the schema of the table'}. Then run this again.`,
+  },
+]
+
 export function fixesFor(reason: Failed): Array<Fix> {
   const { kind, subject } = reason
   const where = place(reason)
@@ -91,18 +120,10 @@ export function fixesFor(reason: Failed): Array<Fix> {
       return columnGone(subject, where)
     case 'new_column':
       return newColumn(subject)
+    case 'file':
+      return fileGone(subject, where)
     case 'check':
-      return [
-        {
-          title: 'The data is wrong',
-          says: 'Correct it where it comes from, then run this again.',
-          run: true,
-        },
-        {
-          title: 'The data is right',
-          says: `Change the check to allow it${where ? `, in ${where}` : ', in the schema of the table'}. Then run this again.`,
-        },
-      ]
+      return checkFailed(where)
     case 'row':
       return [
         {

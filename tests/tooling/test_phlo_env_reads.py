@@ -18,6 +18,7 @@ import json
 import re
 import sys
 from collections.abc import Iterator
+from functools import cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -129,13 +130,16 @@ def _reads(tree: ast.AST) -> Iterator[str]:
             yield name
 
 
-def _files_that_can_read_the_environment() -> Iterator[tuple[str, ast.AST]]:
+@cache
+def _files_that_can_read_the_environment() -> tuple[tuple[str, ast.AST], ...]:
     """Parse only files that name an environment reader; parsing all takes ten seconds."""
+    found: list[tuple[str, ast.AST]] = []
     for root in _source_roots():
         for path in sorted(root.rglob("*.py")):
             source = path.read_text(encoding="utf-8")
             if _ENVIRONMENT_READER.search(source):
-                yield path.relative_to(ROOT).as_posix(), ast.parse(source)
+                found.append((path.relative_to(ROOT).as_posix(), ast.parse(source)))
+    return tuple(found)
 
 
 def find_direct_reads() -> dict[str, list[str]]:

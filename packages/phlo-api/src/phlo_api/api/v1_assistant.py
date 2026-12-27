@@ -37,7 +37,10 @@ from phlo_api.api.operation_controls import (
 )
 from phlo_api.api.v1 import _target
 from phlo_api.assistant import work
+from phlo_api.assistant.abilities import abilities_of
+from phlo_api.assistant.asking import ERROR_TEXT, OUTPUT
 from phlo_api.assistant.lookups import Lookups
+from phlo_api.assistant.outcomes import outcome_of
 from phlo_api.errors import ConflictError, NotFoundError
 from phlo_api.v1_contract import Environment, WireModel
 
@@ -93,6 +96,7 @@ class AssistantState(WireModel):
     shows_rows: bool
     shows_errors: bool
     shows_logs: bool
+    shows_files: bool
     used: Used
     # The middle one of this month's answers.
     answer_seconds: float | None
@@ -105,6 +109,13 @@ class About(WireModel):
     table: Name | None = None
     run: Name | None = None
     sql: Sql | None = None
+
+
+class AfterOffer(WireModel):
+    """Something that an answer offered, and that the person had done."""
+
+    ask: str = Field(max_length=64)
+    number: int = Field(ge=0, le=99)
 
 
 class NewAsk(WireModel):
@@ -134,6 +145,8 @@ class NewAsk(WireModel):
     # The chat to go on with. A new one starts without it.
     chat: str | None = Field(default=None, max_length=64)
     about: About | None = None
+    # An offer of the chat's last answer that was done, to go on from how it went.
+    after: AfterOffer | None = None
 
     @model_validator(mode="after")
     def _enough(self) -> Self:
@@ -145,7 +158,9 @@ class NewAsk(WireModel):
             "explain": "run_id",
             "chat": "text",
         }.get(self.kind)
-        if needed and getattr(self, needed) is None:
+        if self.after is not None and (self.kind != "chat" or self.chat is None or self.text):
+            raise ValueError("Going on after an offer takes a chat, and no words of its own.")
+        if needed and self.after is None and getattr(self, needed) is None:
             raise ValueError(f"A question of kind {self.kind} needs {needed}.")
         return self
 
@@ -160,8 +175,9 @@ class AskView(WireModel):
     id: str
     kind: str
     chat: str | None
-    # What was asked, in the asker's words.
+    # What was asked, in the asker's words, or what was done when it went on after an offer.
     text: str | None
+    goes_on: bool
     asked_at: AwareDatetime
     finished_at: AwareDatetime | None
     state: AskState
@@ -224,10 +240,13 @@ def _person(request: Request) -> str:
     return principal.subject if principal is not None else "development:anonymous"
 
 
-def _view(ask: Ask) -> dict[str, Any]:
+def view_of(ask: Ask) -> dict[str, Any]:
     return {
         "text": ask.given.get("text"),
-        **{key: getattr(ask, key) for key in AskView.model_fields if key != "text"},
+        "goes_on": "after" in ask.given,
+        **{
+            key: getattr(ask, key) for key in AskView.model_fields if key not in {"text", "goes_on"}
+        },
     }
 
 
@@ -291,6 +310,7 @@ async def v1_assistant(request: Request, env: Environment = Query()) -> Assistan
             shows_rows=settings.show_rows,
             shows_errors=settings.show_errors,
             shows_logs=settings.show_logs,
+            shows_files=settings.show_files,
             used=Used(
                 tokens=used.tokens,
                 limit=settings.monthly_limit,
@@ -322,6 +342,8 @@ async def v1_assistant_ask(
         if earlier[-1].state == "working":
             raise ConflictError("The last question of this chat is still being answered.")
     given = body.model_dump(exclude={"kind", "chat"}, exclude_none=True)
+    if body.after is not None:
+        given |= await _went(body.after, earlier, assistant.settings)
     return await _begin(request, env, body.kind, given, assistant, auth, chat, earlier)
 
 
@@ -337,6 +359,24 @@ async def v1_assistant_test(
     assistant = await asyncio.to_thread(_ready, on=False)
     given = (body or TryOut()).model_dump()
     return await _begin(request, env, "test", given, assistant, auth, None, [])
+
+
+async def _went(after: AfterOffer, earlier: list[Ask], settings: AssistantConfig) -> dict[str, Any]:
+    """How something that the chat offered went, as the question to go on from."""
+    ask = next((ask for ask in earlier if ask.id == after.ask), None)
+    offers = ((ask.result or {}).get("offers") or []) if ask else []
+    if after.number >= len(offers):
+        raise NotFoundError("This chat has no such offer.")
+    outcome = await outcome_of(offers[after.number], settings)
+    if outcome is None:
+        raise ConflictError("That is not done yet.")
+    text, said, seen = outcome
+    shows = {"error": ERROR_TEXT, "log": OUTPUT}
+    return {
+        "text": text,
+        "outcome": said or "It printed nothing.",
+        "outcome_shows": [shows[one] for one in seen],
+    }
 
 
 def _chat_of(assistant: Assistant) -> Answerer:
@@ -406,6 +446,7 @@ async def _begin(
         lookups=Lookups.of(request, env),
         store=store,
         earlier=earlier,
+        may=await abilities_of(request),
     )
     return await _found(ask, person)
 
@@ -414,7 +455,7 @@ async def _found(ask: str, person: str) -> dict[str, Any]:
     found = await asyncio.to_thread(_store().find, ask, person)
     if found is None:
         raise NotFoundError("There is no such question.")
-    return _view(found)
+    return view_of(found)
 
 
 @router.get("/assistant/asks/{ask_id}", response_model=AskView)
@@ -453,7 +494,7 @@ async def v1_assistant_chat(
     found = await asyncio.to_thread(_store().chat, chat_id, _person(request))
     if not found:
         raise NotFoundError("There is no such chat.")
-    return {"id": chat_id, "items": [_view(ask) for ask in found]}
+    return {"id": chat_id, "items": [view_of(ask) for ask in found]}
 
 
 @router.delete("/assistant/chats/{chat_id}", status_code=204)
@@ -478,7 +519,7 @@ async def v1_assistant_record(
         env=env,
         items=[
             RecordedAsk(
-                **_view(ask),
+                **view_of(ask),
                 **{key: getattr(ask, key) for key in ("person", "role", "provider")},
                 **{key: getattr(ask, key) for key in ("read", "wrote", "sent")},
             )

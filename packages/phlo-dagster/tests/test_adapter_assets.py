@@ -936,8 +936,13 @@ def _three_days_of(assets: list[AssetSpec]) -> list[tuple[int, int, str]]:
         assets=assets, checks=[], resources=[]
     )
     instance, cursor, started = dg.DagsterInstance.ephemeral(), None, []
-    for half_hour in range(3 * 48):
-        moment = datetime(2026, 12, 1, 3, 30, tzinfo=UTC) + timedelta(minutes=30 * half_hour)
+    # Evaluate before, on, between, and after the 05:00/06:00 cron windows across 3 days.
+    moments = [
+        datetime(2026, 12, day, hour, minute, tzinfo=UTC)
+        for day in (1, 2, 3)
+        for hour, minute in ((4, 30), (5, 0), (5, 30), (6, 0), (6, 30), (12, 0))
+    ]
+    for moment in moments:
         result = dg.evaluate_automation_conditions(
             definitions, instance, evaluation_time=moment, cursor=cursor
         )

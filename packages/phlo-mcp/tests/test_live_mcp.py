@@ -13,12 +13,12 @@ import asyncio
 import json
 import sys
 from collections.abc import Iterator
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
-from phlo_testing.live import LiveProject, live_project, wait_until
+
+if TYPE_CHECKING:
+    from phlo_testing.live import LiveProject
 
 pytestmark = [pytest.mark.integration, pytest.mark.live]
 
@@ -49,6 +49,8 @@ def broken(partition_date: str):
 
 @pytest.fixture(scope="module")
 def project() -> Iterator[LiveProject]:
+    from phlo_testing.live import live_project
+
     with live_project("mcp", template="csv-batch", dev=True) as project:
         project.write("workflows/ingestion/csv/broken.py", BROKEN)
         project.start(ready_timeout=900)
@@ -65,6 +67,9 @@ def _call(
     changes: bool = False,
 ) -> Any:
     """Run one MCP session against the project: list tools, or call one."""
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
     may_change = ["--enable-write-tools"] if changes else []
     server = StdioServerParameters(
         command=sys.executable,
@@ -159,6 +164,8 @@ def test_an_agent_finds_out_why_a_run_failed(project: LiveProject) -> None:
         page = _call(project, "list_runs", {"env": ENVIRONMENT, "status": "FAILURE"})
         return next(iter(page["payload"]["items"]), None)
 
+    from phlo_testing.live import wait_until
+
     run = {"env": ENVIRONMENT, "run_id": wait_until(failed, describe="the failed run")["run_id"]}
     assert "source API said no" in json.dumps(_call(project, "explain_run", run)["payload"])
     problems = _call(project, "get_run_logs", {**run, "level": "problems"})["payload"]
@@ -178,6 +185,8 @@ def test_an_agent_runs_an_asset_without_a_token(project: LiveProject) -> None:
         found = _call(project, "get_run", {"env": ENVIRONMENT, "run_id": run})["payload"]
         assert found["status"] != "FAILURE", found
         return found["status"] == "SUCCESS"
+
+    from phlo_testing.live import wait_until
 
     wait_until(finished, timeout=300, describe="the run the agent started")
 

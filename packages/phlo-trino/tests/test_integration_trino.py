@@ -8,6 +8,7 @@ Per TEST_STRATEGY.md Level 2 (Functional):
 """
 
 import os
+import socket
 import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -629,6 +630,13 @@ def trino_service():
     # Check if Trino is available
     host = os.environ.get("TRINO_HOST", "localhost")
     port = int(os.environ.get("TRINO_PORT", "8080"))
+
+    try:
+        with socket.create_connection((host, port), timeout=1.0):
+            pass
+    except OSError as e:
+        # reason: live Trino service is unreachable on the configured host and port
+        pytest.skip(f"Trino not available: {e}")
 
     resource = TrinoResource(host=host, port=port)
 

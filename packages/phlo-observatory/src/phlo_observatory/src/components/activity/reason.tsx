@@ -43,6 +43,7 @@ const why: Record<FailureReason['kind'], string> = {
   column: 'need that column and stopped without it.',
   new_column:
     'stopped before saving, because that column is not in the schema.',
+  file: 'read from that file and stopped without it.',
   check: 'did not pass a check, so nothing was written.',
   row: 'stopped before saving, because of a row in a file.',
   code: 'stopped on an error in the code.',

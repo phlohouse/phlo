@@ -149,6 +149,7 @@ describe('what to do about a reason', () => {
       'stopped',
       'column',
       'new_column',
+      'file',
       'check',
       'code',
       'error',

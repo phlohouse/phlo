@@ -1,0 +1,40 @@
+# ADR 0203: The chat offers what to do, and a person does it
+
+## Status
+
+Accepted (2026-12-27).
+
+- Decision owner: Phlo project maintainers
+- Applies to the chat of Ask phlo, `/project-files` and `/assistant/asks/{id}/offers` in phlo-api, `phlo approved`, and `assistant.show_files`.
+- Builds on [ADR 0190](0190-people-can-ask-a-model-of-their-choice.md), and changes two of its points: the chat may run a query that only reads when the project shows it rows, and what it writes can now be more than SQL and descriptions.
+
+## Context
+
+The chat could look up tables, runs and errors. It could not see the code that loads a table, or the folder that the data comes from, and it could do nothing. Asked what went wrong in a week of failed loads, it guessed at renamed columns. The answer was in the project: the files for those days had never been made, and a command in the same folder makes them.
+
+A model that reads files and changes things is a risk of another kind. A text in a file, an error or a row can tell it what to do. Whatever it can do by itself, such a text can do too.
+
+## Decision
+
+1. **The model does nothing. It offers.** An offer is kept with the answer. The page shows all of it: every changed line, or the whole command. It happens when the person who asked presses the button.
+2. **What was kept is what happens.** The request names an offer, and never says what is in it. So nobody can approve one thing and get another, and a second click does nothing.
+3. **An offer has no rights of its own.** Each asks for what the same step needs on its own page, when someone presses the button. The model only gets the tools for what this person may do, and hears why it lacks the others.
+4. **Commands and files other than models: only at the lakehouse's own computer.** They are as strong as the terminal, so the same rule holds. A model's SQL goes through a change instead, with its try, review and undo, from anywhere.
+5. **A file that breaks the project goes back.** Phlo loads the project in a new process after each change. If it loaded before and does not now, the old text returns and the model hears why. Phlo refuses to write over a file that someone changed since the model read it.
+6. **Code goes to the model, data does not.** `show_files` is on by default, because the SQL of models went out already and the chat is of little use without the rest. It covers code and settings files. What is in a data file falls under `show_rows`, which is off, and needs an administrator. Names that suggest a password, folders that start with a dot, and links are not there at all.
+7. **The chat goes on by itself after a step.** It hears how the step went, checks the result and offers the next one. Every step still waits for its own button.
+
+## Consequences
+
+- The person is the check, so the page must show all of an offer. It folds nothing away and cuts no line short.
+- A command has no undo and no preview. The guide says to read it first.
+- What a step printed is a log. It goes to the model only with `show_logs`, and an error only with `show_errors`.
+- Every step is a job of the host helper, with a record of who asked for it. Without the helper, the chat can only offer changes to models.
+- A model has more rounds of looking, 16 instead of 8, so a hard question costs more. The monthly limit still holds.
+
+## Alternatives considered
+
+- **Let the model act, and ask only for what is dangerous.** Rejected: a shell command cannot be sorted into safe and dangerous reliably.
+- **Only a fixed list of repairs.** Rejected: the repair for the failure that started this was a command of that project, which no list has.
+- **Give the terminal to the model.** Rejected: nobody sees the whole of what it would do before it happens.
+- **Commit each change to Git first.** Not required: many projects have no Git. Where `changes.commit` is on, a change to a file is committed as well.

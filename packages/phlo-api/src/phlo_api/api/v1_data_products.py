@@ -137,25 +137,37 @@ def _authority() -> DatasetAuthority:
         raise BackendUnavailableError("Core Dataset authority is unavailable.") from exc
 
 
-def _view(record: ProductRecord, authority: DatasetAuthority, visible: set[str]) -> ProductView:
-    members = [
-        ProductMember(
-            dataset_id=member,
-            canonical=(
-                DatasetProjection.model_validate(authority.projection(member))
-                if member in visible
-                else None
-            ),
-            reason=(
-                "Dataset asset is unavailable or not authorized in this environment."
-                if member not in visible
-                else None
-                if member in authority.surface.tables
-                else "It does not say yet what it promises and who may read it."
-            ),
+def _view(
+    record: ProductRecord,
+    authority: DatasetAuthority,
+    visible: set[str],
+    projections: dict[str, DatasetProjection] | None = None,
+) -> ProductView:
+    members = []
+    for member in record.member_dataset_ids:
+        if member in visible:
+            if projections is not None:
+                canonical = projections.get(member)
+                if canonical is None:
+                    canonical = DatasetProjection.model_validate(authority.projection(member))
+                    projections[member] = canonical
+            else:
+                canonical = DatasetProjection.model_validate(authority.projection(member))
+        else:
+            canonical = None
+        members.append(
+            ProductMember(
+                dataset_id=member,
+                canonical=canonical,
+                reason=(
+                    "Dataset asset is unavailable or not authorized in this environment."
+                    if member not in visible
+                    else None
+                    if member in authority.surface.tables
+                    else "It does not say yet what it promises and who may read it."
+                ),
+            )
         )
-        for member in record.member_dataset_ids
-    ]
     return ProductView(**record.model_dump(), members=members)
 
 
@@ -201,10 +213,11 @@ async def v1_data_products(
     scoped = Request({**request.scope, "query_string": urlencode({"env": env}).encode()})
     authority = _authority()
     visible = await _visible_relations(scoped, env)
+    projections: dict[str, DatasetProjection] = {}
     return ProductInventory(
         env=env,
         items=[
-            _view(record, authority, visible)
+            _view(record, authority, visible, projections)
             for record in _records(env)
             if isinstance(record, ProductRecord) and (record.status == "draft" or include_archived)
         ],

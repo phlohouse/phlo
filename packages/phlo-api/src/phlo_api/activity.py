@@ -48,6 +48,7 @@ ReasonKind = Literal[
     "table",
     "column",
     "new_column",
+    "file",
     "check",
     "row",
     "code",

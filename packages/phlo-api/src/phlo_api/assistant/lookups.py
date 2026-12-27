@@ -24,6 +24,8 @@ _LEFT_OUT = frozenset(
     | {"transfer-encoding", "idempotency-key"}
 )
 _EXPLAIN_SECONDS = 40.0
+_QUERY_SECONDS = 60.0
+_GOES_ON = frozenset({"queued", "running", "cancelling"})
 
 
 class LookupRefused(RuntimeError):
@@ -53,7 +55,7 @@ class Lookups:
             client=(request.client.host, request.client.port) if request.client else ("", 0),
         )
 
-    async def get(self, path: str, **asked: Any) -> Any:
+    async def get(self, path: str, /, **asked: Any) -> Any:
         """One read, by its path under ``/api/v1``."""
         return await self._ask("GET", path, asked, None)
 
@@ -97,6 +99,20 @@ class Lookups:
             raise LookupRefused("This project has no query engine.")
         return items[0]
 
+    async def rows_of(self, sql: str, most: int) -> dict[str, Any]:
+        """The first rows of a query. The caller has made sure that it only reads."""
+        session = await self.post("queries", {"sql": sql, "row_limit": most})
+        until = asyncio.get_running_loop().time() + _QUERY_SECONDS
+        while session["status"] in _GOES_ON:
+            if asyncio.get_running_loop().time() > until:
+                await self.post(f"queries/{session['id']}/cancel", {})
+                raise LookupRefused(f"The query took longer than {_QUERY_SECONDS:.0f} seconds.")
+            await asyncio.sleep(0.1)
+            session = await self.get(f"queries/{session['id']}")
+        if session["status"] != "completed" or session["result"] is None:
+            raise LookupRefused(session["error"] or "The query did not work.")
+        return session["result"]
+
     async def explain(self, sql: str) -> str | None:
         """Why the engine would not run ``sql``, or None when it would. Nothing runs."""
         engine = await self.engine()
@@ -107,7 +123,7 @@ class Lookups:
         except LookupRefused as exc:
             return str(exc)
         until = asyncio.get_running_loop().time() + _EXPLAIN_SECONDS
-        while session["status"] in ("queued", "running", "cancelling"):
+        while session["status"] in _GOES_ON:
             if asyncio.get_running_loop().time() > until:
                 return None
             await asyncio.sleep(0.1)

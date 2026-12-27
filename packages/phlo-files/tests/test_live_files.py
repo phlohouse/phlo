@@ -20,10 +20,12 @@ import uuid
 import zipfile
 from collections.abc import Iterator
 from email.message import EmailMessage
+from typing import TYPE_CHECKING
 
 import pytest
-import s3fs
-from phlo_testing.live import LiveProject, live_project, wait_until
+
+if TYPE_CHECKING:
+    from phlo_testing.live import LiveProject
 
 pytestmark = [pytest.mark.integration, pytest.mark.live]
 
@@ -91,6 +93,8 @@ def _network(project: LiveProject) -> str:
 
 @pytest.fixture(scope="module")
 def project() -> Iterator[LiveProject]:
+    from phlo_testing.live import live_project
+
     suffix = uuid.uuid4().hex[:6]
     sftp, imap = f"files-sftp-{suffix}", f"files-imap-{suffix}"
     with live_project("files", dev=True, packages=["phlo-files"]) as project:
@@ -192,6 +196,8 @@ def test_the_sensor_reloads_changed_files_without_anyone_running_them(project: L
         )
         return rows == [["1", "1"]] and texts == [["1"]]
 
+    from phlo_testing.live import wait_until
+
     wait_until(reloaded, timeout=300, interval=10, describe="the sensor reloading the inbox")
 
 
@@ -208,6 +214,8 @@ def test_sftp_location_with_a_secret_password(project: LiveProject) -> None:
 
 
 def test_object_store_location(project: LiveProject) -> None:
+    import s3fs
+
     store = s3fs.S3FileSystem(
         key=project.exec("minio", "printenv", "MINIO_ROOT_USER").stdout.strip(),
         secret=project.secret("MINIO_ROOT_PASSWORD"),

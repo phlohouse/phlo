@@ -53,7 +53,7 @@ UNIT_TEST_PATHS ?=
 	dependency-refresh dependency-refresh-check \
 	check-example-locks \
 	validate-support-manifest \
-	lint-ts format-ts typecheck-ts test-core-regression test-quickstart-smoke fix-sql \
+	lint-ts format-ts typecheck-ts test-core-regression test-quickstart-smoke test-leaks fix-sql \
 	prek-install prek-run prek-files prek-validate zizmor actionlint docs-reference-generate docs-reference-check \
 	observatory-server
 
@@ -149,6 +149,9 @@ test-core-regression:
 
 test-quickstart-smoke:
 	uv run --locked pytest tests/cli/test_quickstart_smoke.py $(QUICKSTART_SMOKE_PYTEST_ARGS)
+
+test-leaks:
+	uv run --locked python -m pytest -n 0 -p scripts.pytest_leaks -m 'not integration and not live' $(if $(TEST_PATHS),$(TEST_PATHS),tests packages/*/tests)
 
 dagster:
 	@open http://localhost:$${DAGSTER_PORT:-10006}

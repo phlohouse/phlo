@@ -14779,7 +14779,7 @@
     "entry_point_groups": 14,
     "entry_points": 68,
     "hook_event_types": 11,
-    "http_routes": 315,
+    "http_routes": 320,
     "python_api_names": 59
   },
   "entry_points": {
@@ -14941,6 +14941,8 @@
     "POST /api/v1/assistant/asks",
     "DELETE /api/v1/assistant/asks/{ask_id}",
     "GET /api/v1/assistant/asks/{ask_id}",
+    "POST /api/v1/assistant/asks/{ask_id}/offers/{number}/do",
+    "POST /api/v1/assistant/asks/{ask_id}/offers/{number}/undo",
     "GET /api/v1/assistant/chats",
     "DELETE /api/v1/assistant/chats/{chat_id}",
     "GET /api/v1/assistant/chats/{chat_id}",
@@ -15125,6 +15127,9 @@
     "GET /api/v1/plugins",
     "GET /api/v1/plugins/{plugin_type}",
     "GET /api/v1/plugins/{plugin_type}/{name}",
+    "GET /api/v1/project-files",
+    "GET /api/v1/project-files/search",
+    "GET /api/v1/project-files/text",
     "GET /api/v1/projects/{project_id}/runs/{run_id}/attempts/{attempt}/report",
     "GET /api/v1/quality-checks",
     "POST /api/v1/queries",

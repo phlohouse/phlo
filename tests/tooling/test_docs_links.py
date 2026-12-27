@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import os
 from pathlib import Path
 
 import pytest
@@ -14,20 +15,34 @@ ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
 
 
+_SKIPPED = frozenset({"__pycache__", "dist", "node_modules"})
+
+
 def _docs_url_pages() -> list[tuple[str, str]]:
     """Every literal page passed to docs_url() in phlo and its packages."""
     found = []
-    for path in [*ROOT.joinpath("src").rglob("*.py"), *ROOT.glob("packages/*/src/**/*.py")]:
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
-            if (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Name)
-                and node.func.id == "docs_url"
-                and node.args
-                and isinstance(node.args[0], ast.Constant)
-            ):
-                found.append((str(path.relative_to(ROOT)), node.args[0].value))
+    roots = [ROOT / "src", *sorted(ROOT.glob("packages/*/src"))]
+    for base in roots:
+        for current, dirs, files in os.walk(base):
+            dirs[:] = [name for name in dirs if name not in _SKIPPED]
+            current_path = Path(current)
+            for filename in sorted(files):
+                if not filename.endswith(".py"):
+                    continue
+                path = current_path / filename
+                text = path.read_text(encoding="utf-8")
+                if "docs_url" not in text:
+                    continue
+                tree = ast.parse(text)
+                for node in ast.walk(tree):
+                    if (
+                        isinstance(node, ast.Call)
+                        and isinstance(node.func, ast.Name)
+                        and node.func.id == "docs_url"
+                        and node.args
+                        and isinstance(node.args[0], ast.Constant)
+                    ):
+                        found.append((str(path.relative_to(ROOT)), node.args[0].value))
     return found
 
 

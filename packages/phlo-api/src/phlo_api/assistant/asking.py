@@ -21,6 +21,7 @@ from phlo.capabilities.model_providers import (
     ModelUnavailable,
 )
 
+from phlo_api.assistant.abilities import Abilities
 from phlo_api.assistant.lookups import Lookups
 
 # How often the page can see something new, and how soon a question stops.
@@ -29,6 +30,9 @@ _TOLD_EVERY = 0.4
 ROWS = "a few rows"
 ERROR_TEXT = "the error text"
 LOG_LINES = "the lines of the log around it"
+OUTPUT = "what a command printed"
+CODE = "the project's code"
+FILE_DATA = "what is in the project's data files"
 _LETTERS_IN_A_TOKEN = 4
 _FENCE = re.compile(r"```[a-zA-Z]*\n?(.*?)(?:```|\Z)", re.DOTALL)
 _BARE = re.compile(r"^\s*(?:select|with)\b", re.IGNORECASE | re.MULTILINE)
@@ -55,6 +59,7 @@ class Asking:
     today: str
     # What earlier questions of the same chat were, oldest first.
     earlier: Sequence[ModelTurn] = ()
+    may: Abilities = Abilities()
     said: str = ""
     read: int = 0
     wrote: int = 0
