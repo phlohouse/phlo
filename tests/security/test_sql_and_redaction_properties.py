@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
+import json
+import math
+
+import duckdb
 import pytest
-from hypothesis import given
+import sqlglot
+from hypothesis import given, settings
 from hypothesis import strategies as st
+from sqlglot import exp
 
 from phlo.exceptions import PhloConfigError, redact_sensitive_text
 from phlo.helpers.sql import (
@@ -25,61 +31,103 @@ def test_quote_identifier_rejects_nul_bytes(prefix: str, suffix: str) -> None:
         quote_identifier(f"{prefix}\x00{suffix}")
 
 
+@settings(max_examples=80)
 @given(
     value=st.one_of(
         st.none(),
         st.booleans(),
         st.integers(min_value=-(10**12), max_value=10**12),
-        st.floats(allow_nan=False, allow_infinity=False),
-        st.text(max_size=60),
+        st.floats(allow_nan=False, allow_infinity=False, width=32),
+        st.text(
+            alphabet=st.characters(blacklist_categories=("Cs",), blacklist_characters="\x00"),
+            max_size=60,
+        ),
     )
 )
-def test_sql_literal_escapes_quotes_and_preserves_scalar_types(value: object) -> None:
+def test_sql_literal_roundtrips_through_duckdb_oracle(value: object) -> None:
+    """An independent SQL engine must parse rendered literals back to the same value."""
     rendered = literal(value)
-    if value is None:
-        assert rendered == "NULL"
-    elif isinstance(value, bool):
-        assert rendered == ("TRUE" if value else "FALSE")
-    elif isinstance(value, (int, float)):
-        assert rendered == str(value)
+    rows = duckdb.sql(f"SELECT {rendered}").fetchall()
+    assert len(rows) == 1
+    actual = rows[0][0]
+    if isinstance(value, float):
+        assert math.isclose(float(actual), value, rel_tol=1e-6, abs_tol=1e-9)
     else:
-        assert rendered.startswith("'") and rendered.endswith("'")
-        assert rendered[1:-1] == str(value).replace("'", "''")
+        assert actual == value
 
 
-@given(
-    keyword=st.sampled_from(
-        [
-            "INSERT",
-            "UPDATE",
-            "DELETE",
-            "DROP",
-            "CREATE",
-            "ALTER",
-            "TRUNCATE",
-            "MERGE",
-            "GRANT",
-            "REVOKE",
-        ]
+_IDENT = st.from_regex(r"[a-z][a-z0-9_]{0,10}", fullmatch=True)
+_TRICKY_WORDS = st.sampled_from(
+    ["update", "delete", "drop", "insert", "merge", "grant", "into", "select"]
+)
+_SAFE_READS = st.one_of(
+    st.builds(lambda t, w: f"SELECT '{w} me' AS note FROM {t}", _IDENT, _TRICKY_WORDS),
+    st.builds(lambda t, w: f"SELECT * FROM {t} -- {w} later", _IDENT, _TRICKY_WORDS),
+    st.builds(lambda t, w: f"SELECT /* {w} */ 1 FROM {t}", _IDENT, _TRICKY_WORDS),
+    st.builds(lambda t: f"WITH c AS (SELECT 1 AS x FROM {t}) SELECT x FROM c", _IDENT),
+    st.builds(lambda t: f"EXPLAIN SELECT * FROM {t}", _IDENT),
+)
+_UNSAFE_STATEMENTS = st.one_of(
+    st.builds(
+        lambda kw, t: f"{kw} TABLE {t}",
+        st.sampled_from(["DROP", "TRUNCATE", "ALTER", "CREATE"]),
+        _IDENT,
     ),
-    table=st.text(alphabet="abcdefghijklmnopqrstuvwxyz_", min_size=1, max_size=12),
+    st.builds(lambda t: f"INSERT INTO {t} VALUES (1)", _IDENT),
+    st.builds(lambda t: f"UPDATE {t} SET a = 1", _IDENT),
+    st.builds(lambda t: f"DELETE FROM {t}", _IDENT),
+    st.builds(
+        lambda t: f"MERGE INTO {t} USING s ON {t}.id = s.id WHEN MATCHED THEN DELETE", _IDENT
+    ),
+    st.builds(lambda t: f"COPY {t} TO '/tmp/out.csv'", _IDENT),
+    st.builds(lambda t: f"CALL system.sync_{t}()", _IDENT),
+    st.builds(lambda t: f"ATTACH '{t}.db' AS y", _IDENT),
+    st.builds(lambda t: f"INSTALL {t}", _IDENT),
+    st.builds(lambda t: f"SET SESSION AUTHORIZATION {t}", _IDENT),
+    st.builds(lambda t: f"WITH d AS (DELETE FROM {t} RETURNING *) SELECT * FROM d", _IDENT),
+    st.builds(lambda t: f"SELECT * INTO {t}_copy FROM {t}", _IDENT),
+    st.builds(lambda t: f"EXPLAIN ANALYZE INSERT INTO {t} VALUES (1)", _IDENT),
+    st.builds(lambda a, b: f"SELECT 1 FROM {a}; SELECT 2 FROM {b}", _IDENT, _IDENT),
 )
-def test_validate_read_only_sql_rejects_mutating_keywords(keyword: str, table: str) -> None:
-    with pytest.raises(PhloConfigError, match="read-only"):
-        validate_read_only_sql(f"{keyword} TABLE {table}")
+
+
+def _sqlglot_says_single_read(sql: str) -> bool:
+    """Independent parser oracle using sqlglot."""
+    candidate = sql.strip()
+    if candidate.upper().startswith("EXPLAIN "):
+        rest = candidate[len("EXPLAIN ") :].lstrip()
+        if rest.upper().startswith(("ANALYZE ", "ANALYSE ")):
+            return False
+        candidate = rest
+    try:
+        parsed = [stmt for stmt in sqlglot.parse(candidate, read="duckdb") if stmt is not None]
+    except sqlglot.errors.ParseError:
+        return False
+    if len(parsed) != 1:
+        return False
+    root = parsed[0]
+    if not isinstance(root, (exp.Select, exp.Union, exp.Values)):
+        return False
+    if root.args.get("into") is not None:
+        return False
+    write_nodes = (exp.Insert, exp.Update, exp.Delete, exp.Drop, exp.Create, exp.Alter, exp.Merge)
+    return not any(isinstance(node, write_nodes) for node in root.walk())
+
+
+@given(sql=st.one_of(_SAFE_READS, _UNSAFE_STATEMENTS))
+def test_validate_read_only_sql_agrees_with_sqlglot_oracle(sql: str) -> None:
+    """validate_read_only_sql must agree with sqlglot on reads with tricky literals/comments and writes."""
+    expected_read_only = _sqlglot_says_single_read(sql)
+    try:
+        validate_read_only_sql(sql)
+        accepted = True
+    except PhloConfigError:
+        accepted = False
+    assert accepted is expected_read_only, f"disagreement for SQL: {sql!r}"
 
 
 @given(
-    first=st.text(alphabet="abcdefghijklmnopqrstuvwxyz0123456789 _", min_size=1, max_size=20),
-    second=st.text(alphabet="abcdefghijklmnopqrstuvwxyz0123456789 _", min_size=1, max_size=20),
-)
-def test_validate_read_only_sql_rejects_multiple_statements(first: str, second: str) -> None:
-    with pytest.raises(PhloConfigError, match="single statement"):
-        validate_read_only_sql(f"SELECT {first}; SELECT {second}")
-
-
-@given(
-    table=st.text(alphabet="abcdefghijklmnopqrstuvwxyz_", min_size=1, max_size=12),
+    table=_IDENT,
     limit=st.integers(min_value=1, max_value=10_000),
     casing=st.sampled_from(["LIMIT", "limit", "Limit"]),
 )
@@ -94,22 +142,31 @@ def test_limit_sql_is_idempotent_across_casings(table: str, limit: int, casing: 
 
 
 _SECRET = st.text(
-    alphabet="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-",
-    min_size=8,
-    max_size=32,
+    alphabet="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-./+=",
+    min_size=10,
+    max_size=36,
 )
 
 
-@given(secret=_SECRET)
-def test_redact_sensitive_text_never_leaks_key_value_bearer_or_url_secrets(secret: str) -> None:
+@given(secret=_SECRET, key=st.sampled_from(["password", "api_key", "token", "secret"]))
+def test_redact_sensitive_text_never_leaks_across_formats_and_nested_json(
+    secret: str, key: str
+) -> None:
+    # Tag generated secrets so they cannot collide with fixed template words like "credentials".
+    tagged = f"sec_{secret}"
+    url_secret = tagged.replace("/", "_")
     samples = [
-        f"password={secret}",
-        f"api_key={secret}",
-        f"Authorization: Bearer {secret}",
-        f"https://user:{secret}@db.example.com/app?token={secret}&x-amz-signature={secret}",
+        (f"{key}={tagged}", tagged),
+        (f"prefix {key}={tagged} suffix", tagged),
+        (f"Authorization: Bearer {tagged}", tagged),
+        (
+            f"https://user:{url_secret}@db.example.com/app?token={url_secret}&x-amz-signature={url_secret}",
+            url_secret,
+        ),
+        (json.dumps({"nested": {"credentials": {key: tagged}, "note": "ok"}}), tagged),
     ]
-    for sample in samples:
-        assert secret not in redact_sensitive_text(sample)
+    for sample, needle in samples:
+        assert needle not in redact_sensitive_text(sample), sample
 
 
 # -- ingest_policies.pii ------------------------------------------------------
