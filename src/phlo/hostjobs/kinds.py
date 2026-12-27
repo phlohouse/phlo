@@ -205,7 +205,7 @@ class AModelHere(_Details):
         return self.model or ""
 
 
-class ACompany(_Details):
+class CompanyKey(_Details):
     """A company with language models, and a key for it unless the project has one."""
 
     company: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_-]{0,63}$")]
@@ -216,7 +216,7 @@ class ACompany(_Details):
         return self.company
 
 
-class ACompanysModel(ACompany):
+class CompanyModel(CompanyKey):
     """One of its models."""
 
     model: _MODEL | None = None
@@ -503,7 +503,7 @@ def _to_motherduck(details: AMotherDuckDatabase) -> Command:
     )
 
 
-def _with_company(first: list[str], details: ACompany, *rest: str) -> Command:
+def _with_company(first: list[str], details: CompanyKey, *rest: str) -> Command:
     key = details.key.get_secret_value() if details.key else None
     return Command(
         ["assistant", *first, details.company, *rest, *(["--stdin"] if key else []), "--json"],
@@ -511,7 +511,7 @@ def _with_company(first: list[str], details: ACompany, *rest: str) -> Command:
     )
 
 
-def _company_answers(details: ACompanysModel) -> Command:
+def _company_answers(details: CompanyModel) -> Command:
     model = ["--model", details.model] if details.model else []
     return _with_company(["chat" if details.only_chat else "use"], details, *model)
 
@@ -893,7 +893,7 @@ KINDS: dict[str, HostJobKind] = {
         HostJobKind(
             name="assistant.models",
             title="Try a key for a language model",
-            details=ACompany,
+            details=CompanyKey,
             command=lambda details: _with_company(["models"], details),
             alone=False,
         ),
@@ -906,7 +906,7 @@ KINDS: dict[str, HostJobKind] = {
         HostJobKind(
             name="assistant.use.company",
             title="Use a company's language model",
-            details=ACompanysModel,
+            details=CompanyModel,
             command=_company_answers,
         ),
         HostJobKind(
