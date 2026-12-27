@@ -38,7 +38,7 @@ from security_test_support import (
     client_that_stays,
 )
 
-from phlo_api.actions import kept
+from phlo_api.actions import commands, kept
 from phlo_api.actions.catalogue import call_of, the_action
 from phlo_api.actions.requests import target_of, title_of
 from phlo_api.api import operation_controls, v1_assistant
@@ -144,6 +144,26 @@ class Hosted:
         return ModelAnswer(ModelTurn("model", "It pages by `skip`."), read=1, wrote=1)
 
 
+ACTIONS = [
+    {"name": name, "title": title, "area": "Tables", "looks": looks, "level": level}
+    for name, title, looks, level in (
+        ("asset_materialize", "Build a table", False, "ask"),
+        ("moves.go", "Move to another stack", False, "never"),
+        ("asset_runs", "List the runs of a table", True, "auto"),
+    )
+]
+
+
+@pytest.fixture(autouse=True)
+def _commands(monkeypatch: pytest.MonkeyPatch) -> None:
+    known = [
+        {"command": "phlo backup create", "does": "Back up.", "takes": ["--json"]},
+        {"command": "phlo backup list", "does": "List the backups.", "takes": []},
+        {"command": "phlo status", "does": "Show what runs.", "takes": []},
+    ]
+    monkeypatch.setattr(commands, "_known", known)
+
+
 @dataclass
 class Looks:
     """What the API would answer, by path."""
@@ -158,6 +178,8 @@ class Looks:
     async def get(self, path: str, /, **asked: Any) -> Any:
         if path in {"actions/project_file_write", "actions/command_run"}:
             return {"takes": {}}
+        if path == "actions":
+            return {"items": ACTIONS}
         if path not in self.answers:
             raise LookupRefused(f"There is no {path}.")
         return self.answers[path]
@@ -1076,7 +1098,7 @@ def shop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Looks:
     return looks
 
 
-def _call(name: str, **given: str) -> tuple[ToolCall, ...]:
+def _call(name: str, /, **given: str) -> tuple[ToolCall, ...]:
     return (ToolCall("c1", name, given),)
 
 
@@ -1120,8 +1142,8 @@ def test_the_chat_gets_only_what_the_person_may_do(
     model = Model(["Yes."])
     ask(chat.answer, model, shop, text="Hi", may=may, settings=settings)
     known = {tool.name for tool in model.asked[0].tools}
-    # What each action takes is checked when it is offered, so everyone can look for them.
-    assert {"find_actions", "look_at_action", "offer_actions", "take_back_offers"} <= known
+    # What each action takes is checked when it is offered, so everyone can look at them.
+    assert {"look_at_phlo", "offer_actions", "take_back_offers"} <= known
     assert {name for name in known if "file" in name or name.startswith("offer_")} == there | {
         "offer_actions"
     }
@@ -1375,6 +1397,56 @@ def test_a_question_waits_for_a_person_once_the_chat_saw_rows(
         {"kind": "web", "question": "Who lives in York?", "done": False, "dismissed": False}
     ]
     assert "the person reads this question" in model.asked[-1].turns[-1].text
+
+
+@pytest.mark.parametrize(
+    "question", ["How does Phlo load an API?", "What does phlo_dlt take?", "phlohouse docs"]
+)
+def test_what_phlo_can_do_is_never_looked_up_on_the_web(
+    ask: Callable[..., Any], question: str
+) -> None:
+    model = Reader([(_on_the_web(question),), "I know."])
+    found = ask(chat.answer, model, _lakehouse(), text="How?")
+    assert (model.searched, found["offers"], found["steps"]) == ([], [], [])
+    assert "look_at_phlo says how it works" in model.asked[1].turns[-1].text
+
+
+def test_the_chat_knows_what_phlo_can_do_from_the_start(ask: Callable[..., Any]) -> None:
+    everything = dict.fromkeys(("show_rows", "show_errors", "show_logs", "show_files"), True)
+    model = Model(["Yes."])
+    ask(chat.answer, model, _lakehouse(), text="?", settings=everything, may=Abilities(here=True))
+    task = model.asked[0].task
+    assert "- asset_materialize: Build a table" in task
+    assert "- Tables: asset_runs" in task
+    assert "- phlo backup: create, list\n- phlo status" in task
+    assert "moves.go" not in task
+    # Someone elsewhere cannot run a command, and what a setting hides cannot be read.
+    model = Model(["Yes."])
+    ask(chat.answer, model, _lakehouse(), text="?", settings={"show_rows": False}, may=Abilities())
+    assert "phlo backup" not in model.asked[0].task and "asset_runs" not in model.asked[0].task
+
+
+@pytest.mark.parametrize(
+    ("name", "told"),
+    [
+        ("phlo backup create", "phlo backup create: Back up.\nIt takes: --json"),
+        ("`phlo backup create --json`", "phlo backup create: Back up."),
+        ("phlo backup", "- phlo backup list: List the backups."),
+        ("phlo nothing", "phlo has no command `phlo nothing`."),
+        ("@phlo.export", "phlo.export(*, name: "),
+        ("phlo.quality", "- phlo.quality."),
+        ("phlo.ingest", "- phlo.ingest.dlt: Register a function"),
+        ("phlo.ingest.dlt", "phlo.ingest.dlt(table_name: "),
+        ("phlo.nothing", "There is no phlo.nothing here: "),
+        ("phlo.export.__globals__", "There is no "),
+        ("phlo.helpers.connections", "phlo.helpers.connections: "),
+        ("phlo.helpers.connections.os.environ", "os is not part of phlo"),
+    ],
+)
+def test_phlo_itself_says_how_it_works(ask: Callable[..., Any], name: str, told: str) -> None:
+    model = Model([_call("look_at_phlo", name=name), "So."])
+    ask(chat.answer, model, _lakehouse(), text="How?")
+    assert told in model.asked[1].turns[-1].text
 
 
 def test_no_web_when_it_is_off_or_the_provider_has_none(ask: Callable[..., Any]) -> None:
@@ -1992,13 +2064,14 @@ LIST = {"action": "table_list_create", "arguments": {"name": "Daily", "tables": 
 def test_the_chat_finds_an_action_and_offers_a_plan(admin: TestClient, model: Model) -> None:
     command = {"action": "command_run", "arguments": {"command": "ls"}}
     model.replies = [
-        _call("find_actions", words="save list tables"),
-        _call("look_at_action", action="table_list_create"),
+        _call("look_at_phlo", name="table_list_create"),
         _plan(LIST, command),
         "Here.",
     ]
     done = _finished(admin, admin.post(ASKS, json={"kind": "chat", "text": "Get ready"}))
-    assert "- table_list_create: " in model.seen
+    # It knew of the action without a search.
+    assert "\n- table_list_create: Keep a list of tables\n" in model.asked[0].task
+    assert done["result"]["steps"][0]["kind"] == "offer"
     assert '"tables"' in model.seen
     # Nobody has to be asked for the environment.
     assert "It is for dev." in model.seen and '"env"' not in model.seen
