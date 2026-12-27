@@ -33,7 +33,12 @@ from phlo.security.mode import (
 from starlette.responses import JSONResponse
 from starlette.routing import Match
 
-from phlo_api.api.authentication import CURRENT_PRINCIPAL, CURRENT_ROLE, get_request_principal
+from phlo_api.api.authentication import (
+    CURRENT_PRINCIPAL,
+    CURRENT_ROLE,
+    READER_TOKEN,
+    get_request_principal,
+)
 from phlo_api.api.authorization import (
     create_decision_context,
     get_authorization_backend,
@@ -842,6 +847,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
     *_specs(
         (
             "v1_query_submit",
+            "v1_query_rows",
             "v1_query_explain",
             "v1_query_cancel",
             "v1_query_catalog_sample",
@@ -1423,6 +1429,10 @@ _INCIDENT_ROUTE_NAMES = frozenset(
 )
 
 
+# What a tool such as Superset asks: which tables there are, and their rows.
+_OF_READERS = frozenset({"v1_query_rows", "v1_query_engines", "v1_query_catalog_objects"})
+
+
 def needed_scope(spec: OperationSpec) -> str | None:
     """The scope without which a token that names its scopes may not do this.
 
@@ -1455,6 +1465,7 @@ async def _audit_denied_query_attempt(request: Request, spec: OperationSpec) -> 
     """Record a denied workspace operation without persisting submitted SQL."""
     if spec.operation_name not in {
         "v1_query_submit",
+        "v1_query_rows",
         "v1_query_explain",
         "v1_query_cancel",
     }:
@@ -1480,6 +1491,14 @@ def _validate_v1_principal_and_selection(
     request: Request, spec: OperationSpec, principal: Any
 ) -> None:
     """Reject scoped tokens and ambiguous selectors before policy resolution."""
+    if (
+        principal.attributes.get("authentication_source") == READER_TOKEN
+        and spec.operation_name not in _OF_READERS
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail={"error": "forbidden", "reason": "This token only reads tables, with SQL."},
+        )
     is_v1 = _is_v1_operation(spec.operation_name)
     if not is_v1:
         return

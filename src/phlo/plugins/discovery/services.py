@@ -18,6 +18,7 @@ from phlo.logging_context import get_logger, log_event
 from phlo.plugins.discovery._service_definition import ServiceDefinition
 from phlo.plugins.discovery._service_definition import refresh as refresh_manifests
 from phlo.plugins.discovery._service_dependency_resolution import resolve_service_dependencies
+from phlo.plugins.discovery.engine_roles import bind_engine_roles
 from phlo.plugins.discovery.registry import get_global_registry
 from phlo.plugins.discovery.service_manifest import ServiceManifestError, ServiceManifestResolver
 
@@ -109,6 +110,8 @@ class ServiceDiscovery:
             self._services.setdefault(manifest.name, manifest.definition)
         for manifest in directory_manifests:
             self._services.setdefault(manifest.name, manifest.definition)
+
+        self._services = bind_engine_roles(self._services)
 
         plugin_service_count = len(plugin_manifests)
         file_service_count = len(directory_manifests)

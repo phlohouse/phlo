@@ -7,7 +7,6 @@ admin credentials never raises — the hook logs and skips registration.
 
 from __future__ import annotations
 
-import re
 import time
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -197,21 +196,11 @@ def test_the_manifest_registers_a_read_only_connection_on_the_service_network() 
         publish["environment"]["SUPERSET_DATABASE_NAME"]
         == hook["environment"]["SUPERSET_DATABASE_NAME"]
     )
-    assert hook["environment"]["SUPERSET_DATABASE_URI"] == "trino://superset@trino:8080/iceberg"
+    # Who answers follows from the project's query engine, so no engine is named here.
+    assert manifest["requires"] == ["sql_endpoint"]
+    assert "trino" not in manifest["depends_on"]
+    assert hook["environment"]["SUPERSET_DATABASE_URI"] == "{{sql_endpoint.uri}}"
     assert "SUPERSET_URL" not in hook["environment"]
-    # The upstream image has no Trino driver; the container installs a pinned one.
-    command = manifest["compose"]["command"]
-    pins = re.findall(r"([a-z][a-z0-9-]*)==([0-9.]+)", command)
-    assert dict(pins)["trino"]
-    # Every release of orjson can corrupt memory; without it, trino reads JSON with json.
-    assert "orjson" not in dict(pins)
-    # The install is skipped only when a stamp naming every current pin exists,
-    # so a volume installed with older pins gets the new ones.
-    stamp = "/app/superset_home/drivers/.pins-" + "-".join(f"{n}-{v}" for n, v in pins)
-    assert command.count(f"test -f {stamp} ||") == 1
-    assert f"touch {stamp}" in command
-    assert "rm -rf /app/superset_home/drivers" in command
-    assert manifest["compose"]["environment"]["PYTHONPATH"] == "/app/superset_home/drivers"
 
 
 def test_the_connection_is_synchronous_and_read_only(monkeypatch) -> None:
@@ -369,3 +358,36 @@ def test_other_databases_are_left_untouched(monkeypatch) -> None:
 
     assert uri == "postgresql://u@postgres:5432/db"
     assert "engine_params" not in extra
+
+
+class _Engine:
+    sql_dialect = "duckdb"
+
+    def scope(self, _env: str, _ref: str) -> str:
+        return "lake"
+
+
+@pytest.fixture
+def duckdb(monkeypatch) -> None:
+    monkeypatch.setattr(hooks, "discover_capabilities", lambda: None)
+    monkeypatch.setattr(hooks, "resolve_read_only_query", lambda _name: ("duckdb", _Engine()))
+    monkeypatch.setattr(hooks, "get_default_environment_ref", lambda: ("prod", "main"))
+
+
+def test_a_connection_through_the_api_is_named_and_signed_in(duckdb, monkeypatch) -> None:
+    """The address says whose SQL to write, which environment to read, and who asks."""
+    monkeypatch.delenv("SUPERSET_DATABASE_NAME", raising=False)
+    monkeypatch.setattr(hooks, "resolve_capability", lambda kind, name=None: None)
+    monkeypatch.setattr(hooks, "load_project_env", lambda: {"SUPERSET_API_TOKEN": "a/b"})
+
+    assert hooks._stack_connection("phlo://phlo-api:4000")[0] == (
+        "duckdb+phlo://superset:a%2Fb@phlo-api:4000/prod"
+    )
+    assert hooks._superset_database_name() == "lake"
+
+
+def test_a_connection_through_the_api_needs_a_token(duckdb, monkeypatch) -> None:
+    monkeypatch.setattr(hooks, "load_project_env", dict)
+
+    with pytest.raises(RuntimeError, match="SUPERSET_API_TOKEN is not set"):
+        hooks._stack_connection("phlo://phlo-api:4000")

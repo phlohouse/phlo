@@ -94,10 +94,12 @@ class TestStaticAuthenticationProvider:
             cookies={},
             query_params={},
         )
-        result = provider.authenticate(request_context)
+        # Neither is whoever sends it taken for the user of this computer.
+        for each in (provider, StaticAuthenticationProvider(static_users={}, dev_mode=True)):
+            result = each.authenticate(request_context)
 
-        assert result.authenticated is False
-        assert result.reason_code == "missing_credentials"
+            assert result.authenticated is False
+            assert result.reason_code == "invalid_token"
 
 
 class TestServiceTokenAuthenticationProvider:

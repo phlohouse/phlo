@@ -8,22 +8,18 @@ tool:
   does: Make charts from your tables, and put them together as dashboards.
   group: look
   shows: >-
-    A website of its own, already connected to your tables through Trino. There are no dashboards
-    in it yet. Nothing new in Observatory.
+    A website of its own, already connected to your tables. There are no dashboards in it yet.
+    Nothing new in Observatory.
   first: >-
     Sign in as admin. The password is SUPERSET_ADMIN_PASSWORD, under Passwords and keys. Then make
     a chart.
   keeps: Your dashboards are kept, and are back when you add it again.
   opens: "8088"
-  no_use_without_needs: >-
-    It asks Trino for its charts, and this lakehouse answers with DuckDB instead.
-  needs: {query_engine: trino}
 
 image: apache/superset:6.1.0@sha256:fb3464528ec7076f91195f0ff7835755aa023e281f1bb78a84782ce7a36b3705
 
 depends_on:
   - postgres
-  - trino
 
 compose:
   mem_limit: 2g
@@ -44,28 +40,17 @@ compose:
     POSTGRES_DB: ${POSTGRES_DB:-phlo}
     SUPERSET_ADMIN_USER: ${SUPERSET_ADMIN_USER:-admin}
     SUPERSET_ADMIN_EMAIL: ${SUPERSET_ADMIN_EMAIL:-admin@example.com}
-    # The upstream image ships no Trino driver. Install the pinned driver into
-    # the persistent Superset home, as Superset's own compose setup does. The
-    # stamp file names every pin, so a changed pin replaces an older install.
-    PYTHONPATH: /app/superset_home/drivers
+    # What start.sh installs: the packages that speak to the query engine, when phlo's own
+    # driver does not. That one is in ./superset/driver.
+    SUPERSET_PYTHON_DRIVER: "{{sql_endpoint.python_driver?}}"
+    PYTHONPATH: /app/phlo/driver:/app/superset_home/drivers
     UV_CACHE_DIR: /tmp/uv-cache
-  command: >
-    -c "
-    (test -f /app/superset_home/drivers/.pins-trino-0.340.0-tzlocal-5.4.5-lz4-4.4.5 ||
-    (rm -rf /app/superset_home/drivers &&
-    uv pip install --quiet --no-deps --python /app/.venv/bin/python
-    --target /app/superset_home/drivers
-    trino==0.340.0 tzlocal==5.4.5 lz4==4.4.5 &&
-    touch /app/superset_home/drivers/.pins-trino-0.340.0-tzlocal-5.4.5-lz4-4.4.5)) &&
-    superset db upgrade &&
-    (superset fab create-admin --username $${SUPERSET_ADMIN_USER} --firstname Admin --lastname User --email $${SUPERSET_ADMIN_EMAIL} --password $${SUPERSET_ADMIN_PASSWORD} || true) &&
-    superset init &&
-    superset run -h 0.0.0.0 -p 8088 --with-threads
-    "
+  command: ["/app/phlo/start.sh"]
   ports:
     - "${SUPERSET_PORT:-10007}:8088"
   volumes:
     - superset-home:/app/superset_home
+    - ./superset:/app/phlo:ro
 
 env_vars:
   SUPERSET_PORT:
@@ -96,36 +81,55 @@ env_vars:
   SUPERSET_TRINO_PASSWORD:
     description: Password of Superset's read-only Trino identity (used once query_auth is on in phlo.yaml)
     secret: true
+    only_with: trino
     # Superset stores it with the connection: change it there, then restart Trino.
     rotate:
-      apply: phlo_superset.rotation:set_trino_password
+      apply: phlo_superset.rotation:set_connection_password
+  SUPERSET_API_TOKEN:
+    description: Token by which Superset reads tables through the API, for a query engine without an address of its own, such as DuckDB
+    secret: true
+    only_with: phlo-api
+    # Superset stores it with the connection too.
+    rotate:
+      apply: phlo_superset.rotation:set_connection_password
+
+# Superset asks the query engine that the project picked: at its own address when it has one,
+# such as Trino, or else through the API, which applies the project's access rules.
+requires: [sql_endpoint]
+
+# The name and token by which the API knows Superset.
+client_settings:
+  sql_endpoint:
+    secret_env:
+      PHLO_API_READER_SUPERSET: ${SUPERSET_API_TOKEN:-}
+
+files:
+  - source: container
+    dest: superset
 
 hooks:
   post_start:
-    - name: add-trino-database
-      requires: phlo_trino
+    - name: add-database
       command:
         - python
         - -m
         - phlo_superset.hooks
         - add-database
       timeout_seconds: 120
-      # The hook runs on the host and registers the connection that the
-      # Superset container uses, so the URI names Trino on the service network.
-      environment:
-        SUPERSET_DATABASE_NAME: iceberg
-        SUPERSET_DATABASE_URI: trino://superset@trino:8080/iceberg
+      # The hook runs on the host and registers the connection that the Superset
+      # container uses, so the address is that of the service network.
+      environment: &connection
+        SUPERSET_DATABASE_NAME: "{{sql_endpoint.database?}}"
+        SUPERSET_DATABASE_URI: "{{sql_endpoint.uri}}"
     # Datasets with the project's metrics, when it has a semantic/ folder.
     - name: publish-semantic-models
-      requires: phlo_trino
       command:
         - python
         - -m
         - phlo_superset.hooks
         - publish-semantic-models
       timeout_seconds: 120
-      environment:
-        SUPERSET_DATABASE_NAME: iceberg
+      environment: *connection
 
 # Credentials reach the process from a file only its user can read, not
 # from the container configuration (docs/guides/secure-the-stack.md).

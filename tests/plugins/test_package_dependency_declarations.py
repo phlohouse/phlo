@@ -219,7 +219,11 @@ def _undeclared_third_party_imports(
 ) -> list[str]:
     installed = _installed_with(_normalized(package), locked)
     errors: dict[str, str] = {}
+    # Code with its own metadata is a package for a tool's image, and runs on what is there.
+    elsewhere = {metadata.parent for metadata in src_dir.rglob("*.dist-info")}
     for pyfile in sorted(src_dir.rglob("*.py")):
+        if elsewhere & set(pyfile.parents):
+            continue
         tree = ast.parse(pyfile.read_text(encoding="utf-8"), filename=str(pyfile))
         for module, line in _required_third_party_modules(tree):
             if module in internal or module in errors:

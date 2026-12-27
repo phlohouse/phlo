@@ -103,9 +103,10 @@ def test_a_lakehouse_without_containers_says_which_tools_do_not_work_there(
     assert all(tool["in_container"] for tool in tools.values() if not tool["only_package"])
     works = {name for name, tool in tools.items() if tool["no_use"] is None}
     assert {"notebooks", "clickhouse", "clickstack", "kafka", "pgweb", "postgrest"} <= works
-    assert not {"superset", "hasura", "catalog", "grafana", "openmetadata"} & works
+    assert "superset" in works
+    assert not {"hasura", "catalog", "grafana", "openmetadata"} & works
     # It names the stacks that have what the tool asks for, and none for one that works.
-    assert tools["superset"]["works_on"] == tools["openmetadata"]["works_on"] == ["lake"]
+    assert tools["openmetadata"]["works_on"] == ["lake"]
     assert tools["hasura"]["works_on"] == ["pond", "lake"]
     assert tools["pgweb"]["works_on"] == []
     assert tools["pgweb"]["web_page"] and not tools["kafka"]["web_page"]
@@ -120,18 +121,18 @@ def test_a_stack_in_containers_offers_only_the_tools_that_work_with_its_provider
     pond = "name: shop\n" + STACKS["pond"].capabilities_block()
     (project / "phlo.yaml").write_text(pond)
     tools = _listed()
-    assert {name for name, tool in tools.items() if tool["no_use"]} == {"superset", "openmetadata"}
-    assert "Trino" in tools["superset"]["no_use"]
-    assert tools["superset"]["works_on"] == ["lake"]
-    refused = CliRunner().invoke(add_cmd, ["superset", "--check"])
+    assert {name for name, tool in tools.items() if tool["no_use"]} == {"openmetadata"}
+    assert "Nessie" in tools["openmetadata"]["no_use"]
+    refused = CliRunner().invoke(add_cmd, ["openmetadata", "--check"])
     assert refused.exit_code != 0
-    assert f"Superset does not work in this lakehouse. {tools['superset']['no_use']}" in str(
-        refused.output
+    assert (
+        f"OpenMetadata does not work in this lakehouse. {tools['openmetadata']['no_use']}"
+        in str(refused.output)
     )
     assert "phlo services tools" in refused.output
-    # Someone who chose the engine as a service of its own can use the tool.
-    (project / "phlo.yaml").write_text(pond + "services:\n  enabled: [trino]\n")
-    assert _listed()["superset"]["no_use"] is None
+    # Someone who chose the catalogue as a service of its own can use the tool.
+    (project / "phlo.yaml").write_text(pond + "services:\n  enabled: [nessie]\n")
+    assert _listed()["openmetadata"]["no_use"] is None
 
 
 def test_a_tool_without_a_sentence_names_what_the_lakehouse_lacks() -> None:

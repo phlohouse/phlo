@@ -392,6 +392,84 @@ def test_query_cancel_stops_the_active_execution(query_api, monkeypatch):
     assert _wait_for_result(client, query_id)["status"] == "cancelled"
 
 
+def test_a_program_that_waits_gets_its_rows_in_one_answer(query_api, monkeypatch, tmp_path):
+    client, calls = query_api
+    rows = "/api/v1/queries/rows?env=prod"
+    answer = client.post(rows, json={"sql": "SELECT id FROM orders", "row_limit": 100_000})
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["rows"] == [{"id": 7}]
+    assert calls[-1][1:] == ("warehouse_prod", 100_000)
+    # Nothing of it is kept, and it only reads, whatever the caller asks for.
+    assert not v1_query._QUERY_SESSIONS
+    ran = len(calls)
+    for refused in ("DELETE FROM orders", "SHOW ROLES", "not sql"):
+        answer = client.post(rows, json={"sql": refused, "read_only": False})
+        assert answer.status_code == 422 and answer.json()["error"]["message"]
+    assert len(calls) == ran
+
+    async def outage(*_args, **_kwargs):
+        raise PreviewUnavailable("no answer")
+
+    monkeypatch.setattr(trino_read_only, "execute_preview", outage)
+    assert client.post(rows, json={"sql": "SELECT 1"}).status_code == 422
+
+
+def test_a_query_stops_when_its_caller_hangs_up(query_api, monkeypatch):
+    """The caller here sits behind middleware, as in the real app."""
+    stopped = []
+    asked = asyncio.Event()
+
+    async def waiting_query(_sql, *, should_cancel, **_kwargs):
+        asked.set()
+        while not should_cancel():
+            await asyncio.sleep(0)
+        stopped.append(True)
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(trino_read_only, "execute_preview", waiting_query)
+    app = FastAPI()
+    app.include_router(v1_query.router, prefix="/api/v1")
+
+    @app.middleware("http")
+    async def passes(request: Request, call_next):
+        return await call_next(request)
+
+    @app.exception_handler(PhloApiError)
+    async def api_error(_request: Request, exc: PhloApiError):
+        return JSONResponse(error_envelope(exc), status_code=exc.status_code)
+
+    async def ask() -> None:
+        body = b'{"sql": "SELECT 1"}'
+        arriving = [{"type": "http.request", "body": body, "more_body": False}]
+
+        async def receive():
+            if arriving:
+                return arriving.pop()
+            await asked.wait()
+            return {"type": "http.disconnect"}
+
+        async def send(_message):
+            pass
+
+        scope = {
+            "type": "http",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "method": "POST",
+            "scheme": "http",
+            "path": "/api/v1/queries/rows",
+            "raw_path": b"/api/v1/queries/rows",
+            "query_string": b"env=prod",
+            "headers": [(b"content-type", b"application/json")],
+            "server": ("test", 80),
+            "client": ("test", 1),
+        }
+        await asyncio.wait_for(app(scope, receive, send), timeout=10)
+
+    asyncio.run(ask())
+    assert stopped == [True]
+
+
 def test_query_execution_outage_returns_a_terminal_unavailable_state(query_api, monkeypatch):
     client, _ = query_api
 

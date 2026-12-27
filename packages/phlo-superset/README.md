@@ -4,7 +4,7 @@ Apache Superset BI service for Phlo.
 
 ## Description
 
-Business intelligence and data visualization platform. Connects to Trino to query the lakehouse data.
+Charts and dashboards of your tables, on a puddle, a pond and a lake.
 
 ## Installation
 
@@ -18,13 +18,14 @@ phlo plugin install superset
 
 | Variable                  | Default             | Description            |
 | ------------------------- | ------------------- | ---------------------- |
-| `SUPERSET_PORT`           | `8088`              | Superset web UI port   |
+| `SUPERSET_PORT`           | `10007`             | Superset web UI port   |
 | `SUPERSET_VERSION`        | `6.1.0`             | Superset version       |
 | `SUPERSET_SECRET_KEY`     | auto-generated      | Session encryption key |
 | `SUPERSET_ADMIN_USER`     | `admin`             | Admin username         |
 | `SUPERSET_ADMIN_PASSWORD` | auto-generated      | Admin password         |
 | `SUPERSET_ADMIN_EMAIL`    | `admin@example.com` | Admin email            |
-| `SUPERSET_DATABASE_NAME`  | unset               | Logical database name shown in Superset; required unless a `query_engine` capability declares a default catalog |
+| `SUPERSET_API_TOKEN`      | auto-generated      | Token by which Superset reads tables through phlo's API |
+| `SUPERSET_DATABASE_NAME`  | the engine's catalog, such as `iceberg` or `lake` | Name of the connection in Superset |
 
 ## Auto-Configuration
 
@@ -32,18 +33,18 @@ This package is **fully auto-configured**:
 
 | Feature            | How It Works                                   |
 | ------------------ | ---------------------------------------------- |
-| **Trino Database** | Auto-registered on startup via post_start hook |
+| **Connection**     | Registered on startup by a post_start hook     |
 | **Metrics Labels** | Exposes health endpoint for Prometheus         |
 | **Admin User**     | Auto-created on first startup                  |
 
-### Post-Start Hook
+### How it reads tables
 
-```yaml
-hooks:
-  post_start:
-    - name: add-trino-database
-      command: python -m phlo_superset.hooks add-database
-```
+Superset asks for the role `sql_endpoint`, and the project's `query_engine` decides who answers:
+
+- **Trino** answers for itself. Superset installs its driver on the first start.
+- **phlo-api** answers for every other engine, such as DuckDB, which has no server. The driver for it comes with this package, in `container/driver`. The API runs each query on the engine's read-only path, so access policies apply, and no storage password goes to Superset.
+
+A package with an engine that has a server of its own can declare `sql_endpoint` for it in its `service.yaml`, with `query_engine`, `uri` and `python_driver`. For another engine behind the API, `container/driver` needs an entry with the name that Superset has for its SQL.
 
 ## Usage
 
@@ -54,7 +55,7 @@ phlo services start --service superset
 
 ## Endpoints
 
-- **Web UI**: `http://localhost:8088`
+- **Web UI**: `http://localhost:10007`
 - **Login**: `SUPERSET_ADMIN_USER` and `SUPERSET_ADMIN_PASSWORD` from the generated configuration. `phlo services init` stores the password with the project's secrets; read it with `phlo secrets get SUPERSET_ADMIN_PASSWORD`.
 
 ## Entry Points

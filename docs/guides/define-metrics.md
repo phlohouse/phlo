@@ -127,7 +127,7 @@ uv run phlo semantic publish            # every installed BI tool that takes sem
 uv run phlo semantic publish --dry-run  # what would change
 ```
 
-This works with Superset. Each table you described becomes a Superset dataset with the same name, with your dimensions as columns and your metrics ready to use. `phlo services start` publishes them too.
+This works with Superset. Each table you described becomes a Superset dataset with the same name, with your dimensions as columns and your metrics ready to use. `phlo services start` publishes them too, once the tables have data.
 
 Phlo changes only what it published itself. Metrics that you add in Superset stay. If you already have a dataset with the same name, publishing stops and tells you.
 

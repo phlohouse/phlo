@@ -353,7 +353,7 @@ def _add_services(
     # Added again while it runs: Compose gives it the settings of now.
     starting = [name for name in new or services_to_start if name not in as_processes]
     try:
-        _start_containers(phlo_dir, asked.profiles, starting)
+        _start_containers(phlo_dir, asked.profiles, starting, restarts)
         _start_processes(as_processes)
     except NotStarted as exc:
         click.echo("Putting the project back as it was...")
@@ -362,11 +362,11 @@ def _add_services(
         remove_new_volumes(project_name, volumes)
         before.put_back()
         clear_config_cache()
+        # Those that have their new settings already get the old ones back.
+        restart_services(phlo_dir, project_name, restarts)
         raise user_error(
             f"{exc}\nThe project is as it was before.", reason_code="service_not_started"
         ) from exc
-    # Last, so that nothing else has noticed a service that did not start.
-    restart_services(phlo_dir, project_name, restarts)
     if installed_packages:
         restart_project_runtimes(phlo_dir=phlo_dir, project_name=project_name)
     result["started"] = True
@@ -374,13 +374,16 @@ def _add_services(
     return result
 
 
-def _start_containers(phlo_dir: Path, profiles: tuple[str, ...], names: list[str]) -> None:
-    """Start them and finish their setup, or raise NotStarted."""
-    if not names:
-        return
+def _start_containers(
+    phlo_dir: Path, profiles: tuple[str, ...], names: list[str], restarts: list[str]
+) -> None:
+    """Start them, give ``restarts`` their new settings and finish the setup, or raise NotStarted."""
     project = get_project_name()
+    if not names:
+        restart_services(phlo_dir, project, restarts)
+        return
     start_new(phlo_dir=phlo_dir, project_name=project, profile_names=profiles, service_names=names)
-    finish_setup(phlo_dir=phlo_dir, project_name=project, started=names)
+    finish_setup(phlo_dir=phlo_dir, project_name=project, started=names, restarts=restarts)
 
 
 def _start_processes(names: list[str]) -> None:

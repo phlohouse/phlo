@@ -83,6 +83,7 @@ from dataclasses import replace
 from typing import Any
 
 from phlo.plugins.discovery._service_definition import ServiceDefinition
+from phlo.plugins.discovery.engine_roles import ENGINE
 
 _PLACEHOLDER = re.compile(r"\{\{\s*([a-z][a-z0-9_]*)\.([A-Za-z0-9_]+)(\?)?\s*\}\}")
 
@@ -113,6 +114,14 @@ class RoleBinder:
         """Return the provider bound to ``role``, choosing it on first use."""
         if role in self._bound:
             return self._bound[role]
+        providers = [one for one in (*self._requested, *self._available) if role in one.provides]
+        if any(ENGINE in service.provides[role] for service in providers):
+            # Discovery binds these, unless nothing answers for the project's engine.
+            raise ServiceRoleError(
+                f"{consumer} asks the project's query engine, and no installed service "
+                "answers for the one that capabilities.defaults.query_engine picks. "
+                "The API answers for every engine: uv add phlo-api"
+            )
         selected = _unique(service for service in self._requested if role in service.provides)
         if len(selected) > 1:
             # Two enabled providers can run side by side; consumers bind to the

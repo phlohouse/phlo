@@ -14867,7 +14867,7 @@
     "entry_point_groups": 14,
     "entry_points": 68,
     "hook_event_types": 11,
-    "http_routes": 329,
+    "http_routes": 330,
     "python_api_names": 59
   },
   "entry_points": {
@@ -15232,6 +15232,7 @@
     "POST /api/v1/queries",
     "POST /api/v1/queries/explain",
     "GET /api/v1/queries/history",
+    "POST /api/v1/queries/rows",
     "GET /api/v1/queries/saved",
     "POST /api/v1/queries/saved",
     "DELETE /api/v1/queries/saved/{query_id}",
