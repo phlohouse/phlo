@@ -2179,6 +2179,7 @@ def test_stopping_the_answer_stops_what_it_does(admin: TestClient, model: Model)
         offers = (now["result"] or {}).get("offers", [])
         if offers and offers[0]["request"]:
             break
+        # reason: the answer is written on a thread of its own, and this looks as the page does.
         time.sleep(0.05)
     assert admin.delete(one).status_code < 300
     for _ in range(100):
@@ -2186,6 +2187,7 @@ def test_stopping_the_answer_stops_what_it_does(admin: TestClient, model: Model)
         request = admin.get(f"/api/v1/action-requests/{offers[0]['request']}").json()
         if request["reason"] == "The chat was stopped.":
             break
+        # reason: the answer is written on a thread of its own, and this looks as the page does.
         time.sleep(0.05)
     assert now["result"]["offers"][0]["request"] == request["id"]
     assert (request["state"], request["steps"][1]["state"]) == ("running", "waiting")

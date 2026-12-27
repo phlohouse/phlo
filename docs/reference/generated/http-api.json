@@ -558,7 +558,7 @@
     },
     {
       "deprecated": false,
-      "description": "Ask the model for something. Nothing is saved or run for it.",
+      "description": "Ask the model for something. Nothing is saved or run for it, unless you approve all actions of the chat ahead.",
       "method": "POST",
       "operation_id": "v1_assistant_ask_api_v1_assistant_asks_post",
       "path": "/api/v1/assistant/asks",
