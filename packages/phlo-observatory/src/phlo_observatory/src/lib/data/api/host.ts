@@ -140,8 +140,12 @@ export type HostHealth = z.infer<typeof healthSchema>
 
 const alertsSchema = z.object({
   on: z.boolean(),
+  /** The address, without what is secret in it, where phlo knows it. */
   to: z.string().nullable(),
   by_hand: z.boolean(),
+  /** Whether they go to an address, and whether they show behind the bell. */
+  away: z.boolean(),
+  observatory: z.boolean(),
 })
 export type Alerts = z.infer<typeof alertsSchema>
 

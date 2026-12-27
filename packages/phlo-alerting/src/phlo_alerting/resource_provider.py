@@ -76,12 +76,14 @@ class AlertingResourceProvider(ResourceProviderPlugin):
         """Destinations for the ``alerts:`` URLs in phlo.yaml, chosen by URL."""
         from phlo_alerting.url_destinations import (
             EmailDestination,
+            ObservatoryDestination,
             PagerDutyDestination,
             SlackDestination,
             WebhookDestination,
         )
 
         return [
+            AlertDestinationSpec(name="observatory", provider=ObservatoryDestination()),
             AlertDestinationSpec(name="webhook", provider=WebhookDestination()),
             AlertDestinationSpec(name="slack", provider=SlackDestination()),
             AlertDestinationSpec(name="pagerduty", provider=PagerDutyDestination()),

@@ -1,4 +1,4 @@
-/** Loads what someone should know about, failed loads and incidents, and keeps what they read. */
+/** Loads what someone should know about, failed loads, alerts and incidents, and keeps what they read. */
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { failureReasonSchema } from './activity'
@@ -26,7 +26,25 @@ const incidentSchema = z.object({
   occurred_at: z.string(),
   read: z.boolean(),
 })
+const alertSchema = z.object({
+  type: z.literal('alert'),
+  id: z.string(),
+  /** Such as check_failed or service_unhealthy. */
+  kind: z.string(),
+  title: z.string(),
+  message: z.string(),
+  severity: z.string(),
+  asset_id: z.string().nullable(),
+  run_id: z.string().nullable(),
+  /** The last time, and how often in the last week. */
+  occurred_at: z.string(),
+  times: z.number().int().positive(),
+  /** Since when it is well again, for what phlo keeps looking at. */
+  over_at: z.string().nullable(),
+  read: z.boolean(),
+})
 const itemSchema = z.discriminatedUnion('type', [
+  alertSchema,
   failedLoadSchema,
   incidentSchema,
 ])
@@ -41,6 +59,7 @@ const pageSchema = z.object({
   truncated: z.boolean(),
   next_cursor: z.string().nullable().optional(),
 })
+export type AlertItem = z.infer<typeof alertSchema>
 export type FailedLoadItem = z.infer<typeof failedLoadSchema>
 export type IncidentItem = z.infer<typeof incidentSchema>
 export type NotificationItem = z.infer<typeof itemSchema>

@@ -242,3 +242,19 @@ def test_sensor_is_registered_only_when_alerts_are_on(tmp_path: Path, monkeypatc
     clear_config_cache()
     assert alerts.alerts_enabled()
     assert phlo_alerts_sensor.default_status == dg.DefaultSensorStatus.RUNNING
+
+
+def test_alerts_turned_off_and_on_again_bring_news_and_no_history(recorder, tmp_path):
+    settings = tmp_path / "phlo.yaml"
+    on = settings.read_text()
+    with dg.instance_for_test() as instance:
+        settings.write_text("name: demo\n")
+        assert _tick(instance, None) == ""
+        broken_job.execute_in_process(instance=instance, raise_on_error=False)
+        assert _tick(instance, "") == ""
+        settings.write_text(on)
+        cursor = _tick(instance, "")
+        assert recorder.events == []
+        broken_job.execute_in_process(instance=instance, raise_on_error=False)
+        _tick(instance, cursor)
+    assert [event.kind for event in recorder.events] == ["run_failed"]

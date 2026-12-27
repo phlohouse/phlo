@@ -33,10 +33,11 @@ def send(events: list[AlertEvent]) -> None:
     """
     from phlo.alerts import alerts_enabled, deliver
 
-    if not events or not alerts_enabled():
+    if not events:
         return
     try:
-        deliver(events)
+        if alerts_enabled():
+            deliver(events)
     except Exception as exc:  # noqa: BLE001  # reason: an alert outage must not change the run's outcome
         logger.warning("dbos_alert_delivery_failed", error=str(exc), events=len(events))
 
