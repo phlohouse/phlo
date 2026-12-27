@@ -13,7 +13,22 @@ def test_integration_directory_requires_marker(tmp_path):
     test = integration / "test_contract.py"
     test.write_text("def test_missing_marker(): assert True\n")
     result = subprocess.run(
-        [sys.executable, "-m", "pytest", "--collect-only", "-q", str(test)],
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-o",
+            "addopts=",
+            "-p",
+            "no:xdist",
+            "-p",
+            "no:cov",
+            "-p",
+            "no:hypothesis",
+            "--collect-only",
+            "-q",
+            str(test),
+        ],
         cwd=tmp_path,
         capture_output=True,
         text=True,
@@ -24,7 +39,24 @@ def test_integration_directory_requires_marker(tmp_path):
     assert "Integration paths require the integration marker" in result.stderr
     test.write_text("import pytest\n@pytest.mark.integration\ndef test_marked(): assert True\n")
     result = subprocess.run(
-        [sys.executable, "-m", "pytest", "--collect-only", "-q", str(test), "-m", "integration"],
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-o",
+            "addopts=",
+            "-p",
+            "no:xdist",
+            "-p",
+            "no:cov",
+            "-p",
+            "no:hypothesis",
+            "--collect-only",
+            "-q",
+            str(test),
+            "-m",
+            "integration",
+        ],
         cwd=tmp_path,
         capture_output=True,
         text=True,

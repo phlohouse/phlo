@@ -856,8 +856,12 @@ def test_release_guard_orders_pre_releases_below_1_0(version: str, rejected: boo
     manifest = _manifest()
     manifest["current_release"]["version"] = version
 
-    errors = _readiness_errors(manifest) + [
-        error for error in validate_manifest(manifest) if "not a PEP 440 version" in error
+    all_errors = validate_manifest(manifest)
+    errors = [
+        error
+        for error in all_errors
+        if any(fragment in error for fragment in _READINESS_ERROR_FRAGMENTS)
+        or "not a PEP 440 version" in error
     ]
 
     assert bool(errors) is rejected

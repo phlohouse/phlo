@@ -494,6 +494,8 @@ def test_one_shard_runs_all_tests_of_a_package(tmp_path) -> None:
 
 def test_every_process_works_out_the_same_shard_plan() -> None:
     """Sets have another order in each process, and a sum of fractions depends on it."""
+    from concurrent.futures import ThreadPoolExecutor
+
     code = (
         "from pathlib import Path; from types import SimpleNamespace as N\n"
         "from scripts.ci_shard import plan_files\n"
@@ -503,8 +505,9 @@ def test_every_process_works_out_the_same_shard_plan() -> None:
         "    invocation_params=N(dir=root), getini=lambda name: ['test_*.py'])\n"
         "print(sorted((str(file), shard) for file, shard in plan_files(config).items()))\n"
     )
-    plans = {
-        subprocess.run(
+
+    def _plan_for_seed(seed: int) -> str:
+        return subprocess.run(
             [sys.executable, "-c", code],
             cwd=ROOT,
             env={**os.environ, "PYTHONHASHSEED": str(seed)},
@@ -512,8 +515,9 @@ def test_every_process_works_out_the_same_shard_plan() -> None:
             text=True,
             check=True,
         ).stdout
-        for seed in range(4)
-    }
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        plans = set(pool.map(_plan_for_seed, range(4)))
     assert len(plans) == 1
 
 

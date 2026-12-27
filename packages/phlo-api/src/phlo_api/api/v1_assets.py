@@ -3272,6 +3272,17 @@ async def _write_target(
     return ref.name, ref.hash
 
 
+def _automatic_job(jobs: list[str], *, best_first: bool) -> str:
+    """The job to use when nobody named one."""
+    implicit = jobs[:1] if best_first else [job for job in jobs if job.startswith("__ASSET_JOB")]
+    if len(implicit) != 1:
+        raise HTTPException(
+            status_code=422,
+            detail="No unique automatic asset job covers this selection. Select a named job explicitly.",
+        )
+    return implicit[0]
+
+
 async def _materialization_plan(
     request: Request,
     env: Environment,
@@ -3304,16 +3315,10 @@ async def _materialization_plan(
         # an orchestrator read model lists an asset's jobs best first, so the first one
         # that runs every selected asset is the one.
         common = set(jobs).intersection(*(set(node.get("jobNames", [])) for node in nodes))
-        if model is not None:
-            implicit = [name for name in root.get("jobNames", []) if name in common][:1]
-        else:
-            implicit = sorted(name for name in common if name.startswith("__ASSET_JOB"))
-        if len(implicit) != 1:
-            raise HTTPException(
-                status_code=422,
-                detail="No unique automatic asset job covers this selection. Select a named job explicitly.",
-            )
-        job_name = implicit[0]
+        job_name = _automatic_job(
+            [name for name in root.get("jobNames", []) if name in common],
+            best_first=model is not None,
+        )
     selector = {
         "pipelineName": job_name,
         "repositoryName": repository,
@@ -3423,7 +3428,7 @@ async def v1_asset_materialize(
     payload: MaterializeAssetAction,
     env: Environment = Query(),
 ) -> AssetActionResponse:
-    """Start a run that builds one asset. It takes a mode, or a job and its partition."""
+    """Start a run that builds one asset."""
     from phlo_api.api.operation_controls import (
         MutationDeferred,
         audit_operation,
@@ -3439,10 +3444,8 @@ async def v1_asset_materialize(
     target, repository_name, job_names = await _action_context(request, env, asset_id)
     auth = require_scope(request, "lakehouse:operate")
     if payload.mode is None and payload.job_name is None:
-        raise UnprocessableInputError(
-            "Say which mode (latest, backfill or full), or which job: "
-            f"{', '.join(sorted(job_names)) or 'this asset has none'}."
-        )
+        automatic = _automatic_job(job_names, best_first=active_read_model() is not None)
+        payload = payload.model_copy(update={"job_name": automatic})
     if payload.job_name is not None and payload.job_name not in job_names:
         raise NotFoundError("Job was not found for this asset.")
     enforce_rate_limit(auth["subject"], "materialize_asset")

@@ -23,7 +23,7 @@ _COMMENT = re.compile(r"(?:^|\s)#.*$")
 _ESCAPE = re.compile(r"\\([\\\"$nrt])")
 _ESCAPED = {"n": "\n", "r": "\r", "t": "\t"}
 # What no reader of these files treats specially.
-_PLAIN = re.compile(r"[^\s'\"$#\\`]*(?:[^\s'\"$\\`]+)*")
+_PLAIN = re.compile(r"(?:[^\s'\"$#\\`][^\s'\"$\\`]*)?")
 
 
 def _assignment(line: str) -> tuple[str, str] | None:
