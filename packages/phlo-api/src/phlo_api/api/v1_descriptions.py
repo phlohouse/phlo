@@ -8,7 +8,7 @@ once: nothing is built for it. Otherwise the change waits like any other.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Annotated, Any, Literal
 from urllib.parse import urlencode
@@ -24,6 +24,7 @@ from phlo.semantic.definitions import Dimension, Measure, Metric
 from phlo.semantic.errors import SemanticError
 from pydantic import Field, StringConstraints, ValidationError
 
+from phlo_api.api import v1_assets
 from phlo_api.api.operation_controls import project_root
 from phlo_api.api.v1_assets import AssetDetail, v1_asset_detail
 from phlo_api.api.v1_changes import (
@@ -85,22 +86,10 @@ async def v1_descriptions_save(
 ) -> SavedDescriptions:
     """Say what a table and its columns are."""
     table = await _table(request, env, body.asset_id)
-    if unknown := sorted(
-        {name.lower() for name in body.columns} - {column.name.lower() for column in table.columns}
-    ):
-        raise UnprocessableInputError(f"{table.id} has no column called {unknown[0]}.")
-    if body.description is None and not body.columns:
-        raise UnprocessableInputError("Nothing is different yet.")
-    words = WordsFor(
-        table=table.relation or table.id,
-        asset=table.id,
-        model_file=_model_file(table),
-        description=body.description,
-        columns=body.columns,
-    )
+    words = _words_for(table, body)
     count = len(body.columns) + (body.description is not None)
     note = f"Describe {table.id}" if count == 1 else f"Describe {table.id}: {count} descriptions"
-    return await _save(request, env, table.id, note, lambda root: plan_words(root, words))
+    return await _save(request, env, table.id, note, lambda root: plan_words(root, [words]))
 
 
 @router.post("/semantic/descriptions", response_model=SavedDescriptions)
@@ -148,6 +137,55 @@ async def v1_semantic_metrics_add(
     names = ", ".join(metric.name for metric in new.metrics) or table.id
     files = await asyncio.to_thread(_changed, lambda root: [semantic_edit.plan_metrics(root, new)])
     return await write_change(request, "semantic", files, f"Add metrics: {names}"[:4000])
+
+
+def _words_for(table: AssetDetail, said: NewDescriptions) -> WordsFor:
+    if unknown := sorted(
+        {name.lower() for name in said.columns} - {column.name.lower() for column in table.columns}
+    ):
+        raise UnprocessableInputError(f"{table.id} has no column called {unknown[0]}.")
+    if said.description is None and not said.columns:
+        raise UnprocessableInputError("Nothing is different yet.")
+    return WordsFor(
+        table=table.relation or table.id,
+        asset=table.id,
+        model_file=_model_file(table),
+        description=said.description,
+        columns=said.columns,
+    )
+
+
+async def keep_descriptions(
+    request: Request,
+    env: Environment,
+    several: list[NewDescriptions],
+    written_for: Mapping[tuple[str, str | None], str | None],
+) -> dict[str, Any]:
+    """Keep words for many tables as one change.
+
+    ``written_for`` is what each table, and each column by its name, said when the words were
+    written. What someone described since then is not written over.
+    """
+    # They are checked against the definitions as they are now, which are read once for all.
+    v1_assets.forget_assets()
+    reading = Request({**request.scope, "method": "GET"})
+    tables = await asyncio.gather(*(_table(reading, env, said.asset_id) for said in several))
+    words = []
+    for said, table in zip(several, tables, strict=True):
+        words.append(_words_for(table, said))
+        now = {None: table.description, **{item.name: item.description for item in table.columns}}
+        for column in [*([None] if said.description is not None else []), *said.columns]:
+            if (now.get(column) or None) != (written_for[said.asset_id, column] or None):
+                where = f"{column} in {words[-1].table}" if column else words[-1].table
+                raise ConflictError(
+                    f"Someone described {where} in the meantime. Leave it out here to keep that."
+                )
+    count = sum(len(one.columns) + (one.description is not None) for one in several)
+    files = await asyncio.to_thread(_changed, lambda root: plan_words(root, words))
+    about, what = "descriptions", f"{len(words)} tables"
+    if len(words) == 1:
+        about, what = words[0].asset, words[0].table
+    return await write_change(request, about, files, f"Describe {what}: {count} descriptions")
 
 
 async def _table(request: Request, env: Environment, asset_id: str) -> AssetDetail:

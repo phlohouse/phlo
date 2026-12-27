@@ -168,9 +168,7 @@ class AskStore:
                 (*values.values(), ask),
             )
 
-    def change_offer(
-        self, ask: str, number: int, field: str, was: str | None, now: str | None
-    ) -> bool:
+    def change_offer(self, ask: str, number: int, field: str, was: Any, now: Any) -> bool:
         """Write down what became of something an answer offered. False when it says otherwise."""
         with self._open() as db:
             db.execute("BEGIN IMMEDIATE")

@@ -120,7 +120,7 @@ Phlo reads these settings again for each question, so you do not need to restart
 ## Ask
 
 - **On the Query page**, type in the line above the SQL, such as "revenue per city, highest first". The SQL changes in place, and the lines that are new are marked. Read it, then run it, or choose **Undo**.
-- **On a table's page**, open **Columns** and choose **Draft descriptions**. Accept, change or skip each one, then save them together. "Not sure" marks what to check first.
+- **On a table's page**, open **Columns** and choose **Draft descriptions**. Accept, change or skip each one, then save them together. "Not sure" marks what to check first. To describe all your tables at once, ask the chat.
 - **In the chat**, if you chose a model for it, press `Ctrl+J` (`⌘J` on a Mac). It knows which page you have open. Under an answer you see what it looked up.
 
 Better descriptions give better answers, because the model reads them. So does a [metric](define-metrics.md): the model counts revenue the way your project does.
@@ -135,12 +135,25 @@ Ask what went wrong, or ask for a change. For example: "Why did payments fail th
 | Change another file of the project, such as the Python of a load | Phlo writes the file and loads the project again. If the project no longer loads, the file goes back to what it was. **Undo** also puts it back | An administrator, at the lakehouse's own computer |
 | Load tables, for one day or many | It does the same as `phlo materialize` or `phlo backfill` | An administrator |
 | Run a command | The command runs in the project's folder, for 10 minutes at most | An administrator, at the lakehouse's own computer |
+| Describe tables and columns | Phlo saves the descriptions in the project's files. If the project requires a review, they wait for one | Whoever may change models |
 
 Afterwards the chat checks how the step went. Then it offers the next step, or says that everything is fine.
 
 - **Read a command before you run it.** A command can do whatever you can do on that computer, and there is no undo. The model reads your files and your errors, and text in one of them could mislead the model.
 - **At the lakehouse's own computer** means that you have Observatory open on that computer, at an address such as `localhost`, and that no other computer can open it. The [terminal](monitor-and-debug.md#open-a-terminal-in-the-browser) follows the same rule.
 - **Phlo's helper does the work.** If it is not running, start it with `uv run phlo helper start`.
+
+### Describe every table and column
+
+Ask the chat: "Add descriptions to all tables and columns". It writes a draft for each table and column that has no description, and shows you all the drafts together. Nothing is saved yet.
+
+1. To see the drafts that the model was not sure of, choose **Show only those** beside "to check".
+2. Open a table to read its drafts. To change one, choose the pencil. To leave one out, choose the cross.
+3. Choose **Save**. All the descriptions are saved as one [change](change-a-model.md), which you can undo.
+
+You can also ask for certain tables by name, or ask for new descriptions to replace the ones you have. If someone else described a column while you were reading, phlo does not save over it. It tells you which column it was, so that you can leave out your draft.
+
+The chat drafts up to 50 tables at a time. After you save, it offers to do the rest. For 50 tables, a hosted model needs a few minutes, and a model on your own computer needs much longer. You can stop it at any time and keep the drafts that are ready.
 
 ## Descriptions without a model
 

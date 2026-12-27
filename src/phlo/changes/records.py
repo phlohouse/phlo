@@ -27,7 +27,11 @@ from phlo.hostjobs.store import write_private
 WRITTEN = Path(".phlo") / "state" / "changes"
 DONE = Path(".phlo") / "changes"
 MAX_FILE_BYTES = 256 * 1024
-# Twenty files, before and after, with room for what JSON writes in two characters.
+# Descriptions of many tables can take a small file for each.
+MAX_FILES = 1000
+# All of a change's text: twenty of the largest files, before and after.
+MAX_TEXT = 2 * 20 * MAX_FILE_BYTES
+# With room for what JSON writes in two characters.
 _MAX_BYTES = 24 * 1024 * 1024
 _ID = re.compile(r"^[a-z0-9_-]{1,100}-[0-9]{1,9}$")
 
@@ -84,7 +88,7 @@ class Change(BaseModel):
     by: str
     created_at: datetime
     updated_at: datetime
-    files: list[ChangedFile] = Field(min_length=1, max_length=20)
+    files: list[ChangedFile] = Field(min_length=1, max_length=MAX_FILES)
     asked: Asked | None = None
     decision: Decision | None = None
     comments: list[Comment] = Field(default_factory=list, max_length=500)

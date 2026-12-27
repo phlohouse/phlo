@@ -4,6 +4,7 @@ import { Link, useRouter } from '@tanstack/react-router'
 import {
   DatabaseIcon,
   FilePenLineIcon,
+  LetterTextIcon,
   SquareTerminalIcon,
   WorkflowIcon,
 } from 'lucide-react'
@@ -12,7 +13,12 @@ import { isOver } from '@/lib/data/api/host'
 import { diffLines, hunks } from '@/lib/line-diff'
 import { useFollowedJob } from '@/lib/use-followed-job'
 import { cn } from '@/lib/utils'
-import { errorWords, listed } from '@/lib/words'
+import { counted, errorWords, listed } from '@/lib/words'
+import {
+  DraftedWords,
+  draftCount,
+  useOwnWords,
+} from '@/components/ask/drafted-words'
 import { HostProgress } from '@/components/host/change-dialog'
 import { ActionButton } from '@/components/phlo/action-button'
 import { Button } from '@/components/ui/button'
@@ -28,6 +34,7 @@ const icons = {
   load: DatabaseIcon,
   file: FilePenLineIcon,
   models: WorkflowIcon,
+  descriptions: LetterTextIcon,
 }
 const words = {
   command: { do: 'Run it', doing: 'Running it', done: 'It ran.' },
@@ -41,6 +48,11 @@ const words = {
     do: 'Put it live',
     doing: 'Putting it live and building the tables',
     done: 'It is live, and the tables are built.',
+  },
+  descriptions: {
+    do: 'Save',
+    doing: 'Saving them',
+    done: 'Saved in the project’s files.',
   },
 }
 
@@ -56,6 +68,17 @@ function titleOf(offer: Offer) {
           : `, ${offer.first_day} to ${offer.last_day}`
       const names = listed(offer.tables)
       return `Load ${names}${offer.onwards ? ` and what is built from ${offer.tables.length > 1 ? 'them' : 'it'}` : ''}${days}`
+    }
+    case 'descriptions': {
+      const columns = offer.tables.reduce(
+        (sum, table) => sum + table.columns.length,
+        0,
+      )
+      const tables =
+        offer.tables.length === 1
+          ? offer.tables[0].table
+          : counted(offer.tables.length, 'table')
+      return `Describe ${tables}${columns ? `, ${counted(columns, 'column')}` : ''}`
     }
     default:
       return offer.files.length === 1 && offer.files[0].before === null
@@ -117,6 +140,8 @@ export function OfferCard({
     }
   }
   const at = { env, id: ask, number }
+  const own = useOwnWords()
+  const drafts = offer.kind === 'descriptions' ? offer.tables : []
   const Icon = icons[offer.kind]
   const say = words[offer.kind]
   return (
@@ -143,6 +168,13 @@ export function OfferCard({
       {offer.kind === 'file' || offer.kind === 'models'
         ? offer.files.map((file) => <Lines key={file.path} {...file} />)
         : null}
+      {offer.kind === 'descriptions' ? (
+        <DraftedWords
+          tables={offer.tables}
+          own={own}
+          open={!offer.change && !busy}
+        />
+      ) : null}
       <div className="flex flex-col gap-1.5 border-t border-line px-3 py-2">
         {offer.job ? (
           <HostProgress
@@ -167,9 +199,10 @@ export function OfferCard({
           offer={offer}
           job={job}
           busy={busy}
+          drafts={draftCount(drafts, own)}
           onDo={(keep) => {
             started.current = true
-            void act(() => doOffer({ data: { ...at, keep } }))
+            void act(() => doOffer({ data: { ...at, keep, words: own.words } }))
           }}
           onUndo={() => void act(() => undoOffer({ data: at }))}
         />
@@ -183,11 +216,13 @@ function DoButtons({
   kind,
   again,
   busy,
+  drafts,
   onDo,
 }: {
   kind: Offer['kind']
   again: boolean
   busy: boolean
+  drafts: number
   onDo: (keep: boolean) => void
 }) {
   return (
@@ -195,10 +230,14 @@ function DoButtons({
       <ActionButton
         size="sm"
         operation="v1_assistant_offer_do"
-        disabled={busy}
+        disabled={busy || (kind === 'descriptions' && !drafts)}
         onClick={() => onDo(false)}
       >
-        {again ? 'Try again' : words[kind].do}
+        {again
+          ? 'Try again'
+          : kind === 'descriptions'
+            ? `Save ${counted(drafts, 'description')}`
+            : words[kind].do}
       </ActionButton>
       {kind === 'models' && !again ? (
         <Button
@@ -223,6 +262,7 @@ function Buttons({
   offer,
   job,
   busy,
+  drafts,
   onDo,
   onUndo,
 }: {
@@ -230,6 +270,8 @@ function Buttons({
   offer: Offer
   job: HostJob | null
   busy: boolean
+  /** How many descriptions there are to save. */
+  drafts: number
   onDo: (keep: boolean) => void
   onUndo: () => void
 }) {
@@ -242,7 +284,13 @@ function Buttons({
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {isNew || again ? (
-        <DoButtons kind={offer.kind} again={again} busy={busy} onDo={onDo} />
+        <DoButtons
+          kind={offer.kind}
+          again={again}
+          busy={busy}
+          drafts={drafts}
+          onDo={onDo}
+        />
       ) : null}
       {offer.change ? (
         <Link

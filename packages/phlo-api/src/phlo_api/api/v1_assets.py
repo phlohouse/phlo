@@ -16,6 +16,7 @@ from typing import Annotated, Any, Literal
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 from phlo.capabilities.asset_roles import (
+    DESCRIPTION_TAG,
     FULL_REFRESH_TAG,
     READS_METADATA,
     SUPPORTED,
@@ -1530,6 +1531,12 @@ def _with_descriptions(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
             node = {
                 **node,
                 "description": said.description or node.get("description"),
+                # A person says what it is now, whatever phlo had made up.
+                "tags": [
+                    tag
+                    for tag in node.get("tags") or []
+                    if not (said.description and tag.get("key") == DESCRIPTION_TAG)
+                ],
                 _COLUMN_WORDS: said.columns,
             }
         found.append(node)

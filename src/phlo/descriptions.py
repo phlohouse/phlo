@@ -16,7 +16,7 @@ such as dbt's YAML, keeps them there instead
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -26,7 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from phlo.description_files import PlannedFile, WordsFor
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
-from phlo.yaml_edit import YamlNotEditable, put
+from phlo.yaml_edit import Put, YamlNotEditable, edit
 from phlo.yaml_reader import load_yaml
 from phlo.yaml_writer import dump_yaml
 
@@ -104,24 +104,31 @@ def described(root: Path, *names: str | None) -> Described | None:
     return next((known[name.lower()] for name in names if name and name.lower() in known), None)
 
 
-def plan_words(root: Path, words: WordsFor) -> list[PlannedFile]:
-    """The files that say ``words``. Raises :class:`PhloConfigError` when it takes a hand edit."""
+def plan_words(root: Path, several: Sequence[WordsFor]) -> list[PlannedFile]:
+    """The files that say all of it, a table each.
+
+    Raises :class:`PhloConfigError` when it takes a hand edit.
+    """
     from phlo.capabilities.model_promotion import TRANSFORMATION_PROVIDER_GROUP
     from phlo.installed_packages import entry_points
 
-    now = described(root, words.table, words.asset)
+    now = [(words, described(root, words.table, words.asset)) for words in several]
+    left = [words for words, there in now if there is None and words.model_file]
+    planned: list[PlannedFile] = []
     try:
-        if now is None and words.model_file:
-            for entry_point in entry_points(group=TRANSFORMATION_PROVIDER_GROUP):
-                planned = entry_point.load()().plan_descriptions(root, words)
-                if planned is not None:
-                    return planned
-        return [_planned(root, words, now)]
+        for entry_point in entry_points(group=TRANSFORMATION_PROVIDER_GROUP) if left else ():
+            files, left = entry_point.load()().plan_descriptions(root, left)
+            planned += files
+        for words, there in now:
+            if there is not None or not words.model_file or words in left:
+                planned.append(_planned(root, words, there))
     except YamlNotEditable as exc:
+        names = several[0].table if len(several) == 1 else f"{len(several)} tables"
         raise PhloConfigError(
-            message=f"The description of {words.table} could not be written",
+            message=f"The description of {names} could not be written",
             suggestions=[str(exc)],
         ) from exc
+    return planned
 
 
 def _planned(root: Path, words: WordsFor, now: Described | None) -> PlannedFile:
@@ -136,19 +143,20 @@ def _planned(root: Path, words: WordsFor, now: Described | None) -> PlannedFile:
             del content["columns"]
         return PlannedFile(f"{FOLDER}/{name}.yml", dump_yaml(content))
     text = (root / now.path).read_text(encoding="utf-8")
-    if words.description is not None:
-        text = put(text, ["description"], words.description)
+    edits = [] if words.description is None else [Put(["description"], words.description)]
     if words.columns:
         written = load_yaml(text).get("columns")
         if not written:
             # Nothing there yet that could be laid out in a way of its own.
-            data = {key: value for key, value in load_yaml(text).items() if key != "columns"}
-            text = dump_yaml({**data, "columns": dict(words.columns)})
-        else:
-            names = {name.lower(): name for name in written}
-            for name, said in words.columns.items():
-                text = put(text, ["columns", names.get(name.lower(), name)], said)
-    return PlannedFile(now.path, text)
+            data = load_yaml(edit(text, edits))
+            data.pop("columns", None)
+            return PlannedFile(now.path, dump_yaml({**data, "columns": dict(words.columns)}))
+        names = {name.lower(): name for name in written}
+        edits += [
+            Put(["columns", names.get(name.lower(), name)], said)
+            for name, said in words.columns.items()
+        ]
+    return PlannedFile(now.path, edit(text, edits))
 
 
 def _files(root: Path) -> list[Path]:

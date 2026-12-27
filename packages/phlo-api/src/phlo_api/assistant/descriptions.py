@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import AsyncIterator, Iterable, Mapping, Sequence
 from typing import Any
 
 from phlo_api.assistant.asking import ROWS, TEXT, Asking, answer_shape, many
@@ -31,14 +31,35 @@ async def describe_table(asking: Asking) -> dict[str, Any]:
     names = {name.lower() for name in given.get("columns") or ()}
     wanted = [
         column
-        for column in table["columns"]
+        for column in columns_of_people(table)
         if (column["name"].lower() in names if names else not column["description"])
-        and not column["name"].startswith(("_dlt_", "_phlo_"))
     ]
-    about = await _about(asking, table)
     result: dict[str, Any] = {"description": None, "columns": [], "of": len(wanted)}
-    if given.get("table"):
-        await asking.doing("Drafting what the table is")
+    async for doing in drafting(asking, table, wanted, result, whole=bool(given.get("table"))):
+        await asking.so_far(result)
+        await asking.doing(doing)
+    return result
+
+
+def columns_of_people(table: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The columns that phlo and its tools did not add for themselves."""
+    return [
+        column for column in table["columns"] if not column["name"].startswith(("_dlt_", "_phlo_"))
+    ]
+
+
+async def drafting(
+    asking: Asking,
+    table: dict[str, Any],
+    wanted: Sequence[dict[str, Any]],
+    result: dict[str, Any],
+    *,
+    whole: bool,
+) -> AsyncIterator[str]:
+    """Put drafts for a table in ``result``, a few at a time, and say what comes next."""
+    about = await _about(asking, table)
+    if whole:
+        yield "Drafting what the table is"
         answer = await asking.ask_for(
             _TASK,
             f"{about}\n\nDescribe the table {_name(table)} as a whole: what one row is, "
@@ -46,10 +67,9 @@ async def describe_table(asking: Asking) -> dict[str, Any]:
             answer_shape(text=TEXT, unsure=TEXT),
         )
         result["description"] = _draft(answer)
-        await asking.so_far(result)
     for first in range(0, len(wanted), _AT_ONCE):
         batch = wanted[first : first + _AT_ONCE]
-        await asking.doing(f"Drafting {first + 1} to {first + len(batch)} of {len(wanted)} columns")
+        yield f"Drafting {first + 1} to {first + len(batch)} of {len(wanted)} columns"
         listed = "\n".join(f"- {column['name']} ({column['type']})" for column in batch)
         answer = await asking.ask_for(
             _TASK,
@@ -62,8 +82,6 @@ async def describe_table(asking: Asking) -> dict[str, Any]:
             for column in batch
             if (draft := found.get(column["name"].lower())) is not None and draft["text"]
         ]
-        await asking.so_far(result)
-    return result
 
 
 async def describe_metrics(asking: Asking) -> dict[str, Any]:
@@ -222,4 +240,4 @@ def _counted(metric: dict[str, Any]) -> str:
     return ", ".join(said)
 
 
-__all__ = ["describe_metrics", "describe_table"]
+__all__ = ["columns_of_people", "describe_metrics", "describe_table", "drafting"]

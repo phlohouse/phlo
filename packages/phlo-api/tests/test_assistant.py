@@ -37,8 +37,17 @@ from security_test_support import (
 
 from phlo_api.api import operation_controls
 from phlo_api.api.v1_changes import NewChange
-from phlo_api.assistant import chat, failures, metric_ideas, model_ideas, sql, tidying, work
+from phlo_api.assistant import (
+    chat,
+    failures,
+    metric_ideas,
+    model_ideas,
+    sql,
+    tidying,
+    work,
+)
 from phlo_api.assistant import descriptions as drafts
+from phlo_api.assistant import project as project_tools
 from phlo_api.assistant.abilities import Abilities
 from phlo_api.assistant.asking import CODE, FILE_DATA, ROWS, Asking, Stopped, read_object, read_sql
 from phlo_api.assistant.failures import explain_failure
@@ -912,8 +921,12 @@ def _told(model: Model) -> str:
     ("may", "settings", "there"),
     [
         (Abilities(), {}, set()),
-        (Abilities(code=True), {}, {"list_files", "read_file", "search_files", "offer_edit"}),
-        (ALL, {"show_files": False}, {"offer_load", "offer_command"}),
+        (
+            Abilities(code=True),
+            {},
+            {"list_files", "read_file", "search_files", "offer_edit", "offer_descriptions"},
+        ),
+        (ALL, {"show_files": False}, {"offer_descriptions", "offer_load", "offer_command"}),
         (
             ALL,
             {},
@@ -922,6 +935,7 @@ def _told(model: Model) -> str:
                 "read_file",
                 "search_files",
                 "offer_edit",
+                "offer_descriptions",
                 "offer_load",
                 "offer_command",
             },
@@ -1086,6 +1100,146 @@ def test_a_change_holds_no_more_models_than_the_api_takes(
     (offer,) = found["offers"]
     assert len(offer["files"]) == 1 + NewChange.model_fields["also"].metadata[0].max_length
     assert "One change holds 20 models" in _told(model)
+
+
+class Drafter(Model):
+    """Offers descriptions when it is asked in the chat, and drafts whatever it is asked for."""
+
+    def __init__(self, *failing: str, **given: str) -> None:
+        call = {"tables": "", "rewrite": "", "why": "It helps."} | given
+        super().__init__([_call("offer_descriptions", **call), "Look them over."])
+        self.failing = failing
+
+    async def ask(
+        self, endpoint: ModelEndpoint, question: ModelQuestion, on_text: OnWords
+    ) -> ModelAnswer:
+        if question.shape is None:
+            return await super().ask(endpoint, question, on_text)
+        self.asked.append(question)
+        text = question.turns[0].text
+        if any(name in text for name in self.failing):
+            raise ModelUnavailable("The model is away.")
+        drafted: dict[str, Any] = {"text": "One row per day.", "unsure": ""}
+        if "columns" in question.shape["properties"]:
+            lines = text.split("in this order:")[1].splitlines()
+            names = [line[2:].split()[0] for line in lines if line.startswith("- ")]
+            unsure = {"city": "Of whom?"}
+            drafted = {
+                "columns": [
+                    {"name": name, "text": f"The {name}.", "unsure": unsure.get(name, "")}
+                    for name in names
+                ]
+            }
+        return ModelAnswer(ModelTurn("model", json.dumps(drafted)), read=1, wrote=1)
+
+
+@pytest.fixture
+def undescribed() -> Looks:
+    looks = _lakehouse()
+    tables = {
+        "daily_sales": _table("gold.daily_sales", {"city": None, "_dlt_id": None, "day": "Day."}),
+        "orders": _table("raw.orders", {"id": "Number."}),
+        "stock": _table("raw.stock", {"id": "Number.", "_phlo_row_id": None}, description="Stock."),
+        "report": _table("report", {"x": None}) | {"relation": None},
+    }
+    looks.answers["assets"]["items"] = [
+        {"id": name, "relation": table["relation"]} for name, table in tables.items()
+    ]
+    looks.answers |= {f"assets/{name}": table for name, table in tables.items()}
+    return looks
+
+
+def _drafted(found: dict[str, Any]) -> dict[str, tuple[bool, list[str]]]:
+    (offer,) = found["offers"]
+    return {
+        table["table"]: (
+            table["description"] is not None,
+            [one["name"] for one in table["columns"]],
+        )
+        for table in offer["tables"]
+    }
+
+
+def test_everything_without_a_description_is_drafted_at_once(
+    ask: Callable[..., Any], shop: Looks, undescribed: Looks
+) -> None:
+    model = Drafter()
+    found = ask(chat.answer, model, undescribed, text="Describe everything", may=ALL)
+    # Not what has one, what phlo added for itself, or what is no table.
+    assert _drafted(found) == {"gold.daily_sales": (True, ["city"]), "raw.orders": (True, [])}
+    assert [table["table"] for table in found["offers"][0]["tables"]] == [
+        "gold.daily_sales",
+        "raw.orders",
+    ]
+    city = found["offers"][0]["tables"][0]["columns"][0]
+    assert city == {"name": "city", "text": "The city.", "unsure": "Of whom?", "before": None}
+    assert "drafts for 2 tables and 1 columns" in _told(model)
+    assert "gold.daily_sales.city: Of whom?" in _told(model)
+
+
+def test_what_has_a_description_is_written_anew_only_when_asked(
+    ask: Callable[..., Any], shop: Looks, undescribed: Looks
+) -> None:
+    model = Drafter(tables="raw.stock")
+    found = ask(chat.answer, model, undescribed, text="Describe stock", may=ALL)
+    assert found["offers"] == []
+    assert "has a description already" in _told(model)
+
+    found = ask(
+        chat.answer, Drafter(tables="raw.stock", rewrite="yes"), undescribed, text="?", may=ALL
+    )
+    assert _drafted(found) == {"raw.stock": (True, ["id"])}
+    assert found["offers"][0]["tables"][0]["description"]["before"] == "Stock."
+
+
+def test_drafts_that_were_ready_stay_when_the_model_gives_up(
+    ask: Callable[..., Any], shop: Looks, undescribed: Looks
+) -> None:
+    model = Drafter("gold.daily_sales")
+    found = ask(chat.answer, model, undescribed, text="Describe everything", may=ALL)
+    assert found["offers"] == []
+    assert "The model is away." in _told(model)
+    model = Drafter("raw.orders", tables="gold.daily_sales, raw.orders", rewrite="yes")
+    # Its own server answers one at a time, so the first is ready before the second fails.
+    found = ask(chat.answer, model, undescribed, text="Describe everything", may=ALL)
+    assert _drafted(found) == {"gold.daily_sales": (True, ["city", "day"])}
+    assert "It stopped before all were drafted: The model is away." in _told(model)
+
+
+def test_the_first_that_goes_wrong_ends_the_others() -> None:
+    begun, ended = asyncio.Event(), []
+
+    async def work(item: str) -> None:
+        if item == "bad":
+            await begun.wait()
+            raise ModelUnavailable("Away.")
+        begun.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            ended.append(item)
+
+    with pytest.raises(ModelUnavailable):
+        asyncio.run(project_tools._some_at_once(["bad", "slow", "never"], work, 2))
+    assert ended == ["slow"]
+
+
+def test_very_many_tables_come_in_parts(
+    ask: Callable[..., Any], shop: Looks, undescribed: Looks
+) -> None:
+    tables = {f"t{number:02}": _table(f"raw.t{number:02}", {}) for number in range(53)}
+    undescribed.answers["assets"]["items"] = [
+        {"id": name, "relation": table["relation"]} for name, table in tables.items()
+    ]
+    undescribed.answers |= {f"assets/{name}": table for name, table in tables.items()}
+    model = Drafter()
+    found = ask(chat.answer, model, undescribed, text="Describe everything", may=ALL)
+    assert len(_drafted(found)) == 50
+    assert "3 more tables have none" in _told(model)
+    # What has a description already is only known to be left by its name.
+    model = Drafter(rewrite="yes")
+    ask(chat.answer, model, undescribed, text="Describe everything anew", may=ALL)
+    assert "raw.t50, raw.t51, raw.t52" in _told(model)
 
 
 def test_an_offer_can_be_taken_back(ask: Callable[..., Any], shop: Looks) -> None:

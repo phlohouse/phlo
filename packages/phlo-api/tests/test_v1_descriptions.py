@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from phlo.asks import AskStore
 from phlo.changes import live, records
 from phlo.descriptions import read_descriptions
 from phlo.hostjobs import store
@@ -38,7 +39,8 @@ def host(root: Path, monkeypatch: pytest.MonkeyPatch) -> Path:  # noqa: F811  # 
     _helper(root)
     [node] = asyncio.run(v1_assets._asset_nodes(None, "dev"))  # ty: ignore[invalid-argument-type]  # reason: the stand-in needs no request
     table = {"__typename": "TextMetadataEntry", "label": "target_table", "text": TABLE}
-    node["metadataEntries"].append(table)
+    schema = {"columns": [{"name": "id", "type": "BIGINT", "description": None}]}
+    node["metadataEntries"] += [table, {"label": "columns", "schema": schema}]
 
     async def nodes(location: str) -> list[dict[str, Any]]:
         return [node]
@@ -129,3 +131,101 @@ def test_a_change_can_have_several_models(host: Path) -> None:
     assert refused.status_code == 422
     assert "once" in json.dumps(refused.json())
     assert (host / FILE).exists()
+
+
+def _drafts(project: Path) -> str:
+    """A chat that offers words for a table and a column, written for what they say now."""
+    now = authenticated_client("admin").get(f"/api/v1/assets/{MODEL}?env=dev").json()
+    column = now["columns"][0]
+    table = {
+        "asset_id": MODEL,
+        "table": TABLE,
+        "description": {
+            "text": "One row per customer.",
+            "unsure": "",
+            "before": now["description"],
+        },
+        "columns": [
+            {
+                "name": column["name"],
+                "text": "Its number.",
+                "unsure": "",
+                "before": column["description"],
+            }
+        ],
+    }
+    offer = {"kind": "descriptions", "why": "", "tables": [table]}
+    asks = AskStore(project)
+    ask = asks.begin(
+        env="dev",
+        kind="chat",
+        person="test:admin",
+        role=None,
+        chat="c1",
+        given={"text": "Describe everything"},
+        provider="own",
+        model="words",
+    )
+    kept = offer | {"change": None, "job": None, "undo_job": None}
+    asks.end(ask, "done", said="Here.", result={"offers": [kept]})
+    return f"/api/v1/assistant/asks/{ask}/offers/0/do?env=dev"
+
+
+def _own(text: str, column: str | None = None) -> dict[str, object]:
+    return {"asset_id": MODEL, "column": column, "text": text}
+
+
+def test_the_drafts_of_the_chat_are_saved_as_someone_left_them(host: Path) -> None:
+    client = authenticated_client("admin")
+    do = _drafts(host)
+    nowhere = client.post(do, json={"words": [_own("x", "nowhere")]})
+    assert nowhere.status_code == 422
+    none = client.post(do, json={"words": [_own(""), _own("", "id")]})
+    assert none.status_code == 422
+    assert "nothing to save" in none.text
+
+    done = client.post(do, json={"words": [_own("My words."), _own("", "id")]})
+    assert done.status_code == 202, done.text
+    (offer,) = done.json()["result"]["offers"]
+    assert offer["change"] and offer["job"]
+    # The page shows what was saved.
+    assert offer["tables"][0]["description"]["text"] == "My words."
+    assert offer["tables"][0]["columns"] == []
+    change = records.get(host, offer["change"])
+    assert change is not None
+    live.put_live(host, change, by="host")
+    (said,) = read_descriptions(host).values()
+    assert (said.description, dict(said.columns)) == ("My words.", {})
+
+
+def test_what_a_person_says_replaces_what_phlo_made_up(host: Path) -> None:
+    [node] = asyncio.run(v1_assets._read_asset_nodes("phlo"))
+    node["tags"] = [{"key": "phlo/description", "value": "generated"}]
+    client = authenticated_client("admin")
+    assert _say(client, columns={"id": "Its number."}).status_code == 200
+    [still] = v1_assets._with_descriptions([node])
+    assert still["tags"] == node["tags"]
+    assert _say(client, description="One row per customer.").status_code == 200
+    [now] = v1_assets._with_descriptions([node])
+    assert now["tags"] == []
+
+
+def test_a_draft_does_not_write_over_what_someone_said_since(host: Path) -> None:
+    client = authenticated_client("admin")
+    do = _drafts(host)
+    assert _say(client, description="Someone's words.").status_code == 200
+    refused = client.post(do, json={})
+    assert refused.status_code == 409
+    assert f"Someone described {TABLE} in the meantime" in refused.text
+    left_out = client.post(do, json={"words": [_own("")]})
+    assert left_out.status_code == 202, left_out.text
+
+
+def test_drafts_wait_where_changes_are_reviewed_and_need_the_right_to_write(host: Path) -> None:
+    (host / "phlo.yaml").write_text("name: shop\nchanges:\n  review: required\n")
+    done = authenticated_client("admin").post(_drafts(host), json={})
+    assert done.status_code == 202, done.text
+    (offer,) = done.json()["result"]["offers"]
+    assert offer["change"] and offer["job"] is None
+    viewer = authenticated_client("viewer")
+    assert viewer.post(_drafts(host), json={}).status_code in {403, 404}

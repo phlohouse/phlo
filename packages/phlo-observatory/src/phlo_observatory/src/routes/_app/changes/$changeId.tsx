@@ -184,6 +184,7 @@ function plainTitle(change: Change) {
   const name = tableOf(change.model)
   if (change.builds)
     return change.new_model ? `A new table, ${name}` : `New SQL for ${name}`
+  if (change.model === 'descriptions') return 'What several tables are'
   return name === 'semantic' ? 'The project’s metrics' : `What ${name} is`
 }
 
