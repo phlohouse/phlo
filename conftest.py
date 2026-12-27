@@ -111,19 +111,6 @@ if importlib.util.find_spec("hypothesis") is not None:
 # Import fixtures from phlo_testing - these are auto-discovered by pytest
 
 
-def pytest_ignore_collect(collection_path: Path, config: pytest.Config) -> bool | None:
-    """Skip tests/integration before importing heavy service deps when integration tests are excluded."""
-    markexpr = (getattr(config.option, "markexpr", "") or "").strip()
-    if (
-        collection_path.is_dir()
-        and collection_path.name == "integration"
-        and "not integration" in markexpr
-        and "or " not in markexpr
-    ):
-        return True
-    return None
-
-
 def pytest_collection_modifyitems(items):
     """Service integration directories must not leak into the default unit lane."""
     missing = [
