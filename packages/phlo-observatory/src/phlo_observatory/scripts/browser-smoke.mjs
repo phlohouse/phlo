@@ -131,7 +131,11 @@ async function openBeside() {
   const both = JSON.stringify(['Tables', 'Runs'])
   await browser('open', `${base}/assets?env=staging`)
   await browser('wait', '--text', 'All 402')
-  await browser('click', '[aria-label="Open a page beside this one"]')
+  // It can be pressed once the page knows how much room there is.
+  const open = '[aria-label="Open a page beside this one"]:enabled'
+  await browser('wait', open)
+  await browser('click', open)
+  await browser('wait', '[aria-label="Search"]')
   await browser('fill', '[aria-label="Search"]', 'All runs')
   await browser('press', 'Enter')
   await browser('wait', '--text', 'What it holds up')
