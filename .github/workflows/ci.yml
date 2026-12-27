@@ -45,10 +45,13 @@ jobs:
       - name: Validate v1 support boundary
         run: python3 scripts/validate_support_manifest.py
 
-      - name: Check release notes and Markdown links
+      # phlohouse/website builds phlohouse.com/docs from docs/ on main.
+      - name: Check release notes, Markdown links, diagrams and ADR index
         run: |
           python3 scripts/release_changes_transformer.py --check
           python3 scripts/check_markdown_links.py
+          python3 -m scripts.docs_diagrams --check
+          python3 scripts/check_adr_index.py
 
       - name: Lint workflows with actionlint
         run: make actionlint

@@ -151,7 +151,6 @@ def test_full_graph_has_every_matrix_entry_and_new_required_lane():
     assert {name for name in jobs if "unit tests" in name} == UNIT_TEST_JOBS
     assert jobs >= NODE_JOBS
     assert {
-        "docs / docs / build",
         "ci / quality / source and file contracts",
         "containers / safety / container contracts",
     } <= jobs

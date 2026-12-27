@@ -42,8 +42,9 @@ pages and symptom-led diagnostics into troubleshooting pages. Preserve the
 links that let readers reach moved facts. Use British English, concrete Phlo
 terms, and runnable commands with their working directory and prerequisites.
 
-Read `pymdx.toml` and neighbouring `meta.json` files when changing navigation.
-The public docs source is `docs/`; `docs-site/` is generated output. For
+Read neighbouring `meta.json` files when changing navigation. The public docs
+source is `docs/`; phlohouse/website builds phlohouse.com/docs from it and keeps
+the menu in its `docs-site/nav.json`. For
 generated CLI or API reference, change the owning source or
 `scripts/generate_reference_docs.py`, then regenerate. Preserve generated-file
 boundaries instead of hand-editing their output.
@@ -60,7 +61,8 @@ Run the documentation checks in the
 ```bash
 uvx --from codespell==2.4.1 codespell --config=.codespellrc <changed-files>
 python3 scripts/check_markdown_links.py
-make docs-build
+python3 -m scripts.docs_diagrams --check
+make docs-reference-check
 git diff --check
 ```
 
@@ -70,7 +72,8 @@ or mutate shared state, inspect the implementation and available dry-run instead
 state that live execution remains unverified.
 
 When layout, navigation, or rendering changes, inspect the generated pages in
-the browser using the root Makefile's docs preview targets. Capture and inspect
+the browser: run `PHLO_DIR=<this checkout> npm run dev` in `docs-site/` of
+phlohouse/website. Capture and inspect
 affected states. A successful build alone does not prove readable rendering.
 
 ## 5. Report the preserved contract

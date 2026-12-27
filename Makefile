@@ -31,8 +31,6 @@ CORE_REGRESSION_PYTEST_ARGS ?= --tb=short
 QUICKSTART_SMOKE_PYTEST_ARGS ?= --tb=short
 LANE ?= all
 BASE ?= origin/main
-PYMDX_DOCS_DIR ?= docs-site
-PYMDX_DOCS_PORT ?= 3000
 PYTEST_WORKERS ?= auto
 PYTEST_DIST ?= worksteal
 PYTEST_TIMEOUT ?= 300
@@ -50,14 +48,14 @@ UNIT_TEST_PATHS ?=
 
 .PHONY: setup setup-js install test test-unit-shard test-coverage test-coverage-workspace \
 	test-coverage-postgres test-coverage-combine \
-	dagster superset hub minio pgweb trino nessie grafana prometheus api hasura openmetadata catalog docs-open \
+	dagster superset hub minio pgweb trino nessie grafana prometheus api hasura openmetadata catalog \
 	check lint lint-sql lint-python format-python typecheck-python \
 	dependency-refresh dependency-refresh-check \
 	check-example-locks \
 	validate-support-manifest \
 	lint-ts format-ts typecheck-ts test-core-regression test-quickstart-smoke fix-sql \
 	prek-install prek-run prek-files prek-validate zizmor actionlint docs-reference-generate docs-reference-check \
-	docs-generate docs-dev docs-build docs-serve docs-clean observatory-server
+	observatory-server
 
 # The web server that published phlo-observatory packages carry, so that a project can run
 # Observatory without containers. `uv build` puts it in the wheel when it is there.
@@ -185,11 +183,6 @@ api:
 hasura:
 	@open http://localhost:$${HASURA_PORT:-10011}/console
 
-docs: docs-serve
-
-docs-open:
-	@open http://localhost:$(PYMDX_DOCS_PORT)
-
 openmetadata:
 	@open http://localhost:$${OPENMETADATA_PORT:-10020}
 
@@ -201,26 +194,6 @@ docs-reference-generate:
 docs-reference-check:
 	uv run --locked python scripts/generate_reference_docs.py --check
 	uv run --locked python scripts/check_compatibility_surface.py
-
-# The ADR table is rendered into the index for the site only, then restored.
-# pymdx leaves out images, but the pages import them from ../images.
-docs-generate:
-	python3 scripts/check_adr_index.py --write
-	uv run --locked pymdx generate src/phlo --docs docs --output $(PYMDX_DOCS_DIR); \
-		status=$$?; git checkout -- docs/architecture/decisions/index.md; exit $$status
-	rm -rf $(PYMDX_DOCS_DIR)/content/docs/images
-	cp -R docs/images $(PYMDX_DOCS_DIR)/content/docs/images
-
-docs-dev: docs-generate
-	uv run --locked pymdx dev $(PYMDX_DOCS_DIR) --port $(PYMDX_DOCS_PORT)
-
-docs-build: docs-reference-check docs-generate
-	uv run --locked pymdx build $(PYMDX_DOCS_DIR)
-
-docs-serve: docs-dev
-
-docs-clean:
-	uv run --locked pymdx clean $(PYMDX_DOCS_DIR)
 
 # Linting targets
 lint: lint-python lint-sql

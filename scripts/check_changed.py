@@ -119,9 +119,10 @@ def commands(selection: dict[str, object], paths: set[str] | None = None) -> lis
         )
     if selection["docs"]:
         checks.append(["python3", "scripts/check_markdown_links.py"])
+        checks.append(["python3", "-m", "scripts.docs_diagrams", "--check"])
         checks.append(["python3", "scripts/check_adr_index.py"])
         checks.append(["python3", "scripts/release_changes_transformer.py", "--check"])
-        checks.append(["make", "docs-build"])
+        checks.append(["make", "docs-reference-check"])
     elif paths and any(path.startswith("changes/") for path in paths):
         checks.append(["python3", "scripts/check_markdown_links.py"])
         checks.append(["python3", "scripts/release_changes_transformer.py", "--check"])

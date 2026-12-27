@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Plan the release dependency refresh lanes without mutating dependency files.
 
-Read-only: scans every pyproject.toml (skipping .venv/dist/docs-site),
+Read-only: scans every pyproject.toml (skipping .venv/dist),
 maps each declared dependency to its patch or risk-managed lane, and
 reports locked versions and manifest locations as JSON or Markdown.
 Unmatched or missing-lock dependencies fail validation instead of
@@ -85,7 +85,7 @@ def _iter_requirement_strings(pyproject: dict[str, object]) -> list[str]:
 def _discover_manifests(repo_root: Path) -> dict[str, list[str]]:
     manifests: dict[str, list[str]] = {}
     for manifest in sorted(repo_root.glob("**/pyproject.toml")):
-        if any(part in {".venv", "dist", "docs-site"} for part in manifest.parts):
+        if any(part in {".venv", "dist"} for part in manifest.parts):
             continue
         try:
             pyproject = tomllib.loads(manifest.read_text(encoding="utf-8"))
