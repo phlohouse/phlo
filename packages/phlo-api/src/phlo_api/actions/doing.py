@@ -16,6 +16,8 @@ from typing import Any
 from uuid import uuid4
 
 from fastapi import HTTPException, Request
+from phlo.config.project import get_default_environment
+from phlo.exceptions import PhloConfigError
 from phlo.hostjobs import store
 from phlo.hostjobs.kinds import KINDS
 from phlo.project_files import NEW, digest
@@ -24,6 +26,8 @@ from phlo_api.actions.catalogue import Action, Call, call_of, the_action
 from phlo_api.actions.sending import MOST_BYTES, Answer, require_right, send
 from phlo_api.api.operation_controls import project_root, require_scope
 from phlo_api.api.page_origin import why_not_from_here
+from phlo_api.api.v1 import _targets
+from phlo_api.api.v1_file_tables import reload_project, tables_of_project
 from phlo_api.api.v1_host_jobs import ask_host
 from phlo_api.errors import ConflictError, ForbiddenError, PhloApiError
 
@@ -47,6 +51,8 @@ _STARTS_RUNS = frozenset(
     }
 )
 _RUN_WORKED, _RUN_ENDED = "SUCCESS", frozenset({"SUCCESS", "FAILURE", "CANCELED"})
+# Files that say what tables there are.
+_DEFINES = (".py", ".sql", ".yml", ".yaml")
 _NOT_DONE = frozenset({"conflict", "rejected", "skipped", "failed"})
 
 
@@ -120,11 +126,29 @@ async def _here(
     auth = require_scope(request, "admin")
     if why := await asyncio.to_thread(why_not_from_here, request, auth, project_root()):
         raise ForbiddenError(f"This works only at the lakehouse's own computer. {why}")
-    details = dict(given)
-    if action.runs == "file":
-        details["was"] = NEW if was is None else digest(was)
+    if action.runs != "file":
+        return await _job_over(action, (await ask_host(auth, action.kind, dict(given)))["id"], tell)
+    # Only a file that comes or goes brings other tables.
+    other = was is None or given.get("content") is None
+    before = await tables_of_project() if other else None
+    details = {**given, "was": NEW if was is None else digest(was)}
     job = await ask_host(auth, action.kind, details)
-    return await _job_over(action, job["id"], tell)
+    outcome = await _job_over(action, job["id"], tell)
+    if outcome.done and str(given["path"]).endswith(_DEFINES):
+        return await _read_again(outcome, before)
+    return outcome
+
+
+async def _read_again(outcome: Outcome, before: frozenset[str] | None) -> Outcome:
+    """The next step can need a table that the new file defines, so phlo has to know it."""
+    try:
+        location = _targets()[get_default_environment()].dagster_location
+        await reload_project(location, before=before)
+    except (PhloApiError, HTTPException, PhloConfigError, KeyError) as exc:
+        why = str(exc.detail) if isinstance(exc, HTTPException) else str(exc)
+        said = f"The file is written, but the orchestrator has not read it yet: {why}"
+        return Outcome(True, said, outcome.result)
+    return outcome
 
 
 async def _job_over(action: Action, job_id: str, tell: Tell) -> Outcome:

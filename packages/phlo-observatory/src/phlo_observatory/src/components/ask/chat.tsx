@@ -8,6 +8,7 @@ import {
   DatabaseIcon,
   FileCodeIcon,
   HistoryIcon,
+  MessageCircleIcon,
   SearchIcon,
   SparklesIcon,
   SquareIcon,
@@ -34,6 +35,7 @@ import { cn } from '@/lib/utils'
 import { counted, errorWords, tableName } from '@/lib/words'
 import { useAssistant } from '@/components/ask/assistant'
 import { OfferCard } from '@/components/ask/offers'
+import { PageButtons, usePageOpener } from '@/components/ask/pages'
 import { SetupDialog, useAssistantChoices } from '@/components/ask/setup'
 import { SqlText } from '@/components/ask/sql-text'
 import { Markdown } from '@/components/notebooks/markdown'
@@ -62,6 +64,7 @@ const stepIcons = {
   query: CodeIcon,
   file: FileCodeIcon,
   offer: WrenchIcon,
+  said: MessageCircleIcon,
 }
 
 /** What the page beside the chat is about, as the chat takes it along. */
@@ -222,6 +225,9 @@ function Chat({
   const [listing, setListing] = React.useState(false)
   // What was done and that the chat has not gone on from yet.
   const [done, setDone] = React.useState<Array<Done>>([])
+  const opener = usePageOpener(env)
+  // The answer whose page did not open, for what is on the one that someone has open.
+  const [kept, setKept] = React.useState<string | null>(null)
   const { asked } = asking
   const all = asked ? [...before, asked] : before
   const chat = all.at(-1)?.chat ?? undefined
@@ -233,6 +239,13 @@ function Chat({
     setListing(false)
     setDone([])
   }
+  /** Begins an answer, and opens the page that it ends with. */
+  const answer = async (begin: () => Promise<Ask>) => {
+    opener.begin()
+    const last = await asking.run(begin)
+    const parts = chatPartsSchema.safeParse(last?.result ?? {})
+    if (last && parts.success && opener.end(parts.data.pages)) setKept(last.id)
+  }
   const ask = async (words: string, about: AskAbout) => {
     if (asking.busy || !words.trim()) return
     setBefore(all)
@@ -240,7 +253,7 @@ function Chat({
     setText('')
     setListing(false)
     let went = false
-    await asking.run(async () => {
+    await answer(async () => {
       const first = await askAssistant({
         data: { env, ask: { kind: 'chat', text: words, chat, about } },
       })
@@ -256,7 +269,7 @@ function Chat({
   }
   const goOn = async (after: Done) => {
     setBefore(all)
-    await asking.run(() =>
+    await answer(() =>
       askAssistant({ data: { env, ask: { kind: 'chat', chat, after } } }),
     )
   }
@@ -311,6 +324,7 @@ function Chat({
           all={all}
           sent={sent}
           asking={asking}
+          kept={kept}
           onAsk={(words) => void ask(words, {})}
           onDone={(one) => setDone((now) => [...now, one])}
         />
@@ -340,6 +354,7 @@ function Talk({
   all,
   sent,
   asking,
+  kept,
   onAsk,
   onDone,
 }: {
@@ -347,6 +362,7 @@ function Talk({
   all: Array<Ask>
   sent: string | null
   asking: Asking
+  kept: string | null
   onAsk: (words: string) => void
   onDone: (done: Done) => void
 }) {
@@ -362,7 +378,13 @@ function Talk({
           <Marker>{dayAndClock(all[0].asked_at, zone)}</Marker>
         ) : null}
         {all.map((one) => (
-          <Exchange key={one.id} env={env} ask={one} onDone={onDone} />
+          <Exchange
+            key={one.id}
+            env={env}
+            ask={one}
+            kept={one.id === kept}
+            onDone={onDone}
+          />
         ))}
         {sent ? <Asked>{sent}</Asked> : null}
         {asking.trouble && last?.state !== 'failed' ? (
@@ -387,14 +409,16 @@ function Asked({ children }: { children: string }) {
 function Exchange({
   env,
   ask,
+  kept,
   onDone,
 }: {
   env: Env
   ask: Ask
+  kept: boolean
   onDone: (done: Done) => void
 }) {
   const parts = chatPartsSchema.safeParse(ask.result ?? {})
-  const { steps, queries, offers, tables } = parts.success
+  const { steps, queries, offers, pages, tables } = parts.success
     ? parts.data
     : chatPartsSchema.parse({})
   const working = ask.state === 'working'
@@ -425,7 +449,7 @@ function Exchange({
         <MessageContent>
           {steps.length ? (
             <Fold
-              title={`Looked up ${counted(steps.length, 'thing')}`}
+              title={`Looked up ${counted(steps.filter(({ kind }) => kind !== 'said').length, 'thing')}`}
               open={working}
               className="text-muted-foreground"
             >
@@ -470,6 +494,7 @@ function Exchange({
                   onOver={() => onDone({ ask: ask.id, number })}
                 />
               ))}
+          {working ? null : <PageButtons env={env} pages={pages} kept={kept} />}
           {working ? (
             <Said className="flex items-center gap-2">
               <span className="size-1.5 animate-pulse rounded-full bg-link" />

@@ -10,6 +10,7 @@ from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
+from unittest.mock import AsyncMock
 
 import pytest
 import yaml
@@ -23,6 +24,7 @@ from phlo_api.actions import kept, requests, words
 from phlo_api.actions.levels import may_be_auto
 from phlo_api.actions.signing import SIGNED_ACTIONS
 from phlo_api.api import operation_controls
+from phlo_api.errors import BadGatewayError
 from phlo_api.main import app
 from phlo_api.security_manifest import HTTP_ROUTE_KEY_MANIFEST
 
@@ -440,6 +442,34 @@ def test_a_file_shows_what_changes_and_can_be_undone(root: Path, admin: TestClie
     assert _read(admin, request)["undone_by"] == undo["id"]
     again = admin.post(f"/api/v1/action-requests/{request['id']}/undo")
     assert again.status_code == 409
+
+
+def test_the_next_step_knows_what_a_new_file_defines(
+    root: Path, admin: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    doing = sys.modules["phlo_api.actions.doing"]
+    reload = AsyncMock()
+    monkeypatch.setattr(doing, "tables_of_project", AsyncMock(return_value=frozenset({"orders"})))
+    monkeypatch.setattr(doing, "reload_project", reload)
+
+    def write(path: str) -> Any:
+        request = _ask(admin, _step("project_file_write", path=path, content="x = 1\n")).json()
+        _decide(admin, request)
+        _finish(root, "files.write")
+        return _until(admin, request, "done", "failed")
+
+    write("notes.md")
+    reload.assert_not_awaited()
+    # What a changed file defines was there before, so nobody waits for that.
+    write("workflows/shop.py")
+    reload.assert_awaited_with("phlo", before=None)
+    write("workflows/new.py")
+    reload.assert_awaited_with("phlo", before=frozenset({"orders"}))
+
+    reload.side_effect = BadGatewayError("It does not answer.")
+    done = write("workflows/newer.py")
+    assert done["state"] == "done"
+    assert "has not read it yet: It does not answer." in done["steps"][0]["said"]
 
 
 def test_a_file_that_changed_since_is_left_alone(root: Path, admin: TestClient) -> None:

@@ -24,6 +24,8 @@ A model that reads files and changes things is a risk of another kind. A text in
 6. **Code goes to the model, data does not.** `show_files` is on by default, because the SQL of models went out already and the chat is of little use without the rest. It covers code and settings files. What is in a data file falls under `show_rows`, which is off, and needs an administrator. Names that suggest a password, folders that start with a dot, and links are not there at all.
 7. **The chat goes on by itself after a step.** It hears how the step went, checks the result and offers the next one. Every step still waits for its own button.
 8. **Descriptions are the one offer that a person edits.** They are words for people, not code, and there can be hundreds. So each table is folded, those that the model was not sure of can be shown alone, and the request carries the texts that the person changed or left out. It can only name drafts of that offer, and none is saved over what someone wrote since.
+9. **It chooses, and says what it chose.** A person sees every step before it happens, so a question about a name or a folder only costs them time. The chat asks when it cannot find something out and a wrong choice would give them something that they did not want. It knows which environment is open.
+10. **The chat may open a page, and nothing on it.** It names a page from a fixed list, and phlo checks that the thing is there for this person. It opens by itself only when they asked for that, and never over something that they typed. Otherwise there is a button.
 
 ## Consequences
 
