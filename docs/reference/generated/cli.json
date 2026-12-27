@@ -18850,6 +18850,16 @@
       "package": "phlo",
       "parameters": [
         {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "token",
+          "nargs": 1,
+          "options": [],
+          "required": false,
+          "type": "text"
+        },
+        {
           "default": false,
           "envvar": null,
           "help": "Return a structured result.",
@@ -18874,7 +18884,7 @@
         "json": true
       },
       "command": "phlo upgrade plan",
-      "description": "Review an upgrade without changing anything.",
+      "description": "Review an upgrade, with what is new in phlo, without changing anything.",
       "kind": "command",
       "package": "phlo",
       "parameters": [

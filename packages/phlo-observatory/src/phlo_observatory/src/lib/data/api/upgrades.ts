@@ -11,6 +11,50 @@ const moveSchema = z.object({
 })
 export type Move = z.infer<typeof moveSchema>
 
+const noteSchema = z.object({
+  // The tools it is about. Empty for phlo itself.
+  about: z.array(z.string()),
+  text: z.string(),
+})
+export type ReleaseNote = z.infer<typeof noteSchema>
+
+const whatsNewSchema = z.object({
+  // Why the notes could not be read. The upgrade itself can still go on.
+  problem: z.string().nullable(),
+  from_at: z.string().nullable(),
+  to_at: z.string().nullable(),
+  link: z.string().nullable(),
+  sections: z.array(
+    z.object({
+      name: z.enum([
+        'Added',
+        'Changed',
+        'Deprecated',
+        'Removed',
+        'Fixed',
+        'Security',
+      ]),
+      // A long section holds only the first of its notes.
+      count: z.number(),
+      notes: z.array(noteSchema),
+    }),
+  ),
+  left_out: z.number(),
+})
+export type WhatsNew = z.infer<typeof whatsNewSchema>
+
+/** Newer packages for a lakehouse without containers, where nothing else changes. */
+const newerSchema = z.object({
+  token: z.string(),
+  created_at: z.string(),
+  from: z.string(),
+  to: z.string(),
+  packages: z.array(moveSchema),
+  // Null when phlo itself stays as it is.
+  whats_new: whatsNewSchema.nullable(),
+})
+export type NewerPackages = z.infer<typeof newerSchema>
+
 const planSchema = z.object({
   token: z.string(),
   created_at: z.string(),
@@ -28,6 +72,7 @@ const planSchema = z.object({
   services: z.array(z.string()),
   blockers: z.array(z.string()),
   not_answering: z.array(z.string()),
+  whats_new: whatsNewSchema.nullable(),
 })
 export type UpgradePlan = z.infer<typeof planSchema>
 
@@ -66,6 +111,7 @@ const upgradesSchema = lookSchema(
     command: z.string().nullable(),
     looked: z.object({ at: z.string(), newest: z.string() }).nullable(),
     plan: planSchema.nullable(),
+    newer: newerSchema.nullable(),
     upgrades: z.array(upgradeSchema),
   }),
 )

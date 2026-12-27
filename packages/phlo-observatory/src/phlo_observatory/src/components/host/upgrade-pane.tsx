@@ -3,19 +3,32 @@ import { ByAdmins } from '@/components/host/ask-block'
 import { Bullets } from '@/components/host/change-dialog'
 import { FileChanges } from '@/components/host/file-changes'
 import { PointList } from '@/components/host/points'
+import { WhatsNewBlock } from '@/components/host/whats-new'
 import { Button } from '@/components/ui/button'
 import { FactStrip } from '@/components/ui/facts'
 import { Fold } from '@/components/ui/fold'
 import { StateMark } from '@/components/ui/marks'
 import { Notice } from '@/components/ui/notice'
-import { Block, BlockPair, PickHeader } from '@/components/ui/split'
+import { Block, BlockPair, Pane, PickHeader } from '@/components/ui/split'
 import { DataTable } from '@/components/ui/table'
 import { markOf } from '@/lib/marks'
 import { moment, span } from '@/lib/time'
-import { imagePoints, outcome, warnings, when } from '@/lib/upgrades'
+import {
+  imagePoints,
+  newerWords,
+  outcome,
+  warnings,
+  when,
+} from '@/lib/upgrades'
 import { counted } from '@/lib/words'
+import type * as React from 'react'
 import type { Steps } from '@/components/activity/cause'
-import type { Move, Upgrade, UpgradePlan } from '@/lib/data/api/upgrades'
+import type {
+  Move,
+  NewerPackages,
+  Upgrade,
+  UpgradePlan,
+} from '@/lib/data/api/upgrades'
 
 const steps = [
   'Count the rows of every table, and make a full backup.',
@@ -67,6 +80,7 @@ export function PlanPane({
           {warning}
         </Notice>
       ))}
+      {plan.whats_new ? <WhatsNewBlock notes={plan.whats_new} /> : null}
       <Changes plan={plan} />
       <BlockPair>
         <Block title="How it goes">
@@ -96,6 +110,55 @@ export function PlanPane({
         onRun={disabled || blocked ? null : onStart}
       />
     </>
+  )
+}
+
+/** The newer packages of a lakehouse without containers, with what is new in them. */
+export function NewerPane({
+  newer,
+  above,
+  zone,
+  now,
+  disabled,
+  helperRuns,
+  onStart,
+}: {
+  newer: NewerPackages
+  above: React.ReactNode
+  zone: string
+  now: string
+  disabled: boolean
+  helperRuns: boolean
+  onStart: () => void
+}) {
+  const { title, more } = newerWords(newer, zone)
+  return (
+    <Pane>
+      {above}
+      <PickHeader
+        mark={<StateMark tone="now" />}
+        title={title}
+        actions={
+          <Button disabled={disabled} onClick={onStart}>
+            Upgrade
+          </Button>
+        }
+      >
+        {more} Nothing is installed yet. phlo looked at{' '}
+        {moment(newer.created_at, zone, now)}.
+      </PickHeader>
+      {newer.whats_new ? <WhatsNewBlock notes={newer.whats_new} /> : null}
+      <Block title="What will change">
+        <Fold title={counted(newer.packages.length, 'newer package')}>
+          <Moves label="Packages" moves={newer.packages} />
+        </Fold>
+      </Block>
+      <ByAdmins
+        command={`phlo upgrade packages ${newer.token}`}
+        helperRuns={helperRuns}
+        onRun={disabled ? null : onStart}
+      />
+    </Pane>
   )
 }
 

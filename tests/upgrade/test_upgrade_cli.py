@@ -174,3 +174,74 @@ def test_plan_says_so_when_there_is_nothing_newer(monkeypatch, tmp_path) -> None
     looked = json.loads((tmp_path / ".phlo/upgrades/looked.json").read_text())
     assert looked["newest"] == "0.20.0"
     assert "nothing to upgrade" in CliRunner().invoke(cli, ["upgrade", "plan"]).output
+
+
+NOTES = {
+    "problem": None,
+    "from_at": None,
+    "to_at": None,
+    "link": "https://github.com/phlohouse/phlo/compare/a...b",
+    "sections": [
+        {
+            "name": "Fixed",
+            "count": 30,
+            "notes": [{"about": ["phlo-api"], "text": f"Fix {n}"} for n in range(12)],
+        }
+    ],
+    "left_out": 2,
+}
+NEWER = {
+    "token": "0123456789abcdef",
+    "from": "0.20.0",
+    "to": "0.21.0",
+    "packages": [{"name": "more", "before": None, "after": "2"}],
+    "whats_new": NOTES,
+}
+
+
+@pytest.fixture
+def puddle(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("phlo.config.project.runs_without_containers", lambda _root: True)
+    return tmp_path
+
+
+def test_a_plan_without_containers_shows_what_is_new(monkeypatch, puddle) -> None:
+    monkeypatch.setattr("phlo.upgrade.packages.plan_packages", lambda _root, _report: NEWER)
+    said = CliRunner().invoke(cli, ["upgrade", "plan"]).output
+    assert "more: - -> 2" in said
+    assert "Fixed (30)" in said
+    assert "- phlo-api: Fix 9" in said
+    assert "Fix 10" not in said
+    assert "and 20 more" in said
+    assert "Left out: 2" in said
+    assert "compare/a...b" in said
+    assert "phlo upgrade packages 0123456789abcdef" in said
+    answer = json.loads(CliRunner().invoke(cli, ["upgrade", "plan", "--json"]).stdout)
+    assert (answer["status"], answer["data"]) == ("planned", NEWER)
+
+
+def test_a_plan_without_containers_and_nothing_newer(monkeypatch, puddle) -> None:
+    monkeypatch.setattr("phlo.upgrade.packages.plan_packages", lambda _root, _report: None)
+    monkeypatch.setattr("phlo.upgrade.packages.installed_phlo", lambda _root: "0.21.0")
+    result = CliRunner().invoke(cli, ["upgrade", "plan", "--json"])
+    answer = json.loads(result.stdout)
+    assert (answer["status"], answer["data"]) == ("up_to_date", {"release": "0.21.0"})
+    refused = CliRunner().invoke(cli, ["upgrade", "plan", "--to", "0.20.0"])
+    assert refused.exit_code == 1
+    assert "pyproject.toml chooses the version" in refused.output
+
+
+def test_a_plan_with_containers_keeps_its_notes_for_the_page(monkeypatch, tmp_path) -> None:
+    from phlo.upgrade import overview
+
+    (tmp_path / "uv.lock").write_bytes(b"old")
+    planned = tmp_path / engine.UPGRADES_DIR / "abc" / "project"
+    planned.mkdir(parents=True)
+    (planned / "uv.lock").write_bytes(b"new")
+    asked = []
+    monkeypatch.setattr(overview, "whats_new", lambda *locks: asked.append(locks) or NOTES)
+    assert overview.keep_whats_new(tmp_path, "abc") == NOTES
+    assert asked == [(b"old", b"new")]
+    assert overview._whats_new(tmp_path, "abc") == NOTES
+    assert overview._whats_new(tmp_path, "def") is None

@@ -6177,25 +6177,27 @@ Upgrade a lakehouse that runs without containers, such as a puddle.
 
 It backs the lakehouse up, installs the newest packages that the project
 accepts, and starts the services again. If a step fails, the packages of
-before come back.
+before come back. `phlo upgrade plan` shows them first, with what is new,
+and gives a token that installs exactly what it showed.
 
 Examples:
     phlo upgrade packages
 ```
 
 ```console
-phlo upgrade packages [OPTIONS]
+phlo upgrade packages [OPTIONS] [TOKEN]
 ```
 
 Supports `--json`.
 
 | Parameter | Description | Default |
 | --- | --- | --- |
+| `TOKEN` |  |  |
 | `--json` | Return a structured result. |  |
 
 ## `phlo upgrade plan`
 
-Review an upgrade without changing anything.
+Review an upgrade, with what is new in phlo, without changing anything.
 
 ```console
 phlo upgrade plan [OPTIONS]

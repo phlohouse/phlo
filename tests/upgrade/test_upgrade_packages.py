@@ -11,7 +11,8 @@ import pytest
 
 from phlo.upgrade import packages
 from phlo.upgrade.engine import UpgradeError
-from phlo.upgrade.packages import upgrade_packages
+from phlo.upgrade.overview import overview
+from phlo.upgrade.packages import plan_packages, planned_packages, upgrade_packages
 
 OLD = '[[package]]\nname = "phlo"\nversion = "1.0"\nsource = {git = "https://x/phlo#aaaaaaaaaa"}\n'
 NEW = OLD.replace("aaaaaaaaaa", "bbbbbbbbbb") + '[[package]]\nname = "more"\nversion = "2"\n'
@@ -41,6 +42,7 @@ class Computer:
 @pytest.fixture
 def computer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Computer:
     (tmp_path / "uv.lock").write_text(OLD)
+    monkeypatch.setattr("phlo.upgrade.overview.runs_without_containers", lambda _root: True)
     computer = Computer(tmp_path)
     monkeypatch.setattr(packages, "require_uv_project", lambda _root: "uv")
     monkeypatch.setattr(packages.subprocess, "run", computer.run)
@@ -107,3 +109,59 @@ def test_it_says_what_to_do_when_going_back_fails_too(computer: Computer) -> Non
     with pytest.raises(UpgradeError, match="going back stopped too") as failure:
         upgrade_packages(computer.root, lambda _line: None)
     assert "uv sync" in (failure.value.hint or "")
+
+
+@pytest.fixture
+def notes(computer: Computer, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    (computer.root / "pyproject.toml").write_text("")
+    found = {"problem": None, "sections": [], "left_out": 0, "link": None}
+    monkeypatch.setattr(packages, "whats_new", lambda _before, _after: found)
+    return found
+
+
+def test_a_plan_installs_nothing_and_says_what_is_new(
+    computer: Computer, notes: dict[str, Any]
+) -> None:
+    plan = plan_packages(computer.root, lambda _line: None)
+    assert plan is not None
+    assert (plan["from"], plan["to"]) == ("1.0 (aaaaaaa)", "1.0 (bbbbbbb)")
+    assert plan["packages"][0] == {"name": "more", "before": None, "after": "2"}
+    assert plan["whats_new"] == notes
+    assert computer.ran == ["lock --upgrade"]
+    assert (computer.root / "uv.lock").read_text() == OLD
+    seen = overview(computer.root)
+    assert (seen["release"], seen["newer"]) == ("1.0 (aaaaaaa)", plan)
+    assert seen["upgrades"] == []
+
+
+def test_a_plan_with_nothing_newer_forgets_the_one_before(
+    computer: Computer, notes: dict[str, Any]
+) -> None:
+    plan_packages(computer.root, lambda _line: None)
+    computer.newest = OLD
+    assert plan_packages(computer.root, lambda _line: None) is None
+    assert planned_packages(computer.root) is None
+
+
+def test_it_installs_what_was_shown_and_not_what_came_out_since(
+    computer: Computer, notes: dict[str, Any]
+) -> None:
+    plan = plan_packages(computer.root, lambda _line: None)
+    assert plan is not None
+    computer.newest = NEW.replace("bbbbbbbbbb", "cccccccccc")
+    done = upgrade_packages(computer.root, lambda _line: None, plan["token"])
+    assert done.after == "1.0 (bbbbbbb)"
+    assert (computer.root / "uv.lock").read_text() == NEW
+    assert computer.ran.count("lock --upgrade") == 1
+    # It is installed now, so it is not newer any more.
+    assert planned_packages(computer.root) is None
+
+
+def test_a_plan_from_before_a_change_is_refused(computer: Computer, notes: dict[str, Any]) -> None:
+    plan = plan_packages(computer.root, lambda _line: None)
+    assert plan is not None
+    (computer.root / "pyproject.toml").write_text("[project]")
+    with pytest.raises(UpgradeError, match="packages changed") as failure:
+        upgrade_packages(computer.root, lambda _line: None, plan["token"])
+    assert "phlo upgrade plan" in (failure.value.hint or "")
+    assert (computer.root / "uv.lock").read_text() == OLD

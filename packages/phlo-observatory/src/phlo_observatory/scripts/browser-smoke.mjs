@@ -208,6 +208,7 @@ async function lookAfter() {
   await browser('wait', '--text', 'This lakehouse runs phlo 0.20.0')
   await press('Look for a newer phlo')
   await browser('wait', '--text', 'Upgrade phlo from 0.20.0 to 0.21.0')
+  await browser('wait', '--text', 'Try a model change on a private copy')
   await capture('01q-upgrade')
   await press('Upgrade to 0.21.0')
   await confirm('Upgrade now')

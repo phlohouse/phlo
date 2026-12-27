@@ -1,8 +1,44 @@
 /** Says in words what an upgrade changes, and how one went. */
-import { ago, moment } from './time'
+import { ago, day, moment } from './time'
 import { counted, listed, sentence } from './words'
 import type { Tone } from './data/types'
-import type { Move, Upgrade, UpgradePlan, Upgrades } from './data/api/upgrades'
+import type {
+  Move,
+  NewerPackages,
+  Upgrade,
+  UpgradePlan,
+  Upgrades,
+  WhatsNew,
+} from './data/api/upgrades'
+
+/** What the sections of the release notes are called on a page. */
+export const newest: Record<WhatsNew['sections'][number]['name'], string> = {
+  Added: 'New',
+  Changed: 'Changed',
+  Deprecated: 'Going away later',
+  Removed: 'Removed',
+  Fixed: 'Fixed',
+  Security: 'Security',
+}
+
+/** Says what newer packages bring, in a title and a line below it. */
+export function newerWords(
+  { from, to, packages, whats_new: notes }: NewerPackages,
+  zone: string,
+): { title: string; more: string } {
+  if (from === to)
+    return {
+      title: counted(packages.length, 'newer package'),
+      more: `phlo itself stays at ${to}.`,
+    }
+  return {
+    title: `phlo ${from} to ${to}`,
+    more:
+      notes?.from_at && notes.to_at
+        ? `Yours is from ${day(notes.from_at, zone)}, and this one is from ${day(notes.to_at, zone)}.`
+        : '',
+  }
+}
 
 /** The version at the end of an image, such as 18.5 of postgres:18.5-alpine. */
 export function imageVersion(image: string | null) {
