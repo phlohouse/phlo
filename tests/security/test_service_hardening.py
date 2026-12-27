@@ -126,7 +126,7 @@ def test_socket_proxies_list_only_the_containers_of_their_own_project() -> None:
     for path, document in manifests():
         configs = [
             path.parent / file["source"]
-            for file in document.get("files", [])
+            for file in document.get("files") or []
             if file["source"] == "docker-proxy.cfg"
         ]
         for config in configs:
