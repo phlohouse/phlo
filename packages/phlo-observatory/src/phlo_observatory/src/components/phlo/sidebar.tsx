@@ -415,7 +415,7 @@ export function Sidebar({
         name="menu"
         label="Width of the menu"
         sizes="from-right-edge"
-        className="block"
+        className="block translate-x-[0.5px]"
       />
     </nav>
   )

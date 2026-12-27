@@ -29,7 +29,10 @@ export function ResizeLine({
   sizes: Sizes
   /** The line lies flat, and changes a height. */
   up?: boolean
-  /** Shows it where the two parts are side by side. */
+  /**
+   * Shows it where the two parts are side by side, and moves it onto the middle of what is
+   * drawn between them: half a pixel for a border, more for a gap.
+   */
   className: string
 }) {
   const line = React.useRef<HTMLDivElement>(null)
@@ -160,7 +163,7 @@ export function ResizeLine({
       <div
         className={cn(
           'absolute top-1/2 left-1/2 -translate-1/2 rounded-full bg-faint opacity-0 transition-opacity group-hover/line:opacity-100 group-focus-visible/line:bg-foreground group-focus-visible/line:opacity-100',
-          up ? 'h-1 w-8' : 'h-8 w-1',
+          up ? 'h-[3px] w-8' : 'h-8 w-[3px]',
           dragging && 'opacity-100',
         )}
       />
