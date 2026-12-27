@@ -67,7 +67,7 @@ _Text = Annotated[str, StringConstraints(max_length=records.MAX_FILE_BYTES)]
 _WRITES = "project:write"
 _LISTED = 500
 # When the last change went live, as this process knows it; the pages keep lists of models.
-_seen: dict[str, datetime] = {}
+_seen: dict[str, float] = {}
 
 
 class ModelSource(WireModel):
@@ -486,12 +486,10 @@ def review_required(root: FilePath) -> bool:
 def _forget_when_it_moved(root: FilePath) -> None:
     """The kept lists of tables and models are old once a change went live or was undone."""
     folder = root / records.DONE
-    if not folder.is_dir():
-        return
     newest = max((path.stat().st_mtime for path in folder.glob("*.json")), default=0.0)
-    at = datetime.fromtimestamp(newest).astimezone()
-    if _seen.setdefault(str(root), at) != at:
-        _seen[str(root)] = at
+    # The first change that is seen counts too: it may have gone live after the lists were read.
+    if _seen.get(str(root), 0.0) != newest:
+        _seen[str(root)] = newest
         forget_tables()
 
 
@@ -577,6 +575,13 @@ def _audit(auth: dict[str, Any], what: str, change: Change, **said: Any) -> None
     )
 
 
+def _refuse_too_much(files: list[ChangedFile]) -> None:
+    """Refuse more than a change's record can hold: it could not be read again."""
+    text = sum(len((file.before or "").encode()) + len(file.content.encode()) for file in files)
+    if len(files) > records.MAX_FILES or text > records.MAX_TEXT:
+        raise UnprocessableInputError("This is too much for one change. Make several of it.")
+
+
 async def write_change(
     request: Request, model: str, files: list[ChangedFile], note: str, also: Sequence[str] = ()
 ) -> dict[str, Any]:
@@ -584,9 +589,7 @@ async def write_change(
     auth, person = require_scope(request, _WRITES), _person(request)
     enforce_rate_limit(auth["subject"], "changes.write")
     root = project_root()
-    text = sum(len(file.before or "") + len(file.content) for file in files)
-    if len(files) > records.MAX_FILES or text > records.MAX_TEXT:
-        raise UnprocessableInputError("This is too much for one change. Make several of it.")
+    _refuse_too_much(files)
 
     def write() -> dict[str, Any]:
         for file in files:
@@ -733,6 +736,7 @@ async def v1_change_edit(
                 except PhloConfigError as exc:
                     raise ConflictError(_said(exc)) from exc
             file.content = (body.contents or {}).get(file.path, file.content)
+        _refuse_too_much(change.files)
         if body.note is not None:
             change.note = body.note.strip()
 
