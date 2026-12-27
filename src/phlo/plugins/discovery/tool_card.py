@@ -118,4 +118,5 @@ class ToolCard:
         opens = value.get("opens", "/")
         if not opens.startswith("/") and not opens.isdigit():
             raise ValueError(f"{owner}: tool.opens is a port or a page such as /notebooks")
-        return cls(**{**value, "brings": tuple(brings)})
+        texts: dict[str, Any] = {**value, "brings": tuple(brings)}
+        return cls(**texts)
