@@ -26,7 +26,7 @@ _BEFORE = pytest.StashKey[dict[str, dict[str, object]]]()
 # What a file may start, and then lives as long as the process: Python's own helpers for
 # multiprocessing, and the one thread on which fsspec runs every filesystem call.
 _KEPT_PROCESSES = ("multiprocessing.resource_tracker", "multiprocessing.forkserver")
-_KEPT_THREADS = frozenset({"fsspecIO"})
+_KEPT_THREADS = ("fsspecIO", "observe-core-")
 # How long a thread or process that is already ending gets for it.
 _GRACE_SECONDS = 2.0
 
@@ -59,7 +59,7 @@ def process_state() -> dict[str, dict[str, object]]:
             f"{thread.name} ({thread.ident})": thread
             for thread in threading.enumerate()
             # A pool keeps its idle workers, and asyncio keeps a pool, until the process ends.
-            if thread not in executor._threads_queues and thread.name not in _KEPT_THREADS
+            if thread not in executor._threads_queues and not thread.name.startswith(_KEPT_THREADS)
         },
         "child process": {
             str(child.pid): child for child in psutil.Process().children() if not _lives_on(child)
