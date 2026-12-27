@@ -1,7 +1,8 @@
 """DuckDBs that are started before anyone asks for them, for SQL that a person wrote.
 
 Starting DuckDB and loading its extensions takes longer than most queries. One from here
-has done only that: nothing is attached, no credential is in it and no one has used it.
+has done only that: it has the project's settings, nothing is attached, no secret is
+registered in it and no one has used it.
 Each serves one statement and is then closed, so nothing can carry over from one person
 to the next. The next one is started once that statement is over.
 """
