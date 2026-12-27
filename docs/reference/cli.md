@@ -5007,7 +5007,7 @@ Supports `--json`.
 ## `phlo services remove`
 
 ```text
-Remove a service, and the services that depend on it, from the project.
+Remove a service from the project, with what depends on it and what only it needed.
 
 Says which services go and asks first. Their data volumes are kept, so
 `phlo services add` brings them back.

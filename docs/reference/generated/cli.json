@@ -14622,7 +14622,7 @@
         "json": true
       },
       "command": "phlo services remove",
-      "description": "Remove a service, and the services that depend on it, from the project.",
+      "description": "Remove a service from the project, with what depends on it and what only it needed.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
