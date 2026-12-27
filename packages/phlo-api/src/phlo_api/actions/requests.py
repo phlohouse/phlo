@@ -358,9 +358,13 @@ def target_of(action: Action, given: Mapping[str, Any]) -> str | None:
 
 
 async def approve(
-    request: Request, request_id: str, given: Given, *, run_all: bool
+    request: Request, request_id: str, given: Given, *, run_all: bool, ahead: bool = False
 ) -> kept.Request:
-    """Start a request that waits, or go on with one that stopped before a step."""
+    """Start a request that waits, or go on with one that stopped before a step.
+
+    ``ahead`` says that they approved it before they could see it. Then what takes a person
+    each time is refused, and goes on waiting.
+    """
     who = require_person(request)
     now = await _open(request, request_id)
     if now.state not in {"pending", "paused"}:
@@ -368,10 +372,13 @@ async def approve(
     coming = now.next_step
     if coming is None:
         raise _over(now)
-    _has_all(request, coming, given)
+    if not ahead:
+        _has_all(request, coming, given)
     for step in now.steps:
         if step.state == "waiting":
             action = the_action(request.app, step.action)
+            if ahead:
+                _can_be_ahead(action, step)
             call = (
                 _roughly(action, step.arguments)
                 if _refers(step.arguments)
@@ -384,8 +391,9 @@ async def approve(
         one.decided_by, one.decided_name = who.subject, who.name
         one.decided_at = datetime.now(UTC)
         one.run_all = one.run_all or run_all
+        one.ahead = ahead
 
-    _write_down(request, "approved", now)
+    _write_down(request, "approved_ahead" if ahead else "approved", now)
     started = await asyncio.to_thread(store().change, request_id, start, only={now.state})
     if started is None:
         raise ConflictError("Someone decided about this just now, in another window.")
@@ -393,10 +401,37 @@ async def approve(
     return started
 
 
+def _can_be_ahead(action: Action, step: kept.Step) -> None:
+    if step.sign_with is not None:
+        why = "it takes their signature"
+    elif step.secrets:
+        why = f"it takes {', '.join(step.secrets)}, which only they can give"
+    elif action.in_person:
+        why = "it changes who may do what, or it is a review"
+    else:
+        return
+    raise ForbiddenError(f"A person has to look at this first, because {why}: {action.title}.")
+
+
 async def turn_down(request: Request, request_id: str, reason: str | None) -> kept.Request:
-    """Reject a request that waits, or end one between two steps."""
+    """Reject a request that waits, or end one between two steps.
+
+    What runs now goes on to its own end, because half a step helps nobody.
+    """
     who = require_person(request)
     now = await _open(request, request_id)
+    if now.state == "running":
+        if now.next_step is None:
+            raise ConflictError("Its last step runs already, so there is nothing left to stop.")
+
+        def end_early(one: kept.Request) -> None:
+            one.ends_early, one.reason = True, reason
+
+        _write_down(request, "stopped", now)
+        asked = await asyncio.to_thread(store().change, request_id, end_early, only={"running"})
+        if asked is None:
+            raise ConflictError("It ended just now.")
+        return asked
     if now.state not in {"pending", "paused"}:
         raise _over(now)
     state = "rejected" if now.state == "pending" else "stopped"
@@ -639,6 +674,8 @@ async def _steps(request: Request, request_id: str, given: Given) -> None:
                 kept.end(one, "failed", None)
             elif one.next_step is None:
                 kept.end(one, "done", None)
+            elif one.ends_early:
+                kept.end(one, "stopped", None)
 
         now = await _change(request_id, finish)
         if now.state != "running":

@@ -77,6 +77,14 @@ class Asking:
         """What the model has seen, in words."""
         return list(self._shown)
 
+    @property
+    def approved_ahead(self) -> bool:
+        """Whether the person has all actions done without looking at each first.
+
+        Not once it read the web, because a page there can talk a model into something.
+        """
+        return self.given.get("approve_all") is True and WEB not in self._shown
+
     async def doing(self, what: str) -> None:
         """Say what is happening now."""
         await self._tell(doing=what)

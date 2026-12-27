@@ -32,6 +32,7 @@ from phlo_api.assistant.acting import (
 from phlo_api.assistant.asking import CODE, FILE_DATA, TEXT, Asking, answer_shape
 from phlo_api.assistant.descriptions import columns_of_people, drafting
 from phlo_api.assistant.lookups import LookupRefused
+from phlo_api.assistant.outcomes import in_words, outcome_of
 from phlo_api.assistant.web import why_no_web
 
 # As many as one change holds.
@@ -150,6 +151,8 @@ def limits_for(asking: Asking) -> str:
             "You cannot offer to run commands or to change files other than the SQL of models. "
             f"The reason: {may.why_not_here} When that is in the way, tell the person."
         )
+    if asking.approved_ahead:
+        said.append(_AHEAD)
     if why := why_no_web(asking):
         said.append(f"You cannot look at the web. {why}")
     return " ".join(said)
@@ -167,8 +170,9 @@ class Project:
         so_far: Callable[[], Awaitable[None]],
     ) -> None:
         self.asking = asking
-        self.acting = Acting(asking, step)
+        self.acting = Acting(asking, step, so_far)
         self.offers = self.acting.offers
+        self._refused: list[dict[str, Any]] = []
         self._step, self._asset_of = step, asset_of
         self._assets, self._so_far = assets, so_far
         self.does: dict[str, Callable[[Mapping[str, str]], Awaitable[str]]] = {
@@ -266,7 +270,7 @@ class Project:
         for one in offer["files"] if offer else ():
             one["added"], one["removed"] = _counts(one["before"], one["content"])
         await self._step("offer", f"A change to {path}")
-        return OFFERED
+        return _LATER if self.asking.approved_ahead else OFFERED
 
     async def _write_file(self, path: str, before: str | None, content: str, why: str) -> str:
         steps = [{"action": WRITES_A_FILE, "arguments": {"path": path, "content": content}}]
@@ -326,10 +330,12 @@ class Project:
         unsure += [
             f"{table}.{one['name']}: {one['unsure']}" for table, one in columns if one["unsure"]
         ]
+        shows = f"The page now shows drafts for {len(drafts)} tables and {len(columns)} columns"
         said = [
-            f"The page now shows drafts for {len(drafts)} tables and {len(columns)} columns, with "
-            "a button that saves them. The person can change or leave out each one first. "
-            "Do not write them in your answer.",
+            f"{shows}. Do not write them in your answer. {_LATER}"
+            if self.asking.approved_ahead
+            else f"{shows}, with a button that saves them. The person can change or leave out "
+            "each one first. Do not write them in your answer.",
         ]
         if unsure:
             said += [f"The drafts say that {len(unsure)} need a look, such as:", *unsure[:8]]
@@ -425,8 +431,55 @@ class Project:
         await self._step("offer", "Took back what it had offered")
         return "The page shows none of it any more."
 
+    async def do_written(self) -> str | None:
+        """Do the changes to models and descriptions that nobody has to look at first.
+
+        This comes once the model has said all, because what it writes goes live together.
+        """
+        if not self.asking.approved_ahead:
+            return None
+        went = []
+        for number, offer in enumerate(self.offers):
+            if offer["kind"] in _WRITTEN and not self._is_decided(offer):
+                went.append(await self._do(number, offer))
+        return "\n\n".join(went) or None
+
+    async def _do(self, number: int, offer: dict[str, Any]) -> str:
+        """Press the button of an offer, and wait for how it went."""
+        asking, did = self.asking, in_words(offer)
+        await self._so_far()
+        await asking.doing(did)
+        why = None
+        try:
+            await asking.lookups.post(f"assistant/asks/{asking.id}/offers/{number}/do", {})
+        except LookupRefused as exc:
+            why = str(exc)
+        now = await asyncio.to_thread(asking.store.find, asking.id, asking.person)
+        if now is not None and now.result:
+            # What became of it is written down there, also when it did not work.
+            offer.update(now.result["offers"][number])
+        if why is not None:
+            self._refused.append(offer)
+            return f"{did}: this did not work. {why}"
+        until = asyncio.get_running_loop().time() + _WAITS
+        while (went := await outcome_of(offer, asking.assistant.settings)) is None:
+            if asyncio.get_running_loop().time() > until:
+                return f"{did}: it still runs."
+            await asyncio.sleep(_LOOKS_EVERY)
+            await asking.doing(did)
+        line, said, seen = went
+        asking.show(*seen)
+        return f"{line}\n{said}".strip()
+
+    def _is_decided(self, offer: dict[str, Any]) -> bool:
+        return bool(offer["change"]) or any(offer is one for one in self._refused)
+
     def _of_kind(self, kind: str) -> dict[str, Any] | None:
-        return next((one for one in self.offers if one["kind"] == kind), None)
+        """The offer of this kind that can still get more in it."""
+        return next(
+            (one for one in self.offers if one["kind"] == kind and not self._is_decided(one)),
+            None,
+        )
 
     def _add(self, **offer: Any) -> dict[str, Any]:
         self.acting.room()
@@ -436,6 +489,20 @@ class Project:
 
 # What becomes of an offer: a no, the change it was kept as, and the job that puts that live.
 _NOT_DONE: Mapping[str, Any] = {"dismissed": False, "change": None, "job": None}
+_WRITTEN = frozenset({"models", "descriptions"})
+_WAITS = 600.0
+_LOOKS_EVERY = 1.0
+_LATER = (
+    "The person approved all actions of this chat, so phlo does this as soon as you have no more "
+    "tools to use. You then hear how it went and can go on."
+)
+_AHEAD = (
+    "The person approved all actions of this chat. So what you offer is done at once, and the tool "
+    "says how it went. Do all that they asked for, check that it had the effect that was wanted, "
+    "and put right what did not work. Do nothing that they did not ask for, and nothing that "
+    "deletes or replaces data unless they asked for that. Then say in short what you did. "
+    "A tool says so when the person still has to approve something."
+)
 
 
 async def _some_at_once[T](

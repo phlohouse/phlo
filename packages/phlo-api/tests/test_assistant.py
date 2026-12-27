@@ -1519,6 +1519,42 @@ def test_very_many_tables_come_in_parts(
     assert "raw.t50, raw.t51, raw.t52" in _told(model)
 
 
+@pytest.mark.parametrize("works", [True, False])
+def test_changes_to_models_go_live_once_all_is_said(
+    ask: Callable[..., Any],
+    shop: Looks,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    works: bool,
+) -> None:
+    pressed: list[str] = []
+
+    async def press(path: str, _: Mapping[str, Any]) -> None:
+        pressed.append(path)
+        if not works:
+            raise LookupRefused("The table is gone.")
+        AskStore(tmp_path).change_offer(path.split("/")[2], 0, "change", None, "c" * 32)
+
+    monkeypatch.setattr(shop, "post", press)
+    model = Model(
+        [
+            _edit("sales.sql", "1 as id", "2 as id"),
+            _edit("sales.sql", "2 as id", "3 as id"),
+            "Written.",
+            "All done.",
+        ]
+    )
+    may = Abilities(code=True)
+    found = ask(chat.answer, model, shop, text="Fix it", may=may, approve_all=True)
+    # Both edits went live together, and the model then heard how it went.
+    assert len(pressed) == 1 and pressed[0].endswith("/offers/0/do")
+    (offer,) = found["offers"]
+    assert "3 as id" in offer["files"][0]["content"]
+    assert offer["change"] == ("c" * 32 if works else None)
+    assert ("not live yet" if works else "The table is gone.") in _told(model)
+    assert found["said"] == "All done."
+
+
 def test_an_offer_can_be_taken_back(ask: Callable[..., Any], shop: Looks) -> None:
     calls = [
         _call("offer_command", command="phlo materialize sales", why=""),
@@ -2085,6 +2121,117 @@ def test_the_chat_does_at_once_what_the_project_lets_it(
     assert "never lets an agent do this" in model.seen
     # What it answered may hold anything, and a setting keeps that here.
     assert "What it said is not shown to you." in model.seen
+
+
+APPROVED = {"kind": "chat", "text": "Sort it out", "approve_all": True}
+
+
+def test_the_chat_does_everything_once_all_is_approved(admin: TestClient, model: Model) -> None:
+    remove = {
+        "action": "table_list_delete",
+        "arguments": {"list_id": {"$ref": "1.id"}},
+    }
+    model.replies = [_plan(LIST, remove), "I did both."]
+    done = _finished(admin, admin.post(ASKS, json=APPROVED))
+    assert (done["approve_all"], done["said"]) == (True, "I did both.")
+    (offer,) = done["result"]["offers"]
+    request = admin.get(f"/api/v1/action-requests/{offer['request']}").json()
+    assert (request["state"], request["by_itself"], request["ahead"]) == ("done", False, True)
+    assert request["decided_name"]
+    # A step that ends something does not stop it.
+    assert [step["state"] for step in request["steps"]] == ["done", "done"]
+    assert "approved all actions of this chat, so it was done." in model.seen
+    assert "Nothing happens until the person presses the button" not in model.seen
+
+
+def test_the_chat_asks_for_every_action_unless_told_otherwise(
+    admin: TestClient, model: Model
+) -> None:
+    model.replies = [_plan(LIST), "Press it."]
+    done = _finished(admin, admin.post(ASKS, json={**APPROVED, "approve_all": False}))
+    (offer,) = done["result"]["offers"]
+    request = admin.get(f"/api/v1/action-requests/{offer['request']}").json()
+    assert (done["approve_all"], request["state"], request["ahead"]) == (False, "pending", False)
+    assert "Nothing happens until the person presses the button" in model.seen
+
+
+def test_what_takes_a_person_each_time_still_waits_for_them(
+    admin: TestClient, model: Model
+) -> None:
+    levels = {"action": "agent_levels_put", "arguments": {"levels": {"table_list_create": "auto"}}}
+    model.replies = [_plan(levels), _plan(LIST), "One waits for you."]
+    done = _finished(admin, admin.post(ASKS, json=APPROVED))
+    states = [
+        admin.get(f"/api/v1/action-requests/{offer['request']}").json()["state"]
+        for offer in done["result"]["offers"]
+    ]
+    assert states == ["pending", "done"]
+    assert "This one waits for the person." in model.seen
+
+
+def test_stopping_the_answer_stops_what_it_does(admin: TestClient, model: Model) -> None:
+    command = {"action": "command_run", "arguments": {"command": "ls"}}
+    model.replies = [_plan(command, LIST), "Never said."]
+    ask_id = admin.post(ASKS, json=APPROVED).json()["id"]
+    one = f"/api/v1/assistant/asks/{ask_id}?env=dev"
+    for _ in range(100):
+        now = admin.get(one).json()
+        offers = (now["result"] or {}).get("offers", [])
+        if offers and offers[0]["request"]:
+            break
+        time.sleep(0.05)
+    assert admin.delete(one).status_code < 300
+    for _ in range(100):
+        now = admin.get(one).json()
+        request = admin.get(f"/api/v1/action-requests/{offers[0]['request']}").json()
+        if request["reason"] == "The chat was stopped.":
+            break
+        time.sleep(0.05)
+    assert now["result"]["offers"][0]["request"] == request["id"]
+    assert (request["state"], request["steps"][1]["state"]) == ("running", "waiting")
+
+
+def test_never_stays_never_when_all_is_approved(
+    admin: TestClient, project: Path, model: Model
+) -> None:
+    text = json.loads((project / "phlo.yaml").read_text())
+    levels = {"actions": {"table_list_create": "never"}}
+    (project / "phlo.yaml").write_text(json.dumps({**text, "agents": levels}))
+    model.replies = [_plan(LIST), "I may not."]
+    done = _finished(admin, admin.post(ASKS, json=APPROVED))
+    assert done["result"]["offers"] == []
+    assert "never lets an agent do this" in model.seen
+
+
+def test_only_a_person_can_approve_all(
+    admin: TestClient, model: Model, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(_: object) -> None:
+        raise ForbiddenError("Only a person can decide about this.")
+
+    monkeypatch.setattr(v1_assistant, "require_person", refuse)
+    assert admin.post(ASKS, json=APPROVED).status_code == 403
+    assert admin.post(ASKS, json={**APPROVED, "kind": "sql"}).status_code == 422
+    assert model.asked == []
+
+
+def test_after_the_web_everything_waits_again(
+    admin: TestClient, project: Path, model: Model
+) -> None:
+    _configure(project, search_web=True)
+    model.replies = [
+        _plan(LIST),
+        (_on_the_web(),),
+        _plan({**LIST, "arguments": {"name": "Weekly", "tables": ["orders"]}}),
+        "Look.",
+    ]
+    done = _finished(admin, admin.post(ASKS, json=APPROVED))
+    states = [
+        admin.get(f"/api/v1/action-requests/{offer['request']}").json()["state"]
+        for offer in done["result"]["offers"]
+    ]
+    assert states == ["done", "pending"]
+    assert "from here on all that you offer waits" in model.seen
 
 
 def test_the_chat_hears_that_what_it_did_at_once_did_not_work(

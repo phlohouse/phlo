@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Awaitable, Callable, Mapping
+from contextlib import suppress
 from typing import Any
 
 from phlo import project_files
@@ -26,6 +27,7 @@ from phlo_api.assistant.asking import (
     TEXT,
     WEB,
     Asking,
+    Stopped,
     answer_shape,
 )
 from phlo_api.assistant.lookups import LookupRefused
@@ -38,12 +40,15 @@ WHY = {
     "type": "string",
     "description": "One short sentence for the person: what this does for them.",
 }
+LETS = "This project lets you do this without asking"
+APPROVED = "The person approved all actions of this chat"
 OFFERED = (
     "The page now shows this to the person with a button. Nothing has happened, and it only "
     "happens when they press it. You then hear how it went and can go on."
 )
 _HERE = frozenset({WRITES_A_FILE, RUNS_A_COMMAND})
 _MOST_OFFERS = 6
+_MOST_DONE = 12
 _FOUND = 12
 _LOOKS_EVERY = 1.0
 _WAITS = 600.0
@@ -112,10 +117,15 @@ def _sees_everything(asking: Asking) -> bool:
 class Acting:
     """The offers of one answer."""
 
-    def __init__(self, asking: Asking, step: Callable[[str, str], Awaitable[None]]) -> None:
+    def __init__(
+        self,
+        asking: Asking,
+        step: Callable[[str, str], Awaitable[None]],
+        so_far: Callable[[], Awaitable[None]],
+    ) -> None:
         self.asking = asking
         self.offers: list[dict[str, Any]] = []
-        self._step = step
+        self._step, self._so_far = step, so_far
         self.does: dict[str, Callable[[Mapping[str, str]], Awaitable[str]]] = {
             "find_actions": self._find,
             "look_at_action": self._look,
@@ -245,36 +255,69 @@ class Acting:
             offer = instead_of
         await self._step("offer", in_words(offer))
         if sure["by_itself"]:
-            return await self._do_now(offer)
+            return await self._do_now(offer, LETS)
+        if self.asking.approved_ahead:
+            return await self._do_now(offer, APPROVED)
         return OFFERED
 
     def room(self) -> None:
-        if len(self.offers) >= _MOST_OFFERS:
+        if self.asking.approved_ahead:
+            if len(self.offers) >= _MOST_DONE:
+                raise LookupRefused(
+                    "That is enough for one answer. Say what was done and what is left, so that "
+                    "the person can have you go on."
+                )
+        elif len(self.offers) >= _MOST_OFFERS:
             raise LookupRefused("There are enough offers. Let the person do these first.")
 
-    async def _do_now(self, offer: dict[str, Any]) -> str:
-        """The project lets an agent do this, so the model hears at once how it went."""
+    async def _do_now(self, offer: dict[str, Any], may: str) -> str:
+        """Nobody has to look at this first, so the model hears at once how it went."""
         lookups = self.asking.lookups
-        del offer["written_for"]
+        if moved := _moved(offer.pop("written_for")):
+            self.offers.remove(offer)
+            raise LookupRefused(f"{', '.join(moved)} changed in the meantime. Read it again.")
         now = await lookups.post("action-requests", offer.pop("asked"))
         offer["request"] = now["id"]
-        waited = 0.0
-        while now["state"] == "running" and waited < _WAITS:
-            await asyncio.sleep(_LOOKS_EVERY)
-            waited += _LOOKS_EVERY
-            await self.asking.doing(in_words(offer))
-            now = await lookups.get(f"action-requests/{offer['request']}")
+        if may == APPROVED:
+            decide = f"action-requests/{now['id']}/decide"
+            try:
+                now = await lookups.post(
+                    decide, {"decision": "approve", "run_all": True, "ahead": True}
+                )
+            except LookupRefused as exc:
+                return f"This one waits for the person. {exc} {OFFERED}"
+        try:
+            # Whoever stops the answer still sees what it did.
+            await self._so_far()
+            waited = 0.0
+            while now["state"] == "running" and waited < _WAITS:
+                await asyncio.sleep(_LOOKS_EVERY)
+                waited += _LOOKS_EVERY
+                await self.asking.doing(in_words(offer))
+                now = await lookups.get(f"action-requests/{offer['request']}")
+        except Stopped:
+            with suppress(LookupRefused):
+                await lookups.post(
+                    f"action-requests/{offer['request']}/decide",
+                    {"decision": "reject", "reason": "The chat was stopped."},
+                )
+            raise
         if now["state"] == "running":
-            return "This project lets you do this without asking. It still runs."
+            return f"{may}. It still runs."
+        if now["state"] == "paused":
+            return (
+                f"{may}, but it stopped before a step that only the person can approve. The page "
+                "shows them that step, and you hear how it went."
+            )
         said, seen = how_it_went(_as_kept(now), self.asking.assistant.settings)
         self.asking.show(*seen)
         if now["state"] == "done":
-            return f"This project lets you do this without asking, so it was done.\n{said}"
-        return f"This project lets you do this without asking, but not all of it worked.\n{said}"
+            return f"{may}, so it was done.\n{said}"
+        return f"{may}, but not all of it worked.\n{said}"
 
     def taken_back(self) -> bool:
         """Forget what still waits. What was done by itself stays in sight."""
-        done = [one for one in self.offers if one.get("request")]
+        done = [one for one in self.offers if one.get("request") or one.get("change")]
         gone = len(done) < len(self.offers)
         self.offers[:] = done
         return gone
@@ -342,6 +385,7 @@ def _json(text: str, kind: type) -> Any:
 
 
 __all__ = [
+    "APPROVED",
     "LOADS",
     "OFFERED",
     "RUNS_A_COMMAND",

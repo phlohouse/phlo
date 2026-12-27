@@ -48,6 +48,8 @@ const askSchema = z.object({
   text: z.string().nullable(),
   /** It went on after something that it offered was done, which `text` names. */
   goes_on: z.boolean(),
+  /** The person approved all that it did, before it did it. */
+  approve_all: z.boolean(),
   asked_at: z.string(),
   finished_at: z.string().nullable(),
   state: z.enum(['working', 'done', 'failed', 'stopped']),
@@ -116,6 +118,7 @@ const newAskSchema = z.object({
   chat: z.string().max(64).optional(),
   about: aboutSchema.optional(),
   after: z.object({ ask: z.string().max(64), number: count }).optional(),
+  approve_all: z.boolean().optional(),
 })
 
 export type RecordedAsk = z.infer<typeof recordedSchema>
@@ -218,8 +221,9 @@ const offerSchema = z.discriminatedUnion('kind', [
     kind: z.literal('request'),
     title: z.string(),
     why: z.string(),
-    /** What it asks for, which is kept with all that agents ask for. */
-    request: z.string(),
+    /** What it asks for, which is kept with all that agents ask for. An answer that was
+     * stopped before its end has none for what it did not come to. */
+    request: z.string().nullable(),
   }),
   z.object({
     kind: z.literal('web'),
