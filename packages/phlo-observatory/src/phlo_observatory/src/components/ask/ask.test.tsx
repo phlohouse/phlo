@@ -1022,6 +1022,17 @@ describe('the chat', () => {
       })
     })
 
+    it('leaves the keyboard to the page that someone goes on to', () => {
+      const { rerender } = render(<ChatPanel />)
+      const field = screen.getByLabelText('Ask phlo', { selector: 'textarea' })
+      expect(document.activeElement).toBe(field)
+      field.blur()
+      page = '/runs'
+      assistant.full = false
+      rerender(<ChatPanel />)
+      expect(document.activeElement).not.toBe(field)
+    })
+
     it('opens the chat in its address, and waits for an answer that is on its way', async () => {
       address = { chat: 'c1' }
       api.getChat.mockResolvedValue({
