@@ -46,8 +46,9 @@ CLEAN_UP = """
 from phlo.storage.files import Bucket
 
 listed = "SELECT name FROM md_information_schema.databases"
-if "shop" in {name for (name,) in conn.execute(listed).fetchall()}:
-    conn.execute("DROP DATABASE shop CASCADE")
+for (name,) in conn.execute(listed).fetchall():
+    if name in {"shop", "shop_for_others"}:
+        conn.execute(f"DROP DATABASE {name} CASCADE")
 conn.execute('DROP SECRET IF EXISTS "phlo_shop_files" FROM motherduck')
 bucket = Bucket(
     f"s3://{os.environ['R2_TEST_BUCKET']}/shop/",
@@ -58,7 +59,7 @@ bucket = Bucket(
 files = list(bucket.files())
 for name in files:
     bucket.remove(name)
-print(f"Deleted {len(files)} files and the database shop")
+print(f"Deleted {len(files)} files and the databases")
 """
 
 
@@ -77,11 +78,13 @@ class Accounts:
 
     def words(self, text: str) -> dict[str, Callable[[], object]]:
         """What the chapter says in words, and what a reader then does."""
-        [question] = re.findall(r"```sql\n(.*?)\n```", text, re.DOTALL)
+        question, share = re.findall(r"```sql\n(.*?)\n```", text, re.DOTALL)
         return {
             "In Observatory, **Lakehouse** and then **Storage** says the same": self.observatory,
             "Run this there, in a new cell": lambda: self.ask(question),
             "Then run the query of step 5 in MotherDuck again": lambda: self.ask(question),
+            "Run this in MotherDuck, to put that one table": lambda: self.copy_for_others(share),
+            "If you put `v3` on the server, go back there first": self.server_goes_back,
             "Look there with `uv run phlo storage show`": self.look_at_the_server,
         }
 
@@ -141,6 +144,26 @@ class Accounts:
         if rows in self.seen:
             self.reader.problem("MotherDuck does not see the day that was loaded")
         self.seen.append(rows)
+
+    def copy_for_others(self, statements: str) -> None:
+        """Make the table that can be shared, and see that it has the rows."""
+        table = "shop_for_others.daily_sales"
+        printed = self._program(
+            AT_MOTHERDUCK + ASK,
+            f"{statements}; select (select count(*) from {table}) > 0 "
+            f"and (select count(*) from {table}) = (select count(*) from shop.gold.daily_sales)",
+        )
+        if 'ROWS [["True"]]' not in printed:
+            self.reader.problem(f"the copy for others is not the table: {printed[-2000:]}")
+
+    def server_goes_back(self) -> None:
+        """The version before uses the server's own tables."""
+        if self.server is None:
+            return
+        self.server.type("sudo -iu phlo\ncd /srv/shop\nuv run phlo deploy --back", reply="y")
+        printed = self.server.type("uv run phlo storage show\nexit")
+        if ".phlo/ducklake/catalog.sqlite" not in printed:
+            self.reader.problem(f"the server does not use its own tables again: {printed}")
 
     def observatory(self) -> None:
         """Use every page with the tables in the cloud."""
