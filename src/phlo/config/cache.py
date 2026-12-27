@@ -14,7 +14,7 @@ from functools import lru_cache, wraps
 from pathlib import Path
 from typing import Any, Protocol, cast
 
-from phlo.config.env import resolve_project_root, use_project_root
+from phlo.config.env import resolve_project_root, use_resolved_project_root
 
 
 class ProjectRootCached[T](Protocol):
@@ -46,7 +46,7 @@ def project_root_cached[T](factory: Callable[[Path], T]) -> ProjectRootCached[T]
         # The context var must be active while the factory runs: nested
         # BaseConfig instances resolve their env files through
         # resolve_project_root(None) and must land on this same root.
-        with use_project_root(root):
+        with use_resolved_project_root(root):
             return cached(root)
 
     result = cast(Any, get_cached)

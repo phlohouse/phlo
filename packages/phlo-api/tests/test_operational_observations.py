@@ -613,8 +613,10 @@ def test_runtime_observations_are_bound_and_failed_replicas_stay_visible(monkeyp
         container("failed", "exited", "Exited (137)"),
         container("no-probe", "running", "Up"),
     ]
-    monkeypatch.setattr(observatory_services, "docker_runtime_metadata", lambda container: {})
-    monkeypatch.setattr(v1, "load_docker_containers", lambda: containers)
+    monkeypatch.setattr(
+        observatory_services, "docker_runtime_metadata_by_id", lambda containers: {}
+    )
+    monkeypatch.setattr(v1, "load_docker_containers", lambda _project=None: containers)
     monkeypatch.setattr(
         v1.ServiceDiscovery,
         "discover",
@@ -675,10 +677,12 @@ def test_what_someone_stopped_is_no_failure(monkeypatch):
 
     monkeypatch.setattr(
         observatory_services,
-        "docker_inspect_container",
-        lambda name: DockerInspectContainer.model_validate(
-            inspect(next(item for item in containers if item["Id"] == name))
-        ),
+        "docker_inspect_containers",
+        lambda names: {
+            item["Id"]: DockerInspectContainer.model_validate(inspect(item))
+            for item in containers
+            if item["Id"] in set(names)
+        },
     )
     seen = observatory_services.scoped_service_observations("prod-stack", containers)
     assert {name: health.state for name, (_, health) in seen.items()} == {
@@ -702,7 +706,7 @@ def test_what_someone_stopped_is_no_failure(monkeypatch):
     async def sources(_target):
         return {}
 
-    monkeypatch.setattr(v1, "load_docker_containers", lambda: containers)
+    monkeypatch.setattr(v1, "load_docker_containers", lambda _project=None: containers)
     monkeypatch.setattr(v1, "_bound_service_health_snapshots", probes)
     monkeypatch.setattr(v1, "_event_source_snapshots", sources)
     target = EnvironmentTarget(
@@ -1067,7 +1071,7 @@ def test_an_api_that_is_a_process_sees_the_other_processes_of_a_stack_with_conta
             )
         },
     )
-    monkeypatch.setattr(v1, "load_docker_containers", list)
+    monkeypatch.setattr(v1, "load_docker_containers", lambda _project: [])
     stopped = ("stopped", ObservatoryHealth(state="ok", message=""))
     monkeypatch.setattr(
         v1,
@@ -1113,7 +1117,9 @@ def test_tools_in_containers_are_seen_beside_the_processes(monkeypatch, tmp_path
         return {item.id: item.status for item in asyncio.run(v1._service_snapshots(target))}
 
     # Without such a tool, nothing asks for containers.
-    monkeypatch.setattr(v1, "load_docker_containers", lambda: pytest.fail("asked for containers"))
+    monkeypatch.setattr(
+        v1, "load_docker_containers", lambda _project: pytest.fail("asked for containers")
+    )
     found = statuses()
     assert (found["postgres"], found["pgweb"]) == ("healthy", "unknown")
 
@@ -1125,7 +1131,7 @@ def test_tools_in_containers_are_seen_beside_the_processes(monkeypatch, tmp_path
         name: ("running", ObservatoryHealth(state=state, message="Up"))
         for name, state in (("postgres", "error"), ("pgweb", "ok"))
     }
-    monkeypatch.setattr(v1, "load_docker_containers", list)
+    monkeypatch.setattr(v1, "load_docker_containers", lambda _project: [])
     monkeypatch.setattr(v1, "scoped_service_observations", lambda *_args: observed)
     found = statuses()
     # What has the name of a process in a container only leads to that process.

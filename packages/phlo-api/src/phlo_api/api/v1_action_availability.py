@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from functools import partial
 from importlib import import_module
 from typing import Any
 from urllib.parse import urlencode
@@ -197,10 +198,11 @@ def _local_prerequisites(
     target: EnvironmentTarget,
     operation: str,
     upload_kind: Callable[[], dict[str, Any]] | None = None,
+    workspace: Callable[[], object] | None = None,
 ) -> None:
     _lifecycle_prerequisites(request, operation)
     if operation in _QUERY:
-        _workspace(request, env)
+        (workspace or partial(_workspace, request, env))()
     if operation == "v1_signature_create":
         _require_signing(request)
     if operation == "v1_staging_promote":
@@ -237,8 +239,8 @@ async def v1_action_availability(
         for key, value in {"job_id": job_id, "run_id": run_id, "branch_name": branch_name}.items()
         if value
     }
-    actions = {}
-    upload_kind = _remembered(file_upload_source_kind)
+    actions: dict[str, ActionAvailability] = {}
+    permitted = []
     for operation in sorted(_OPERATIONS):
         spec = HTTP_ROUTE_MANIFEST[operation]
         if any(key != "env" and key not in context for key in spec.resource_keys):
@@ -252,22 +254,53 @@ async def v1_action_availability(
                     allowed=False, reason="You are not authorized for this action."
                 )
                 continue
-            await asyncio.to_thread(
-                _local_prerequisites, scoped, env, target, operation, upload_kind
-            )
-        except HTTPException as exc:
-            reason = (
-                "You are not authorized for this action."
-                if exc.status_code == 403
-                else "Authorization is unavailable."
-            )
-            actions[operation] = ActionAvailability(allowed=False, reason=reason)
-        except (BackendUnavailableError, UnprocessableInputError) as exc:
-            actions[operation] = ActionAvailability(allowed=False, reason=exc.message)
-        except (ImportError, AttributeError, OSError, RuntimeError, ValueError):
-            actions[operation] = ActionAvailability(
-                allowed=False, reason="Required local provider or configuration is unavailable."
-            )
+        except _REFUSALS as exc:
+            actions[operation] = _refused(exc)
+        else:
+            permitted.append(operation)
+    # In one go: going to a thread and back for each of them takes longer than the checks.
+    actions |= await asyncio.to_thread(_local_availability, scoped, env, target, permitted)
+    return ActionAvailabilityPage(env=env, actions=dict(sorted(actions.items())))
+
+
+_REFUSALS = (
+    HTTPException,
+    BackendUnavailableError,
+    UnprocessableInputError,
+    ImportError,
+    AttributeError,
+    OSError,
+    RuntimeError,
+    ValueError,
+)
+
+
+def _refused(exc: Exception) -> ActionAvailability:
+    if isinstance(exc, HTTPException):
+        reason = (
+            "You are not authorized for this action."
+            if exc.status_code == 403
+            else "Authorization is unavailable."
+        )
+    elif isinstance(exc, BackendUnavailableError | UnprocessableInputError):
+        reason = exc.message
+    else:
+        reason = "Required local provider or configuration is unavailable."
+    return ActionAvailability(allowed=False, reason=reason)
+
+
+def _local_availability(
+    request: Request, env: Environment, target: EnvironmentTarget, operations: list[str]
+) -> dict[str, ActionAvailability]:
+    """Check what each of the operations needs here; what several need is checked once."""
+    upload_kind = _remembered(file_upload_source_kind)
+    workspace = _remembered(partial(_workspace, request, env))
+    actions = {}
+    for operation in operations:
+        try:
+            _local_prerequisites(request, env, target, operation, upload_kind, workspace)
+        except _REFUSALS as exc:
+            actions[operation] = _refused(exc)
         else:
             actions[operation] = ActionAvailability(allowed=True, reason=None)
-    return ActionAvailabilityPage(env=env, actions=actions)
+    return actions

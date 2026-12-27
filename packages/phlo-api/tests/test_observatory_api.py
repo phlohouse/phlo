@@ -413,6 +413,7 @@ def test_observatory_docker_statuses_match_services_without_provider_imports(mon
 
     monkeypatch.setattr(subprocess, "run", fake_run)
     # The CLI path is under test, so it must not depend on a docker binary on this host.
+    monkeypatch.setattr(observatory_services, "docker_context_socket", lambda: None)
     monkeypatch.setattr(observatory_services, "docker_cli_path", lambda: "/usr/bin/docker")
     monkeypatch.setenv("PHLO_COMPOSE_PROJECT", "phlo")
 
@@ -505,21 +506,24 @@ def test_observatory_docker_statuses_warn_on_recent_container_kill(monkeypatch) 
 
     monkeypatch.setenv("PHLO_COMPOSE_PROJECT", "phlo")
     monkeypatch.setattr(
-        "phlo_api.observatory_api.observatory_services.docker_inspect_container",
-        lambda _container_id: DockerInspectContainer.model_validate(
-            {
-                "RestartCount": 3,
-                "State": {
-                    "ExitCode": 0,
-                    "OOMKilled": False,
-                    "StartedAt": "2026-07-04T08:50:43Z",
-                    "FinishedAt": "2026-07-04T08:50:42Z",
-                    "Health": {
-                        "Status": "healthy",
-                        "Log": [{"ExitCode": 137}],
+        "phlo_api.observatory_api.observatory_services.docker_inspect_containers",
+        lambda ids: dict.fromkeys(
+            ids,
+            DockerInspectContainer.model_validate(
+                {
+                    "RestartCount": 3,
+                    "State": {
+                        "ExitCode": 0,
+                        "OOMKilled": False,
+                        "StartedAt": "2026-07-04T08:50:43Z",
+                        "FinishedAt": "2026-07-04T08:50:42Z",
+                        "Health": {
+                            "Status": "healthy",
+                            "Log": [{"ExitCode": 137}],
+                        },
                     },
-                },
-            }
+                }
+            ),
         ),
     )
 
@@ -562,6 +566,7 @@ def test_docker_ps_rejects_labels_that_start_without_a_key() -> None:
 
 def test_docker_inspect_rejects_malformed_evidence(monkeypatch) -> None:
     monkeypatch.setattr(observatory_services, "docker_cli_path", lambda: "docker")
+    monkeypatch.setattr(observatory_services, "docker_context_socket", lambda: None)
     monkeypatch.setattr(
         observatory_services.subprocess,
         "run",
@@ -570,7 +575,52 @@ def test_docker_inspect_rejects_malformed_evidence(monkeypatch) -> None:
         ),
     )
     with pytest.raises(DockerPayloadError):
-        observatory_services.docker_inspect_container("container")
+        observatory_services.docker_inspect_containers(["container"])
+
+
+def test_containers_are_inspected_with_one_start_of_docker(monkeypatch) -> None:
+    started = []
+
+    def run(command, **kwargs):
+        started.append(command)
+        # What Docker prints and ends with when one of them is gone.
+        return SimpleNamespace(
+            returncode=1,
+            stdout=json.dumps(
+                [{"Id": "aaa111", "RestartCount": 2, "State": {}}, {"Id": "ccc333", "State": {}}]
+            ),
+        )
+
+    monkeypatch.setattr(observatory_services, "docker_cli_path", lambda: "docker")
+    monkeypatch.setattr(observatory_services, "docker_context_socket", lambda: None)
+    monkeypatch.setattr(observatory_services.subprocess, "run", run)
+
+    found = observatory_services.docker_inspect_containers(["aaa", "bbb", "ccc", "aaa"])
+
+    assert started == [["docker", "inspect", "--type", "container", "aaa", "bbb", "ccc"]]
+    assert {name: item.restart_count for name, item in found.items()} == {"aaa": 2, "ccc": None}
+
+
+def test_docker_is_asked_without_starting_its_program(monkeypatch, tmp_path) -> None:
+    """Each start of the program takes tens of milliseconds, and every page asks."""
+    engine = tmp_path / "docker.sock"
+    engine.touch()
+    asked = []
+
+    def answer(path, socket_path):
+        asked.append(socket_path)
+        return []
+
+    def never(*args, **kwargs):
+        raise AssertionError(f"started {args}")
+
+    monkeypatch.setenv("DOCKER_HOST", f"unix://{engine}")
+    monkeypatch.setattr(observatory_services, "docker_cli_path", lambda: "docker")
+    monkeypatch.setattr(observatory_services, "docker_socket_json", answer)
+    monkeypatch.setattr(observatory_services.subprocess, "run", never)
+
+    assert observatory_services.load_docker_containers("shop") == []
+    assert set(asked) == {str(engine)}
 
 
 def test_service_registry_rejects_malformed_entry(monkeypatch) -> None:
@@ -660,7 +710,9 @@ def test_observatory_load_services_marks_registry_service_runtime_container_in_s
     ]
 
     monkeypatch.setenv("PHLO_COMPOSE_PROJECT", "phlo")
-    monkeypatch.setattr(observatory_services, "load_docker_containers", lambda: containers)
+    monkeypatch.setattr(
+        observatory_services, "load_docker_containers", lambda _project=None: containers
+    )
     monkeypatch.setattr(
         observatory_services, "load_project_docker_containers", lambda project_root: containers
     )

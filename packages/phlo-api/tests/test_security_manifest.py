@@ -217,7 +217,8 @@ def test_manifest_supports_fastapi_lazy_included_routers(monkeypatch) -> None:
         original_router=router,
         include_context=SimpleNamespace(prefix="/api"),
     )
-    candidate = SimpleNamespace(routes=[included])
+    candidate = FastAPI()
+    candidate.router.routes[:] = [included]
     spec = OperationSpec(
         operation_name="included_run",
         surface="http",
@@ -848,3 +849,18 @@ def test_a_viewer_changes_nothing_and_no_role_but_admin_reaches_the_host():
     ]
     assert whole
     assert not any(_allowed("operator", spec) for spec in whole)
+
+
+def test_a_route_added_after_the_first_request_is_found() -> None:
+    late = FastAPI()
+    router = APIRouter()
+    late.include_router(router)
+    request = Request(
+        {"type": "http", "method": "GET", "path": "/api/v1/runs", "headers": [], "app": late}
+    )
+    assert _route_for_request(late, request) is None
+
+    late.add_api_route("/api/v1/runs", lambda: None, name="v1_runs", methods=["GET"])
+    found = _route_for_request(late, request)
+    assert found is not None
+    assert found[0].operation_name == "v1_runs"
