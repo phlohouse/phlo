@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+import phlo_api.preview_bootstrap as preview_bootstrap
 from phlo_api.preview_bootstrap import bootstrap, derive_password
 
 pytestmark = pytest.mark.skipif(shutil.which("openssl") is None, reason="needs openssl")
@@ -39,6 +40,7 @@ def test_makes_private_credentials_the_server_can_verify(tmp_path: Path) -> None
     password = (api / "password-sandbox").read_text(encoding="utf-8").strip()
     entries = dict(line.split(":", 1) for line in (server / "password.db").read_text().splitlines())
     iterations, salt, digest = entries["phlo_api_preview_sandbox"].split(":")
+    assert int(iterations) == 600_000
     expected = hashlib.pbkdf2_hmac(
         "sha1", password.encode(), bytes.fromhex(salt), int(iterations), 32
     )
@@ -76,8 +78,11 @@ def test_makes_private_credentials_the_server_can_verify(tmp_path: Path) -> None
     assert (server / "targets").read_text() == "preview_sandbox main\npreview_pre_prod release_1\n"
 
 
-def test_restart_keeps_passwords_and_certificate(tmp_path: Path) -> None:
+def test_restart_keeps_passwords_and_certificate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Verify a restart reuses what exists and drops removed environments."""
+    monkeypatch.setattr(preview_bootstrap, "_PBKDF2_ITERATIONS", 1_000)
     bootstrap(tmp_path, MAPPING)
     password = (tmp_path / "api/password-sandbox").read_text()
     certificate = (tmp_path / "server/server.pem").read_bytes()
@@ -109,8 +114,9 @@ def _hash_matches(state: Path, env: str, password: str) -> bool:
     )
 
 
-def test_new_passwords_derive_from_the_key(tmp_path: Path) -> None:
+def test_new_passwords_derive_from_the_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify a key makes each environment's password, distinct per environment."""
+    monkeypatch.setattr(preview_bootstrap, "_PBKDF2_ITERATIONS", 1_000)
     bootstrap(tmp_path, MAPPING, KEY)
     assert _password(tmp_path, "sandbox") == derive_password(KEY, "sandbox")
     assert _password(tmp_path, "pre-prod") == derive_password(KEY, "pre-prod")
@@ -118,16 +124,22 @@ def test_new_passwords_derive_from_the_key(tmp_path: Path) -> None:
     assert len(derive_password(KEY, "sandbox")) >= 32
 
 
-def test_a_restart_never_changes_an_existing_password(tmp_path: Path) -> None:
+def test_a_restart_never_changes_an_existing_password(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Verify a new key alone keeps the passwords the running server already has."""
+    monkeypatch.setattr(preview_bootstrap, "_PBKDF2_ITERATIONS", 1_000)
     bootstrap(tmp_path, MAPPING)
     random_password = _password(tmp_path, "sandbox")
     bootstrap(tmp_path, MAPPING, KEY)
     assert _password(tmp_path, "sandbox") == random_password
 
 
-def test_rotate_rederives_every_password_and_hash(tmp_path: Path) -> None:
+def test_rotate_rederives_every_password_and_hash(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Verify rotation replaces each password and the server's hash with the new key's."""
+    monkeypatch.setattr(preview_bootstrap, "_PBKDF2_ITERATIONS", 1_000)
     bootstrap(tmp_path, MAPPING, KEY)
     bootstrap(tmp_path, MAPPING, NEW_KEY, rotate=True)
     for env in ("sandbox", "pre-prod"):

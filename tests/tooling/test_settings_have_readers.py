@@ -2,6 +2,7 @@
 
 import ast
 import importlib.util
+import os
 import re
 from collections import defaultdict
 from functools import cache
@@ -52,32 +53,34 @@ def _readers() -> dict[str, set[tuple[str, int]]]:
     """
     found: dict[str, set[tuple[str, int]]] = defaultdict(set)
     for base in generator.roots(ROOT):
-        for path in base.rglob("*"):
-            if _SKIPPED & set(path.parts) or not path.is_file():
-                continue
-            name = str(path.relative_to(ROOT))
-            if path.suffix == ".py":
-                tree = ast.parse(path.read_text())
-                skipped = _prose(tree)
-                for node in ast.walk(tree):
-                    if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Load):
-                        found[node.attr].add((name, node.lineno))
-                    elif (
-                        isinstance(node, ast.Constant)
-                        and isinstance(node.value, str)
-                        and id(node) not in skipped
-                    ):
-                        for word in _WORD.findall(node.value):
-                            found[word].add((name, node.lineno))
-            elif path.suffix in _TEXT or path.name.startswith("Dockerfile"):
-                for number, line in enumerate(path.read_text().splitlines(), 1):
-                    if line.lstrip().startswith("#"):
-                        continue
-                    key = _KEY.match(line)
-                    if key and key[1] == "description":
-                        continue
-                    for word in _WORD.findall(line[key.end() :] if key else line):
-                        found[word].add((name, number))
+        for current, dirs, files in os.walk(base):
+            dirs[:] = [name for name in dirs if name not in _SKIPPED]
+            current_path = Path(current)
+            for filename in files:
+                path = current_path / filename
+                name = str(path.relative_to(ROOT))
+                if path.suffix == ".py":
+                    tree = ast.parse(path.read_text())
+                    skipped = _prose(tree)
+                    for node in ast.walk(tree):
+                        if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Load):
+                            found[node.attr].add((name, node.lineno))
+                        elif (
+                            isinstance(node, ast.Constant)
+                            and isinstance(node.value, str)
+                            and id(node) not in skipped
+                        ):
+                            for word in _WORD.findall(node.value):
+                                found[word].add((name, node.lineno))
+                elif path.suffix in _TEXT or path.name.startswith("Dockerfile"):
+                    for number, line in enumerate(path.read_text().splitlines(), 1):
+                        if line.lstrip().startswith("#"):
+                            continue
+                        key = _KEY.match(line)
+                        if key and key[1] == "description":
+                            continue
+                        for word in _WORD.findall(line[key.end() :] if key else line):
+                            found[word].add((name, number))
     return found
 
 
@@ -107,6 +110,7 @@ def _settings() -> list[tuple[str, str, tuple[int, int], set[str]]]:
     return fields
 
 
+@cache
 def _attribute_reads(path: str) -> set[tuple[str, int]]:
     return {
         (node.attr, node.lineno)

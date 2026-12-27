@@ -10,8 +10,10 @@ package is imported would otherwise pass here and fail at night.
 
 from __future__ import annotations
 
+import fnmatch
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 
@@ -89,6 +91,9 @@ def package_of(name: str) -> str:
     return "/".join(parts[:3]) if parts[0] == "packages" and len(parts) > 3 else name
 
 
+_SKIPPED_DIRS = frozenset({".git", ".next", ".venv", "__pycache__", "dist", "node_modules"})
+
+
 def plan_files(config: pytest.Config) -> dict[Path, int]:
     """Give every test file under the requested paths a shard."""
     count = config.getoption("--ci-shard-count")
@@ -96,13 +101,21 @@ def plan_files(config: pytest.Config) -> dict[Path, int]:
     if count < 1 or not 0 <= index < count:
         raise pytest.UsageError("CI shard index must be within a positive shard count")
     root = config.rootpath
+    patterns = tuple(config.getini("python_files"))
     files: set[Path] = set()
     for argument in config.args:
         path = (config.invocation_params.dir / argument.split("::", 1)[0]).resolve()
         if path.is_file():
             files.add(path)
-        for pattern in config.getini("python_files"):
-            files.update(path.rglob(pattern))
+            continue
+        if not path.is_dir():
+            continue
+        for current, dirs, names_in_dir in os.walk(path):
+            dirs[:] = [d for d in dirs if d not in _SKIPPED_DIRS]
+            current_path = Path(current)
+            for filename in names_in_dir:
+                if any(fnmatch.fnmatch(filename, pattern) for pattern in patterns):
+                    files.add(current_path / filename)
     names = {
         file: file.relative_to(root).as_posix() if file.is_relative_to(root) else str(file)
         for file in files
