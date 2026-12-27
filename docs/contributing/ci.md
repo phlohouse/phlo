@@ -112,7 +112,7 @@ environments.
 
 | Bucket | Execution layout |
 | --- | --- |
-| Quality and contracts | File hooks, workflow hardening and Python lint, format, types and reference checks share one job. Documentation builds retain their Node-based job and retry the npm install twice. |
+| Quality and contracts | File hooks, workflow hardening and Python lint, format, types and reference checks share one job. It also checks Markdown links, diagrams, decision records and release notes on every pull request. [phlohouse/website](https://github.com/phlohouse/website) builds phlohouse.com/docs from `docs/` on `main`. |
 | Behaviour | Pull requests run affected packages' non-integration tests across two shards (`scripts/ci_shard.py`) without coverage overhead; the merge queue runs the full non-integration suite across two shards. Post-merge (`coverage.yml`) and Nightly enforce workspace line/branch coverage floors across four module-preserving shards plus PostgreSQL coverage. Nightly also runs each package's tests alone. Observatory runs in its own Node job using pinned agent-browser with the runner's preinstalled Google Chrome. |
 | Integration and portability | Storage/query contracts and API/operations run in two parallel Linux jobs. Pull requests whose diff does not touch `packages/phlo-minio/` or `.github/actions/build-minio-image/` pull the pinned `phlo-minio` image; MinIO changes and merge-queue runs build MinIO from checked-in sources. Windows launcher and shared-layout checks run nightly in one native Windows job. |
 | Artifact and dependency safety | Installed-provider wheel and Docker verification (`provider-artifacts.yml`) runs post-merge and nightly. Container waiver, Dockerfile lint and generated Compose checks share one job. Dependency risk and commit identity run inside `pr / changed lanes`. |
@@ -120,7 +120,7 @@ environments.
 | Stage | Scope |
 | --- | --- |
 | Pull request | Affected checks and reverse dependencies, introduced dependency risk, conservative full coverage for unknown changes. |
-| Merge queue | Full unit tests, quality, containers, integration, docs, and frontend on the exact prospective merge SHA (batched up to 5 PRs), unless a complete broad green PR run tested the identical tree; then only dependency risk and container policy run. |
+| Merge queue | Full unit tests, quality, containers, integration, and frontend on the exact prospective merge SHA (batched up to 5 PRs), unless a complete broad green PR run tested the identical tree; then only dependency risk and container policy run. |
 | Main and beta | Authenticate and reuse full queue evidence. Run the full fallback only when evidence cannot be reused. |
 | After a merge | Workspace line/branch coverage floors (`coverage.yml`), installed-provider Docker verification (`provider-artifacts.yml`), the slow live-stack lanes, and the release build that the merged changes can break. A red run opens an issue. |
 | Scheduled maintenance | Nightly: full integration, the source golden path, Python 3.13 and 3.14, Windows portability, the course and the release rehearsal with image scans. Weekly: mutation report. Red scheduled runs open a tracking issue. |

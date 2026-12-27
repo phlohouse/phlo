@@ -138,8 +138,9 @@ def test_configure_schemas_exposes_published_marts_read_only(monkeypatch, tmp_pa
     assert "CREATE ROLE anon NOLOGIN" in sql
     assert "GRANT SELECT ON ALL TABLES IN SCHEMA marts TO anon;" in sql
     assert "ALTER DEFAULT PRIVILEGES IN SCHEMA marts GRANT SELECT ON TABLES TO anon;" in sql
-    for forbidden in ("INSERT", "UPDATE", "DELETE", "public", "polaris_schema", "SCHEMA phlo"):
+    for forbidden in ("INSERT", "UPDATE", "DELETE", "public", "polaris_schema"):
         assert forbidden not in sql
+    assert not [line for line in sql.splitlines() if "GRANT" in line and "phlo" in line]
     # `phlo services add` writes the file again, so the setting must not live there.
     assert config_file.read_text() == before
 

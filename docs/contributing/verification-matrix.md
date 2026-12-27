@@ -13,7 +13,7 @@ does not satisfy required CI. See [CI contracts](ci.md).
 
 | Change surface | Targeted checks | Broader checks and acceptance |
 | --- | --- | --- |
-| Documentation | `uvx --from codespell==2.4.1 codespell --config=.codespellrc <changed-files>`; verify changed commands and links | `make docs-build`; inspect the generated page when layout, navigation, code blocks, or rendering changed |
+| Documentation | `uvx --from codespell==2.4.1 codespell --config=.codespellrc <changed-files>`; verify changed commands and links | `python3 scripts/check_markdown_links.py`; `python3 -m scripts.docs_diagrams --check`; `make docs-reference-check`; when layout, navigation, code blocks, or rendering changed, run `PHLO_DIR=<this checkout> npm run dev` in `docs-site/` of [phlohouse/website](https://github.com/phlohouse/website) and look at the page |
 | Core Python and CLI | Focused `uv run --locked pytest <test-path>`; `make typecheck-python`; Ruff on changed Python | `make check`; `make test-core-regression`; `make test-quickstart-smoke` when project generation or lifecycle behaviour changes |
 | One Python package | `uv run --locked --package <package> --with-editable ./packages/phlo-testing --with pytest pytest -m "not integration" --tb=short packages/<package>/tests` | Test on Python 3.12 (PR lane) and 3.14; `make check`; build the package when metadata or package data changes |
 | Integrations and external services | Relevant package or root tests with `pytest -m integration` and required service credentials | `uv run --locked python scripts/run_integration.py` provisions the required MinIO/Nessie contract with Docker and rejects skips or empty selection; include container/runtime validation when manifests or images change |

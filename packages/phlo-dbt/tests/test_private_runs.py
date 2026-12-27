@@ -175,32 +175,71 @@ def project(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     return tmp_path
 
 
-def _live_manifest(project: Path) -> dict[str, Any]:
-    from phlo_dbt.transformer import ensure_compiled
-
-    assert ensure_compiled(project, project)
-    return json.loads((project / "target" / "manifest.json").read_text())
-
-
 def test_a_config_that_follows_the_target_is_judged_as_this_build_renders_it(
     project: Path,
 ) -> None:
-    manifest = _live_manifest(project)
-    before = (project / "target" / "manifest.json").read_text()
-    # The live manifest holds the live name, although the config follows the target.
-    assert manifest["nodes"]["model.shop.follows"]["config"]["database"] == "iceberg"
+    # A live manifest holds the live catalog name for both models, even though
+    # `follows` uses `target.database` and only `fixed` hardcodes `'iceberg'`.
+    manifest = {
+        "nodes": {
+            "model.shop.follows": _node("follows", database="iceberg"),
+            "model.shop.fixed": _node("fixed", database="iceberg"),
+        }
+    }
+    target_manifest = project / "target" / "manifest.json"
+    target_manifest.parent.mkdir(parents=True)
+    target_manifest.write_text(json.dumps(manifest))
+    before = target_manifest.read_text()
 
-    def check(model: str) -> None:
+    with pytest.raises(PhloConfigError) as exc_info:
         refuse_live_writes(
-            _runtime(), manifest, [f"model.shop.{model}"], project_dir=project, profiles_dir=project
+            _runtime(),
+            manifest,
+            ["model.shop.follows", "model.shop.fixed"],
+            project_dir=project,
+            profiles_dir=project,
         )
 
-    check("follows")
-    with pytest.raises(PhloConfigError, match="model fixed sets database: iceberg"):
-        check("fixed")
-    assert (project / "target" / "manifest.json").read_text() == before
+    message = str(exc_info.value)
+    assert "model fixed sets database: iceberg" in message
+    assert "model follows" not in message
+    assert target_manifest.read_text() == before
 
-    # A project dbt can no longer parse stays refused.
-    (project / "models" / "follows.sql").write_text("{{ config( }}")
-    with pytest.raises(PhloConfigError, match="model follows sets database"):
-        check("follows")
+
+def test_unparseable_private_build_falls_back_to_live_manifest(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import subprocess
+
+    import phlo_dbt.private_runs as private_runs
+
+    manifest = {"nodes": {"model.shop.follows": _node("follows", database="iceberg")}}
+    monkeypatch.setattr(
+        private_runs.subprocess,
+        "run",
+        lambda cmd, **kwargs: subprocess.CompletedProcess(
+            cmd, returncode=1, stdout="", stderr="parse error"
+        ),
+    )
+    with pytest.raises(PhloConfigError, match="model follows sets database: iceberg"):
+        refuse_live_writes(
+            _runtime(), manifest, ["model.shop.follows"], project_dir=project, profiles_dir=project
+        )
+
+
+def test_live_writes_property_never_flags_run_catalog() -> None:
+    from hypothesis import given
+    from hypothesis import strategies as st
+
+    ident = st.text(alphabet="abcdefghijklmnopqrstuvwxyz_", min_size=1, max_size=12)
+
+    @given(live=ident, suffix=ident, model=ident)
+    def check(live: str, suffix: str, model: str) -> None:
+        copy = f"{live}_{suffix}"
+        # Setting database to the run copy is always allowed.
+        assert not live_writes([_node(model, database=copy)], live_catalog=live, run_catalog=copy)
+        # Setting database to the live catalog when copy differs is always flagged.
+        flagged = live_writes([_node(model, database=live)], live_catalog=live, run_catalog=copy)
+        assert flagged == [f"model {model} sets database: {live}"]
+
+    check()

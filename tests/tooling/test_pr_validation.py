@@ -53,7 +53,6 @@ def test_one_pr_orchestrator_and_no_candidate_duplication() -> None:
         "ci",
         "integration",
         "containers",
-        "docs",
     ]
     for name in (
         "ci.yml",
@@ -76,28 +75,17 @@ def test_required_gate_executes_fail_closed(bad_result) -> None:
         "CI",
         "CONTAINERS",
         "INTEGRATION",
-        "DOCS",
     ):
         env = dict(os.environ, **dict.fromkeys(step["env"], "success"))
         env["INTEGRATION_SELECTED"] = "true"
-        env["DOCS_SELECTED"] = "true"
         env[lane] = bad_result
         result = subprocess.run(["bash", "-c", step["run"]], env=env, capture_output=True)
         assert (result.returncode == 0) == (bad_result == "success")
-    env["DOCS"] = "success"
-    for lane in ("INTEGRATION", "DOCS"):
-        env[f"{lane}_SELECTED"] = "false"
-        env[lane] = "skipped"
-        assert (
-            subprocess.run(["bash", "-c", step["run"]], env=env, capture_output=True).returncode
-            == 0
-        )
-        env[lane] = "success"
-        assert (
-            subprocess.run(["bash", "-c", step["run"]], env=env, capture_output=True).returncode
-            != 0
-        )
-        env[f"{lane}_SELECTED"] = "true"
+    env["INTEGRATION_SELECTED"] = "false"
+    for result, passes in (("skipped", True), ("success", False)):
+        env["INTEGRATION"] = result
+        gate = subprocess.run(["bash", "-c", step["run"]], env=env, capture_output=True)
+        assert (gate.returncode == 0) == passes
 
 
 @pytest.mark.parametrize("result", ["success", "failure", "cancelled", "skipped", ""])
@@ -289,17 +277,6 @@ def test_local_skip_remains_successful_without_required_plugin(tmp_path) -> None
     assert result.returncode == 0, result.stdout
 
 
-def test_docs_reusable_without_duplicate_pr_trigger_or_queue_deployment() -> None:
-    docs = workflow("docs.yml")
-    events = docs.get("on") or docs[True]
-    assert "pull_request" not in events
-    assert docs["jobs"]["deploy"]["if"] == "github.event_name == 'push'"
-    build = workflow("docs-build.yml")
-    assert set(build.get("on") or build[True]) == {"workflow_call"}
-    assert docs["jobs"]["build"]["uses"] == workflow("pr.yml")["jobs"]["docs"]["uses"]
-    assert build["permissions"] == {"contents": "read"}
-
-
 # The conditions that may skip a job inside the reusable PR lanes. A skipped job
 # does not fail its workflow, so every other reason to skip would be a hole.
 SELECTED = {
@@ -363,6 +340,12 @@ def test_independent_jobs_preserve_named_checks_and_single_setup():
         "Lint with ruff",
         "Type check with ty",
     } <= quality_names
+    # This job runs on every pull request, also one that only changes documentation.
+    assert "if" not in quality
+    docs = next(step for step in quality["steps"] if "Markdown links" in step.get("name", ""))
+    assert "if" not in docs
+    for check in ("check_markdown_links.py", "scripts.docs_diagrams --check", "check_adr_index.py"):
+        assert check in docs["run"]
     assert "pre-commit" not in jobs and "node-apps" not in jobs
     assert "plugin" not in workflow("pr.yml")["jobs"]
 
@@ -749,11 +732,3 @@ def test_live_stack_lanes_keep_the_images_they_build_uncompressed(lane) -> None:
     ]
     assert mirrors
     assert all(step["with"]["builds-images"] == "true" for step in mirrors)
-
-
-def test_only_the_docs_deployment_keeps_the_built_site() -> None:
-    steps = workflow("docs-build.yml")["jobs"]["build"]["steps"]
-    upload = next(step for step in steps if step.get("name") == "Upload docs site artifact")
-    assert upload["if"] == "inputs.keep-site"
-    assert workflow("docs.yml")["jobs"]["build"]["with"] == {"keep-site": True}
-    assert "with" not in workflow("pr.yml")["jobs"]["docs"]

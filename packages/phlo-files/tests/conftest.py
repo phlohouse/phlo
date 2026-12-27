@@ -5,12 +5,14 @@ from __future__ import annotations
 import io
 import zipfile
 from email.message import EmailMessage
+from functools import cache
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 
+@cache
 def make_xlsx() -> bytes:
     from openpyxl import Workbook
 
@@ -27,6 +29,7 @@ def make_xlsx() -> bytes:
     return buffer.getvalue()
 
 
+@cache
 def make_pdf(text: str = "Hello PDF") -> bytes:
     """Return a one-page PDF whose page carries ``text``."""
     content = f"BT /F1 12 Tf 10 50 Td ({text}) Tj ET".encode()
@@ -55,6 +58,7 @@ def make_pdf(text: str = "Hello PDF") -> bytes:
     return out.getvalue()
 
 
+@cache
 def make_docx() -> bytes:
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
@@ -73,6 +77,7 @@ def make_docx() -> bytes:
     return buffer.getvalue()
 
 
+@cache
 def make_pptx() -> bytes:
     buffer = io.BytesIO()
     ns = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"'
@@ -85,6 +90,7 @@ def make_pptx() -> bytes:
     return buffer.getvalue()
 
 
+@cache
 def make_png() -> bytes:
     from PIL import Image
 
@@ -96,6 +102,7 @@ def make_png() -> bytes:
     return buffer.getvalue()
 
 
+@cache
 def make_eml(attachment: bytes = b"id,name\n1,alpha\n") -> bytes:
     message = EmailMessage()
     message["From"] = "ada@example.com"
@@ -107,6 +114,7 @@ def make_eml(attachment: bytes = b"id,name\n1,alpha\n") -> bytes:
     return bytes(message)
 
 
+@cache
 def make_zip() -> bytes:
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:

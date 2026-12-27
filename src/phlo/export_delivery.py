@@ -7,6 +7,10 @@ names the destinations a set goes to. Each URL is delivered by the installed
 ``export_destination`` capability that recognises it most specifically, so
 core names no destination.
 
+A publish target that takes exports (``ServingTarget``) is a destination too,
+under its own name and without an entry: the project already knows its address.
+An entry of the same name wins.
+
 Delivery fails closed: an unknown name, a missing secret or an unrecognised
 URL fails before the export's writer runs. Every destination is tried; if any
 fails the run fails after the others are done, and a retry delivers the same
@@ -28,6 +32,7 @@ from phlo.capabilities.export_destinations import (
     ExportDeliveryError,
     ExportDestination,
     ExportTarget,
+    ServingTarget,
 )
 from phlo.config.secret_references import (
     SecretReferenceError,
@@ -35,6 +40,7 @@ from phlo.config.secret_references import (
     project_secret_lookup,
     redact,
 )
+from phlo.config.secrets import MissingSecretError
 from phlo.helpers.artifacts import ArtifactManifest
 from phlo.logging_context import get_logger
 
@@ -48,6 +54,7 @@ __all__ = [
     "configured_destinations",
     "deliver",
     "resolve_targets",
+    "serving_targets",
 ]
 
 
@@ -91,6 +98,17 @@ def configured_destinations(project_root: Path | None = None) -> dict[str, Any]:
     return dict(config.destinations) if config else {}
 
 
+def serving_targets() -> dict[str, ServingTarget]:
+    """The project's own databases that exports can name without configuring them."""
+    from phlo.capabilities.registry import get_capability_registry
+
+    return {
+        spec.name: spec.provider
+        for spec in get_capability_registry().list("publish_target")
+        if isinstance(spec.provider, ServingTarget)
+    }
+
+
 def _installed() -> list[tuple[str, ExportDestination]]:
     from phlo.capabilities.registry import get_capability_registry
 
@@ -112,9 +130,10 @@ def resolve_targets(names: Iterable[str], project_root: Path | None = None) -> l
         return []
     root = _project_root(project_root)
     configured = configured_destinations(root)
-    unknown = [name for name in names if name not in configured]
+    serving = serving_targets()
+    unknown = [name for name in names if name not in configured and name not in serving]
     if unknown:
-        known = ", ".join(sorted(configured)) or "none configured"
+        known = ", ".join(sorted({*configured, *serving})) or "none configured"
         raise ExportsConfigError(
             f"exports.destinations has no {', '.join(repr(n) for n in unknown)} "
             f"(configured: {known}). Add it to phlo.yaml."
@@ -123,6 +142,9 @@ def resolve_targets(names: Iterable[str], project_root: Path | None = None) -> l
     lookup = project_secret_lookup(root)
     resolved: list[ResolvedTarget] = []
     for name in names:
+        if name not in configured:
+            resolved.append(_choose(_serving_target(name, serving[name]), installed))
+            continue
         entry = configured[name]
         try:
             url = expand_references(entry.to, lookup)
@@ -133,6 +155,16 @@ def resolve_targets(names: Iterable[str], project_root: Path | None = None) -> l
         target = ExportTarget(name=name, url=url, layout=entry.layout, options=options)
         resolved.append(_choose(target, installed))
     return resolved
+
+
+def _serving_target(name: str, provider: ServingTarget) -> ExportTarget:
+    try:
+        return provider.export_target(name)
+    except MissingSecretError as exc:
+        raise ExportsConfigError(
+            f"The project's own {name} cannot take an export: {exc} If the project does not "
+            f"run {name} yet, add a tool that reads it: `phlo services tools` lists them."
+        ) from exc
 
 
 def _choose(target: ExportTarget, installed: list[tuple[str, ExportDestination]]) -> ResolvedTarget:

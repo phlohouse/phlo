@@ -33,7 +33,7 @@ INTEGRATION_PACKAGES = frozenset(
 
 
 def docs_site_path(path: str) -> bool:
-    """Documentation files rendered into the static docs site (excludes release notes)."""
+    """Documentation files, most of them pages of phlohouse.com/docs (excludes release notes)."""
     return Path(path).suffix.lower() in {".md", ".mdx", ".rst"} and (
         path.startswith("docs/") or "/" not in path
     )
@@ -43,7 +43,7 @@ def inert_doc(path: str) -> bool:
     """Only known documentation formats can omit executable lanes.
 
     Release notes under ``changes/`` are inert for code lanes and validated in
-    ``quality / source and file contracts`` without requiring a full docs build.
+    ``quality / source and file contracts`` without selecting the documentation checks.
     """
     return docs_site_path(path) or (
         Path(path).suffix.lower() in {".md", ".mdx", ".rst"} and path.startswith("changes/")

@@ -2,6 +2,7 @@
 
 import ast
 import re
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -13,11 +14,14 @@ from phlo.plugins.discovery import ServiceDefinition, ServiceDiscovery
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def manifests():
+@cache
+def manifests() -> tuple[tuple[Path, dict], ...]:
+    found: list[tuple[Path, dict]] = []
     for path in (ROOT / "packages").glob("*/src/*/*.yaml"):
         document = yaml.safe_load(path.read_text())
         if isinstance(document, dict) and "name" in document and "compose" in document:
-            yield path, document
+            found.append((path, document))
+    return tuple(found)
 
 
 def test_bundled_manifests_have_no_known_secret_fallbacks() -> None:

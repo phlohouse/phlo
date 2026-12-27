@@ -89,4 +89,3 @@ mode with the queue base/head, without changed-path shortcuts. Release callers
 use release mode. The reusable workflow executes the script and ledger from
 trusted default-branch checkout; callers must also use a trusted workflow
 definition. Ensure inspected commits are available in the object database.
-The workflow no longer builds documentation: retain that gate in the docs lane.

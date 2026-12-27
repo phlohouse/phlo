@@ -32,7 +32,6 @@ jobs:
       build_minio: ${{ steps.select.outputs.build_minio }}
       python: ${{ steps.select.outputs.python }}
       integration: ${{ steps.select.outputs.integration }}
-      docs: ${{ steps.select.outputs.docs }}
       reused: ${{ steps.reuse.outputs.reused || 'false' }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
@@ -149,7 +148,6 @@ jobs:
             echo "build_minio=$build_minio"
             echo "python=$(jq -r .python <<< "$selection")"
             echo "integration=$(jq -r .integration <<< "$selection")"
-            echo "docs=$(jq -r .docs <<< "$selection")"
           } >> "$GITHUB_OUTPUT"
           jq .reasons <<< "$selection" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload the tested tree
@@ -187,15 +185,10 @@ jobs:
   containers:
     uses: ./.github/workflows/container-security.yml
 
-  docs:
-    needs: changes
-    if: needs.changes.outputs.docs == 'true'
-    uses: ./.github/workflows/docs-build.yml
-
   required:
     name: pr / required
     if: always()
-    needs: [changes, ci, integration, containers, docs]
+    needs: [changes, ci, integration, containers]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -209,8 +202,6 @@ jobs:
           INTEGRATION: ${{ needs.integration.result }}
           INTEGRATION_SELECTED: ${{ needs.changes.outputs.integration }}
           CONTAINERS: ${{ needs.containers.result }}
-          DOCS: ${{ needs.docs.result }}
-          DOCS_SELECTED: ${{ needs.changes.outputs.docs }}
         run: |
           set -euo pipefail
           for result in "$CHANGES" "$CI" "$CONTAINERS"; do
@@ -223,11 +214,6 @@ jobs:
             test "$INTEGRATION" = success
           else
             test "$INTEGRATION" = skipped
-          fi
-          if [ "$DOCS_SELECTED" = true ]; then
-            test "$DOCS" = success
-          else
-            test "$DOCS" = skipped
           fi
       # A reused queue entry has no full-queue evidence of its own; main re-proves
       # the PR run its reuse decision names instead (ci_evidence.py reuse).

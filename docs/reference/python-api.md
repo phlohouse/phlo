@@ -206,7 +206,7 @@ Writes a complete set of files, and can send them somewhere. [Export and send fi
 | `outputs` | required | The files: a name for each, and its path inside the set. |
 | `reads` | none | The tables that your function reads, as `schema.table`. The export runs after whatever writes them. |
 | `depends_on` | none | Assets that must be loaded first, for a table that Phlo cannot place. |
-| `deliver_to` | none | Names from [`exports.destinations`](configuration.md#exports) to send the set to. |
+| `deliver_to` | none | Names from [`exports.destinations`](configuration.md#exports) to send the set to, or `postgres` for the project's own PostgreSQL. |
 | `cron` | [`schedules.cron`](configuration.md#schedules) | A schedule, or `"never"`. |
 | `group` | `"exports"` | The group that it is shown in. |
 | `resources` | none | Resources that your function needs. |

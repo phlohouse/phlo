@@ -131,6 +131,19 @@ class ExportDestination(Protocol):
         ...
 
 
+@runtime_checkable
+class ServingTarget(Protocol):
+    """Optional publish target capability: the project's own serving database takes exports.
+
+    An export can then name the publish target as a destination, without an address
+    or a password in ``phlo.yaml``: the provider knows both, wherever the export runs.
+    """
+
+    def export_target(self, name: str) -> ExportTarget:
+        """The serving database as a destination called ``name``; an installed one takes its URL."""
+        ...
+
+
 class FileSetWriter(Protocol):
     """The two operations a file destination needs for :func:`deliver_file_set`."""
 
@@ -412,6 +425,7 @@ __all__ = [
     "ExportDestination",
     "ExportTarget",
     "FileSetWriter",
+    "ServingTarget",
     "TABULAR_SUFFIXES",
     "TableLoadingDestination",
     "deliver_file_set",

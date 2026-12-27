@@ -12,7 +12,7 @@ from click.testing import CliRunner
 
 import phlo
 from phlo.capabilities import ExportDestinationSpec
-from phlo.capabilities.export_destinations import DeliveryReceipt, ExportDeliveryError
+from phlo.capabilities.export_destinations import DeliveryReceipt, ExportDeliveryError, ExportTarget
 from phlo.capabilities.registry import clear_capabilities, get_capability_registry
 from phlo.capabilities.runtime import RuntimeRouting
 from phlo.cli.commands.exports import exports_group
@@ -83,6 +83,25 @@ def test_destinations_lists_each_and_fails_on_a_bad_one(project) -> None:
     assert rows["acme"]["kind"] == "mem"
     assert rows["acme"]["status"] == "ok"
     assert "NOT_SET_ANYWHERE is not set" in rows["secretless"]["error"]
+
+
+@pytest.mark.parametrize("to", ["acme", "own"])
+def test_destinations_lists_the_projects_own_database_once_a_table_goes_there(
+    project, monkeypatch, to: str
+) -> None:
+    own = SimpleNamespace(export_target=lambda name: ExportTarget(name, "mem://own"))
+    monkeypatch.setattr("phlo.export_delivery.serving_targets", lambda: {"own": own})
+    exports = {
+        "destinations": {"acme": "mem://acme"},
+        "tables": {"sales": {"table": "gold.sales", "to": to}},
+    }
+    (project.root / "phlo.yaml").write_text(yaml.safe_dump({"name": "t", "exports": exports}))
+
+    result = CliRunner().invoke(exports_group, ["destinations", "--json"])
+
+    assert result.exit_code == 0, result.output
+    rows = json.loads(result.output)["data"]["destinations"]
+    assert [row["name"] for row in rows] == sorted({"acme", to})
 
 
 def test_test_probes_one_destination(project) -> None:

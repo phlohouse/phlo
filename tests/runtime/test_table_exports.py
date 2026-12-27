@@ -10,7 +10,14 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from phlo.capabilities import AssetSpec, ExportDestinationSpec, QueryEngineSpec, QueryRows
+from phlo.capabilities import (
+    AssetSpec,
+    ExportDestinationSpec,
+    PublishTargetSpec,
+    QueryEngineSpec,
+    QueryRows,
+)
+from phlo.capabilities.export_destinations import DeliveryReceipt, ExportTarget
 from phlo.capabilities.registry import (
     clear_capabilities,
     get_capability_registry,
@@ -18,7 +25,9 @@ from phlo.capabilities.registry import (
 )
 from phlo.capabilities.runtime import RuntimeRouting
 from phlo.capabilities.specs import RunSpec
+from phlo.config.secrets import MissingSecretError
 from phlo.exceptions import PhloConfigError
+from phlo.export_delivery import ExportsConfigError
 from phlo.exports import resolve_export_manifest
 from phlo.table_exports import _array, _sorted, _write_csv, register_table_exports
 
@@ -61,7 +70,7 @@ class Place:
 @pytest.fixture
 def engine():
     registry = get_capability_registry()
-    families = ("asset", "query_engine", "export_destination")
+    families = ("asset", "query_engine", "export_destination", "publish_target")
     previous = {family: registry.list(family) for family in families}
     for family in families:
         clear_capabilities(family)
@@ -74,6 +83,15 @@ def engine():
         clear_capabilities(family)
         for spec in specs:
             register_capability(family, spec)
+
+
+class Own:
+    """The project's own database, which knows its address."""
+
+    resource, target_system, default_schema = None, "own", "marts"
+
+    def export_target(self, name):
+        return ExportTarget(name, "db://here", options={"schema": "marts"})
 
 
 def exported(root, text):
@@ -250,3 +268,44 @@ def test_not_a_number_does_not_change_the_order():
     rows = [(2.0,), (float("nan"),), (None,), (1.0,), (3.0,)]
     assert [str(row[0]) for row in _sorted(rows)] == ["1.0", "2.0", "3.0", "nan", "None"]
     assert repr(_sorted(rows[::-1])) == repr(_sorted(rows))
+
+
+def test_the_projects_own_database_needs_no_destination(tmp_path, engine, monkeypatch):
+    delivered = []
+    place = Place("db:", True)
+    place.check = lambda target: None
+    place.deliver = lambda target, delivery: (
+        delivered.append((target.url, delivery.files[0].path)) or DeliveryReceipt("db")
+    )
+    clear_capabilities("export_destination")
+    register_capability("export_destination", ExportDestinationSpec("db", place))
+    register_capability("publish_target", PublishTargetSpec("own", Own()))
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+
+    text = "exports: {tables: {sales: {table: gold.daily_sales, to: own}}}\n"
+    run(exported(tmp_path, text)["sales"])
+
+    assert delivered == [("db://here", "daily_sales.parquet")]
+
+
+def test_a_destination_of_the_same_name_wins(tmp_path, engine):
+    register_capability("publish_target", PublishTargetSpec("own", Own()))
+    text = """exports:
+  destinations: {own: "file:///srv"}
+  tables: {sales: {table: gold.daily_sales, to: own}}
+"""
+    outputs = exported(tmp_path, text)["sales"].metadata["phlo/export_outputs"]
+    assert outputs == {"sales": "daily_sales.csv"}
+
+
+def test_a_database_without_a_password_says_what_to_do(tmp_path, engine, monkeypatch):
+    class Locked(Own):
+        def export_target(self, name):
+            raise MissingSecretError("OWN_PASSWORD")
+
+    register_capability("publish_target", PublishTargetSpec("own", Locked()))
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    text = "exports: {tables: {sales: {table: gold.daily_sales, to: own}}}\n"
+    with pytest.raises(ExportsConfigError, match="OWN_PASSWORD is not set"):
+        run(exported(tmp_path, text)["sales"])
+    assert not (tmp_path / ".phlo/exports/sales/runs").exists()

@@ -24,6 +24,7 @@ from phlo.capabilities.resolver import resolve_capability
 from phlo.capabilities.runtime import RuntimeContext, routing_from_context
 from phlo.decimals import plain_decimal
 from phlo.exceptions import PhloConfigError
+from phlo.export_delivery import serving_targets
 from phlo.exports import ExportContext, export
 
 if TYPE_CHECKING:
@@ -49,11 +50,12 @@ def register_table_exports(project_root: Path) -> None:
                 message=f"exports.tables.{name}: the project already has an asset called {name}",
                 suggestions=["Give the export another name in phlo.yaml"],
             )
-        if missing := [to for to in entry.to if to not in config.destinations]:
-            known = ", ".join(sorted(config.destinations)) or "none"
+        known_names = {*config.destinations, *serving_targets()}
+        if missing := [to for to in entry.to if to not in known_names]:
+            known = ", ".join(sorted(known_names)) or "none"
             raise PhloConfigError(
                 message=f"exports.tables.{name}.to: exports.destinations has no {missing[0]!r}",
-                suggestions=[f"The destinations in phlo.yaml: {known}"],
+                suggestions=[f"The destinations that this project has: {known}"],
             )
         file = entry.file or _default_file(entry, config)
         export(
@@ -70,12 +72,15 @@ def register_table_exports(project_root: Path) -> None:
 
 def _default_file(entry: TableExportConfig, config: ExportsConfig) -> str:
     """The table's name; Parquet when only databases receive it, since CSV loses the types."""
-    loads_tables = [_loads_tables(config.destinations[name].to) for name in entry.to]
+    loads_tables = [_loads_tables(name, config) for name in entry.to]
     suffix = "parquet" if loads_tables and all(loads_tables) else "csv"
     return f"{entry.table.rpartition('.')[2]}.{suffix}"
 
 
-def _loads_tables(url: str) -> bool:
+def _loads_tables(name: str, config: ExportsConfig) -> bool:
+    if name not in config.destinations:
+        return True  # the project's own database
+    url = config.destinations[name].to
     specs = get_capability_registry().list("export_destination")
     best = max(specs, key=lambda spec: spec.provider.match(url), default=None)
     return (
