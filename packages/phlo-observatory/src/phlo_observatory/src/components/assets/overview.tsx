@@ -280,6 +280,7 @@ export function OverviewPage({
     map && nearCount(step) ? number(nearCount(step)) : null
   return (
     <Split
+      name="table"
       picked={column !== undefined}
       list={
         <>

@@ -14,6 +14,9 @@
  *      status and data. Screens never use raw hex values.
  */
 :root {
+  /* The menu, as wide as someone dragged it. Others stand beside it. */
+  --menu-width: clamp(200px, var(--size-menu, 248px), 420px);
+
   /* Surfaces */
   --background: #f3f4f6;
   --foreground: #15171c;

@@ -141,7 +141,12 @@ function ChangePage() {
           )}
           <Talk env={env} change={change} acts={acts} />
         </div>
-        <SidePanel from="xl" aria-label="More about this change">
+        <SidePanel
+          name="change"
+          usual={340}
+          from="xl"
+          aria-label="More about this change"
+        >
           {editing ? null : (
             <NextStep env={env} change={change} acts={acts} onStep={setStep} />
           )}

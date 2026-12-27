@@ -378,6 +378,22 @@ def test_the_next_page_waits_until_the_orchestrator_noticed(monkeypatch):
     assert forgotten == [2]
 
 
+def test_a_new_file_waits_until_its_table_is_known(monkeypatch):
+    def table(name):
+        return SimpleNamespace(key=(name,))
+
+    listed = [[table("orders")], [table("orders")], [table("orders"), table("cities")]]
+    model = SimpleNamespace(list_assets=AsyncMock(side_effect=listed))
+    monkeypatch.setattr(file_tables, "active_read_model", lambda: model)
+    monkeypatch.setattr(file_tables.asyncio, "sleep", AsyncMock())
+
+    async def written():
+        await _RELOAD("sandbox_jobs", before=await file_tables.tables_of_project())
+
+    asyncio.run(written())
+    assert model.list_assets.await_count == 3
+
+
 def test_someone_from_whom_a_column_is_hidden_sees_no_rows_of_the_files(lake, monkeypatch):
     _create(lake)
     _add(lake, "next.csv", b"id,country,day,note\nx,FR,05/12/2026,\n")

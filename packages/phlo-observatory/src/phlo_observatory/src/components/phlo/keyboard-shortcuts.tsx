@@ -95,6 +95,15 @@ export function KeyboardShortcuts({ env }: { env: Env }) {
         ['Accept completion', 'Enter'],
       ],
     },
+    {
+      name: 'On a line between two parts of a page',
+      items: [
+        ['Move it', 'Arrow keys'],
+        ['Move it further', 'Shift + arrow keys'],
+        ['As small or as large as it goes', 'Home / End'],
+        ['Back to the usual size', 'Enter'],
+      ],
+    },
   ]
   return (
     <>

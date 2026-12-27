@@ -33,7 +33,7 @@ export function UpgradeDialog({
       : ask.what === 'back'
         ? back(ask.upgrade, zone)
         : packages(ask.newer)
-  return <HostChangeDialog change={change} {...common} />
+  return <HostChangeDialog change={{ ...change, inSteps: true }} {...common} />
 }
 
 const apply = ({

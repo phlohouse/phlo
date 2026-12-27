@@ -430,18 +430,34 @@ def _view(request: Request, env: Environment, spec: CsvTable) -> FileTable:
 # -- the orchestrator and the table store ----------------------------------------------------
 
 
-async def reload_project(location: str, *, gone: str | None = None) -> None:
+async def tables_of_project() -> frozenset[str] | None:
+    """The tables that an orchestrator which watches the files knows now. None for another."""
+    model = active_read_model()
+    if model is None:
+        return None
+    return frozenset("/".join(asset.key) for asset in await model.list_assets())
+
+
+async def reload_project(
+    location: str, *, gone: str | None = None, before: frozenset[str] | None = None
+) -> None:
     """Have the orchestrator read the project again, and what is kept here with it.
 
     An orchestrator that watches the files itself needs a moment. With ``gone``
-    that is waited for, so that the next page does not show the table again.
+    that is waited for, so that the next page does not show the table again. With
+    the tables ``before``, it is waited for until there are others.
     """
+
+    def noticed(tables: frozenset[str] | None) -> bool:
+        return (gone is None or gone not in (tables or ())) and (before is None or tables != before)
+
     model = active_read_model()
     try:
         if model is not None:
             until = monotonic() + _NOTICED_WITHIN
-            while gone is not None and monotonic() < until:
-                if all("/".join(asset.key) != gone for asset in await model.list_assets()):
+            waits = gone is not None or before is not None
+            while waits and monotonic() < until:
+                if noticed(await tables_of_project()):
                     break
                 await asyncio.sleep(0.5)
             return

@@ -115,7 +115,7 @@ def _uv(root: Path) -> str:
 def _newest(root: Path, uv: str, report: Report) -> bytes:
     """The lock file with the newest packages. It is in the project afterwards."""
     report("Looking for newer packages")
-    _run([uv, "lock", "--upgrade"], root, "uv could not look for newer packages")
+    _run([uv, "lock", "--upgrade"], root, "Looking for newer packages did not work")
     return (root / "uv.lock").read_bytes()
 
 

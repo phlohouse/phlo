@@ -95,6 +95,7 @@ function ServicesPage() {
     <>
       <PageHeader title="Services" meta={counted(listed)} />
       <Split
+        name="services"
         picked={pick !== undefined}
         list={
           <>

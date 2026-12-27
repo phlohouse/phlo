@@ -110,7 +110,7 @@ function ModelsPage() {
       <>
         <PageHeader title="Models" actions={<OnPhone list={list} />} />
         <div className="flex min-h-0 flex-1">
-          <SideList hides aria-label="Models">
+          <SideList name="models" hides aria-label="Models">
             {list}
           </SideList>
           {ideas.open ? (
@@ -139,7 +139,7 @@ function ModelsPage() {
       <>
         <Header name={picked.model} list={list} />
         <div className="flex min-h-0 flex-1">
-          <SideList hides aria-label="Models">
+          <SideList name="models" hides aria-label="Models">
             {list}
           </SideList>
           <Notice tone="bad" className="m-4 min-w-0 flex-1 self-start lg:m-6">
@@ -285,7 +285,7 @@ function Model({
         )}
       </Header>
       <div className="flex min-h-0 flex-1">
-        <SideList hides aria-label="Models">
+        <SideList name="models" hides aria-label="Models">
           {list}
         </SideList>
         <Tabs
@@ -345,7 +345,12 @@ function About({
   source: ModelSource
 }) {
   return (
-    <SidePanel from="xl" aria-label="More about this model">
+    <SidePanel
+      name="model"
+      usual={340}
+      from="xl"
+      aria-label="More about this model"
+    >
       <Depends env={env} asset={picked.model} map={picked.map} />
       <SideSection title="Before a change goes live">
         <ol className="m-0 flex list-decimal flex-col gap-2 pl-4 leading-normal text-text-2">

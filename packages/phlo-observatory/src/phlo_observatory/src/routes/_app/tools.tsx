@@ -78,6 +78,7 @@ function ToolsPage() {
       />
       {look?.result ? (
         <Split
+          name="tools"
           picked={pick !== undefined}
           list={
             <>

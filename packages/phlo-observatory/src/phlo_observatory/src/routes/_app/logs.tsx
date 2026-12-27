@@ -132,6 +132,7 @@ function LogsPage() {
         }
       />
       <Split
+        name="logs"
         side="detail"
         picked={pick !== undefined && picking.row !== undefined}
         list={

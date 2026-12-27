@@ -306,6 +306,7 @@ function TableList({
   const picking = usePicked(rows, ({ table }) => table, pick, open)
   return (
     <Split
+      name="storage"
       picked={pick !== undefined}
       list={
         <>
@@ -388,6 +389,7 @@ function PlaceList({ found, above }: Shown) {
   const picking = usePicked<Place>(found.places, ({ id }) => id, pick, open)
   return (
     <Split
+      name="storage"
       picked={pick !== undefined}
       list={
         <>

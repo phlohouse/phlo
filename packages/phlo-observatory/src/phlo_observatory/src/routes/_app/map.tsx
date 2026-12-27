@@ -113,8 +113,8 @@ function Drawn({ map }: { map: TableMap }) {
           />
         }
       />
-      <div className="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:overflow-hidden">
-        <div className="flex min-w-0 flex-col gap-3 px-3 py-2 lg:overflow-y-auto">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+        <div className="flex min-w-0 flex-col gap-3 px-3 py-2 lg:flex-1 lg:overflow-y-auto">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Heading level={2} className="mr-auto">
               {map.depends
@@ -172,7 +172,11 @@ function Drawn({ map }: { map: TableMap }) {
             </div>
           ) : null}
         </div>
-        <SidePanel aria-label="What you picked" className="gap-0 p-0 lg:px-0">
+        <SidePanel
+          name="map"
+          aria-label="What you picked"
+          className="gap-0 p-0 lg:px-0"
+        >
           {node ? (
             <Picked
               node={node}

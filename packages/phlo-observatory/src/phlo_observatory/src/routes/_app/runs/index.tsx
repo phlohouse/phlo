@@ -115,6 +115,7 @@ function RunsPage() {
         }
       />
       <Split
+        name="runs"
         picked={pick !== undefined}
         list={
           <>

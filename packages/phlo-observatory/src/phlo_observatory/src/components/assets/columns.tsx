@@ -206,8 +206,8 @@ export function ColumnsTab({
     )
   return (
     <>
-      <div className="grid min-h-0 grid-cols-1 @4xl:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="flex min-w-0 flex-col gap-4 px-3 py-3 lg:p-4">
+      <div className="flex flex-col @4xl:flex-row">
+        <div className="flex min-w-0 flex-col gap-4 px-3 py-3 @4xl:flex-1 lg:p-4">
           <section aria-label="What the table is" className="text-[13px]">
             <Heading level={3} size="small">
               What the table is
@@ -235,7 +235,7 @@ export function ColumnsTab({
             ]}
           />
         </div>
-        <SidePanel from="pane">
+        <SidePanel name="columns" usual={300} from="pane">
           <Heading level={3} size="label">
             How they changed
           </Heading>

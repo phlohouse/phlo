@@ -1,5 +1,6 @@
 /** A change to the lakehouse itself: what it does, what it leaves alone, and how it goes. */
 import * as React from 'react'
+import { CheckIcon, LoaderCircleIcon, XIcon } from 'lucide-react'
 import { CommandLine } from '@/components/activity/command-line'
 import { Button } from '@/components/ui/button'
 import {
@@ -31,6 +32,8 @@ export type HostChange = HostAsk & {
   action: string
   doing: string
   done: string
+  /** Every line it says is a step, so the page marks which ones are done. */
+  inSteps?: boolean
 }
 
 export function HostChangeDialog({
@@ -76,6 +79,7 @@ export function HostChangeDialog({
               away={away}
               doing={change.doing}
               done={change.done}
+              inSteps={change.inSteps}
             />
           ) : (
             <>
@@ -212,6 +216,42 @@ function Lines({ lines, tall }: { lines: Array<string>; tall?: boolean }) {
   )
 }
 
+/** Each step on its own line: the ones that are done, and the one it is at. */
+export function Steps({
+  lines,
+  state,
+}: {
+  lines: Array<string>
+  state: HostJob['state']
+}) {
+  return (
+    <ol
+      aria-label="What it says"
+      className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]"
+    >
+      {lines.map((line, at) => {
+        const last = at === lines.length - 1
+        const [Icon, tone, says] =
+          !last || state === 'done'
+            ? [CheckIcon, 'text-ok-text', 'Done']
+            : state === 'running'
+              ? [LoaderCircleIcon, 'animate-spin text-primary', 'Going on now']
+              : [XIcon, 'text-bad-text', 'Stopped here']
+        return (
+          <li key={at} className="flex min-w-0 items-start gap-2">
+            <Icon
+              role="img"
+              aria-label={says}
+              className={cn('mt-[3px] size-3.5 shrink-0', tone)}
+            />
+            <span className="min-w-0 [overflow-wrap:anywhere]">{line}</span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
 /** It is done, and there is still something to know about it. */
 function DoneWithWarnings({ job }: { job: HostJobWithLines | null }) {
   return job?.state === 'done' && job.said ? (
@@ -225,11 +265,15 @@ function DoneWithWarnings({ job }: { job: HostJobWithLines | null }) {
 function WhatItSays({
   job,
   open,
+  inSteps = false,
 }: {
   job: HostJobWithLines | null
   open: boolean
+  inSteps?: boolean
 }) {
   if (!job?.lines.length) return null
+  if (inSteps && job.state !== 'done')
+    return <Steps lines={job.lines} state={job.state} />
   return job.state === 'done' && !open ? (
     <Fold title="What it said">
       <Lines lines={job.lines} />
@@ -263,6 +307,7 @@ export function HostProgress({
   doing,
   done,
   open = false,
+  inSteps,
 }: {
   job: HostJobWithLines | null
   away?: boolean
@@ -270,6 +315,7 @@ export function HostProgress({
   open?: boolean
   doing: string
   done: string
+  inSteps?: boolean
 }) {
   if (job?.left_alone) return <LeftAlone job={job} />
   const said = !job
@@ -293,7 +339,7 @@ export function HostProgress({
         </Notice>
       )}
       <DoneWithWarnings job={job} />
-      <WhatItSays job={job} open={open} />
+      <WhatItSays job={job} open={open} inSteps={inSteps} />
     </>
   )
 }
