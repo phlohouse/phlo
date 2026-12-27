@@ -49,6 +49,7 @@ from phlo.capabilities import (
     list_capabilities,
     resolve_capability,
 )
+from phlo.capabilities.authentication import bearer_token
 from phlo.config.process import get_process_settings
 from phlo.identity.bridge import ROLE_IN_USE, checked_email
 from phlo.infrastructure.config import get_configured_authentication_provider_name
@@ -193,7 +194,7 @@ def authenticate_request(request: Request) -> AuthResult:
     if hasattr(request.state, _AUTH_RESULT_CACHE_KEY):
         return request.state[_AUTH_RESULT_CACHE_KEY]
 
-    managed_account = _authenticate_own_token(request)
+    managed_account = authenticate_own_token(request)
     if managed_account is not None:
         managed_account = _result_in_role(request, managed_account)
         request.state[_AUTH_RESULT_CACHE_KEY] = managed_account
@@ -236,7 +237,7 @@ def get_request_principal(request: Request) -> AuthPrincipal | None:
     if hasattr(request.state, _AUTH_PRINCIPAL_CACHE_KEY):
         return request.state[_AUTH_PRINCIPAL_CACHE_KEY]
 
-    managed_account = _authenticate_own_token(request)
+    managed_account = authenticate_own_token(request)
     if managed_account is not None:
         managed_account = _result_in_role(request, managed_account)
         request.state[_AUTH_RESULT_CACHE_KEY] = managed_account
@@ -260,7 +261,7 @@ def get_request_principal(request: Request) -> AuthPrincipal | None:
     return principal
 
 
-def _authenticate_own_token(request: Request) -> AuthResult | None:
+def authenticate_own_token(request: Request) -> AuthResult | None:
     """Authenticate a token that Phlo itself knows, whatever the sign-in service is."""
     return (
         _authenticate_api_token(request)
@@ -271,8 +272,7 @@ def _authenticate_own_token(request: Request) -> AuthResult | None:
 
 def bearer(request: Request) -> str:
     """The token that the request carries, or an empty text."""
-    scheme, _, token = request.headers.get("authorization", "").partition(" ")
-    return token if scheme.lower() == "bearer" else ""
+    return bearer_token(request.headers.get("authorization", "")) or ""
 
 
 def reader_named(token: str) -> str | None:
@@ -363,10 +363,8 @@ def _authenticate_managed_service_account(request: Request) -> AuthResult | None
     """Authenticate a Phlo-issued service secret against its stored hash."""
     if not get_process_settings().phlo_identity_authority_enabled:
         return None
-    authorization = request.headers.get("authorization", "")
-    if not authorization.startswith("Bearer "):
-        return None
-    if "." in authorization[7:]:
+    token = bearer(request)
+    if not token or "." in token:
         # Managed secrets are URL-safe base64 with no dots; a JWT from the
         # identity provider never needs the identity store to authenticate.
         return None
@@ -375,7 +373,7 @@ def _authenticate_managed_service_account(request: Request) -> AuthResult | None
     from phlo.plugins.observatory_settings import StorageUnavailableError
 
     try:
-        matched = IdentityAuthority().authenticate_service_token(authorization[7:])
+        matched = IdentityAuthority().authenticate_service_token(token)
     except StorageUnavailableError as exc:
         raise HTTPException(
             status_code=503,

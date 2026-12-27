@@ -12,7 +12,7 @@ import socket
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -466,11 +466,17 @@ class _Engine:
     def __init__(self, root: Path) -> None:
         self.root, self.up, self.missing = root, set[str](), None
         self.fails, self.built = False, list[list[str]]()
+        self.last_steps: Callable[[], None] = lambda: None
 
     def start(self, *, service_names: list[str], **_kwargs: object) -> None:
         if self.fails:
             raise first_start.NotStarted("notes did not start: no disk")
         self.up |= set(service_names)
+
+    def finish(self, *, restart_processes: Callable[[], None], **_kwargs: object) -> None:
+        """The restarts come first, then the last steps, which can ask a process something."""
+        restart_processes()
+        self.last_steps()
 
     def compose(self, command: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
         if "build" in command:
@@ -527,7 +533,7 @@ def engine(
     monkeypatch.setattr(container_tools, "why_no_containers", lambda: engine.missing)
     monkeypatch.setattr(container_tools, "engine", lambda: "docker")
     monkeypatch.setattr(container_tools, "start_new", engine.start)
-    monkeypatch.setattr(container_tools, "finish_setup", lambda **_kwargs: None)
+    monkeypatch.setattr(container_tools, "finish_setup", engine.finish)
     monkeypatch.setattr(container_tools, "run_compose", engine.compose)
     monkeypatch.setattr(container_tools, "remove_containers", engine.remove)
     monkeypatch.setattr(tool_containers, "running_services", lambda *_args: sorted(engine.up))
@@ -586,6 +592,28 @@ def test_a_process_that_only_names_a_tool_restarts_with_it(
     after = _pids(project)
     assert before["screen"] != with_tool["screen"] != after["screen"]
     assert before["store"] == with_tool["store"] == after["store"]
+
+
+def test_a_process_knows_a_tool_before_the_last_steps_of_its_setup(
+    project: Path, engine: _Engine
+) -> None:
+    _phlo("services", "add", "screen")
+    before = _pids(project)
+    seen: list[dict[str, int]] = []
+
+    def fails() -> None:
+        seen.append(_pids(project))
+        raise first_start.NotStarted("notes has no tables")
+
+    engine.last_steps = fails
+    failed = _phlo("services", "add", "notes")
+
+    assert failed.exit_code == 1 and "The project is as it was before." in failed.output
+    assert seen[0]["screen"] != before["screen"] and seen[0]["store"] == before["store"]
+    # It got its old settings back.
+    after = _pids(project)
+    assert after["screen"] != seen[0]["screen"] and after["store"] == before["store"]
+    assert _running() == {"store", "screen", "runner"}
 
 
 def test_a_port_that_the_engine_picks_is_not_guessed(services) -> None:
