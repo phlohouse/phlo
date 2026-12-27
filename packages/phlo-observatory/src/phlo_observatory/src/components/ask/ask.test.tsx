@@ -120,12 +120,20 @@ const ask = (more: Partial<Ask>): Ask => ({
 })
 
 beforeEach(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe = vi.fn()
+      disconnect = vi.fn()
+    },
+  )
   assistant.ready = true
   api.stopAsk.mockResolvedValue(undefined)
 })
 afterEach(() => {
   cleanup()
   vi.resetAllMocks()
+  vi.unstubAllGlobals()
 })
 
 function Editor({ first }: { first: string }) {

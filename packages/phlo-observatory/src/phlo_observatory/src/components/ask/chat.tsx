@@ -28,6 +28,7 @@ import {
 import { markNames } from '@/lib/table-links'
 import { dayAndClock, moment, useTimeZone } from '@/lib/time'
 import { useAsk } from '@/lib/use-ask'
+import { useFollowEnd } from '@/lib/use-follow-end'
 import { useRead } from '@/lib/use-read'
 import { cn } from '@/lib/utils'
 import { counted, errorWords, tableName } from '@/lib/words'
@@ -350,49 +351,24 @@ function Talk({
   onDone: (done: Done) => void
 }) {
   const zone = useTimeZone()
-  const end = React.useRef<HTMLDivElement>(null)
-  const follows = React.useRef(true)
+  const { list, inside, follow } = useFollowEnd()
   const last = all.at(-1)
-  const toTheEnd = () => {
-    // Whoever scrolled up to read something is left there.
-    if (follows.current && end.current)
-      end.current.scrollTop = end.current.scrollHeight
-  }
-  React.useEffect(toTheEnd, [
-    all.length,
-    sent,
-    last?.said,
-    last?.state,
-    last?.doing,
-  ])
-  React.useEffect(() => {
-    follows.current = true
-  }, [sent])
+  React.useEffect(follow, [follow, sent])
   if (!all.length && !sent && !asking.trouble) return <Empty onAsk={onAsk} />
   return (
-    <div
-      ref={end}
-      className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-3"
-      onScroll={({ currentTarget: at }) => {
-        follows.current = at.scrollHeight - at.scrollTop - at.clientHeight < 40
-      }}
-    >
-      {all.length ? (
-        <Marker>{dayAndClock(all[0].asked_at, zone)}</Marker>
-      ) : null}
-      {all.map((one) => (
-        <Exchange
-          key={one.id}
-          env={env}
-          ask={one}
-          onDone={onDone}
-          onShown={toTheEnd}
-        />
-      ))}
-      {sent ? <Asked>{sent}</Asked> : null}
-      {asking.trouble && last?.state !== 'failed' ? (
-        <Notice tone="bad">{asking.trouble}</Notice>
-      ) : null}
+    <div ref={list} className="min-h-0 flex-1 overflow-y-auto">
+      <div ref={inside} className="flex flex-col gap-4 px-3 py-3">
+        {all.length ? (
+          <Marker>{dayAndClock(all[0].asked_at, zone)}</Marker>
+        ) : null}
+        {all.map((one) => (
+          <Exchange key={one.id} env={env} ask={one} onDone={onDone} />
+        ))}
+        {sent ? <Asked>{sent}</Asked> : null}
+        {asking.trouble && last?.state !== 'failed' ? (
+          <Notice tone="bad">{asking.trouble}</Notice>
+        ) : null}
+      </div>
     </div>
   )
 }
@@ -412,12 +388,10 @@ function Exchange({
   env,
   ask,
   onDone,
-  onShown,
 }: {
   env: Env
   ask: Ask
   onDone: (done: Done) => void
-  onShown: () => void
 }) {
   const parts = chatPartsSchema.safeParse(ask.result ?? {})
   const { steps, queries, offers, tables } = parts.success
@@ -494,7 +468,6 @@ function Exchange({
                   number={number}
                   offer={offer}
                   onOver={() => onDone({ ask: ask.id, number })}
-                  onShown={onShown}
                 />
               ))}
           {working ? (
