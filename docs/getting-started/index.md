@@ -17,7 +17,7 @@ You do not need both the course and the ten-minute try. They teach the same firs
 
 | Part | What it is | How to read it |
 | --- | --- | --- |
-| [Course](../learn/index.md) | Six chapters that build one project, an online shop. The data is made for you. | In order, and type along |
+| [Course](../learn/index.md) | Seven chapters that build one project, an online shop. The data is made for you. | In order, and type along |
 | [How-to guides](../guides/index.md) | The steps for one job, such as loading from an API, in your own project | Only the one you need |
 | [Concepts](../concepts/how-phlo-works.md) | One idea of data engineering per page, and how Phlo does it. There is nothing to type. | When you want to know why |
 | [Reference](../reference/cli.md) | Every command, setting and argument | To look something up |

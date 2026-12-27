@@ -155,7 +155,7 @@ uv run python shop.py trade 2025-03-21
 uv run phlo materialize --select "*" --partition 2025-03-21
 ```
 
-This takes a few minutes, where it took seconds before. For each table, Phlo asks MotherDuck several times what is there and what changed, and every question travels over the internet. In our test, a day took 90 to 150 seconds instead of 20, and a query took 5 to 8 seconds longer. The extra time depends much more on how many tables you have than on how big they are.
+This takes a minute or two, where it took seconds before. For each table, Phlo asks MotherDuck several times what is there and what changed, and every question travels over the internet. In our test, a day took 90 to 150 seconds instead of 20, and a query took 3 to 8 seconds longer. The extra time depends much more on how many tables you have than on how big they are.
 
 Then run the query of step 5 in MotherDuck again. The new day is in it. Nobody had to send a file or copy a table.
 
