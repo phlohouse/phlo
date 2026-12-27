@@ -99,6 +99,8 @@ export function BackfillView({
   const kind = partKind(progress)
   const left = going ? null : restCommand(load)
   const days = new Map(parts.map((part) => [part.run_id, part.partition]))
+  // Tables that are built once, after the days, can fail too.
+  const onlyDays = load.retry_run_ids.every((id) => days.has(id))
   const retries = useRetries({
     env,
     reasonId: `load-${progress.id}`,
@@ -171,8 +173,16 @@ export function BackfillView({
           <div className="mt-2 flex flex-wrap gap-1.5 empty:hidden">
             <RetryButtons
               retries={retries}
-              one={`Try the failed ${kind} again`}
-              every={`Run the ${partsWords(progress, retries.names.size)} that failed`}
+              one={
+                onlyDays
+                  ? `Try the failed ${kind} again`
+                  : 'Try what failed again'
+              }
+              every={
+                onlyDays
+                  ? `Run the ${partsWords(progress, retries.names.size)} that failed`
+                  : 'Try what failed again'
+              }
             />
           </div>
         </Block>

@@ -124,3 +124,18 @@ it('gives a stopped load the command for the rest', () => {
     screen.getByText(/--start-date 2025-03-03 --end-date 2025-03-04/),
   ).toBeTruthy()
 })
+
+test('what failed after every day loaded is not called a day', () => {
+  open(
+    stoppedLoad({
+      run: { ...stopped.run, state: 'failed' },
+      retry_run_ids: ['after-the-days'],
+      reasons: [
+        { id: 'upstream', title: 'fct_sales: upstream failed', count: 1 },
+      ],
+    }),
+  )
+  expect(
+    screen.getByRole('button', { name: 'Try what failed again' }),
+  ).toBeTruthy()
+})
