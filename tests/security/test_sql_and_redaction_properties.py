@@ -92,7 +92,8 @@ def test_sql_literal_roundtrips_through_duckdb_oracle(value: object) -> None:
         assert actual == value
 
 
-_IDENT = st.from_regex(r"[a-z][a-z0-9_]{0,10}", fullmatch=True)
+# No SQL keyword ends in an underscore, and `FROM on` is no statement to disagree about.
+_IDENT = st.from_regex(r"[a-z][a-z0-9_]{0,10}_", fullmatch=True)
 _TRICKY_WORDS = st.sampled_from(
     ["update", "delete", "drop", "insert", "merge", "grant", "into", "select"]
 )
