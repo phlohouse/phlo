@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import sqlite3
+from contextlib import closing
 
 import duckdb
 import pytest
@@ -35,7 +36,7 @@ _SQLITE_IDENT_CHAR = st.characters(blacklist_categories=("Cs",), blacklist_chara
 def test_quote_identifier_default_roundtrips_through_sqlite(name: str) -> None:
     quoted = quote_identifier(name)
     assert quoted.startswith('"') and quoted.endswith('"')
-    with sqlite3.connect(":memory:") as conn:
+    with closing(sqlite3.connect(":memory:")) as conn:
         cursor = conn.execute(f"SELECT 1 AS {quoted}")
         assert cursor.description is not None
         assert cursor.description[0][0] == name
@@ -47,7 +48,7 @@ def test_quote_identifier_default_roundtrips_through_sqlite(name: str) -> None:
 def test_quote_identifier_backtick_roundtrips_through_sqlite(name: str) -> None:
     quoted = quote_identifier(name, quote_char="`")
     assert quoted.startswith("`") and quoted.endswith("`")
-    with sqlite3.connect(":memory:") as conn:
+    with closing(sqlite3.connect(":memory:")) as conn:
         cursor = conn.execute(f"SELECT 1 AS {quoted}")
         assert cursor.description is not None
         assert cursor.description[0][0] == name
