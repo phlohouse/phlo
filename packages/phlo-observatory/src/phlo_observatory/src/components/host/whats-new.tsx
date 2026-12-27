@@ -1,13 +1,10 @@
 /** What is new in the phlo that an upgrade brings, from its release notes. */
 import * as React from 'react'
-import { Fold } from '@/components/ui/fold'
+import { Heading } from '@/components/ui/heading'
 import { Block } from '@/components/ui/split'
 import { newest } from '@/lib/upgrades'
 import { counted } from '@/lib/words'
 import type { ReleaseNote, WhatsNew } from '@/lib/data/api/upgrades'
-
-/** A long list starts folded, so that the short ones are in sight. */
-const long = 12
 
 export function WhatsNewBlock({ notes }: { notes: WhatsNew }) {
   const { sections, problem, link, left_out: leftOut } = notes
@@ -22,7 +19,7 @@ export function WhatsNewBlock({ notes }: { notes: WhatsNew }) {
         ) : undefined
       }
     >
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-3">
         {problem ? <p className="m-0 text-text-2">{problem}</p> : null}
         {!problem && !sections.length ? (
           <p className="m-0 text-text-2">
@@ -30,22 +27,22 @@ export function WhatsNewBlock({ notes }: { notes: WhatsNew }) {
           </p>
         ) : null}
         {sections.map(({ name, count, notes: shown }) => (
-          <Fold
-            key={name}
-            open={count <= long}
-            title={`${newest[name]} (${count})`}
-          >
-            <ul className="m-0 flex max-w-[110ch] list-disc flex-col gap-1.5 pb-2 pl-8 leading-normal [overflow-wrap:anywhere]">
+          <section key={name} className="flex flex-col gap-1">
+            <Heading level={4} size="label">
+              {newest[name]} ({count})
+            </Heading>
+            {/* As many columns as there is room for, so that no line gets too long to read. */}
+            <ul className="m-0 columns-[60ch] list-disc gap-x-8 pl-4 leading-normal [overflow-wrap:anywhere] *:mb-1 *:break-inside-avoid">
               {shown.map((note) => (
                 <Note key={`${note.about.join()} ${note.text}`} note={note} />
               ))}
             </ul>
             {count > shown.length ? (
-              <p className="m-0 pb-2 pl-8 text-muted-foreground">
+              <p className="m-0 pl-4 text-muted-foreground">
                 And {counted(count - shown.length, 'other')}.
               </p>
             ) : null}
-          </Fold>
+          </section>
         ))}
         {leftOut ? (
           <p className="m-0 text-[12.5px] text-muted-foreground">

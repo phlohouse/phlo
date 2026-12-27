@@ -121,6 +121,22 @@ def test_commits_before_and_after_a_release_compare_too(repository: Path) -> Non
     assert (moved["sections"], moved["left_out"]) == ([], 0)
 
 
+def test_notes_about_how_phlo_is_made_are_left_out() -> None:
+    made = [
+        "Added `scripts/check_slow_tests.py` to flag slow tests",
+        "Added `make test-leaks`",
+        "Added a Hypothesis machine for launches",
+        "tests: something faster",
+    ]
+    kept = ["`phlo metrics` counts the runs that test a model", "phlo-observatory: a new page"]
+    found = module._arranged([("Added", note) for note in made + kept], {"phlo-observatory"})
+    assert found["left_out"] == len(made)
+    assert found["sections"][0]["notes"] == [
+        {"about": [], "text": kept[0]},
+        {"about": ["Observatory"], "text": "A new page"},
+    ]
+
+
 def test_a_long_section_is_cut_and_counted(
     repository: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

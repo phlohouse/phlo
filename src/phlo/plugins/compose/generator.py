@@ -16,7 +16,7 @@ from phlo.config.layout import env_defaults_path, env_secrets_path
 from phlo.config_schema import parse_service_override
 from phlo.logging import get_logger
 from phlo.plugins.base.image_build import ImageBuildContribution
-from phlo.plugins.compose.artifacts import HOST_IDENTITY_LABEL, render_shared_gitignore
+from phlo.plugins.compose.artifacts import HOST_IDENTITY_LABEL, files_in, render_shared_gitignore
 from phlo.plugins.compose.env import (
     generate_env as _generate_env,
 )
@@ -97,6 +97,30 @@ def _collect_top_level(compose: dict[str, Any], service: ServiceDefinition) -> N
             if name in collected and collected[name] != definition:
                 raise ValueError(f"conflicting {key[:-1]} definition: {name}")
             collected[name] = definition
+
+
+def _run_what_others_need(services: dict[str, Any]) -> None:
+    """Put each service in the profiles of the services that need it, or in none.
+
+    Compose refuses a stack where a service that runs needs one of a profile that is off.
+    """
+    pending = list(services)
+    while pending:
+        needy = services[pending.pop()]
+        needs = needy.get("depends_on") or {}
+        for name in needs:
+            needed = services.get(name, {})
+            how = needs[name] if isinstance(needs, dict) else {}
+            if "profiles" not in needed or not how.get("required", True):
+                continue
+            own = needed["profiles"]
+            if "profiles" not in needy:
+                del needed["profiles"]
+            elif added := [profile for profile in needy["profiles"] if profile not in own]:
+                needed["profiles"] = [*own, *added]
+            else:
+                continue
+            pending.append(name)
 
 
 def _join_project_code_networks(compose: dict[str, Any], services: list[ServiceDefinition]) -> None:
@@ -377,6 +401,7 @@ class ComposeGenerator:
                         ),
                     )
 
+        _run_what_others_need(compose["services"])
         _join_project_code_networks(compose, sorted_services)
         apply_sign_in_gateway(
             compose, sorted_services, publish_all_interfaces=publish_all_interfaces
@@ -1020,8 +1045,7 @@ class ComposeGenerator:
                 if source and source.is_dir():
                     paths.extend(
                         (Path(spec["dest"]) / path.relative_to(source)).as_posix()
-                        for path in source.rglob("*")
-                        if path.is_file()
+                        for path in files_in(source)
                     )
                 else:
                     paths.append(spec["dest"])

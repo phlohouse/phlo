@@ -34,6 +34,7 @@ router = APIRouter(tags=["v1 readiness"])
 _QUERY = {
     "v1_query_submit",
     "v1_query_explain",
+    "v1_query_rows",
     "v1_query_cancel",
     "v1_saved_query_create",
     "v1_saved_query_update",

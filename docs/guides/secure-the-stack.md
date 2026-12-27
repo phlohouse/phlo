@@ -253,7 +253,7 @@ uv run phlo services preflight --production
 
 ## What Phlo does not do
 
-You look after the firewall, HTTPS for visitors, your company's sign-in service, and how long logs are kept. Superset, OpenMetadata and ClickStack have their own accounts, so Phlo's rules do not apply inside them.
+You look after the firewall, HTTPS for visitors, your company's sign-in service, and how long logs are kept. Superset, OpenMetadata and ClickStack have their own accounts, so Phlo's rules do not tell their users apart. Rules for the user `superset` hold for [everyone in Superset](../reference/access-policies.md#superset).
 
 ## Related
 

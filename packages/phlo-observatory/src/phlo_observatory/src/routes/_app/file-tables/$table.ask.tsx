@@ -18,7 +18,7 @@ import { EmptyState, PageSkeleton } from '@/components/phlo/states'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/separator'
 import { Heading } from '@/components/ui/heading'
-import { SidePanel } from '@/components/ui/side'
+import { SideList, SidePanel } from '@/components/ui/side'
 import { Notice, Said } from '@/components/ui/notice'
 import { FactGrid } from '@/components/ui/facts'
 import { Mono } from '@/components/phlo/status'
@@ -107,43 +107,48 @@ function Ask({
   const question = questions.find((item) => item.id === id) ?? questions[0]
   if (!question) return null
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:grid lg:grid-cols-[250px_minmax(0,1fr)_330px]">
-      <nav
-        aria-label="Questions"
-        className="flex flex-col items-start gap-1 border-b border-line p-3 text-[13px] lg:border-r lg:border-b-0"
-      >
-        <Heading level={2} className="px-2.5 pb-1.5">
-          Try one of these
-        </Heading>
-        {questions.map((item) => (
-          <Button
-            variant="item"
-            key={item.id}
-            aria-pressed={item.id === question.id}
-            onClick={() => setId(item.id)}
-            className="leading-snug [overflow-wrap:anywhere]"
-          >
-            {item.ask}
-          </Button>
-        ))}
-        <Link
-          to="/query"
-          search={{
-            env,
-            sql: `select *\nfrom ${inSql(relation)}\nlimit 100`,
-          }}
-          className={cn(buttonVariants({ variant: 'outline' }), 'mt-2 ml-2.5')}
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+      <SideList name="questions" usual={250} className="p-3">
+        <nav
+          aria-label="Questions"
+          className="flex flex-col items-start gap-1 text-[13px]"
         >
-          Write your own
-        </Link>
-      </nav>
+          <Heading level={2} className="px-2.5 pb-1.5">
+            Try one of these
+          </Heading>
+          {questions.map((item) => (
+            <Button
+              variant="item"
+              key={item.id}
+              aria-pressed={item.id === question.id}
+              onClick={() => setId(item.id)}
+              className="leading-snug [overflow-wrap:anywhere]"
+            >
+              {item.ask}
+            </Button>
+          ))}
+          <Link
+            to="/query"
+            search={{
+              env,
+              sql: `select *\nfrom ${inSql(relation)}\nlimit 100`,
+            }}
+            className={cn(
+              buttonVariants({ variant: 'outline' }),
+              'mt-2 ml-2.5',
+            )}
+          >
+            Write your own
+          </Link>
+        </nav>
+      </SideList>
       <Answered
         key={question.id}
         env={env}
         question={question}
         notebooks={notebooks}
       />
-      <SidePanel aria-label="How it was worked out">
+      <SidePanel name="answer" usual={330} aria-label="How it was worked out">
         <Beside title="How it was worked out">
           <pre className="m-0 w-full overflow-x-auto rounded-lg bg-sunken p-3 font-mono text-[12px] leading-relaxed">
             {question.sql}
@@ -196,7 +201,7 @@ function Answered({ env, question, notebooks }: Asked) {
     <section
       aria-label="The answer"
       aria-busy={!answer}
-      className="flex min-w-0 flex-col gap-4 px-3 py-3 lg:p-4"
+      className="flex min-w-0 flex-col gap-4 px-3 py-3 lg:flex-1 lg:overflow-y-auto lg:p-4 lg:*:shrink-0"
     >
       <div className="flex flex-col gap-1.5" aria-live="polite">
         <Quiet>{question.ask}</Quiet>

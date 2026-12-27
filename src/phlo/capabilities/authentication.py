@@ -145,6 +145,13 @@ def _log_auth_event(
     log_fn(event_name, **log_args)
 
 
+def bearer_token(authorization: str) -> str | None:
+    """The token in an ``Authorization`` header, or None when it holds another kind of sign-in."""
+    scheme, separator, token = authorization.partition(" ")
+    # The name of the scheme has no case.
+    return token if separator and scheme.lower() == "bearer" else None
+
+
 class StaticAuthenticationProvider(AuthenticationProvider):
     """Static/local development authentication provider.
 
@@ -164,7 +171,7 @@ class StaticAuthenticationProvider(AuthenticationProvider):
 
     def authenticate(self, request_context: RequestContext) -> AuthResult:
         """Authenticate using static credentials or dev mode."""
-        auth_header = request_context.headers.get("authorization", "")
+        token = bearer_token(request_context.headers.get("authorization", ""))
         cookie_session = request_context.cookies.get("phlo_session")
 
         if cookie_session and cookie_session in self._sessions:
@@ -186,8 +193,7 @@ class StaticAuthenticationProvider(AuthenticationProvider):
                 )
             del self._sessions[cookie_session]
 
-        if auth_header.startswith("Bearer "):
-            token = auth_header[7:]
+        if token is not None:
             session = self.validate_token(token)
             if session:
                 _log_auth_event(
@@ -212,6 +218,8 @@ class StaticAuthenticationProvider(AuthenticationProvider):
                 auth_method="bearer_token",
                 path=request_context.path,
             )
+            # Someone who says who they are is not whoever is at this computer.
+            return AuthResult(authenticated=False, reason_code="invalid_token")
 
         if self._dev_mode:
             dev_principal = AuthPrincipal(
@@ -527,10 +535,9 @@ class ServiceTokenAuthenticationProvider(AuthenticationProvider):
 
     def authenticate(self, request_context: RequestContext) -> AuthResult:
         """Authenticate using service token."""
-        auth_header = request_context.headers.get("authorization", "")
+        token = bearer_token(request_context.headers.get("authorization", ""))
 
-        if auth_header.startswith("Bearer "):
-            token = auth_header[7:]
+        if token is not None:
             session = self.validate_token(token)
             if session:
                 return AuthResult(
@@ -635,15 +642,14 @@ class JWTAuthenticationProvider(AuthenticationProvider):
 
     def authenticate(self, request_context: RequestContext) -> AuthResult:
         """Authenticate using JWT bearer token."""
-        auth_header = request_context.headers.get("authorization", "")
+        token = bearer_token(request_context.headers.get("authorization", ""))
 
-        if not auth_header.startswith("Bearer "):
+        if token is None:
             return AuthResult(
                 authenticated=False,
                 reason_code="missing_bearer_token",
             )
 
-        token = auth_header[7:]
         session = self.validate_token(token)
         if session:
             _log_auth_event(

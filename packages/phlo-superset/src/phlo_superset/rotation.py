@@ -1,4 +1,4 @@
-"""Rotate Superset's secret key, admin password and Trino password (``phlo secrets rotate``).
+"""Rotate Superset's secret key, admin password and connection passwords (``phlo secrets rotate``).
 
 Superset keeps both in its metadata database: the admin user's password hash,
 and database connection secrets encrypted with ``SECRET_KEY``. So ``apply``
@@ -103,7 +103,7 @@ with app.app_context():
 )
 
 
-_SET_TRINO_PASSWORD = (
+_SET_CONNECTION_PASSWORD = (
     _PRELUDE
     + """
 from superset.app import create_app
@@ -113,11 +113,11 @@ with app.app_context():
     from superset.models.core import Database
     changed = 0
     for database in db.session.query(Database).all():
-        if database.backend == "trino" and database.password == old:
+        if database.password == old:
             database.password = new
             changed += 1
     db.session.commit()
-    print(f"updated {changed} Trino connection(s)")
+    print(f"updated {changed} connection(s)")
 """
 )
 
@@ -158,9 +158,9 @@ def verify_admin_password(context) -> None:
     )
 
 
-def set_trino_password(context) -> None:
-    """Give Superset's stored Trino connections the new password of its query identity."""
+def set_connection_password(context) -> None:
+    """Give Superset's stored connections the new password by which their engine knows it."""
     context.check(
-        context.run([*_PYTHON, _SET_TRINO_PASSWORD], input=_stdin(context)),
-        "changing the Trino password Superset's connections use",
+        context.run([*_PYTHON, _SET_CONNECTION_PASSWORD], input=_stdin(context)),
+        "changing the password Superset's connections use",
     )

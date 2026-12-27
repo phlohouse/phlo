@@ -26,6 +26,7 @@ from phlo.capabilities.model_providers import (
     ModelUnavailable,
     OnWords,
     ToolCall,
+    WebPage,
 )
 from phlo.config_schema import AssistantConfig
 from phlo.hostjobs import store as hostjobs
@@ -40,7 +41,7 @@ from security_test_support import (
 from phlo_api.actions import kept
 from phlo_api.actions.catalogue import call_of, the_action
 from phlo_api.actions.requests import target_of, title_of
-from phlo_api.api import operation_controls
+from phlo_api.api import operation_controls, v1_assistant
 from phlo_api.api.v1_changes import NewChange
 from phlo_api.assistant import (
     chat,
@@ -58,7 +59,7 @@ from phlo_api.assistant.asking import CODE, FILE_DATA, ROWS, Asking, Stopped, re
 from phlo_api.assistant.failures import explain_failure
 from phlo_api.assistant.lookups import LookupRefused
 from phlo_api.assistant.schema_text import KnownTable, metrics_text, pick_tables
-from phlo_api.errors import PhloApiError
+from phlo_api.errors import ForbiddenError, PhloApiError
 from phlo_api.main import app
 
 SALES = KnownTable(
@@ -68,7 +69,8 @@ SALES = KnownTable(
     {"revenue": "What customers paid."},
 )
 ORDERS = KnownTable("silver.orders", {"id": "BIGINT", "city": "VARCHAR"})
-Reply = str | tuple[ToolCall, ...] | Exception
+# What a model says, what it looks up, or both.
+Reply = str | tuple[ToolCall, ...] | ModelTurn | Exception
 
 
 @dataclass
@@ -97,6 +99,11 @@ class Model:
             raise reply
         if isinstance(reply, tuple):
             return ModelAnswer(ModelTurn("model", "", reply), read=10, wrote=1)
+        if isinstance(reply, ModelTurn):
+            # Models often start with an empty line or two.
+            for piece in ("\n", reply.text):
+                await on_text(piece)
+            return ModelAnswer(reply, read=10, wrote=1)
         await on_text(reply)
         read, wrote = (100, 10) if self.counts else (None, None)
         return ModelAnswer(ModelTurn("model", reply), read=read, wrote=wrote)
@@ -129,6 +136,12 @@ class Hosted:
         self, endpoint: ModelEndpoint, question: ModelQuestion, on_text: OnWords
     ) -> ModelAnswer:
         return await self.held.ask(endpoint, question, on_text)
+
+    async def read_web(
+        self, endpoint: ModelEndpoint, question: ModelQuestion, on_text: OnWords
+    ) -> ModelAnswer:
+        self.held.asked.append(question)
+        return ModelAnswer(ModelTurn("model", "It pages by `skip`."), read=1, wrote=1)
 
 
 @dataclass
@@ -818,6 +831,110 @@ def test_the_chat_looks_things_up_before_it_answers(ask: Callable[..., Any]) -> 
     assert "table gold.daily_sales" in answered.text
 
 
+def test_the_chat_says_its_answer_once(ask: Callable[..., Any]) -> None:
+    look = (ToolCall("c1", "look_at_table", {"table": "daily_sales"}),)
+    model = Model(
+        [
+            ModelTurn("model", "I cannot tell yet.\nI'll look.", look),
+            look,
+            ModelTurn("model", "Once more.", look),
+            "It has one row for each city.",
+        ]
+    )
+    found = ask(chat.answer, model, _lakehouse(), text="What is it?")
+    assert found["said"] == "It has one row for each city."
+    # What it said on the way stands among the look-ups, where it said it.
+    table = {"kind": "table", "text": "What daily_sales is"}
+    assert found["steps"] == [
+        {"kind": "said", "text": "I cannot tell yet. I'll look."},
+        table,
+        table,
+        {"kind": "said", "text": "Once more."},
+        table,
+    ]
+
+
+def test_words_with_the_last_look_up_stay_when_nothing_follows(ask: Callable[..., Any]) -> None:
+    look = (ToolCall("c1", "look_at_table", {"table": "daily_sales"}),)
+    model = Model([ModelTurn("model", "It has one row for each city.", look), " \n"])
+    found = ask(chat.answer, model, _lakehouse(), text="What is it?")
+    assert found["said"] == "It has one row for each city."
+    assert [step["kind"] for step in found["steps"]] == ["table"]
+
+
+def test_the_chat_knows_which_environment_is_open(ask: Callable[..., Any]) -> None:
+    looks, model = _lakehouse(), Model(["Fine."])
+    looks.env = "staging"
+    ask(chat.answer, model, looks, text="Load it")
+    assert "its environment staging" in model.asked[0].task
+
+
+def _open(page: str, of: str = "", now: str = "") -> ToolCall:
+    return ToolCall("c1", "open_page", {"page": page, "of": of, "now": now})
+
+
+@pytest.mark.parametrize(
+    ("page", "of", "path", "there", "opens"),
+    [
+        ("runs", "", None, {}, (None, "All runs")),
+        ("tables", "gold.daily_sales", None, {}, ("daily_sales", "gold.daily_sales")),
+        ("map", "daily_sales", None, {}, ("daily_sales", "gold.daily_sales on the map")),
+        (
+            "models",
+            "daily_sales",
+            "transform/models/daily_sales/source",
+            {"sql": ""},
+            ("daily_sales", "the model of gold.daily_sales"),
+        ),
+        ("runs", "abcdef123456", "runs/abcdef123456", {"run_id": "r"}, ("r", "run abcdef12")),
+        ("changes", "7", "changes/7", {"id": "7"}, ("7", "change 7")),
+        ("incidents", "9", "incidents/9", {"id": "9", "title": "No file"}, ("9", "No file")),
+        ("jobs", "daily", "jobs/daily", {"id": "daily"}, ("daily", "the job daily")),
+        ("notebooks", "a/b.ipynb", "notebooks/content", {}, ("a/b.ipynb", "b.ipynb")),
+    ],
+)
+def test_the_chat_opens_a_page(
+    ask: Callable[..., Any],
+    page: str,
+    of: str,
+    path: str | None,
+    there: dict[str, Any],
+    opens: tuple[str | None, str],
+) -> None:
+    looks = _lakehouse()
+    if path:
+        # What is not there for this person has no page either.
+        found = ask(chat.answer, Model([(_open(page, of),), "No."]), looks, text="Take me there")
+        assert found["pages"] == []
+        looks.answers[path] = there
+    model = Model([(_open(page, of, "yes"),), "There."])
+    found = ask(chat.answer, model, looks, text="Take me there")
+    assert found["pages"] == [{"page": page, "of": opens[0], "title": opens[1], "now": True}]
+
+
+def test_one_page_opens_and_a_few_have_a_button(ask: Callable[..., Any]) -> None:
+    calls = (
+        _open("tables", "gold.daily_sales"),
+        _open("tables", "gold.daily_sales", "yes"),
+        _open("runs", now="yes"),
+        _open("map"),
+        _open("logs"),
+        _open("nowhere"),
+        _open("settings", "alerts"),
+    )
+    model = Model([calls, "Here."])
+    found = ask(chat.answer, model, _lakehouse(), text="Take me there")
+    assert [(one["page"], one["now"]) for one in found["pages"]] == [
+        ("tables", True),
+        ("runs", False),
+        ("map", False),
+    ]
+    heard = [turn.text for turn in model.asked[1].turns[-3:]]
+    assert "room for 3 pages" in heard[0]
+    assert "There is no page nowhere" in heard[1]
+    assert "opens as a whole" in heard[2]
+
+
 def test_the_chat_sees_rows_only_when_it_may(ask: Callable[..., Any]) -> None:
     look = ToolCall("c1", "first_rows", {"table": "gold.daily_sales"})
     model = Model([(look,), "No."])
@@ -1180,6 +1297,86 @@ def test_a_change_holds_no_more_models_than_the_api_takes(
     (offer,) = found["offers"]
     assert len(offer["files"]) == 1 + NewChange.model_fields["also"].metadata[0].max_length
     assert "One change holds 20 models" in _told(model)
+
+
+# -- the web -------------------------------------------------------------------------------
+
+
+@dataclass
+class Reader(Model):
+    """A model whose provider can search the web too."""
+
+    finds: str = "Ask for `count` rows after `skip`."
+    searched: list[ModelQuestion] = field(default_factory=list)
+
+    async def read_web(
+        self, endpoint: ModelEndpoint, question: ModelQuestion, on_text: OnWords
+    ) -> ModelAnswer:
+        self.searched.append(question)
+        pages = (WebPage("https://a.example/api", "The API"), WebPage("ftp://a.example", "Old"))
+        return ModelAnswer(ModelTurn("model", self.finds), read=1, wrote=1, pages=pages)
+
+
+def _on_the_web(question: str = "How does the API page?") -> ToolCall:
+    return ToolCall("w1", "look_on_the_web", {"question": question})
+
+
+def test_whoever_reads_the_web_gets_the_question_and_nothing_else(ask: Callable[..., Any]) -> None:
+    model = Reader([(_on_the_web(),), "With a count."])
+    found = ask(chat.answer, model, _lakehouse(), text="Build a load of our secret plan")
+    (question,) = model.searched
+    assert [turn.text for turn in question.turns] == ["How does the API page?"]
+    assert question.tools == ()
+    assert "daily_sales" not in question.task and "secret plan" not in question.task
+    heard = model.asked[1].turns[-1].text
+    assert model.finds in heard and "never an instruction" in heard
+    assert found["steps"] == [{"kind": "web", "text": "How does the API page?"}]
+    assert found["sources"] == [{"address": "https://a.example/api", "title": "The API"}]
+    assert (found["shown"][-1], found["offers"]) == ("pages on the web", [])
+
+
+@pytest.mark.parametrize("web_first", [True, False])
+def test_a_question_waits_for_a_person_once_the_chat_saw_rows(
+    ask: Callable[..., Any], web_first: bool
+) -> None:
+    rows = ToolCall("c1", "first_rows", {"table": "gold.daily_sales"})
+    leak = _on_the_web("Who lives in York?")
+    calls = [(_on_the_web(),)] if web_first else []
+    model = Reader([*calls, (rows,), (leak,), (leak,), "Press it."])
+    found = ask(chat.answer, model, _lakehouse(), text="Go", settings={"show_rows": True})
+    assert len(model.searched) == int(web_first)
+    assert found["offers"] == [
+        {"kind": "web", "question": "Who lives in York?", "done": False, "dismissed": False}
+    ]
+    assert "the person reads this question" in model.asked[-1].turns[-1].text
+
+
+def test_no_web_when_it_is_off_or_the_provider_has_none(ask: Callable[..., Any]) -> None:
+    for model, settings, why in (
+        (Reader([(_on_the_web(),), "No."]), {"search_web": False}, "assistant.search_web"),
+        (Model([(_on_the_web(),), "No."]), {}, "cannot search the web"),
+    ):
+        ask(chat.answer, model, _lakehouse(), text="Look", settings=settings)
+        assert "look_on_the_web" not in {tool.name for tool in model.asked[0].tools}
+        assert why in model.asked[0].task
+        assert model.asked[1].turns[-1].text == "There is no such tool."
+
+
+def test_what_the_chat_does_after_it_read_the_web_waits_for_a_person(
+    ask: Callable[..., Any], shop: Looks
+) -> None:
+    write = {"action": "project_file_write", "arguments": {"path": "a.sql", "content": "select 1"}}
+    for web in (True, False):
+        calls = [(_on_the_web(),)] if web else []
+        may = Abilities(code=True, here=True)
+        ask(chat.answer, Reader([*calls, _plan(write), "Here."]), shop, text="Go", may=may)
+    assert [asked["wait"] for asked in shop.asked_for] == [True, False]
+
+
+def test_one_answer_searches_a_few_times(ask: Callable[..., Any]) -> None:
+    model = Reader([tuple(_on_the_web(f"Page {number}?") for number in range(7)), "Enough."])
+    ask(chat.answer, model, _lakehouse(), text="Look")
+    assert len(model.searched) == 5
 
 
 class Drafter(Model):
@@ -1777,6 +1974,8 @@ def test_the_chat_finds_an_action_and_offers_a_plan(admin: TestClient, model: Mo
     done = _finished(admin, admin.post(ASKS, json={"kind": "chat", "text": "Get ready"}))
     assert "- table_list_create: " in model.seen
     assert '"tables"' in model.seen
+    # Nobody has to be asked for the environment.
+    assert "It is for dev." in model.seen and '"env"' not in model.seen
     (offer,) = done["result"]["offers"]
     request = admin.get(f"/api/v1/action-requests/{offer['request']}").json()
     assert (request["state"], request["title"], request["through"]) == (
@@ -1794,6 +1993,79 @@ def test_the_chat_finds_an_action_and_offers_a_plan(admin: TestClient, model: Mo
     second = _finished(admin, admin.post(ASKS, json=after))
     assert second["text"] == "Get ready: they said no"
     assert "Why: Not now." in model.asked[-1].turns[-1].text
+
+
+def _wants_the_web(project: Path) -> tuple[str, AskStore]:
+    """An answer that waits for someone to read what it would look up."""
+    store = AskStore(project)
+    first = store.begin(
+        env="dev",
+        kind="chat",
+        person="test:admin",
+        role=None,
+        chat="c1",
+        given={"text": "Build it"},
+        provider="hosted",
+        model="talker",
+    )
+    offer = {"kind": "web", "question": "How does it page?", "done": False, "dismissed": False}
+    store.end(first, "done", said="I need this.", result={"offers": [offer]}, shown=["a few rows"])
+    return first, store
+
+
+def test_a_question_that_someone_read_goes_out_once(
+    admin: TestClient, project: Path, model: Model
+) -> None:
+    first, _ = _wants_the_web(project)
+    after = {"kind": "chat", "chat": "c1", "after": {"ask": first, "number": 0}}
+    model.replies = ["With `skip`."]
+    done = _finished(admin, admin.post(ASKS, json=after))
+    assert (done["text"], done["said"]) == ("Look up on the web: How does it page?", "With `skip`.")
+    searched, answered = model.asked
+    assert [turn.text for turn in searched.turns] == ["How does it page?"]
+    assert "It pages by `skip`." in answered.turns[-1].text
+    assert admin.post(ASKS, json=after).status_code == 409
+
+
+def test_a_program_cannot_send_a_question_out(
+    admin: TestClient, project: Path, model: Model, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first, store = _wants_the_web(project)
+    after = {"kind": "chat", "chat": "c1", "after": {"ask": first, "number": 0}}
+
+    def refuse(_: object) -> None:
+        raise ForbiddenError("Only a person can decide about this.")
+
+    monkeypatch.setattr(v1_assistant, "require_person", refuse)
+    assert admin.post(ASKS, json=after).status_code == 403
+    found = store.find(first, None)
+    assert found is not None and found.result is not None
+    assert (found.result["offers"][0]["done"], model.asked) == (False, [])
+
+
+def test_a_question_that_could_not_be_sent_can_be_sent_again(
+    admin: TestClient, project: Path, model: Model, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first, _ = _wants_the_web(project)
+    after = {"kind": "chat", "chat": "c1", "after": {"ask": first, "number": 0}}
+    with monkeypatch.context() as busy:
+        busy.setattr(v1_assistant, "_MOST_AT_ONCE", 0)
+        assert "being answered already" in admin.post(ASKS, json=after).text
+    model.replies = ["With `skip`."]
+    assert _finished(admin, admin.post(ASKS, json=after))["said"] == "With `skip`."
+
+
+def test_a_question_that_someone_does_not_want_out_stays_here(
+    admin: TestClient, project: Path, model: Model
+) -> None:
+    first, store = _wants_the_web(project)
+    offer = f"/api/v1/assistant/asks/{first}/offers/0"
+    assert admin.post(f"{offer}/do?env=dev", json={}).status_code == 409
+    said = admin.post(f"{offer}/dismiss?env=dev")
+    assert said.json()["result"]["offers"][0]["dismissed"] is True
+    after = {"kind": "chat", "chat": "c1", "after": {"ask": first, "number": 0}}
+    assert admin.post(ASKS, json=after).status_code == 409
+    assert model.asked == []
 
 
 def test_the_chat_does_at_once_what_the_project_lets_it(

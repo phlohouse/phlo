@@ -86,18 +86,21 @@ class TestStaticAuthenticationProvider:
         assert result.principal.subject == "test-user"
         assert result.principal.email == "test@example.com"
 
-    def test_authenticate_with_invalid_token_fails(self):
+    @pytest.mark.parametrize("scheme", ["Bearer", "bearer"])
+    def test_authenticate_with_invalid_token_fails(self, scheme):
         """Test authentication fails with invalid token."""
         provider = StaticAuthenticationProvider(static_users={})
         request_context = RequestContext(
-            headers={"authorization": "Bearer invalid-token"},
+            headers={"authorization": f"{scheme} invalid-token"},
             cookies={},
             query_params={},
         )
-        result = provider.authenticate(request_context)
+        # Neither is whoever sends it taken for the user of this computer.
+        for each in (provider, StaticAuthenticationProvider(static_users={}, dev_mode=True)):
+            result = each.authenticate(request_context)
 
-        assert result.authenticated is False
-        assert result.reason_code == "missing_credentials"
+            assert result.authenticated is False
+            assert result.reason_code == "invalid_token"
 
 
 class TestServiceTokenAuthenticationProvider:

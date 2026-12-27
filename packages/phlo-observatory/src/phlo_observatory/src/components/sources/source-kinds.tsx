@@ -68,6 +68,7 @@ export function SourceKindPicker({
   const { flow } = kind
   return (
     <Split
+      name="source-kinds"
       picked={chosen !== undefined}
       list={
         <>

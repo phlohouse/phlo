@@ -32,6 +32,7 @@ from phlo_api.assistant.acting import (
 from phlo_api.assistant.asking import CODE, FILE_DATA, TEXT, Asking, answer_shape
 from phlo_api.assistant.descriptions import columns_of_people, drafting
 from phlo_api.assistant.lookups import LookupRefused
+from phlo_api.assistant.web import why_no_web
 
 # As many as one change holds.
 _MOST_MODELS = 20
@@ -149,6 +150,8 @@ def limits_for(asking: Asking) -> str:
             "You cannot offer to run commands or to change files other than the SQL of models. "
             f"The reason: {may.why_not_here} When that is in the way, tell the person."
         )
+    if why := why_no_web(asking):
+        said.append(f"You cannot look at the web. {why}")
     return " ".join(said)
 
 

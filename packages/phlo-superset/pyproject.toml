@@ -49,6 +49,7 @@ include-package-data = true
 [tool.setuptools.package-data]
 phlo_superset = [
     "service.yaml",
+    "container/**",
     "dashboards/**",
 ]
 

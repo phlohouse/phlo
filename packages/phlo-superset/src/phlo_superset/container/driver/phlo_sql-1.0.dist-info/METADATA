@@ -1,0 +1,4 @@
+Metadata-Version: 2.1
+Name: phlo-sql
+Version: 1.0
+Summary: Lets Superset ask phlo's API for rows, as it would ask a database.

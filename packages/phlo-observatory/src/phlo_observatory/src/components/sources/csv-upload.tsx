@@ -123,8 +123,8 @@ export function CsvUploadReview({
     )
   }
   return (
-    <div className="grid min-h-0 min-w-0 w-full max-w-full flex-1 grid-cols-[minmax(0,1fr)] overflow-y-auto lg:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="min-w-0 max-w-full space-y-5 p-5">
+    <div className="w-full min-w-0 flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+      <div className="min-w-0 max-w-full space-y-5 p-5 lg:flex-1 lg:overflow-y-auto">
         <UploadSteps upload={upload} dirty={dirty} />
         {upload ? (
           <UploadSummary
@@ -418,7 +418,7 @@ function UploadPreview({ upload }: { upload: CsvUpload }) {
 
 function UploadSidebar({ upload }: { upload: CsvUpload | null }) {
   return (
-    <SidePanel>
+    <SidePanel name="upload">
       <Heading level={2}>Where it goes</Heading>
       <p className="text-muted-foreground">
         The file becomes a new table on a branch of its own. The tables that

@@ -52,7 +52,7 @@ vi.mock('@tanstack/react-router', async (original) => ({
   useNavigate: () => navigate,
   useRouter: () => ({ invalidate: vi.fn() }),
   useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
-    select({ matches: [], location: { pathname: '/' } }),
+    select({ matches: [], location: { pathname: page } }),
   Link: ({
     children,
     to,
@@ -101,6 +101,10 @@ vi.mock('@/components/phlo/action-button', () => ({
   ),
 }))
 
+/** Where someone is, and whether their screen has room for the chat beside it. */
+let page = '/'
+let wide = true
+
 const ask = (more: Partial<Ask>): Ask => ({
   id: 'a1',
   kind: 'sql',
@@ -120,12 +124,23 @@ const ask = (more: Partial<Ask>): Ask => ({
 })
 
 beforeEach(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe = vi.fn()
+      disconnect = vi.fn()
+    },
+  )
+  vi.stubGlobal('matchMedia', () => ({ matches: wide }))
+  wide = true
+  page = '/'
   assistant.ready = true
   api.stopAsk.mockResolvedValue(undefined)
 })
 afterEach(() => {
   cleanup()
   vi.resetAllMocks()
+  vi.unstubAllGlobals()
 })
 
 function Editor({ first }: { first: string }) {
@@ -735,6 +750,182 @@ describe('the chat', () => {
       await screen.findByRole('button', { name: 'Put it live' })
       await press('Put it live')
       expect(await screen.findByText('This was done already.')).toBeTruthy()
+    })
+  })
+
+  describe('pages', () => {
+    const orders = {
+      page: 'tables' as const,
+      of: 'orders_by_city',
+      title: 'gold.orders_by_city',
+      now: true,
+    }
+    const showing = (...pages: Array<typeof orders>) =>
+      ask({
+        id: 'q1',
+        kind: 'chat',
+        chat: 'c1',
+        text: 'Take me there',
+        said: 'It has one row for each city.',
+        result: { pages },
+      })
+    const button = () =>
+      screen.findByRole('link', { name: 'Open gold.orders_by_city' })
+
+    it('takes someone to the page that they asked for', async () => {
+      api.askAssistant.mockResolvedValue(showing(orders))
+      render(<ChatPanel />)
+      await say('Take me there{Enter}')
+      expect((await button()).getAttribute('href')).toBe(
+        '/assets/orders_by_city?env=prod',
+      )
+      expect(navigate).toHaveBeenCalledExactlyOnceWith({
+        to: '/assets/$assetId',
+        params: { assetId: 'orders_by_city' },
+        search: { env: 'prod' },
+      })
+      expect(assistant.setOpen).not.toHaveBeenCalled()
+    })
+
+    it('only has a button when nobody asked to be taken there', async () => {
+      api.askAssistant.mockResolvedValue(showing({ ...orders, now: false }))
+      render(<ChatPanel />)
+      await say('Make it{Enter}')
+      await button()
+      expect(navigate).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['a field', '/people', <input key="1" aria-label="Name" />, true],
+      ['a search', '/people', <input key="2" type="search" />, false],
+      ['a query', '/query', <input key="3" aria-label="SQL" />, false],
+    ])(
+      'looks out for what was typed in %s of the page',
+      async (_, path, field, stays) => {
+        page = path
+        api.askAssistant.mockResolvedValue(showing(orders))
+        render(
+          <>
+            <main id="main-content">{field}</main>
+            <ChatPanel />
+          </>,
+        )
+        await userEvent.type(
+          screen.getByRole('main').firstElementChild!,
+          'something',
+        )
+        await say('Take me there{Enter}')
+        await button()
+        expect(navigate).toHaveBeenCalledTimes(stays ? 0 : 1)
+        expect(
+          screen.queryAllByText(/something on this page that you may not/),
+        ).toHaveLength(stays ? 1 : 0)
+        // It is about this moment, so the next question takes it away.
+        api.askAssistant.mockResolvedValue({
+          ...ask({ id: 'q2', kind: 'chat', chat: 'c1', text: 'Thanks' }),
+          said: 'You are welcome.',
+        })
+        await say('Thanks{Enter}')
+        await screen.findByText('You are welcome.')
+        expect(
+          screen.queryByText(/something on this page that you may not/),
+        ).toBeNull()
+      },
+    )
+
+    it('leaves someone who went elsewhere where they are', async () => {
+      let reply = (_: Ask) => {}
+      api.askAssistant.mockReturnValue(
+        new Promise<Ask>((resolve) => {
+          reply = resolve
+        }),
+      )
+      const { rerender } = render(<ChatPanel />)
+      await say('Take me there{Enter}')
+      page = '/runs'
+      rerender(<ChatPanel />)
+      reply(showing(orders))
+      await button()
+      expect(navigate).not.toHaveBeenCalled()
+    })
+
+    it('makes room for the page on a phone', async () => {
+      wide = false
+      api.askAssistant.mockResolvedValue(showing(orders))
+      render(<ChatPanel />)
+      await say('Take me there{Enter}')
+      await button()
+      expect(assistant.setOpen).toHaveBeenCalledWith(false)
+      expect(navigate).toHaveBeenCalledOnce()
+    })
+  })
+
+  describe('the web', () => {
+    const wants = {
+      kind: 'web' as const,
+      question: 'How does the Nightscout API page its answers?',
+      done: false,
+      dismissed: false,
+    }
+    const asks = () =>
+      ask({
+        id: 'q1',
+        kind: 'chat',
+        chat: 'c1',
+        text: 'Build it',
+        said: 'I need its documentation.',
+        result: { offers: [wants] },
+      })
+
+    it('shows the pages that an answer is from', async () => {
+      api.askAssistant.mockResolvedValue(
+        ask({
+          id: 'q1',
+          kind: 'chat',
+          chat: 'c1',
+          text: 'How?',
+          said: 'With a count.',
+          result: {
+            sources: [
+              { address: 'https://docs.example.com/api', title: 'API v3' },
+            ],
+          },
+        }),
+      )
+      render(<ChatPanel />)
+      await say('How?{Enter}')
+      const source = await screen.findByRole('link', { name: 'API v3' })
+      expect(source.getAttribute('href')).toBe('https://docs.example.com/api')
+      expect(source.getAttribute('rel')).toBe('noreferrer')
+    })
+
+    it('sends a question out only when someone read it', async () => {
+      api.askAssistant.mockResolvedValue(asks())
+      render(<ChatPanel />)
+      await say('Build it{Enter}')
+      await screen.findByText(wants.question)
+      expect(api.askAssistant).toHaveBeenCalledOnce()
+      await userEvent.click(screen.getByRole('button', { name: 'Look it up' }))
+      await waitFor(() =>
+        expect(api.askAssistant).toHaveBeenLastCalledWith({
+          data: {
+            env: 'prod',
+            ask: { kind: 'chat', chat: 'c1', after: { ask: 'q1', number: 0 } },
+          },
+        }),
+      )
+    })
+
+    it('takes a no', async () => {
+      api.askAssistant.mockResolvedValue(asks())
+      api.dismissOffer.mockResolvedValue(asks())
+      render(<ChatPanel />)
+      await say('Build it{Enter}')
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Dismiss' }),
+      )
+      await screen.findByText('You dismissed it.')
+      expect(api.askAssistant).toHaveBeenCalledOnce()
     })
   })
 })

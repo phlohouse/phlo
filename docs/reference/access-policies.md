@@ -165,6 +165,24 @@ Write masks in DuckDB's SQL. `'***'` works in both engines. `md5()` and `left()`
 
 An older version of a table, such as `AT (VERSION => 12)` in DuckDB, is read by the rules for the name that the table has now. The older version of a table that was renamed or dropped since is refused while anything is hidden from you.
 
+## Superset
+
+Superset reads your tables as one user, called `superset`, whoever is signed in to it. A rule with `users: [superset]` hides columns or rows from everyone in Superset:
+
+```yaml
+access_policies:
+  - table: sales.customers
+    users: [superset]
+    column_masks:
+      email: "'***'"
+```
+
+- On a puddle and a pond, Superset sends its queries to Phlo's API. It has the role `analyst` there, so rules for that role apply to it too. Its token, `SUPERSET_API_TOKEN`, can read tables and nothing else.
+- On a lake, Superset sends its queries to Trino, so [the rules for Trino](#with-trino) apply.
+- With `compliance.regulated`, the API does not accept that token. Make a service account that may query tables, and save its token with `phlo secrets set SUPERSET_API_TOKEN`.
+
+To hide something from only some people in Superset, use Superset's own roles.
+
 ## Quality checks
 
 A failed check keeps some of the values that it refused. Observatory and the API show them only to someone who may query the table and from whom nothing in it is hidden. Everyone else sees how many rows failed. The same goes for the page of a [table made from files](../guides/load-files.md).

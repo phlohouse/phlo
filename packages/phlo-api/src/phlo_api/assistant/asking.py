@@ -19,6 +19,7 @@ from phlo.capabilities.model_providers import (
     ModelTool,
     ModelTurn,
     ModelUnavailable,
+    WebReader,
 )
 
 from phlo_api.assistant.abilities import Abilities
@@ -33,6 +34,7 @@ LOG_LINES = "the lines of the log around it"
 OUTPUT = "what a command printed"
 CODE = "the project's code"
 FILE_DATA = "what is in the project's data files"
+WEB = "pages on the web"
 _LETTERS_IN_A_TOKEN = 4
 _FENCE = re.compile(r"```[a-zA-Z]*\n?(.*?)(?:```|\Z)", re.DOTALL)
 _BARE = re.compile(r"^\s*(?:select|with)\b", re.IGNORECASE | re.MULTILINE)
@@ -89,6 +91,7 @@ class Asking:
         turns: Sequence[ModelTurn],
         *,
         chat: bool = False,
+        web: bool = False,
         shape: Mapping[str, Any] | None = None,
         tools: Sequence[ModelTool] = (),
         no_more_calls: bool = False,
@@ -98,8 +101,8 @@ class Asking:
     ) -> ModelAnswer:
         """Ask the model once: the one that writes SQL and drafts, or the one of the ``chat``.
 
-        ``aloud`` shows the words on the page as they come. ``until`` says when enough was
-        written, because small models can go on and on after their answer."""
+        ``web`` lets it search the web instead of asking phlo. ``aloud`` shows the words on the page as they come, in place of earlier ones.
+        ``until`` says when enough was written, because small models can go on and on after their answer."""
         await self._check_limit()
         who = self.assistant.chat if chat else self.assistant.writer
         if who is None:
@@ -116,15 +119,26 @@ class Asking:
         self._sent.append(_record(question))
         await self._tell(sent=self._sent, shown=self._shown)
         written: list[str] = []
+        fresh = False
 
         async def on_text(piece: str) -> None:
+            nonlocal fresh
             written.append(piece)
-            if aloud:
+            if aloud and piece.strip() and not fresh:
+                # What was said before stays in sight until there is something new.
+                self.said, fresh = "", True
+            if fresh:
                 self.said += piece
             if until is not None and until("".join(written)):
                 raise _EnoughError
 
-        asking = asyncio.create_task(who.provider.ask(who.endpoint, question, on_text))
+        if not web:
+            work = who.provider.ask(who.endpoint, question, on_text)
+        elif isinstance(who.provider, WebReader):
+            work = who.provider.read_web(who.endpoint, question, on_text)
+        else:
+            raise ModelUnavailable("This provider cannot search the web.")
+        asking = asyncio.create_task(work)
         try:
             while not (await asyncio.wait({asking}, timeout=_TOLD_EVERY))[0]:
                 await self._tell()

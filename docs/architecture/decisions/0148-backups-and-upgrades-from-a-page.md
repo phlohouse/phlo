@@ -17,7 +17,7 @@ A lakehouse with a service that was already broken had a second problem. A resto
 
 1. **A page can ask the host to look.** A look is an entry of `phlo.hostjobs.kinds` that only reads. It runs beside other jobs, changes nothing, and is not in the job list. The helper keeps the last answer, and the API returns it with its age. A page can show the last answer when the helper is not running, and says how old it is.
 2. **A look is the command's own `--json` answer.** `phlo backup status --json` and `phlo upgrade status --json` hold what the pages show.
-3. **Looking for a newer Phlo happens when someone asks.** No page contacts a package index by itself.
+3. **Looking for a newer Phlo happens when someone asks.** An administrator who opens the Upgrades page asks. The page then looks, unless the last answer is less than ten minutes old, or less than an hour old when it found something newer. It also looks when they come back to it after that time. No other page contacts a package index, and nothing does while nobody has the Upgrades page open.
 4. **An upgrade can only apply the plan that was shown.** The page sends the plan's code. If the project changed since, the upgrade refuses.
    Without containers, the plan is the lock file with the newer packages, and the upgrade installs that one. It shows Phlo's release notes between the two versions. Git fetches only those, when someone looks.
 5. **A service is waited for if it answered before.** This holds for a backup and an upgrade. A restore waits for the others for one minute. A service that was broken before does not make the work fail. The result names it. Going back to the release before is done once its files and data are back. A service that then stays down is named.
@@ -34,3 +34,4 @@ A lakehouse with a service that was already broken had a second problem. A resto
 
 - **Mount the backups in the API's container.** Rejected: a fault in the API would then give away every backup, with the passwords in it.
 - **Look for a newer Phlo once a day.** Rejected: a lakehouse should not contact the internet unless someone asks.
+- **Look only when someone presses a button** (this was the rule until 2026-12-27). Rejected: until someone pressed it, the page said that an old Phlo was the newest, because of a check from hours before.

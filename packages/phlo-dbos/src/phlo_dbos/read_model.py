@@ -177,6 +177,10 @@ class DbosReadModel:
         await self._read(lambda store: store.cursor("project"))
         return {LOCATION}
 
+    async def project_read_at(self) -> datetime | None:
+        """When the worker read the files of the project that it runs now."""
+        return _time((await self._read(self._described)).get("read_at"))
+
     async def list_assets(self) -> list[OrchestratorAsset]:
         """The assets the worker found when it loaded the project."""
         return _assets(await self._read(self._described))

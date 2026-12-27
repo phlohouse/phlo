@@ -48,7 +48,7 @@ To use another port, set the variable in brackets, for example `DAGSTER_PORT: 10
 | `openmetadata-mysql` | None | Nothing |  | `openmetadata` | [phlo-openmetadata](../../packages/phlo-openmetadata/src/phlo_openmetadata/openmetadata-mysql-setup.yaml) |
 | `openmetadata-setup` | None | `openmetadata-elasticsearch`, `openmetadata-mysql` |  | `openmetadata` | [phlo-openmetadata](../../packages/phlo-openmetadata/src/phlo_openmetadata/openmetadata-setup.yaml) |
 | `pgweb` | 8081 (`PGWEB_PORT`) | `postgres` |  | default | [phlo-pgweb](../../packages/phlo-pgweb/src/phlo_pgweb/service.yaml) |
-| `phlo-api` | 4000 (`PHLO_API_PORT`) | `postgres` |  | `api` | [phlo-api](../../packages/phlo-api/src/phlo_api/service.yaml) |
+| `phlo-api` | 4000 (`PHLO_API_PORT`) | `postgres` | *sql_endpoint* | `api` | [phlo-api](../../packages/phlo-api/src/phlo_api/service.yaml) |
 | `phlo-notebook-kernels` | 10090 (`PHLO_NOTEBOOK_GATEWAY_PORT`) | `phlo-notebook-kernels-token-setup` |  | `notebooks` | [phlo-api](../../packages/phlo-api/src/phlo_api/notebook-kernels.yaml) |
 | `phlo-notebook-kernels-token-setup` | None | Nothing |  | `notebooks` | [phlo-api](../../packages/phlo-api/src/phlo_api/notebook-kernels-token-setup.yaml) |
 | `phlo-observer` | 10010 (`PHLO_OBSERVER_PORT`) | `phlo-observer-db-setup`, `postgres` |  | `observability` | [phlo-observe-plugin](../../packages/phlo-observe-plugin/src/phlo_observe_plugin/service.yaml) |
@@ -66,9 +66,9 @@ To use another port, set the variable in brackets, for example `DAGSTER_PORT: 10
 | `rustfs-setup` | None | `rustfs` |  | `name` | [phlo-rustfs](../../packages/phlo-rustfs/src/phlo_rustfs/rustfs-setup.yaml) |
 | `rustfs-volume-setup` | None | Nothing |  | `name` | [phlo-rustfs](../../packages/phlo-rustfs/src/phlo_rustfs/rustfs-volume-setup.yaml) |
 | `seaweedfs` | 8333 (`SEAWEEDFS_S3_PORT`) | Nothing | *object_store* | `name` | [phlo-seaweedfs](../../packages/phlo-seaweedfs/src/phlo_seaweedfs/service.yaml) |
-| `superset` | 10007 (`SUPERSET_PORT`) | `postgres`, `trino` |  | default | [phlo-superset](../../packages/phlo-superset/src/phlo_superset/service.yaml) |
+| `superset` | 10007 (`SUPERSET_PORT`) | `postgres`, *sql_endpoint* |  | default | [phlo-superset](../../packages/phlo-superset/src/phlo_superset/service.yaml) |
 | `traefik` | 80 (`TRAEFIK_HTTP_PORT`) | `traefik-docker` |  | `proxy` | [phlo-traefik](../../packages/phlo-traefik/src/phlo_traefik/service.yaml) |
 | `traefik-docker` | None | Nothing |  | `proxy` | [phlo-traefik](../../packages/phlo-traefik/src/phlo_traefik/traefik-docker-daemon.yaml) |
-| `trino` | 10005 (`TRINO_PORT`) | `nessie`, *object_store* |  | default | [phlo-trino](../../packages/phlo-trino/src/phlo_trino/service.yaml) |
+| `trino` | 10005 (`TRINO_PORT`) | `nessie`, *object_store* | *sql_endpoint* | default | [phlo-trino](../../packages/phlo-trino/src/phlo_trino/service.yaml) |
 | `trino-audit` | None | Nothing |  | `name` | [phlo-trino](../../packages/phlo-trino/src/phlo_trino/audit-service.yaml) |
 | `trino-preview` | None | `trino`, *object_store* |  | `api` | [phlo-trino](../../packages/phlo-trino/src/phlo_trino/preview-service.yaml) |

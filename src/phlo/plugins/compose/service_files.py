@@ -21,6 +21,7 @@ from phlo.config.project_file import settings_or_empty
 from phlo.config_schema import ServiceFileOverride
 from phlo.logging import get_logger
 from phlo.plugins.base.image_build import ImageBuildContribution
+from phlo.plugins.compose.artifacts import files_in
 from phlo.plugins.compose.image_build import (
     contributions_for,
     extension_point,
@@ -205,9 +206,11 @@ def _declared_files(service: ServiceDefinition, plan: ServiceFilePlan) -> dict[s
             )
         if source.is_dir():
             plan.directories.append(relative.as_posix())
-            leaves = sorted(path for path in source.rglob("*") if path.is_file())
             files.update(
-                {(relative / leaf.relative_to(source)).as_posix(): leaf for leaf in leaves}
+                {
+                    (relative / leaf.relative_to(source)).as_posix(): leaf
+                    for leaf in files_in(source)
+                }
             )
         else:
             files[relative.as_posix()] = source

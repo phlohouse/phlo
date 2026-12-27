@@ -177,6 +177,7 @@ function Listing({
   )
   return (
     <Split
+      name="passwords"
       picked={pick !== undefined}
       list={
         <>

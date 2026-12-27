@@ -1235,6 +1235,14 @@ class AssistantConfig(BaseModel):
             "the project. Files that can hold secrets stay closed."
         ),
     )
+    search_web: bool = Field(
+        default=True,
+        description=(
+            "Lets the chat search the web and read pages there, with the search of its own "
+            "`chat_provider`. It sends a question and no rows. After it saw rows, errors or logs, a "
+            "person reads each question first."
+        ),
+    )
     send_texts: bool = Field(
         default=False,
         description=(

@@ -21,12 +21,15 @@ import json
 import os
 import time
 from typing import Any
-from urllib.parse import quote, urlsplit, urlunsplit
+from urllib.parse import SplitResult, quote, urlsplit, urlunsplit
 
 import requests
 from phlo.application.discovery import discover_capabilities
 from phlo.capabilities import resolve_capability
+from phlo.capabilities.read_only_query import ReadOnlyQueryUnavailable
+from phlo.capabilities.resolver import resolve_read_only_query
 from phlo.config.env import load_project_env
+from phlo.config.project import get_default_environment_ref
 from phlo.config.query_auth import query_auth_enabled
 from phlo.config.tls import tls_enabled
 from phlo.logging import get_logger, setup_logging
@@ -65,10 +68,9 @@ def _superset_auth_provider() -> str:
 def _superset_database_name() -> str:
     """Return the logical database name displayed in Superset: explicit
     SUPERSET_DATABASE_NAME, else a catalog key from query engine capability
-    metadata.
+    metadata, else what its read-only path reads, such as DuckDB's ``lake``.
 
-    Raises RuntimeError when neither configuration nor capability metadata
-    provides a name.
+    Raises RuntimeError when none of them provides a name.
 
     Example:
         >>> name = _superset_database_name()
@@ -88,10 +90,19 @@ def _superset_database_name() -> str:
             if isinstance(value, str) and value:
                 return value
 
-    raise RuntimeError(
-        "SUPERSET_DATABASE_NAME is not configured and no query_engine capability "
-        "declares a default catalog."
-    )
+    _, _, scope = _read_only_engine()
+    return scope
+
+
+def _read_only_engine() -> tuple[str, str, str]:
+    """The SQL dialect, the environment and the name of what the project's query engine reads."""
+    discover_capabilities()
+    env, ref = get_default_environment_ref()
+    try:
+        _, engine = resolve_read_only_query(_query_engine_name())
+        return engine.sql_dialect, env, engine.scope(env, ref)
+    except ReadOnlyQueryUnavailable as exc:
+        raise RuntimeError(f"Superset has nothing to connect to. {exc}") from exc
 
 
 def _query_engine_name() -> str | None:
@@ -168,18 +179,23 @@ def _discover_query_engine_database_uri() -> str:
     )
 
 
+# The name by which Trino and the API know Superset.
+_USER = "superset"
 # Where the stack CA is mounted in the Superset container with TLS on.
 _CONTAINER_CA_BUNDLE = "/etc/phlo/tls/ca-bundle.crt"
 
 
 def _stack_connection(uri: str) -> tuple[str, dict[str, Any]]:
-    """The URI and ``extra`` for the stack's own Trino: HTTPS with TLS, signed in with query_auth.
+    """The URI and ``extra`` for the stack's own Trino or API, signed in as Superset.
 
-    Leaves any other database untouched. The password goes into the URI, which
+    Trino is reached by HTTPS with TLS, and asks who it is with query_auth. The API always
+    does. Leaves any other database untouched. The password goes into the URI, which
     Superset stores encrypted and shows masked.
     """
     extra: dict[str, Any] = {"allows_virtual_table_explore": True}
     parts = urlsplit(uri)
+    if parts.scheme == "phlo":
+        return _by_api(parts), extra
     if parts.scheme != "trino" or parts.hostname != "trino":
         return uri, extra
     env = load_project_env()
@@ -194,11 +210,31 @@ def _stack_connection(uri: str) -> tuple[str, dict[str, Any]]:
                 "Trino accepts only signed-in identities (query_auth), but "
                 "SUPERSET_TRINO_PASSWORD is not set: run phlo services init"
             )
-        user = parts.username or "superset"
-        port = f":{parts.port}" if parts.port else ""
-        netloc = f"{user}:{quote(password, safe='')}@{parts.hostname}{port}"
-        uri = urlunsplit(parts._replace(netloc=netloc))
-    return uri, extra
+        return _signed_in(parts, password), extra
+    return urlunsplit(parts if parts.username else _signed_in_as(parts, _USER)), extra
+
+
+def _signed_in_as(parts: SplitResult, who: str) -> SplitResult:
+    port = f":{parts.port}" if parts.port else ""
+    return parts._replace(netloc=f"{who}@{parts.hostname}{port}")
+
+
+def _signed_in(parts: SplitResult, password: str) -> str:
+    who = f"{parts.username or _USER}:{quote(password, safe='')}"
+    return urlunsplit(_signed_in_as(parts, who))
+
+
+def _by_api(parts: SplitResult) -> str:
+    """The URI that phlo's own driver takes, which begins with the query engine's SQL."""
+    token = load_project_env().get("SUPERSET_API_TOKEN", "")
+    if not token:
+        raise RuntimeError(
+            "Superset reads tables through the API, and SUPERSET_API_TOKEN is not set: "
+            "run phlo services init"
+        )
+    dialect, env, _ = _read_only_engine()
+    named = parts._replace(scheme=f"{dialect}+phlo", path=f"/{env}")
+    return _signed_in(named, token)
 
 
 def _masked(uri: str) -> str:
@@ -470,6 +506,9 @@ if __name__ == "__main__":
             )
     elif len(sys.argv) > 1 and sys.argv[1] == "publish-semantic-models":
         if not publish_semantic_models():
-            sys.exit("The project's metrics are not in Superset yet.")
+            sys.exit(
+                "The project's metrics are not in Superset yet. Once their tables are loaded, "
+                "run `phlo semantic publish`."
+            )
     else:
         logger.info("Usage: python -m phlo_superset.hooks add-database | publish-semantic-models")

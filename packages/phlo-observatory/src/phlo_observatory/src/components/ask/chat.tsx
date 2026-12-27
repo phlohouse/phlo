@@ -7,7 +7,9 @@ import {
   CodeIcon,
   DatabaseIcon,
   FileCodeIcon,
+  GlobeIcon,
   HistoryIcon,
+  MessageCircleIcon,
   SearchIcon,
   SparklesIcon,
   SquareIcon,
@@ -28,17 +30,21 @@ import {
 import { markNames } from '@/lib/table-links'
 import { dayAndClock, moment, useTimeZone } from '@/lib/time'
 import { useAsk } from '@/lib/use-ask'
+import { useFollowEnd } from '@/lib/use-follow-end'
 import { useRead } from '@/lib/use-read'
+import { sized } from '@/lib/sizes'
 import { cn } from '@/lib/utils'
 import { counted, errorWords, tableName } from '@/lib/words'
 import { useAssistant } from '@/components/ask/assistant'
 import { OfferCard } from '@/components/ask/offers'
+import { PageButtons, usePageOpener } from '@/components/ask/pages'
 import { SetupDialog, useAssistantChoices } from '@/components/ask/setup'
 import { SqlText } from '@/components/ask/sql-text'
 import { Markdown } from '@/components/notebooks/markdown'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Fold } from '@/components/ui/fold'
 import { Heading } from '@/components/ui/heading'
+import { ResizeLine } from '@/components/ui/resize'
 import {
   Bubble,
   Marker,
@@ -48,7 +54,7 @@ import {
 import { Notice, Said } from '@/components/ui/notice'
 import { Textarea } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/separator'
-import type { Ask, AskAbout } from '@/lib/data/api/assistant'
+import type { Ask, AskAbout, ChatParts } from '@/lib/data/api/assistant'
 import type { Asking } from '@/lib/use-ask'
 import type { Env } from '@/lib/data/types'
 
@@ -60,7 +66,9 @@ const stepIcons = {
   run: WorkflowIcon,
   query: CodeIcon,
   file: FileCodeIcon,
+  web: GlobeIcon,
   offer: WrenchIcon,
+  said: MessageCircleIcon,
 }
 
 /** What the page beside the chat is about, as the chat takes it along. */
@@ -123,10 +131,22 @@ export function ChatPanel() {
       aria-label="Ask phlo"
       hidden={!open}
       className={cn(
-        'fixed inset-0 z-50 min-h-0 flex-col bg-card lg:inset-y-2 lg:right-2 lg:left-auto lg:w-[400px] lg:rounded-xl lg:border lg:border-border-card lg:shadow-dialog min-[87.5rem]:static min-[87.5rem]:z-auto min-[87.5rem]:my-2 min-[87.5rem]:mr-2 min-[87.5rem]:shrink-0 min-[87.5rem]:shadow-none',
+        'fixed inset-0 z-50 min-h-0 flex-col bg-card lg:inset-y-2 lg:right-2 lg:left-auto lg:w-(--sized) lg:rounded-xl lg:border lg:border-border-card lg:shadow-dialog lg:[--beside:1rem] min-[87.5rem]:relative min-[87.5rem]:inset-auto min-[87.5rem]:z-auto min-[87.5rem]:my-2 min-[87.5rem]:mr-2 min-[87.5rem]:shrink-0 min-[87.5rem]:shadow-none min-[87.5rem]:[--beside:560px]',
         open ? 'flex' : 'hidden',
       )}
+      style={sized('chat', {
+        least: '320px',
+        usual: '400px',
+        // Beside the page it leaves the page some room. Over the page it leaves the menu.
+        most: 'calc(100vw - var(--menu-width) - var(--beside, 0px))',
+      })}
     >
+      <ResizeLine
+        name="chat"
+        label="Width of Ask phlo"
+        sizes="from-left-edge"
+        className="lg:block min-[87.5rem]:-left-[9px]"
+      />
       {state?.chat?.ready ? (
         <Chat key={env} env={env} open={open} onClose={() => setOpen(false)} />
       ) : (
@@ -221,6 +241,9 @@ function Chat({
   const [listing, setListing] = React.useState(false)
   // What was done and that the chat has not gone on from yet.
   const [done, setDone] = React.useState<Array<Done>>([])
+  const opener = usePageOpener(env)
+  // The answer whose page did not open, for what is on the one that someone has open.
+  const [kept, setKept] = React.useState<string | null>(null)
   const { asked } = asking
   const all = asked ? [...before, asked] : before
   const chat = all.at(-1)?.chat ?? undefined
@@ -231,6 +254,15 @@ function Chat({
     setSent(null)
     setListing(false)
     setDone([])
+    setKept(null)
+  }
+  /** Begins an answer, and opens the page that it ends with. */
+  const answer = async (begin: () => Promise<Ask>) => {
+    opener.begin()
+    setKept(null)
+    const last = await asking.run(begin)
+    const parts = chatPartsSchema.safeParse(last?.result ?? {})
+    if (last && parts.success && opener.end(parts.data.pages)) setKept(last.id)
   }
   const ask = async (words: string, about: AskAbout) => {
     if (asking.busy || !words.trim()) return
@@ -239,7 +271,7 @@ function Chat({
     setText('')
     setListing(false)
     let went = false
-    await asking.run(async () => {
+    await answer(async () => {
       const first = await askAssistant({
         data: { env, ask: { kind: 'chat', text: words, chat, about } },
       })
@@ -255,7 +287,7 @@ function Chat({
   }
   const goOn = async (after: Done) => {
     setBefore(all)
-    await asking.run(() =>
+    await answer(() =>
       askAssistant({ data: { env, ask: { kind: 'chat', chat, after } } }),
     )
   }
@@ -273,6 +305,7 @@ function Chat({
     setBefore(found.items)
     setListing(false)
     setDone([])
+    setKept(null)
   }
   return (
     <>
@@ -310,6 +343,7 @@ function Chat({
           all={all}
           sent={sent}
           asking={asking}
+          kept={kept}
           onAsk={(words) => void ask(words, {})}
           onDone={(one) => setDone((now) => [...now, one])}
         />
@@ -339,6 +373,7 @@ function Talk({
   all,
   sent,
   asking,
+  kept,
   onAsk,
   onDone,
 }: {
@@ -346,53 +381,35 @@ function Talk({
   all: Array<Ask>
   sent: string | null
   asking: Asking
+  kept: string | null
   onAsk: (words: string) => void
   onDone: (done: Done) => void
 }) {
   const zone = useTimeZone()
-  const end = React.useRef<HTMLDivElement>(null)
-  const follows = React.useRef(true)
+  const { list, inside, follow } = useFollowEnd()
   const last = all.at(-1)
-  const toTheEnd = () => {
-    // Whoever scrolled up to read something is left there.
-    if (follows.current && end.current)
-      end.current.scrollTop = end.current.scrollHeight
-  }
-  React.useEffect(toTheEnd, [
-    all.length,
-    sent,
-    last?.said,
-    last?.state,
-    last?.doing,
-  ])
-  React.useEffect(() => {
-    follows.current = true
-  }, [sent])
+  React.useEffect(follow, [follow, sent])
   if (!all.length && !sent && !asking.trouble) return <Empty onAsk={onAsk} />
   return (
-    <div
-      ref={end}
-      className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-3"
-      onScroll={({ currentTarget: at }) => {
-        follows.current = at.scrollHeight - at.scrollTop - at.clientHeight < 40
-      }}
-    >
-      {all.length ? (
-        <Marker>{dayAndClock(all[0].asked_at, zone)}</Marker>
-      ) : null}
-      {all.map((one) => (
-        <Exchange
-          key={one.id}
-          env={env}
-          ask={one}
-          onDone={onDone}
-          onShown={toTheEnd}
-        />
-      ))}
-      {sent ? <Asked>{sent}</Asked> : null}
-      {asking.trouble && last?.state !== 'failed' ? (
-        <Notice tone="bad">{asking.trouble}</Notice>
-      ) : null}
+    <div ref={list} className="min-h-0 flex-1 overflow-y-auto">
+      <div ref={inside} className="flex flex-col gap-4 px-3 py-3">
+        {all.length ? (
+          <Marker>{dayAndClock(all[0].asked_at, zone)}</Marker>
+        ) : null}
+        {all.map((one) => (
+          <Exchange
+            key={one.id}
+            env={env}
+            ask={one}
+            kept={one.id === kept}
+            onDone={onDone}
+          />
+        ))}
+        {sent ? <Asked>{sent}</Asked> : null}
+        {asking.trouble && last?.state !== 'failed' ? (
+          <Notice tone="bad">{asking.trouble}</Notice>
+        ) : null}
+      </div>
     </div>
   )
 }
@@ -411,16 +428,16 @@ function Asked({ children }: { children: string }) {
 function Exchange({
   env,
   ask,
+  kept,
   onDone,
-  onShown,
 }: {
   env: Env
   ask: Ask
+  kept: boolean
   onDone: (done: Done) => void
-  onShown: () => void
 }) {
   const parts = chatPartsSchema.safeParse(ask.result ?? {})
-  const { steps, queries, offers, tables } = parts.success
+  const { steps, queries, offers, pages, sources, tables } = parts.success
     ? parts.data
     : chatPartsSchema.parse({})
   const working = ask.state === 'working'
@@ -451,7 +468,7 @@ function Exchange({
         <MessageContent>
           {steps.length ? (
             <Fold
-              title={`Looked up ${counted(steps.length, 'thing')}`}
+              title={`Looked up ${counted(steps.filter(({ kind }) => kind !== 'said').length, 'thing')}`}
               open={working}
               className="text-muted-foreground"
             >
@@ -480,6 +497,7 @@ function Exchange({
               className="text-[13px] leading-normal text-foreground"
             />
           ) : null}
+          {working ? null : <Sources sources={sources} />}
           {queries.map((query, index) => (
             <QueryBlock key={index} env={env} {...query} />
           ))}
@@ -494,9 +512,9 @@ function Exchange({
                   number={number}
                   offer={offer}
                   onOver={() => onDone({ ask: ask.id, number })}
-                  onShown={onShown}
                 />
               ))}
+          {working ? null : <PageButtons env={env} pages={pages} kept={kept} />}
           {working ? (
             <Said className="flex items-center gap-2">
               <span className="size-1.5 animate-pulse rounded-full bg-link" />
@@ -510,6 +528,35 @@ function Exchange({
         </MessageContent>
       </Message>
     </>
+  )
+}
+
+/** The pages on the web that an answer is from, for whoever wants to check it. */
+function Sources({ sources }: { sources: ChatParts['sources'] }) {
+  if (!sources.length) return null
+  return (
+    <Fold
+      title={`From ${counted(sources.length, 'page')} on the web`}
+      open={sources.length <= 3}
+      className="text-muted-foreground"
+    >
+      <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[12.5px]">
+        {sources.map(({ address, title }) => (
+          <li key={address} className="min-w-0 [overflow-wrap:anywhere]">
+            <a
+              href={address}
+              target="_blank"
+              rel="noreferrer"
+              title={address}
+              className="text-link hover:underline"
+            >
+              {title}
+            </a>{' '}
+            {new URL(address).hostname}
+          </li>
+        ))}
+      </ul>
+    </Fold>
   )
 }
 
@@ -599,8 +646,9 @@ function Empty({ onAsk }: { onAsk: (words: string) => void }) {
           <p className="m-0 mt-1 text-muted-foreground">
             It looks up tables, metrics, runs
             {state?.shows_files ? ' and the project’s files' : ''} that you may
-            see, and offers to do things for you. You approve them first, unless
-            your project lets agents do them.
+            see{state?.searches_web ? ', searches the web' : ''}, and offers to
+            do things for you. You approve them first, unless your project lets
+            agents do them.
             {state?.shows_rows ? '' : ' It does not see rows.'}
           </p>
         </div>

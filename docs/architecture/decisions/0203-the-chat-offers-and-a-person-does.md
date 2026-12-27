@@ -24,6 +24,10 @@ A model that reads files and changes things is a risk of another kind. A text in
 6. **Code goes to the model, data does not.** `show_files` is on by default, because the SQL of models went out already and the chat is of little use without the rest. It covers code and settings files. What is in a data file falls under `show_rows`, which is off, and needs an administrator. Names that suggest a password, folders that start with a dot, and links are not there at all.
 7. **The chat goes on by itself after a step.** It hears how the step went, checks the result and offers the next one. Every step still waits for its own button.
 8. **Descriptions are the one offer that a person edits.** They are words for people, not code, and there can be hundreds. So each table is folded, those that the model was not sure of can be shown alone, and the request carries the texts that the person changed or left out. It can only name drafts of that offer, and none is saved over what someone wrote since.
+9. **It chooses, and says what it chose.** A person sees every step before it happens, so a question about a name or a folder only costs them time. The chat asks when it cannot find something out and a wrong choice would give them something that they did not want. It knows which environment is open.
+10. **The chat may open a page, and nothing on it.** It names a page from a fixed list, and phlo checks that the thing is there for this person. It opens by itself only when they asked for that, and never over something that they typed. Otherwise there is a button.
+11. **The web is read apart from the chat.** The provider's own search does it, so phlo visits no page and needs no key of a search engine. A provider says that it can with the capability `WebReader`. Whoever reads the pages is a request of its own that holds one question. It has no conversation, no table and no tool of phlo, so a page has nothing there to steal or to use.
+12. **Data closes the way out.** The question is the only thing that goes out. Once the chat has seen rows, errors, logs or data files, also in an earlier answer that it still remembers, a person reads each question and presses a button. After it read a page, its offers wait for a person, whatever `agents.actions` allows. Both are rules in phlo and not requests to the model. `search_web` turns all of it off.
 
 ## Consequences
 
@@ -32,6 +36,7 @@ A model that reads files and changes things is a risk of another kind. A text in
 - What a step printed is a log. It goes to the model only with `show_logs`, and an error only with `show_errors`.
 - Every step is a job of the host helper, with a record of who asked for it. Without the helper, the chat can only offer changes to models.
 - A model has more rounds of looking, 16 instead of 8, so a hard question costs more. The monthly limit still holds.
+- A question about the web can name tables and columns or quote code. The guide says so.
 
 ## Alternatives considered
 
@@ -39,3 +44,5 @@ A model that reads files and changes things is a risk of another kind. A text in
 - **Only a fixed list of repairs.** Rejected: the repair for the failure that started this was a command of that project, which no list has.
 - **Give the terminal to the model.** Rejected: nobody sees the whole of what it would do before it happens.
 - **Commit each change to Git first.** Not required: many projects have no Git. Where `changes.commit` is on, a change to a file is committed as well.
+- **Give the chat's model the search as one of its own tools.** Rejected: a page would then sit beside the rows and the tools, and the next search could carry a row out without anybody seeing it.
+- **Fetch pages from phlo.** Rejected: phlo's server can reach addresses inside the network that a page must not send it to, and it would still need a search engine.

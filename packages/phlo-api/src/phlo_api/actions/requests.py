@@ -142,10 +142,12 @@ async def ask(
     through: str,
     key: str | None,
     check: bool = False,
+    wait: bool = False,
 ) -> kept.Request:
     """Keep what is asked for. It starts at once when the project lets all of it run.
 
     With ``check`` nothing is kept or started: it says what would become of it.
+    With ``wait`` a person decides, whatever the project lets an agent do.
     """
     who, waiting = someone(request), store()
     enforce_rate_limit(who.subject, "agent_requests.ask")
@@ -154,7 +156,7 @@ async def ask(
             f"{_MOST_WAITING} of your requests wait for a person already. They decide first."
         )
     levels = await asyncio.to_thread(project_levels, project_root())
-    found, alone = [], True
+    found, alone = [], not wait
     for number, one in enumerate(steps, 1):
         action = the_action(request.app, one.action)
         if action.looks:

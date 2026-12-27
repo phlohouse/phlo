@@ -35,6 +35,7 @@ const stateSchema = z.object({
   shows_errors: z.boolean(),
   shows_logs: z.boolean(),
   shows_files: z.boolean(),
+  searches_web: z.boolean(),
   used: z.object({ tokens: count, limit: count, asks: count, people: count }),
   answer_seconds: z.number().nullable(),
   last: lastTrySchema,
@@ -221,6 +222,13 @@ const offerSchema = z.discriminatedUnion('kind', [
     request: z.string(),
   }),
   z.object({
+    kind: z.literal('web'),
+    /** What it wants to look up. It saw data, so a person reads this first. */
+    question: z.string(),
+    done: z.boolean(),
+    dismissed: z.boolean(),
+  }),
+  z.object({
     ...putLive,
     kind: z.literal('descriptions'),
     tables: z.array(
@@ -247,6 +255,45 @@ const offerSchema = z.discriminatedUnion('kind', [
   }),
 ])
 export type Offer = z.infer<typeof offerSchema>
+const pageSchema = z.object({
+  page: z.enum([
+    'home',
+    'requests',
+    'tables',
+    'sources',
+    'data_products',
+    'metrics',
+    'map',
+    'connect',
+    'query',
+    'notebooks',
+    'models',
+    'changes',
+    'branches',
+    'terminal',
+    'runs',
+    'incidents',
+    'jobs',
+    'logs',
+    'services',
+    'system_health',
+    'tools',
+    'upgrades',
+    'backups',
+    'storage',
+    'people',
+    'personal_data',
+    'passwords',
+    'audit_log',
+    'settings',
+  ]),
+  /** The one thing to open there, such as a table. */
+  of: z.string().nullable(),
+  title: z.string(),
+  /** It opens by itself, because someone asked to be taken there. */
+  now: z.boolean(),
+})
+export type ShownPage = z.infer<typeof pageSchema>
 export type DescribedTable = Extract<
   Offer,
   { kind: 'descriptions' }
@@ -270,7 +317,9 @@ export const chatPartsSchema = z.object({
           'run',
           'query',
           'file',
+          'web',
           'offer',
+          'said',
         ]),
         text: z.string(),
       }),
@@ -279,10 +328,19 @@ export const chatPartsSchema = z.object({
   queries: z.array(z.object({ sql: z.string(), problem })).default([]),
   // An older answer can hold offers that phlo no longer makes.
   offers: z.array(offerSchema).default([]).catch([]),
+  pages: z.array(pageSchema).default([]),
+  /** The pages on the web that it read. */
+  sources: z
+    .array(
+      z.object({ address: z.url({ protocol: /^https?$/ }), title: z.string() }),
+    )
+    .default([])
+    .catch([]),
   tables: z
     .array(z.object({ name: z.string(), asset_id: z.string() }))
     .default([]),
 })
+export type ChatParts = z.infer<typeof chatPartsSchema>
 
 const answererSchema = z
   .object({ provider: z.string(), model: z.string(), where: z.string() })

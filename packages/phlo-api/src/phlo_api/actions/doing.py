@@ -10,20 +10,27 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Awaitable, Callable, Mapping
+from contextlib import suppress
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 from fastapi import HTTPException, Request
+from phlo.config.source_files import project_files
+from phlo.exceptions import PhloConfigError
 from phlo.hostjobs import store
 from phlo.hostjobs.kinds import KINDS
+from phlo.orchestrators.workflows import workflows_folder
 from phlo.project_files import NEW, digest
 
 from phlo_api.actions.catalogue import Action, Call, call_of, the_action
 from phlo_api.actions.sending import MOST_BYTES, Answer, require_right, send
 from phlo_api.api.operation_controls import project_root, require_scope
 from phlo_api.api.page_origin import why_not_from_here
+from phlo_api.api.v1 import _targets
+from phlo_api.api.v1_file_tables import reload_project, tables_of_project
 from phlo_api.api.v1_host_jobs import ask_host
 from phlo_api.errors import ConflictError, ForbiddenError, PhloApiError
 
@@ -47,6 +54,8 @@ _STARTS_RUNS = frozenset(
     }
 )
 _RUN_WORKED, _RUN_ENDED = "SUCCESS", frozenset({"SUCCESS", "FAILURE", "CANCELED"})
+# Files that say what tables there are.
+_DEFINES = (".py", ".sql", ".yml", ".yaml")
 _NOT_DONE = frozenset({"conflict", "rejected", "skipped", "failed"})
 
 
@@ -120,11 +129,75 @@ async def _here(
     auth = require_scope(request, "admin")
     if why := await asyncio.to_thread(why_not_from_here, request, auth, project_root()):
         raise ForbiddenError(f"This works only at the lakehouse's own computer. {why}")
-    details = dict(given)
-    if action.runs == "file":
-        details["was"] = NEW if was is None else digest(was)
+    if action.runs != "file":
+        return await _job_over(action, (await ask_host(auth, action.kind, dict(given)))["id"], tell)
+    reread = _Reread(str(given["path"]))
+    await reread.before(comes_or_goes=was is None or given.get("content") is None)
+    details = {**given, "was": NEW if was is None else digest(was)}
     job = await ask_host(auth, action.kind, details)
-    return await _job_over(action, job["id"], tell)
+    outcome = await _job_over(action, job["id"], tell)
+    if outcome.done and (why := await reread.after()):
+        said = f"The file is written, but the orchestrator has not read it yet: {why}"
+        return Outcome(True, said, outcome.result)
+    return outcome
+
+
+class _Reread:
+    """Lets the orchestrator read a file, since the next step can need what it defines."""
+
+    def __init__(self, path: str) -> None:
+        self._path = path
+        self._files: Mapping[str, Any] = {}
+        self._tables: frozenset[str] | None = None
+
+    async def before(self, *, comes_or_goes: bool) -> None:
+        if not self._path.endswith(_DEFINES):
+            return
+        self._files = await asyncio.to_thread(_files)
+        if comes_or_goes:
+            # What cannot be read now does not keep anyone from writing a file.
+            with suppress(PhloApiError, HTTPException):
+                self._tables = await tables_of_project()
+
+    async def after(self) -> str | None:
+        """Why it has not read the file, if it has not."""
+        if not self._path.endswith(_DEFINES):
+            return None
+        files = await asyncio.to_thread(_files)
+        # An orchestrator that watches the files passes over one that defines nothing.
+        watched = files != self._files
+        written = await asyncio.to_thread(_written_at, project_root() / self._path)
+        whys: dict[str, None] = {}
+        try:
+            # A file belongs to every environment, and each can have code of its own running.
+            for target in _targets().values():
+                if why := await self._read(target.dagster_location, written if watched else None):
+                    whys[why] = None
+        except (PhloApiError, PhloConfigError) as exc:
+            return str(exc)
+        return " ".join(whys) or None
+
+    async def _read(self, location: str, written: datetime | None) -> str | None:
+        before = self._tables if written else None
+        try:
+            if await reload_project(location, written=written, before=before):
+                return None
+        except HTTPException as exc:
+            return _reason(exc)
+        except PhloApiError as exc:
+            return exc.message
+        return "It took too long. It may not be able to load the files of the project."
+
+
+def _written_at(path: Path) -> datetime:
+    """When it was written. A file that is gone changed its folder at that moment."""
+    changed = path if path.exists() else next(up for up in path.parents if up.exists())
+    return datetime.fromtimestamp(changed.stat().st_mtime, UTC)
+
+
+def _files() -> Mapping[str, Any]:
+    root = project_root()
+    return project_files(root, workflows_folder(root))
 
 
 async def _job_over(action: Action, job_id: str, tell: Tell) -> Outcome:

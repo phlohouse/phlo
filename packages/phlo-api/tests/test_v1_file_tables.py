@@ -3,12 +3,13 @@
 import asyncio
 import os
 from collections import OrderedDict
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
 import security_test_support
-from phlo.capabilities import TableRemovalStore
+from phlo.capabilities import OrchestratorUnavailable, TableRemovalStore
 from phlo.rbac.models import CanonicalAction
 from phlo_dlt.csv_table import author_csv_table
 from security_test_support import authenticated_client
@@ -16,6 +17,7 @@ from security_test_support import authenticated_client
 from phlo_api import engine_columns
 from phlo_api.api import operation_controls, v1_assets
 from phlo_api.api import v1_file_tables as file_tables
+from phlo_api.errors import BackendUnavailableError
 
 ENV = "?env=sandbox"
 CSV = b"id,country,day,note\n1,GB,03/12/2026,\n2,US,04/12/2026,\n"
@@ -376,6 +378,40 @@ def test_the_next_page_waits_until_the_orchestrator_noticed(monkeypatch):
 
     assert model.list_assets.await_count == 2
     assert forgotten == [2]
+
+
+def test_a_new_file_waits_until_its_table_is_known(monkeypatch):
+    def table(name):
+        return SimpleNamespace(key=(name,))
+
+    listed = [[table("orders")], [table("orders")], [table("orders"), table("cities")]]
+    model = SimpleNamespace(list_assets=AsyncMock(side_effect=listed))
+    monkeypatch.setattr(file_tables, "active_read_model", lambda: model)
+    monkeypatch.setattr(file_tables.asyncio, "sleep", AsyncMock())
+
+    async def written():
+        await _RELOAD("sandbox_jobs", before=await file_tables.tables_of_project())
+
+    asyncio.run(written())
+    assert model.list_assets.await_count == 3
+
+
+def test_a_changed_file_waits_until_the_project_was_read_again(monkeypatch):
+    written = datetime(2025, 3, 9, 12, tzinfo=UTC)
+    moments = [None, written - timedelta(seconds=9), written + timedelta(seconds=1)]
+    model = SimpleNamespace(project_read_at=AsyncMock(side_effect=moments))
+    monkeypatch.setattr(file_tables, "active_read_model", lambda: model)
+    monkeypatch.setattr(file_tables.asyncio, "sleep", AsyncMock())
+    # Which tables there are does not matter: the file may only change one.
+    assert asyncio.run(_RELOAD("sandbox_jobs", written=written, before=frozenset()))
+    assert model.project_read_at.await_count == 3
+
+    model.project_read_at = AsyncMock(return_value=None)
+    monkeypatch.setattr(file_tables, "_NOTICED_WITHIN", 0.0)
+    assert not asyncio.run(_RELOAD("sandbox_jobs", written=written))
+    model.project_read_at.side_effect = OrchestratorUnavailable("It is away.")
+    with pytest.raises(BackendUnavailableError, match="It is away"):
+        asyncio.run(_RELOAD("sandbox_jobs", written=written))
 
 
 def test_someone_from_whom_a_column_is_hidden_sees_no_rows_of_the_files(lake, monkeypatch):

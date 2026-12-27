@@ -24,6 +24,7 @@ from phlo_api.assistant.asking import (
     OUTPUT,
     ROWS,
     TEXT,
+    WEB,
     Asking,
     answer_shape,
 )
@@ -89,6 +90,17 @@ def action_tools(asking: Asking) -> list[ModelTool]:
     return [*_FINDS, *((_READ,) if _sees_everything(asking) else ())]
 
 
+def _without_env(takes: Mapping[str, Any]) -> dict[str, Any]:
+    """What an action takes, but for the environment, which phlo fills in."""
+    fields = {name: kind for name, kind in takes.get("properties", {}).items() if name != "env"}
+    needs = [name for name in takes.get("required", ()) if name != "env"]
+    return {
+        **{key: value for key, value in takes.items() if key not in {"properties", "required"}},
+        "properties": fields,
+        "required": needs,
+    }
+
+
 def _sees_everything(asking: Asking) -> bool:
     """An answer of any action can hold rows, errors, logs or files."""
     settings = asking.assistant.settings
@@ -132,11 +144,17 @@ class Acting:
     async def _look(self, given: Mapping[str, str]) -> str:
         name = given["action"].strip().strip("`")
         found = await self.asking.lookups.get(f"actions/{name}")
-        gives = found["person_gives"]
+        gives, takes = found["person_gives"], _without_env(found["takes"])
+        env = self.asking.lookups.env
         return "\n".join(
             [
                 f"{found['name']}: {found['does']}",
-                f"It takes: {json.dumps(found['takes'])}",
+                f"It takes: {json.dumps(takes)}",
+                *(
+                    [f"It is for {env}. Give another env only when the person named one."]
+                    if "env" in found["takes"].get("properties", {})
+                    else []
+                ),
                 *([f"Leave out {', '.join(gives)}: the person gives that."] if gives else []),
             ]
         )
@@ -197,6 +215,8 @@ class Acting:
             "title": (one_line(title) or None) if len(steps) == 1 else one_line(title) or "A plan",
             "why": one_line(why) or "Suggested by Ask phlo",
             "through": "chat",
+            # What it read there may have talked it into this.
+            "wait": WEB in self.asking.shown,
         }
         if instead_of is None:
             same = next(

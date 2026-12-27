@@ -31,6 +31,12 @@ _SECTIONS = ("Added", "Changed", "Deprecated", "Removed", "Fixed", "Security")
 _INSIDE = frozenset(
     {"ci", "development", "docs", "phlo-testing", "renovate", "repo", "testing", "tests"}
 )
+# The same in a note that does not name what it is about.
+_ABOUT_MAKING = re.compile(
+    r"`(?:scripts|tests|\.github|docs/contributing)/|`make |`test_\w+\.py|phlo_testing"
+    r"|reset_for_tests|\b(?:pytest|Hypothesis|mutmut|mutation testing|test (?:time|suites?))\b"
+)
+_OBSERVATORY = frozenset({"observatory", "phlo-observatory"})
 _SECONDS = 60
 # Enough of a section to read. A page asks for the plan again and again.
 _SHOWN = 40
@@ -221,13 +227,15 @@ def _arranged(notes: Iterable[tuple[str, str]], installed: set[str]) -> dict[str
         text = _MARKDOWN_LINK.sub(r"\1", _NUMBERS.sub("", entry))
         named = _ABOUT.match(text)
         about = named[1].split(", ") if named else []
-        if about and not any(_matters(name, installed) for name in about):
+        inside = _ABOUT_MAKING.search(text) if not about else None
+        if inside or (about and not any(_matters(name, installed) for name in about)):
             left_out += 1
             continue
         said = text[named.end() :] if named else text
+        tools = [name for name in about if name != "phlo" and _matters(name, installed)]
         sections[section].append(
             {
-                "about": [name for name in about if name != "phlo" and _matters(name, installed)],
+                "about": ["Observatory" if name in _OBSERVATORY else name for name in tools],
                 "text": f"{said[:1].upper()}{said[1:]}",
             }
         )

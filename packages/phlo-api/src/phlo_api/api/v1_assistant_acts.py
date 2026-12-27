@@ -34,6 +34,9 @@ from phlo_api.v1_contract import Environment, WireModel
 router = APIRouter(tags=["v1 assistant"])
 
 
+_WRITTEN = frozenset({"models", "descriptions"})
+
+
 class OwnWords(WireModel):
     asset_id: str = Field(max_length=512)
     # None for the table itself.
@@ -49,14 +52,16 @@ class Doing(WireModel):
     words: list[OwnWords] = Field(default_factory=list, max_length=20_000)
 
 
-async def _offer(request: Request, ask_id: str, number: int) -> tuple[Ask, dict[str, Any]]:
+async def _offer(
+    request: Request, ask_id: str, number: int, kinds: frozenset[str] = _WRITTEN
+) -> tuple[Ask, dict[str, Any]]:
     ask = await asyncio.to_thread(_store().find, ask_id, _person(request))
     offers = (ask.result or {}).get("offers", []) if ask else []
     if ask is None or number >= len(offers):
         raise NotFoundError("There is no such offer.")
     if ask.state == "working":
         raise ConflictError("The answer is still being written.")
-    if offers[number]["kind"] not in {"models", "descriptions"}:
+    if offers[number]["kind"] not in kinds:
         raise ConflictError("This is decided about under Agent requests.")
     return ask, offers[number]
 
@@ -102,9 +107,13 @@ async def v1_assistant_offer_dismiss(
     request: Request, ask_id: str, number: int = Path(ge=0, le=99), env: Environment = Query()
 ) -> dict[str, Any]:
     """Say no to something that an answer in the chat offered, so that it is out of the way."""
-    ask, offer = await _offer(request, ask_id, number)
-    if offer["change"] or not await asyncio.to_thread(
-        _store().change_offer, ask.id, number, "dismissed", False, True
+    ask, offer = await _offer(request, ask_id, number, _WRITTEN | {"web"})
+    if (
+        offer.get("change")
+        or offer.get("done")
+        or not await asyncio.to_thread(
+            _store().change_offer, ask.id, number, "dismissed", False, True
+        )
     ):
         raise ConflictError("This was decided already.")
     return await _seen(request, ask_id)

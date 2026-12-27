@@ -10,6 +10,7 @@ import pytest
 from security_test_support import authenticated_client
 
 from phlo_api import security_manifest
+from phlo_api.api import authentication
 from phlo_api.main import app
 from phlo_api.public_config import public_config
 from phlo_api.security_manifest import HTTP_ROUTE_KEY_MANIFEST, _http_routes, needed_scope
@@ -58,6 +59,29 @@ def test_a_token_that_may_only_look_changes_nothing(tokens, token) -> None:
         assert answer.status_code == 403, (method, path, answer.text)
 
 
+def test_a_tool_that_reads_tables_can_do_nothing_else(tokens, monkeypatch) -> None:
+    monkeypatch.setenv("PHLO_API_READER_CHARTS", "for-charts")
+    monkeypatch.setenv("PHLO_API_READER_EMPTY", "")
+    charts = {"Authorization": "Bearer for-charts"}
+    reached = set()
+    for method, path in HTTP_ROUTE_KEY_MANIFEST:
+        if not path.startswith("/api/v1/"):
+            continue
+        asked = re.sub(r"{[^}]+}", "x", path) + "?env=prod"
+        answer = tokens.request(method, asked, headers=charts)
+        if "only reads tables" not in answer.text:
+            reached.add(path)
+        else:
+            assert answer.status_code == 403
+    assert reached >= {"/api/v1/queries/rows", "/api/v1/query/engines"}
+    assert "/api/v1/me" not in reached and "/api/v1/queries" not in reached
+    assert authentication.reader_named("for-charts") == "charts"
+    assert authentication.reader_named("") is authentication.reader_named("other") is None
+    # Regulated mode takes only accounts that someone manages.
+    monkeypatch.setattr(authentication, "is_regulated", lambda: True)
+    assert authentication.reader_named("for-charts") is None
+
+
 def test_what_a_reading_token_may_still_send_is_known() -> None:
     """Questions, and what somebody keeps for themselves. Anything new here needs a second look."""
     free = {
@@ -81,6 +105,7 @@ def test_what_a_reading_token_may_still_send_is_known() -> None:
         "POST /metric-models/{model_id}/preview-sql",
         "POST /queries",
         "POST /queries/explain",
+        "POST /queries/rows",
         "POST /queries/{query_id}/cancel",
         "POST /semantic/compile",
         "POST /semantic/query",

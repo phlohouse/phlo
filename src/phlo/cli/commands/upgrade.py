@@ -203,7 +203,7 @@ def _plan_packages(to_version: str | None, output_json: bool) -> None:
         )
     root = Path.cwd()
     try:
-        plan = plan_packages(root, lambda line: click.echo(f"• {line}", err=output_json))
+        plan = plan_packages(root, _context(output_json).report)
     except UpgradeError as exc:
         _fail(exc, output_json)
         return

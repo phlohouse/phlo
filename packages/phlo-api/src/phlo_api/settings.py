@@ -14,6 +14,7 @@ behaviour means a changed limit applies without a restart.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Annotated
 
@@ -459,3 +460,19 @@ class ApiProcessSettings(ProcessOverrides):
 def get_process_settings() -> ApiProcessSettings:
     """Read API process overrides afresh without loading project dotenv files."""
     return ApiProcessSettings()
+
+
+_READER = "PHLO_API_READER_"
+
+
+def api_readers() -> dict[str, str]:
+    """The tools that read tables through the API, each with its token.
+
+    A tool hands its token over in its ``client_settings``, so the API need not know which
+    tools there are.
+    """
+    return {
+        name.removeprefix(_READER).lower(): token
+        for name, token in os.environ.items()
+        if name.startswith(_READER) and token
+    }

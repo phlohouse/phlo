@@ -12,8 +12,11 @@ from phlo.decimals import plain_decimal
 def finite(value: Any) -> Any:
     """Write infinity and NaN in ``value``, also in lists, as words, and decimals as text.
 
-    JSON has no such numbers, and would round a long decimal.
+    JSON has no such numbers, and would round a long decimal. It has no bytes either, so
+    those become hexadecimal digits.
     """
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        return bytes(value).hex()
     if isinstance(value, float) and not math.isfinite(value):
         return "NaN" if math.isnan(value) else "Infinity" if value > 0 else "-Infinity"
     if isinstance(value, dict):

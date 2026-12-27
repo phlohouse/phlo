@@ -55,11 +55,13 @@ def quote_literal(value: str) -> str:
 def load_extensions(conn: duckdb.DuckDBPyConnection, extensions: Iterable[str]) -> None:
     """Load each extension, installing it into the extension directory on first use."""
     for name in extensions:
+        # As SQL: `conn.load_extension` holds up every other thread of Python until it is done.
+        load = f"LOAD {quote_identifier(name)}"
         try:
-            conn.load_extension(name)
+            conn.execute(load)
         except duckdb.Error:
-            conn.install_extension(name)
-            conn.load_extension(name)
+            conn.execute(f"INSTALL {quote_identifier(name)}")
+            conn.execute(load)
     # DuckDB can also have installed them by itself, on the load.
     [(folder,)] = conn.execute("SELECT current_setting('extension_directory')").fetchall()
     if folder and Path(folder).is_dir():

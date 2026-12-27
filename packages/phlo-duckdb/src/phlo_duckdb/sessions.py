@@ -22,8 +22,8 @@ from phlo.capabilities.read_only_query import (
 from phlo.exceptions import PhloConfigError, redact_sensitive_text
 from phlo.security.access_policy import AccessPolicies
 
-from phlo_duckdb import access_policies, engine
-from phlo_duckdb.engine import open_store, quote_literal, start_duckdb, take_turn
+from phlo_duckdb import access_policies, engine, ready
+from phlo_duckdb.engine import open_store, quote_literal, take_turn
 
 _MAX_REASON = 300
 _REPEAT_STOP_SECONDS = 0.05
@@ -146,7 +146,9 @@ def open_lake(
         try:
             attachment = engine.table_store_attachment(read_only=read_only)
             # Before the turn: the first start downloads the extensions.
-            conn = start_duckdb(attachment)
+            conn = ready.take(attachment)
+            # Runs last, after this one is closed.
+            opened.callback(ready.start_next, attachment)
             try:
                 opened.enter_context(take_turn(attachment))
             finally:

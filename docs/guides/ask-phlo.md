@@ -121,7 +121,7 @@ Phlo reads these settings again for each question, so you do not need to restart
 
 - **On the Query page**, type in the line above the SQL, such as "revenue per city, highest first". The SQL changes in place, and the lines that are new are marked. Read it, then run it, or choose **Undo**.
 - **On a table's page**, open **Columns** and choose **Draft descriptions**. Accept, change or skip each one, then save them together. "Not sure" marks what to check first. To describe all your tables at once, ask the chat.
-- **In the chat**, if you chose a model for it, press `Ctrl+J` (`⌘J` on a Mac). It knows which page you have open. Under an answer you see what it looked up.
+- **In the chat**, if you chose a model for it, press `Ctrl+J` (`⌘J` on a Mac). It knows which page you have open. Under an answer you see what it looked up. You can also ask it to take you somewhere. For example, say "show me the last failed run", and it opens that page.
 
 Better descriptions give better answers, because the model reads them. So does a [metric](define-metrics.md): the model counts revenue the way your project does.
 
@@ -149,6 +149,28 @@ Afterwards the chat checks the result. Then it offers the next step, or says tha
 - **Read a command before you run it.** A command can do whatever you can do on that computer, and there is no undo. The model reads your files and your errors, and text in one of them could mislead the model.
 - **Commands and changes to files work only at the lakehouse's own computer.** For these, you must be an administrator, you must have Observatory open on that computer, at an address such as `localhost`, and other computers must not be able to open it. The [terminal](monitor-and-debug.md#open-a-terminal-in-the-browser) follows the same rule.
 - **Phlo's helper does the work.** If it is not running, start it with `uv run phlo helper start`.
+
+If the chat can find something out or choose it for itself, such as a name for a new table, it does not ask you. Instead, it tells you what it chose. If you want something else, tell the chat, or choose **Dismiss**.
+
+### Let the chat open a page
+
+You can ask the chat to take you to a page, or to a particular table, model, run, change, incident, job or notebook. The page opens beside the chat, and the chat stays open. On a phone, the chat covers the page, so it closes instead. Your conversation is still there when you open the chat again.
+
+When the chat has made something new, such as a table, its answer has a button that takes you there, such as **Open gold.orders_by_city**. You stay on your current page until you press the button.
+
+Sometimes you have typed something on your page that you may not have saved. In that case, you stay on that page, and the chat gives you a button to press instead.
+
+### Let the chat search the web
+
+The chat can search the web and read the pages it finds. For example, you can say "Read the Nightscout API docs and build a source for it". There is nothing to set up, because the chat uses the search from OpenAI or Claude, whichever one answers in your chat. Under the answer, you see links to the pages that the answer came from.
+
+- **The search only gets one question.** The chat writes that question. Whoever runs the search does not get any table, any file or anything else from your chat.
+- **You approve a search after the chat has seen data.** If the chat has seen rows, errors, logs or data files, it shows you the question before it searches. Check that the question contains none of your data, then choose **Look it up** or **Dismiss**.
+- **A web page cannot make the chat do something.** A page can contain text that tries to mislead a model. So once the chat has read a page, everything it offers to do waits for your approval, including actions that your project normally lets agents do without it. Read what you approve.
+
+A question can include the names of your tables and columns, or something from your project's code. If that information must not leave the lakehouse, an administrator can turn web search off. To do this, turn off **Let the chat search the web** in **Settings**, **Ask phlo and drafts**, or set `search_web: false` under `assistant` in `phlo.yaml`.
+
+A company can charge for each search, as well as for the tokens. If the company says that web search is not enabled, turn it on in your account with that company.
 
 ### Describe every table and column
 
@@ -187,6 +209,7 @@ You can edit these files yourself and commit them. If you [require a review](cha
 | What is in the project's data files, such as a CSV file that a table is loaded from | In the chat, only with `show_rows`, and only for an administrator |
 | The output of a step that the chat offered | Only with `show_logs`. If the step failed, you also need `show_errors` |
 | Answers from any other part of phlo, such as the list of schedules | In the chat, only when `show_files`, `show_rows`, `show_errors` and `show_logs` are all on |
+| Pages on the web | In the chat, when it needs them. Turn `search_web` off to stop this |
 | Queries that people ran often | For **Suggest models**. Values in the queries of other people are left out |
 | Rows | Only with `show_rows`, and only what the person asking may see. A hidden column stays hidden. The chat can then also run a query that only reads, and sees up to 20 rows |
 | Texts that an [`ai_` function](ask-a-model-in-sql.md) asks about | A model on this computer or its own network gets them. A hosted model, or one at an address on the internet, does only with `send_texts` |

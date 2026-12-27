@@ -36,11 +36,13 @@ export function WithNext({
   children: React.ReactNode
 }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:grid lg:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="flex min-w-0 flex-col gap-4 px-3 py-3 lg:p-4">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+      <div className="flex min-w-0 flex-col gap-4 px-3 py-3 lg:flex-1 lg:overflow-y-auto lg:p-4 lg:*:shrink-0">
         {children}
       </div>
-      <SidePanel aria-label="What to do next">{next}</SidePanel>
+      <SidePanel name="file-table" aria-label="What to do next">
+        {next}
+      </SidePanel>
     </div>
   )
 }

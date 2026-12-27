@@ -60,7 +60,7 @@ async function orLast<TPart extends keyof Known>(
 }
 
 /**
- * App shell. Desktop: 248px sidebar + rounded main panel. Phones (< lg): top bar,
+ * App shell. Desktop: sidebar + rounded main panel, with a line to drag between them. Phones (< lg): top bar,
  * full-width panel and a bottom tab bar. Every page renders inside the panel.
  */
 export const Route = createFileRoute('/_app')({

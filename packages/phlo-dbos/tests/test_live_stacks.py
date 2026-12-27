@@ -322,6 +322,59 @@ def test_a_puddle_runs_only_added_tools_in_containers() -> None:
             project.phlo("services", "stop", check=False)
 
 
+def test_superset_charts_the_tables_of_a_puddle() -> None:
+    """Superset asks the API, which hides from it what the project says."""
+
+    def hide(config: dict[str, Any]) -> None:
+        hidden = {"table": "gold.by_name", "users": ["superset"]}
+        config["access_policies"] = [
+            hidden | {"column_masks": {"total": "0"}, "row_filter": "name <> 'beta'"}
+        ]
+
+    with live_project(
+        "puddle-charts", template="csv-batch", stack="puddle", configure=hide, services=False
+    ) as project:
+        try:
+            _build(project)
+            project.write("semantic/names.yml", METRICS)
+            # The API runs already, and does not know Superset yet.
+            project.phlo("services", "add", "phlo-api", timeout=600)
+            project.phlo("services", "add", "superset", timeout=1800)
+            superset = requests.Session()
+            superset.headers["Referer"] = project.url("superset", "/")
+
+            def ask(method: str, path: str, **asked: Any) -> requests.Response:
+                url = project.url("superset", f"/api/v1/{path}")
+                return superset.request(method, url, timeout=120, **asked)
+
+            password = project.secret("SUPERSET_ADMIN_PASSWORD")
+            person = {"username": "admin", "password": password, "provider": "db"}
+            token = ask("POST", "security/login", json=person).json()["access_token"]
+            superset.headers["Authorization"] = f"Bearer {token}"
+            superset.headers["X-CSRFToken"] = ask("GET", "security/csrf_token/").json()["result"]
+            (database,) = ask("GET", "database/").json()["result"]
+            assert (database["database_name"], database["backend"]) == ("lake", "duckdb")
+
+            def query(sql: str) -> requests.Response:
+                asked = {"database_id": database["id"], "sql": sql, "runAsync": False}
+                return ask("POST", "sqllab/execute/", json=asked)
+
+            seen = query("select * from gold.by_name order by name")
+            assert seen.ok, seen.text
+            assert seen.json()["data"] == [
+                row | {"total": 0} for row in ROWS if row["name"] != "beta"
+            ]
+            schemas = ask("GET", f"database/{database['id']}/schemas/").json()["result"]
+            assert "gold" in schemas
+            assert not query("delete from gold.by_name").ok
+            (dataset,) = ask("GET", "dataset/").json()["result"]
+            described = ask("GET", f"dataset/{dataset['id']}").json()["result"]
+            assert "revenue" in {metric["metric_name"] for metric in described["metrics"]}
+            assert _rows(project, "select * from gold.by_name order by name") == ROWS
+        finally:
+            project.phlo("services", "stop", check=False)
+
+
 def test_a_puddle_serves_chosen_tables_over_rest() -> None:
     def publish(config: dict[str, Any]) -> None:
         table = {"table": "gold.by_name", "to": "postgres"}

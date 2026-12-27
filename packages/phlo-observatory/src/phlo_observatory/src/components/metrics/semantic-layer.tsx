@@ -122,7 +122,12 @@ export function SemanticLayerView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-auto lg:flex-row lg:overflow-hidden">
-      <SideList aria-label="Metrics" className="flex flex-col p-0 lg:w-[320px]">
+      <SideList
+        name="metrics"
+        usual={320}
+        aria-label="Metrics"
+        className="flex flex-col p-0"
+      >
         <ListStrip title="Metrics">{catalog.metrics.length}</ListStrip>
         {catalog.metrics.map((metric) => {
           const on = metrics.includes(metric.name)

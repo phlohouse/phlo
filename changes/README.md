@@ -13,6 +13,11 @@ A note uses Keep a Changelog sections, each a `### Section` heading followed by
 - phlo: add opt-in data retention through a declared table-store capability
 ```
 
+Start an entry with the package it is about, or with `ci`, `tests`, `docs` or
+`development` when it is about how phlo itself is made. The Upgrades page and
+`phlo upgrade plan` show the entries to people before they upgrade. They leave out
+those four, and packages that a project does not have.
+
 Sections: Added, Changed, Deprecated, Removed, Fixed, Security.
 
 The ReleaseX release PR folds every note into `CHANGELOG.md` under the new
