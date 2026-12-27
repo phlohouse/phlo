@@ -88,3 +88,26 @@ def test_check_slow_tests_flags_tests_above_budget_and_respects_allowlist(tmp_pa
         guard.main([str(report), "--max-seconds", "5.0", "--allowlist", str(allowlist_file)]) == 0
     )
     assert guard.main([str(report), "--max-seconds", "10.0"]) == 0
+
+
+def test_check_slow_tests_warn_mode_emits_annotations_and_ignores_missing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    guard = _load("check_slow_tests")
+    missing = tmp_path / "missing.xml"
+    assert guard.main(["--warn", "--max-seconds", "5.0", str(missing)]) == 0
+    assert capsys.readouterr().out == ""
+
+    report = tmp_path / "unit.xml"
+    report.write_text(
+        '<testsuite name="pytest">'
+        '<testcase classname="tests.cli.test_a" name="test_ok" time="0.5"/>'
+        '<testcase classname="tests.cli.test_a" name="test_slow" time="6.25"/>'
+        "</testsuite>",
+        encoding="utf-8",
+    )
+    assert guard.main(["--warn", "--max-seconds", "5.0", str(report)]) == 0
+    out = capsys.readouterr().out
+    assert "::warning::" in out
+    assert "tests.cli.test_a::test_slow" in out
+    assert "6.25s" in out
