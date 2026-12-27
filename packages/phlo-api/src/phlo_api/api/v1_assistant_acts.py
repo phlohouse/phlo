@@ -19,7 +19,7 @@ from phlo.project_files import NEW, digest
 from phlo_api.api.operation_controls import project_root, require_scope
 from phlo_api.api.page_origin import why_not_from_here
 from phlo_api.api.v1_assistant import AskView, _person, _store, view_of
-from phlo_api.api.v1_changes import NewChange, NewText, put_live, review_required, v1_change_create
+from phlo_api.api.v1_changes import NewChange, NewText, keep_change, put_live, review_required
 from phlo_api.api.v1_host_jobs import ask_host, require_helper
 from phlo_api.errors import (
     ConflictError,
@@ -156,7 +156,8 @@ async def _change_models(
     await _claim(ask, number, "change", None)
     try:
         body = NewChange(model=first.model, sql=first.sql, also=others, note=note)
-        change = (await v1_change_create(request, body, env))["id"]
+        before = {file["model"]: file["before"] for file in offer["files"]}
+        change = (await keep_change(request, body, env, written_for=before))["id"]
     except BaseException:
         await asyncio.to_thread(_store().change_offer, ask.id, number, "change", "asked", None)
         raise
