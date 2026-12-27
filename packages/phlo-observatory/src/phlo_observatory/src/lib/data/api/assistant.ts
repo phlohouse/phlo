@@ -94,6 +94,8 @@ const aboutSchema = z.object({
   table: name.optional(),
   run: name.optional(),
   sql: sql.optional(),
+  /** Every page that is open. The one that someone works in comes first. */
+  open: z.array(z.string().max(1000)).max(50).optional(),
 })
 const newAskSchema = z.object({
   kind: z.enum([
@@ -292,6 +294,10 @@ const pageSchema = z.object({
   title: z.string(),
   /** It opens by itself, because someone asked to be taken there. */
   now: z.boolean(),
+  /** It opens next to the page that someone is on, and does not take its place. */
+  beside: z.boolean().default(false),
+  /** The tab and the filters that it opens with. */
+  show: z.record(z.string(), z.string()).default({}),
 })
 export type ShownPage = z.infer<typeof pageSchema>
 export type DescribedTable = Extract<

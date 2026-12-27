@@ -38,6 +38,7 @@ import { counted, errorWords, tableName } from '@/lib/words'
 import { useAssistant } from '@/components/ask/assistant'
 import { OfferCard } from '@/components/ask/offers'
 import { PageButtons, usePageOpener } from '@/components/ask/pages'
+import { useOpenPaths } from '@/lib/panes/context'
 import { SetupDialog, useAssistantChoices } from '@/components/ask/setup'
 import { SqlText } from '@/components/ask/sql-text'
 import { Markdown } from '@/components/notebooks/markdown'
@@ -54,6 +55,7 @@ import {
 import { Notice, Said } from '@/components/ui/notice'
 import { Textarea } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/separator'
+import type { Kept } from '@/components/ask/pages'
 import type { Ask, AskAbout, ChatParts } from '@/lib/data/api/assistant'
 import type { Asking } from '@/lib/use-ask'
 import type { Env } from '@/lib/data/types'
@@ -69,6 +71,14 @@ const stepIcons = {
   web: GlobeIcon,
   offer: WrenchIcon,
   said: MessageCircleIcon,
+}
+
+/** The address of a page without what the model has elsewhere, or can't use. */
+function asShown(href: string) {
+  const { pathname, searchParams } = new URL(href, 'http://page.invalid')
+  for (const key of ['env', 'sql']) searchParams.delete(key)
+  const search = searchParams.toString()
+  return `${pathname}${search && `?${search}`}`.slice(0, 1000)
 }
 
 /** What the page beside the chat is about, as the chat takes it along. */
@@ -245,7 +255,7 @@ function Chat({
   const [refused, setRefused] = React.useState<Done | null>(null)
   const opener = usePageOpener(env)
   // The answer whose page did not open, for what is on the one that someone has open.
-  const [kept, setKept] = React.useState<string | null>(null)
+  const [kept, setKept] = React.useState<{ id: string; why: Kept } | null>(null)
   const { asked } = asking
   const all = asked ? [...before, asked] : before
   const chat = all.at(-1)?.chat ?? undefined
@@ -264,7 +274,9 @@ function Chat({
     setKept(null)
     const last = await asking.run(begin)
     const parts = chatPartsSchema.safeParse(last?.result ?? {})
-    if (last && parts.success && opener.end(parts.data.pages)) setKept(last.id)
+    if (!last || !parts.success) return
+    const why = opener.end(parts.data.pages)
+    if (why) setKept({ id: last.id, why })
   }
   const ask = async (words: string, about: AskAbout) => {
     if (asking.busy || !words.trim()) return
@@ -355,7 +367,7 @@ function Chat({
           asking={asking}
           kept={kept}
           refused={refused}
-          onAsk={(words) => void ask(words, {})}
+          onAsk={(words, about) => void ask(words, about)}
           onDone={(one) => setDone((now) => [...now, one])}
         />
       )}
@@ -393,9 +405,9 @@ function Talk({
   all: Array<Ask>
   sent: string | null
   asking: Asking
-  kept: string | null
+  kept: { id: string; why: Kept } | null
   refused: Done | null
-  onAsk: (words: string) => void
+  onAsk: (words: string, about: AskAbout) => void
   onDone: (done: Done) => void
 }) {
   const zone = useTimeZone()
@@ -414,7 +426,7 @@ function Talk({
             key={one.id}
             env={env}
             ask={one}
-            kept={one.id === kept}
+            kept={one.id === kept?.id ? kept.why : null}
             refused={one.id === refused?.ask ? refused.number : null}
             onDone={onDone}
           />
@@ -448,7 +460,7 @@ function Exchange({
 }: {
   env: Env
   ask: Ask
-  kept: boolean
+  kept: Kept | null
   /** The number of an offer that phlo would not go on from. */
   refused: number | null
   onDone: (done: Done) => void
@@ -646,7 +658,7 @@ const ideas = {
 }
 
 /** Before the first question: what it can do, and a few to start with. */
-function Empty({ onAsk }: { onAsk: (words: string) => void }) {
+function Empty({ onAsk }: { onAsk: (words: string, about: AskAbout) => void }) {
   const { state } = useAssistant()
   const page = usePageAbout()
   const own = page
@@ -676,7 +688,7 @@ function Empty({ onAsk }: { onAsk: (words: string) => void }) {
               <Button
                 variant="outline"
                 className="h-auto w-full justify-start py-1.5 text-left whitespace-normal lg:h-auto"
-                onClick={() => onAsk(one)}
+                onClick={() => onAsk(one, page?.about ?? {})}
               >
                 {one}
               </Button>
@@ -705,6 +717,7 @@ function Composer({
 }) {
   const { state } = useAssistant()
   const page = usePageAbout()
+  const pages = useOpenPaths().map(asShown)
   const [left, setLeft] = React.useState<string | null>(null)
   const taken = page && left !== page.name ? page : null
   const field = React.useRef<HTMLTextAreaElement>(null)
@@ -712,7 +725,9 @@ function Composer({
     if (open) field.current?.focus()
   }, [open])
   const send = () => {
-    if (!busy && text.trim()) onSend(taken?.about ?? {})
+    if (busy || !text.trim()) return
+    // Whoever takes the page away does not want it to be known.
+    onSend(page && !taken ? {} : { ...taken?.about, open: pages })
   }
   return (
     <form

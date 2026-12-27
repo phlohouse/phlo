@@ -44,6 +44,16 @@ const onceOf = (path: string) =>
     : onlyOnce.find((one) => path === one || path.startsWith(`${one}/`))
 
 const pathOf = (href: string) => new URL(href, 'http://page.invalid').pathname
+
+/** Whether a link only names a page that is there. It then stays at the part that is open. */
+function isPlain(href: string, there: string) {
+  const { pathname, searchParams } = new URL(href, 'http://page.invalid')
+  searchParams.delete('env')
+  return (
+    href === there || (pathname === pathOf(there) && searchParams.size === 0)
+  )
+}
+
 const envOf = (href: string) =>
   new URL(href, 'http://page.invalid').searchParams.get('env')
 
@@ -222,7 +232,7 @@ export function PanesProvider({
           const there = elsewhere(href, id)
           if (there === undefined) return false
           goTo(there)
-          routerOf(there).history.push(href)
+          if (!isPlain(href, hrefOf(there))) routerOf(there).history.push(href)
           return true
         },
       }
@@ -335,7 +345,7 @@ export function PanesProvider({
             ))
       if (there !== undefined) {
         go(there)
-        if (hrefOf(there) !== href) routerOf(there).history.push(href)
+        if (!isPlain(href, hrefOf(there))) routerOf(there).history.push(href)
         return true
       }
       const { tree } = latest.current
