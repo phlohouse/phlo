@@ -37,6 +37,9 @@ const { api, navigate, assistant } = vi.hoisted(() => ({
     shows: true,
     open: true,
     setOpen: vi.fn(),
+    full: false,
+    fill: vi.fn(),
+    leave: vi.fn(),
     chosen: { table: 'sales' },
     state: {
       model: 'small',
@@ -52,7 +55,7 @@ vi.mock('@tanstack/react-router', async (original) => ({
   useNavigate: () => navigate,
   useRouter: () => ({ invalidate: vi.fn() }),
   useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
-    select({ matches: [], location: { pathname: page } }),
+    select({ matches: [{ search: address }], location: { pathname: page } }),
   Link: ({
     children,
     to,
@@ -103,6 +106,7 @@ vi.mock('@/components/phlo/action-button', () => ({
 
 /** Where someone is, and whether their screen has room for the chat beside it. */
 let page = '/'
+let address: { chat?: string } = {}
 let wide = true
 
 const ask = (more: Partial<Ask>): Ask => ({
@@ -132,9 +136,15 @@ beforeEach(() => {
       disconnect = vi.fn()
     },
   )
-  vi.stubGlobal('matchMedia', () => ({ matches: wide }))
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('max-width') ? !wide : wide,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }))
   wide = true
   page = '/'
+  address = {}
+  assistant.full = false
   assistant.ready = true
   api.stopAsk.mockResolvedValue(undefined)
 })
@@ -904,6 +914,93 @@ describe('the chat', () => {
       await button()
       expect(assistant.setOpen).toHaveBeenCalledWith(false)
       expect(navigate).toHaveBeenCalledOnce()
+    })
+  })
+
+  describe('as a page', () => {
+    const earlier = {
+      items: [{ id: 'c1', title: 'Who uses it?', last_at: answer.asked_at }],
+    }
+    beforeEach(() => {
+      page = '/ask'
+      assistant.full = true
+      api.getChats.mockResolvedValue(earlier)
+    })
+
+    it('is what the page is about, with the earlier chats beside it', async () => {
+      const { container } = render(<ChatPanel />)
+      expect(screen.getByRole('main').id).toBe('main-content')
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Ask phlo' }),
+      ).toBeTruthy()
+      await screen.findByRole('button', { name: /^Who uses it/ })
+      expect(screen.queryByRole('button', { name: 'Earlier chats' })).toBeNull()
+      expect((await axe(container)).violations).toEqual([])
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Put it beside a page' }),
+      )
+      expect(assistant.leave).toHaveBeenLastCalledWith(true)
+      await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+      expect(assistant.leave).toHaveBeenLastCalledWith(false)
+    })
+
+    it('has the earlier chats behind a button on a phone', async () => {
+      wide = false
+      render(<ChatPanel />)
+      expect(screen.queryByRole('button', { name: /^Who uses it/ })).toBeNull()
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Earlier chats' }),
+      )
+      await screen.findByRole('button', { name: /^Who uses it/ })
+    })
+
+    it('goes on with the same chat, and has it in its address', async () => {
+      page = '/'
+      assistant.full = false
+      api.askAssistant.mockResolvedValue(answer)
+      const { rerender } = render(<ChatPanel />)
+      await say('Who uses it?{Enter}')
+      await screen.findByText(/is made from it/)
+      await say('And then')
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Open as a page' }),
+      )
+      expect(assistant.fill).toHaveBeenCalledWith({ table: 'sales' })
+      page = '/ask'
+      assistant.full = true
+      rerender(<ChatPanel />)
+      expect(screen.getByText(/is made from it/)).toBeTruthy()
+      expect(screen.getByDisplayValue('And then')).toBeTruthy()
+      expect(navigate).toHaveBeenCalledExactlyOnceWith({
+        to: '/ask',
+        search: { env: 'prod', chat: 'c1' },
+        replace: true,
+      })
+    })
+
+    it('opens the chat in its address, and waits for an answer that is on its way', async () => {
+      address = { chat: 'c1' }
+      api.getChat.mockResolvedValue({
+        items: [{ ...answer, state: 'working', said: '' }],
+      })
+      api.getAsk.mockResolvedValue(answer)
+      render(<ChatPanel />)
+      expect(await screen.findByText(/is made from it/)).toBeTruthy()
+      expect(api.getChat).toHaveBeenCalledOnce()
+      expect(navigate).not.toHaveBeenCalled()
+    })
+
+    it('says so when the chat in its address is gone', async () => {
+      address = { chat: 'c9' }
+      api.getChat.mockRejectedValue(new Error('No such chat.'))
+      render(<ChatPanel />)
+      expect(await screen.findByText(/No such chat/)).toBeTruthy()
+      expect(screen.getByText('Ask about your lakehouse')).toBeTruthy()
+      expect(navigate).toHaveBeenCalledExactlyOnceWith({
+        to: '/ask',
+        search: { env: 'prod', chat: undefined },
+        replace: true,
+      })
     })
   })
 

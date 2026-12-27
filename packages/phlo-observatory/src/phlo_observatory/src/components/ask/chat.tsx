@@ -1,6 +1,6 @@
 /** Ask phlo: a chat beside any page, that looks things up and offers to do things. */
 import * as React from 'react'
-import { Link, useRouterState } from '@tanstack/react-router'
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import {
   ArrowUpIcon,
   ChartNoAxesColumnIcon,
@@ -9,7 +9,9 @@ import {
   FileCodeIcon,
   GlobeIcon,
   HistoryIcon,
+  Maximize2Icon,
   MessageCircleIcon,
+  PanelRightIcon,
   SearchIcon,
   SparklesIcon,
   SquareIcon,
@@ -31,7 +33,8 @@ import { markNames } from '@/lib/table-links'
 import { dayAndClock, moment, useTimeZone } from '@/lib/time'
 import { useAsk } from '@/lib/use-ask'
 import { useFollowEnd } from '@/lib/use-follow-end'
-import { useRead } from '@/lib/use-read'
+import { useNarrow } from '@/lib/use-narrow'
+import { readAgain, useRead } from '@/lib/use-read'
 import { sized } from '@/lib/sizes'
 import { cn } from '@/lib/utils'
 import { counted, errorWords, tableName } from '@/lib/words'
@@ -41,10 +44,13 @@ import { PageButtons, usePageOpener } from '@/components/ask/pages'
 import { SetupDialog, useAssistantChoices } from '@/components/ask/setup'
 import { SqlText } from '@/components/ask/sql-text'
 import { Markdown } from '@/components/notebooks/markdown'
+import { AwayStrip } from '@/components/phlo/away'
+import { PageHeader } from '@/components/phlo/page'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Fold } from '@/components/ui/fold'
 import { Heading } from '@/components/ui/heading'
 import { ResizeLine } from '@/components/ui/resize'
+import { SideList } from '@/components/ui/side'
 import {
   Bubble,
   Marker,
@@ -98,6 +104,7 @@ function usePageAbout(): { about: AskAbout; name: string } | null {
     if (about.run) return { about: { run: about.run }, name: 'this run' }
     if (about.table)
       return { about: { table: about.table }, name: tableName(about.table) }
+    if (about.sql) return { about: { sql: about.sql }, name: 'your query' }
     if (!page.query) return null
     return {
       // Read when it is asked, since people go on typing.
@@ -109,8 +116,13 @@ function usePageAbout(): { about: AskAbout; name: string } | null {
   }, [chosen, on, sql])
 }
 
+/** Lines of text get hard to read when they are as wide as the whole page. */
+const column = (full: boolean) => full && 'mx-auto w-full max-w-3xl'
+
+/** The chat beside a page, or as the page itself. It is the same one, so it goes on in both. */
 export function ChatPanel() {
-  const { env, state, shows, open, setOpen } = useAssistant()
+  const { env, state, shows, open, setOpen, full, leave } = useAssistant()
+  const close = () => (full ? leave(false) : setOpen(false))
   React.useEffect(() => {
     if (!shows) return
     const onKey = (event: KeyboardEvent) => {
@@ -121,19 +133,24 @@ export function ChatPanel() {
       )
         return
       event.preventDefault()
-      setOpen(!open)
+      if (full) leave(false)
+      else setOpen(!open)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [shows, open, setOpen])
+  }, [shows, open, setOpen, full, leave])
   // It stays in place while it is closed, so that the chat goes on where it was.
   return shows ? (
     <section
       aria-label="Ask phlo"
-      hidden={!open}
+      {...(full ? { role: 'main', id: 'main-content', tabIndex: -1 } : {})}
+      hidden={!open && !full}
       className={cn(
-        'fixed inset-0 z-50 min-h-0 flex-col bg-card lg:inset-y-2 lg:right-2 lg:left-auto lg:w-(--sized) lg:rounded-xl lg:border lg:border-border-card lg:shadow-dialog lg:[--beside:1rem] min-[87.5rem]:relative min-[87.5rem]:inset-auto min-[87.5rem]:z-auto min-[87.5rem]:my-2 min-[87.5rem]:mr-2 min-[87.5rem]:shrink-0 min-[87.5rem]:shadow-none min-[87.5rem]:[--beside:560px]',
-        open ? 'flex' : 'hidden',
+        'fixed inset-0 z-50 min-h-0 flex-col bg-card outline-none lg:rounded-xl lg:border lg:border-border-card',
+        full
+          ? 'lg:static lg:z-auto lg:my-2 lg:mr-2 lg:min-w-0 lg:flex-1 lg:overflow-hidden'
+          : 'lg:inset-y-2 lg:right-2 lg:left-auto lg:w-(--sized) lg:shadow-dialog lg:[--beside:1rem] min-[87.5rem]:relative min-[87.5rem]:inset-auto min-[87.5rem]:z-auto min-[87.5rem]:my-2 min-[87.5rem]:mr-2 min-[87.5rem]:shrink-0 min-[87.5rem]:shadow-none min-[87.5rem]:[--beside:560px]',
+        open || full ? 'flex' : 'hidden',
       )}
       style={sized('chat', {
         least: '320px',
@@ -142,18 +159,24 @@ export function ChatPanel() {
         most: 'calc(100vw - var(--menu-width) - var(--beside, 0px))',
       })}
     >
-      <ResizeLine
-        name="chat"
-        label="Width of Ask phlo"
-        sizes="from-left-edge"
-        className="lg:block min-[87.5rem]:-left-[9px]"
-      />
+      {full ? (
+        <AwayStrip />
+      ) : (
+        <ResizeLine
+          name="chat"
+          label="Width of Ask phlo"
+          sizes="from-left-edge"
+          className="lg:block min-[87.5rem]:-left-[9px]"
+        />
+      )}
       {state?.chat?.ready ? (
-        <Chat key={env} env={env} open={open} onClose={() => setOpen(false)} />
+        <Chat key={env} env={env} open={open || full} onClose={close} />
       ) : (
         <>
-          <Top onClose={() => setOpen(false)} />
-          <NobodyAnswers env={env} why={state?.chat?.why ?? null} />
+          <Top onClose={close} />
+          <div className={cn(column(full))}>
+            <NobodyAnswers env={env} why={state?.chat?.why ?? null} />
+          </div>
         </>
       )}
     </section>
@@ -205,13 +228,22 @@ function Top({
   children?: React.ReactNode
   onClose: () => void
 }) {
-  return (
-    <header className="flex min-h-[42px] shrink-0 items-center gap-1 border-b border-line py-1 pr-2 pl-3">
-      <SparklesIcon className="mr-1.5 size-4 text-link" aria-hidden />
-      <Heading level={2} className="mr-auto">
-        Ask phlo
-      </Heading>
+  const { full, fill, leave } = useAssistant()
+  const page = usePageAbout()
+  const buttons = (
+    <>
       {children}
+      {/* A phone always gives the chat the whole screen. */}
+      <Button
+        variant="ghost"
+        size="icon"
+        className="hidden lg:inline-flex"
+        aria-label={full ? 'Put it beside a page' : 'Open as a page'}
+        title={full ? 'Put it beside a page' : 'Open as a page'}
+        onClick={() => (full ? leave(true) : fill(page && { ...page.about }))}
+      >
+        {full ? <PanelRightIcon /> : <Maximize2Icon />}
+      </Button>
       <Button
         variant="ghost"
         size="icon"
@@ -221,8 +253,71 @@ function Top({
       >
         <XIcon />
       </Button>
+    </>
+  )
+  return full ? (
+    <PageHeader
+      title={
+        <span className="flex items-center gap-2.5">
+          <SparklesIcon className="size-4 text-link" aria-hidden />
+          Ask phlo
+        </span>
+      }
+      actions={buttons}
+      className="flex-nowrap"
+    />
+  ) : (
+    <header className="flex min-h-[42px] shrink-0 items-center gap-1 border-b border-line py-1 pr-2 pl-3">
+      <SparklesIcon className="mr-1.5 size-4 text-link" aria-hidden />
+      <Heading level={2} className="mr-auto">
+        Ask phlo
+      </Heading>
+      {buttons}
     </header>
   )
+}
+
+/**
+ * Keeps the chat that is open in the address of its own page, so that loading the page again,
+ * a bookmark or the Back button brings it back. Gives why a chat from there did not open.
+ */
+function useChatInAddress(
+  env: Env,
+  chat: string | undefined,
+  show: (id: string) => Promise<void>,
+) {
+  const { full } = useAssistant()
+  const navigate = useNavigate()
+  const address = useRouterState({
+    select: (state) => {
+      const search = state.matches.at(-1)?.search as
+        { chat?: string } | undefined
+      return full ? search?.chat : undefined
+    },
+  })
+  const seen = React.useRef<string | undefined>(undefined)
+  const [opening, setOpening] = React.useState<string | null>(null)
+  const [error, setError] = React.useState<string | null>(null)
+  const shows = React.useRef(show)
+  shows.current = show
+  React.useEffect(() => {
+    const moved = seen.current !== address
+    seen.current = address
+    if (!full) return
+    if (moved && address && address !== chat) {
+      setError(null)
+      setOpening(address)
+      void shows
+        .current(address)
+        .catch((reason: unknown) => setError(errorWords(reason)))
+        .finally(() => setOpening((now) => (now === address ? null : now)))
+    } else if (!opening && address !== chat)
+      void navigate({ to: '/ask', search: { env, chat }, replace: true })
+  }, [full, address, chat, opening, env, navigate])
+  React.useEffect(() => {
+    if (chat) setError(null)
+  }, [chat])
+  return { opening: opening !== null, error }
 }
 
 function Chat({
@@ -254,6 +349,7 @@ function Chat({
   const chat = all.at(-1)?.chat ?? undefined
 
   const start = () => {
+    wanted.current = null
     asking.stop()
     setBefore([])
     setSent(null)
@@ -272,6 +368,7 @@ function Chat({
   }
   const ask = async (words: string, about: AskAbout) => {
     if (asking.busy || !words.trim()) return
+    wanted.current = null
     setBefore(all)
     setSent(words)
     setText('')
@@ -325,15 +422,47 @@ function Chat({
     setDone((now) => now.filter((one) => one !== next))
     void goesOn.current(next)
   }, [next])
+  // Whoever asks or starts anew meanwhile no longer waits for it.
+  const wanted = React.useRef<string | null>(null)
   const show = async (id: string) => {
+    wanted.current = id
     const found = await getChat({ data: { env, id } })
+    if (wanted.current !== id) return
     asking.stop()
-    setBefore(found.items)
     setApproveAll(found.items.at(-1)?.approve_all ?? false)
+    setSent(null)
     setListing(false)
     setDone([])
+    setRefused(null)
     setKept(null)
+    const last = found.items.at(-1)
+    if (last?.state !== 'working') {
+      setBefore(found.items)
+      return
+    }
+    // The page was loaded again before its answer was there.
+    setBefore(found.items.slice(0, -1))
+    void answer(() => Promise.resolve(last))
   }
+  const { opening, error } = useChatInAddress(env, chat, show)
+  const { full } = useAssistant()
+  // A page has room for them beside the chat, and a small screen opens them instead of it.
+  const beside = !useNarrow() && full
+  React.useEffect(() => {
+    if (beside) setListing(false)
+  }, [beside])
+  const answered = asking.busy ? null : all.length
+  React.useEffect(() => {
+    if (chat && answered !== null) void readAgain('chats', env)
+  }, [chat, answered, env])
+  const earlier = (
+    <Earlier
+      env={env}
+      now={chat}
+      onShow={show}
+      onForgot={(id) => id === chat && start()}
+    />
+  )
   return (
     <>
       <Top onClose={onClose}>
@@ -346,51 +475,64 @@ function Chat({
         >
           <SquarePenIcon />
         </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Earlier chats"
-          title="Earlier chats"
-          aria-pressed={listing}
-          onClick={() => setListing(!listing)}
-        >
-          <HistoryIcon />
-        </Button>
+        {beside ? null : (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Earlier chats"
+            title="Earlier chats"
+            aria-pressed={listing}
+            onClick={() => setListing(!listing)}
+          >
+            <HistoryIcon />
+          </Button>
+        )}
       </Top>
-      {listing ? (
-        <Earlier
-          env={env}
-          now={chat}
-          onShow={show}
-          onForgot={(id) => id === chat && start()}
-        />
-      ) : (
-        <Talk
-          env={env}
-          all={all}
-          sent={sent}
-          asking={asking}
-          kept={kept}
-          refused={refused}
-          onAsk={(words) => void ask(words, {})}
-          onDone={(one) => setDone((now) => [...now, one])}
-        />
-      )}
-      <Composer
-        open={open}
-        text={text}
-        busy={asking.busy}
-        approveAll={approveAll}
-        onApproveAll={setApproveAll}
-        onWords={setText}
-        onSend={(about) => void ask(text.trim(), about)}
-        onStop={() => {
-          // What it had said so far stays, as its server keeps it too.
-          if (asked) setBefore([...before, { ...asked, state: 'stopped' }])
-          asking.stop()
-          setSent(null)
-        }}
-      />
+      <div className="flex min-h-0 flex-1">
+        {beside ? (
+          <SideList name="chats" aria-label="Earlier chats" className="p-0">
+            {earlier}
+          </SideList>
+        ) : null}
+        <div className="flex min-w-0 flex-1 flex-col">
+          {error ? (
+            <Notice tone="warn" strip>
+              The chat in this address did not open: {error}
+            </Notice>
+          ) : null}
+          {listing ? (
+            earlier
+          ) : opening ? (
+            <Said className="flex-1 p-3">Opening the chat…</Said>
+          ) : (
+            <Talk
+              env={env}
+              all={all}
+              sent={sent}
+              asking={asking}
+              kept={kept}
+              refused={refused}
+              onAsk={(words) => void ask(words, {})}
+              onDone={(one) => setDone((now) => [...now, one])}
+            />
+          )}
+          <Composer
+            open={open}
+            text={text}
+            busy={asking.busy}
+            approveAll={approveAll}
+            onApproveAll={setApproveAll}
+            onWords={setText}
+            onSend={(about) => void ask(text.trim(), about)}
+            onStop={() => {
+              // What it had said so far stays, as its server keeps it too.
+              if (asked) setBefore([...before, { ...asked, state: 'stopped' }])
+              asking.stop()
+              setSent(null)
+            }}
+          />
+        </div>
+      </div>
     </>
   )
 }
@@ -418,13 +560,17 @@ function Talk({
   onDone: (done: Done) => void
 }) {
   const zone = useTimeZone()
+  const { full } = useAssistant()
   const { list, inside, follow } = useFollowEnd()
   const last = all.at(-1)
   React.useEffect(follow, [follow, sent])
   if (!all.length && !sent && !asking.trouble) return <Empty onAsk={onAsk} />
   return (
     <div ref={list} className="min-h-0 flex-1 overflow-y-auto">
-      <div ref={inside} className="flex flex-col gap-4 px-3 py-3">
+      <div
+        ref={inside}
+        className={cn('flex flex-col gap-4 px-3 py-3', column(full))}
+      >
         {all.length ? (
           <Marker>{dayAndClock(all[0].asked_at, zone)}</Marker>
         ) : null}
@@ -669,7 +815,7 @@ const ideas = {
 
 /** Before the first question: what it can do, and a few to start with. */
 function Empty({ onAsk }: { onAsk: (words: string) => void }) {
-  const { state } = useAssistant()
+  const { state, full } = useAssistant()
   const page = usePageAbout()
   const own = page
     ? page.about.run
@@ -679,10 +825,16 @@ function Empty({ onAsk }: { onAsk: (words: string) => void }) {
         : ideas.sql
     : []
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-3">
-      <div className="mt-auto flex flex-col gap-3 text-[13px]">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto py-3">
+      <div
+        className={cn(
+          'flex flex-col gap-3 px-3 text-[13px]',
+          full ? 'my-auto' : 'mt-auto',
+          column(full),
+        )}
+      >
         <div>
-          <Heading level={3}>Ask about your lakehouse</Heading>
+          <Heading level={full ? 2 : 3}>Ask about your lakehouse</Heading>
           <p className="m-0 mt-1 text-muted-foreground">
             It looks up tables, metrics, runs
             {state?.shows_files ? ' and the project’s files' : ''} that you may
@@ -734,20 +886,20 @@ function Composer({
   onSend: (about: AskAbout) => void
   onStop: () => void
 }) {
-  const { state } = useAssistant()
+  const { state, full } = useAssistant()
   const page = usePageAbout()
   const [left, setLeft] = React.useState<string | null>(null)
   const taken = page && left !== page.name ? page : null
   const field = React.useRef<HTMLTextAreaElement>(null)
   React.useEffect(() => {
     if (open) field.current?.focus()
-  }, [open])
+  }, [open, full])
   const send = () => {
     if (!busy && text.trim()) onSend(taken?.about ?? {})
   }
   return (
     <form
-      className="shrink-0 px-3 pb-2.5"
+      className={cn('shrink-0 px-3 pb-2.5', column(full))}
       onSubmit={(event) => {
         event.preventDefault()
         send()
@@ -921,13 +1073,13 @@ function Earlier({
 
 /** Opens the chat from the menu. It shows once Ask phlo is on. */
 export function AskButton() {
-  const { shows, open, setOpen } = useAssistant()
+  const { shows, open, setOpen, full, leave } = useAssistant()
   return shows ? (
     <Button
       variant="outline"
       size="lg"
-      aria-pressed={open}
-      onClick={() => setOpen(!open)}
+      aria-pressed={open || full}
+      onClick={() => (full ? leave(false) : setOpen(!open))}
       className="w-full justify-start gap-2.5 px-2.5 aria-pressed:border-primary-line aria-pressed:bg-primary-soft aria-pressed:text-primary-ink"
     >
       <SparklesIcon className="size-4 text-link" />

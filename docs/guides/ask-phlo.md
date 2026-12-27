@@ -125,6 +125,16 @@ Phlo reads these settings again for each question, so you do not need to restart
 
 Better descriptions give better answers, because the model reads them. So does a [metric](define-metrics.md): the model counts revenue the way your project does.
 
+### Give the chat the whole page
+
+To get more room, choose **Open as a page** at the top of the chat, or press `G` and then `A`. Your conversation carries on there, with your earlier chats beside it.
+
+- **To go back**, choose **Put it beside a page**. You return to the page that you came from.
+- **To look at something else**, open any other page from the menu or from an answer. The chat stays open beside that page.
+- **To keep a chat**, bookmark the page. The address is for that chat, and only you can open it.
+
+On a phone, the chat always fills the screen.
+
 ### Let the chat do things
 
 Ask what went wrong, or ask for a change. For example: "Why did payments fail this week, and can you fix it?". The chat reads the error, the code that loads the table and the folder that the data comes from. Then it offers to fix it, and shows you exactly what would happen.

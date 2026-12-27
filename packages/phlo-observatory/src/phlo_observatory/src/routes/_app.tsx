@@ -6,7 +6,7 @@ import {
   redirect,
   useRouterState,
 } from '@tanstack/react-router'
-import { AssistantProvider } from '@/components/ask/assistant'
+import { AssistantProvider, useAssistant } from '@/components/ask/assistant'
 import { ChatPanel } from '@/components/ask/chat'
 import { Fold } from '@/components/ui/fold'
 import { getEnvironments, getShell, nothingKnown } from '@/lib/data/api/core'
@@ -34,6 +34,7 @@ import {
   clearQueryWorkspaces,
   clearQueryWorkspacesForOtherActors,
 } from '@/lib/query-workspace'
+import { cn } from '@/lib/utils'
 import type { Known } from '@/lib/data/api/core'
 
 /** What this browser heard last. The server answers many people, so it keeps nothing here. */
@@ -156,7 +157,7 @@ function AppLayout() {
       env={env}
       initial={availability}
     >
-      <AssistantProvider env={env}>
+      <AssistantProvider env={env} away={away}>
         <TerminalsProvider role={me.role}>
           <RunsProvider env={env}>
             <CommandPaletteProvider env={env} menu={menu}>
@@ -175,49 +176,50 @@ function AppLayout() {
                     identity={me}
                   />
                 </div>
-                <div className="flex min-w-0 flex-1 flex-col">
-                  <MobileTopBar env={env} identity={me} />
-                  <MobileAreaPages env={env} menu={menu} />
-                  <main
-                    id="main-content"
-                    tabIndex={-1}
-                    className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card outline-none lg:my-2 lg:mr-2 lg:rounded-xl lg:border lg:border-border-card"
-                  >
-                    {panelErrors.length ? (
-                      <Fold
-                        title={
-                          <>
-                            {panelErrors
-                              .map(({ panel }) => `${panel} unavailable`)
-                              .join(' · ')}
-                            . Details and retry
-                          </>
-                        }
-                        className="shrink-0 border-b"
-                      >
-                        <div className="mt-2 grid max-h-[40vh] gap-2 overflow-auto lg:grid-cols-3">
-                          {panelErrors.map(({ panel, message }) => (
-                            <PanelUnavailable
-                              key={panel}
-                              title={panel}
-                              message={message}
-                            />
-                          ))}
-                        </div>
-                      </Fold>
-                    ) : null}
-                    {away ? (
-                      <AwayPage />
-                    ) : (
-                      <>
-                        <AwayStrip />
-                        <Outlet key={inRole} />
-                      </>
-                    )}
-                    <TerminalDock env={env} />
-                  </main>
-                  <MobileTabBar env={env} menu={menu} badges={badges} />
-                </div>
+                <PagePart
+                  top={
+                    <>
+                      <MobileTopBar env={env} identity={me} />
+                      <MobileAreaPages env={env} menu={menu} />
+                    </>
+                  }
+                  bottom={
+                    <MobileTabBar env={env} menu={menu} badges={badges} />
+                  }
+                >
+                  {panelErrors.length ? (
+                    <Fold
+                      title={
+                        <>
+                          {panelErrors
+                            .map(({ panel }) => `${panel} unavailable`)
+                            .join(' · ')}
+                          . Details and retry
+                        </>
+                      }
+                      className="shrink-0 border-b"
+                    >
+                      <div className="mt-2 grid max-h-[40vh] gap-2 overflow-auto lg:grid-cols-3">
+                        {panelErrors.map(({ panel, message }) => (
+                          <PanelUnavailable
+                            key={panel}
+                            title={panel}
+                            message={message}
+                          />
+                        ))}
+                      </div>
+                    </Fold>
+                  ) : null}
+                  {away ? (
+                    <AwayPage />
+                  ) : (
+                    <>
+                      <AwayStrip />
+                      <Outlet key={inRole} />
+                    </>
+                  )}
+                  <TerminalDock env={env} />
+                </PagePart>
                 <ChatPanel />
               </div>
             </CommandPaletteProvider>
@@ -225,5 +227,32 @@ function AppLayout() {
         </TerminalsProvider>
       </AssistantProvider>
     </ActionAvailabilityProvider>
+  )
+}
+
+/** The main panel, with the bars that a phone has above and below it. */
+function PagePart({
+  top,
+  bottom,
+  children,
+}: {
+  top: React.ReactNode
+  bottom: React.ReactNode
+  children: React.ReactNode
+}) {
+  // The chat is then the page. This one stays, so that what runs in its terminals goes on.
+  const { full } = useAssistant()
+  return (
+    <div className={cn('flex min-w-0 flex-1 flex-col', full && 'hidden')}>
+      {top}
+      <main
+        id={full ? undefined : 'main-content'}
+        tabIndex={-1}
+        className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card outline-none lg:my-2 lg:mr-2 lg:rounded-xl lg:border lg:border-border-card"
+      >
+        {children}
+      </main>
+      {bottom}
+    </div>
   )
 }
