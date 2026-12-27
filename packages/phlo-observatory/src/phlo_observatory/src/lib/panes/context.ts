@@ -71,12 +71,17 @@ export function useIsFocused() {
   return !pane || !panes || panes.now.focused === pane.id
 }
 
+/** The router of the browser's address, also for what is about a page beside it. */
+export function useMainRouter(): AnyRouter {
+  const router = useRouter()
+  return usePanes()?.routerOf(MAIN) ?? router
+}
+
 /** The path of every page that is open. The one that someone works in comes first. */
 export function useOpenPaths(): Array<string> {
   const panes = usePanes()
-  const router = useRouter()
   const main = useRouterState({
-    router: panes?.routerOf(MAIN) ?? router,
+    router: useMainRouter(),
     select: ({ location }): string => location.href,
   })
   const { now } = panes ?? { now: onePane }

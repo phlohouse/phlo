@@ -86,7 +86,7 @@ const linkTo = ({ page, of, show }: ShownPage, env: Env) => {
 const coversThePage = () => !window.matchMedia('(min-width: 64rem)').matches
 
 /** These keep what someone typed when they are left. */
-const keeping = ['/query', '/terminal']
+const keeping = ['/ask', '/query', '/terminal']
 
 /** Whether something was typed on this page, which leaving it could lose. */
 function useTyped(path: string) {
@@ -156,7 +156,10 @@ export function usePageOpener(env: Env) {
       const asked = pages.filter((one) => one.now)
       // Whoever went elsewhere meanwhile is busy there.
       if (!asked.length || from.current !== now.current) return null
-      const here = asked.find((one) => !one.beside)
+      // Beside the chat as a whole page nothing can be seen, so the first one takes its place.
+      const here =
+        asked.find((one) => !one.beside) ??
+        (now.current === '/ask' ? asked.at(0) : undefined)
       // What someone typed stays, and the page that they asked for opens next to it.
       const stays = here !== undefined && typed()
       if (stays && !beside(here)) return 'typed'

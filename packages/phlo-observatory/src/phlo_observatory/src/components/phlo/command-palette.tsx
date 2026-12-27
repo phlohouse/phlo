@@ -117,6 +117,7 @@ function buildCommands(
   menu: Array<NavArea>,
   canBranch: boolean,
   canSetUp: boolean,
+  canAsk: boolean,
 ): Array<Cmd> {
   const actions: Array<Cmd> = [
     {
@@ -151,6 +152,15 @@ function buildCommands(
           to: '/settings',
           search: { env, show: 'assistant', setup: 'use' },
         }),
+    })
+  if (canAsk)
+    actions.push({
+      id: 'page:/ask',
+      group: 'Pages',
+      label: 'Ask phlo',
+      hint: 'The chat as a whole page',
+      icon: icon(SparklesIcon),
+      run: (nav) => nav({ to: '/ask', search: { env } }),
     })
   return [
     ...actions,
@@ -281,7 +291,7 @@ function CommandPalette({
 }) {
   const navigate = useNavigate()
   const canBranch = useActionPermission('v1_branch_create').allowed
-  const { state: helper } = useAssistant()
+  const { state: helper, shows: canAsk } = useAssistant()
   const canSetUp = helper?.enabled === false
   const [q, setQ] = React.useState('')
   const [active, setActive] = React.useState(0)
@@ -377,11 +387,11 @@ function CommandPalette({
   const { work, missing } = useWork(env, menu, open)
   const all = React.useMemo(
     () => [
-      ...buildCommands(env, menu, canBranch, canSetUp),
+      ...buildCommands(env, menu, canBranch, canSetUp, canAsk),
       ...targets,
       ...work,
     ],
-    [targets, work, env, menu, canBranch, canSetUp],
+    [targets, work, env, menu, canBranch, canSetUp, canAsk],
   )
   const results = React.useMemo(
     () =>

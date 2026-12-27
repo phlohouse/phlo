@@ -32,6 +32,8 @@ const destinations = {
   b: { to: '/branches', label: 'Branches' },
   s: { to: '/settings', label: 'Settings' },
 } as const
+/** Only where there is a model to ask. */
+const ask = { a: { to: '/ask', label: 'Ask phlo, as a page' } } as const
 
 /** Keys that someone types somewhere, or that belong to a longer shortcut. */
 function isTyping(event: KeyboardEvent) {
@@ -65,6 +67,10 @@ export function KeyboardShortcuts({ env }: { env: Env }) {
   const { shows } = useAssistant()
   const { askBeside } = useCommandPalette()
   const panes = usePanes()
+  const places = React.useMemo(
+    () => (shows ? { ...destinations, ...ask } : destinations),
+    [shows],
+  )
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState('')
   React.useEffect(() => {
@@ -74,7 +80,7 @@ export function KeyboardShortcuts({ env }: { env: Env }) {
       return true
     }
     const goTo = (key: string) => {
-      const destination = destinations[key as keyof typeof destinations]
+      const destination = places[key as keyof typeof places]
       if (!destination) return false
       void navigate({ to: destination.to, search: { env } })
       return true
@@ -101,7 +107,7 @@ export function KeyboardShortcuts({ env }: { env: Env }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [env, navigate, open, panes, askBeside])
+  }, [env, navigate, open, panes, askBeside, places])
 
   const groups = [
     {
@@ -110,7 +116,7 @@ export function KeyboardShortcuts({ env }: { env: Env }) {
         ['Search or do', '⌘ / Ctrl K'],
         ...(shows ? [['Ask phlo', '⌘ / Ctrl J'] as const] : []),
         ['Show keyboard shortcuts', '?'],
-        ...Object.entries(destinations).map(([key, value]) => [
+        ...Object.entries(places).map(([key, value]) => [
           `Go to ${value.label}`,
           `G then ${key.toUpperCase()}`,
         ]),

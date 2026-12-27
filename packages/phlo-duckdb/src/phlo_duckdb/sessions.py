@@ -66,10 +66,14 @@ class Session:
         self._over.set()
 
     def stop(self) -> None:
+        """Stop the statement. Work that has yet to open its connection is refused there."""
         with self._lock:
             if self._stopped:
                 return
             self._stopped = True
+            if self._conn is None:
+                # Work that was cancelled before it began never ends, so nor would the thread.
+                return
         threading.Thread(target=self._interrupt, name="duckdb-stop", daemon=True).start()
 
     def _interrupt(self) -> None:

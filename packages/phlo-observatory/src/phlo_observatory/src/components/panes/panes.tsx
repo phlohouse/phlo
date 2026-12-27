@@ -27,6 +27,9 @@ import type { Env } from '@/lib/data/types'
 import type { AnyRouter, RouterHistory } from '@tanstack/react-router'
 import type { Panes } from '@/lib/panes/context'
 
+/** The chat as a whole page. The room for all panes is then its, so it is in none of them. */
+const CHAT = '/ask'
+
 /**
  * Pages that keep work which is not saved yet, or that share one thing. Two of the same would
  * write over each other, so there is only ever one, and a link to it goes there.
@@ -229,6 +232,11 @@ export function PanesProvider({
               if (!(await mayLeave(other))) return true
             return false
           }
+          if (id !== MAIN && pathOf(href) === CHAT) {
+            goTo(MAIN)
+            outer.history.push(href)
+            return true
+          }
           const there = elsewhere(href, id)
           if (there === undefined) return false
           goTo(there)
@@ -279,6 +287,16 @@ export function PanesProvider({
     entries.current.delete(id)
   }, [])
 
+  // The menu beside the chat opens pages in its place.
+  const onChat = useRouterState({
+    router: outer,
+    select: ({ location }) => location.pathname === CHAT,
+  })
+  const focused = onChat ? MAIN : now.focused
+  React.useEffect(() => {
+    if (onChat) focus(MAIN)
+  }, [onChat, focus])
+
   const split = now.tree.type === 'split'
   // Before the effects of any page, so that a page is not asked about a link that leaves it be.
   React.useLayoutEffect(() => guard(MAIN), [guard])
@@ -325,7 +343,7 @@ export function PanesProvider({
       const url = new URL(href, here)
       if (url.origin !== here) return null
       const [, , route] = outer.getMatchedRoutes(url.pathname)
-      return route?.id.startsWith('/_app/')
+      return route?.id.startsWith('/_app/') && url.pathname !== CHAT
         ? `${url.pathname}${url.search}${url.hash}`
         : null
     },
@@ -336,6 +354,11 @@ export function PanesProvider({
     (asked, { place, quietly } = {}) => {
       const href = inEnv(asked, env)
       const go = quietly ? focus : goTo
+      if (pathOf(hrefOf(MAIN)) === CHAT) {
+        go(MAIN)
+        outer.history.push(href)
+        return true
+      }
       const there =
         elsewhere(href) ??
         (place
@@ -366,7 +389,7 @@ export function PanesProvider({
       go(id)
       return true
     },
-    [env, focus, goTo, elsewhere, hrefOf, routerOf, start, change],
+    [env, outer, focus, goTo, elsewhere, hrefOf, routerOf, start, change],
   )
 
   const back = React.useCallback(
@@ -456,7 +479,7 @@ export function PanesProvider({
   )
   return (
     <PanesContext value={panes}>
-      <AboutFocused outer={outer} focused={routerOf(now.focused)}>
+      <AboutFocused outer={outer} focused={routerOf(focused)}>
         {children}
       </AboutFocused>
     </PanesContext>
