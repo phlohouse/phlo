@@ -184,3 +184,4 @@ def run_cmd() -> None:
         # Also what it left running behind it.
         with suppress(ProcessLookupError):
             os.killpg(process.pid, signal.SIGKILL)
+        process.wait()
