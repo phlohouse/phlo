@@ -112,7 +112,11 @@ const disk = {
   free_bytes: 31_000_000_000,
   mark: 'warn',
 }
-const inProject = { place: '.phlo/ducklake/data/', in_project: true }
+const inProject = {
+  place: '.phlo/ducklake/data/',
+  url: '/shop/.phlo/ducklake/data/',
+  in_project: true,
+}
 const place = (id, kind, title, bytes, more = {}) => ({
   id,
   kind,
@@ -368,7 +372,8 @@ export function hostAnswers() {
     'services.start.chosen': ({ services: names }) => turn(names, running),
     'storage.use.r2': ({ address, folder }) =>
       Object.assign(home, {
-        place: `s3://${address.split('/').at(-1)}/${folder ?? 'shop'}/`,
+        url: `s3://${address.split('/').at(-1)}/${folder ?? 'shop'}/`,
+        place: `s3://${address.split('/').at(-1)}/${folder ?? 'shop'}/ at ${new URL(address).origin}`,
         in_project: false,
       }),
     'storage.use.here': () => Object.assign(home, inProject),

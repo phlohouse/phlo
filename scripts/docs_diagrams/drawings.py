@@ -1207,6 +1207,41 @@ def shop_shared() -> Diagram:
     return d
 
 
+@drawing("shop-in-the-cloud")
+def shop_in_the_cloud() -> Diagram:
+    d = Diagram("The shop's tables in a bucket, and the list of them in MotherDuck")
+    d.box(20, 24, 400, 66, "Phlo on your computer", "loads, checks and builds", tone="plain")
+    d.path((105, 90), (105, 154))
+    d.text(115, 126, "files", size=13)
+    d.path((335, 90), (335, 154))
+    d.text(325, 126, "list of tables", size=13, anchor="end")
+    d.box(20, 157, 170, 84, "Cloudflare R2", "a bucket with", "the rows", tone="green")
+    d.box(
+        250,
+        157,
+        170,
+        84,
+        "MotherDuck",
+        "the catalogue, and",
+        "DuckDB with a web page",
+        tone="violet",
+    )
+    d.path((190, 199), (247, 199))
+    d.text(219, 189, "rows", size=13, anchor="middle")
+    d.path((335, 308), (335, 244))
+    d.text(325, 280, "a question in SQL", size=13, anchor="end")
+    d.box(
+        20,
+        308,
+        400,
+        60,
+        "A colleague with a web browser",
+        "on any computer, also when yours is off",
+        tone="blue",
+    )
+    return d
+
+
 @drawing("shop-on-a-server")
 def shop_on_a_server() -> Diagram:
     d = Diagram("What moves to the server through git, what is copied, and what stays")
