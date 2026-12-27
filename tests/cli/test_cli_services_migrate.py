@@ -9,6 +9,8 @@ from click.testing import CliRunner
 from phlo.cli.commands.services.migrate import migrate_cmd
 from tests.support import FakeDiscovery, _service
 
+pytestmark = pytest.mark.usefixtures("installed_once")
+
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):

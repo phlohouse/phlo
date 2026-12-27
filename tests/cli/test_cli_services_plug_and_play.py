@@ -29,6 +29,8 @@ from phlo.plugins.compose.env import (
 )
 from tests.support import FakeDiscovery, _service
 
+pytestmark = pytest.mark.usefixtures("installed_once")
+
 # The default stack's data providers (each capability's family default).
 DEFAULT_API_EXTRAS = "iceberg,nessie,trino"
 

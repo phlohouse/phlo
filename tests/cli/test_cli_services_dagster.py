@@ -10,6 +10,8 @@ from __future__ import annotations
 import pytest
 from phlo_dagster.containers import find_dagster_container
 
+pytestmark = pytest.mark.usefixtures("installed_once")
+
 
 def _install_container_runtime(
     monkeypatch: pytest.MonkeyPatch, *, running_containers: list[str]

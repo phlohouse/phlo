@@ -29,6 +29,8 @@ from phlo.cli.templates.stacks import (
 from phlo.config.yaml_blocks import render_changes
 from phlo.config_schema import ProjectConfig
 
+pytestmark = pytest.mark.usefixtures("installed_once")
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DUCKLAKE = {"table_store": "ducklake", "catalog": "ducklake", "query_engine": "duckdb"}
 
