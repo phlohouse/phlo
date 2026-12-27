@@ -115,11 +115,11 @@ def _versions(settings: DuckLakeSettings) -> dict[object, object]:
             for table in ("raw.orders", "raw.kinds", "raw.gone", "old.big"):
                 try:
                     rows = conn.execute(
-                        f"SELECT * FROM lake.{table} AT (VERSION => {version})"
+                        f"SELECT * FROM lake.{table} AT (VERSION => {version}) ORDER BY ALL"
                     ).fetchall()
                 except duckdb.Error:
                     rows = None
-                found[version, table] = None if rows is None else sorted(rows, key=str)
+                found[version, table] = rows
     return found
 
 

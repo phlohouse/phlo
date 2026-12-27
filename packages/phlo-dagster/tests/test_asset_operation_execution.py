@@ -30,7 +30,7 @@ def summary(orders):
     Path(__file__).with_name("summary.json").write_text(json.dumps({"total": orders * 7}))
     return orders * 7
 config = dg.PartitionedConfig(partitions_def=parts, run_config_for_partition_key_fn=lambda key: {"ops": {"orders": {"config": {"count": int(key[-2:])}}}})
-defs = dg.Definitions(assets=[orders, summary], jobs=[dg.define_asset_job("orders_job", config=config)])
+defs = dg.Definitions(assets=[orders, summary], jobs=[dg.define_asset_job("orders_job", config=config, executor_def=dg.in_process_executor)])
 """)
     (tmp_path / "instance").mkdir()
     overrides = {
