@@ -207,7 +207,8 @@ def test_an_agent_finds_what_it_can_do(project: LiveProject) -> None:
     assert "create_workflow" in [item["name"] for item in found["items"]]
     takes = _call(project, "describe_action", {"action": "create_workflow"})["payload"]["takes"]
     assert {"domain", "table", "unique_key"} <= set(takes["required"])
-    made = _change(project, "create_workflow", domain="csv", table="gears", unique_key="id")
+    asked = {"domain": "csv", "table": "gears", "unique_key": "id", "provider": "dlt"}
+    made = _change(project, "create_workflow", **asked)
     assert made["state"] == "done", made
 
 
