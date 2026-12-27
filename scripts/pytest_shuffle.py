@@ -8,6 +8,7 @@ order dependencies.
 
 from __future__ import annotations
 
+import os
 import random
 from collections import defaultdict
 from pathlib import Path
@@ -15,6 +16,7 @@ from pathlib import Path
 import pytest
 
 _SEED_KEY = pytest.StashKey[int]()
+_SEED_ENV = "PHLO_PYTEST_SHUFFLE_SEED"
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -38,7 +40,14 @@ def pytest_configure(config: pytest.Config) -> None:
         return
     seed = config.getoption("--shuffle-seed")
     if seed is None:
-        seed = random.SystemRandom().randrange(1, 2**31)
+        inherited = os.environ.get(_SEED_ENV)
+        if inherited is not None:
+            seed = int(inherited)
+        else:
+            seed = random.SystemRandom().randrange(1, 2**31)
+            # Propagate to xdist workers spawned by the controller so every worker
+            # computes the identical collection order and the header seed reproduces it.
+            os.environ[_SEED_ENV] = str(seed)
     config.stash[_SEED_KEY] = seed
 
 

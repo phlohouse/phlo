@@ -167,7 +167,7 @@ jobs:
       - name: Run the non-integration workspace suite
         run: >-
           uv run --locked python -m pytest -p scripts.pytest_shuffle --shuffle-files
-          -m "not integration" -n 4 --dist worksteal --timeout=300 --tb=short
+          -m "not integration" -n 4 --dist loadfile --timeout=300 --tb=short
           --hypothesis-profile=explore
 
   package-selection:
