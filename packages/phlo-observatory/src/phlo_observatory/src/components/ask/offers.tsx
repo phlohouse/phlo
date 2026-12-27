@@ -191,13 +191,17 @@ const saysMore = ({ state, reason }: AgentRequest) =>
 /** The same request that waits under Agent requests, so either place can decide it. */
 function RequestCard({
   env,
-  id,
+  id: asked,
   offer,
   onOver,
 }: CardProps<Requested> & { id: string }) {
-  const { request, error, lookAgain } = useFollowedRequest(env, id, (now) => {
-    if (saysMore(now)) onOver()
-  })
+  const { request, error, lookAgain } = useFollowedRequest(
+    env,
+    asked,
+    (now) => {
+      if (saysMore(now)) onOver()
+    },
+  )
   const [undoing, setUndoing] = React.useState<string | null>(null)
   const undo = useFollowedRequest(env, undoing, lookAgain)
   return (

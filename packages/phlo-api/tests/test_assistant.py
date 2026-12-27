@@ -1685,7 +1685,7 @@ def _configure(root: Path, **more: Any) -> None:
 def _finished(client: TestClient, answer: Any) -> dict[str, Any]:
     assert answer.status_code == 202, answer.text
     ask_id = answer.json()["id"]
-    for _ in range(100):
+    for _ in range(600):  # The first look at the list of actions takes seconds.
         now = client.get(f"/api/v1/assistant/asks/{ask_id}?env=dev").json()
         if now["state"] != "working":
             return now
