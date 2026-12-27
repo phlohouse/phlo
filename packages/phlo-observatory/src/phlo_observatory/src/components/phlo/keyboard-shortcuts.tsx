@@ -28,10 +28,16 @@ const destinations = {
   b: { to: '/branches', label: 'Branches' },
   s: { to: '/settings', label: 'Settings' },
 } as const
+/** Only where there is a model to ask. */
+const ask = { a: { to: '/ask', label: 'Ask phlo, as a page' } } as const
 
 export function KeyboardShortcuts({ env }: { env: Env }) {
   const navigate = useNavigate()
   const { shows } = useAssistant()
+  const places = React.useMemo(
+    () => (shows ? { ...destinations, ...ask } : destinations),
+    [shows],
+  )
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState('')
   React.useEffect(() => {
@@ -61,7 +67,7 @@ export function KeyboardShortcuts({ env }: { env: Env }) {
       }
       if (open || document.querySelector('[role="dialog"]')) return
       const key = event.key.toLowerCase()
-      const destination = destinations[key as keyof typeof destinations]
+      const destination = places[key as keyof typeof places]
       if (prefixAt && Date.now() - prefixAt < 1200 && destination) {
         event.preventDefault()
         prefixAt = 0
@@ -72,7 +78,7 @@ export function KeyboardShortcuts({ env }: { env: Env }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [env, navigate, open])
+  }, [env, navigate, open, places])
 
   const groups = [
     {
@@ -81,7 +87,7 @@ export function KeyboardShortcuts({ env }: { env: Env }) {
         ['Search or do', '⌘ / Ctrl K'],
         ...(shows ? [['Ask phlo', '⌘ / Ctrl J'] as const] : []),
         ['Show keyboard shortcuts', '?'],
-        ...Object.entries(destinations).map(([key, value]) => [
+        ...Object.entries(places).map(([key, value]) => [
           `Go to ${value.label}`,
           `G then ${key.toUpperCase()}`,
         ]),

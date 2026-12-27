@@ -91,7 +91,7 @@ const linkTo = ({ page, of }: ShownPage, env: Env) =>
 const coversThePage = () => !window.matchMedia('(min-width: 64rem)').matches
 
 /** These keep what someone typed when they are left. */
-const keeping = ['/query', '/terminal']
+const keeping = ['/ask', '/query', '/terminal']
 
 /** Whether something was typed on this page, which leaving it could lose. */
 function useTyped(path: string) {
