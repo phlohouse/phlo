@@ -9,6 +9,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from phlo.config.dotenv import edit_dotenv, parse_dotenv
 from phlo.config.env import parse_project_env_file
 from phlo.orchestrators.asset_selection import SelectionError, plan_full_refresh
 
@@ -20,29 +21,28 @@ _ci_shard = importlib.util.module_from_spec(_CI_SHARD_SPEC)
 _CI_SHARD_SPEC.loader.exec_module(_ci_shard)
 
 
-# -- config.env ---------------------------------------------------------------
+# -- config.dotenv / config.env -----------------------------------------------
 
 
 _ENV_KEY = st.from_regex(r"[A-Z][A-Z0-9_]{0,20}", fullmatch=True)
-_QUOTED_ENV_VAL = st.text(
-    alphabet=st.characters(blacklist_categories=("Cs",), blacklist_characters="\r\n\x00'\\\""),
+_ANY_ENV_VAL = st.text(
+    alphabet=st.characters(blacklist_categories=("Cs",), blacklist_characters="\x00"),
     min_size=0,
-    max_size=40,
+    max_size=50,
 )
 
 
-@given(entries=st.dictionaries(_ENV_KEY, _QUOTED_ENV_VAL, max_size=12))
-def test_parse_project_env_file_roundtrips_quoted_values_with_spaces_hashes_and_unicode(
+@given(entries=st.dictionaries(_ENV_KEY, _ANY_ENV_VAL, max_size=12))
+def test_dotenv_edit_and_parse_roundtrip_any_value(
     tmp_path_factory: pytest.TempPathFactory, entries: dict[str, str]
 ) -> None:
+    """Any value (quotes, spaces, #, =, $, backslashes, newlines, empty, Unicode) survives write + read."""
+    rendered = edit_dotenv("# header comment\n\n", entries)
+    assert parse_dotenv(rendered) == entries
+
     folder = tmp_path_factory.mktemp("env-prop")
     env_file = folder / ".env"
-    lines = ["# header comment", ""]
-    for idx, (key, value) in enumerate(entries.items()):
-        prefix = "export " if idx % 2 == 0 else ""
-        lines.append(f'{prefix}{key}="{value}"')
-    env_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
-
+    env_file.write_text(rendered, encoding="utf-8")
     assert parse_project_env_file(env_file) == entries
 
 

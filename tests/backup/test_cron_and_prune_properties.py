@@ -15,44 +15,83 @@ from phlo.config_schema import BackupRetentionConfig
 # -- backup.cron --------------------------------------------------------------
 
 
+_CRON_EXPR = st.one_of(
+    st.builds(
+        lambda m, h: f"{m} {h} * * *",
+        st.integers(min_value=0, max_value=59),
+        st.integers(min_value=0, max_value=23),
+    ),
+    st.builds(
+        lambda step, h: f"*/{step} {h} * * *",
+        st.sampled_from([5, 10, 15, 20, 30]),
+        st.one_of(st.just("*"), st.integers(min_value=0, max_value=23).map(str)),
+    ),
+    st.builds(
+        lambda m, h, dow: f"{m} {h} * * {dow}",
+        st.integers(min_value=0, max_value=59),
+        st.integers(min_value=0, max_value=23),
+        st.sampled_from(["0", "1-5", "0,6", "1,3,5"]),
+    ),
+)
+
+
 @settings(max_examples=60)
 @given(
-    minute=st.integers(min_value=0, max_value=59),
-    hour=st.integers(min_value=0, max_value=23),
+    expression=_CRON_EXPR,
     moment=st.datetimes(
-        min_value=datetime.fromisoformat("2024-01-01T00:00:00"),
+        min_value=datetime.fromisoformat("2025-01-01T00:00:00"),
         max_value=datetime.fromisoformat("2027-12-31T23:59:00"),
     ),
 )
-def test_daily_cron_next_and_previous_hit_exact_clock_time_one_day_apart(
-    minute: int, hour: int, moment: datetime
+def test_cron_next_and_previous_agree_with_brute_force_minute_scan(
+    expression: str, moment: datetime
 ) -> None:
-    schedule = parse_cron(f"{minute} {hour} * * *")
+    """Brute-force minute scan oracle for arbitrary 5-field cron expressions."""
+    schedule = parse_cron(expression)
     whole = moment.replace(second=0, microsecond=0)
-    nxt = schedule.next_after(moment)
-    prev = schedule.previous_at_or_before(moment)
 
-    assert (nxt.hour, nxt.minute, nxt.second) == (hour, minute, 0)
-    assert (prev.hour, prev.minute, prev.second) == (hour, minute, 0)
-    assert prev <= whole < nxt
-    assert nxt - prev == timedelta(days=1)
+    expected_next = whole + timedelta(minutes=1)
+    while not schedule.matches(expected_next):
+        expected_next += timedelta(minutes=1)
+    assert schedule.next_after(moment) == expected_next
 
-    exact = whole.replace(hour=hour, minute=minute)
-    assert schedule.previous_at_or_before(exact) == exact
-    assert schedule.next_after(exact) == exact + timedelta(days=1)
+    expected_prev = whole
+    while not schedule.matches(expected_prev):
+        expected_prev -= timedelta(minutes=1)
+    assert schedule.previous_at_or_before(moment) == expected_prev
 
 
-def test_cron_zoned_instants_handle_spring_forward_and_fall_back_dst() -> None:
-    ny = ZoneInfo("America/New_York")
-    # 2026-03-08 02:30 does not exist in America/New_York (spring forward 02:00 -> 03:00 EDT).
-    skipped = parse_cron("30 2 * * *")
-    before_gap = datetime(2026, 3, 8, 6, 30, tzinfo=UTC)  # 01:30 EST
-    assert skipped.next_instant(before_gap, ny) == datetime(2026, 3, 8, 7, 0, tzinfo=UTC)
+@settings(max_examples=40)
+@given(
+    zone_name=st.sampled_from(["America/New_York", "Europe/London"]),
+    anchor=st.sampled_from(
+        [
+            datetime(2026, 3, 8, 5, 0, tzinfo=UTC),  # US spring forward
+            datetime(2026, 3, 29, 0, 0, tzinfo=UTC),  # UK spring forward
+            datetime(2026, 10, 25, 0, 0, tzinfo=UTC),  # UK fall back
+            datetime(2026, 11, 1, 4, 0, tzinfo=UTC),  # US fall back
+        ]
+    ),
+    offset_minutes=st.integers(min_value=0, max_value=240),
+    minute=st.sampled_from([0, 15, 30, 45]),
+    hour=st.sampled_from([0, 1, 2, 3]),
+)
+def test_cron_zoned_instants_are_consistent_across_dst_transitions(
+    zone_name: str, anchor: datetime, offset_minutes: int, minute: int, hour: int
+) -> None:
+    """next_instant and latest_instant bracket the instant cleanly across DST gaps and folds."""
+    zone = ZoneInfo(zone_name)
+    schedule = parse_cron(f"{minute} {hour} * * *")
+    instant = anchor + timedelta(minutes=offset_minutes)
 
-    # 2026-11-01 01:30 happens twice in America/New_York (fall back 02:00 EDT -> 01:00 EST).
-    repeated = parse_cron("30 1 * * *")
-    before_fold = datetime(2026, 11, 1, 5, 0, tzinfo=UTC)  # 01:00 EDT
-    assert repeated.next_instant(before_fold, ny) == datetime(2026, 11, 1, 6, 30, tzinfo=UTC)
+    nxt = schedule.next_instant(instant, zone)
+    prev = schedule.latest_instant(instant, zone)
+
+    assert prev <= instant < nxt
+    assert schedule.latest_instant(nxt, zone) == nxt
+    assert schedule.next_instant(prev, zone) == nxt
+    # Between consecutive daily runs in DST zones, elapsed UTC time is 23h, 24h, or 25h.
+    assert timedelta(hours=23) <= (nxt - prev) <= timedelta(hours=25)
 
 
 # -- backup.prune -------------------------------------------------------------
