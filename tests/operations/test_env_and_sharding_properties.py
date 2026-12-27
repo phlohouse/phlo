@@ -6,7 +6,7 @@ import importlib.util
 from pathlib import Path
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 
 from phlo.config.dotenv import edit_dotenv, parse_dotenv
@@ -32,6 +32,7 @@ _ANY_ENV_VAL = st.text(
 )
 
 
+@example({"A": "#", "B": "#comment", "C": "a # b"})
 @given(entries=st.dictionaries(_ENV_KEY, _ANY_ENV_VAL, max_size=12))
 def test_dotenv_edit_and_parse_roundtrip_any_value(
     tmp_path_factory: pytest.TempPathFactory, entries: dict[str, str]

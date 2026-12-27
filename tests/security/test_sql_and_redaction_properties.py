@@ -152,16 +152,18 @@ _SECRET = st.text(
 def test_redact_sensitive_text_never_leaks_across_formats_and_nested_json(
     secret: str, key: str
 ) -> None:
-    url_secret = secret.replace("/", "_")
+    # Tag generated secrets so they cannot collide with fixed template words like "credentials".
+    tagged = f"sec_{secret}"
+    url_secret = tagged.replace("/", "_")
     samples = [
-        (f"{key}={secret}", secret),
-        (f"prefix {key}={secret} suffix", secret),
-        (f"Authorization: Bearer {secret}", secret),
+        (f"{key}={tagged}", tagged),
+        (f"prefix {key}={tagged} suffix", tagged),
+        (f"Authorization: Bearer {tagged}", tagged),
         (
             f"https://user:{url_secret}@db.example.com/app?token={url_secret}&x-amz-signature={url_secret}",
             url_secret,
         ),
-        (json.dumps({"nested": {"credentials": {key: secret}, "note": "ok"}}), secret),
+        (json.dumps({"nested": {"credentials": {key: tagged}, "note": "ok"}}), tagged),
     ]
     for sample, needle in samples:
         assert needle not in redact_sensitive_text(sample), sample
