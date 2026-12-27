@@ -88,6 +88,21 @@ export const failureReasonSchema = z.object({
     }),
   ),
 })
+const backfillProgressSchema = z.object({
+  id: z.string(),
+  /** Its days, or other partitions, in order. */
+  first: z.string().nullable(),
+  last: z.string().nullable(),
+  total: z.number().int().positive(),
+  worked: count,
+  failed: count,
+  running: count,
+  waiting: count,
+  cancelled: count,
+  /** The day that it is on. */
+  current: z.string().nullable(),
+  left_seconds: seconds.nullable(),
+})
 export const activitySchema = z.object({
   env: environmentSchema,
   observed_at: z.string(),
@@ -134,8 +149,11 @@ export const activitySchema = z.object({
       tables: z.array(z.string()),
       table_count: count,
       file_count: count,
+      teams: z.array(z.string()),
       started_at: z.string(),
       doing: z.string().nullable(),
+      /** Set when it is a whole load of many days. */
+      backfill: backfillProgressSchema.nullable(),
       elapsed_seconds: seconds,
       usual_seconds: seconds.nullable(),
       slow: z.boolean(),
@@ -182,6 +200,37 @@ const activityRunSchema = z.object({
   partition: z.string().nullable(),
   reason_id: z.string().nullable(),
   reason: z.string().nullable(),
+  /** Set when it is a whole load of many days. The run is then the one it is on. */
+  backfill: backfillProgressSchema.nullable(),
+})
+const backfillSchema = z.object({
+  env: environmentSchema,
+  observed_at: z.string(),
+  run: activityRunSchema,
+  progress: backfillProgressSchema,
+  /** Someone stopped it, and what was running then is not over yet. */
+  stopping: z.boolean(),
+  launched_by: z.string().nullable(),
+  parts: z.array(
+    z.object({
+      partition: z.string(),
+      state: runStateSchema,
+      run_id: z.string().nullable(),
+      reason: z.string().nullable(),
+    }),
+  ),
+  /** The tables that it builds once and not for each day. */
+  rest: z.array(
+    z.object({
+      asset_id: z.string(),
+      state: runStateSchema,
+      run_id: z.string(),
+    }),
+  ),
+  reasons: z.array(z.object({ id: z.string(), title: z.string(), count })),
+  retry_run_ids: z.array(z.string()),
+  /** Days that a command has yet to start, which only stops with the command. */
+  unstarted: count,
 })
 const runPageSchema = z.object({
   env: environmentSchema,
@@ -202,6 +251,15 @@ const levelSchema = z.enum(['debug', 'info', 'warning', 'error'])
 const storySchema = z.object({
   env: environmentSchema,
   run: activityRunSchema,
+  /** The load of many days that it is one run of. */
+  part_of: z
+    .object({
+      backfill_id: z.string(),
+      total: count.nullable(),
+      /** It cannot be cancelled by itself. */
+      ends_together: z.boolean(),
+    })
+    .nullable(),
   status: z.string(),
   launched_by: z.string().nullable(),
   tags: z.record(z.string(), z.string()),
@@ -329,6 +387,8 @@ export type Activity = z.infer<typeof activitySchema>
 export type FailureReason = z.infer<typeof failureReasonSchema>
 export type ReasonDetail = Awaited<ReturnType<typeof getReason>>
 export type ActivityRun = z.infer<typeof activityRunSchema>
+export type BackfillProgress = z.infer<typeof backfillProgressSchema>
+export type Backfill = z.infer<typeof backfillSchema>
 export type RunState = z.infer<typeof runStateSchema>
 export type RunStory = z.infer<typeof storySchema>
 export type RunLines = z.infer<typeof linesSchema>
@@ -469,6 +529,42 @@ export const getRunPage = createServerFn({ method: 'GET' })
       observed_at: new Date().toISOString(),
     }
   })
+
+export const getBackfill = createServerFn({ method: 'GET' })
+  .validator(z.object({ env: environmentSchema, id: z.string().min(1) }))
+  .handler(({ data: { env, id } }) =>
+    orNotFound(
+      phloApi(
+        `api/v1/run-activity/backfills/${encodeURIComponent(id)}?${query({ env })}`,
+        backfillSchema,
+        { env, timeoutMs: 30_000 },
+      ),
+    ),
+  )
+
+/** Stops as many of its runs as fit in one request, and says how many are left. */
+export const cancelBackfill = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      env: environmentSchema,
+      backfill_id: z.string().min(1),
+      idempotency_key: z.string().uuid(),
+      confirmed: z.literal(true),
+    }),
+  )
+  .handler(({ data: { env, backfill_id, ...body } }) =>
+    phloApi(
+      `api/v1/run-activity/backfills/${encodeURIComponent(backfill_id)}/cancel?${query({ env })}`,
+      z.object({
+        env: environmentSchema,
+        backfill_id: z.string(),
+        stopped: count,
+        left: count,
+        problem: z.string().nullable(),
+      }),
+      { env, body, timeoutMs: 120_000 },
+    ),
+  )
 
 export const getActivityLogs = createServerFn({ method: 'GET' })
   .validator(

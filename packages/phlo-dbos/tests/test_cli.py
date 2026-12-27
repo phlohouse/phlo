@@ -172,13 +172,17 @@ def test_a_killed_launch_resumes_without_repeating_finished_work(project):
     assert _built(project) == ["first 1", "second 1", "second 2"]
 
 
-def _killed_on_the_second_day(project) -> str:
-    """Kill a launch of two days in the second one; return the launch's id."""
-    process = _start(project, "materialize", "daily", "--partition-range", "2026-01-01..2026-01-02")
+def _until_the_second_day(project, process: subprocess.Popen) -> None:
     deadline = time.monotonic() + 90
     while len(_built(project)) < 2:
         assert process.poll() is None and time.monotonic() < deadline, "no second day"
         time.sleep(0.02)
+
+
+def _killed_on_the_second_day(project) -> str:
+    """Kill a launch of two days in the second one; return the launch's id."""
+    process = _start(project, "materialize", "daily", "--partition-range", "2026-01-01..2026-01-02")
+    _until_the_second_day(project, process)
     process.kill()
     process.communicate()
     (project / "go").touch()
@@ -275,6 +279,22 @@ def test_ctrl_c_cancels_and_leaves_nothing_to_resume(project):
     for asset, status in (("first", "ok"), ("second", "cancelled")):
         _code, out, _err = _phlo(project, "why", asset, "--json")
         assert json.loads(out)["data"]["status"] == status
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows cannot send another process Ctrl-C")
+def test_a_stopped_backfill_resumes_with_the_days_it_did_not_build(project):
+    """The process ends as it is stopped, and that had kept every day as still to build."""
+    days = ("--start-date", "2026-01-01", "--end-date", "2026-01-03")
+    process = _start(project, "backfill", "daily", *days)
+    _until_the_second_day(project, process)
+    process.send_signal(signal.SIGINT)
+    _out, err = process.communicate(timeout=60)
+    assert process.returncode == 130
+    assert "2 of 3 day(s) are still to build" in err
+    code, out, _err = _phlo(project, "backfill", "--resume", "--dry-run", "--json")
+    assert code == 0
+    planned = [run["partition"] for run in json.loads(out)["data"]["runs"]]
+    assert planned == ["2026-01-02", "2026-01-03"]
 
 
 def test_failures_dry_runs_and_status_in_json(project):

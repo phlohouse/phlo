@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 
@@ -32,6 +32,9 @@ class Backfill:
     timeout: float | None
     dry_run: bool
     output_json: bool
+    # Keeps what is left for ``--resume``. An orchestrator that ends the process
+    # when it is stopped, and does not return, calls it first.
+    keep: Callable[[], None] = lambda: None
 
 
 # Runs the days, carrying on after a failed one. Returns the exit code and the
@@ -219,8 +222,7 @@ def backfill_command(
             ) from exc
         if left:
             click.echo(
-                f"{len(left)} of {len(days)} day(s) are still to build. Fix the cause, then run: "
-                "phlo backfill --resume",
+                f"{_left_words(left, days)} Fix the cause, then run: phlo backfill --resume",
                 err=True,
             )
         ctx.exit(code)
@@ -228,12 +230,24 @@ def backfill_command(
     return backfill
 
 
+def _left_words(left: list[str], asked: list[str]) -> str:
+    return f"{len(left)} of {len(asked)} day(s) are still to build."
+
+
 def _build_days(build: BuildPartitions, request: Backfill, path: Path) -> tuple[int, list[str]]:
     """Build the days; what is left is on disk however this ends."""
     runs: list[tuple[str | None, bool]] = []
     _save(path, request.selection, request.partitions, request.partitions)
+
+    def keep() -> None:
+        left = still_to_build(request.partitions, runs)
+        _save(path, request.selection, request.partitions, left)
+        if left:
+            words = _left_words(left, request.partitions)
+            click.echo(f"{words} To build them, run: phlo backfill --resume", err=True)
+
     try:
-        code = build(request, runs)
+        code = build(replace(request, keep=keep), runs)
     finally:
         left = still_to_build(request.partitions, runs)
         _save(path, request.selection, request.partitions, left)

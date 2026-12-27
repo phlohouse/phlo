@@ -1,5 +1,6 @@
 /** Small drawings of how something went over time. Colour is only for what went wrong. */
 import { cn } from '@/lib/utils'
+import type * as React from 'react'
 
 export type MarkTone = 'ok' | 'bad' | 'warn' | 'now' | 'none'
 export type Mark = { tone: MarkTone; says: string }
@@ -76,10 +77,21 @@ const fills: Record<MarkTone, string> = {
 }
 
 /** How full something is, from 0 to 1. The number stands beside it in words. */
-export const Meter = ({ share, tone }: { share: number; tone: MarkTone }) => (
+export const Meter = ({
+  share,
+  tone,
+  className,
+}: {
+  share: number
+  tone: MarkTone
+  className?: string
+}) => (
   <span
     aria-hidden
-    className="block h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-line"
+    className={cn(
+      'block h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-line',
+      className,
+    )}
   >
     <span
       className={cn('block h-full', fills[tone])}
@@ -87,6 +99,105 @@ export const Meter = ({ share, tone }: { share: number; tone: MarkTone }) => (
     />
   </span>
 )
+
+/** How much of something long is over, across all the room there is. */
+export function ProgressBar({
+  label,
+  share,
+  bad,
+}: {
+  label: string
+  /** What is over, from 0 to 1, and the part of the whole that went wrong. */
+  share: number
+  bad: number
+}) {
+  const part = (value: number) => ({ width: `${100 * value}%` })
+  return (
+    <span
+      role="progressbar"
+      aria-label={label}
+      aria-valuenow={Math.floor(100 * share)}
+      className="flex h-2 overflow-hidden rounded-full bg-line"
+    >
+      <span className="bg-primary" style={part(share - bad)} />
+      {bad ? <span className="min-w-1 bg-bad" style={part(bad)} /> : null}
+    </span>
+  )
+}
+
+export type PartMark = Mark & {
+  key: string
+  /** Where it leads. */
+  href?: string
+}
+export type PartRow = {
+  key: string
+  label?: string
+  /** Null where there is nothing, such as the 31st of June. */
+  marks: ReadonlyArray<PartMark | null>
+}
+
+const squares: Record<MarkTone, string> = {
+  ok: 'bg-bar',
+  warn: 'bg-warn',
+  bad: 'bg-bad',
+  now: 'border-2 border-primary',
+  none: 'border border-border-strong',
+}
+
+/** A square for each of hundreds of parts. The keyboard only stops at those that went wrong or run. */
+export function PartGrid({
+  label,
+  rows,
+  onOpen,
+}: {
+  label: string
+  rows: ReadonlyArray<PartRow>
+  onOpen: (href: string) => void
+}) {
+  const open = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    const href = event.currentTarget.getAttribute('href')
+    if (!href || event.metaKey || event.ctrlKey || event.shiftKey) return
+    event.preventDefault()
+    onOpen(href)
+  }
+  return (
+    <ul aria-label={label} className="m-0 flex list-none flex-col gap-0.5 p-0">
+      {rows.map((row) => (
+        <li key={row.key} className="flex items-start gap-2">
+          {row.label ? (
+            <span className="w-[60px] shrink-0 text-[11.5px] leading-3 text-muted-foreground tabular-nums">
+              {row.label}
+            </span>
+          ) : null}
+          <span className="flex min-w-0 flex-wrap gap-0.5">
+            {row.marks.map((mark, index) =>
+              mark ? (
+                <a
+                  key={mark.key}
+                  href={mark.href}
+                  onClick={open}
+                  title={mark.says}
+                  aria-label={mark.says}
+                  tabIndex={
+                    mark.tone === 'bad' || mark.tone === 'now' ? undefined : -1
+                  }
+                  className={cn(
+                    'size-3 rounded-[2px] outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
+                    mark.href && 'hover:opacity-70',
+                    squares[mark.tone],
+                  )}
+                />
+              ) : (
+                <span key={index} className="size-3" />
+              ),
+            )}
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 export type SpanBar = {
   name: string

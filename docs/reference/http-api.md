@@ -16,7 +16,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 - `http://localhost:4000/docs` shows the parameters and answers of each one, and lets you try it.
 - The API is alpha: it can still change between releases. The [stability policy](stability-policy.md) has the rules.
 
-## Endpoints (330)
+## Endpoints (332)
 
 ### action-availability
 
@@ -567,10 +567,12 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | Request | What it does |
 | --- | --- |
 | `GET /api/v1/run-activity` | How the environment's tables and runs are doing, and what is stopping them. |
+| `GET /api/v1/run-activity/backfills/{backfill_id}` | One load of many days, with how each day of it went. |
+| `POST /api/v1/run-activity/backfills/{backfill_id}/cancel` | Stop a load of many days: what waits for its turn first, and then what runs. |
 | `GET /api/v1/run-activity/logs` | What every run and service said, with what is unusual picked out. |
 | `GET /api/v1/run-activity/reasons/{reason_id}` | One reason runs failed, with every table it stopped. |
 | `POST /api/v1/run-activity/reasons/{reason_id}/retry` | Start failed runs of one reason again, each from where it failed. |
-| `GET /api/v1/run-activity/runs` | Search the runs, newest first. |
+| `GET /api/v1/run-activity/runs` | Search the runs, newest first. The runs of one backfill are one item together. |
 | `GET /api/v1/run-activity/tables` | List the tables that Observatory's Home page counts. |
 | `GET /api/v1/run-activity/upcoming` | What schedules load in the next hour, and what comes first within a day. |
 

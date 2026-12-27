@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { getActivityRuns } from '@/lib/data/api/activity'
 import { getSemanticByDay } from '@/lib/data/api/semantic'
 import { getTables } from '@/lib/data/api/tables'
+import { partsWords } from '@/lib/backfills'
 import { homeRest, homeTitle } from '@/lib/home'
 import {
   changeWords,
@@ -20,6 +21,7 @@ import { useRead } from '@/lib/use-read'
 import { cn } from '@/lib/utils'
 import { number, tableName } from '@/lib/words'
 import { runName, stateLabel, stateMark } from '@/components/activity/run-list'
+import { RunLink } from '@/components/activity/run-link'
 import { Computer } from '@/components/home/computer'
 import { LoadMarks } from '@/components/assets/parts'
 import { KindMark } from '@/components/phlo/status'
@@ -493,15 +495,20 @@ function LatestRuns({ env, read, teams, activity, zone }: DayProps) {
                     </span>
                   }
                 >
-                  <Link
-                    to="/runs/$runId"
-                    params={{ runId: run.run_id }}
-                    search={{ env }}
+                  <RunLink
+                    env={env}
+                    run={run}
                     title={run.tables.join(', ')}
                     className="text-foreground hover:text-link"
                   >
                     {runName(run)}
-                  </Link>
+                    {run.backfill ? (
+                      <span className="text-text-3">
+                        {' '}
+                        for {partsWords(run.backfill)}
+                      </span>
+                    ) : null}
+                  </RunLink>
                 </Line>
               ))}
             </Lines>

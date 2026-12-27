@@ -70,6 +70,7 @@ from phlo.config.env import resolve_project_root
 from phlo.config_schema import WapConfig
 from phlo.infrastructure import load_wap_config
 from phlo.logging import get_logger
+from phlo.orchestrators.backfills import backfill_tags
 from phlo.orchestrators.wap.context import WapPartitioning
 from phlo.orchestrators.wap.launch import (
     WapLaunch,
@@ -523,6 +524,7 @@ def _run_wap_backfill(
         )
 
     selection: WapSelection | None = None
+    tags = backfill_tags(remaining)
 
     def selected_assets() -> WapSelection:
         nonlocal selection
@@ -583,6 +585,7 @@ def _run_wap_backfill(
                             asset_key_path=assets.keys[0],
                             access_token=access_token,
                             partition_key=partition_date,
+                            extra_tags=tags,
                         )
                     )
                 except WapLaunchError as exc:
@@ -940,6 +943,7 @@ def _run_backfill(
     # The whole plan first: what is left can be resumed however this ends.
     _save_backfill_state(asset_name, remaining, completed_partitions)
     launches = _Launches(delay)
+    tags = backfill_tags(remaining)
 
     # Use ThreadPoolExecutor for parallel execution
     with Progress(
@@ -960,6 +964,7 @@ def _run_backfill(
                     launches,
                     container_name,
                     backend,
+                    tags,
                 ): date
                 for date in remaining
             }
@@ -1095,6 +1100,7 @@ def _materialize_partition(
     launches: "_Launches",
     container_name: str,
     backend: ContainerBackend,
+    tags: dict[str, str],
 ) -> tuple[bool, str]:
     """
     Materialize a single partition once its turn has come, returning a
@@ -1106,7 +1112,13 @@ def _materialize_partition(
 
     session = f"cli{uuid.uuid4().hex[:12]}"
     cmd = build_materialization_command(
-        backend, container_name, asset_name, partition_date, session=session, linked=True
+        backend,
+        container_name,
+        asset_name,
+        partition_date,
+        session=session,
+        linked=True,
+        tags=tags,
     )
     logger.debug(
         "dagster_backfill_partition_materialize_started",

@@ -34,6 +34,7 @@ from phlo_api.activity import (
     USUAL_RUNS,
     ActivityBucket,
     ActivityRun,
+    BackfillProgress,
     FailureReason,
     Grid,
     Hours,
@@ -52,6 +53,7 @@ from phlo_api.activity import (
 )
 from phlo_api.api import operation_controls, v1_jobs
 from phlo_api.api.v1 import _target
+from phlo_api.backfills import Entry, entries, place
 from phlo_api.errors import (
     BackendUnavailableError,
     BadGatewayError,
@@ -106,6 +108,8 @@ class StandingTables(WireModel):
 
 
 class RunCounts(WireModel):
+    """Each backfill counts as one run."""
+
     worked: int = Field(ge=0)
     failed: int = Field(ge=0)
     running: int = Field(ge=0)
@@ -126,7 +130,10 @@ class RunningRun(WireModel):
     # Those of them that are exported files, and not tables.
     file_count: int = Field(ge=0)
     started_at: AwareDatetime
+    teams: list[str]
     doing: str | None
+    # Set when it is a whole backfill. ``run_id`` is then the run it is on.
+    backfill: BackfillProgress | None
     elapsed_seconds: float = Field(ge=0)
     usual_seconds: float | None = Field(default=None, ge=0)
     slow: bool
@@ -141,7 +148,7 @@ class Activity(WireModel):
     # False when there were more runs than are kept, so counts are of the latest.
     complete: bool
     runs: RunCounts
-    # Every run, by when it was asked for.
+    # Every run, with each backfill as one, by when it was asked for.
     buckets: list[ActivityBucket]
     tables: TableCounts
     reasons: list[FailureReason]
@@ -225,27 +232,31 @@ def _team_activity(scene: Scene, columns: Grid) -> list[TeamActivity]:
     ]
 
 
-def _running(scene: Scene) -> list[RunningRun]:
+def _running(scene: Scene, listed: list[Entry]) -> list[RunningRun]:
     usual: dict[tuple[str, tuple[str, ...]], list[float]] = defaultdict(list)
     for seen in scene.runs:
         if seen.state == "worked" and seen.run.duration_seconds is not None:
             usual[seen.run.job_id, seen.tables].append(seen.run.duration_seconds)
     found = []
-    for seen in scene.runs:
-        if seen.state != "running":
+    for entry in listed:
+        if entry.state != "running":
             continue
-        started = seen.run.started_at or seen.run.created_at
+        seen, run = entry.current, entry.summary(scene)
+        started = run.started_at or run.created_at
         elapsed = max((scene.observed_at - started).total_seconds(), 0.0)
-        earlier = usual[seen.run.job_id, seen.tables][:USUAL_RUNS]
+        # How long one day of a backfill usually takes says nothing about all of them.
+        earlier = [] if entry.whole else usual[seen.run.job_id, seen.tables][:USUAL_RUNS]
         typical = statistics.median(earlier) if len(earlier) >= USUAL_AT_LEAST else None
         found.append(
             RunningRun(
-                run_id=seen.run.run_id,
-                tables=list(seen.tables[:LISTED_TABLES]),
-                table_count=len(seen.tables),
-                file_count=scene.files(seen.tables),
+                run_id=run.run_id,
+                tables=run.tables,
+                table_count=run.table_count,
+                file_count=run.file_count,
+                teams=run.teams,
                 started_at=started,
                 doing=seen.record.doing if seen.record else None,
+                backfill=run.backfill,
                 elapsed_seconds=elapsed,
                 usual_seconds=typical,
                 slow=typical is not None and elapsed > max(1.5 * typical, *earlier, 30.0),
@@ -263,7 +274,8 @@ async def v1_activity(request: Request, env: Environment = Query(), hours: Hours
     allowed = frozenset({"env", "hours"})
     target = _target(request, env, allowed_query=allowed)
     scene = await read_scene(request, env, target, hours, allowed)
-    states = Counter(seen.state for seen in scene.runs)
+    listed = entries(scene)
+    states = Counter(entry.state for entry in listed)
     columns = Grid.over(scene)
     return Activity(
         env=env,
@@ -279,11 +291,11 @@ async def v1_activity(request: Request, env: Environment = Query(), hours: Hours
             waiting=states["waiting"],
             cancelled=states["cancelled"],
         ),
-        buckets=columns.count_runs((seen, seen.state == "failed") for seen in scene.runs),
+        buckets=columns.count_runs((entry.created_at, entry.state == "failed") for entry in listed),
         tables=_table_counts(scene),
         reasons=[reason for reason, _ in failure_reasons(scene)],
         teams=_team_activity(scene, columns),
-        running=_running(scene),
+        running=_running(scene, listed),
     )
 
 
@@ -397,7 +409,7 @@ class RetryResult(WireModel):
     items: list[RetriedRun]
 
 
-def _problem(exc: HTTPException | PhloApiError) -> str:
+def problem_words(exc: HTTPException | PhloApiError) -> str:
     """Why one run was not started again, in words the API lets callers see."""
     said = exc.detail if isinstance(exc, HTTPException) else exc.message
     if isinstance(said, dict):
@@ -418,7 +430,7 @@ async def _retry(
     try:
         outcome = await v1_jobs._act_on_run(request, run_id, action, env, "retry", auth)
     except (HTTPException, PhloApiError) as exc:
-        return RetriedRun(run_id=run_id, problem=_problem(exc))
+        return RetriedRun(run_id=run_id, problem=problem_words(exc))
     if outcome.status != "accepted" or not outcome.result.get("run_id"):
         return RetriedRun(run_id=run_id, problem="The orchestrator did not start it again.")
     return RetriedRun(run_id=run_id, new_run_id=outcome.result["run_id"])
@@ -533,26 +545,6 @@ async def v1_activity_upcoming(request: Request, env: Environment = Query()) -> 
     )
 
 
-def _activity_run(scene: Scene, seen: SeenRun) -> ActivityRun:
-    reason = next(iter(seen.why), None)
-    return ActivityRun(
-        run_id=seen.run.run_id,
-        job_id=seen.run.job_id,
-        state=seen.state,
-        created_at=seen.run.created_at,
-        started_at=seen.run.started_at,
-        ended_at=seen.run.ended_at,
-        duration_seconds=seen.run.duration_seconds,
-        tables=[*seen.reasons, *(t for t in seen.tables if t not in seen.reasons)][:LISTED_TABLES],
-        table_count=len(seen.tables),
-        file_count=scene.files(seen.tables),
-        teams=scene.teams(seen.tables),
-        partition=seen.partition,
-        reason_id=reason.id if reason else None,
-        reason=reason.title if reason else None,
-    )
-
-
 @router.get("/run-activity/runs", response_model=ActivityRunPage)
 async def v1_activity_runs(
     request: Request,
@@ -571,7 +563,7 @@ async def v1_activity_runs(
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     cursor: Annotated[str | None, Query(max_length=1024)] = None,
 ) -> ActivityRunPage:
-    """Search the runs, newest first."""
+    """Search the runs, newest first. The runs of one backfill are one item together."""
     allowed = frozenset(
         {
             "env",
@@ -591,44 +583,40 @@ async def v1_activity_runs(
     after = _decode_after(cursor)
     scene = await read_scene(request, env, target, hours, allowed)
     needle = q.strip().lower() if q else ""
-    matching = [
-        seen
-        for seen in scene.runs
-        if (state is None or seen.state == state)
-        and (team is None or team in scene.teams(seen.tables))
-        and (reason is None or any(item.id == reason for item in seen.why))
-        and (subject is None or subject == seen.run.job_id or subject in seen.tables)
-        and (start is None or seen.run.created_at >= start)
-        and (end is None or seen.run.created_at < end)
-        and (
-            not needle
-            or needle in seen.run.run_id.lower()
-            or needle in seen.run.job_id.lower()
-            or any(needle in table.lower() for table in seen.tables)
+
+    def wanted(seen: SeenRun) -> bool:
+        return (
+            (team is None or team in scene.teams(seen.tables))
+            and (reason is None or any(item.id == reason for item in seen.why))
+            and (subject is None or subject == seen.run.job_id or subject in seen.tables)
+            and (
+                not needle
+                or needle in seen.run.run_id.lower()
+                or needle in seen.run.job_id.lower()
+                or any(needle in table.lower() for table in seen.tables)
+            )
         )
+
+    ordered = [
+        entry
+        for entry in entries(scene)
+        if (state is None or entry.state == state)
+        and (start is None or entry.created_at >= start)
+        and (end is None or entry.created_at < end)
+        and any(wanted(seen) for seen in entry.runs)
     ]
-    ordered = sorted(matching, key=_place, reverse=True)
-    rest = [seen for seen in ordered if after is None or _place(seen) < after]
+    rest = [entry for entry in ordered if after is None or place(entry) < after]
     page = rest[:limit]
     return ActivityRunPage(
         env=env,
         total=len(ordered),
-        items=[_activity_run(scene, seen) for seen in page],
+        items=[entry.summary(scene) for entry in page],
         next_cursor=_encode_after(page[-1]) if len(rest) > limit else None,
     )
 
 
-def _place(seen: SeenRun) -> tuple[datetime, str, str]:
-    """Where a run stands in the list, newest first.
-
-    The runs of one backfill are created together, so their days put them in order. None of
-    this changes when a run starts or ends, so that does not move the page someone is on.
-    """
-    return seen.run.created_at, seen.partition or "", seen.run.run_id
-
-
-def _encode_after(seen: SeenRun) -> str:
-    created_at, partition, run_id = _place(seen)
+def _encode_after(entry: Entry) -> str:
+    created_at, partition, run_id = place(entry)
     return base64.urlsafe_b64encode(
         json.dumps([created_at.isoformat(), partition, run_id]).encode()
     ).decode()

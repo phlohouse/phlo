@@ -8,6 +8,8 @@ Your role decides what you can do on a page. [The roles to start with](auth-and-
 
 What needs someone now: each problem once, with how many tables it stops. Below it are things to do when you have a minute, such as making a first backup, and what will run in the next hour. **Write a query** opens Query, and **Add data** makes a table from a file.
 
+**Running now** has what is running, how far it is and about how long is left.
+
 **The last 24 hours**, at the top of the list, opens the rest:
 
 - **Your metrics**: the first four [metrics](../guides/define-metrics.md) that have a date, for each of the last 28 days. The first of them is also split up over 7 days. phlo counts them once after a load and keeps the answer until the next one.
@@ -58,10 +60,14 @@ On **Query**:
 
 | Page | What you do there |
 | --- | --- |
-| **All runs** | See each run, why it failed and its log. Failed runs are grouped by cause |
+| **All runs** | See each run, why it failed and its log. Failed runs are grouped by cause, and a load of many days is one line |
 | **Incidents** | [Keep track of a problem](../guides/track-an-incident.md) that somebody looks into |
 | **Jobs and schedules** | See what starts by itself and when. Start a job now, for a day that you choose, or pause its schedule. **Timeline** shows which jobs ran, or failed, at the same time |
 | **Logs** | Read what every run and service printed, with the unusual lines first |
+
+A number beside **Runs** in the menu says how many runs are going.
+
+A load of many days has a page of its own. It shows each day, how many are done, about how long is left and why days failed. **Stop the load** stops all of it, and what is loaded stays. A stopped load shows the command that loads the rest.
 
 **Run report** shows the [evidence](../guides/collect-evidence.md) that Phlo kept about one run. Open it from the page of the run.
 

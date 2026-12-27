@@ -14867,7 +14867,7 @@
     "entry_point_groups": 14,
     "entry_points": 68,
     "hook_event_types": 11,
-    "http_routes": 330,
+    "http_routes": 332,
     "python_api_names": 59
   },
   "entry_points": {
@@ -15249,6 +15249,8 @@
     "GET /api/v1/query/refs",
     "GET /api/v1/readiness",
     "GET /api/v1/run-activity",
+    "GET /api/v1/run-activity/backfills/{backfill_id}",
+    "POST /api/v1/run-activity/backfills/{backfill_id}/cancel",
     "GET /api/v1/run-activity/logs",
     "GET /api/v1/run-activity/reasons/{reason_id}",
     "POST /api/v1/run-activity/reasons/{reason_id}/retry",

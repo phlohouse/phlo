@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils'
 import { Heading } from '@/components/ui/heading'
 import { ResizeLine } from '@/components/ui/resize'
 import { Button } from '@/components/ui/button'
+import { StateMark } from '@/components/ui/marks'
 import { useCommandPalette } from './command-palette'
 import { KeyboardShortcuts } from './keyboard-shortcuts'
 import { currentPage, pageKey } from './nav-items'
@@ -137,19 +138,20 @@ export function QuickActionsButton() {
   )
 }
 
-/** What needs someone's attention in an area, how many, and the page that shows it. */
+/** What needs someone's attention in an area, or runs, how many, and the page that shows it. */
 export type NavBadge = {
   count: number
-  tone: 'bad' | 'warn'
+  tone: 'bad' | 'warn' | 'now'
   says: string
   page: NavPage['to']
 }
-/** Only what needs someone, so an area that is fine has none. */
+/** Only what is so now, so an area that is fine and quiet has none. */
 export type NavBadges = Partial<Record<NavAreaId, Array<NavBadge>>>
 
 /** One number for all that needs someone in an area. */
-export const ofWholeArea = (badges: Array<NavBadge> = []) =>
-  badges.length
+export const ofWholeArea = (all: Array<NavBadge> = []) => {
+  const badges = all.filter(({ tone }) => tone !== 'now')
+  return badges.length
     ? {
         count: badges.reduce((sum, { count }) => sum + count, 0),
         tone: badges.some(({ tone }) => tone === 'bad')
@@ -158,10 +160,12 @@ export const ofWholeArea = (badges: Array<NavBadge> = []) =>
         says: badges.map(({ says }) => says).join(', '),
       }
     : null
+}
 
 export const badgeTones = {
   bad: 'bg-bad text-white',
   warn: 'bg-warn-wash text-warn-ink',
+  now: 'flex items-center gap-1 text-text-3',
 }
 
 /** Where someone is in the menu. */
@@ -200,11 +204,9 @@ function CountBadge({ count, tone, says }: Omit<NavBadge, 'page'>) {
   return (
     <span
       title={says}
-      className={cn(
-        'ml-auto rounded-[5px] px-1.5 py-px text-xs',
-        badgeTones[tone],
-      )}
+      className={cn('rounded-[5px] px-1.5 py-px text-xs', badgeTones[tone])}
     >
+      {tone === 'now' ? <StateMark tone="now" /> : null}
       <span aria-hidden>{count}</span>
       <span className="sr-only">{says}</span>
     </span>
@@ -233,7 +235,9 @@ function Area({
   const here = current?.area === area.id
   const alone = area.pages.length === 1
   // With the pages in sight, each number sits beside the one it is about.
-  const needed = here && !alone ? null : ofWholeArea(badges)
+  const inside = here && !alone
+  const needed = inside ? null : ofWholeArea(badges)
+  const going = inside ? undefined : badges.find(({ tone }) => tone === 'now')
   return (
     <li>
       <NavPageLink
@@ -248,13 +252,19 @@ function Area({
       >
         <area.Icon className="size-4 shrink-0" strokeWidth={1.7} />
         {area.label}
-        {needed ? <CountBadge {...needed} /> : null}
+        <span className="ml-auto flex items-center">
+          {going ? <CountBadge {...going} /> : null}
+          {needed ? <CountBadge {...needed} /> : null}
+        </span>
       </NavPageLink>
       {here && !alone ? (
         <ul className="my-1 ml-[17px] flex list-none flex-col gap-0.5 border-l border-border p-0 pl-2">
           {area.pages.map((page) => {
             const on = current.page === pageKey(page)
-            const badge = badges.find(({ page: about }) => about === page.to)
+            const about = badges
+              .filter((badge) => badge.page === page.to)
+              // What needs someone is last, where it is in the other rows.
+              .toReversed()
             return (
               <li key={pageKey(page)}>
                 <NavPageLink
@@ -264,7 +274,11 @@ function Area({
                   className={cn(subCls, on && onCls)}
                 >
                   <span className="min-w-0 truncate">{page.label}</span>
-                  {badge ? <CountBadge {...badge} /> : null}
+                  <span className="ml-auto flex items-center">
+                    {about.map(({ page: _page, ...badge }) => (
+                      <CountBadge key={badge.tone} {...badge} />
+                    ))}
+                  </span>
                 </NavPageLink>
               </li>
             )

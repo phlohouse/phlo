@@ -50,6 +50,7 @@ CHANGES: dict[str, About] = {
     "v1_job_launch": About("Start a job"),
     "v1_activity_retry": About("Try failed runs again"),
     "v1_run_cancel": About("Stop a run", ends=True),
+    "v1_backfill_cancel": About("Stop a load of many days", ends=True),
     "v1_run_retry": About("Run it again"),
     "v1_schedule_action": About("Turn a schedule on or off"),
     "v1_table_rollback": About(

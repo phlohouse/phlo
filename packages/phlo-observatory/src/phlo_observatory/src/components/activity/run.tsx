@@ -10,6 +10,7 @@ import { getActivityRuns, getReason, getRunPage } from '@/lib/data/api/activity'
 import { cancelRun, cancellableStatus } from '@/lib/data/api/pipelines'
 import { runReportIdentity } from '@/lib/data/api/reports'
 import { getTableAbout } from '@/lib/data/api/tables'
+import { partsWords } from '@/lib/backfills'
 import { fixesFor } from '@/lib/fixes'
 import { loadsWords } from '@/lib/marks'
 import { moment, span, useTimeZone, whenWords } from '@/lib/time'
@@ -31,6 +32,7 @@ import { FewLines } from '@/components/activity/few-lines'
 import { HeldTables } from '@/components/activity/held-tables'
 import { RetryRunButton } from '@/components/activity/retry'
 import { runName, stateLabel, stateMark } from '@/components/activity/run-list'
+import { RunLink } from '@/components/activity/run-link'
 import { LoadMarks } from '@/components/assets/parts'
 import { FixRowLink } from '@/components/file-tables/fix-link'
 import { ActionButton } from '@/components/phlo/action-button'
@@ -192,7 +194,19 @@ function RunActions({
   const quiet = buttonVariants({ variant: 'outline' })
   return (
     <>
-      {isOver(run) ? null : <CancelButton env={env} story={story} />}
+      {isOver(run) || story.part_of?.ends_together ? null : (
+        <CancelButton env={env} story={story} />
+      )}
+      {story.part_of ? (
+        <Link
+          to="/runs/loads/$loadId"
+          params={{ loadId: story.part_of.backfill_id }}
+          search={{ env }}
+          className={quiet}
+        >
+          Open the whole load
+        </Link>
+      ) : null}
       {report ? (
         <Link to="/reports" search={{ env, ...report }} className={quiet}>
           Open the report
@@ -247,7 +261,9 @@ function summary(story: RunStory, zone: string, now: string) {
     return `Finished ${ended}${took === null ? '' : ` after ${span(took)}`}${usual === null ? '' : `. It usually takes ${span(usual)}`}.`
   if (run.state === 'running') return runningSummary(story)
   if (run.state === 'waiting')
-    return 'Other runs are ahead of it. It starts by itself.'
+    return story.part_of
+      ? 'It is part of a load of many days, and waits for its turn. It starts by itself.'
+      : 'Other runs are ahead of it. It starts by itself.'
   if (run.state === 'cancelled') return `Someone stopped it ${ended}.`
   return failedSummary(story)
 }
@@ -301,7 +317,7 @@ function failedSummary({ run, tables, reason }: RunStory) {
 }
 
 // A schedule that phlo made is called by its cron expression.
-function askedBy(by: string | null): string {
+export function askedBy(by: string | null): string {
   if (!by) return ''
   const cron = /^schedule (.+)$/.exec(by)?.[1]
   return cron ? `, by the schedule “${describeCron(cron)}”` : `, by ${by}`
@@ -600,20 +616,17 @@ function OtherRuns({
             run.duration_seconds === null ? null : span(run.duration_seconds)
           }
         >
-          {run.run_id === current ? (
+          {run.run_id === current && !run.backfill ? (
             <span className="font-medium">
               {moment(run.created_at, zone, now)}, this one
             </span>
           ) : (
-            <Link
-              to="/runs/$runId"
-              params={{ runId: run.run_id }}
-              search={{ env }}
-            >
+            <RunLink env={env} run={run}>
               {moment(run.created_at, zone, now)}
-            </Link>
+            </RunLink>
           )}{' '}
           <span className="text-text-3">
+            {run.backfill ? `${partsWords(run.backfill)}. ` : ''}
             {run.reason ?? stateLabel[run.state]}
           </span>
         </Line>

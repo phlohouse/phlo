@@ -28,6 +28,7 @@ from phlo.orchestrators.asset_selection import (
     plan_full_refresh,
     resolve_selection,
 )
+from phlo.orchestrators.backfills import backfill_tags
 
 TERMINAL_STATES = {"success", "failed"}
 POLL_SECONDS = 2.0
@@ -219,6 +220,7 @@ def materialize(
     if refresh_contracts:
         _refresh_contracts(keys, emit)
     runs = plan_runs(keys, assets, dag_ids, partitions)
+    tags = {**backfill_tags([run.partition for run in runs if run.partition]), **tags}
     emit(
         {
             "event": "plan",
