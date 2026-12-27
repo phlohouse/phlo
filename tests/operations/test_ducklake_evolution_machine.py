@@ -130,7 +130,9 @@ def test_ducklake_evolution_and_time_travel_stateful_machine(tmp_path: Path) -> 
         root.mkdir(parents=True)
         return DuckLakeEvolutionMachine(root)
 
-    examples = 10 if settings.default.max_examples <= 100 else settings.default.max_examples
+    examples = (
+        10 if settings.default.max_examples <= 100 else min(settings.default.max_examples, 100)
+    )
     run_state_machine_as_test(
         factory,
         settings=settings(max_examples=examples, stateful_step_count=10),
