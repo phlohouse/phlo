@@ -7,25 +7,33 @@ exactly would happen, and it happens when the person presses the button
 
 from __future__ import annotations
 
+import asyncio
 import difflib
 import shlex
-from collections.abc import Awaitable, Callable, Mapping
+from bisect import insort
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 from phlo import project_files
-from phlo.capabilities.model_providers import ModelTool
+from phlo.capabilities.model_providers import ModelTool, ModelUnavailable
 from phlo.hostjobs.kinds import AFileText, AShellCommand, ManyLoads
 from pydantic import ValidationError
 
 from phlo_api.api.operation_controls import project_root
 from phlo_api.assistant.asking import CODE, FILE_DATA, TEXT, Asking, answer_shape
+from phlo_api.assistant.descriptions import columns_of_people, drafting
 from phlo_api.assistant.lookups import LookupRefused
 
 _MOST_OFFERS = 6
 # As many as one change holds.
 _MOST_MODELS = 20
 _LONGEST_TEXT = 100 * 1024
+# More of them make a list that nobody reads. The rest can come after these are saved.
+_MOST_DESCRIBED = 50
+# A company's model answers several questions at once. One's own server has them wait.
+_AT_ONCE = 4
+_LONGEST_WORDS = 2000
 _YES = {"yes", "true", "1"}
 
 _PATH = {"type": "string", "description": "From the project's folder, such as workflows/shop.py"}
@@ -81,6 +89,24 @@ _LOAD = ModelTool(
         why=_WHY,
     ),
 )
+_WORDS = ModelTool(
+    "offer_descriptions",
+    "Draft what tables and their columns are, for all of them at once, and offer to save it. "
+    "The page shows every draft, and the person can change each before saving. It can take "
+    "minutes, so use it once, and do not look at the tables first.",
+    answer_shape(
+        tables={
+            "type": "string",
+            "description": "schema.table, several with commas between them. Empty for every table.",
+        },
+        rewrite={
+            "type": "string",
+            "description": "yes to also write anew what has a description already. "
+            "Only when the person asks for that.",
+        },
+        why=_WHY,
+    ),
+)
 _COMMAND = ModelTool(
     "offer_command",
     "Offer to run a shell command in the project's folder, as a button for the person. "
@@ -100,6 +126,7 @@ def tools_for(asking: Asking) -> list[ModelTool]:
     files = may.code and asking.assistant.settings.show_files
     offers = [
         *((_EDIT,) if files else ()),
+        *((_WORDS,) if may.code else ()),
         *((_LOAD,) if may.loads else ()),
         *((_COMMAND,) if may.here else ()),
     ]
@@ -130,16 +157,20 @@ class Project:
         asking: Asking,
         step: Callable[[str, str], Awaitable[None]],
         asset_of: Callable[[str], str],
+        assets: Sequence[str],
+        so_far: Callable[[], Awaitable[None]],
     ) -> None:
         self.asking = asking
         self.offers: list[dict[str, Any]] = []
         self._step, self._asset_of = step, asset_of
+        self._assets, self._so_far = assets, so_far
         self.does: dict[str, Callable[[Mapping[str, str]], Awaitable[str]]] = {
             "list_files": self._list,
             "read_file": self._read,
             "search_files": self._search,
             "offer_edit": self._edit,
             "offer_load": self._load,
+            "offer_descriptions": self._describe,
             "offer_command": self._command,
             "take_back_offers": self._take_back,
         }
@@ -245,6 +276,120 @@ class Project:
         await self._step("offer", f"Loading {', '.join(details['tables'])}{days}")
         return _OFFERED
 
+    async def _describe(self, given: Mapping[str, str]) -> str:
+        if self._of_kind("descriptions"):
+            raise LookupRefused("You offered descriptions already. Let the person save them first.")
+        names = [name.strip() for name in given["tables"].split(",") if name.strip()]
+        rewrite = given["rewrite"].strip().lower() in _YES
+        assets = list(dict.fromkeys(self._asset_of(name) for name in names)) or self._assets
+        await self._step("table", "Which tables and columns have no description")
+        todo = await self._to_describe(assets, rewrite, named=bool(names))
+        if not todo:
+            return "All of that has a description already. With rewrite, they are written anew."
+        now, later = todo[:_MOST_DESCRIBED], todo[_MOST_DESCRIBED:]
+        drafts: list[dict[str, Any]] = []
+        trouble = await self._draft(now, drafts, rewrite, _line(given["why"]))
+        if not drafts:
+            raise LookupRefused(trouble or "The model wrote nothing that can be used.")
+        columns = [(one["table"], column) for one in drafts for column in one["columns"]]
+        await self._step("offer", f"Drafts for {len(drafts)} tables, {len(columns)} columns")
+        unsure = [
+            f"{one['table']}: {one['description']['unsure']}"
+            for one in drafts
+            if one["description"] and one["description"]["unsure"]
+        ]
+        unsure += [
+            f"{table}.{one['name']}: {one['unsure']}" for table, one in columns if one["unsure"]
+        ]
+        said = [
+            f"The page now shows drafts for {len(drafts)} tables and {len(columns)} columns, with "
+            "a button that saves them. The person can change or leave out each one first. "
+            "Do not write them in your answer.",
+        ]
+        if unsure:
+            said += [f"The drafts say that {len(unsure)} need a look, such as:", *unsure[:8]]
+        if later and rewrite:
+            # These have descriptions, so nothing but their names tells which are still to come.
+            names = [table["relation"] or table["id"] for table in later]
+            said.append(
+                f"{len(later)} more are to come once these are saved. Name them in your answer, "
+                f"so that you know which: {', '.join(names)}"
+            )
+        elif later:
+            said.append(f"{len(later)} more tables have none. Offer those once these are saved.")
+        if trouble:
+            said.append(f"It stopped before all were drafted: {trouble}")
+        return "\n".join(said)
+
+    async def _to_describe(
+        self, assets: Sequence[str], rewrite: bool, *, named: bool
+    ) -> list[dict[str, Any]]:
+        """The tables that something is to be said about."""
+        found: dict[str, dict[str, Any]] = {}
+
+        async def look(asset: str) -> None:
+            try:
+                table = await self.asking.lookups.table(asset)
+            except LookupRefused:
+                if named:
+                    raise
+                return
+            # Phlo also keeps track of things that are no table, such as a file it writes.
+            if table["relation"] is None and not named:
+                return
+            said = [table["description"], *(one["description"] for one in columns_of_people(table))]
+            if rewrite or not all(said):
+                found[asset] = table
+
+        await _some_at_once(assets, look, _AT_ONCE)
+        return [found[asset] for asset in assets if asset in found]
+
+    async def _draft(
+        self,
+        tables: Sequence[dict[str, Any]],
+        drafted: list[dict[str, Any]],
+        rewrite: bool,
+        why: str,
+    ) -> str | None:
+        """Draft all of it, and say why when the model gave up before the end."""
+
+        async def draft(table: dict[str, Any]) -> None:
+            before = {column["name"]: column["description"] for column in table["columns"]}
+            wanted = [
+                column
+                for column in columns_of_people(table)
+                if rewrite or not column["description"]
+            ]
+            result: dict[str, Any] = {"columns": []}
+            whole = rewrite or not table["description"]
+            async for _ in drafting(self.asking, table, wanted, result, whole=whole):
+                pass
+            about = result.get("description") or {"text": ""}
+            if about["text"] or result["columns"]:
+                words: dict[str, Any] = {
+                    "asset_id": table["id"],
+                    "table": table["relation"] or table["id"],
+                    "description": _words(about, table["description"]) if about["text"] else None,
+                    "columns": [
+                        {"name": one["name"], **_words(one, before[one["name"]])}
+                        for one in result["columns"]
+                    ],
+                }
+                # They come in as they are ready, and people look for a name.
+                insort(drafted, words, key=lambda one: one["table"])
+                if not self._of_kind("descriptions"):
+                    self._add(kind="descriptions", why=why, tables=drafted)
+            # Whoever stops it keeps what is there.
+            await self._so_far()
+            await self.asking.doing(f"Described {len(drafted)} of {len(tables)} tables")
+
+        at_once = 1 if self.asking.assistant.writer.stays_here else _AT_ONCE
+        try:
+            await _some_at_once(tables, draft, at_once)
+        except ModelUnavailable as exc:
+            return str(exc)
+        return None
+
     async def _command(self, given: Mapping[str, str]) -> str:
         command = given["command"].strip()
         _fits(AShellCommand, command=command)
@@ -278,6 +423,29 @@ _OFFERED = (
 )
 # What becomes of an offer: the change it was kept as, the host's job, and the one that undid it.
 _NOT_DONE: Mapping[str, Any] = {"change": None, "job": None, "undo_job": None}
+
+
+async def _some_at_once[T](
+    items: Sequence[T], work: Callable[[T], Awaitable[None]], most: int
+) -> None:
+    """Work on all of ``items``. The first that goes wrong ends the others."""
+    left = iter(items)
+
+    async def worker() -> None:
+        for item in left:
+            await work(item)
+
+    workers = [asyncio.create_task(worker()) for _ in range(most)]
+    try:
+        await asyncio.gather(*workers)
+    finally:
+        for one in workers:
+            one.cancel()
+        await asyncio.gather(*workers, return_exceptions=True)
+
+
+def _words(draft: Mapping[str, str], before: str | None) -> dict[str, Any]:
+    return {"text": draft["text"][:_LONGEST_WORDS], "unsure": draft["unsure"], "before": before}
 
 
 def _paths(offer: Mapping[str, Any]) -> list[str]:

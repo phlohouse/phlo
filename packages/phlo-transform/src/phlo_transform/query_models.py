@@ -71,12 +71,14 @@ class QueryModels:
         target = models / NAMESPACE / f"{model}.sql"
         words = plan_words(
             project.resolve(),
-            WordsFor(
-                table=f"{NAMESPACE}.{model}",
-                asset=model,
-                description=about or f"Made from {origin}.",
-                columns=columns or {},
-            ),
+            [
+                WordsFor(
+                    table=f"{NAMESPACE}.{model}",
+                    asset=model,
+                    description=about or f"Made from {origin}.",
+                    columns=columns or {},
+                )
+            ],
         )
         return [
             PromotedFile(

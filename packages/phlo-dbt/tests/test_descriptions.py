@@ -35,8 +35,7 @@ def _words(**more: object) -> WordsFor:
 def test_words_go_in_the_file_that_has_the_model(folder: Path) -> None:
     (folder / "schema.yml").write_text(SCHEMA)
     said = _words(description="One row per order.", columns={"ID": "Its number.", "city": "Where."})
-    planned = plan_descriptions(folder.parents[1], [folder], said)
-    assert planned is not None
+    planned, _ = plan_descriptions(folder.parents[1], [folder], [said])
     (file,) = planned
     assert file.path == "dbt/models/schema.yml"
     assert (
@@ -58,15 +57,16 @@ models:
 
 
 def test_a_model_without_a_file_gets_one(folder: Path) -> None:
-    planned = plan_descriptions(folder.parents[1], [folder], _words(columns={"id": "Its number."}))
-    assert planned is not None
+    planned, _ = plan_descriptions(
+        folder.parents[1], [folder], [_words(columns={"id": "Its number."})]
+    )
     assert planned[0].path == "dbt/models/orders.yml"
     assert "description: Its number." in planned[0].content
 
 
 def test_a_model_of_another_tool_is_not_dbts(folder: Path) -> None:
     other = WordsFor("gold.a", "a", "transforms/a.sql", description="A.")
-    assert plan_descriptions(folder.parents[1], [folder], other) is None
+    assert plan_descriptions(folder.parents[1], [folder], [other]) == ([], [other])
 
 
 def test_words_about_a_version_go_to_that_version(folder: Path) -> None:
@@ -84,9 +84,8 @@ def test_words_about_a_version_go_to_that_version(folder: Path) -> None:
         columns={"id": "Its new number."},
     )
 
-    planned = plan_descriptions(folder.parents[1], [folder], said)
+    planned, _ = plan_descriptions(folder.parents[1], [folder], [said])
 
-    assert planned is not None
     assert planned[0].path == "dbt/models/schema.yml"
     (orders,) = yaml.safe_load(planned[0].content)["models"]
     assert orders["description"] == "Orders."

@@ -461,7 +461,7 @@ describe('the chat', () => {
       await press('Run it')
       expect(await screen.findByText('It ran.')).toBeTruthy()
       expect(api.doOffer).toHaveBeenCalledWith({
-        data: { env: 'prod', id: 'q1', number: 0, keep: false },
+        data: { env: 'prod', id: 'q1', number: 0, keep: false, words: [] },
       })
       expect(await screen.findByText('All is well.')).toBeTruthy()
       expect(api.askAssistant.mock.calls[1][0].data.ask).toMatchObject({
@@ -526,6 +526,79 @@ describe('the chat', () => {
       expect(api.doOffer.mock.calls[0][0].data.keep).toBe(true)
       expect(await screen.findByText('Try it on a copy next.')).toBeTruthy()
       expect(api.askAssistant).toHaveBeenCalledTimes(2)
+    })
+
+    describe('descriptions', () => {
+      const draft = { unsure: '', before: null }
+      const drafts = {
+        ...notDone,
+        kind: 'descriptions' as const,
+        tables: [
+          {
+            asset_id: 'sales',
+            table: 'gold.sales',
+            description: { ...draft, text: 'One row per day.' },
+            columns: [
+              { ...draft, name: 'city', text: 'The city.' },
+              { ...draft, name: 'amount', text: 'Paid.', unsure: 'In euros?' },
+            ],
+          },
+          {
+            asset_id: 'orders',
+            table: 'raw.orders',
+            description: null,
+            columns: [{ ...draft, name: 'id', text: 'Its number.' }],
+          },
+        ],
+      }
+      const show = async () => {
+        api.askAssistant.mockResolvedValueOnce(offering(drafts))
+        api.askAssistant.mockResolvedValue(
+          ask({ ...answer, id: 'q2', goes_on: true, result: null }),
+        )
+        render(<ChatPanel />)
+        await say('Describe everything{Enter}')
+        await screen.findByText('Describe 2 tables, 3 columns')
+      }
+
+      it('saves them as someone left them', async () => {
+        await show()
+        await press('Change the draft for city')
+        const field = screen.getByRole('textbox', {
+          name: 'Description of city',
+        })
+        await userEvent.clear(field)
+        await userEvent.type(field, 'Where they live.{Enter}')
+        await press('Leave out id')
+        api.doOffer.mockResolvedValue(offering({ ...drafts, change: 'c9' }))
+        await press('Save 3 descriptions')
+        expect(api.doOffer.mock.calls[0][0].data.words).toEqual([
+          { asset_id: 'sales', column: 'city', text: 'Where they live.' },
+          { asset_id: 'orders', column: 'id', text: '' },
+        ])
+        await screen.findByRole('link', { name: 'Open the change' })
+        expect(screen.queryByRole('button', { name: /^Save/ })).toBeNull()
+        expect(
+          screen.queryByRole('button', { name: /^Change the draft/ }),
+        ).toBeNull()
+      })
+
+      it('shows only those to check, and puts one back', async () => {
+        await show()
+        await press('Show only those')
+        expect(screen.getByText('Not sure. In euros?')).toBeTruthy()
+        expect(screen.queryByText('The city.')).toBeNull()
+        await press('Leave out amount')
+        expect(
+          screen.getByRole('button', { name: 'Save 3 descriptions' }),
+        ).toBeTruthy()
+        await press('Put amount back')
+        await press('Show all')
+        expect(screen.getByText('The city.')).toBeTruthy()
+        expect(
+          screen.getByRole('button', { name: 'Save 4 descriptions' }),
+        ).toBeTruthy()
+      })
     })
 
     it.each([

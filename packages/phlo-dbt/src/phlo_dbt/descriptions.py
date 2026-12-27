@@ -5,48 +5,67 @@ This module never imports dbt, so the Phlo API can plan a change without loading
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Collection, Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
 import yaml
 from phlo.description_files import PlannedFile, WordsFor
-from phlo.yaml_edit import add, put
+from phlo.yaml_edit import Add, Put, edit
 from phlo.yaml_reader import load_yaml
 
 
 def plan_descriptions(
-    project: Path, folders: Sequence[Path], words: WordsFor
-) -> list[PlannedFile] | None:
-    """The file that describes the model with ``words`` in it, or None when it is not dbt's."""
+    project: Path, folders: Sequence[Path], several: Sequence[WordsFor]
+) -> tuple[list[PlannedFile], list[WordsFor]]:
+    """The files that describe models with the new words in them, and the words that are not
+    for a dbt model."""
     project = project.resolve()
-    model = project / (words.model_file or "")
-    folder = next((path for path in folders if model.is_relative_to(path.resolve())), None)
-    if folder is None or not model.is_file():
-        return None
-    name = model.stem
-    found = next(_entries(folder.resolve(), name), None)
-    if found is None:
-        path = model.with_suffix(".yml")
+    ours: dict[Path, dict[str, WordsFor]] = {}
+    left = []
+    for words in several:
+        model = project / (words.model_file or "")
+        folder = next((path for path in folders if model.is_relative_to(path.resolve())), None)
+        if folder is None or not model.is_file():
+            left.append(words)
+        else:
+            ours.setdefault(folder.resolve(), {})[model.stem] = words
+    edits: dict[Path, list[Put | Add]] = {}
+    for folder, by_name in ours.items():
+        there: dict[str, tuple[Path, list[str | int], dict[str, Any]]] = {}
+        for name, path, at, entry in _entries(folder, by_name):
+            there.setdefault(name, (path, at, entry))
+        for name, words in by_name.items():
+            if name in there:
+                path, at, entry = there[name]
+                edits.setdefault(path, []).extend(_edits(at, entry, words))
+            else:
+                path = (project / (words.model_file or "")).with_suffix(".yml")
+                edits.setdefault(path, []).append(Add(["models"], [_entry(name, words)]))
+    planned = []
+    for path, changes in edits.items():
         text = path.read_text(encoding="utf-8") if path.is_file() else "version: 2\n"
-        text = add(text, ["models"], _entry(name, words))
-        return [PlannedFile(path.relative_to(project).as_posix(), text)]
-    path, at, entry = found
-    text = path.read_text(encoding="utf-8")
+        planned.append(PlannedFile(path.relative_to(project).as_posix(), edit(text, changes)))
+    return planned, left
+
+
+def _edits(at: list[str | int], entry: dict[str, Any], words: WordsFor) -> Iterator[Put | Add]:
     if words.description is not None:
-        text = put(text, [*at, "description"], words.description)
+        yield Put([*at, "description"], words.description)
     known = {
         str(column.get("name", "")).lower(): position
         for position, column in enumerate(entry.get("columns") or [])
         if isinstance(column, dict)
     }
+    new = []
     for column, said in words.columns.items():
         position = known.get(column.lower())
         if position is None:
-            text = add(text, [*at, "columns"], {"name": column, "description": said})
+            new.append({"name": column, "description": said})
         else:
-            text = put(text, [*at, "columns", position, "description"], said)
-    return [PlannedFile(path.relative_to(project).as_posix(), text)]
+            yield Put([*at, "columns", position, "description"], said)
+    if new:
+        yield Add([*at, "columns"], new)
 
 
 def _entry(name: str, words: WordsFor) -> dict[str, Any]:
@@ -58,8 +77,10 @@ def _entry(name: str, words: WordsFor) -> dict[str, Any]:
     }
 
 
-def _entries(folder: Path, name: str) -> Iterator[tuple[Path, list[str | int], dict[str, Any]]]:
-    """Each place where dbt's YAML already says something about the model in the file ``name``."""
+def _entries(
+    folder: Path, names: Collection[str]
+) -> Iterator[tuple[str, Path, list[str | int], dict[str, Any]]]:
+    """Each place where dbt's YAML already says something about the models in the files ``names``."""
     for path in sorted([*folder.rglob("*.yml"), *folder.rglob("*.yaml")]):
         try:
             data = load_yaml(path.read_text(encoding="utf-8"))
@@ -71,12 +92,13 @@ def _entries(folder: Path, name: str) -> Iterator[tuple[Path, list[str | int], d
                 continue
             # What a version does not say itself, dbt takes from the model.
             for position, version in enumerate(entry.get("versions") or ()):
-                if isinstance(version, dict) and name == str(
-                    version.get("defined_in") or f"{entry.get('name')}_v{version.get('v')}"
-                ):
-                    yield path, ["models", index, "versions", position], version
-            if entry.get("name") == name:
-                yield path, ["models", index], entry
+                if not isinstance(version, dict):
+                    continue
+                name = str(version.get("defined_in") or f"{entry.get('name')}_v{version.get('v')}")
+                if name in names:
+                    yield name, path, ["models", index, "versions", position], version
+            if entry.get("name") in names:
+                yield str(entry["name"]), path, ["models", index], entry
 
 
 __all__ = ["plan_descriptions"]

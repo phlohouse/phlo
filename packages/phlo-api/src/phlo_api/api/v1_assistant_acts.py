@@ -8,6 +8,7 @@ on its own page, and leaves the same records.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Path, Query, Request
@@ -15,11 +16,13 @@ from phlo.asks import Ask
 from phlo.hostjobs import store
 from phlo.hostjobs.kinds import KINDS
 from phlo.project_files import NEW, digest
+from pydantic import Field
 
 from phlo_api.api.operation_controls import project_root, require_scope
 from phlo_api.api.page_origin import why_not_from_here
 from phlo_api.api.v1_assistant import AskView, _person, _store, view_of
 from phlo_api.api.v1_changes import NewChange, NewText, keep_change, put_live, review_required
+from phlo_api.api.v1_descriptions import NewDescriptions, Words, keep_descriptions
 from phlo_api.api.v1_host_jobs import ask_host, require_helper
 from phlo_api.errors import (
     ConflictError,
@@ -37,9 +40,19 @@ _KINDS = {"load": "runs.many", "file": "files.write", "command": "commands.run"}
 _LOADS = ("tables", "first_day", "last_day", "onwards")
 
 
+class OwnWords(WireModel):
+    asset_id: str = Field(max_length=512)
+    # None for the table itself.
+    column: str | None = Field(default=None, max_length=512)
+    text: Words
+
+
 class Doing(WireModel):
     # Keep the change to the models without putting it live, to try or to review it first.
     keep: bool = False
+    # For descriptions: what each one says now that the person has looked at them, or an empty
+    # text to leave it out. One that is not named here is saved as it was drafted.
+    words: list[OwnWords] = Field(default_factory=list, max_length=20_000)
 
 
 async def _offer(request: Request, ask_id: str, number: int) -> tuple[Ask, dict[str, Any]]:
@@ -102,6 +115,8 @@ async def v1_assistant_offer_do(
     kind = offer["kind"]
     if kind == "models":
         await _change_models(request, env, ask, number, offer, keep=body.keep)
+    elif kind == "descriptions":
+        await _describe(request, env, ask, number, offer, body.words)
     elif kind == "file":
         file = offer["files"][0]
         details = {
@@ -148,16 +163,97 @@ async def v1_assistant_offer_undo(
 async def _change_models(
     request: Request, env: Environment, ask: Ask, number: int, offer: dict[str, Any], *, keep: bool
 ) -> None:
-    """Keep the new SQL as a change, and put it live where the project and the person allow it."""
+    """Change models to the SQL that was offered."""
     first, *others = (NewText(model=file["model"], sql=file["content"]) for file in offer["files"])
     note = offer["why"] or "Suggested by Ask phlo"
-    # The rights of the pages that do the same.
-    await enforce_http_operation(request, HTTP_ROUTE_MANIFEST["v1_change_create"], {"env": env})
-    await _claim(ask, number, "change", None)
-    try:
+
+    async def write() -> dict[str, Any]:
         body = NewChange(model=first.model, sql=first.sql, also=others, note=note)
         before = {file["model"]: file["before"] for file in offer["files"]}
-        change = (await keep_change(request, body, env, written_for=before))["id"]
+        return await keep_change(request, body, env, written_for=before)
+
+    await _put_live(request, env, ask, number, "v1_change_create", write, keep=keep)
+
+
+async def _describe(
+    request: Request,
+    env: Environment,
+    ask: Ask,
+    number: int,
+    offer: dict[str, Any],
+    own: list[OwnWords],
+) -> None:
+    """Save the drafts, with the words that the person put in their place."""
+    drafts = {
+        (table["asset_id"], one.get("name")): one
+        for table in offer["tables"]
+        for one in ([table["description"]] if table["description"] else []) + table["columns"]
+    }
+    texts = {key: draft["text"] for key, draft in drafts.items()}
+    for word in own:
+        if (word.asset_id, word.column) not in texts:
+            raise UnprocessableInputError(
+                f"There is no draft for {word.column or word.asset_id} in this offer."
+            )
+        texts[word.asset_id, word.column] = word.text
+    said: dict[str, NewDescriptions] = {}
+    for (asset, column), text in texts.items():
+        if not text:
+            continue
+        table = said.setdefault(asset, NewDescriptions(asset_id=asset))
+        if column is None:
+            table.description = text
+        else:
+            table.columns[column] = text
+    if not said:
+        raise UnprocessableInputError("All of them are left out, so there is nothing to save.")
+
+    async def write() -> dict[str, Any]:
+        before = {key: draft["before"] for key, draft in drafts.items()}
+        change = await keep_descriptions(request, env, list(said.values()), before)
+        # The chat shows, and goes on from, what was saved and not what was drafted.
+        saved = [
+            _as_saved(table, said[table["asset_id"]])
+            for table in offer["tables"]
+            if table["asset_id"] in said
+        ]
+        await asyncio.to_thread(
+            _store().change_offer, ask.id, number, "tables", offer["tables"], saved
+        )
+        return change
+
+    await _put_live(request, env, ask, number, "v1_descriptions_save", write)
+
+
+def _as_saved(table: dict[str, Any], said: NewDescriptions) -> dict[str, Any]:
+    about = table["description"]
+    return {
+        **table,
+        "description": {**about, "text": said.description} if said.description else None,
+        "columns": [
+            {**one, "text": said.columns[one["name"]]}
+            for one in table["columns"]
+            if one["name"] in said.columns
+        ],
+    }
+
+
+async def _put_live(
+    request: Request,
+    env: Environment,
+    ask: Ask,
+    number: int,
+    route: str,
+    write: Callable[[], Awaitable[dict[str, Any]]],
+    *,
+    keep: bool = False,
+) -> None:
+    """``write`` a change, and put it live where the project and the person allow it."""
+    # The rights of the page that does the same.
+    await enforce_http_operation(request, HTTP_ROUTE_MANIFEST[route], {"env": env})
+    await _claim(ask, number, "change", None)
+    try:
+        change = (await write())["id"]
     except BaseException:
         await asyncio.to_thread(_store().change_offer, ask.id, number, "change", "asked", None)
         raise
