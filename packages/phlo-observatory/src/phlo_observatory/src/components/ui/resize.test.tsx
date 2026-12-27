@@ -102,7 +102,7 @@ it('moves with the keyboard, and goes back to its usual size', () => {
 it('goes back to its usual size with a double click', () => {
   const { line } = show('before')
   drag(line, 40)
-  fireEvent.doubleClick(line)
+  fireEvent.dblClick(line)
   expect(kept()).toEqual({})
 })
 
