@@ -1,6 +1,6 @@
 # phlo-core-plugins
 
-Core plugins for Phlo (quality checks and source connectors).
+Core plugins for Phlo (quality checks, source connectors, and Ollama for [Ask phlo](https://phlohouse.com/docs/guides/ask-phlo)).
 
 ## Description
 
@@ -36,6 +36,12 @@ This package is **fully auto-configured**:
 | Connector  | Entry Point            | Description                |
 | ---------- | ---------------------- | -------------------------- |
 | `rest_api` | `phlo.plugins.sources` | Generic REST API connector |
+
+## Services
+
+| Service  | What it does                                                                        |
+| -------- | ----------------------------------------------------------------------------------- |
+| `ollama` | Runs a language model for Ask phlo. `phlo assistant use here` adds it when you need it |
 
 ## Usage
 

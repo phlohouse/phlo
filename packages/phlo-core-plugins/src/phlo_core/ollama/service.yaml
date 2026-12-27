@@ -1,0 +1,51 @@
+name: ollama
+description: Runs the language model for Ask phlo
+category: optional
+default: false
+# Ollama asks nobody who they are, so --production closes its port.
+internal: true
+upgrade:
+  retain_storage: true
+  image_change: same-major
+
+# `phlo assistant use here` adds it, for a project on whose computer nobody runs Ollama.
+image: ollama/ollama:0.40.26@sha256:668c3d617fb5909328accbb74eb435e2fde5573a6b8227636c6d90fa0abf52b5
+
+compose:
+  mem_limit: 12g
+  restart: unless-stopped
+  labels:
+    phlo.metrics.enabled: "false"
+    # The models can be downloaded again.
+    phlo.backup.volumes: "false"
+  environment:
+    # Only models on this computer: none of Ollama's that answer over the internet.
+    OLLAMA_NO_CLOUD: "1"
+  ports:
+    # For phlo's commands on this computer only.
+    - "127.0.0.1:${OLLAMA_PORT:-11435}:11434"
+  volumes:
+    - ollama-data:/root/.ollama
+  healthcheck:
+    test: ["CMD", "ollama", "list"]
+    interval: 10s
+    timeout: 10s
+    retries: 12
+
+# The same without a container, with the Ollama of this computer or one that phlo gets.
+dev:
+  cwd: "{project_root}"
+  command: [python, -m, phlo_core.ollama.serve]
+  # A container on a Mac cannot use its graphics processor, so there it always runs like this.
+  not_in_containers_on: [darwin]
+  environment:
+    OLLAMA_HOST: 127.0.0.1:${OLLAMA_PORT:-11435}
+    OLLAMA_NO_CLOUD: "1"
+    # The models may be those of the Ollama app too.
+    OLLAMA_NOPRUNE: "1"
+  health_check: http://127.0.0.1:${OLLAMA_PORT:-11435}/api/version
+
+env_vars:
+  OLLAMA_PORT:
+    default: 11435
+    description: The port of the project's own Ollama on this computer

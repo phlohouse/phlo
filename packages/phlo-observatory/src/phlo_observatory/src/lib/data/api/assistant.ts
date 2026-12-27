@@ -2,7 +2,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { aboutThePage, environmentSchema, phloApi, query } from './client'
-import { forAdmins } from './host'
+import { forAdmins, lookSchema } from './host'
 
 const count = z.number().int().nonnegative()
 const inEnv = z.object({ env: environmentSchema })
@@ -255,6 +255,65 @@ export const chatPartsSchema = z.object({
     .default([]),
 })
 
+const answererSchema = z
+  .object({ provider: z.string(), model: z.string(), where: z.string() })
+  .nullable()
+const bytes = count
+const modelHereSchema = z.object({
+  name: z.string(),
+  title: z.string(),
+  about: z.string(),
+  download_bytes: bytes,
+  memory_bytes: bytes,
+  /** It is on the computer already. */
+  here: z.boolean(),
+})
+const companySchema = z.object({
+  name: z.string(),
+  title: z.string(),
+  key_page: z.string(),
+  suggests: z.string(),
+  has_key: z.boolean(),
+})
+const choicesSchema = z.object({
+  enabled: z.boolean(),
+  writer: answererSchema,
+  chat: answererSchema,
+  /** What it takes to run a model here, or null when nothing installed can. */
+  here: z
+    .object({
+      title: z.string(),
+      running: z.boolean(),
+      program_bytes: bytes,
+      in_container: z.boolean(),
+      suggests: z.string(),
+      models: z.array(modelHereSchema),
+      memory_bytes: bytes.nullable(),
+      free_bytes: bytes.nullable(),
+    })
+    .nullable(),
+  companies: z.array(companySchema),
+})
+export type AssistantChoices = z.infer<typeof choicesSchema>
+export type ModelsHere = NonNullable<AssistantChoices['here']>
+export type Company = z.infer<typeof companySchema>
+/** What a company said of a key: the models that it opens. */
+export const companyModelsSchema = z.object({
+  models: z.array(z.string()),
+  suggests: z.string(),
+})
+
+/** Who can answer, as the lakehouse's computer sees it. Null for someone who may not choose. */
+export const getAssistantChoices = createServerFn({ method: 'GET' })
+  .validator(inEnv)
+  .handler(({ data: { env } }) =>
+    forAdmins(
+      phloApi('api/v1/host-looks/assistant.look', lookSchema(choicesSchema), {
+        env,
+      }),
+    ),
+  )
+
 export const getAssistant = createServerFn({ method: 'GET' })
   .validator(inEnv)
   .handler(({ data: { env } }) =>
@@ -295,31 +354,37 @@ export const stopAsk = createServerFn({ method: 'POST' })
   )
 
 const offerOf = one.extend({ number: count })
-const offerPath = ({ id, number }: { id: string; number: number }) =>
-  `api/v1/assistant/asks/${encodeURIComponent(id)}/offers/${number}`
 
 /** Does one thing that an answer offered, as it was shown. */
 export const doOffer = createServerFn({ method: 'POST' })
   .validator(offerOf.extend({ keep: z.boolean() }))
-  .handler(({ data: { env, keep, ...offer } }) =>
-    phloApi(`${offerPath(offer)}/do?${query({ env })}`, askSchema, {
-      env,
-      body: { keep },
-      headers: aboutThePage(),
-      timeoutMs: 30_000,
-    }),
+  .handler(({ data: { env, id, number, keep } }) =>
+    phloApi(
+      `api/v1/assistant/asks/${encodeURIComponent(id)}/offers/${number}/do?${query({ env })}`,
+      askSchema,
+      {
+        env,
+        body: { keep },
+        headers: aboutThePage(),
+        timeoutMs: 30_000,
+      },
+    ),
   )
 
 /** Writes back what the file said before. */
 export const undoOffer = createServerFn({ method: 'POST' })
   .validator(offerOf)
-  .handler(({ data: { env, ...offer } }) =>
-    phloApi(`${offerPath(offer)}/undo?${query({ env })}`, askSchema, {
-      env,
-      body: {},
-      headers: aboutThePage(),
-      timeoutMs: 30_000,
-    }),
+  .handler(({ data: { env, id, number } }) =>
+    phloApi(
+      `api/v1/assistant/asks/${encodeURIComponent(id)}/offers/${number}/undo?${query({ env })}`,
+      askSchema,
+      {
+        env,
+        body: {},
+        headers: aboutThePage(),
+        timeoutMs: 30_000,
+      },
+    ),
   )
 
 /** Which of the two models: the one that writes, or the one of the chat. */

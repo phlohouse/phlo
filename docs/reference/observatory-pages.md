@@ -6,7 +6,7 @@ Your role decides what you can do on a page. [The roles to start with](auth-and-
 
 ## Home
 
-What needs someone now: each problem once, with how many tables it stops. Below it are things to do when you have a minute, such as making a first backup, and what will run in the next hour. **Ask a question** opens Query, and **Add data** makes a table from a file.
+What needs someone now: each problem once, with how many tables it stops. Below it are things to do when you have a minute, such as making a first backup, and what will run in the next hour. **Write a query** opens Query, and **Add data** makes a table from a file.
 
 **The last 24 hours**, at the top of the list, opens the rest:
 

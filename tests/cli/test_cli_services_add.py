@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import subprocess
 
+import click
 import pytest
 import yaml
 from click.testing import CliRunner
@@ -579,3 +580,61 @@ def test_a_new_service_that_is_only_slow_is_reported_and_kept(
     captured = capsys.readouterr()
     assert "hasura did not answer" in captured.err
     assert "phlo services start" in captured.err
+
+
+@pytest.mark.parametrize("starts", [True, False])
+def test_a_service_beside_the_containers_is_added_and_removed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path, starts: bool
+) -> None:
+    """On a Mac, a language model runs as a process, also in a project with containers."""
+    from phlo.cli.commands.services import add as add_module
+    from phlo.cli.commands.services import processes
+    from phlo.cli.commands.services import remove as remove_module
+
+    models = _service("models")
+    models.dev = {"command": ["serve"], "not_in_containers_on": ["darwin"]}
+
+    class Discovery(FakeDiscovery):
+        def discover(self) -> dict[str, ServiceDefinition]:
+            return {models.name: models}
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sys.platform", "darwin")
+    (tmp_path / ".phlo").mkdir()
+    (tmp_path / ".phlo" / ".gitignore").write_text(SHARED_LAYOUT_MARKER)
+    before = yaml.dump({"services": {"enabled": [], "disabled": []}})
+    (tmp_path / "phlo.yaml").write_text(before)
+    up: set[str] = set()
+
+    def restart(names: list[str]) -> None:
+        up.update(names)
+        if names and not starts:
+            raise click.ClickException("models stopped again.")
+
+    monkeypatch.setattr(processes, "restart", restart)
+    monkeypatch.setattr(processes, "running", lambda _root: sorted(up))
+    monkeypatch.setattr(processes, "stop", lambda names: up.difference_update(names))
+    monkeypatch.setattr(add_module, "ServiceDiscovery", Discovery)
+    monkeypatch.setattr(remove_module, "ServiceDiscovery", Discovery)
+    monkeypatch.setattr(add_module, "project_volumes", lambda _name: set())
+    monkeypatch.setattr(add_module, "remove_new_volumes", lambda *_args: None)
+    for module in (add_module, remove_module):
+        monkeypatch.setattr(module, "remove_containers", lambda *_args: True)
+
+    def no_container(**given: object) -> None:
+        raise AssertionError(f"started in a container: {given}")
+
+    monkeypatch.setattr(add_module, "start_new", no_container)
+
+    added = CliRunner().invoke(add_module.add_cmd, ["models"])
+    if not starts:
+        assert added.exit_code != 0
+        assert "models stopped again" in added.output
+        assert (up, (tmp_path / "phlo.yaml").read_text()) == (set(), before)
+        return
+    assert added.exit_code == 0, added.output
+    assert up == {"models"}
+
+    removed = CliRunner().invoke(remove_module.remove_cmd, ["models", "--yes"])
+    assert removed.exit_code == 0, removed.output
+    assert up == set()

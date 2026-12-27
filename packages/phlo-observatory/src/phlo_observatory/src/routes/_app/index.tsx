@@ -386,7 +386,7 @@ function Home({
                 search={{ env }}
                 className={buttonVariants({ variant: 'outline' })}
               >
-                <SquareTerminalIcon /> Ask a question
+                <SquareTerminalIcon /> Write a query
               </Link>
             ) : null}
             <Link to="/sources" search={{ env }} className={buttonVariants()}>

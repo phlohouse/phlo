@@ -198,6 +198,45 @@ class AMotherDuckDatabase(_Details):
         return self.database or ""
 
 
+# As a model server or a company calls it, such as hf.co/someone/a-model:Q4_K_M.
+_MODEL = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,199}$")]
+
+
+class AModelHere(_Details):
+    """A language model for this computer. Without a name, the one that phlo suggests."""
+
+    model: _MODEL | None = None
+
+    @property
+    def names_it(self) -> str:
+        return self.model or ""
+
+
+class CompanyKey(_Details):
+    """A company with language models, and a key for it unless the project has one."""
+
+    company: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_-]{0,63}$")]
+    key: SecretStr | None = Field(default=None, min_length=1, max_length=4000)
+
+    @property
+    def names_it(self) -> str:
+        return self.company
+
+
+class CompanyModel(CompanyKey):
+    """One of its models."""
+
+    model: _MODEL | None = None
+    # Only for the chat, and not for SQL and drafts.
+    only_chat: bool = False
+
+
+class TurningOff(_Details):
+    """Whether the model on this computer goes too."""
+
+    delete_model: bool = False
+
+
 class AMove(_Details):
     """A move to another stack, and what someone accepted before it."""
 
@@ -518,6 +557,24 @@ def _to_motherduck(details: AMotherDuckDatabase) -> Command:
         ["storage", "use", "motherduck", *chosen, "--stdin", "--yes", "--json"],
         secret_input=details.token.get_secret_value(),
     )
+
+
+def _with_company(first: list[str], details: CompanyKey, *rest: str) -> Command:
+    key = details.key.get_secret_value() if details.key else None
+    return Command(
+        ["assistant", *first, details.company, *rest, *(["--stdin"] if key else []), "--json"],
+        secret_input=key,
+    )
+
+
+def _company_answers(details: CompanyModel) -> Command:
+    model = ["--model", details.model] if details.model else []
+    return _with_company(["chat" if details.only_chat else "use"], details, *model)
+
+
+def _model_here(details: AModelHere) -> Command:
+    model = ["--model", details.model] if details.model else []
+    return Command(["assistant", "use", "here", *model, "--yes", "--json"])
 
 
 def _move(details: AMove) -> Command:
@@ -901,6 +958,52 @@ KINDS: dict[str, HostJobKind] = {
             title="Change settings",
             details=SettingChanges,
             command=lambda details: Command(["settings", "set", *details.changes, "--json"]),
+        ),
+        HostJobKind(
+            name="assistant.look",
+            title="Look at who can help in Observatory",
+            details=Nothing,
+            command=lambda _details: Command(["assistant", "show", "--json"]),
+            alone=False,
+            looks=True,
+        ),
+        HostJobKind(
+            name="assistant.models",
+            title="Try a key for a language model",
+            details=CompanyKey,
+            command=lambda details: _with_company(["models"], details),
+            alone=False,
+        ),
+        HostJobKind(
+            name="assistant.use.here",
+            title="Set up a language model on this computer",
+            details=AModelHere,
+            command=_model_here,
+        ),
+        HostJobKind(
+            name="assistant.use.company",
+            title="Use a company's language model",
+            details=CompanyModel,
+            command=_company_answers,
+        ),
+        HostJobKind(
+            name="assistant.chat.none",
+            title="Have no chat",
+            details=Nothing,
+            command=lambda _details: Command(["assistant", "chat", "none", "--json"]),
+        ),
+        HostJobKind(
+            name="assistant.off",
+            title="Turn Ask phlo off",
+            details=TurningOff,
+            command=lambda details: Command(
+                [
+                    "assistant",
+                    "off",
+                    *(["--delete-model"] if details.delete_model else []),
+                    "--json",
+                ]
+            ),
         ),
         HostJobKind(
             name="access.change",

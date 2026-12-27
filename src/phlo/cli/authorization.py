@@ -119,6 +119,7 @@ MUTATION_COMMANDS: frozenset[str] = frozenset(
         "wap.settle",
         "connect.configure",
         "alerts.configure",
+        "assistant.configure",
         "settings.set",
     }
 )
@@ -229,6 +230,7 @@ COMMAND_RESOURCE_MAP: dict[str, str] = {
     "wap.settle": "lakehouse",
     "connect.configure": "infrastructure",
     "alerts.configure": "infrastructure",
+    "assistant.configure": "infrastructure",
     "settings.set": "infrastructure",
 }
 
@@ -305,6 +307,7 @@ COMMAND_ACTION_MAP: dict[str, str] = {
     "wap.settle": "lakehouse.approve",
     "connect.configure": "infrastructure.configure",
     "alerts.configure": "infrastructure.configure",
+    "assistant.configure": "infrastructure.configure",
 }
 
 

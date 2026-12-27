@@ -122,6 +122,10 @@ _BUILTIN_COMMANDS = {
         "phlo.cli.commands.approved:approved_group",
         "Do what someone approved on a page of Observatory.",
     ),
+    "assistant": (
+        "phlo.cli.commands.assistant:assistant_group",
+        "Choose the language model that helps in Observatory, or turn it off.",
+    ),
     "audit": ("phlo.cli.commands.audit:audit_group", "Inspect local Phlo audit records."),
     "authz": (
         "phlo.cli.commands.authz:authz_group",

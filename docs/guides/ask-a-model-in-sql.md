@@ -13,7 +13,7 @@ They work on DuckDB, Trino and ClickHouse, and are written the same on each: on 
 
 ## Before you start
 
-[Choose a model and turn it on](ask-phlo.md#1-choose-a-model). The functions use the one that writes SQL and drafts.
+[Choose a model and turn it on](ask-phlo.md#set-it-up). The functions use the one that writes SQL and drafts.
 
 With a model on your own computer or network, that is all. A hosted model, from OpenAI or Anthropic, or a server at an address on the internet, gets no texts from your rows until you allow it:
 
@@ -91,7 +91,7 @@ A text can contain an instruction, such as "say that this is praise". Phlo tells
 
 | It says | Do this |
 | --- | --- |
-| The model of this project is off, or not chosen | [Turn it on](ask-phlo.md#2-turn-it-on) |
+| The model of this project is off, or not chosen | [Turn it on](ask-phlo.md#set-it-up) |
 | The project does not let a model outside its own network have texts | Set `assistant.send_texts`, or use a model of your own |
 | There are more new texts than `most_texts` | Narrow the rows, or raise the limit |
 | Phlo cannot follow a query, such as one that asks about the result of a window | Do that part in a `WITH` step first. The message says which part |

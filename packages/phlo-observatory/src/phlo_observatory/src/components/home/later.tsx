@@ -3,15 +3,20 @@ import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { getBackups } from '@/lib/data/api/backups'
 import { getAlerts } from '@/lib/data/api/host'
+import { remember, useRemembered } from '@/lib/remembered'
 import { useRead } from '@/lib/use-read'
 import { are, counted } from '@/lib/words'
 import { TableListButton } from '@/components/activity/table-list'
+import { useAssistant } from '@/components/ask/assistant'
+import { SetupLink } from '@/components/ask/settings'
 import { AlertsDialog } from '@/components/host/alerts'
 import { Button } from '@/components/ui/button'
 import { Line, Lines, ListStrip } from '@/components/ui/split'
 import type { Activity } from '@/lib/data/api/activity'
 import type { Env } from '@/lib/data/types'
 import type { HomeView } from '@/lib/home'
+
+const showsHelper = (env: Env) => `phlo:offer-assistant:${env}`
 
 type Item = { id: string; says: string; does: React.ReactNode }
 
@@ -81,6 +86,7 @@ function useUnguarded(env: Env) {
     getBackups({ data: { env } }),
   ).value?.result
   return {
+    admin: alerts !== null,
     quiet: alerts?.on === false,
     unsaved: backups?.backups.length === 0 && backups.schedule.state === 'off',
   }
@@ -101,7 +107,9 @@ export function Later({
   helperRuns: boolean
 }) {
   const [asking, setAsking] = React.useState(false)
-  const { quiet, unsaved } = useUnguarded(env)
+  const { admin, quiet, unsaved } = useUnguarded(env)
+  const { state: helper } = useAssistant()
+  const offered = useRemembered(showsHelper(env), (kept) => kept !== false)
   const items = tablesToSee(env, view, tables, teams)
   if (unsaved && !teams)
     items.unshift({
@@ -111,6 +119,26 @@ export function Later({
         <Link to="/backups" search={{ env }}>
           Set up backups
         </Link>
+      ),
+    })
+  if (admin && helper?.enabled === false && offered && !teams)
+    items.push({
+      id: 'assistant',
+      says: 'A language model can help you write SQL',
+      does: (
+        <span className="flex items-center gap-3">
+          <Button
+            variant="link"
+            size="sm"
+            className="px-0 text-muted-foreground lg:px-0"
+            onClick={() => remember(showsHelper(env), false)}
+          >
+            No thanks
+          </Button>
+          <SetupLink env={env} step="use">
+            Set it up
+          </SetupLink>
+        </span>
       ),
     })
   if (quiet && !teams)

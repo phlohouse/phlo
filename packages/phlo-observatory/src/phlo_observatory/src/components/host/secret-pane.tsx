@@ -1,6 +1,7 @@
 /** One password or key: who uses it, how old it is, and what can be done with it. */
 import { Link } from '@tanstack/react-router'
 import { CommandLine } from '@/components/activity/command-line'
+import { SetupLink } from '@/components/ask/settings'
 import { ByAdmins } from '@/components/host/ask-block'
 import { Bullets } from '@/components/host/change-dialog'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -20,6 +21,7 @@ import {
   isForBackups,
   isOld,
   markFor,
+  stepFor,
   whatSwappingDoes,
   whyNot,
 } from '@/lib/secrets'
@@ -151,6 +153,26 @@ function Actions({
         Change it in Backups
       </Link>
     )
+  const step = stepFor(secret)
+  if (step)
+    return (
+      <>
+        <Button
+          variant="ghost"
+          disabled={!helperRuns || !secret.has_value}
+          onClick={() => onAsk({ what: 'remove', secret })}
+        >
+          Remove
+        </Button>
+        <SetupLink
+          env={env}
+          step={step}
+          className={buttonVariants({ variant: 'outline' })}
+        >
+          {step === 'chat' ? 'Set up the chat' : 'Set up Ask phlo'}
+        </SetupLink>
+      </>
+    )
   if (secret.made_by === 'phlo')
     return (
       <Button
@@ -199,6 +221,14 @@ function FromPhlo({ secret }: { secret: Secret }) {
 
 function Yours({ secret }: { secret: Secret }) {
   if (isForBackups(secret)) return null
+  if (stepFor(secret))
+    return (
+      <Notice strip>
+        A key alone does nothing. “
+        {stepFor(secret) === 'chat' ? 'Set up the chat' : 'Set up Ask phlo'}”
+        asks who it is from, tries it and lets you choose one of its models.
+      </Notice>
+    )
   return secret.has_value ? (
     <Block title="To change it">
       <ol className="m-0 flex list-decimal flex-col gap-1 pl-4">

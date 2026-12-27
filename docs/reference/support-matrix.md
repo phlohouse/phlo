@@ -716,6 +716,13 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`, `maintenance`.
 - Blockers: none.
 
+### `ollama`
+
+- Target profile: `optional`; target status: `preview`.
+- Current maturity: `preview`; readiness: `not gated`.
+- Applicable gates: none.
+- Blockers: none.
+
 ### `openmetadata`
 
 - Target profile: `outside_v1`; target status: `preview`.

@@ -6,6 +6,7 @@ helpers and the small containers that let them reach a process under its service
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,11 @@ from phlo.yaml_reader import load_yaml
 def is_process(service: ServiceDefinition) -> bool:
     """Whether the service can run without a container."""
     return bool(service.dev.get("command"))
+
+
+def never_in_container(service: ServiceDefinition) -> bool:
+    """Whether the service is a process on this kind of computer, also beside containers."""
+    return is_process(service) and sys.platform in (service.dev.get("not_in_containers_on") or ())
 
 
 def containers_in(services: Iterable[ServiceDefinition]) -> list[ServiceDefinition]:

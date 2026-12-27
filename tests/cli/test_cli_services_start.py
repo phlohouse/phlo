@@ -1278,6 +1278,23 @@ def test_one_service_starts_beside_processes(
     assert ([service.name for service in chosen], sorted(own)) == (starts, as_processes)
 
 
+@pytest.mark.parametrize(("platform", "as_processes"), [("darwin", {"models"}), ("linux", set())])
+def test_what_no_container_can_do_here_runs_beside_them(
+    monkeypatch: pytest.MonkeyPatch, tmp_path, platform: str, as_processes: set[str]
+) -> None:
+    from phlo.cli.commands.services import start as start_module
+
+    (tmp_path / ".phlo").mkdir()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sys.platform", platform)
+    monkeypatch.setattr(start_module.processes, "running", lambda _root: [])
+    models = _service("models")
+    models.dev = {"command": ["serve"], "not_in_containers_on": ["darwin"]}
+    services = [_service("store"), models]
+    assert start_module._beside_processes([], services) == (services, as_processes)
+    assert start_module._beside_processes(["models"], [models]) == ([models], as_processes)
+
+
 def test_services_start_builds_preflight_plan_for_selected_services(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path,

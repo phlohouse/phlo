@@ -212,7 +212,7 @@ def _assistant(providers: Iterable[ModelProviderSpec]) -> tuple[SettingCard, ...
         card(
             "provider",
             "Who writes SQL and drafts",
-            "A model that you run, or a company's. phlo adds none itself.",
+            "A model on this computer or another of yours, or a company's.",
             "own",
             choices=tuple(SettingChoice(spec.name, spec.provider.title) for spec in providers),
         ),

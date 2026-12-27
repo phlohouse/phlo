@@ -12,6 +12,7 @@ import {
   NotebookIcon,
   PlusIcon,
   SearchIcon,
+  SparklesIcon,
   WorkflowIcon,
 } from 'lucide-react'
 import { getAllTables } from '@/lib/data/api/tables'
@@ -19,6 +20,7 @@ import { getNotebookPaths } from '@/lib/data/api/notebooks'
 import { getSavedQueries } from '@/lib/data/api/query'
 import { getPipelineList } from '@/lib/data/api/pipelines'
 import { getIncidentList } from '@/lib/data/api/incidents'
+import { useAssistant } from '@/components/ask/assistant'
 import { cn, formatJobLabel } from '@/lib/utils'
 import { Kbd } from '@/components/ui/separator'
 import { Said } from '@/components/ui/notice'
@@ -98,6 +100,7 @@ function buildCommands(
   env: Env,
   menu: Array<NavArea>,
   canBranch: boolean,
+  canSetUp: boolean,
 ): Array<Cmd> {
   const actions: Array<Cmd> = [
     {
@@ -119,6 +122,19 @@ function buildCommands(
       icon: <GitBranchIcon className="size-4" />,
       run: (nav) =>
         nav({ to: '/branches', search: { env, dialog: 'new-branch' } }),
+    })
+  if (canSetUp)
+    actions.push({
+      id: 'ask-phlo',
+      group: 'Actions',
+      label: 'Set up Ask phlo, the AI helper',
+      hint: 'Choose a model',
+      icon: <SparklesIcon className="size-4" />,
+      run: (nav) =>
+        nav({
+          to: '/settings',
+          search: { env, show: 'assistant', setup: 'use' },
+        }),
     })
   return [
     ...actions,
@@ -246,6 +262,8 @@ function CommandPalette({
 }) {
   const navigate = useNavigate()
   const canBranch = useActionPermission('v1_branch_create').allowed
+  const { state: helper } = useAssistant()
+  const canSetUp = helper?.enabled === false
   const [q, setQ] = React.useState('')
   const [active, setActive] = React.useState(0)
   const [targets, setTargets] = React.useState<Array<Cmd>>([])
@@ -339,8 +357,12 @@ function CommandPalette({
   }, [open, env])
   const { work, missing } = useWork(env, menu, open)
   const all = React.useMemo(
-    () => [...buildCommands(env, menu, canBranch), ...targets, ...work],
-    [targets, work, env, menu, canBranch],
+    () => [
+      ...buildCommands(env, menu, canBranch, canSetUp),
+      ...targets,
+      ...work,
+    ],
+    [targets, work, env, menu, canBranch, canSetUp],
   )
   const results = React.useMemo(
     () => matching(all, q.trim().toLowerCase()),

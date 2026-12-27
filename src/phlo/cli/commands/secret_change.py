@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 import click
@@ -45,7 +45,7 @@ def apply_change(
     if problem := refused_name(name):
         raise click.ClickException(problem)
     phlo_dir = root / ".phlo"
-    stack, reached, broken, made_by_phlo = _reached(root, name)
+    stack, reached, broken, made_by_phlo = reached_by(root, [name])
     if name in made_by_phlo:
         raise user_error(
             f"phlo made {name}, and changes it itself.", run=f"phlo secrets rotate {name}"
@@ -74,10 +74,10 @@ def apply_change(
     return reached
 
 
-def _reached(
-    root: Path, name: str
+def reached_by(
+    root: Path, names: Iterable[str]
 ) -> tuple[rotation.RunningServices, list[str], list[str], set[str]]:
-    """What runs the services, those that read ``name``, the broken ones, and phlo's own secrets."""
+    """What runs the services, those that read ``names``, the broken ones, and phlo's own secrets."""
     from phlo.secret_readers import readers_of_containers
     from phlo.upgrade.engine import subprocess_runner
 
@@ -89,7 +89,7 @@ def _reached(
         return processes, processes.running_services(), [], made
     containers = rotation.RotationStack(root, subprocess_runner)
     services = rotation.installed_services(root)
-    reads = readers_of_containers(root, services).of_any([name])
+    reads = readers_of_containers(root, services).of_any(names)
     running = containers.running_services()
     up = sorted({*running, *containers.restarting_services()} & reads) if running else []
     broken = containers.wait_healthy(up, 0) if up else []

@@ -12,6 +12,10 @@ const kept = new QueryClient({
 /** Read everything again. A test starts with it. */
 export const forgetReads = () => kept.clear()
 
+/** Read this again, on every page that shows it. */
+export const readAgain = (...key: ReadonlyArray<unknown>) =>
+  kept.invalidateQueries({ queryKey: key })
+
 export type Read<T> = {
   value: T | null
   error: string | null

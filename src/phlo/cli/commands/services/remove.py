@@ -11,7 +11,7 @@ from pathlib import Path
 import click
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
-from phlo.cli.commands.services import package_tools
+from phlo.cli.commands.services import package_tools, processes
 from phlo.cli.commands.services.change_plan import (
     ServiceChange,
     chosen,
@@ -48,6 +48,7 @@ from phlo.cli.settings_files import stop_if_edited, write_settings
 from phlo.config.project import clear_config_cache, runs_without_containers
 from phlo.config.project_file import write_project_document
 from phlo.logging import get_logger
+from phlo.plugins.compose.native import forget_stopped
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.runs.recorder import Asked
 
@@ -176,6 +177,7 @@ def remove_cmd(
             # While the Compose file still knows them. Also those that have stopped already,
             # such as a setup job that is done.
             stopped = _stop(phlo_dir, project_name, stops, [*leaving, *left_alone])
+            _stop_processes({*leaving, *left_alone})
         # Only the changed keys' lines are rewritten, so phlo.yaml keeps its comments.
         write_settings(Path.cwd(), change.settings)
         clear_config_cache()
@@ -218,6 +220,15 @@ def _stop(phlo_dir: Path, project_name: str, services: list[str], leaving: list[
     if not stopped:
         click.echo(f"Warning: Could not stop {', '.join(services or leaving)}.", err=True)
     return stopped
+
+
+def _stop_processes(leaving: set[str]) -> None:
+    """Stop those of them that run beside the containers."""
+    root = Path.cwd()
+    if up := sorted(leaving.intersection(processes.running(root))):
+        click.echo(f"Stopping {', '.join(up)}...", err=True)
+        processes.stop(up)
+    forget_stopped(root, leaving)
 
 
 def _forget_uninstalled_service(

@@ -18,6 +18,9 @@
   "src/phlo/application/observability.py": [
     "key"
   ],
+  "src/phlo/cli/commands/assistant.py": [
+    "name"
+  ],
   "src/phlo/cli/commands/services/processes.py": [
     "key.strip()"
   ],

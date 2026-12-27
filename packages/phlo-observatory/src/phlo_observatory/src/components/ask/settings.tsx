@@ -11,9 +11,11 @@ import { useAsk } from '@/lib/use-ask'
 import { useRead } from '@/lib/use-read'
 import { counted, number } from '@/lib/words'
 import { ActionButton } from '@/components/phlo/action-button'
+import { buttonVariants } from '@/components/ui/button'
 import { FactStrip } from '@/components/ui/facts'
 import { ListPad } from '@/components/ui/split'
 import { Notice } from '@/components/ui/notice'
+import type { SetupStep } from '@/components/ask/setup'
 import type { AssistantState } from '@/lib/data/api/assistant'
 import type { Env } from '@/lib/data/types'
 
@@ -49,8 +51,7 @@ function whereTo({ where, stays_here, chat }: AssistantState) {
   if (!stays_here && chat?.where === where)
     return `What people ask goes to ${where}, ${outside}.`
   const sql = `Questions for SQL and drafts go to ${where}, ${stays_here ? 'and nowhere else' : outside}.`
-  if (!chat)
-    return `${sql} There is no chat: that needs a company’s model, which you can choose below.`
+  if (!chat) return `${sql} There is no chat: that needs a company’s model.`
   return chat.where ? `${sql} The chat goes to ${chat.where}, ${outside}.` : sql
 }
 
@@ -109,6 +110,66 @@ function askedBy({ used, answer_seconds }: AssistantState) {
     : `${who}, answered in ${span(answer_seconds)}`
 }
 
+/** Opens the guided setup, from any page. */
+export function SetupLink({
+  env,
+  step,
+  className = 'text-link underline-offset-4 hover:underline',
+  children,
+}: {
+  env: Env
+  step: SetupStep
+  className?: string
+  children: React.ReactNode
+}) {
+  return (
+    <Link
+      to="/settings"
+      search={{ env, show: 'assistant', setup: step }}
+      className={className}
+    >
+      {children}
+    </Link>
+  )
+}
+
+/** What it is for, and the way to turn it on. */
+function TurnOn({ env }: { env: Env }) {
+  return (
+    <ListPad className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line text-[13px]">
+      <span className="min-w-0 flex-1 basis-60 leading-normal">
+        <span className="block font-medium">Ask phlo is off</span>
+        <span className="block max-w-[80ch] text-text-2">
+          A language model can write SQL, describe columns and suggest models
+          and metrics here. It can run on this computer, for free. phlo gets it,
+          tries it and fills in the settings below.
+        </span>
+      </span>
+      <SetupLink env={env} step="use" className={buttonVariants()}>
+        Set it up
+      </SetupLink>
+    </ListPad>
+  )
+}
+
+/** The ways to choose somebody else, or nobody. */
+function Change({ env, chat }: { env: Env; chat: boolean }) {
+  const className = buttonVariants({ variant: 'outline' })
+  return (
+    <>
+      <SetupLink env={env} step="use" className={className}>
+        Change the model
+      </SetupLink>
+      <SetupLink env={env} step="chat" className={className}>
+        {chat ? 'Change the chat' : 'Set up the chat'}
+      </SetupLink>
+      <SetupLink env={env} step="off" className={className}>
+        Turn it off
+      </SetupLink>
+    </>
+  )
+}
+
 /** How the models do now. */
 export function AssistantNow({ env }: { env: Env }) {
   const read = useRead(['assistant-now', env], () =>
@@ -122,7 +183,8 @@ export function AssistantNow({ env }: { env: Env }) {
         {read.error}
       </Notice>
     )
-  if (!state?.enabled) return null
+  if (!state) return null
+  if (!state.enabled) return <TurnOn env={env} />
   const { used, chat } = state
   return (
     <div className="@container shrink-0">
@@ -161,6 +223,7 @@ export function AssistantNow({ env }: { env: Env }) {
         >
           Try it now
         </ActionButton>
+        <Change env={env} chat={chat !== null} />
       </ListPad>
     </div>
   )
@@ -179,13 +242,9 @@ export function KeyRow({ env, chat = false }: { env: Env; chat?: boolean }) {
         </span>
       </span>
       <span className="flex sm:justify-end">
-        <Link
-          to="/passwords"
-          search={{ env }}
-          className="text-link underline-offset-4 hover:underline"
-        >
-          Passwords and keys
-        </Link>
+        <SetupLink env={env} step={chat ? 'chat' : 'use'}>
+          Set the key and model
+        </SetupLink>
       </span>
     </li>
   )
