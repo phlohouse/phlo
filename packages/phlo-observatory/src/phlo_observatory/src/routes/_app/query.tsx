@@ -391,10 +391,11 @@ function Workspace({
         onAsk={setDialog}
       />
       <div className="flex min-h-0 flex-1">
-        <SideList hides aria-label="Tables">
+        <SideList name="query" hides aria-label="Tables">
           {tables}
         </SideList>
         <Split
+          name="query"
           side="detail"
           from="xl"
           picked={beside.picked}

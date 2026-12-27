@@ -22,6 +22,7 @@ import { Kbd } from '@/components/ui/separator'
 import { useRecent } from '@/lib/recent'
 import { cn } from '@/lib/utils'
 import { Heading } from '@/components/ui/heading'
+import { ResizeLine } from '@/components/ui/resize'
 import { Button } from '@/components/ui/button'
 import { useCommandPalette } from './command-palette'
 import { KeyboardShortcuts } from './keyboard-shortcuts'
@@ -131,7 +132,7 @@ export function QuickActionsButton() {
     >
       <SearchIcon className="size-4" />
       <span>Search or do</span>
-      <Kbd className="ml-auto">⌘K</Kbd>
+      <Kbd className="ml-auto @max-[235px]/menu:hidden">⌘K</Kbd>
     </Button>
   )
 }
@@ -339,7 +340,7 @@ export function Sidebar({
     <nav
       aria-label="Primary navigation"
       data-check="menu"
-      className="flex h-full w-[248px] shrink-0 flex-col gap-3 px-2.5 py-3"
+      className="@container/menu relative flex h-full w-(--menu-width) shrink-0 flex-col gap-3 px-2.5 py-3"
     >
       <EnvSwitcher env={env} />
       <div className="flex flex-col gap-2">
@@ -410,6 +411,12 @@ export function Sidebar({
         </div>
         <ThemeSwitch />
       </div>
+      <ResizeLine
+        name="menu"
+        label="Width of the menu"
+        sizes="from-right-edge"
+        className="block"
+      />
     </nav>
   )
 }

@@ -139,6 +139,7 @@ function Found({
   }
   return (
     <Split
+      name="move"
       picked={pick !== undefined}
       list={
         <>

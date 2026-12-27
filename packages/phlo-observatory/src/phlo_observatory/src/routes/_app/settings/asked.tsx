@@ -99,6 +99,7 @@ function Asked({ items }: { items: Array<RecordedAsk> }) {
         meta={items.length === 200 ? 'The last 200' : undefined}
       />
       <Split
+        name="asked"
         picked={pick !== undefined && picking.row !== undefined}
         list={
           <DataTable

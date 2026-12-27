@@ -375,7 +375,7 @@ export function NotificationsButton({ env }: { env: string }) {
         ) : null}
       </Button>
       <Dialog open={open} onOpenChange={show}>
-        <DialogContent className="top-0 left-0 h-dvh max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-r border-line lg:top-2 lg:left-[248px] lg:h-[calc(100dvh-1rem)] lg:w-[450px] lg:max-w-[calc(100vw-256px)] lg:rounded-xl">
+        <DialogContent className="top-0 left-0 h-dvh max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-r border-line lg:top-2 lg:left-(--menu-width) lg:h-[calc(100dvh-1rem)] lg:w-[450px] lg:max-w-[calc(100vw-var(--menu-width)-8px)] lg:rounded-xl">
           <DialogHeader className="px-5 pt-4 pb-3">
             <DialogTitle className="flex items-center gap-2 text-[13px]">
               <BellIcon className="size-4 text-muted-foreground" />

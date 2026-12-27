@@ -221,6 +221,7 @@ function AuditLog({ page }: { page: Page }) {
         }
       />
       <Split
+        name="audit-log"
         side="detail"
         picked={pick !== undefined && picking.row !== undefined}
         list={

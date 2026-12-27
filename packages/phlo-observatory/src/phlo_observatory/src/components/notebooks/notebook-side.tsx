@@ -325,9 +325,10 @@ export function NotebookSide({
 }) {
   return (
     <SidePanel
+      name="notebook"
+      usual={290}
       from="xl"
       aria-label="About this notebook"
-      className="xl:w-[290px]"
     >
       <Contents {...contents} />
       <Reads env={env} reads={reads} />

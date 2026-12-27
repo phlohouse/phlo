@@ -277,6 +277,7 @@ function Found({
   }
   return (
     <Split
+      name="upgrades"
       picked={pick !== undefined}
       list={
         <>

@@ -161,6 +161,7 @@ function TablesPage() {
         <DroppedTables env={env} onClose={() => set({ dropped: undefined })} />
       ) : null}
       <Split
+        name="tables"
         picked={pick !== undefined}
         list={
           <>

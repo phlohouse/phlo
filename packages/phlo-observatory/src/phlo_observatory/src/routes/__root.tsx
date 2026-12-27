@@ -5,6 +5,7 @@ import {
   Scripts,
   createRootRoute,
 } from '@tanstack/react-router'
+import { sizesInitScript } from '@/lib/sizes'
 import { ThemeProvider, themeInitScript } from '@/lib/theme'
 import { TooltipProvider } from '@/components/ui/menu'
 import type { ReactNode } from 'react'
@@ -29,7 +30,7 @@ export const Route = createRootRoute({
       { rel: 'icon', href: '/favicon.ico', sizes: 'any' },
       { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
     ],
-    scripts: [{ children: themeInitScript }],
+    scripts: [{ children: themeInitScript }, { children: sizesInitScript }],
   }),
   component: RootComponent,
 })

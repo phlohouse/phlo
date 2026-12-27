@@ -287,7 +287,7 @@ function EmptyPage({
         </Button>
       </header>
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <SideList aria-label="Notebook files" className="lg:w-[240px]">
+        <SideList name="notebooks" aria-label="Notebook files">
           <NotebookExplorer
             env={env}
             paths={workspace.list.items.map((item) => item.path)}
@@ -978,7 +978,7 @@ function NotebookWorkspace({
           }}
         />
         <div className="flex min-h-0 flex-1">
-          <SideList hides aria-label="Notebook files" className="lg:w-[240px]">
+          <SideList name="notebooks" hides aria-label="Notebook files">
             {sidebar}
           </SideList>
           <div className="flex min-w-0 flex-1 flex-col overflow-y-auto xl:flex-row xl:overflow-hidden">

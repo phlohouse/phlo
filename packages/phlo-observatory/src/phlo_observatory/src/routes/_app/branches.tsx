@@ -654,6 +654,7 @@ function BranchesPage() {
         <WapRuns key={env} env={env} />
       ) : (
         <Split
+          name="branches"
           picked={selectedName !== undefined}
           list={
             <BranchList
