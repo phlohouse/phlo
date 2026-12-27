@@ -18,17 +18,18 @@ import tempfile
 from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import pandas as pd
 import pytest
 
-from phlo_testing.conftest_template import get_conftest_template
-from phlo_testing.execution import MockAssetContext
-from phlo_testing.hooks import MockHookBus
-from phlo_testing.mock_dlt import MockDLTResource, mock_dlt_source
-from phlo_testing.mock_iceberg import MockIcebergCatalog
-from phlo_testing.mock_trino import MockTrinoResource
+if TYPE_CHECKING:
+    import pandas as pd
+
+    from phlo_testing.execution import MockAssetContext
+    from phlo_testing.hooks import MockHookBus
+    from phlo_testing.mock_dlt import MockDLTResource
+    from phlo_testing.mock_iceberg import MockIcebergCatalog
+    from phlo_testing.mock_trino import MockTrinoResource
 
 # --- Mock Resource Fixtures ---
 
@@ -48,6 +49,8 @@ def mock_iceberg_catalog() -> Iterator[MockIcebergCatalog]:
         ...     )
 
     """
+    from phlo_testing.mock_iceberg import MockIcebergCatalog
+
     catalog = MockIcebergCatalog()
     yield catalog
     catalog.close()
@@ -66,6 +69,8 @@ def mock_trino() -> Iterator[MockTrinoResource]:
         ...     cursor.execute("SELECT 1 as id")
 
     """
+    from phlo_testing.mock_trino import MockTrinoResource
+
     trino = MockTrinoResource()
     yield trino
     trino.close()
@@ -84,6 +89,8 @@ def mock_asset_context() -> Iterator[MockAssetContext]:
         ...     assert "test message" in context.logs
 
     """
+    from phlo_testing.execution import MockAssetContext
+
     context = MockAssetContext()
     yield context
 
@@ -91,6 +98,8 @@ def mock_asset_context() -> Iterator[MockAssetContext]:
 @pytest.fixture
 def mock_hook_bus() -> MockHookBus:
     """Provide a mock hook bus without plugin discovery."""
+    from phlo_testing.hooks import MockHookBus
+
     return MockHookBus()
 
 
@@ -197,6 +206,8 @@ def sample_dataframe() -> pd.DataFrame:
         ...     assert len(sample_dataframe) == 3
 
     """
+    import pandas as pd
+
     return pd.DataFrame(
         {
             "id": [1, 2, 3],
@@ -218,6 +229,8 @@ def mock_dlt_source_fixture(sample_dlt_data: list[dict]) -> MockDLTResource:
         ...         # Process record
 
     """
+    from phlo_testing.mock_dlt import mock_dlt_source
+
     return mock_dlt_source(sample_dlt_data, resource_name="test_data")
 
 
@@ -354,6 +367,8 @@ def load_csv_fixture(test_data_dir: Path) -> Callable[[str], pd.DataFrame]:
     """
 
     def _load_csv(filename: str) -> pd.DataFrame:
+        import pandas as pd
+
         filepath = test_data_dir / filename
         if not filepath.exists():
             raise FileNotFoundError(f"Fixture not found: {filepath}")
@@ -416,6 +431,8 @@ def session_catalog() -> Iterator[MockIcebergCatalog]:
         ...     # Shared across all tests
 
     """
+    from phlo_testing.mock_iceberg import MockIcebergCatalog
+
     catalog = MockIcebergCatalog()
     yield catalog
     catalog.close()
@@ -452,4 +469,6 @@ def conftest_template() -> str:
     """
     Provide a ready-to-use conftest.py template for new test directories.
     """
+    from phlo_testing.conftest_template import get_conftest_template
+
     return get_conftest_template()

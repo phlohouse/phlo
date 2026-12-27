@@ -149,82 +149,149 @@ For comprehensive testing patterns and best practices, see:
 
 import importlib
 from importlib.metadata import version
+from typing import TYPE_CHECKING, Any
 
 from phlo.logging import get_logger
 
-# Core mocks
-from phlo_testing.conftest_template import (
-    CONFTEST_TEMPLATE,
-    get_conftest_template,
-)
-from phlo_testing.execution import (
-    AssetTestResult,
-    MockAssetContext,
-    TestAssetExecutor,
-    test_asset_execution,
-    test_asset_with_catalog,
-    test_asset_with_trino,
-)
-from phlo_testing.hooks import (
-    MockHookBus,
-    capture_events,
-    sample_ingestion_event,
-    sample_lineage_event,
-    sample_publish_event,
-    sample_quality_event,
-    sample_service_event,
-    sample_telemetry_event,
-    sample_transform_event,
-)
-from phlo_testing.local_mode import (
-    FixtureRecorder,
-    LocalTestMode,
-    disable_local_test_mode,
-    enable_local_test_mode,
-    get_fixture_dir,
-    is_local_test_mode,
-    local_test,
-    local_test_mode,
-    set_fixture_dir,
-)
-from phlo_testing.mock_dlt import (
-    MockDLTError,
-    MockDLTResource,
-    MockDLTSource,
-    create_mock_dlt_dataframe,
-    mock_dlt_pipeline,
-    mock_dlt_source,
-    mock_dlt_source_multi,
-    mock_dlt_source_with_error,
-)
-from phlo_testing.mock_iceberg import (
-    MockIcebergCatalog,
-    MockTable,
-    MockTableScan,
-)
-
-# Execution and resources
-from phlo_testing.mock_trino import (
-    MockConnection,
-    MockCursor,
-    MockTrinoResource,
-)
-from phlo_testing.non_versioned_profile_harness import (
-    NonVersionedProfileHarness,
-    bootstrap_non_versioned_profile_harness,
-)
-from phlo_testing.profile_harness import (
-    BUNDLED_STACK_CORE_SERVICES,
-    BUNDLED_STACK_DEV_PACKAGES,
-    BundledStackHarness,
-    BundledStackPorts,
-    bootstrap_bundled_stack_harness,
-    build_bundled_stack_env_updates,
-    bundled_stack_contract_enabled,
-    keep_bundled_stack_running,
-)
+if TYPE_CHECKING:
+    from phlo_testing.conftest_template import (
+        CONFTEST_TEMPLATE,
+        get_conftest_template,
+    )
+    from phlo_testing.execution import (
+        AssetTestResult,
+        MockAssetContext,
+        TestAssetExecutor,
+        test_asset_execution,
+        test_asset_with_catalog,
+        test_asset_with_trino,
+    )
+    from phlo_testing.hooks import (
+        MockHookBus,
+        capture_events,
+        sample_ingestion_event,
+        sample_lineage_event,
+        sample_publish_event,
+        sample_quality_event,
+        sample_service_event,
+        sample_telemetry_event,
+        sample_transform_event,
+    )
+    from phlo_testing.local_mode import (
+        FixtureRecorder,
+        LocalTestMode,
+        disable_local_test_mode,
+        enable_local_test_mode,
+        get_fixture_dir,
+        is_local_test_mode,
+        local_test,
+        local_test_mode,
+        set_fixture_dir,
+    )
+    from phlo_testing.mock_dlt import (
+        MockDLTError,
+        MockDLTResource,
+        MockDLTSource,
+        create_mock_dlt_dataframe,
+        mock_dlt_pipeline,
+        mock_dlt_source,
+        mock_dlt_source_multi,
+        mock_dlt_source_with_error,
+    )
+    from phlo_testing.mock_iceberg import (
+        MockIcebergCatalog,
+        MockTable,
+        MockTableScan,
+    )
+    from phlo_testing.mock_trino import (
+        MockConnection,
+        MockCursor,
+        MockTrinoResource,
+    )
+    from phlo_testing.non_versioned_profile_harness import (
+        NonVersionedProfileHarness,
+        bootstrap_non_versioned_profile_harness,
+    )
+    from phlo_testing.profile_harness import (
+        BUNDLED_STACK_CORE_SERVICES,
+        BUNDLED_STACK_DEV_PACKAGES,
+        BundledStackHarness,
+        BundledStackPorts,
+        bootstrap_bundled_stack_harness,
+        build_bundled_stack_env_updates,
+        bundled_stack_contract_enabled,
+        keep_bundled_stack_running,
+    )
 
 logger = get_logger(__name__)
+
+_LAZY_EXPORTS: dict[str, str] = {
+    "CONFTEST_TEMPLATE": "phlo_testing.conftest_template",
+    "get_conftest_template": "phlo_testing.conftest_template",
+    "AssetTestResult": "phlo_testing.execution",
+    "MockAssetContext": "phlo_testing.execution",
+    "TestAssetExecutor": "phlo_testing.execution",
+    "test_asset_execution": "phlo_testing.execution",
+    "test_asset_with_catalog": "phlo_testing.execution",
+    "test_asset_with_trino": "phlo_testing.execution",
+    "MockHookBus": "phlo_testing.hooks",
+    "capture_events": "phlo_testing.hooks",
+    "sample_ingestion_event": "phlo_testing.hooks",
+    "sample_lineage_event": "phlo_testing.hooks",
+    "sample_publish_event": "phlo_testing.hooks",
+    "sample_quality_event": "phlo_testing.hooks",
+    "sample_service_event": "phlo_testing.hooks",
+    "sample_telemetry_event": "phlo_testing.hooks",
+    "sample_transform_event": "phlo_testing.hooks",
+    "FixtureRecorder": "phlo_testing.local_mode",
+    "LocalTestMode": "phlo_testing.local_mode",
+    "disable_local_test_mode": "phlo_testing.local_mode",
+    "enable_local_test_mode": "phlo_testing.local_mode",
+    "get_fixture_dir": "phlo_testing.local_mode",
+    "is_local_test_mode": "phlo_testing.local_mode",
+    "local_test": "phlo_testing.local_mode",
+    "local_test_mode": "phlo_testing.local_mode",
+    "set_fixture_dir": "phlo_testing.local_mode",
+    "MockDLTError": "phlo_testing.mock_dlt",
+    "MockDLTResource": "phlo_testing.mock_dlt",
+    "MockDLTSource": "phlo_testing.mock_dlt",
+    "create_mock_dlt_dataframe": "phlo_testing.mock_dlt",
+    "mock_dlt_pipeline": "phlo_testing.mock_dlt",
+    "mock_dlt_source": "phlo_testing.mock_dlt",
+    "mock_dlt_source_multi": "phlo_testing.mock_dlt",
+    "mock_dlt_source_with_error": "phlo_testing.mock_dlt",
+    "MockIcebergCatalog": "phlo_testing.mock_iceberg",
+    "MockTable": "phlo_testing.mock_iceberg",
+    "MockTableScan": "phlo_testing.mock_iceberg",
+    "MockConnection": "phlo_testing.mock_trino",
+    "MockCursor": "phlo_testing.mock_trino",
+    "MockTrinoResource": "phlo_testing.mock_trino",
+    "NonVersionedProfileHarness": "phlo_testing.non_versioned_profile_harness",
+    "bootstrap_non_versioned_profile_harness": "phlo_testing.non_versioned_profile_harness",
+    "BUNDLED_STACK_CORE_SERVICES": "phlo_testing.profile_harness",
+    "BUNDLED_STACK_DEV_PACKAGES": "phlo_testing.profile_harness",
+    "BundledStackHarness": "phlo_testing.profile_harness",
+    "BundledStackPorts": "phlo_testing.profile_harness",
+    "bootstrap_bundled_stack_harness": "phlo_testing.profile_harness",
+    "build_bundled_stack_env_updates": "phlo_testing.profile_harness",
+    "bundled_stack_contract_enabled": "phlo_testing.profile_harness",
+    "keep_bundled_stack_running": "phlo_testing.profile_harness",
+}
+
+
+def __getattr__(name: str) -> Any:
+    module_name = _LAZY_EXPORTS.get(name)
+    if module_name is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module = importlib.import_module(module_name)
+    value = getattr(module, name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(__all__))
+
 
 # Fixtures are auto-discovered by pytest from fixtures.py.
 # Load lazily so base package import does not require pytest at runtime.

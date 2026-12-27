@@ -2,30 +2,38 @@
 
 from pathlib import Path
 
-from dagster import ResourceDefinition
-from phlo_dagster.framework.definitions import build_definitions
+import pytest
 
 _repository_root = Path(__file__).resolve().parents[2]
 _workflows_path = _repository_root / "examples/lakehouses/market-data-fx/workflows"
-defs = build_definitions(workflows_path=_workflows_path)
 
-_assets = list(defs.assets or [])
+
+@pytest.fixture(scope="module")
+def example_defs():
+    """Build the market-data example Definitions once when this module runs."""
+    from phlo_dagster.framework.definitions import build_definitions
+
+    return build_definitions(workflows_path=_workflows_path)
 
 
 class TestDefinitionsStructure:
     """Validate the assembled Definitions object is wired correctly."""
 
-    def test_definitions_have_assets_and_core_resources(self):
+    def test_definitions_have_assets_and_core_resources(self, example_defs):
         """Core resources (trino) are present alongside discovered assets."""
-        assert _assets, "expected at least one asset"
-        resources = defs.resources or {}
+        from dagster import ResourceDefinition
+
+        assets = list(example_defs.assets or [])
+        assert assets, "expected at least one asset"
+        resources = example_defs.resources or {}
         assert isinstance(resources.get("trino"), ResourceDefinition)
         assert isinstance(resources.get("table_store"), ResourceDefinition)
 
-    def test_asset_keys_are_unique(self):
+    def test_asset_keys_are_unique(self, example_defs):
         """Every asset key appears exactly once (no duplicates)."""
+        assets = list(example_defs.assets or [])
         seen: list[str] = []
-        for asset in _assets:
+        for asset in assets:
             if hasattr(asset, "keys"):
                 seen.extend(str(k) for k in asset.keys)
             else:
