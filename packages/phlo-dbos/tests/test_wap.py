@@ -11,134 +11,28 @@ import threading
 import time
 import uuid
 from datetime import UTC, datetime, timedelta
-from types import SimpleNamespace
 
 import pytest
 from click.testing import CliRunner
-from phlo.capabilities.registry import get_capability_registry
 from phlo.capabilities.specs import (
     AssetCheckSpec,
     CapabilitySupport,
-    CatalogSpec,
     CheckResult,
     PartitionSpec,
 )
-from phlo.hooks.bus import get_hook_bus
-from phlo.infrastructure import clear_config_cache
 from phlo.orchestrators.wap.launch import _evidence
 from phlo.orchestrators.wap.serial import project_launch_queue, request_launch
-from phlo.run_evidence.hooks import CoreRunEvidenceHookProvider
 from phlo.wap_approval import approval_tags, awaiting_candidate, decide
 
 from phlo_dbos import cli, engine, wap
-from phlo_dbos.adapter import DbosOrchestratorAdapter
 from phlo_dbos.schedules import Schedules
 from phlo_dbos.settings import get_settings
 
 
-class Branches:
-    """Refs that point at commits; a commit is what was written, and its parent."""
-
-    def __init__(self) -> None:
-        self.commits: dict[str, tuple[str | None, str]] = {"c0": (None, "start")}
-        self.heads = {"main": "c0"}
-        self._guard = threading.Lock()
-
-    def write(self, ref: str, what: str) -> None:
-        with self._guard:
-            commit = f"c{len(self.commits)}"
-            self.commits[commit] = (self.heads[ref], what)
-            self.heads[ref] = commit
-
-    def contents(self, ref: str) -> list[str]:
-        written, commit = [], self.heads.get(ref)
-        while commit is not None:
-            commit, what = self.commits[commit]
-            written.append(what)
-        return written[-2::-1]
-
-    def wap_backend_identity(self):
-        return {"endpoint": "http://catalog:19120/api/v1", "warehouse": "lake"}
-
-    def list_branches(self):
-        old = datetime.now(UTC) - timedelta(days=365)
-        return [
-            SimpleNamespace(name=name, hash=head, created_at=old)
-            for name, head in self.heads.items()
-        ]
-
-    def get_branch_hash(self, name):
-        return self.heads.get(name)
-
-    def create_branch(self, name, from_ref="main", *, from_hash=None):
-        return self.heads.setdefault(name, from_hash or self.heads[from_ref])
-
-    def merge_branch(
-        self,
-        source,
-        target="main",
-        *,
-        message=None,
-        expected_target_hash=None,
-        expected_source_hash=None,
-        commit_meta=None,
-    ):
-        with self._guard:
-            if (self.heads[source], self.heads[target]) != (
-                expected_source_hash,
-                expected_target_hash,
-            ):
-                return False
-            self.heads[target] = self.heads[source]
-            return True
-
-    def delete_branch(self, name, *, expected_hash=None):
-        if expected_hash is not None and self.heads.get(name) != expected_hash:
-            return False
-        return self.heads.pop(name, None) is not None
-
-
 @pytest.fixture
-def lake(shop, tmp_path, monkeypatch):
+def lake(shop, lake_of):
     """The shop's project with Write-Audit-Publish on; returns its catalog."""
-    location = DbosOrchestratorAdapter().code_location()
-    (tmp_path / "phlo.yaml").write_text(
-        "name: shop\n"
-        "environments:\n"
-        f"  prod: {{nessie_ref: main, dagster_location: {location}}}\n"
-        "wap: {enabled: true}\n",
-        encoding="utf-8",
-    )
-    monkeypatch.setenv("PHLO_PROJECT", "shop")
-    monkeypatch.setenv("PHLO_ORCHESTRATOR", "dbos")
-    monkeypatch.setattr(engine, "SETTLE_SECONDS", 0.2)
-    clear_config_cache()
-    # The recorder of run evidence keeps the store of the project it saw first.
-    for hook in get_hook_bus()._ordered_hooks():
-        recorder = getattr(hook.handler, "__self__", None)
-        if isinstance(recorder, CoreRunEvidenceHookProvider):
-            monkeypatch.setattr(recorder, "_store", None)
-    catalog = Branches()
-    registry = get_capability_registry()
-    registry.clear("catalog")
-    support = CapabilitySupport(supports_refs=True, supports_promote=True)
-    registry.register("catalog", CatalogSpec("branches", catalog, support=support))
-    for module in ("launch", "promotion", "context"):
-        monkeypatch.setattr(
-            f"phlo.orchestrators.wap.{module}.resolve_capability", _only_catalog(catalog, support)
-        )
-    yield catalog
-    registry.clear("catalog")
-    clear_config_cache()
-
-
-def _only_catalog(catalog, support):
-    def resolve(kind, *_args, **_options):
-        if kind != "catalog":
-            return None
-        return SimpleNamespace(name="branches", provider=catalog, support=support)
-
-    return resolve
+    return lake_of(shop)
 
 
 @pytest.fixture
@@ -327,10 +221,12 @@ def test_a_run_that_was_not_staged_may_not_write(shop, lake, asset, writes):
         wap.verify(first, shop.store.launch(first)["plan"], "b", {})
 
 
-def test_a_catalog_without_refs_stops_the_launch(shop, lake, asset, writes, monkeypatch):
+def test_a_catalog_without_refs_stops_the_launch(
+    shop, lake, asset, writes, monkeypatch, only_catalog
+):
     monkeypatch.setattr(
         "phlo.orchestrators.wap.launch.resolve_capability",
-        _only_catalog(lake, CapabilitySupport()),
+        only_catalog(lake, CapabilitySupport()),
     )
     shop.add(asset("a", body=writes("a")))
     launch = shop.plan("a")
