@@ -689,6 +689,8 @@ def test_every_command_a_page_may_run_is_one_that_phlo_has(
         kinds.AModel: {"model": "a"},
         kinds.AnAsset: {"asset": "a"},
         kinds.ALoad: {"asset": "a", "partition": "2025-03-10"},
+        kinds.ManyLoads: {"tables": ["a"], "first_day": "2025-03-10", "last_day": "2025-03-11"},
+        kinds.AShellCommand: {"command": "ls"},
         kinds.ATryName: {"name": "a-1"},
         kinds.AStoragePlace: {"place": "computer:images"},
         kinds.AReviewedPlan: {"token": "a" * 64},
@@ -718,3 +720,49 @@ def test_every_command_a_page_may_run_is_one_that_phlo_has(
             assert command, entry.name
         if "--help" not in words:
             command.make_context(entry.name, words, parent=context)
+
+
+def test_tables_are_loaded_for_a_range_of_days_and_never_as_an_option() -> None:
+    entry = kinds.KINDS["runs.many"]
+    days = {"first_day": "2026-12-20", "last_day": "2026-12-23"}
+    details = entry.details(tables=["dlt_payments", "dlt_orders"], onwards=True, **days)
+    assert entry.command(details).arguments == [
+        *("backfill", "--select", "dlt_payments+,dlt_orders+"),
+        *("--start-date", "2026-12-20", "--end-date", "2026-12-23"),
+    ]
+    whole = entry.command(entry.details(tables=["products"])).arguments
+    assert whole == ["materialize", "--select", "products"]
+    for refused in (
+        {"tables": []},
+        {"tables": ["--all"]},
+        {"last_day": None},
+        {"first_day": "2026-12-24"},
+        {"first_day": "yesterday"},
+    ):
+        with pytest.raises(ValueError):
+            entry.details(**{"tables": ["products"], **days, **refused})
+
+
+def test_a_file_and_a_command_reach_the_host_but_not_its_command_line() -> None:
+    kind, details = kinds.checked(
+        "files.write", {"path": "workflows/shop.py", "was": "new", "content": "x = 1\n"}
+    )
+    command = kind.command(details)
+    assert command.arguments == [
+        *("approved", "write", "--was", "new", "--json", "--", "workflows/shop.py")
+    ]
+    assert command.secret_input == "x = 1\n"
+    gone = kind.command(kind.details(path="a.py", was="0" * 64, content=None))
+    assert "--delete" in gone.arguments
+    for bad in ({"path": "--was"}, {"path": "/etc/hosts"}, {"path": ".env"}, {"was": "old"}):
+        with pytest.raises(kinds.UnknownHostJob):
+            kinds.checked("files.write", {"path": "a.py", "was": "new", "content": "", **bad})
+
+    kind, details = kinds.checked("commands.run", {"command": "echo $HOME; ls"})
+    assert kind.command(details).arguments == ["approved", "run"]
+    assert kind.command(details).secret_input == "echo $HOME; ls"
+    with pytest.raises(kinds.UnknownHostJob):
+        kinds.checked("commands.run", {"command": " \n"})
+    # Whoever may run these could do anything, so no page elsewhere may, nor the plain route.
+    for name in ("files.write", "commands.run"):
+        assert kinds.KINDS[name].only_here and kinds.KINDS[name].own_route

@@ -44,6 +44,7 @@ const local: AssistantState = {
   shows_rows: false,
   shows_errors: false,
   shows_logs: false,
+  shows_files: true,
   used: { tokens: 0, limit: 0, asks: 0, people: 0 },
   answer_seconds: null,
   last: worked,

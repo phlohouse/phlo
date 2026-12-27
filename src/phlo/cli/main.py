@@ -118,6 +118,10 @@ cli.add_command(doctor_cmd)
 cli.add_command(support_group)
 
 _BUILTIN_COMMANDS = {
+    "approved": (
+        "phlo.cli.commands.approved:approved_group",
+        "Do what someone approved on a page of Observatory.",
+    ),
     "audit": ("phlo.cli.commands.audit:audit_group", "Inspect local Phlo audit records."),
     "authz": (
         "phlo.cli.commands.authz:authz_group",

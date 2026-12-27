@@ -1,4 +1,4 @@
-/** Ask phlo: a chat beside any page, that looks things up and changes nothing. */
+/** Ask phlo: a chat beside any page, that looks things up and offers to put them right. */
 import * as React from 'react'
 import { Link, useRouterState } from '@tanstack/react-router'
 import {
@@ -6,6 +6,7 @@ import {
   ChartNoAxesColumnIcon,
   CodeIcon,
   DatabaseIcon,
+  FileCodeIcon,
   HistoryIcon,
   SearchIcon,
   SparklesIcon,
@@ -14,6 +15,7 @@ import {
   Trash2Icon,
   WaypointsIcon,
   WorkflowIcon,
+  WrenchIcon,
   XIcon,
 } from 'lucide-react'
 import {
@@ -30,6 +32,7 @@ import { useRead } from '@/lib/use-read'
 import { cn } from '@/lib/utils'
 import { counted, errorWords, tableName } from '@/lib/words'
 import { useAssistant } from '@/components/ask/assistant'
+import { OfferCard } from '@/components/ask/offers'
 import { SqlText } from '@/components/ask/sql-text'
 import { Markdown } from '@/components/notebooks/markdown'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -55,6 +58,8 @@ const stepIcons = {
   metrics: ChartNoAxesColumnIcon,
   run: WorkflowIcon,
   query: CodeIcon,
+  file: FileCodeIcon,
+  offer: WrenchIcon,
 }
 
 /** What the page beside the chat is about, as the chat takes it along. */
@@ -186,6 +191,8 @@ function Chat({
   const [text, setText] = React.useState('')
   const [sent, setSent] = React.useState<string | null>(null)
   const [listing, setListing] = React.useState(false)
+  // What was done and that the chat has not gone on from yet.
+  const [done, setDone] = React.useState<Array<Done>>([])
   const { asked } = asking
   const all = asked ? [...before, asked] : before
   const chat = all.at(-1)?.chat ?? undefined
@@ -195,6 +202,7 @@ function Chat({
     setBefore([])
     setSent(null)
     setListing(false)
+    setDone([])
   }
   const ask = async (words: string, about: AskAbout) => {
     if (asking.busy || !words.trim()) return
@@ -217,11 +225,26 @@ function Chat({
       setText((now) => now || words)
     }
   }
+  const goOn = async (after: Done) => {
+    setBefore(all)
+    await asking.run(() =>
+      askAssistant({ data: { env, ask: { kind: 'chat', chat, after } } }),
+    )
+  }
+  const next = asking.busy ? undefined : done.at(0)
+  const goesOn = React.useRef(goOn)
+  goesOn.current = goOn
+  React.useEffect(() => {
+    if (!next) return
+    setDone((now) => now.filter((one) => one !== next))
+    void goesOn.current(next)
+  }, [next])
   const show = async (id: string) => {
     const found = await getChat({ data: { env, id } })
     asking.stop()
     setBefore(found.items)
     setListing(false)
+    setDone([])
   }
   return (
     <>
@@ -260,6 +283,7 @@ function Chat({
           sent={sent}
           asking={asking}
           onAsk={(words) => void ask(words, {})}
+          onDone={(one) => setDone((now) => [...now, one])}
         />
       )}
       <Composer
@@ -279,18 +303,23 @@ function Chat({
   )
 }
 
+/** An offer that was done, by its question and its place there. */
+type Done = { ask: string; number: number }
+
 function Talk({
   env,
   all,
   sent,
   asking,
   onAsk,
+  onDone,
 }: {
   env: Env
   all: Array<Ask>
   sent: string | null
   asking: Asking
   onAsk: (words: string) => void
+  onDone: (done: Done) => void
 }) {
   const zone = useTimeZone()
   const end = React.useRef<HTMLDivElement>(null)
@@ -317,7 +346,7 @@ function Talk({
         <Marker>{dayAndClock(all[0].asked_at, zone)}</Marker>
       ) : null}
       {all.map((one) => (
-        <Exchange key={one.id} env={env} ask={one} />
+        <Exchange key={one.id} env={env} ask={one} onDone={onDone} />
       ))}
       {sent ? <Asked>{sent}</Asked> : null}
       {asking.trouble && last?.state !== 'failed' ? (
@@ -338,9 +367,17 @@ function Asked({ children }: { children: string }) {
 }
 
 /** A question with its answer, or as much of the answer as there is. */
-function Exchange({ env, ask }: { env: Env; ask: Ask }) {
+function Exchange({
+  env,
+  ask,
+  onDone,
+}: {
+  env: Env
+  ask: Ask
+  onDone: (done: Done) => void
+}) {
   const parts = chatPartsSchema.safeParse(ask.result ?? {})
-  const { steps, queries, tables } = parts.success
+  const { steps, queries, offers, tables } = parts.success
     ? parts.data
     : chatPartsSchema.parse({})
   const working = ask.state === 'working'
@@ -362,7 +399,11 @@ function Exchange({ env, ask }: { env: Env; ask: Ask }) {
   }
   return (
     <>
-      <Asked>{ask.text ?? ''}</Asked>
+      {ask.goes_on ? (
+        <Marker>{ask.text?.replaceAll('`', '')}</Marker>
+      ) : (
+        <Asked>{ask.text ?? ''}</Asked>
+      )}
       <Message>
         <MessageContent>
           {steps.length ? (
@@ -399,6 +440,19 @@ function Exchange({ env, ask }: { env: Env; ask: Ask }) {
           {queries.map((query, index) => (
             <QueryBlock key={index} env={env} {...query} />
           ))}
+          {/* Not before it is all there, because an answer can still change its offer. */}
+          {working
+            ? null
+            : offers.map((offer, number) => (
+                <OfferCard
+                  key={number}
+                  env={env}
+                  ask={ask.id}
+                  number={number}
+                  offer={offer}
+                  onOver={() => onDone({ ask: ask.id, number })}
+                />
+              ))}
           {working ? (
             <Said className="flex items-center gap-2">
               <span className="size-1.5 animate-pulse rounded-full bg-link" />
@@ -473,10 +527,10 @@ const ideas = {
     'What is this table, and who uses it?',
     'What would break if a column here got another name?',
   ],
-  run: ['Why did this run fail, and what does it hold up?'],
+  run: ['Why did this run fail, and how do we put it right?'],
   sql: ['What does this query count?'],
   any: [
-    'What went wrong this week?',
+    'What went wrong this week, and how do we put it right?',
     'Which tables should I start with?',
     'What metrics do we have?',
   ],
@@ -499,9 +553,10 @@ function Empty({ onAsk }: { onAsk: (words: string) => void }) {
         <div>
           <Heading level={3}>Ask about your lakehouse</Heading>
           <p className="m-0 mt-1 text-muted-foreground">
-            It can look up tables, metrics, lineage and runs that your role can
-            see. It can’t change anything
-            {state?.shows_rows ? '.' : ', and it does not see rows.'}
+            It looks up tables, metrics, runs
+            {state?.shows_files ? ' and the project’s files' : ''} that you may
+            see, and offers to fix problems. Nothing happens until you press
+            the button.{state?.shows_rows ? '' : ' It does not see rows.'}
           </p>
         </div>
         <ul className="m-0 flex list-none flex-col gap-1.5 p-0">

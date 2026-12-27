@@ -168,6 +168,22 @@ class AskStore:
                 (*values.values(), ask),
             )
 
+    def change_offer(
+        self, ask: str, number: int, field: str, was: str | None, now: str | None
+    ) -> bool:
+        """Write down what became of something an answer offered. False when it says otherwise."""
+        with self._open() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT result FROM asks WHERE id = ?", (ask,)).fetchone()
+            result = json.loads(row["result"]) if row and row["result"] else {}
+            offers = result.get("offers", [])
+            fits = number < len(offers) and offers[number].get(field) == was
+            if fits:
+                offers[number][field] = now
+                db.execute("UPDATE asks SET result = ? WHERE id = ?", (json.dumps(result), ask))
+            db.execute("COMMIT")
+        return fits
+
     def stop(self, ask: str) -> None:
         """Ask whoever works on it to stop."""
         with self._open() as db:

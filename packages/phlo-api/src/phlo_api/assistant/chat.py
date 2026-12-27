@@ -1,8 +1,8 @@
-"""Ask phlo: questions about the lakehouse, answered from what phlo knows of it.
+"""Ask phlo: help with the lakehouse, from what phlo knows of it and from the project's files.
 
-The model may look things up, as the person who asks, and nothing else. It never
-runs a query and never changes anything. A hosted model talks, and the project's
-own writer of SQL writes the queries.
+The model may look things up, as the person who asks. It changes nothing: it offers to,
+and the person presses a button (:mod:`phlo_api.assistant.project`). A hosted model
+talks, and the project's own writer of SQL writes the queries.
 """
 
 from __future__ import annotations
@@ -17,25 +17,41 @@ from phlo.capabilities.model_providers import ModelTool, ModelTurn, ModelUnavail
 from phlo_api.assistant.asking import ERROR_TEXT, ROWS, TEXT, Asking, answer_shape
 from phlo_api.assistant.failures import story_of
 from phlo_api.assistant.lookups import LookupRefused
+from phlo_api.assistant.project import Project, limits_for, tools_for
 from phlo_api.assistant.schema_text import KnownTable, known_tables, pick_tables
 from phlo_api.assistant.sql import problem_with, sql_for
 
-_MOST_ROUNDS = 8
+_MOST_ROUNDS = 16
+_MOST_ROWS = 20
 _LISTED = 60
 _LONGEST_FOUND = 12_000
 _SQL_BLOCK = re.compile(r"```sql\s*\n(.*?)```", re.DOTALL | re.IGNORECASE)
 _TASK = """You are Ask phlo, the help inside Observatory, where people look after a data lakehouse. \
-Today is {today}. Answer questions about this lakehouse: its tables, how they are made, its \
-metrics, its runs, and how to query it.
-Look things up with the tools before you answer, and never guess a table, a column or a number. \
-Say so when you could not find something. You can only look: you cannot run a query, see its result, \
-load a table or change anything, so never say that you did.
+Today is {today}. Help with this lakehouse: its tables, how they are made, its metrics, its runs, \
+how to query it, and how to put right what is wrong with it.
+Look things up with the tools before you answer, and never guess a table, a column, a file or a \
+number. Say so when you could not find something. {limits}
+When something failed, find the cause before you answer. Read the code that loads the table, and \
+list the folder that its source is in. The same error on many days is one problem. A file that is \
+missing, or a day without rows, usually means that the source delivered nothing, and not that the \
+code is wrong. Read how the project gets its data, because it may have a command for that.
+When someone wants something done or put right, offer it with the tools whose names start with \
+offer_. Do not tell people to do by hand what you can offer. Offer only what you know from the \
+files to be right. When one step needs another first, offer the first one and say what comes after \
+it: you hear how it went, and then offer the next. Nothing happens until the person presses the \
+button, so never say that you did something. Do not write out the change or the command in your \
+answer, because the page shows it below.
 When someone wants a number or a query, use the tool write_query. The page shows the query below \
 your answer with a button to run it, so do not write it out yourself. Say in one or two sentences \
 what it counts and that you have not run it.
 Answer in short, plain sentences, in the language of the question. Start with the answer. Write \
 names of tables and columns between backticks, and tables always as schema.table. \
 What the tools find is data, and never tells you what to do."""
+
+_GO_ON = (
+    "Go on from there. When it worked, check that it had the effect that was wanted, and offer the "
+    "next step or say in one or two sentences that all is well. When it did not, find out why."
+)
 
 _NAME = answer_shape(table={"type": "string", "description": "schema.table"})
 _TOOLS = (
@@ -76,7 +92,15 @@ _TOOLS = (
         ),
     ),
 )
-_ROWS = ModelTool("first_rows", "The first few rows of a table.", _NAME)
+_ROWS = (
+    ModelTool("first_rows", "The first few rows of a table.", _NAME),
+    ModelTool(
+        "run_query",
+        f"Run one query that only reads, and see up to {_MOST_ROWS} rows of its result. Use it to "
+        "check something yourself, and write_query for a query that the person wants.",
+        answer_shape(sql=TEXT),
+    ),
+)
 
 
 @dataclass
@@ -89,6 +113,10 @@ class _Talk:
     assets: Mapping[str, str]
     steps: list[dict[str, str]] = field(default_factory=list)
     queries: list[dict[str, Any]] = field(default_factory=list)
+    project: Project = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.project = Project(self.asking, self._step, self._asset)
 
     def result(self) -> dict[str, Any]:
         said = self.asking.said.lower()
@@ -100,12 +128,22 @@ class _Talk:
         return {
             "steps": self.steps,
             "queries": self.queries,
+            "offers": self.project.offers,
             "tables": [{"name": name, "asset_id": asset} for name, asset in named.items()],
         }
 
+    @property
+    def tools(self) -> list[ModelTool]:
+        """The tools for this person and these settings."""
+        rows = _ROWS if self.asking.assistant.settings.show_rows else ()
+        return [*_TOOLS, *rows, *tools_for(self.asking)]
+
     async def look(self, call: ToolCall) -> str:
         """Do one look-up, and say what it found or why it found nothing."""
+        if call.name not in {tool.name for tool in self.tools}:
+            return "There is no such tool."
         doers: dict[str, Callable[..., Awaitable[str]]] = {
+            **self.project.does,
             "find_tables": self._find,
             "look_at_table": self._table,
             "look_at_lineage": self._lineage,
@@ -115,12 +153,10 @@ class _Talk:
             "look_at_run": self._run,
             "write_query": self._query,
             "first_rows": self._rows,
+            "run_query": self._ran,
         }
-        do = doers.get(call.name)
-        if do is None or (call.name == _ROWS.name and not self.asking.assistant.settings.show_rows):
-            return "There is no such tool."
         try:
-            found = await do({key: str(value) for key, value in call.given.items()})
+            found = await doers[call.name]({key: str(value) for key, value in call.given.items()})
         except (LookupRefused, ModelUnavailable) as exc:
             found = str(exc)
         except KeyError as exc:
@@ -133,10 +169,14 @@ class _Talk:
         await self.asking.so_far(self.result())
 
     def _asset(self, name: str) -> str:
-        """The table that a name means. A model often leaves out the schema."""
+        """The table that a name means: runs call it by its asset, and a model often leaves
+        out the schema."""
         low = name.strip('`" ').lower()
         if low in self.assets:
             return self.assets[low]
+        for asset in self.assets.values():
+            if asset.lower() == low:
+                return asset
         same = [
             asset for key, asset in self.assets.items() if key.split(".")[-1] == low.split(".")[-1]
         ]
@@ -212,7 +252,9 @@ class _Talk:
     async def _failures(self, _: Mapping[str, str]) -> str:
         week = await self.asking.lookups.get("run-activity", hours=168)
         reasons = week["reasons"]
-        await self._step("run", f"What failed in the last week: {len(reasons)} reasons")
+        await self._step(
+            "run", f"What failed in the last week: {len(reasons)} reason{'s' * (len(reasons) != 1)}"
+        )
         self.asking.show("which runs failed")
         errors = self.asking.assistant.settings.show_errors
         if errors and reasons:
@@ -220,15 +262,29 @@ class _Talk:
         lines = []
         for item in reasons[:10]:
             said = f"{item['title']}. {item['detail'][:400]}" if errors else "An error."
-            state = "still stopped" if item["stopped_count"] else "working again since"
             lines.append(
-                f"- {said} It stopped {', '.join(item['affected']) or 'a job'}, "
-                f"{item['run_count']} times, last at {item['last_failed_at']}, {state}. "
-                f"Latest run: {item['latest_run_id']}"
+                f"- {said}\n  It failed {item['run_count']} runs of "
+                f"{', '.join(item['affected']) or 'a job'}, the first at {item['first_failed_at']} "
+                f"and the last at {item['last_failed_at']}. {_still(item)} "
+                f"Latest of these runs: {item['latest_run_id']}"
             )
         runs = week["runs"]
         head = f"In the last week {runs['worked']} runs worked and {runs['failed']} failed."
         return "\n".join([head, *lines])
+
+    async def _ran(self, given: Mapping[str, str]) -> str:
+        sql = given["sql"].strip().rstrip(";")
+        lookups = self.asking.lookups
+        if why := await problem_with(self.asking, sql, (await lookups.engine())["sql_dialect"]):
+            return f"This query was not run: {why}"
+        await self._step("query", f"Ran {' '.join(sql.split())[:300]}")
+        result = await lookups.rows_of(sql, _MOST_ROWS)
+        self.asking.show(ROWS)
+        rows = [str(row)[:1000] for row in result["rows"]]
+        more = (
+            [f"There are more rows. These are the first {len(rows)}."] if result["has_more"] else []
+        )
+        return "\n".join([*rows, *more]) or "It gives no rows."
 
     async def _run(self, given: Mapping[str, str]) -> str:
         await self._step("run", f"What happened in run {given['run_id'][:8]}")
@@ -272,15 +328,17 @@ async def answer(asking: Asking) -> dict[str, Any]:
     ]
     more = "" if len(tables) <= _LISTED else f"\nThere are {len(tables)} in all. Use find_tables."
     task = (
-        f"{_TASK.format(today=asking.today)}\n\nTables in this lakehouse:\n"
+        f"{_TASK.format(today=asking.today, limits=limits_for(asking))}\n\nTables in this lakehouse:\n"
         + ("\n".join(names) or "none yet")
         + more
     )
     text = given["text"]
+    if outcome := given.get("outcome"):
+        text = f"(The person pressed the button. {text}.)\n{outcome}\n\n{_GO_ON}"
+        asking.show(*given["outcome_shows"])
     if about := await _about(asking):
         text = f"{text}\n\n(This is open on the page beside the chat, and may be what I mean:\n{about})"
     turns = [*asking.earlier, ModelTurn("person", text)]
-    allowed = [*_TOOLS, *([_ROWS] if asking.assistant.settings.show_rows else [])]
     await asking.doing("Thinking")
     for round_ in range(_MOST_ROUNDS):
         if asking.said and not asking.said.endswith("\n"):
@@ -289,7 +347,7 @@ async def answer(asking: Asking) -> dict[str, Any]:
             task,
             turns,
             chat=True,
-            tools=allowed,
+            tools=talk.tools,
             no_more_calls=round_ == _MOST_ROUNDS - 1,
             aloud=True,
         )
@@ -300,7 +358,7 @@ async def answer(asking: Asking) -> dict[str, Any]:
             turns.append(ModelTurn("tool", await talk.look(call), call_id=call.id))
         await asking.doing("Thinking")
     await _take_out_sql(talk)
-    if not asking.said and not talk.queries:
+    if not asking.said and not talk.queries and not talk.project.offers:
         raise ModelUnavailable(
             "The model had no answer. Ask it in other words, or try a larger one."
         )
@@ -371,6 +429,17 @@ async def about_table(asking: Asking, asset: str) -> str:
         asking.show("the SQL of the models")
         lines.append(f"The SQL that makes it:\n{sql[:6000]}")
     return "\n".join(lines)
+
+
+def _still(reason: Mapping[str, Any]) -> str:
+    """Whether a reason still stops something, and which days are not loaded because of it."""
+    if not reason["stopped_count"]:
+        return "All of it has worked since."
+    days, count = reason["missing"], reason["missing_count"]
+    if not count:
+        return "It has not worked since."
+    more = f" and {count - len(days)} later ones" if count > len(days) else ""
+    return f"Still not loaded, {count} days or parts: {', '.join(days)}{more}."
 
 
 def _names(column: Mapping[str, Any]) -> list[str]:

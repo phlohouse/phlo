@@ -425,3 +425,14 @@ def test_a_title_leaves_out_why_it_was_not_tried_again() -> None:
     assert title.endswith("'drop_extra'")
     plain = reason_for(_cause("it broke (not retried: same input)", "ValueError"), []).title
     assert plain == "it broke"
+
+
+def test_a_file_that_is_missing_each_day_is_one_reason() -> None:
+    said = "[Errno 2] No such file or directory: 'source/payments/2026-12-{}.csv'"
+    said += " (not retried: the same input gives the same error)"
+    reason = reason_for(_cause(said.format(20), "FileNotFoundError"), ["dlt_payments"])
+    assert (reason.kind, reason.subject) == ("file", "source/payments/2026-12-20.csv")
+    assert reason.title == "The file source/payments/2026-12-20.csv is not there"
+    assert reason.id == reason_for(_cause(said.format(21), "FileNotFoundError")).id
+    other = _cause("No such file or directory: 'source/orders/2026-12-20.csv'")
+    assert reason.id != reason_for(other).id

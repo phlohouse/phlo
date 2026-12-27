@@ -115,15 +115,16 @@ def _write(root: Path, files: list[ChangedFile], *, back: bool) -> None:
     finished: list[tuple[Path, ChangedFile]] = []
     try:
         for target, file in targets:
-            _replace(target, file.before if back else file.content)
+            replace_text(target, file.before if back else file.content)
             finished.append((target, file))
     except OSError:
         for target, file in finished:
-            _replace(target, file.content if back else file.before)
+            replace_text(target, file.content if back else file.before)
         raise
 
 
-def _replace(target: Path, content: str | None) -> None:
+def replace_text(target: Path, content: str | None) -> None:
+    """Write a file at once, or delete it with None. Its permissions stay."""
     if content is None:
         target.unlink(missing_ok=True)
         return

@@ -14,6 +14,7 @@ Mutation commands (require authorization):
 - plugin create/install/update
 - authz sync/sql
 - change live/undo
+- approved write/run
 - migrate run/write and schema migration write/apply commands
 - init
 
@@ -66,6 +67,8 @@ MUTATION_COMMANDS: frozenset[str] = frozenset(
         "authz.sql",
         "change.live",
         "change.undo",
+        "approved.write",
+        "approved.run",
         "migrate.decorators_2026_05",
         "migrate.run",
         "schema_migrate.apply",
@@ -174,6 +177,8 @@ COMMAND_RESOURCE_MAP: dict[str, str] = {
     "authz.sql": "rbac_policy",
     "change.live": "lakehouse",
     "change.undo": "lakehouse",
+    "approved.write": "source_code",
+    "approved.run": "infrastructure",
     "migrate.decorators_2026_05": "source_code",
     "migrate.run": "migration",
     "schema_migrate.apply": "schema",
@@ -246,6 +251,8 @@ COMMAND_ACTION_MAP: dict[str, str] = {
     "authz.sql": "rbac.change",
     "change.live": "lakehouse.change",
     "change.undo": "lakehouse.change",
+    "approved.write": "source_code.change",
+    "approved.run": "infrastructure.command",
     "migrate.decorators_2026_05": "source_code.migrate",
     "migrate.run": "migration.run",
     "schema_migrate.apply": "schema.migrate",
