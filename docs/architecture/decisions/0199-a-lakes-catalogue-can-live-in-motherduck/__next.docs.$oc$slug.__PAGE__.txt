@@ -1,0 +1,41 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+1d:"ViewportBoundary"
+1e:I[97367,["$4","$5"],"$1d"]
+1f:"MetadataBoundary"
+20:I[97367,["$4","$5"],"$1f"]
+21:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0199-a-lakes-catalogue-can-live-in-motherduck","title":"ADR 0199: A lake's catalogue can live in MotherDuck"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0199-a-lakes-catalogue-can-live-in-motherduck","children":"ADR 0199: A lake's catalogue can live in MotherDuck"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-26)"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Applies to ",["$","code",null,{"children":"phlo storage use motherduck"}],", ",["$","code",null,{"children":"MovableCatalogueStore"}],", ",["$","code",null,{"children":"EngineAttachment.settings"}],", phlo-ducklake and Observatory's Storage page."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["A puddle's tables can be in a bucket (",["$","$L14",null,{"href":"0198-table-files-move-while-the-project-runs.md","children":"ADR 0198"}],"), but its catalogue is a file on one computer. To share the tables, somebody had to run a PostgreSQL that every computer reaches. MotherDuck keeps DuckLake catalogues as a service, and people who like DuckDB often have an account."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Only the catalogue moves."}]," DuckDB on the project's own computer still loads and answers. The files stay in the person's bucket, which is why the catalogue can move only once they are there."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The catalogue is one of MotherDuck's own DuckLake databases"}],", made with ",["$","code",null,{"children":"TYPE DUCKLAKE"}]," and the bucket's address. phlo attaches the catalogue behind it. MotherDuck can then show and read the same tables. An ordinary MotherDuck database cannot hold a DuckLake catalogue next to the account's other databases."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The rows of the catalogue are copied as they are"}],", so the tables keep their versions. Small writes that DuckLake still held in the catalogue are written to files first, because each kind of catalogue stores them in types of its own. DuckLake cannot do that for a dropped table, so those rows are converted."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Writers stop for the whole copy"}],", since a catalogue is small and changes with each write. Every table is read through the copy before the settings change."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"MotherDuck gets the bucket's keys unless the person says no."}]," Without them it lists the tables and cannot read them. The person sees this before they agree. Moving back removes the keys again."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A table store says whether a service can keep its catalogue"}],", with ",["$","code",null,{"children":"MovableCatalogueStore"}],". The command and the page know no store by name."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"An attachment can carry settings that DuckDB takes only once"}],", before the first attach, such as the token. A DuckDB process that is already open with another token is not used again. dbt gets them through a small plugin, and the generated profile names the token's variable and never holds the token."]}],"\n"]}],"\n","$L15","\n","$L16","\n","$L17","\n","$L18"]}]}],["$L19","$L1a"],"$L1b"]}],"p":"$@1c","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0199-a-lakes-catalogue-can-live-in-motherduck","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1e",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L20",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$21",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@22","v":null,"s":"$a"}},"u":"$@23","b":"1MR_0NzUna1cl_KRazJQO"}
+24:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+16:["$","ul",null,{"children":["\n",["$","li",null,{"children":"Each step of a load or query asks MotherDuck and waits for the answer. With small tables a query took 5 to 8 seconds longer, and a run of 12 tables took 90 to 150 seconds instead of 20. Attaching the lake is about a seventh of that, so keeping it attached between steps would help little. Without the internet nothing works."}],"\n",["$","li",null,{"children":["MotherDuck has no tokens for one database. A token opens the whole account, and ",["$","code",null,{"children":"phlo connect"}]," warns about it."]}],"\n",["$","li",null,{"children":"Two writes that delete rows from the same file at once conflict, and one is tried again, as with PostgreSQL."}],"\n",["$","li",null,{"children":"A backup does not hold the catalogue, and says so."}],"\n",["$","li",null,{"children":"The check with a real account runs only when a person starts it."}],"\n"]}]
+17:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+18:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Let MotherDuck answer the queries too."}]," It would need its own SQL dialect limits, access rules and prices in phlo. Nothing here stands in its way later."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Let MotherDuck keep the files as well."}]," The project could then not leave without copying every file out."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Load every table again into a new catalogue."}]," It is simpler, and loses the history of the tables."]}],"\n"]}]
+19:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1a:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1b:["$","$L24",null,{"children":["$","$21",null,{"name":"Next.MetadataOutlet","children":"$@25"}]}]
+23:true
+a:300
+25:null
+a:C
+8:"$undefined"
+22:"$undefined"
+1c:"$undefined"

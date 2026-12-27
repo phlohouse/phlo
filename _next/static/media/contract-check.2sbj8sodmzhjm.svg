@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="377" viewBox="0 0 440 296" role="img" font-family="Geist, Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>A contract is a saved list of columns that a change is compared with</title>
+<rect x="0.75" y="0.75" width="438.5" height="294.5" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
+<text x="20" y="34" font-size="15" fill="#eceef1" text-anchor="start" font-weight="600">Saved contract</text>
+<text x="240" y="34" font-size="15" fill="#eceef1" text-anchor="start" font-weight="600">Your change</text>
+<rect x="20" y="46" width="180" height="104" rx="6" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<text x="29" y="63.42" font-size="13" fill="#aeb2ba" text-anchor="start">column</text>
+<text x="129" y="63.42" font-size="13" fill="#aeb2ba" text-anchor="start">type</text>
+<text x="29" y="89.42" font-size="13" fill="#eceef1" text-anchor="start">event_id</text>
+<text x="129" y="89.42" font-size="13" fill="#eceef1" text-anchor="start">string</text>
+<path d="M20 72 h180" stroke="#3a404c" stroke-width="1"/>
+<text x="29" y="115.42" font-size="13" fill="#eceef1" text-anchor="start">name</text>
+<text x="129" y="115.42" font-size="13" fill="#eceef1" text-anchor="start">string</text>
+<path d="M20 98 h180" stroke="#3a404c" stroke-width="1"/>
+<text x="29" y="141.42" font-size="13" fill="#eceef1" text-anchor="start">value</text>
+<text x="129" y="141.42" font-size="13" fill="#eceef1" text-anchor="start">int</text>
+<path d="M20 124 h180" stroke="#3a404c" stroke-width="1"/>
+<rect x="240" y="46" width="180" height="104" rx="6" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<rect x="241" y="99" width="178" height="24" rx="3" fill="#331b1b"/>
+<rect x="241" y="125" width="178" height="24" rx="3" fill="#13291f"/>
+<text x="249" y="63.42" font-size="13" fill="#aeb2ba" text-anchor="start">column</text>
+<text x="349" y="63.42" font-size="13" fill="#aeb2ba" text-anchor="start">type</text>
+<text x="249" y="89.42" font-size="13" fill="#eceef1" text-anchor="start">event_id</text>
+<text x="349" y="89.42" font-size="13" fill="#eceef1" text-anchor="start">string</text>
+<path d="M240 72 h180" stroke="#3a404c" stroke-width="1"/>
+<text x="249" y="115.42" font-size="13" fill="#f7aaa3" text-anchor="start">value</text>
+<text x="349" y="115.42" font-size="13" fill="#f7aaa3" text-anchor="start">float</text>
+<path d="M240 98 h180" stroke="#3a404c" stroke-width="1"/>
+<text x="249" y="141.42" font-size="13" fill="#93dcb3" text-anchor="start">source</text>
+<text x="349" y="141.42" font-size="13" fill="#93dcb3" text-anchor="start">string</text>
+<path d="M240 124 h180" stroke="#3a404c" stroke-width="1"/>
+<path d="M110 150 L110 173" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="110.0,175.0 104.5,165.0 115.5,165.0" fill="#aeb2ba"/>
+<path d="M330 150 L330 173" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="330.0,175.0 324.5,165.0 335.5,165.0" fill="#aeb2ba"/>
+<rect x="20" y="176" width="400" height="100" rx="8" fill="#241e39" stroke="#8a74cf" stroke-width="1.5"/>
+<text x="36" y="201" font-size="14" fill="#eceef1" text-anchor="start">source: added</text>
+<text x="404" y="201" font-size="14" fill="#93dcb3" text-anchor="end" font-weight="600">safe</text>
+<text x="36" y="229" font-size="14" fill="#eceef1" text-anchor="start">name: gone</text>
+<text x="404" y="229" font-size="14" fill="#f3c983" text-anchor="end" font-weight="600">warning</text>
+<text x="36" y="257" font-size="14" fill="#eceef1" text-anchor="start">value: int to float</text>
+<text x="404" y="257" font-size="14" fill="#f7aaa3" text-anchor="end" font-weight="600">breaking</text>
+</svg>

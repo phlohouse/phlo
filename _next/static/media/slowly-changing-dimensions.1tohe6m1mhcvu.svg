@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="438" viewBox="0 0 440 343.9" role="img" font-family="Geist, Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>A customer moves house: overwrite the city, or keep both versions</title>
+<rect x="0.75" y="0.75" width="438.5" height="342.4" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
+<rect x="20" y="20" width="400" height="40" rx="8" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<text x="220" y="44.76" font-size="14" fill="#f3c983" text-anchor="middle" font-weight="600">On 11 March, Ada moves from Leeds to York</text>
+<text x="20" y="92" font-size="15" fill="#eceef1" text-anchor="start" font-weight="600">Overwrite (type 1)</text>
+<rect x="20" y="102" width="220" height="52" rx="6" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<rect x="131" y="129" width="108" height="24" rx="3" fill="#2f2411"/>
+<text x="29" y="119.42" font-size="13" fill="#aeb2ba" text-anchor="start">customer</text>
+<text x="139" y="119.42" font-size="13" fill="#aeb2ba" text-anchor="start">city</text>
+<text x="29" y="145.42" font-size="13" fill="#eceef1" text-anchor="start">Ada</text>
+<text x="139" y="145.42" font-size="13" fill="#f3c983" text-anchor="start">York</text>
+<path d="M20 128 h220" stroke="#3a404c" stroke-width="1"/>
+<text x="20" y="174" font-size="13" fill="#aeb2ba" text-anchor="start">Simple. Her sales from early March now count for York too.</text>
+<text x="20" y="212" font-size="15" fill="#eceef1" text-anchor="start" font-weight="600">Keep each version (type 2)</text>
+<rect x="20" y="222" width="400" height="78" rx="6" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<rect x="21" y="275" width="398" height="24" rx="3" fill="#13291f"/>
+<text x="29" y="239.42" font-size="13" fill="#aeb2ba" text-anchor="start">customer</text>
+<text x="119" y="239.42" font-size="13" fill="#aeb2ba" text-anchor="start">city</text>
+<text x="199" y="239.42" font-size="13" fill="#aeb2ba" text-anchor="start">from</text>
+<text x="299" y="239.42" font-size="13" fill="#aeb2ba" text-anchor="start">until</text>
+<text x="29" y="265.42" font-size="13" fill="#eceef1" text-anchor="start">Ada</text>
+<text x="119" y="265.42" font-size="13" fill="#eceef1" text-anchor="start">Leeds</text>
+<text x="199" y="265.42" font-size="13" fill="#eceef1" text-anchor="start">1 Mar 2025</text>
+<text x="299" y="265.42" font-size="13" fill="#eceef1" text-anchor="start">11 Mar 2025</text>
+<path d="M20 248 h400" stroke="#3a404c" stroke-width="1"/>
+<text x="29" y="291.42" font-size="13" fill="#93dcb3" text-anchor="start">Ada</text>
+<text x="119" y="291.42" font-size="13" fill="#93dcb3" text-anchor="start">York</text>
+<text x="199" y="291.42" font-size="13" fill="#93dcb3" text-anchor="start">11 Mar 2025</text>
+<text x="299" y="291.42" font-size="13" fill="#93dcb3" text-anchor="start"></text>
+<path d="M20 274 h400" stroke="#3a404c" stroke-width="1"/>
+<text x="20" y="320" font-size="13" fill="#aeb2ba" text-anchor="start">A sale on 5 March finds Leeds, one on 12 March finds York.</text>
+</svg>

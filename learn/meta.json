@@ -1,0 +1,11 @@
+{
+  "title": "Course",
+  "pages": [
+    "index",
+    "load-the-shop",
+    "turn-it-into-answers",
+    "run-it-every-day",
+    "when-the-data-goes-wrong",
+    "put-it-on-a-server", "share-it-with-others"
+  ]
+}

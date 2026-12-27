@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="374" viewBox="0 0 440 294" role="img" font-family="Geist, Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>A run writes to a private copy, which is published only if the checks pass</title>
+<rect x="0.75" y="0.75" width="438.5" height="292.5" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
+<text x="20" y="34" font-size="14" fill="#93dcb3" text-anchor="start" font-weight="600">What people read</text>
+<path d="M20 64 L418 64" fill="none" stroke="#4fa97b" stroke-width="4" stroke-linejoin="round"/>
+<polygon points="420.0,64.0 410.0,69.5 410.0,58.5" fill="#4fa97b"/>
+<circle cx="44" cy="64" r="8" fill="#4fa97b"/>
+<circle cx="356" cy="64" r="8" fill="#4fa97b"/>
+<text x="356" y="44" font-size="13" fill="#aeb2ba" text-anchor="middle">new rows, all at once</text>
+<path d="M44 72 L44 138 L69 138" fill="none" stroke="#5b93d6" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="71.0,138.0 61.0,143.5 61.0,132.5" fill="#5b93d6"/>
+<rect x="72" y="112" width="82" height="52" rx="8" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<text x="113" y="143.1" font-size="15" fill="#a9cdf8" text-anchor="middle" font-weight="600">Write</text>
+<path d="M154 138 L181 138" fill="none" stroke="#5b93d6" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="183.0,138.0 173.0,143.5 173.0,132.5" fill="#5b93d6"/>
+<rect x="184" y="112" width="82" height="52" rx="8" fill="#241e39" stroke="#8a74cf" stroke-width="1.5"/>
+<text x="225" y="143.1" font-size="15" fill="#c9bbf7" text-anchor="middle" font-weight="600">Audit</text>
+<path d="M266 138 L356 138 L356 76" fill="none" stroke="#4fa97b" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="356.0,74.0 361.5,84.0 350.5,84.0" fill="#4fa97b"/>
+<text x="311" y="158" font-size="13" fill="#93dcb3" text-anchor="middle">passed</text>
+<text x="20" y="190" font-size="14" fill="#a9cdf8" text-anchor="start" font-weight="600">Private copy (a branch)</text>
+<path d="M225 164 L225 219" fill="none" stroke="#c9625a" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="225.0,221.0 219.5,211.0 230.5,211.0" fill="#c9625a"/>
+<rect x="120" y="222" width="210" height="52" rx="8" fill="#331b1b" stroke="#c9625a" stroke-width="1.5"/>
+<text x="225" y="244.6" font-size="15" fill="#f7aaa3" text-anchor="middle" font-weight="600">Failed</text>
+<text x="225" y="262.6" font-size="13" fill="#aeb2ba" text-anchor="middle">people still read the old rows</text>
+</svg>

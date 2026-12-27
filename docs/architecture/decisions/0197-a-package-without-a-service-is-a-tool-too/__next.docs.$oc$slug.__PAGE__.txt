@@ -1,0 +1,39 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+1b:"ViewportBoundary"
+1c:I[97367,["$4","$5"],"$1b"]
+1d:"MetadataBoundary"
+1e:I[97367,["$4","$5"],"$1d"]
+1f:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0197-a-package-without-a-service-is-a-tool-too","title":"ADR 0197: A package without a service is a tool too"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0197-a-package-without-a-service-is-a-tool-too","children":"ADR 0197: A package without a service is a tool too"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":["Accepted (2026-12-26). Amends ",["$","$L14",null,{"href":"0149-tools-describe-themselves.md","children":"ADR 0149"}],"."]}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Applies to the ",["$","code",null,{"children":"tool"}]," block of the plugin registry, ",["$","code",null,{"children":"phlo services tools"}],", ",["$","code",null,{"children":"add"}]," and ",["$","code",null,{"children":"remove"}],", the Tools page, and how packages are installed into a project."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["A tool was a service with a ",["$","code",null,{"children":"tool"}]," block. Fivetran, Airbyte, Sling, the files source, the warehouses, OpenTelemetry and the MCP server run no service, because pipelines do their work. So the Tools page left out nine things that people look for there, and did not say so. Its heading also counted the tools that cannot work in the project as ones to choose from."]}],"\n",["$","p",null,{"children":"A project whose Phlo comes from a git repository got such packages from PyPI. They were older than its Phlo, and some were not there at all."}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"The registry describes a package that runs nothing."}]," Its ",["$","code",null,{"children":"tool"}]," block has ",["$","code",null,{"children":"only_package: true"}],", and ",["$","code",null,{"children":"guide"}],", the address of the page that says how to use it. There is no service manifest that could hold the block."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The commands stay the same."}]," ",["$","code",null,{"children":"phlo services add"}]," and ",["$","code",null,{"children":"remove"}]," take these names, with ",["$","code",null,{"children":"--check"}],". Adding one installs the package and restarts the services that read the project's packages. Removing one takes the package out, because the package is all there is."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A package that another one brought stays."}]," Only what ",["$","code",null,{"children":"pyproject.toml"}]," names can be taken out."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The page says what is not on it."}]," Parts of the stack, and what every project has, are changed elsewhere, and the list ends with where."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Packages come from where Phlo came from."}]," For a Phlo from a git repository, first-party packages are installed from the same repository and branch, and the lock keeps them at the same commit."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"A test compares the packages in the repository with the list. A new package is either on it or named as part of the stack."}],"\n",["$","li",null,{"children":"Pipelines that use a removed package stop working. The check says so. Phlo does not look for them."}],"\n"]}],"\n","$L15","\n","$L16"]}]}],["$L17","$L18"],"$L19"]}],"p":"$@1a","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0197-a-package-without-a-service-is-a-tool-too","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1c",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L1e",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$1f",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@20","v":null,"s":"$a"}},"u":"$@21","b":"1MR_0NzUna1cl_KRazJQO"}
+22:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+16:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":["Only a sentence that names ",["$","code",null,{"children":"phlo plugin install"}],"."]}]," Rejected: people who use the page would still have to know which package they need."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A separate page for packages."}]," Rejected: someone who wants Fivetran or Kafka does not know which of them runs a service."]}],"\n"]}]
+17:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+18:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+19:["$","$L22",null,{"children":["$","$1f",null,{"name":"Next.MetadataOutlet","children":"$@23"}]}]
+21:true
+a:300
+23:null
+a:C
+8:"$undefined"
+20:"$undefined"
+1a:"$undefined"

@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="555" viewBox="0 0 440 436" role="img" font-family="Geist, Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>Four ways to react when the source sends a column the table does not have</title>
+<rect x="0.75" y="0.75" width="438.5" height="434.5" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
+<text x="20" y="32" font-size="14" fill="#eceef1" text-anchor="start">The source adds</text>
+<text x="134" y="32" font-size="14" fill="#f3c983" text-anchor="start" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">gift</text>
+<rect x="20" y="42" width="240" height="78" rx="6" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<rect x="171" y="69" width="88" height="24" rx="3" fill="#2f2411"/>
+<rect x="171" y="95" width="88" height="24" rx="3" fill="#2f2411"/>
+<text x="29" y="59.42" font-size="13" fill="#aeb2ba" text-anchor="start">id</text>
+<text x="89" y="59.42" font-size="13" fill="#aeb2ba" text-anchor="start">amount</text>
+<text x="179" y="59.42" font-size="13" fill="#aeb2ba" text-anchor="start">gift</text>
+<text x="29" y="85.42" font-size="13" fill="#eceef1" text-anchor="start">1</text>
+<text x="89" y="85.42" font-size="13" fill="#eceef1" text-anchor="start">20</text>
+<text x="179" y="85.42" font-size="13" fill="#f3c983" text-anchor="start"></text>
+<path d="M20 68 h240" stroke="#3a404c" stroke-width="1"/>
+<text x="29" y="111.42" font-size="13" fill="#eceef1" text-anchor="start">2</text>
+<text x="89" y="111.42" font-size="13" fill="#eceef1" text-anchor="start">35</text>
+<text x="179" y="111.42" font-size="13" fill="#f3c983" text-anchor="start">yes</text>
+<path d="M20 94 h240" stroke="#3a404c" stroke-width="1"/>
+<text x="20" y="164" font-size="14" fill="#a9cdf8" text-anchor="start" font-weight="600" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">freeze</text>
+<text x="20" y="184" font-size="13" fill="#aeb2ba" text-anchor="start">Stop and tell you</text>
+<rect x="20" y="194" width="180" height="78" rx="8" fill="#331b1b" stroke="#c9625a" stroke-width="1.5"/>
+<text x="110" y="229.26" font-size="14" fill="#f7aaa3" text-anchor="middle" font-weight="600">The run fails</text>
+<text x="110" y="247.26" font-size="13" fill="#aeb2ba" text-anchor="middle">nothing is written</text>
+<text x="240" y="164" font-size="14" fill="#a9cdf8" text-anchor="start" font-weight="600" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">evolve</text>
+<text x="240" y="184" font-size="13" fill="#aeb2ba" text-anchor="start">Add the column</text>
+<rect x="240" y="194" width="180" height="78" rx="6" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<text x="249" y="211.42" font-size="13" fill="#aeb2ba" text-anchor="start">id</text>
+<text x="294" y="211.42" font-size="13" fill="#aeb2ba" text-anchor="start">amount</text>
+<text x="369" y="211.42" font-size="13" fill="#aeb2ba" text-anchor="start">gift</text>
+<text x="249" y="237.42" font-size="13" fill="#eceef1" text-anchor="start">1</text>
+<text x="294" y="237.42" font-size="13" fill="#eceef1" text-anchor="start">20</text>
+<text x="369" y="237.42" font-size="13" fill="#eceef1" text-anchor="start"></text>
+<path d="M240 220 h180" stroke="#3a404c" stroke-width="1"/>
+<text x="249" y="263.42" font-size="13" fill="#eceef1" text-anchor="start">2</text>
+<text x="294" y="263.42" font-size="13" fill="#eceef1" text-anchor="start">35</text>
+<text x="369" y="263.42" font-size="13" fill="#eceef1" text-anchor="start">yes</text>
+<path d="M240 246 h180" stroke="#3a404c" stroke-width="1"/>
+<text x="20" y="308" font-size="14" fill="#a9cdf8" text-anchor="start" font-weight="600" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">discard_columns</text>
+<text x="20" y="328" font-size="13" fill="#aeb2ba" text-anchor="start">Leave the column out</text>
+<rect x="20" y="338" width="150" height="78" rx="6" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<text x="29" y="355.42" font-size="13" fill="#aeb2ba" text-anchor="start">id</text>
+<text x="89" y="355.42" font-size="13" fill="#aeb2ba" text-anchor="start">amount</text>
+<text x="29" y="381.42" font-size="13" fill="#eceef1" text-anchor="start">1</text>
+<text x="89" y="381.42" font-size="13" fill="#eceef1" text-anchor="start">20</text>
+<path d="M20 364 h150" stroke="#3a404c" stroke-width="1"/>
+<text x="29" y="407.42" font-size="13" fill="#eceef1" text-anchor="start">2</text>
+<text x="89" y="407.42" font-size="13" fill="#eceef1" text-anchor="start">35</text>
+<path d="M20 390 h150" stroke="#3a404c" stroke-width="1"/>
+<text x="240" y="308" font-size="14" fill="#a9cdf8" text-anchor="start" font-weight="600" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">discard_rows</text>
+<text x="240" y="328" font-size="13" fill="#aeb2ba" text-anchor="start">Leave out rows with it</text>
+<rect x="240" y="338" width="150" height="52" rx="6" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<text x="249" y="355.42" font-size="13" fill="#aeb2ba" text-anchor="start">id</text>
+<text x="309" y="355.42" font-size="13" fill="#aeb2ba" text-anchor="start">amount</text>
+<text x="249" y="381.42" font-size="13" fill="#eceef1" text-anchor="start">1</text>
+<text x="309" y="381.42" font-size="13" fill="#eceef1" text-anchor="start">20</text>
+<path d="M240 364 h150" stroke="#3a404c" stroke-width="1"/>
+</svg>

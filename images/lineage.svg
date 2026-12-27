@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="461" viewBox="0 0 440 361.9" role="img" font-family="Geist, Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>Lineage: what a table is made from, and what breaks when it is wrong</title>
+<rect x="0.75" y="0.75" width="438.5" height="360.4" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
+<text x="20" y="32" font-size="13" fill="#a9cdf8" text-anchor="start" font-weight="600">Upstream: where to look for the cause</text>
+<rect x="20" y="44" width="120" height="40" rx="8" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<text x="80" y="68.42" font-size="13" fill="#a9cdf8" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">orders</text>
+<rect x="160" y="44" width="120" height="40" rx="8" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<text x="220" y="68.42" font-size="13" fill="#a9cdf8" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">refunds</text>
+<rect x="300" y="44" width="120" height="40" rx="8" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<text x="360" y="68.42" font-size="13" fill="#eceef1" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">customers</text>
+<path d="M80 84 L130 121" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="131.6,122.2 120.3,120.7 126.8,111.8" fill="#aeb2ba"/>
+<path d="M220 84 L170 121" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="168.4,122.2 173.2,111.8 179.7,120.7" fill="#aeb2ba"/>
+<path d="M360 84 L340 197" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="339.7,199.0 336.0,188.2 346.8,190.1" fill="#aeb2ba"/>
+<rect x="60" y="124" width="180" height="44" rx="8" fill="#331b1b" stroke="#c9625a" stroke-width="1.5"/>
+<text x="150" y="150.76" font-size="14" fill="#f7aaa3" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">orders_clean</text>
+<text x="252" y="151" font-size="14" fill="#f7aaa3" text-anchor="start" font-weight="600">wrong</text>
+<path d="M150 168 L150 197" fill="none" stroke="#c9625a" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="150.0,199.0 144.5,189.0 155.5,189.0" fill="#c9625a"/>
+<path d="M190 168 L300 197" fill="none" stroke="#c9625a" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="301.9,197.5 290.9,200.3 293.7,189.6" fill="#c9625a"/>
+<rect x="60" y="200" width="160" height="40" rx="8" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<text x="140" y="224.42" font-size="13" fill="#f3c983" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">daily_revenue</text>
+<rect x="240" y="200" width="180" height="40" rx="8" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<text x="330" y="224.42" font-size="13" fill="#f3c983" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">customer_value</text>
+<path d="M110 240 L90 269" fill="none" stroke="#c08f3e" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="88.9,270.6 90.0,259.3 99.1,265.5" fill="#c08f3e"/>
+<path d="M170 240 L220 269" fill="none" stroke="#c08f3e" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="221.7,270.0 210.3,269.7 215.8,260.2" fill="#c08f3e"/>
+<path d="M330 240 L350 269" fill="none" stroke="#c08f3e" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="351.1,270.6 340.9,265.5 350.0,259.3" fill="#c08f3e"/>
+<rect x="20" y="272" width="126" height="40" rx="8" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<text x="83" y="296.42" font-size="13" fill="#f3c983" text-anchor="middle" font-weight="600">Sales chart</text>
+<rect x="158" y="272" width="122" height="40" rx="8" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<text x="219" y="296.42" font-size="13" fill="#f3c983" text-anchor="middle" font-weight="600">Finance export</text>
+<rect x="294" y="272" width="126" height="40" rx="8" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<text x="357" y="296.42" font-size="13" fill="#f3c983" text-anchor="middle" font-weight="600">Mailing list</text>
+<text x="20" y="338" font-size="13" fill="#f3c983" text-anchor="start" font-weight="600">Downstream: what is wrong because of it</text>
+</svg>

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="382" viewBox="0 0 440 299.9" role="img" font-family="Geist, Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>Readers see a table before or after a write, never halfway</title>
+<rect x="0.75" y="0.75" width="438.5" height="298.4" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
+<text x="20" y="32" font-size="14" fill="#a9cdf8" text-anchor="start" font-weight="600">Maria&#x27;s load</text>
+<rect x="20" y="44" width="236" height="34" rx="8" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<text x="138" y="66" font-size="13" fill="#a9cdf8" text-anchor="middle">writes new files</text>
+<path d="M256 61 L277 61" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="279.0,61.0 269.0,66.5 269.0,55.5" fill="#aeb2ba"/>
+<circle cx="286" cy="61" r="8" fill="#4fa97b"/>
+<text x="302" y="58" font-size="13" fill="#93dcb3" text-anchor="start" font-weight="600">commit:</text>
+<text x="302" y="75" font-size="13" fill="#aeb2ba" text-anchor="start">switch in one step</text>
+<path d="M286 74 L286 252" fill="none" stroke="#4fa97b" stroke-width="2" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<text x="20" y="112" font-size="14" fill="#eceef1" text-anchor="start" font-weight="600">The table</text>
+<rect x="20" y="124" width="258" height="36" rx="8" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<text x="149" y="146.76" font-size="14" fill="#eceef1" text-anchor="middle" font-weight="600">Version 7</text>
+<rect x="294" y="124" width="126" height="36" rx="8" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
+<text x="357" y="146.76" font-size="14" fill="#93dcb3" text-anchor="middle" font-weight="600">Version 8</text>
+<path d="M80 189 L80 164" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="80.0,162.0 85.5,172.0 74.5,172.0" fill="#aeb2ba"/>
+<rect x="46" y="192" width="61.407" height="24" rx="12" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<text x="76.7035" y="208.5" font-size="13" fill="#eceef1" text-anchor="middle" font-weight="600">sees 7</text>
+<path d="M190 189 L190 164" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="190.0,162.0 195.5,172.0 184.5,172.0" fill="#aeb2ba"/>
+<rect x="156" y="192" width="61.407" height="24" rx="12" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<text x="186.703" y="208.5" font-size="13" fill="#eceef1" text-anchor="middle" font-weight="600">sees 7</text>
+<path d="M360 189 L360 164" fill="none" stroke="#4fa97b" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="360.0,162.0 365.5,172.0 354.5,172.0" fill="#4fa97b"/>
+<rect x="326" y="192" width="61.407" height="24" rx="12" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
+<text x="356.704" y="208.5" font-size="13" fill="#93dcb3" text-anchor="middle" font-weight="600">sees 8</text>
+<text x="20" y="240" font-size="14" fill="#eceef1" text-anchor="start" font-weight="600">People who read</text>
+<path d="M20 256 L418 256" fill="none" stroke="#aeb2ba" stroke-width="1.5" stroke-linejoin="round"/>
+<polygon points="420.0,256.0 410.0,261.5 410.0,250.5" fill="#aeb2ba"/>
+<text x="20" y="276" font-size="13" fill="#aeb2ba" text-anchor="start">time</text>
+</svg>

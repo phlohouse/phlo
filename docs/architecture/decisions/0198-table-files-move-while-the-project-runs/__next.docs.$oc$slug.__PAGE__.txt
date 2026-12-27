@@ -1,0 +1,41 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+1d:"ViewportBoundary"
+1e:I[97367,["$4","$5"],"$1d"]
+1f:"MetadataBoundary"
+20:I[97367,["$4","$5"],"$1f"]
+21:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0198-table-files-move-to-a-bucket-while-the-project-runs","title":"ADR 0198: Table files move to a bucket while the project runs"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0198-table-files-move-to-a-bucket-while-the-project-runs","children":"ADR 0198: Table files move to a bucket while the project runs"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-26)"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Applies to ",["$","code",null,{"children":"phlo storage use"}],", ",["$","code",null,{"children":"MovableFilesStore"}],", ",["$","code",null,{"children":"phlo.storage.files"}]," and Observatory's Storage page."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":"A DuckLake project could keep its files in a bucket, but only when somebody wrote three settings and two secrets by hand before the first load. A wrong key showed as an error of DuckDB in the middle of a load. A project with tables had no way there at all, though most people want a bucket once they have something worth keeping."}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"A table store says whether its files can move"}]," with ",["$","code",null,{"children":"MovableFilesStore"}],". It names where they are, and plans a move: the settings and secrets of the new place, a trial of it, the copy, and a read of every table there. The command and the page know no store by name. DuckLake can do it because its catalogue names files by their path from the data folder. Iceberg and Delta write whole addresses into their files, so they do not offer it."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The new place is tried first"}],", by writing, listing, reading and deleting a small file, and by DuckDB itself. An error says what to change."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The files are copied twice."}]," The first copy runs beside the project. Then the services that run the project's code stop, and the second copy takes only what came since. Files are never changed after they are written, so one with the same name and size is the same file."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The settings change last"}],", after every table was read from the new place. A failure before that leaves nothing to undo. A failure after it, such as a service that does not start, puts back the settings and the secrets together."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The old files stay."}]," phlo says where they are, and a person deletes them."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A bucket that holds something else is refused"}],", unless it has files of this same lake from an earlier try."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The copy uses the S3 client that phlo already depends on."}]," It asks nothing of DuckDB, so files are copied as they are."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Both places hold all files until somebody deletes the old ones."}],"\n","$L14","\n","$L15","\n","$L16","\n"]}],"\n","$L17","\n","$L18"]}]}],["$L19","$L1a"],"$L1b"]}],"p":"$@1c","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0198-table-files-move-while-the-project-runs","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1e",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L20",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$21",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@22","v":null,"s":"$a"}},"u":"$@23","b":"1MR_0NzUna1cl_KRazJQO"}
+24:I[97367,["$4","$5"],"OutletBoundary"]
+14:["$","li",null,{"children":"Everything passes through the computer that runs the command. Between two buckets that is slower than a copy inside the service."}]
+15:["$","li",null,{"children":"A backup from before the move restores the project with its files on disk, as it was then. A backup from after it needs the bucket, and says so."}]
+16:["$","li",null,{"children":["A setting that somebody has in the terminal or in the secrets file wins over ",["$","code",null,{"children":"phlo.yaml"}],". The command stops when that would hide the new place."]}]
+17:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+18:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Write every table again in the new place."}]," It works for every table store, and loses the history of the tables."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Stop the project for the whole copy."}]," It is simpler, and a large lake would be down for hours."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":["Ask people to use ",["$","code",null,{"children":"rclone"}]," or ",["$","code",null,{"children":"aws s3 sync"}],"."]}]," They would still have to know the folder layout, the settings and the order of the steps."]}],"\n"]}]
+19:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1a:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1b:["$","$L24",null,{"children":["$","$21",null,{"name":"Next.MetadataOutlet","children":"$@25"}]}]
+23:true
+a:300
+25:null
+a:C
+8:"$undefined"
+22:"$undefined"
+1c:"$undefined"

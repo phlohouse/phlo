@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="578" viewBox="0 0 440 453.9" role="img" font-family="Geist, Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>What a full load, an incremental load and a change feed copy each night</title>
+<rect x="0.75" y="0.75" width="438.5" height="452.4" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
+<text x="20" y="34" font-size="15" fill="#eceef1" text-anchor="start" font-weight="600">Full load</text>
+<text x="420" y="34" font-size="13" fill="#aeb2ba" text-anchor="end">everything, every time</text>
+<text x="20" y="63" font-size="13" fill="#aeb2ba" text-anchor="start">Monday</text>
+<rect x="110" y="46" width="46" height="22" rx="4" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<rect x="162" y="46" width="46" height="22" rx="4" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<rect x="214" y="46" width="46" height="22" rx="4" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<rect x="266" y="46" width="46" height="22" rx="4" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<text x="20" y="91" font-size="13" fill="#aeb2ba" text-anchor="start">Tuesday</text>
+<rect x="110" y="74" width="46" height="22" rx="4" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<rect x="162" y="74" width="46" height="22" rx="4" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<rect x="214" y="74" width="46" height="22" rx="4" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<rect x="266" y="74" width="46" height="22" rx="4" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<rect x="318" y="74" width="46" height="22" rx="4" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<text x="20" y="119" font-size="13" fill="#aeb2ba" text-anchor="start">Wednesday</text>
+<rect x="110" y="102" width="46" height="22" rx="4" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<rect x="162" y="102" width="46" height="22" rx="4" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<rect x="214" y="102" width="46" height="22" rx="4" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<rect x="266" y="102" width="46" height="22" rx="4" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<rect x="318" y="102" width="46" height="22" rx="4" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<rect x="370" y="102" width="46" height="22" rx="4" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<text x="20" y="164" font-size="15" fill="#eceef1" text-anchor="start" font-weight="600">Incremental load</text>
+<text x="420" y="164" font-size="13" fill="#aeb2ba" text-anchor="end">only what is new</text>
+<text x="20" y="193" font-size="13" fill="#aeb2ba" text-anchor="start">Monday</text>
+<rect x="110" y="176" width="46" height="22" rx="4" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<rect x="162" y="176" width="46" height="22" rx="4" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<rect x="214" y="176" width="46" height="22" rx="4" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<rect x="266" y="176" width="46" height="22" rx="4" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<text x="20" y="221" font-size="13" fill="#aeb2ba" text-anchor="start">Tuesday</text>
+<rect x="110" y="204" width="46" height="22" rx="4" fill="none" stroke="#4a5160" stroke-width="1.5" stroke-dasharray="5 4"/>
+<rect x="162" y="204" width="46" height="22" rx="4" fill="none" stroke="#4a5160" stroke-width="1.5" stroke-dasharray="5 4"/>
+<rect x="214" y="204" width="46" height="22" rx="4" fill="none" stroke="#4a5160" stroke-width="1.5" stroke-dasharray="5 4"/>
+<rect x="266" y="204" width="46" height="22" rx="4" fill="none" stroke="#4a5160" stroke-width="1.5" stroke-dasharray="5 4"/>
+<rect x="318" y="204" width="46" height="22" rx="4" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<text x="20" y="249" font-size="13" fill="#aeb2ba" text-anchor="start">Wednesday</text>
+<rect x="110" y="232" width="46" height="22" rx="4" fill="none" stroke="#4a5160" stroke-width="1.5" stroke-dasharray="5 4"/>
+<rect x="162" y="232" width="46" height="22" rx="4" fill="none" stroke="#4a5160" stroke-width="1.5" stroke-dasharray="5 4"/>
+<rect x="214" y="232" width="46" height="22" rx="4" fill="none" stroke="#4a5160" stroke-width="1.5" stroke-dasharray="5 4"/>
+<rect x="266" y="232" width="46" height="22" rx="4" fill="none" stroke="#4a5160" stroke-width="1.5" stroke-dasharray="5 4"/>
+<rect x="318" y="232" width="46" height="22" rx="4" fill="none" stroke="#4a5160" stroke-width="1.5" stroke-dasharray="5 4"/>
+<rect x="370" y="232" width="46" height="22" rx="4" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<text x="20" y="294" font-size="15" fill="#eceef1" text-anchor="start" font-weight="600">Change feed (CDC)</text>
+<text x="420" y="294" font-size="13" fill="#aeb2ba" text-anchor="end">each change, also deletes</text>
+<rect x="20" y="306" width="80" height="26" rx="8" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
+<text x="60" y="323.42" font-size="13" fill="#93dcb3" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">insert</text>
+<text x="112" y="324" font-size="13" fill="#eceef1" text-anchor="start">order 104, 50.00</text>
+<rect x="20" y="338" width="80" height="26" rx="8" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<text x="60" y="355.42" font-size="13" fill="#f3c983" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">update</text>
+<text x="112" y="356" font-size="13" fill="#eceef1" text-anchor="start">order 101, 20.00 to 25.00</text>
+<rect x="20" y="370" width="80" height="26" rx="8" fill="#331b1b" stroke="#c9625a" stroke-width="1.5"/>
+<text x="60" y="387.42" font-size="13" fill="#f7aaa3" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">delete</text>
+<text x="112" y="388" font-size="13" fill="#eceef1" text-anchor="start">order 99</text>
+<rect x="20" y="418" width="22" height="14" rx="3" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<text x="50" y="430" font-size="13" fill="#aeb2ba" text-anchor="start">copied</text>
+<rect x="130" y="418" width="22" height="14" rx="3" fill="none" stroke="#4a5160" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="160" y="430" font-size="13" fill="#aeb2ba" text-anchor="start">already there, left alone</text>
+</svg>

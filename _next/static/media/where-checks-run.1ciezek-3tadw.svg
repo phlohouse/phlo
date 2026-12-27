@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="491" viewBox="0 0 440 386" role="img" font-family="Geist, Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>Checks before the write and after it, and where bad rows go</title>
+<rect x="0.75" y="0.75" width="438.5" height="384.5" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
+<rect x="20" y="20" width="240" height="42" rx="8" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<text x="140" y="45.76" font-size="14" fill="#eceef1" text-anchor="middle" font-weight="600">Rows from the source</text>
+<path d="M140 62 L140 85" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="140.0,87.0 134.5,77.0 145.5,77.0" fill="#aeb2ba"/>
+<rect x="20" y="88" width="240" height="58" rx="8" fill="#241e39" stroke="#8a74cf" stroke-width="1.5"/>
+<text x="140" y="113.6" font-size="15" fill="#c9bbf7" text-anchor="middle" font-weight="600">Before the write</text>
+<text x="140" y="131.6" font-size="13" fill="#aeb2ba" text-anchor="middle">columns, types, allowed values</text>
+<path d="M260 117 L289 117" fill="none" stroke="#c9625a" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="291.0,117.0 281.0,122.5 281.0,111.5" fill="#c9625a"/>
+<rect x="292" y="80" width="128" height="74" rx="8" fill="#331b1b" stroke="#c9625a" stroke-width="1.5"/>
+<text x="356" y="104.76" font-size="14" fill="#f7aaa3" text-anchor="middle" font-weight="600">Fail: stop</text>
+<text x="356" y="122.76" font-size="13" fill="#aeb2ba" text-anchor="middle">or set the bad</text>
+<text x="356" y="139.76" font-size="13" fill="#aeb2ba" text-anchor="middle">rows aside</text>
+<path d="M140 146 L140 169" fill="none" stroke="#4fa97b" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="140.0,171.0 134.5,161.0 145.5,161.0" fill="#4fa97b"/>
+<rect x="20" y="172" width="240" height="42" rx="8" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<text x="140" y="197.76" font-size="14" fill="#a9cdf8" text-anchor="middle" font-weight="600">Write to the table</text>
+<path d="M140 214 L140 237" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="140.0,239.0 134.5,229.0 145.5,229.0" fill="#aeb2ba"/>
+<rect x="20" y="240" width="240" height="58" rx="8" fill="#241e39" stroke="#8a74cf" stroke-width="1.5"/>
+<text x="140" y="265.6" font-size="15" fill="#c9bbf7" text-anchor="middle" font-weight="600">After the write</text>
+<text x="140" y="283.6" font-size="13" fill="#aeb2ba" text-anchor="middle">no doubles, no gaps, fresh</text>
+<path d="M260 269 L289 269" fill="none" stroke="#c9625a" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="291.0,269.0 281.0,274.5 281.0,263.5" fill="#c9625a"/>
+<rect x="292" y="232" width="128" height="74" rx="8" fill="#331b1b" stroke="#c9625a" stroke-width="1.5"/>
+<text x="356" y="256.76" font-size="14" fill="#f7aaa3" text-anchor="middle" font-weight="600">Fail: stop</text>
+<text x="356" y="274.76" font-size="13" fill="#aeb2ba" text-anchor="middle">what comes next,</text>
+<text x="356" y="291.76" font-size="13" fill="#aeb2ba" text-anchor="middle">or only warn</text>
+<path d="M140 298 L140 321" fill="none" stroke="#4fa97b" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="140.0,323.0 134.5,313.0 145.5,313.0" fill="#4fa97b"/>
+<rect x="20" y="324" width="240" height="42" rx="8" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
+<text x="140" y="349.76" font-size="14" fill="#93dcb3" text-anchor="middle" font-weight="600">Models, charts, exports</text>
+</svg>

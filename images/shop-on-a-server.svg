@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="545" viewBox="0 0 440 427.9" role="img" font-family="Geist, Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>What moves to the server through git, what is copied, and what stays</title>
+<rect x="0.75" y="0.75" width="438.5" height="426.4" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
+<rect x="20" y="40" width="176" height="56" rx="8" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<text x="108" y="64.26" font-size="14" fill="#a9cdf8" text-anchor="middle" font-weight="600">Your computer</text>
+<text x="108" y="82.26" font-size="13" fill="#aeb2ba" text-anchor="middle">you change the code</text>
+<rect x="264" y="40" width="156" height="56" rx="8" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<text x="342" y="64.26" font-size="14" fill="#eceef1" text-anchor="middle" font-weight="600">git</text>
+<text x="342" y="82.26" font-size="13" fill="#aeb2ba" text-anchor="middle">code, locked secrets</text>
+<path d="M196 60 L261 60" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="263.0,60.0 253.0,65.5 253.0,54.5" fill="#aeb2ba"/>
+<text x="228" y="50" font-size="12" fill="#aeb2ba" text-anchor="middle">push</text>
+<path d="M342 96 L342 173" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="342.0,175.0 336.5,165.0 347.5,165.0" fill="#aeb2ba"/>
+<text x="350" y="140" font-size="13" fill="#aeb2ba" text-anchor="start">a version</text>
+<path d="M108 96 L108 173" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<polygon points="108.0,175.0 102.5,165.0 113.5,165.0" fill="#aeb2ba"/>
+<text x="116" y="140" font-size="13" fill="#aeb2ba" text-anchor="start">tables, copied once</text>
+<rect x="20" y="176" width="400" height="76" rx="8" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
+<text x="220" y="210.6" font-size="15" fill="#93dcb3" text-anchor="middle" font-weight="600">The server</text>
+<text x="220" y="228.6" font-size="13" fill="#aeb2ba" text-anchor="middle">loads and builds every morning</text>
+<path d="M220 252 L220 301" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="220.0,303.0 214.5,293.0 225.5,293.0" fill="#aeb2ba"/>
+<text x="230" y="282" font-size="13" fill="#aeb2ba" text-anchor="start">every night</text>
+<rect x="20" y="304" width="400" height="52" rx="8" fill="#241e39" stroke="#8a74cf" stroke-width="1.5"/>
+<text x="220" y="326.26" font-size="14" fill="#c9bbf7" text-anchor="middle" font-weight="600">Backup</text>
+<text x="220" y="344.26" font-size="13" fill="#aeb2ba" text-anchor="middle">a copy on another machine</text>
+<text x="20" y="386" font-size="13" fill="#aeb2ba" text-anchor="start">Each machine has a key of its own for the secrets.</text>
+<text x="20" y="404" font-size="13" fill="#aeb2ba" text-anchor="start">The key never travels.</text>
+</svg>

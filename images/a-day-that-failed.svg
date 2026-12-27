@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="512" viewBox="0 0 440 402" role="img" font-family="Geist, Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>Two loads fail on 17 March, so the report keeps the numbers of 16 March</title>
+<rect x="0.75" y="0.75" width="438.5" height="400.5" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
+<text x="20" y="34" font-size="15" fill="#eceef1" text-anchor="start" font-weight="600">Loads</text>
+<rect x="20" y="46" width="126" height="52" rx="8" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
+<text x="83" y="68.26" font-size="14" fill="#93dcb3" text-anchor="middle" font-weight="600">orders</text>
+<text x="83" y="86.26" font-size="13" fill="#aeb2ba" text-anchor="middle">17 March</text>
+<rect x="157" y="46" width="126" height="52" rx="8" fill="#331b1b" stroke="#c9625a" stroke-width="1.5"/>
+<text x="220" y="68.26" font-size="14" fill="#f7aaa3" text-anchor="middle" font-weight="600">order_items</text>
+<text x="220" y="86.26" font-size="13" fill="#aeb2ba" text-anchor="middle">a bad row</text>
+<rect x="294" y="46" width="126" height="52" rx="8" fill="#331b1b" stroke="#c9625a" stroke-width="1.5"/>
+<text x="357" y="68.26" font-size="14" fill="#f7aaa3" text-anchor="middle" font-weight="600">payments</text>
+<text x="357" y="86.26" font-size="13" fill="#aeb2ba" text-anchor="middle">no file</text>
+<path d="M83 98 L83 143" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="83.0,145.0 77.5,135.0 88.5,135.0" fill="#aeb2ba"/>
+<path d="M220 98 L220 143" fill="none" stroke="#c9625a" stroke-width="2" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<polygon points="220.0,145.0 214.5,135.0 225.5,135.0" fill="#c9625a"/>
+<path d="M357 98 L357 172 L287 172" fill="none" stroke="#c9625a" stroke-width="2" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<polygon points="285.0,172.0 295.0,166.5 295.0,177.5" fill="#c9625a"/>
+<text x="20" y="134" font-size="15" fill="#a9cdf8" text-anchor="start" font-weight="600">silver</text>
+<rect x="20" y="146" width="126" height="52" rx="8" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
+<text x="83" y="168.26" font-size="14" fill="#93dcb3" text-anchor="middle" font-weight="600">orders</text>
+<text x="83" y="186.26" font-size="13" fill="#aeb2ba" text-anchor="middle">17 March</text>
+<rect x="157" y="146" width="126" height="52" rx="8" fill="none" stroke="#4a5160" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="220" y="168.26" font-size="14" fill="#aeb2ba" text-anchor="middle" font-weight="600">order_items</text>
+<text x="220" y="186.26" font-size="13" fill="#aeb2ba" text-anchor="middle">not started</text>
+<path d="M83 198 L83 243" fill="none" stroke="#c9625a" stroke-width="2" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<polygon points="83.0,245.0 77.5,235.0 88.5,235.0" fill="#c9625a"/>
+<path d="M220 198 L220 243" fill="none" stroke="#c9625a" stroke-width="2" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<polygon points="220.0,245.0 214.5,235.0 225.5,235.0" fill="#c9625a"/>
+<text x="20" y="234" font-size="15" fill="#93dcb3" text-anchor="start" font-weight="600">gold</text>
+<rect x="20" y="246" width="263" height="52" rx="8" fill="none" stroke="#4a5160" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="151.5" y="268.26" font-size="14" fill="#aeb2ba" text-anchor="middle" font-weight="600">fct_sales</text>
+<text x="151.5" y="286.26" font-size="13" fill="#aeb2ba" text-anchor="middle">not started</text>
+<path d="M150 298 L150 327" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="150.0,329.0 144.5,319.0 155.5,319.0" fill="#aeb2ba"/>
+<rect x="20" y="330" width="400" height="52" rx="8" fill="#241e39" stroke="#8a74cf" stroke-width="1.5"/>
+<text x="220" y="352.6" font-size="15" fill="#c9bbf7" text-anchor="middle" font-weight="600">The report</text>
+<text x="220" y="370.6" font-size="13" fill="#aeb2ba" text-anchor="middle">still complete and right up to 16 March</text>
+</svg>

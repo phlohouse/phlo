@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="316" viewBox="0 0 440 247.9" role="img" font-family="Geist, Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>A branch starts with the same files and only stores what you change</title>
+<rect x="0.75" y="0.75" width="438.5" height="246.4" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
+<rect x="20" y="20" width="50.0775" height="24" rx="12" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
+<text x="45.0388" y="36.5" font-size="13" fill="#93dcb3" text-anchor="middle" font-weight="600">main</text>
+<rect x="240" y="20" width="41.3415" height="24" rx="12" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<text x="260.671" y="36.5" font-size="13" fill="#a9cdf8" text-anchor="middle" font-weight="600">dev</text>
+<rect x="20" y="54" width="180" height="38" rx="8" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
+<text x="110" y="77.76" font-size="14" fill="#93dcb3" text-anchor="middle" font-weight="600">raw.events, 6 rows</text>
+<rect x="240" y="54" width="180" height="38" rx="8" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<text x="330" y="77.76" font-size="14" fill="#a9cdf8" text-anchor="middle" font-weight="600">raw.events, 4 rows</text>
+<rect x="20" y="142" width="100" height="38" rx="8" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<text x="70" y="165.42" font-size="13" fill="#eceef1" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">file A</text>
+<rect x="170" y="142" width="100" height="38" rx="8" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<text x="220" y="165.42" font-size="13" fill="#eceef1" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">file B</text>
+<rect x="320" y="142" width="100" height="38" rx="8" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<text x="370" y="165.42" font-size="13" fill="#a9cdf8" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">file C</text>
+<path d="M70 92 L70 139" fill="none" stroke="#4fa97b" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="70.0,141.0 64.5,131.0 75.5,131.0" fill="#4fa97b"/>
+<path d="M150 92 L205 139" fill="none" stroke="#4fa97b" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="206.5,140.3 195.3,138.0 202.5,129.6" fill="#4fa97b"/>
+<path d="M290 92 L100 139" fill="none" stroke="#5b93d6" stroke-width="2" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<polygon points="98.1,139.5 106.4,131.7 109.1,142.4" fill="#5b93d6"/>
+<path d="M370 92 L370 139" fill="none" stroke="#5b93d6" stroke-width="2" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<polygon points="370.0,141.0 364.5,131.0 375.5,131.0" fill="#5b93d6"/>
+<text x="20" y="206" font-size="13" fill="#aeb2ba" text-anchor="start">You deleted two rows on dev. Its table now uses file C</text>
+<text x="20" y="224" font-size="13" fill="#aeb2ba" text-anchor="start">in place of B, and people on main still see all six.</text>
+</svg>

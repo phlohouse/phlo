@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="384" viewBox="0 0 440 301.9" role="img" font-family="Geist, Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>How much you lose and how long you wait after a failure</title>
+<rect x="0.75" y="0.75" width="438.5" height="300.4" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
+<path d="M20 90 L418 90" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="420.0,90.0 410.0,95.5 410.0,84.5" fill="#aeb2ba"/>
+<circle cx="60" cy="90" r="9" fill="#5b93d6"/>
+<text x="60" y="46" font-size="14" fill="#eceef1" text-anchor="middle" font-weight="600">02:00</text>
+<text x="60" y="66" font-size="13" fill="#a9cdf8" text-anchor="middle">backup</text>
+<circle cx="250" cy="90" r="9" fill="#c9625a"/>
+<text x="250" y="46" font-size="14" fill="#eceef1" text-anchor="middle" font-weight="600">14:30</text>
+<text x="250" y="66" font-size="13" fill="#f7aaa3" text-anchor="middle">disk fails</text>
+<circle cx="370" cy="90" r="9" fill="#4fa97b"/>
+<text x="370" y="46" font-size="14" fill="#eceef1" text-anchor="middle" font-weight="600">16:00</text>
+<text x="370" y="66" font-size="13" fill="#93dcb3" text-anchor="middle">works again</text>
+<path d="M240 116 L62 116" fill="none" stroke="#c9625a" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="60.0,116.0 70.0,110.5 70.0,121.5" fill="#c9625a"/>
+<path d="M262 116 L368 116" fill="none" stroke="#c08f3e" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="370.0,116.0 360.0,121.5 360.0,110.5" fill="#c08f3e"/>
+<text x="150" y="138" font-size="13" fill="#f7aaa3" text-anchor="middle">12.5 hours of data lost</text>
+<text x="334" y="138" font-size="13" fill="#f3c983" text-anchor="middle">1.5 hours waiting</text>
+<text x="20" y="182" font-size="15" fill="#eceef1" text-anchor="start" font-weight="600">Lose less</text>
+<text x="20" y="204" font-size="13" fill="#aeb2ba" text-anchor="start">Back up more often, or record every change in</text>
+<text x="20" y="222" font-size="13" fill="#aeb2ba" text-anchor="start">between, so that you can go back to 14:29.</text>
+<text x="20" y="256" font-size="15" fill="#eceef1" text-anchor="start" font-weight="600">Wait less</text>
+<text x="20" y="278" font-size="13" fill="#aeb2ba" text-anchor="start">Practise the restore, so that you know the steps.</text>
+</svg>

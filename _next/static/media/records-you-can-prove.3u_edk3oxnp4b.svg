@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="397" viewBox="0 0 440 311.9" role="img" font-family="Geist, Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>Each line of the audit log carries a code made from the line before it</title>
+<rect x="0.75" y="0.75" width="438.5" height="310.4" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
+<rect x="20" y="20" width="400" height="60" rx="8" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<text x="34" y="45" font-size="13" fill="#aeb2ba" text-anchor="start" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">09:00</text>
+<text x="90" y="45" font-size="14" fill="#eceef1" text-anchor="start" font-weight="600">maria publishes v12</text>
+<text x="34" y="67" font-size="13" fill="#a9cdf8" text-anchor="start" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">code a71f</text>
+<rect x="20" y="104" width="400" height="60" rx="8" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<text x="34" y="129" font-size="13" fill="#aeb2ba" text-anchor="start" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">09:20</text>
+<text x="90" y="129" font-size="14" fill="#eceef1" text-anchor="start" font-weight="600">sam approves orders</text>
+<text x="34" y="151" font-size="13" fill="#a9cdf8" text-anchor="start" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">code c03e</text>
+<text x="406" y="151" font-size="13" fill="#a9cdf8" text-anchor="end" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">line before: a71f</text>
+<path d="M110 80 L110 90 L330 90 L330 136" fill="none" stroke="#5b93d6" stroke-width="2" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<polygon points="330.0,138.0 324.5,128.0 335.5,128.0" fill="#5b93d6"/>
+<rect x="20" y="188" width="400" height="60" rx="8" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<text x="34" y="213" font-size="13" fill="#aeb2ba" text-anchor="start" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">09:45</text>
+<text x="90" y="213" font-size="14" fill="#eceef1" text-anchor="start" font-weight="600">maria restores a backup</text>
+<text x="34" y="235" font-size="13" fill="#a9cdf8" text-anchor="start" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">code 5b9d</text>
+<text x="406" y="235" font-size="13" fill="#a9cdf8" text-anchor="end" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">line before: c03e</text>
+<path d="M110 164 L110 174 L330 174 L330 220" fill="none" stroke="#5b93d6" stroke-width="2" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<polygon points="330.0,222.0 324.5,212.0 335.5,212.0" fill="#5b93d6"/>
+<text x="20" y="270" font-size="13" fill="#aeb2ba" text-anchor="start">Change or remove a line, and the codes after it no</text>
+<text x="20" y="288" font-size="13" fill="#aeb2ba" text-anchor="start">longer fit. So Phlo can tell that someone did.</text>
+</svg>

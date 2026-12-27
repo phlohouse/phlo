@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="501" viewBox="0 0 440 394" role="img" font-family="Geist, Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>Personal data is changed on the way in, hidden when read, and deleted in time</title>
+<rect x="0.75" y="0.75" width="438.5" height="392.5" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
+<text x="20" y="34" font-size="15" fill="#eceef1" text-anchor="start" font-weight="600">The source sends</text>
+<rect x="20" y="44" width="400" height="52" rx="6" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<rect x="21" y="71" width="158" height="24" rx="3" fill="#331b1b"/>
+<rect x="181" y="71" width="128" height="24" rx="3" fill="#331b1b"/>
+<text x="29" y="61.42" font-size="13" fill="#aeb2ba" text-anchor="start">email</text>
+<text x="189" y="61.42" font-size="13" fill="#aeb2ba" text-anchor="start">phone</text>
+<text x="319" y="61.42" font-size="13" fill="#aeb2ba" text-anchor="start">amount</text>
+<text x="29" y="87.42" font-size="13" fill="#f7aaa3" text-anchor="start">ada@example.com</text>
+<text x="189" y="87.42" font-size="13" fill="#f7aaa3" text-anchor="start">0113 496 0000</text>
+<text x="319" y="87.42" font-size="13" fill="#eceef1" text-anchor="start">20.00</text>
+<path d="M20 70 h400" stroke="#3a404c" stroke-width="1"/>
+<path d="M60 96 L60 147" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="60.0,149.0 54.5,139.0 65.5,139.0" fill="#aeb2ba"/>
+<text x="76" y="126" font-size="14" fill="#a9cdf8" text-anchor="start" font-weight="600">1. On the way in: hash or drop</text>
+<rect x="20" y="150" width="400" height="52" rx="6" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<rect x="21" y="177" width="288" height="24" rx="3" fill="#16283d"/>
+<text x="29" y="167.42" font-size="13" fill="#aeb2ba" text-anchor="start">email</text>
+<text x="319" y="167.42" font-size="13" fill="#aeb2ba" text-anchor="start">amount</text>
+<text x="29" y="193.42" font-size="13" fill="#a9cdf8" text-anchor="start">9f2c41e07b...</text>
+<text x="319" y="193.42" font-size="13" fill="#eceef1" text-anchor="start">20.00</text>
+<path d="M20 176 h400" stroke="#3a404c" stroke-width="1"/>
+<path d="M60 202 L60 253" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="60.0,255.0 54.5,245.0 65.5,245.0" fill="#aeb2ba"/>
+<text x="76" y="232" font-size="14" fill="#c9bbf7" text-anchor="start" font-weight="600">2. When someone reads: hide by role</text>
+<rect x="20" y="256" width="400" height="52" rx="6" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<rect x="21" y="283" width="288" height="24" rx="3" fill="#241e39"/>
+<text x="29" y="273.42" font-size="13" fill="#aeb2ba" text-anchor="start">email</text>
+<text x="319" y="273.42" font-size="13" fill="#aeb2ba" text-anchor="start">amount</text>
+<text x="29" y="299.42" font-size="13" fill="#c9bbf7" text-anchor="start">***</text>
+<text x="319" y="299.42" font-size="13" fill="#eceef1" text-anchor="start">20.00</text>
+<path d="M20 282 h400" stroke="#3a404c" stroke-width="1"/>
+<path d="M60 308 L60 341" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="60.0,343.0 54.5,333.0 65.5,333.0" fill="#aeb2ba"/>
+<text x="76" y="330" font-size="14" fill="#f3c983" text-anchor="start" font-weight="600">3. After 90 days: delete the row</text>
+<rect x="20" y="344" width="400" height="30" rx="6" fill="none" stroke="#4a5160" stroke-width="1.5" stroke-dasharray="5 4"/>
+</svg>
