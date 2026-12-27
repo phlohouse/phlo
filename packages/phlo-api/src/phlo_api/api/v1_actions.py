@@ -327,11 +327,11 @@ async def v1_action_requests(
 ) -> dict[str, Any]:
     """List what agents asked for, newest first: yours, or everyone's where you could do it."""
     whose = None if requests.sees_all(request) else requests.someone(request).subject
-    stored = requests.store()
-    found = await asyncio.to_thread(stored.recent, asked_by=whose, states=state, limit=limit)
+    mine = await asyncio.to_thread(requests.all_of, whose)
+    found = [one for one in mine if not state or one.state in state]
     return {
-        "items": [_short(one) for one in found],
-        "waiting": await asyncio.to_thread(stored.waiting, whose),
+        "items": [_short(one) for one in found[:limit]],
+        "waiting": sum(one.state in {"pending", "paused"} for one in mine),
     }
 
 

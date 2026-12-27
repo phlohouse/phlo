@@ -14,7 +14,7 @@ import time
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -53,6 +53,8 @@ logger = get_logger(__name__)
 MOST_STEPS = 12
 _MOST_WAITING = 50
 _TOUCHED_EVERY = 10.0
+# Whoever waits for a job sees within this that it is over, unless the API stopped.
+_NOTICED = timedelta(seconds=10)
 # How long the person who approved it can read a token that phlo shows once.
 _ONCE_SECONDS = 600.0
 REF = "$ref"
@@ -444,36 +446,70 @@ async def seen(request: Request, request_id: str) -> kept.Request | None:
         return None
     if found.asked_by != someone(request).subject and not sees_all(request):
         return None
-    return await asyncio.to_thread(_settled, found)
+    return await asyncio.to_thread(settled, found)
 
 
-def _settled(request: kept.Request) -> kept.Request:
-    """How it really went, when the API stopped but the lakehouse's computer went on."""
-    cut = next(
-        (
-            step
-            for step in request.steps
-            if step.state == "failed" and step.job and step.said == kept.CUT_OFF
-        ),
-        None,
-    )
+def all_of(subject: str | None) -> list[kept.Request]:
+    """The latest requests of one person, or of everyone, as they really are."""
+    return [settled(one) for one in store().recent(asked_by=subject, limit=1000)]
+
+
+def settled(request: kept.Request) -> kept.Request:
+    """How it really is, when the API stopped but the lakehouse's computer went on.
+
+    Some jobs start the API again themselves, such as the one that saves a key.
+    """
+    cut = next((step for step in request.steps if step.job and _was_left(step)), None)
     if cut is None or cut.job is None:
         return request
-    job = host_store.find(project_root(), cut.job)
-    if job is None or job.state not in host_store.OVER:
+    root = project_root()
+    job = host_store.find(root, cut.job)
+    if job is None:
+        return request
+    if job.state not in host_store.OVER:
+        helper = host_store.helper_state(root)
+        if cut.state == "failed" and helper is not None and helper.is_there:
+            return _still_going(request, cut.number)
+        return request
+    if cut.state == "running" and datetime.now(UTC) - (job.finished_at or job.asked_at) < _NOTICED:
         return request
     outcome = job_outcome(job)
 
     def correct(one: kept.Request) -> None:
         step = one.step(cut.number)
-        _ended(step, outcome)
-        if not outcome.done:
+        if not _was_left(step):
             return
-        one.state = "done" if step is one.steps[-1] else "stopped"
-        if one.state == "stopped":
-            one.reason = f"The API started again after step {step.number}, so the rest was left."
+        _ended(step, outcome)
+        one.finished_at = step.finished_at = job.finished_at
+        if not outcome.done:
+            kept.end(one, "failed", None)
+            return
+        _wait_again(one)
+        if one.next_step is None:
+            one.state = "done"
+        else:
+            one.state, one.finished_at = "paused", None
 
     return store().change(request.id, correct) or request
+
+
+def _was_left(step: kept.Step) -> bool:
+    return step.state == "running" or (step.state == "failed" and step.said == kept.CUT_OFF)
+
+
+def _wait_again(one: kept.Request) -> None:
+    for step in one.steps:
+        if step.state == "skipped":
+            step.state = "waiting"
+
+
+def _still_going(request: kept.Request, number: int) -> kept.Request:
+    going = request.model_copy(deep=True)
+    step = going.step(number)
+    step.state, step.said, step.finished_at = "running", "On the lakehouse's computer", None
+    going.state, going.finished_at = "running", None
+    _wait_again(going)
+    return going
 
 
 def _over(request: kept.Request) -> ConflictError:

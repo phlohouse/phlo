@@ -69,6 +69,7 @@ export const about = ({ steps }: Pick<RequestInShort, 'steps'>) =>
 export function approveWords({ state, steps }: AgentRequest) {
   const next = steps.find((step) => step.state === 'waiting')
   if (state === 'paused' && next) return `Go on with step ${next.number}`
+  if (steps.length === 2) return 'Do both steps'
   return steps.length > 1 ? `Do all ${steps.length} steps` : steps[0].title
 }
 

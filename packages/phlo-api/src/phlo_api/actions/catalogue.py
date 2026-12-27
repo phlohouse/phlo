@@ -184,7 +184,9 @@ def _of_route(
     shapes: Mapping[str, Any],
 ) -> Action:
     operation = spec.operation_name
-    does = " ".join(str(said.get("description") or said.get("summary") or "").split())
+    does = " ".join(str(said.get("description") or said.get("summary") or "").split()).replace(
+        "``", "`"
+    )
     about = CHANGES.get(operation) or About(_first_sentence(does))
     return Action(
         name=plain_name(operation),
@@ -278,7 +280,7 @@ def _of_kind(kind: HostJobKind, asks: OperationSpec) -> Action:
         "required": [name for name in shape.get("required", ()) if name not in secrets],
     }
     does = f"{kind.title}, on the lakehouse's computer."
-    if about := " ".join((kind.details.__doc__ or "").split()):
+    if kind.details.model_fields and (about := " ".join((kind.details.__doc__ or "").split())):
         does += f" It takes: {about[0].lower()}{about[1:]}"
     return Action(
         name=kind.name,

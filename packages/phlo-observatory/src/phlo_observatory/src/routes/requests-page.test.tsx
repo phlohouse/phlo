@@ -233,7 +233,7 @@ describe('Agent requests', () => {
   it('lets a person approve all of a plan at once', async () => {
     await asked(request({ steps: [step(), step({ number: 2, ends: true })] }))
     await userEvent.click(screen.getByRole('checkbox'))
-    await userEvent.click(button('Do all 2 steps'))
+    await userEvent.click(button('Do both steps'))
     expect(sent()).toMatchObject({ run_all: true })
   })
 

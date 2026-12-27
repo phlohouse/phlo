@@ -3423,7 +3423,7 @@ async def v1_asset_materialize(
     payload: MaterializeAssetAction,
     env: Environment = Query(),
 ) -> AssetActionResponse:
-    """Start a run that builds one asset."""
+    """Start a run that builds one asset. It takes a mode, or a job and its partition."""
     from phlo_api.api.operation_controls import (
         MutationDeferred,
         audit_operation,
@@ -3438,7 +3438,12 @@ async def v1_asset_materialize(
     asset_id = asset_id.strip("/")
     target, repository_name, job_names = await _action_context(request, env, asset_id)
     auth = require_scope(request, "lakehouse:operate")
-    if (payload.mode is None or payload.job_name is not None) and payload.job_name not in job_names:
+    if payload.mode is None and payload.job_name is None:
+        raise UnprocessableInputError(
+            "Say which mode (latest, backfill or full), or which job: "
+            f"{', '.join(sorted(job_names)) or 'this asset has none'}."
+        )
+    if payload.job_name is not None and payload.job_name not in job_names:
         raise NotFoundError("Job was not found for this asset.")
     enforce_rate_limit(auth["subject"], "materialize_asset")
     require_idempotency_key(payload.idempotency_key)

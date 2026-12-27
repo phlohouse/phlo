@@ -146,7 +146,9 @@ function AppLayout() {
       ),
   })
   const inRole = keepsWork ? actor : JSON.stringify([actor, me.role])
-  const badges = apiUnavailable ? {} : navBadges(activity, services, health, asked)
+  const badges = apiUnavailable
+    ? {}
+    : navBadges(activity, services, health, asked)
 
   return (
     <ActionAvailabilityProvider

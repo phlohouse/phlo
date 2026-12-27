@@ -330,9 +330,7 @@ class AgentLevels(_Details):
     """What agents may do, each written as ``phlo agents set`` takes it."""
 
     levels: list[
-        Annotated[
-            str, StringConstraints(pattern=r"^[a-z][a-z0-9_.]{0,127}=(?:auto|ask|never)$")
-        ]
+        Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_.]{0,127}=(?:auto|ask|never)$")]
     ] = Field(min_length=1, max_length=500)
 
     @property

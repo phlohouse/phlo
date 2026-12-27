@@ -9,7 +9,7 @@ from collections import OrderedDict
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 import yaml
@@ -490,20 +490,54 @@ def test_a_stopped_api_does_not_leave_it_running(root: Path, monkeypatch: Any) -
     assert (cut.state, cut.steps[0].said) == ("failed", kept.CUT_OFF)
 
 
-def test_it_says_how_a_job_went_that_outlived_the_api(root: Path, admin: TestClient) -> None:
+def _left_by_the_api(root: Path, job_state: str, *, cut_off: bool, steps: int = 1) -> None:
+    """A request whose job went on when the API stopped."""
     job = host_store.ask(root, "services.restart", {"services": ["trino"]}, "test:admin")
-    done = host_store.find(root, job.id)
-    assert done is not None
-    done.state = "done"
-    host_store.keep(root, done)
-    store = kept.RequestStore(root)
+    found = host_store.find(root, job.id)
+    assert found is not None
+    found.state = cast(Any, job_state)
+    if job_state in host_store.OVER:
+        found.finished_at = datetime.now(UTC) - timedelta(minutes=1)
+    host_store.keep(root, found)
     one = _kept("running")
-    one.steps[0].state, one.steps[0].job = "failed", job.id
-    one.steps[0].said = kept.CUT_OFF
-    one.state = "failed"
-    store.add(one, None)
+    first = one.steps[0]
+    first.state, first.job = "running", job.id
+    one.steps += [
+        first.model_copy(update={"number": number, "state": "waiting", "job": None})
+        for number in range(2, steps + 1)
+    ]
+    if cut_off:
+        first.state, first.said = "failed", kept.CUT_OFF
+        kept.end(one, "failed", None)
+    kept.RequestStore(root).add(one, None)
+
+
+@pytest.mark.parametrize("cut_off", [True, False])
+@pytest.mark.parametrize(("job", "ends"), [("done", "done"), ("failed", "failed")])
+def test_it_says_how_a_job_went_that_outlived_the_api(
+    root: Path, admin: TestClient, job: str, ends: str, cut_off: bool
+) -> None:
+    _left_by_the_api(root, job, cut_off=cut_off)
+    listed = admin.get("/api/v1/action-requests").json()["items"][0]
+    assert (listed["state"], listed["steps"][0]["state"]) == (ends, ends)
     found = _read(admin, {"id": "r1"})
-    assert (found["state"], found["steps"][0]["state"]) == ("done", "done")
+    assert (found["state"], found["steps"][0]["state"]) == (ends, ends)
+
+
+def test_a_plan_can_go_on_after_a_step_that_started_the_api_again(
+    root: Path, admin: TestClient
+) -> None:
+    _left_by_the_api(root, "done", cut_off=True, steps=2)
+    listed = admin.get("/api/v1/action-requests").json()
+    assert (listed["items"][0]["state"], listed["waiting"]) == ("paused", 1)
+    assert [step["state"] for step in listed["items"][0]["steps"]] == ["done", "waiting"]
+
+
+def test_a_job_that_still_runs_is_not_called_a_failure(root: Path, admin: TestClient) -> None:
+    _left_by_the_api(root, "running", cut_off=True, steps=2)
+    found = _read(admin, {"id": "r1"})
+    assert found["state"] == "running"
+    assert [step["state"] for step in found["steps"]] == ["running", "waiting"]
 
 
 def test_results_fill_the_arguments_of_later_steps() -> None:

@@ -111,7 +111,7 @@ export function Permissions({
             ) : null}
           </span>
           <span className="text-[12.5px] text-muted-foreground">
-            {action.does}
+            {action.does.replaceAll('`', '')}
           </span>
         </span>
       ),
