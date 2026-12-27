@@ -54,7 +54,7 @@ without runner starvation:
   `pr / changed lanes`, and workflow checks share `quality / source and file contracts`.
 - Pull requests run unit tests for only the affected packages and their reverse
   dependents without `--cov-branch` overhead; the merge queue runs the full
-  non-integration unit suite across two shards and the two parallel integration
+  non-integration unit suite across three shards and the two parallel integration
   jobs.
 - Workspace branch-coverage floors (`coverage.yml`), installed-provider Docker
   builds (`provider-artifacts.yml`), and the slow live-stack lanes run on `main`
@@ -198,6 +198,21 @@ skips and unreviewed survivors fail. `security/mutation-exceptions.json` names
 specific equivalent or diagnostic-only changes, with rationale and exact diff
 hashes; changing a mutant invalidates its exception. Diagnostic-only is not the
 same as semantically equivalent. Review each exception as part of this policy.
+
+The same run asks a wider question with `scripts/mutation_sample.py`: of bugs planted at
+random anywhere in phlo, what share do the unit tests notice? It plants 360 one-line bugs,
+one at a time, runs up to 90 seconds of the tests that reach the changed line, and counts a
+bug on a line that no test reaches as missed. The run's summary shows the score for each
+package and lists every missed bug, and the run fails below the floor in `mutation.yml`.
+A missed bug is either a missing test or a change that makes no difference; raise the floor
+when the score has risen. To look at one package:
+
+```bash
+make mutation-map
+uv run python scripts/mutation_sample.py plant --area phlo-dlt --count 50 \
+  --coverage test-results/mutation/coverage.data --junit test-results/mutation/results.xml
+uv run python scripts/mutation_sample.py report mutation-sample.json
+```
 
 ## Source-health evidence
 

@@ -72,15 +72,108 @@ jobs:
           path: mutation-reports/
           if-no-files-found: warn
 
+  map:
+    name: mutation / which test runs which line
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
+        with:
+          version: "0.14.0"
+          cache-suffix: workspace-dev-3.12
+
+      - name: Run the unit tests and note the lines that each one runs
+        run: |
+          uv python install 3.12
+          uv sync --python 3.12 --all-packages --locked
+          make mutation-map
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: mutation-map
+          path: test-results/mutation/
+          include-hidden-files: true
+          retention-days: 7
+
+  sample:
+    name: mutation / bugs planted anywhere (${{ matrix.shard }})
+    needs: map
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
+        with:
+          version: "0.14.0"
+          cache-suffix: workspace-dev-3.12
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: mutation-map
+          path: test-results/mutation/
+
+      - name: Plant bugs and run the tests that reach them
+        env:
+          SHARD: ${{ matrix.shard }}
+          # Another draw each week, and the same one when a run is repeated.
+          SEED: ${{ github.run_number }}
+        run: |
+          uv python install 3.12
+          uv sync --python 3.12 --all-packages --locked
+          uv run --locked python scripts/mutation_sample.py plant \
+            --coverage test-results/mutation/coverage.data \
+            --junit test-results/mutation/results.xml \
+            --count 360 --seed "$SEED" --shard "$SHARD" --shards 6 \
+            --output "test-results/mutation-sample-$SHARD.json"
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: mutation-sample-${{ matrix.shard }}
+          path: test-results/mutation-sample-*.json
+
+  score:
+    name: mutation / share of planted bugs caught
+    needs: sample
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          pattern: mutation-sample-*
+          merge-multiple: true
+
+      - name: Score the sample
+        run: |
+          set -o pipefail
+          python3 scripts/mutation_sample.py report --floor 0 mutation-sample-*.json \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
   report:
     name: mutation / report schedule result
-    needs: mutation
+    needs: [mutation, score]
     # Same rule as the nightly: a red scheduled run opens or updates the issue;
     # a green scheduled run, or a green manual run on main, closes it.
     if: >-
       always() && (
-        (needs.mutation.result == 'failure' && github.event_name == 'schedule') ||
-        (needs.mutation.result == 'success' && (github.event_name == 'schedule' ||
+        (github.event_name == 'schedule' &&
+          (needs.mutation.result != 'success' || needs.score.result != 'success')) ||
+        (needs.mutation.result == 'success' && needs.score.result == 'success' && (github.event_name == 'schedule' ||
           (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')))
       )
     runs-on: ubuntu-latest
@@ -95,5 +188,5 @@ jobs:
       - uses: ./.github/actions/report-red-run
         with:
           title: "ci: weekly mutation tests are failing"
-          outcome: ${{ needs.mutation.result == 'success' && 'green' || 'red' }}
+          outcome: ${{ needs.mutation.result == 'success' && needs.score.result == 'success' && 'green' || 'red' }}
           github-token: ${{ github.token }}

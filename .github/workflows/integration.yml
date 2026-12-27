@@ -51,12 +51,9 @@ jobs:
         uses: ./.github/actions/python-workspace
         with:
           python-version: "3.12"
-      - name: Run storage behavioral contracts
+      - name: Run storage and API query contracts
         if: ${{ !cancelled() && steps.workspace.outcome == 'success' && (steps.minio_pull.outcome == 'success' || steps.minio_build.outcome == 'success') }}
-        run: uv run --locked python scripts/run_integration.py --group storage
-      - name: Run API query contracts
-        if: ${{ !cancelled() && steps.workspace.outcome == 'success' && (steps.minio_pull.outcome == 'success' || steps.minio_build.outcome == 'success') }}
-        run: uv run --locked python scripts/run_integration.py --group api-query
+        run: uv run --locked python scripts/run_integration.py --group storage --group api-query
       - name: Publish designated suite execution and skip reasons
         if: always()
         run: python3 scripts/test_summary.py test-results/integration >> "$GITHUB_STEP_SUMMARY"
@@ -113,9 +110,19 @@ jobs:
         uses: ./.github/actions/python-workspace
         with:
           python-version: "3.12"
-      - name: Run API behavioral contracts
+      # Both mostly wait for containers of their own to start.
+      - name: Run API behavioral contracts beside the owned backup and restore drill
         if: ${{ !cancelled() && steps.workspace.outcome == 'success' && (steps.minio_pull.outcome == 'success' || steps.minio_build.outcome == 'success') }}
-        run: uv run --locked python scripts/run_integration.py --group api-contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p recovery-artifacts
+          scripts/run-parallel \
+            "API behavioral contracts" \
+            "uv run --locked python scripts/run_integration.py --group api-contracts" \
+            "Backup and restore drill" \
+            "uv run --locked python scripts/recovery_drill.py > recovery-artifacts/recovery-drill.json"
+
       - name: Preflight PostgreSQL gate dependencies
         if: ${{ !cancelled() && steps.workspace.outcome == 'success' }}
         id: postgres_preflight
@@ -216,14 +223,6 @@ jobs:
           path: quickstart-artifacts/
           if-no-files-found: error
           include-hidden-files: true
-
-      - name: Run owned backup and restore drill
-        if: ${{ !cancelled() && steps.workspace.outcome == 'success' && (steps.minio_pull.outcome == 'success' || steps.minio_build.outcome == 'success') }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p recovery-artifacts
-          uv run --locked python scripts/recovery_drill.py | tee recovery-artifacts/recovery-drill.json
 
       - name: Summarize recovery evidence
         if: always()

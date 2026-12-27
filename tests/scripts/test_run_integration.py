@@ -181,6 +181,13 @@ def test_api_groups_execute_only_owned_modules_without_shared_docker(workspace, 
     assert "slowest 20 durations" in workspace.results[0].stdout
 
 
+def test_groups_named_together_run_every_suite_of_each(workspace, docker_services):
+    assert run_integration.main(["--group", "storage", "--group", "api-query"]) == 0
+    assert _executed(workspace) == set(FIXTURE_MODULES) - {"api", "preview", "dataset", "branch"}
+    assert "api-query" in _reports(workspace)
+    assert all(service.closed for service in docker_services)
+
+
 def test_api_contracts_discover_future_modules_with_duplicate_filenames(workspace):
     for name in ("first", "second"):
         _write_test(

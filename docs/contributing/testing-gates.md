@@ -69,10 +69,11 @@ conversion, and ingestion. They do not claim complete external-service coverage.
 
 CI runs integration contracts in two parallel jobs: `contracts` (`storage` and
 `api-query`) and `operations` (`api-contracts`, PostgreSQL concurrency guards,
-quickstart smoke, and the recovery drill). The storage suites run two at a time,
-each in its own process with its own report. The API partition keeps module
+quickstart smoke, and the recovery drill, side by side with the API contracts). Four suites run at a time,
+each in its own process with its own report, and those that mostly wait for a service
+start first. The API partition keeps module
 fixtures together and includes newly added API integration tests in the
-`api-contracts` group automatically, using two loadscope workers because its
+`api-contracts` group automatically, using four loadscope workers because its
 modules own independent containers and ports. The PostgreSQL modules and the
 complete dataset and signed-branch journeys run once, in the post-merge/nightly
 PostgreSQL coverage job (`make test-coverage-postgres`), not again here. All
