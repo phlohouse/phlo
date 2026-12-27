@@ -110,7 +110,13 @@ def _until_true(check: Callable[[], Any]) -> Any:
     raise AssertionError("It never happened")
 
 
-def _finish(root: Path, kind: str, state: Any = "done", said: str | None = None) -> dict[str, Any]:
+def _finish(
+    root: Path,
+    kind: str,
+    state: Any = "done",
+    said: str | None = None,
+    before: Callable[[], object] = lambda: None,
+) -> dict[str, Any]:
     """Do as the helper does with a job that was asked for, and give what it was told."""
 
     def asked() -> Any:
@@ -118,6 +124,7 @@ def _finish(root: Path, kind: str, state: Any = "done", said: str | None = None)
         return next((request for request in waiting if request.kind == kind), None)
 
     request = _until_true(asked)
+    before()
     job = host_store.find(root, request.id)
     assert job is not None
     job.state, job.said = state, said
@@ -307,6 +314,9 @@ def test_the_project_can_let_it_or_never_let_it(root: Path, admin: TestClient) -
     assert request["by_itself"] is True
     done = _until(admin, request, "done", "failed")
     assert (done["state"], done["decided_name"]) == ("done", None)
+    # Whoever asks can still leave it to a person.
+    asked = _step("table_list_create", **LIST | {"name": "Monthly"})
+    assert _ask(admin, asked, wait=True).json()["state"] == "pending"
     never = _ask(admin, _step("table_list_delete", env="dev", list_id="x"))
     assert (never.status_code, never.json()["error"]["code"]) == (403, "never_for_agents")
     # One step that has to be asked for is enough to ask for all of it.
@@ -444,32 +454,49 @@ def test_a_file_shows_what_changes_and_can_be_undone(root: Path, admin: TestClie
     assert again.status_code == 409
 
 
-def test_the_next_step_knows_what_a_new_file_defines(
+def test_the_next_step_knows_what_a_file_defines(
     root: Path, admin: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     doing = sys.modules["phlo_api.actions.doing"]
-    reload = AsyncMock()
-    monkeypatch.setattr(doing, "tables_of_project", AsyncMock(return_value=frozenset({"orders"})))
+    places = {"dev": "phlo", "prod": "phlo-prod"}
+    environments = {env: {"dagster_location": at, "nessie_ref": env} for env, at in places.items()}
+    monkeypatch.setenv("PHLO_V1_ENVIRONMENTS", json.dumps(environments))
+    reload = AsyncMock(return_value=True)
+    tables = AsyncMock(return_value=frozenset({"orders"}))
+    monkeypatch.setattr(doing, "tables_of_project", tables)
     monkeypatch.setattr(doing, "reload_project", reload)
 
-    def write(path: str) -> Any:
-        request = _ask(admin, _step("project_file_write", path=path, content="x = 1\n")).json()
+    def write(path: str) -> str | None:
+        step = _step("project_file_write", path=path, content="x = 1\n")
+        request = _ask(admin, step).json()
+        reload.reset_mock()
         _decide(admin, request)
-        _finish(root, "files.write")
-        return _until(admin, request, "done", "failed")
+        _finish(root, "files.write", before=lambda: (root / path).write_text("x = 1\n"))
+        done = _until(admin, request, "done", "failed")
+        assert done["state"] == "done"
+        return done["steps"][0]["said"]
 
-    write("notes.md")
+    assert write("workflows/notes.md") is None
     reload.assert_not_awaited()
-    # What a changed file defines was there before, so nobody waits for that.
+    # It has been read after it was written, whatever it was before, in every environment.
     write("workflows/shop.py")
-    reload.assert_awaited_with("phlo", before=None)
+    assert [asked.args for asked in reload.await_args_list] == [("phlo",), ("phlo-prod",)]
+    file = datetime.fromtimestamp((root / "workflows/shop.py").stat().st_mtime, UTC)
+    waits = reload.await_args.kwargs
+    assert abs(waits["written"] - file) < timedelta(milliseconds=1)
+    assert waits["before"] is None
     write("workflows/new.py")
-    reload.assert_awaited_with("phlo", before=frozenset({"orders"}))
+    assert reload.await_args.kwargs["before"] == {"orders"}
+    # An orchestrator does not watch this one, so nobody waits for it to notice.
+    write("other.yml")
+    reload.assert_awaited_with("phlo-prod", written=None, before=None)
 
+    tables.side_effect = BadGatewayError("It is away.")
     reload.side_effect = BadGatewayError("It does not answer.")
-    done = write("workflows/newer.py")
-    assert done["state"] == "done"
-    assert "has not read it yet: It does not answer." in done["steps"][0]["said"]
+    assert "has not read it yet: It does not answer." in (write("workflows/newer.py") or "")
+    reload.side_effect = None
+    reload.return_value = False
+    assert "It took too long." in (write("workflows/newest.py") or "")
 
 
 def test_a_file_that_changed_since_is_left_alone(root: Path, admin: TestClient) -> None:

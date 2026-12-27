@@ -182,6 +182,7 @@ A package that brings a new kind of endpoint can also teach the tools that Phlo 
 - `needs_key`, whether it cannot do without a key.
 - `models(endpoint)`, the names of the models it has.
 - `ask(endpoint, question, on_text)`, which asks once and tells `on_text` each piece of the answer as it arrives.
+- `read_web(endpoint, question, on_text)`, if the company can search the web itself. It works as `ask` does, and the answer's `pages` say what was read. The question has no tools of phlo.
 
 The spec can also name a `key_page`, where someone makes a key, and the model that it `suggests` to someone without a preference. The guided setup shows both.
 
@@ -380,13 +381,14 @@ An orchestrator can do more. Each of these is a class with a few methods, and ea
 | Class | Methods | Used for |
 | --- | --- | --- |
 | `OrchestratorReadModel` | One for each thing that a page shows | Runs, jobs and schedules in Observatory and `phlo monitor` |
+| `ProjectReadTimes` | `project_read_at` | Waiting until an orchestrator that watches the files has read a changed one, before the next step of a plan |
 | `CodeDeployOrchestrator` | `services_starting_runs`, `hold_runs`, `release_runs`, `loaded_assets` | [`phlo deploy`](../guides/put-a-version-live.md), which changes the code while nothing runs |
 | `PrivateRunOrchestrator` | `run_privately` | Trying a change to a model without a trace in the live runs |
 | `CodeReloadOrchestrator` | `reload_command` | Loading changed files again |
 | `InterruptedRuns` | `interrupted_runs` | Runs whose process was killed: `phlo logs` and `phlo why` then say so, with the command that carries them on |
 | `LoadHistory` | `list_loads`, `accept_loads` | [`phlo migrate history`](../guides/move-between-stacks.md) |
 
-`OrchestratorReadModel` is in [`phlo.capabilities.orchestrator_reads`](../../src/phlo/capabilities/orchestrator_reads.py), and its `features` say which parts you have. `LoadHistory` is in [`phlo.capabilities.load_history`](../../src/phlo/capabilities/load_history.py). The others are in `phlo.capabilities.interfaces`.
+`OrchestratorReadModel` is in [`phlo.capabilities.orchestrator_reads`](../../src/phlo/capabilities/orchestrator_reads.py), and its `features` say which parts you have. `ProjectReadTimes` is there too, and belongs on the same class. `LoadHistory` is in [`phlo.capabilities.load_history`](../../src/phlo/capabilities/load_history.py). The others are in `phlo.capabilities.interfaces`.
 
 To add ready-made definitions, such as a Dagster sensor, to an existing orchestrator, use `OrchestratorExtensionPlugin`. For Dagster, register it in the group `phlo.plugins.dagster`:
 

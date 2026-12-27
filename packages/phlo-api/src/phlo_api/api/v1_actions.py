@@ -106,6 +106,8 @@ class NewRequest(WireModel):
     key: str | None = Field(default=None, min_length=1, max_length=200)
     # Only say what it would change and whether it would wait for a person. Nothing is kept.
     check: bool = False
+    # Wait for a person, also where the project lets an agent do all of it.
+    wait: bool = False
 
 
 class StepInShort(WireModel):
@@ -352,6 +354,7 @@ async def v1_action_request_create(request: Request, body: NewRequest) -> dict[s
         through=body.through,
         key=body.key,
         check=body.check,
+        wait=body.wait,
     )
     return _whole(request, new)
 

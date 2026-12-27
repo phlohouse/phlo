@@ -7,6 +7,7 @@ import {
   CodeIcon,
   DatabaseIcon,
   FileCodeIcon,
+  GlobeIcon,
   HistoryIcon,
   MessageCircleIcon,
   SearchIcon,
@@ -53,7 +54,7 @@ import {
 import { Notice, Said } from '@/components/ui/notice'
 import { Textarea } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/separator'
-import type { Ask, AskAbout } from '@/lib/data/api/assistant'
+import type { Ask, AskAbout, ChatParts } from '@/lib/data/api/assistant'
 import type { Asking } from '@/lib/use-ask'
 import type { Env } from '@/lib/data/types'
 
@@ -65,6 +66,7 @@ const stepIcons = {
   run: WorkflowIcon,
   query: CodeIcon,
   file: FileCodeIcon,
+  web: GlobeIcon,
   offer: WrenchIcon,
   said: MessageCircleIcon,
 }
@@ -252,10 +254,12 @@ function Chat({
     setSent(null)
     setListing(false)
     setDone([])
+    setKept(null)
   }
   /** Begins an answer, and opens the page that it ends with. */
   const answer = async (begin: () => Promise<Ask>) => {
     opener.begin()
+    setKept(null)
     const last = await asking.run(begin)
     const parts = chatPartsSchema.safeParse(last?.result ?? {})
     if (last && parts.success && opener.end(parts.data.pages)) setKept(last.id)
@@ -301,6 +305,7 @@ function Chat({
     setBefore(found.items)
     setListing(false)
     setDone([])
+    setKept(null)
   }
   return (
     <>
@@ -432,7 +437,7 @@ function Exchange({
   onDone: (done: Done) => void
 }) {
   const parts = chatPartsSchema.safeParse(ask.result ?? {})
-  const { steps, queries, offers, pages, tables } = parts.success
+  const { steps, queries, offers, pages, sources, tables } = parts.success
     ? parts.data
     : chatPartsSchema.parse({})
   const working = ask.state === 'working'
@@ -492,6 +497,7 @@ function Exchange({
               className="text-[13px] leading-normal text-foreground"
             />
           ) : null}
+          {working ? null : <Sources sources={sources} />}
           {queries.map((query, index) => (
             <QueryBlock key={index} env={env} {...query} />
           ))}
@@ -522,6 +528,35 @@ function Exchange({
         </MessageContent>
       </Message>
     </>
+  )
+}
+
+/** The pages on the web that an answer is from, for whoever wants to check it. */
+function Sources({ sources }: { sources: ChatParts['sources'] }) {
+  if (!sources.length) return null
+  return (
+    <Fold
+      title={`From ${counted(sources.length, 'page')} on the web`}
+      open={sources.length <= 3}
+      className="text-muted-foreground"
+    >
+      <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[12.5px]">
+        {sources.map(({ address, title }) => (
+          <li key={address} className="min-w-0 [overflow-wrap:anywhere]">
+            <a
+              href={address}
+              target="_blank"
+              rel="noreferrer"
+              title={address}
+              className="text-link hover:underline"
+            >
+              {title}
+            </a>{' '}
+            {new URL(address).hostname}
+          </li>
+        ))}
+      </ul>
+    </Fold>
   )
 }
 
@@ -611,8 +646,9 @@ function Empty({ onAsk }: { onAsk: (words: string) => void }) {
           <p className="m-0 mt-1 text-muted-foreground">
             It looks up tables, metrics, runs
             {state?.shows_files ? ' and the project’s files' : ''} that you may
-            see, and offers to do things for you. You approve them first, unless
-            your project lets agents do them.
+            see{state?.searches_web ? ', searches the web' : ''}, and offers to
+            do things for you. You approve them first, unless your project lets
+            agents do them.
             {state?.shows_rows ? '' : ' It does not see rows.'}
           </p>
         </div>

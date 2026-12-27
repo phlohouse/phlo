@@ -24,7 +24,7 @@ from phlo.assistant import (
     configured_assistant,
     ready_assistant,
 )
-from phlo.capabilities.model_providers import ModelUnavailable
+from phlo.capabilities.model_providers import ModelUnavailable, WebReader
 from phlo.config_schema import AssistantConfig
 from pydantic import AwareDatetime, Field, StringConstraints, model_validator
 
@@ -39,7 +39,7 @@ from phlo_api.api.v1 import _target
 from phlo_api.assistant import work
 from phlo_api.assistant.abilities import abilities_of
 from phlo_api.assistant.lookups import Lookups
-from phlo_api.assistant.outcomes import KINDS, outcome_of
+from phlo_api.assistant.outcomes import KINDS, in_words, outcome_of
 from phlo_api.errors import ConflictError, NotFoundError
 from phlo_api.v1_contract import Environment, WireModel
 
@@ -96,6 +96,8 @@ class AssistantState(WireModel):
     shows_errors: bool
     shows_logs: bool
     shows_files: bool
+    # Its chat can look things up on the web.
+    searches_web: bool
     used: Used
     # The middle one of this month's answers.
     answer_seconds: float | None
@@ -310,6 +312,10 @@ async def v1_assistant(request: Request, env: Environment = Query()) -> Assistan
             shows_errors=settings.show_errors,
             shows_logs=settings.show_logs,
             shows_files=settings.show_files,
+            searches_web=settings.search_web
+            and assistant is not None
+            and assistant.chat is not None
+            and isinstance(assistant.chat.provider, WebReader),
             used=Used(
                 tokens=used.tokens,
                 limit=settings.monthly_limit,
@@ -368,6 +374,8 @@ async def _went(after: AfterOffer, earlier: list[Ask], settings: AssistantConfig
         raise NotFoundError("This chat has no such offer.")
     if offers[after.number]["kind"] not in KINDS:
         raise ConflictError("phlo no longer does this kind of offer. Ask for it again.")
+    if offers[after.number]["kind"] == "web":
+        return await _look_up(after, offers[after.number])
     outcome = await outcome_of(offers[after.number], settings)
     if outcome is None:
         raise ConflictError("That is not done yet.")
@@ -377,6 +385,15 @@ async def _went(after: AfterOffer, earlier: list[Ask], settings: AssistantConfig
         "outcome": said or "It said nothing.",
         "outcome_shows": seen,
     }
+
+
+async def _look_up(after: AfterOffer, offer: dict[str, Any]) -> dict[str, Any]:
+    """A question about the web that someone read before it goes out. The answer starts with it."""
+    if offer["dismissed"] or not await asyncio.to_thread(
+        _store().change_offer, after.ask, after.number, "done", False, True
+    ):
+        raise ConflictError("This was decided already.")
+    return {"text": in_words(offer), "web": offer["question"]}
 
 
 def _chat_of(assistant: Assistant) -> Answerer:

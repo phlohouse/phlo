@@ -1,7 +1,12 @@
 /** What the chat offers to do: exactly what would happen, a button, and how it went. */
 import * as React from 'react'
 import { Link, useRouter } from '@tanstack/react-router'
-import { LetterTextIcon, WorkflowIcon, WrenchIcon } from 'lucide-react'
+import {
+  GlobeIcon,
+  LetterTextIcon,
+  WorkflowIcon,
+  WrenchIcon,
+} from 'lucide-react'
 import {
   chatPartsSchema,
   dismissOffer,
@@ -35,8 +40,9 @@ import type { DiffLine } from '@/lib/line-diff'
 import type { Env } from '@/lib/data/types'
 
 type Requested = Extract<Offer, { kind: 'request' }>
+type OnTheWeb = Extract<Offer, { kind: 'web' }>
 /** What becomes a change of the project, with a button of its own. */
-type Written = Exclude<Offer, Requested>
+type Written = Exclude<Offer, Requested | OnTheWeb>
 
 const icons = { models: WorkflowIcon, descriptions: LetterTextIcon }
 const words = {
@@ -76,11 +82,14 @@ type CardProps<T> = {
 }
 
 export function OfferCard({ offer, ...more }: CardProps<Offer>) {
-  return offer.kind === 'request' ? (
-    <RequestCard offer={offer} {...more} />
-  ) : (
-    <WrittenCard offer={offer} {...more} />
-  )
+  switch (offer.kind) {
+    case 'request':
+      return <RequestCard offer={offer} {...more} />
+    case 'web':
+      return <WebCard offer={offer} {...more} />
+    default:
+      return <WrittenCard offer={offer} {...more} />
+  }
 }
 
 function Card({
@@ -108,6 +117,59 @@ function Card({
       </div>
       {children}
     </section>
+  )
+}
+
+/** A question for the web, all of it, because it leaves the lakehouse. */
+function WebCard({ env, ask, number, offer, onOver }: CardProps<OnTheWeb>) {
+  const [state, setState] = React.useState(
+    offer.done ? 'done' : offer.dismissed ? 'dismissed' : 'waits',
+  )
+  const [error, setError] = React.useState<string | null>(null)
+  return (
+    <Card
+      icon={GlobeIcon}
+      title="Look this up on the web"
+      why="The chat has seen data. Check that none of it is in this question, because the question goes to the search engine of your model’s provider."
+    >
+      <p className="m-0 border-t border-line bg-sunken px-3 py-2 whitespace-pre-wrap [overflow-wrap:anywhere]">
+        {offer.question}
+      </p>
+      <div className="flex flex-wrap items-center gap-1.5 border-t border-line px-3 py-2">
+        {state === 'waits' ? (
+          <>
+            <ActionButton
+              size="sm"
+              operation="v1_assistant_ask"
+              onClick={() => {
+                setState('done')
+                onOver()
+              }}
+            >
+              Look it up
+            </ActionButton>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setError(null)
+                dismissOffer({ data: { env, id: ask, number } }).then(
+                  () => setState('dismissed'),
+                  (reason: unknown) => setError(errorWords(reason)),
+                )
+              }}
+            >
+              Dismiss
+            </Button>
+          </>
+        ) : (
+          <Said>
+            {state === 'done' ? 'You approved it.' : 'You dismissed it.'}
+          </Said>
+        )}
+        {error ? <Said tone="bad">{error}</Said> : null}
+      </div>
+    </Card>
   )
 }
 
@@ -224,7 +286,7 @@ function WrittenCard({
     setError(null)
     try {
       const now = offerAt(await work(), number)
-      if (!now || now.kind === 'request') return
+      if (!now || now.kind === 'request' || now.kind === 'web') return
       setOffer(now)
       // Kept as a change and not put live, so there is no job to wait for.
       if (now.change && !now.job) goOn()
