@@ -224,12 +224,46 @@ def test_a_tool_leaves_with_what_needs_it_and_what_only_it_needed(project: Path)
     rendered = change_plan.plan_stack(
         Discovery(), {"services": {"enabled": ["charts", "reports"]}}, project / ".phlo"
     ).rendered()
-    staying = {"postgres", "engine", "reports"}
 
-    dependents, helpers = change_plan.going_with(SERVICES, rendered, ["charts"], staying)
+    dependents, left_alone = change_plan.going_with(
+        SERVICES,
+        rendered,
+        ["charts"],
+        chosen={"postgres", "engine", "charts", "reports"},
+        running={"postgres", "engine", "charts", "charts-proxy", "reports"},
+    )
 
     assert dependents == ["reports"]
-    assert helpers == ["charts-proxy", "charts-setup"]
+    assert left_alone == ["charts-proxy", "charts-setup"]
+
+
+@pytest.mark.parametrize(
+    ("chosen", "left_alone"),
+    [
+        (["dashboards"], ["charts-proxy", "collector"]),
+        (["dashboards", "collector"], []),
+    ],
+)
+def test_a_tool_that_came_along_leaves_unless_someone_chose_it(
+    chosen: list[str], left_alone: list[str]
+) -> None:
+    services = {
+        **SERVICES,
+        "collector": _service("collector", tool=_CARD, depends_on=["charts-proxy"]),
+        "dashboards": _service("dashboards", tool=_CARD, depends_on=["collector"]),
+    }
+    rendered = {
+        "dashboards": {"depends_on": {"collector": {}}},
+        "collector": {"depends_on": {"charts-proxy": {}}},
+        "charts-proxy": {},
+        "postgres": {},
+    }
+
+    found = change_plan.going_with(
+        services, rendered, ["dashboards"], chosen=["postgres", *chosen], running=rendered
+    )
+
+    assert found == ([], left_alone)
 
 
 def test_what_is_removed_leaves_the_settings_and_the_rest_runs_on(

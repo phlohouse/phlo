@@ -134,12 +134,16 @@ def remove_cmd(
             run="phlo services list",
         )
 
-    # What needs the service cannot run without it, and its helpers have nothing left to do.
+    # What needs the service cannot run without it, and what only it needed has no use left.
     project_name = get_project_name()
     running = running_services(phlo_dir, project_name)
-    staying = {*chosen(all_services, config), *running} - set(names)
-    rendered = rendered_services(phlo_dir)
-    dependents, helpers = going_with(all_services, rendered, names, staying)
+    dependents, left_alone = going_with(
+        all_services,
+        rendered_services(phlo_dir),
+        names,
+        chosen=chosen(all_services, config),
+        running=running,
+    )
     leaving = [*names, *dependents]
     changed = with_removed(config, leaving)
     change, stack = plan_change(
@@ -147,7 +151,7 @@ def remove_cmd(
         config,
         changed,
         phlo_dir,
-        stopping=[*leaving, *helpers],
+        stopping=[*leaving, *left_alone],
         running=running,
     )
     if check_only:
@@ -171,7 +175,7 @@ def remove_cmd(
         if not keep_running:
             # While the Compose file still knows them. Also those that have stopped already,
             # such as a setup job that is done.
-            stopped = _stop(phlo_dir, project_name, stops, [*leaving, *helpers])
+            stopped = _stop(phlo_dir, project_name, stops, [*leaving, *left_alone])
         # Only the changed keys' lines are rewritten, so phlo.yaml keeps its comments.
         write_settings(Path.cwd(), change.settings)
         clear_config_cache()

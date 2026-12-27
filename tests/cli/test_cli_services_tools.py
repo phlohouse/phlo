@@ -252,6 +252,11 @@ def test_adding_a_tool_says_what_to_do_first(capsys: pytest.CaptureFixture[str])
     assert "How to use Notebooks: https://" in said
 
 
+def test_a_tool_without_a_guide_links_to_its_homepage(capsys: pytest.CaptureFixture[str]) -> None:
+    say_use(["mcp"], added=True)
+    assert "How to use MCP server: https://github.com/phlohouse/phlo/" in capsys.readouterr().out
+
+
 def test_the_registry_script_changes_nothing_that_is_up_to_date() -> None:
     root = Path(__file__).parents[2]
     done = subprocess.run(
