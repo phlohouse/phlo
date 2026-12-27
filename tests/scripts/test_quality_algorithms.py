@@ -19,15 +19,24 @@ sys.modules[SPEC.name] = benchmark
 SPEC.loader.exec_module(benchmark)
 
 
+@pytest.fixture(scope="module")
+def benchmark_fixtures(tmp_path_factory: pytest.TempPathFactory) -> dict[int, tuple[Path, str]]:
+    cache: dict[int, tuple[Path, str]] = {}
+    for rows in (100_000, 100_002):
+        folder = tmp_path_factory.mktemp(f"quality-fixture-{rows}")
+        cache[rows] = (folder, benchmark.fixture(folder, rows))
+    return cache
+
+
 @pytest.mark.parametrize("optimized", [False, True])
 @pytest.mark.parametrize(
     "scenario", ["validation", "read_once", "aggregates", "grouped", "merge_keys"]
 )
 def test_worker_reports_independent_quality_outcomes(
-    tmp_path, monkeypatch, capsys, scenario, optimized
+    benchmark_fixtures, monkeypatch, capsys, scenario, optimized
 ):
     rows = 100_000 if scenario == "grouped" else 100_002
-    digest = benchmark.fixture(tmp_path, rows)
+    fixture_dir, digest = benchmark_fixtures[rows]
     assert len(digest) == 64
     root = Path(__file__).resolve().parents[2]
     monkeypatch.setattr(sys, "path", sys.path.copy())
@@ -38,7 +47,7 @@ def test_worker_reports_independent_quality_outcomes(
         "--root",
         str(root),
         "--fixture",
-        str(tmp_path),
+        str(fixture_dir),
         "--scenario",
         scenario,
         "--rows",
