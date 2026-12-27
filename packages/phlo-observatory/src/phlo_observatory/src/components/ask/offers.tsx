@@ -73,8 +73,6 @@ type CardProps<T> = {
   offer: T
   /** It was seen to end, so that the chat can go on from there. */
   onOver: () => void
-  /** All of it is in sight, which can be a moment after the answer. */
-  onShown: () => void
 }
 
 export function OfferCard({ offer, ...more }: CardProps<Offer>) {
@@ -118,7 +116,7 @@ const saysMore = ({ state, reason }: AgentRequest) =>
   state === 'rejected' ? reason !== null : state !== 'expired'
 
 /** The same request that waits under Agent requests, so either place can decide it. */
-function RequestCard({ env, offer, onOver, onShown }: CardProps<Requested>) {
+function RequestCard({ env, offer, onOver }: CardProps<Requested>) {
   const { request, error, lookAgain } = useFollowedRequest(
     env,
     offer.request,
@@ -126,12 +124,6 @@ function RequestCard({ env, offer, onOver, onShown }: CardProps<Requested>) {
       if (saysMore(now)) onOver()
     },
   )
-  const there = request !== null
-  const shown = React.useRef(onShown)
-  shown.current = onShown
-  React.useLayoutEffect(() => {
-    if (there) shown.current()
-  }, [there])
   const [undoing, setUndoing] = React.useState<string | null>(null)
   const undo = useFollowedRequest(env, undoing, lookAgain)
   return (
