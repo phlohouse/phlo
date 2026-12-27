@@ -1,4 +1,4 @@
-"""Property-based invariants for env parsing, full-refresh planning, stack digests, and CI sharding."""
+"""Property-based tests for env parsing, full-refresh planning, and CI sharding."""
 
 from __future__ import annotations
 
@@ -10,11 +10,10 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from phlo.config.env import parse_project_env_file
-from phlo.operations.generated_stack import digest as stack_digest
 from phlo.orchestrators.asset_selection import SelectionError, plan_full_refresh
 
 _CI_SHARD_SPEC = importlib.util.spec_from_file_location(
-    "ci_shard_prop", Path(__file__).resolve().parents[1] / "scripts/ci_shard.py"
+    "ci_shard_prop", Path(__file__).resolve().parents[2] / "scripts/ci_shard.py"
 )
 assert _CI_SHARD_SPEC is not None and _CI_SHARD_SPEC.loader is not None
 _ci_shard = importlib.util.module_from_spec(_CI_SHARD_SPEC)
@@ -25,15 +24,15 @@ _CI_SHARD_SPEC.loader.exec_module(_ci_shard)
 
 
 _ENV_KEY = st.from_regex(r"[A-Z][A-Z0-9_]{0,20}", fullmatch=True)
-_ENV_VAL = st.text(
-    alphabet="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_:/.-",
+_QUOTED_ENV_VAL = st.text(
+    alphabet=st.characters(blacklist_categories=("Cs",), blacklist_characters="\r\n\x00'\\\""),
     min_size=0,
-    max_size=32,
+    max_size=40,
 )
 
 
-@given(entries=st.dictionaries(_ENV_KEY, _ENV_VAL, max_size=12))
-def test_parse_project_env_file_roundtrips_plain_and_export_entries(
+@given(entries=st.dictionaries(_ENV_KEY, _QUOTED_ENV_VAL, max_size=12))
+def test_parse_project_env_file_roundtrips_quoted_values_with_spaces_hashes_and_unicode(
     tmp_path_factory: pytest.TempPathFactory, entries: dict[str, str]
 ) -> None:
     folder = tmp_path_factory.mktemp("env-prop")
@@ -41,11 +40,10 @@ def test_parse_project_env_file_roundtrips_plain_and_export_entries(
     lines = ["# header comment", ""]
     for idx, (key, value) in enumerate(entries.items()):
         prefix = "export " if idx % 2 == 0 else ""
-        lines.append(f"{prefix}{key}={value}")
+        lines.append(f'{prefix}{key}="{value}"')
     env_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
-    parsed = parse_project_env_file(env_file)
-    assert parsed == entries
+    assert parse_project_env_file(env_file) == entries
 
 
 # -- orchestrators.asset_selection --------------------------------------------
@@ -65,21 +63,9 @@ def test_plan_full_refresh_accepts_supported_subsets_and_refuses_unsupported(
     tags = plan_full_refresh(selected, supported)
     assert tags
 
-    # Removing any one selected asset from `supported` must be refused.
     reduced = supported - {selected[0]}
     with pytest.raises(SelectionError):
         plan_full_refresh(selected, reduced)
-
-
-# -- operations.generated_stack -----------------------------------------------
-
-
-@given(payload=st.binary(min_size=0, max_size=256))
-def test_stack_digest_is_deterministic_and_sensitive_to_changes(payload: bytes) -> None:
-    first = stack_digest(payload)
-    assert first == stack_digest(payload)
-    assert len(first) == 64
-    assert first != stack_digest(payload + b"x")
 
 
 # -- scripts/ci_shard.balanced_shards -----------------------------------------

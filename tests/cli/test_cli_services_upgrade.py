@@ -109,14 +109,14 @@ def test_reviewed_plan_is_stable_between_cli_processes(tmp_path, monkeypatch):
             stderr=subprocess.PIPE,
             text=True,
         )
-        for seed in ("1", "2")
+        for seed in ("1", "2", "3")
     ]
     for process in processes:
         stdout, stderr = process.communicate(timeout=120)
         assert process.returncode == 0, stderr
         assert "Plan token:" in stdout
         assert "Go through with it: phlo services upgrade --apply" in stdout
-    plans = {(root / f"review-{seed}.json").read_bytes() for seed in ("1", "2")}
+    plans = {(root / f"review-{seed}.json").read_bytes() for seed in ("1", "2", "3")}
     assert len(plans) == 1
 
 

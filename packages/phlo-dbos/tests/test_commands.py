@@ -269,7 +269,8 @@ def test_the_runner_runs_its_launch_once(here, asset, capsys):
     assert "already ended" in capsys.readouterr().err
 
 
-def test_the_runner_leaves_a_launch_somebody_else_has(here, asset):
+def test_the_runner_leaves_a_launch_somebody_else_has(here, asset, monkeypatch):
+    monkeypatch.setattr(engine, "CLAIM_WAIT_SECONDS", 0.05)
     here.add(asset("a"))
     launch = here.plan("a")
     assert here.locks.acquire(launch_lock(launch))

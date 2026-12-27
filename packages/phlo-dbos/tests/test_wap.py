@@ -277,7 +277,8 @@ def test_a_launch_waits_for_an_earlier_one_of_the_same_assets(shop, lake, asset,
     assert lake.contents("main") == ["first", "a"]
 
 
-def test_a_launch_waiting_in_line_can_be_cancelled(shop, lake, asset, writes, leaving):
+def test_a_launch_waiting_in_line_can_be_cancelled(shop, lake, asset, writes, leaving, monkeypatch):
+    monkeypatch.setattr(engine, "CANCEL_CHECK_SECONDS", 0.05)
     shop.add(asset("a", body=writes("a")))
     first, second = shop.plan("a"), shop.plan("a")
     wap.stage(
