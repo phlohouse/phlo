@@ -191,8 +191,10 @@ class _Reread:
 
 def _written_at(path: Path) -> datetime:
     """When it was written. A file that is gone changed its folder at that moment."""
-    changed = path if path.exists() else next(up for up in path.parents if up.exists())
-    return datetime.fromtimestamp(changed.stat().st_mtime, UTC)
+    for place in (path, *path.parents):
+        with suppress(FileNotFoundError):
+            return datetime.fromtimestamp(place.stat().st_mtime, UTC)
+    return datetime.now(UTC)
 
 
 def _files() -> Mapping[str, Any]:
