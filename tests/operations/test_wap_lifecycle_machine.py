@@ -31,8 +31,21 @@ _LAUNCH_ORDER = (
     WapStatus.PREPARED,
     WapStatus.SUBMITTING,
     WapStatus.LAUNCH_UNKNOWN,
+    WapStatus.REJECTED,
     WapStatus.LAUNCHED,
 )
+_ALLOWED_LAUNCH_NEXT: dict[str | None, frozenset[str]] = {
+    None: frozenset(s.value for s in _LAUNCH_ORDER),
+    "branch_created": frozenset(
+        {"branch_created", "launch_submitting", "launch_ambiguous", "launch_rejected", "launched"}
+    ),
+    "launch_submitting": frozenset(
+        {"launch_submitting", "launch_ambiguous", "launch_rejected", "launched"}
+    ),
+    "launch_ambiguous": frozenset({"launch_ambiguous", "launch_rejected", "launched"}),
+    "launch_rejected": frozenset({"launch_rejected"}),
+    "launched": frozenset({"launched"}),
+}
 
 
 class WapReportLifecycleMachine(RuleBasedStateMachine):
@@ -83,19 +96,20 @@ class WapReportLifecycleMachine(RuleBasedStateMachine):
             expected_version=self.version,
             status=next_status,
         )
-        # Must fail if terminal, already in publication, already launched (to another state),
-        # or regressing launch_state.
-        if self.status in _TERMINAL and next_status.value != self.status:
-            assert ok is False
-            return
-        if self.publication_state is not None:
-            assert ok is False
-            return
-        if self.status == WapStatus.LAUNCHED.value and next_status != WapStatus.LAUNCHED:
-            assert ok is False
-            return
-        if ok:
-            if next_status.value != self.status:
+        expected = (
+            (self.status not in _TERMINAL or next_status.value == self.status)
+            and self.publication_state is None
+            and not (self.status == WapStatus.LAUNCHED.value and next_status != WapStatus.LAUNCHED)
+            and next_status.value in _ALLOWED_LAUNCH_NEXT[self.launch_state]
+            and not (self.merge_state == "merged" and next_status == WapStatus.REJECTED)
+        )
+        assert ok is expected, (
+            f"launch transition {self.launch_state} -> {next_status.value} "
+            f"(status={self.status}, pub={self.publication_state}, merge={self.merge_state}): "
+            f"got {ok}, expected {expected}"
+        )
+        if expected:
+            if next_status.value != self.status or self.launch_state != next_status.value:
                 self.version += 1
             self.status = next_status.value
             self.launch_state = next_status.value
@@ -112,10 +126,16 @@ class WapReportLifecycleMachine(RuleBasedStateMachine):
             expected_version=self.version,
             status=pub_status,
         )
-        if self.status in _TERMINAL:
-            assert ok is False
-            return
-        if ok:
+        blocked_after_merge = self.merge_state == "merged" and pub_status in {
+            WapStatus.BLOCKED,
+            WapStatus.PUBLICATION_FAILED,
+        }
+        expected = self.status not in _TERMINAL and not blocked_after_merge
+        assert ok is expected, (
+            f"publication transition {self.publication_state} -> {pub_status.value} "
+            f"(status={self.status}, merge={self.merge_state}): got {ok}, expected {expected}"
+        )
+        if expected:
             if pub_status.value != self.status or self.publication_state != pub_status.value:
                 self.version += 1
             self.status = pub_status.value
