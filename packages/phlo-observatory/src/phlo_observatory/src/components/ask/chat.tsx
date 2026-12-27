@@ -241,6 +241,8 @@ function Chat({
   const [listing, setListing] = React.useState(false)
   // What was done and that the chat has not gone on from yet.
   const [done, setDone] = React.useState<Array<Done>>([])
+  // The one that phlo would not go on from. Its card can be used again.
+  const [refused, setRefused] = React.useState<Done | null>(null)
   const opener = usePageOpener(env)
   // The answer whose page did not open, for what is on the one that someone has open.
   const [kept, setKept] = React.useState<string | null>(null)
@@ -287,9 +289,17 @@ function Chat({
   }
   const goOn = async (after: Done) => {
     setBefore(all)
-    await answer(() =>
-      askAssistant({ data: { env, ask: { kind: 'chat', chat, after } } }),
-    )
+    setRefused(null)
+    await answer(async () => {
+      try {
+        return await askAssistant({
+          data: { env, ask: { kind: 'chat', chat, after } },
+        })
+      } catch (reason) {
+        setRefused(after)
+        throw reason
+      }
+    })
   }
   const next = asking.busy ? undefined : done.at(0)
   const goesOn = React.useRef(goOn)
@@ -344,6 +354,7 @@ function Chat({
           sent={sent}
           asking={asking}
           kept={kept}
+          refused={refused}
           onAsk={(words) => void ask(words, {})}
           onDone={(one) => setDone((now) => [...now, one])}
         />
@@ -374,6 +385,7 @@ function Talk({
   sent,
   asking,
   kept,
+  refused,
   onAsk,
   onDone,
 }: {
@@ -382,6 +394,7 @@ function Talk({
   sent: string | null
   asking: Asking
   kept: string | null
+  refused: Done | null
   onAsk: (words: string) => void
   onDone: (done: Done) => void
 }) {
@@ -402,6 +415,7 @@ function Talk({
             env={env}
             ask={one}
             kept={one.id === kept}
+            refused={one.id === refused?.ask ? refused.number : null}
             onDone={onDone}
           />
         ))}
@@ -429,11 +443,14 @@ function Exchange({
   env,
   ask,
   kept,
+  refused,
   onDone,
 }: {
   env: Env
   ask: Ask
   kept: boolean
+  /** The number of an offer that phlo would not go on from. */
+  refused: number | null
   onDone: (done: Done) => void
 }) {
   const parts = chatPartsSchema.safeParse(ask.result ?? {})
@@ -511,6 +528,7 @@ function Exchange({
                   ask={ask.id}
                   number={number}
                   offer={offer}
+                  refused={number === refused}
                   onOver={() => onDone({ ask: ask.id, number })}
                 />
               ))}

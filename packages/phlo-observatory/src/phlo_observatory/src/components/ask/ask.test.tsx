@@ -916,6 +916,18 @@ describe('the chat', () => {
       )
     })
 
+    it('can be pressed again when phlo could not send it', async () => {
+      api.askAssistant.mockResolvedValue(asks())
+      render(<ChatPanel />)
+      await say('Build it{Enter}')
+      const button = () => screen.findByRole('button', { name: 'Look it up' })
+      api.askAssistant.mockRejectedValueOnce(new Error('Wait for one of them.'))
+      await userEvent.click(await button())
+      await screen.findByText('Wait for one of them.')
+      await userEvent.click(await button())
+      await waitFor(() => expect(api.askAssistant).toHaveBeenCalledTimes(3))
+    })
+
     it('takes a no', async () => {
       api.askAssistant.mockResolvedValue(asks())
       api.dismissOffer.mockResolvedValue(asks())

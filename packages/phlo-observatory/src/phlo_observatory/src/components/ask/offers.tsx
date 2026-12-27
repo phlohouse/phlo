@@ -77,6 +77,8 @@ type CardProps<T> = {
   ask: string
   number: number
   offer: T
+  /** The chat could not go on from it. */
+  refused: boolean
   /** It was seen to end, so that the chat can go on from there. */
   onOver: () => void
 }
@@ -121,7 +123,14 @@ function Card({
 }
 
 /** A question for the web, all of it, because it leaves the lakehouse. */
-function WebCard({ env, ask, number, offer, onOver }: CardProps<OnTheWeb>) {
+function WebCard({
+  env,
+  ask,
+  number,
+  offer,
+  refused,
+  onOver,
+}: CardProps<OnTheWeb>) {
   const [state, setState] = React.useState(
     offer.done ? 'done' : offer.dismissed ? 'dismissed' : 'waits',
   )
@@ -136,7 +145,7 @@ function WebCard({ env, ask, number, offer, onOver }: CardProps<OnTheWeb>) {
         {offer.question}
       </p>
       <div className="flex flex-wrap items-center gap-1.5 border-t border-line px-3 py-2">
-        {state === 'waits' ? (
+        {state === 'waits' || (state === 'done' && refused) ? (
           <>
             <ActionButton
               size="sm"
