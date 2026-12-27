@@ -28,14 +28,15 @@ jobs:
           uv python install 3.12
           uv sync --python 3.12 --all-packages --locked
 
-      - name: Mutate security, quality, and service parsing
+      - name: Mutate security, quality, backup pruning, and service parsing
         run: |
           uv run --locked --with mutmut==3.9.0 python scripts/check_mutation.py \
             --exceptions security/mutation-exceptions.json \
             'phlo.security.mode.x_is_regulated__mutmut_*' \
             'phlo.security.mode.x_requires_http_authorization__mutmut_*' \
             'phlo.quality_rules.x_range_between__mutmut_*' \
-            'phlo.config.project.x_get_enabled_disabled_service_names__mutmut_*'
+            'phlo.config.project.x_get_enabled_disabled_service_names__mutmut_*' \
+            'phlo.backup.prune.x_plan__mutmut_*'
 
       - name: Mutate Trino identifier quoting
         working-directory: packages/phlo-api
@@ -49,7 +50,7 @@ jobs:
           mkdir -p mutation-reports
           if [ -d mutants ]; then
             uv run --locked --with mutmut==3.9.0 mutmut results --all true | \
-              grep -E 'phlo.security.mode.x_(is_regulated__|requires_http_authorization__)|phlo.quality_rules.x_range_between__|phlo.config.project.x_get_enabled_disabled_service_names__' \
+              grep -E 'phlo.security.mode.x_(is_regulated__|requires_http_authorization__)|phlo.quality_rules.x_range_between__|phlo.config.project.x_get_enabled_disabled_service_names__|phlo.backup.prune.x_plan__' \
               > mutation-reports/policy.txt
           fi
           if [ -d packages/phlo-api/mutants ]; then

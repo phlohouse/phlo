@@ -709,3 +709,57 @@ def test_a_computer_without_cron_says_so_before_anyone_fills_in_a_time(tmp_path)
 
     assert found.entry is None
     assert "no cron" in (found.why_not or "")
+
+
+def test_prune_plan_exact_age_boundary_default_clock_and_reasons() -> None:
+    """Pin exact age boundary (< keep_days), default UTC clock, and non-empty keep reasons."""
+    now = datetime(2026, 12, 27, 12, 0, 0, tzinfo=UTC)
+    exact_age = now - timedelta(days=7)
+    just_younger = now - timedelta(days=7) + timedelta(seconds=1)
+    rows = [
+        {"backup_id": "20261227T120000Z-000003", "created_at": now.isoformat(), "readable": True},
+        {
+            "backup_id": "20261220T120001Z-000002",
+            "created_at": just_younger.isoformat(),
+            "readable": True,
+        },
+        {
+            "backup_id": "20261220T120000Z-000001",
+            "created_at": exact_age.isoformat(),
+            "readable": True,
+        },
+    ]
+    pruned = prune.plan(rows, BackupRetentionConfig(keep_last=None, keep_days=7), now=now)
+    assert "20261220T120001Z-000002" in pruned.keep
+    assert "20261220T120000Z-000001" in pruned.delete
+    assert pruned.keep["20261220T120001Z-000002"] == ["younger than 7 days"]
+
+    by_count = prune.plan(rows, BackupRetentionConfig(keep_last=1, keep_days=None), now=now)
+    assert by_count.keep["20261227T120000Z-000003"] == ["newest 1"]
+
+    # Default clock must be timezone-aware UTC (subtracting aware created_at must not raise).
+    default_now = prune.plan(
+        [
+            {
+                "backup_id": "20261227T120000Z-000001",
+                "created_at": datetime.now(UTC).isoformat(),
+                "readable": True,
+            }
+        ],
+        BackupRetentionConfig(keep_last=None, keep_days=1),
+    )
+    assert "20261227T120000Z-000001" in default_now.keep
+
+    only_damaged = prune.plan(
+        [
+            {
+                "backup_id": "20261220T120000Z-000001",
+                "created_at": exact_age.isoformat(),
+                "readable": True,
+                "damaged": True,
+            }
+        ],
+        BackupRetentionConfig(keep_last=1, keep_days=None),
+        now=now,
+    )
+    assert only_damaged.keep["20261220T120000Z-000001"] == ["damaged, but no set is whole"]

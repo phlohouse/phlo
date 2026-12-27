@@ -594,11 +594,14 @@ only_mutate = [
     "src/phlo/security/mode.py",
     "src/phlo/quality_rules.py",
     "src/phlo/config/project.py",
+    "src/phlo/backup/prune.py",
 ]
 pytest_add_cli_args_test_selection = [
     "tests/security/test_mode.py",
     "tests/plugins/test_provider_neutral_quality_api.py",
     "tests/cli/test_cli_services_utils.py",
+    "tests/backup/test_cron_and_prune_properties.py",
+    "tests/backup/test_schedule_prune_pitr.py",
 ]
 source_paths = ["src/"]
 
