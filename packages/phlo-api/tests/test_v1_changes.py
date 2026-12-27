@@ -156,6 +156,45 @@ def test_two_people_do_not_overwrite_each_other(root: Path) -> None:
     assert client.get(url).json()["contents"][0]["before"] == "select 9 as id\n"
 
 
+def test_a_change_cannot_be_edited_into_more_than_its_record_holds(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = authenticated_client("operator")
+    change = _write(client)
+    url = f"/api/v1/changes/{change['id']}?env=dev"
+    monkeypatch.setattr(records, "MAX_TEXT", 100)
+    # Counted as it is stored, where these take three bytes each.
+    much = {"digest": change["digest"], "contents": {FILE: "\u2026" * 40}}
+    refused = client.put(url, json=much)
+    assert refused.status_code == 422, refused.text
+    assert client.get(url).json()["contents"][0]["content"] == AFTER
+
+    # Nor by what the live file says now.
+    (root / FILE).write_text("-- " + "x" * 100)
+    live_text = {"digest": change["digest"], "take_live": True}
+    assert client.put(url, json=live_text).status_code == 422
+    assert client.get(url).json()["contents"][0]["before"] == BEFORE
+
+
+def test_the_first_change_that_goes_live_drops_the_kept_lists(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = authenticated_client("operator")
+    change = _write(client)
+    url = f"/api/v1/changes/{change['id']}?env=dev"
+    dropped: list[int] = []
+    monkeypatch.setattr(v1_changes, "forget_tables", lambda: dropped.append(1))
+    client.get(url)
+    assert dropped == []
+
+    found = records.find(root, change["id"])
+    assert found is not None
+    live.put_live(root, found, by="mia")
+    client.get(url)
+    client.get(url)
+    assert dropped == [1]
+
+
 def test_someone_else_approves_exactly_what_they_saw(root: Path) -> None:
     author = authenticated_client("admin")
     change = _write(author)
