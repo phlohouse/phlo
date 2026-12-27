@@ -268,7 +268,7 @@ class Project:
     async def _write_file(self, path: str, before: str | None, content: str, why: str) -> str:
         steps = [{"action": WRITES_A_FILE, "arguments": {"path": path, "content": content}}]
         same = self._change_of(path)
-        return await self.acting.offer(steps, why, before=before, instead_of=same)
+        return await self.acting.offer(steps, why, befores={path: before}, instead_of=same)
 
     def _change_of(self, path: str) -> dict[str, Any] | None:
         """The offer that this answer made already to change a file."""

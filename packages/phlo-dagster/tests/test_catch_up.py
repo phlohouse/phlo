@@ -105,8 +105,10 @@ def test_what_the_missed_days_read_is_built_before_them(monkeypatch):
     days = {"2026-03-07": [assets[1]], "2026-03-08": [assets[1]]}
     monkeypatch.setattr(catch_up, "missed_days", lambda *_args: days)
     keys = ["orders", "sales", "shops"]
-    with dg.instance_for_test() as instance:
-        context = dg.build_schedule_context(instance=instance)
+    with (
+        dg.instance_for_test() as instance,
+        dg.build_schedule_context(instance=instance) as context,
+    ):
         wap_schedules._launch_missed_days(context, "s", CRON, [assets[1]], keys, assets, NOW)
     assert launched == [
         (["shops", "orders"], "2026-03-07", ["orders"]),
@@ -192,11 +194,15 @@ def test_a_table_on_another_schedule_is_built_again_with_the_day(monkeypatch):
             for day in ("2026-03-06", "2026-03-07", "2026-03-08"):
                 _record(instance, dg.AssetKey(key), AssetLoad(key, day, NOW, None))
         missed = catch_up.missed_days(instance, CRON, ASSETS[:1], NOW, assets)
-        context = dg.build_schedule_context(instance=instance)
-        wap_schedules._launch_missed_days(context, "s", CRON, ASSETS[:1], ["orders"], assets, NOW)
+        # A context opens this folder once more, and later tests find it gone unless it is closed.
+        with dg.build_schedule_context(instance=instance) as context:
+            wap_schedules._launch_missed_days(
+                context, "s", CRON, ASSETS[:1], ["orders"], assets, NOW
+            )
         sensor = catch_up.build_catch_up_sensor({CRON: ASSETS[:1]}, assets, now=lambda: NOW)
         assert sensor is not None
-        [request] = sensor(dg.build_sensor_context(instance=instance)).run_requests
+        with dg.build_sensor_context(instance=instance) as context:
+            [request] = sensor(context).run_requests
     assert {day: [spec.key for spec in late] for day, late in missed.items()} == {
         "2026-03-07": ["orders", "lines", "late"]
     }

@@ -104,8 +104,6 @@ class Acting:
         self.asking = asking
         self.offers: list[dict[str, Any]] = []
         self._step = step
-        # What each file said when its change was written, to see that it still does.
-        self._befores: dict[str, str | None] = {}
         self.does: dict[str, Callable[[Mapping[str, str]], Awaitable[str]]] = {
             "find_actions": self._find,
             "look_at_action": self._look,
@@ -186,10 +184,14 @@ class Acting:
         why: str,
         *,
         title: str = "",
-        before: str | None = None,
+        befores: Mapping[str, str | None] | None = None,
         instead_of: dict[str, Any] | None = None,
     ) -> str:
-        """Offer ``steps``, or do them now where the project lets an agent do so."""
+        """Offer ``steps``, or do them now where the project lets an agent do so.
+
+        ``befores`` is what the files said that the steps were written for, where the caller
+        read them earlier than now.
+        """
         asked = {
             "steps": steps,
             "title": (one_line(title) or None) if len(steps) == 1 else one_line(title) or "A plan",
@@ -204,6 +206,8 @@ class Acting:
                 return OFFERED
             self.room()
         sure = await self.asking.lookups.post("action-requests", {**asked, "check": True})
+        # An offer that is written again stays about the file that its first writing was for.
+        read = {**(befores or {}), **(instead_of or {}).get("befores", {})}
         offer = {
             "kind": "request",
             "title": sure["title"],
@@ -211,6 +215,7 @@ class Acting:
             "steps": [{key: step[key] for key in ("title", "target")} for step in sure["steps"]],
             "request": None,
             "asked": asked,
+            "befores": {path: read.get(path, now) for path, now in _files_now(steps).items()},
         }
         if instead_of is None:
             self.offers.append(offer)
@@ -218,8 +223,6 @@ class Acting:
             instead_of.clear()
             instead_of.update(offer)
             offer = instead_of
-        if steps[0]["action"] == WRITES_A_FILE and len(steps) == 1:
-            self._befores.setdefault(steps[0]["arguments"]["path"], before)
         await self._step("offer", in_words(offer))
         if sure["by_itself"]:
             return await self._do_now(offer)
@@ -232,6 +235,7 @@ class Acting:
     async def _do_now(self, offer: dict[str, Any]) -> str:
         """The project lets an agent do this, so the model hears at once how it went."""
         lookups = self.asking.lookups
+        del offer["befores"]
         now = await lookups.post("action-requests", offer.pop("asked"))
         offer["request"] = now["id"]
         waited = 0.0
@@ -244,7 +248,9 @@ class Acting:
             return "This project lets you do this without asking. It still runs."
         said, seen = how_it_went(_as_kept(now), self.asking.assistant.settings)
         self.asking.show(*seen)
-        return f"This project lets you do this without asking, so it was done.\n{said}"
+        if now["state"] == "done":
+            return f"This project lets you do this without asking, so it was done.\n{said}"
+        return f"This project lets you do this without asking, but not all of it worked.\n{said}"
 
     def taken_back(self) -> bool:
         """Forget what still waits. What was done by itself stays in sight."""
@@ -259,8 +265,9 @@ class Acting:
             asked = offer.pop("asked", None)
             if asked is None:
                 continue
-            if why := self._outdated(asked["steps"]):
-                self._left_out(offer, why)
+            moved = _moved(offer.pop("befores"))
+            if moved:
+                self._left_out(offer, f"{', '.join(moved)} changed in the meantime.")
                 continue
             key = f"chat-{self.asking.id}-{number}"
             try:
@@ -270,17 +277,28 @@ class Acting:
                 continue
             offer["request"] = now["id"]
 
-    def _outdated(self, steps: list[dict[str, Any]]) -> str | None:
-        path = steps[0]["arguments"].get("path")
-        if len(steps) > 1 or path not in self._befores:
-            return None
-        if project_files.read_if_there(project_root(), path) == self._befores[path]:
-            return None
-        return f"{path} changed in the meantime."
-
     def _left_out(self, offer: dict[str, Any], why: str) -> None:
         self.offers.remove(offer)
         self.asking.said += f"\n\nI could not offer this after all: {in_words(offer)}. {why}"
+
+
+def _files_now(steps: list[dict[str, Any]]) -> dict[str, str | None]:
+    """What the files that ``steps`` write say now."""
+    root = project_root()
+    paths = [one["arguments"]["path"] for one in steps if one["action"] == WRITES_A_FILE]
+    return {path: project_files.read_if_there(root, path) for path in paths}
+
+
+def _moved(befores: Mapping[str, str | None]) -> list[str]:
+    """The files that do not say any more what they said in ``befores``."""
+
+    def same(path: str, before: str | None) -> bool:
+        try:
+            return project_files.read_if_there(project_root(), path) == before
+        except project_files.ProjectFileRefused:
+            return False
+
+    return [path for path, before in befores.items() if not same(path, before)]
 
 
 def one_line(text: str) -> str:

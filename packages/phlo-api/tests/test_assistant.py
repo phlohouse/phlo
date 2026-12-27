@@ -143,6 +143,8 @@ class Looks:
     env: str = "dev"
 
     async def get(self, path: str, /, **asked: Any) -> Any:
+        if path in {"actions/project_file_write", "actions/command_run"}:
+            return {"takes": {}}
         if path not in self.answers:
             raise LookupRefused(f"There is no {path}.")
         return self.answers[path]
@@ -1039,8 +1041,32 @@ def test_edits_of_one_file_become_one_offer(ask: Callable[..., Any], shop: Looks
     assert not any("asked" in offer for offer in found["offers"])
 
 
+WRITES = {
+    "action": "project_file_write",
+    "arguments": {"path": "workflows/shop.py", "content": "x = 1\n"},
+}
+LISTS_FILES = {"action": "command_run", "arguments": {"command": "ls"}}
+
+
+def _plan(*steps: dict[str, Any]) -> tuple[ToolCall, ...]:
+    return _call("offer_actions", title="Get ready", steps=json.dumps(steps), why="It helps.")
+
+
+@pytest.mark.parametrize("steps", [(WRITES,), (LISTS_FILES, WRITES)])
+def test_a_file_that_is_there_can_be_changed_by_an_action(
+    ask: Callable[..., Any], shop: Looks, steps: tuple[dict[str, Any], ...]
+) -> None:
+    found = ask(chat.answer, Model([_plan(*steps), "Here."]), shop, text="Change it", may=ALL)
+    assert [one["steps"] for one in shop.asked_for] == [list(steps)]
+    assert not any(set(offer) & {"asked", "befores"} for offer in found["offers"])
+
+
+@pytest.mark.parametrize(
+    "offered",
+    [_edit("workflows/shop.py", "import", "from"), _plan(WRITES), _plan(LISTS_FILES, WRITES)],
+)
 def test_a_file_that_changed_during_the_answer_is_not_written_over(
-    ask: Callable[..., Any], shop: Looks, tmp_path: Path
+    ask: Callable[..., Any], shop: Looks, tmp_path: Path, offered: tuple[ToolCall, ...]
 ) -> None:
     class Slow(Model):
         async def ask(
@@ -1052,7 +1078,7 @@ def test_a_file_that_changed_during_the_answer_is_not_written_over(
 
     found = ask(
         chat.answer,
-        Slow([_edit("workflows/shop.py", "import", "from"), "Here."]),
+        Slow([offered, "Here."]),
         shop,
         text="Change it",
         may=ALL,
@@ -1740,10 +1766,6 @@ ASKS = "/api/v1/assistant/asks?env=dev"
 LIST = {"action": "table_list_create", "arguments": {"name": "Daily", "tables": ["orders"]}}
 
 
-def _plan(*steps: dict[str, Any]) -> tuple[ToolCall, ...]:
-    return _call("offer_actions", title="Get ready", steps=json.dumps(steps), why="It helps.")
-
-
 def test_the_chat_finds_an_action_and_offers_a_plan(admin: TestClient, model: Model) -> None:
     command = {"action": "command_run", "arguments": {"command": "ls"}}
     model.replies = [
@@ -1791,6 +1813,22 @@ def test_the_chat_does_at_once_what_the_project_lets_it(
     assert "never lets an agent do this" in model.seen
     # What it answered may hold anything, and a setting keeps that here.
     assert "What it said is not shown to you." in model.seen
+
+
+def test_the_chat_hears_that_what_it_did_at_once_did_not_work(
+    admin: TestClient, project: Path, model: Model
+) -> None:
+    _configure(project)
+    text = json.loads((project / "phlo.yaml").read_text())
+    levels = {"actions": {"table_list_create": "auto"}}
+    (project / "phlo.yaml").write_text(json.dumps({**text, "agents": levels}))
+    model.replies = [_plan(LIST, LIST), "It did not all work."]
+    done = _finished(admin, admin.post(ASKS, json={"kind": "chat", "text": "Save my list"}))
+    (offer,) = done["result"]["offers"]
+    request = admin.get(f"/api/v1/action-requests/{offer['request']}").json()
+    assert (request["state"], request["steps"][1]["state"]) == ("failed", "failed")
+    assert "without asking, but not all of it worked." in model.seen
+    assert "without asking, so it was done." not in model.seen
 
 
 def test_only_who_shows_everything_lets_the_chat_read_with_any_action(
