@@ -166,8 +166,9 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Run the non-integration workspace suite
         run: >-
-          uv run --locked python -m pytest -m "not integration"
-          -n 4 --dist worksteal --timeout=300 --tb=short --hypothesis-profile=explore
+          uv run --locked python -m pytest -p scripts.pytest_shuffle --shuffle-files
+          -m "not integration" -n 4 --dist loadfile --timeout=300 --tb=short
+          --hypothesis-profile=explore
 
   package-selection:
     name: nightly / package test selection
@@ -301,6 +302,24 @@ jobs:
     name: nightly / WAP matrix
     uses: ./.github/workflows/wap-matrix.yml
 
+  leak-check:
+    name: nightly / process leak check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/python-workspace
+        with:
+          python-version: "3.12"
+      - name: Check core domain and DuckLake suites for process leaks
+        run: >-
+          uv run --locked python -m pytest -n 0 -p scripts.pytest_leaks
+          -m "not integration and not live" --tb=short
+          tests/capabilities tests/security tests/formal
+          packages/phlo-ducklake/tests
+
   nightly-status:
     name: nightly / status
     if: always()
@@ -324,6 +343,7 @@ jobs:
       - coverage
       - provider-artifacts
       - wap-matrix
+      - leak-check
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -349,6 +369,7 @@ jobs:
           COVERAGE: ${{ needs.coverage.result }}
           PROVIDER_ARTIFACTS: ${{ needs.provider-artifacts.result }}
           WAP_MATRIX: ${{ needs.wap-matrix.result }}
+          LEAK_CHECK: ${{ needs.leak-check.result }}
         run: |
           set -euo pipefail
           echo "Fresh dependency resolution: $UPSTREAM_COMPATIBILITY" >> "$GITHUB_STEP_SUMMARY"
@@ -357,7 +378,7 @@ jobs:
             echo "::error::Scheduled fresh resolution failed: $UPSTREAM_COMPATIBILITY"
             exit 1
           fi
-          for result in "$FULL_INTEGRATION" "$RELEASE_GOLDEN_PATH" "$OPERATIONS_EVIDENCE" "$NEWER_PYTHON" "$PACKAGE_TESTS" "$WINDOWS_PORTABILITY" "$SCALE_ENVELOPE" "$PLATFORM_SUPPORT" "$CRASH_RECOVERY" "$DUCKLAKE_STACK" "$TRANSFORM_STACK" "$LIVE_PACKAGES" "$LIVED_IN_PROJECT" "$COURSE" "$COVERAGE" "$PROVIDER_ARTIFACTS" "$WAP_MATRIX"; do
+          for result in "$FULL_INTEGRATION" "$RELEASE_GOLDEN_PATH" "$OPERATIONS_EVIDENCE" "$NEWER_PYTHON" "$PACKAGE_TESTS" "$WINDOWS_PORTABILITY" "$SCALE_ENVELOPE" "$PLATFORM_SUPPORT" "$CRASH_RECOVERY" "$DUCKLAKE_STACK" "$TRANSFORM_STACK" "$LIVE_PACKAGES" "$LIVED_IN_PROJECT" "$COURSE" "$COVERAGE" "$PROVIDER_ARTIFACTS" "$WAP_MATRIX" "$LEAK_CHECK"; do
             if [ "$result" != "success" ]; then
               echo "::error::Required nightly check finished with result: $result"
               exit 1

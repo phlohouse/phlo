@@ -36,6 +36,7 @@ from security_test_support import (
 )
 
 from phlo_api.api import operation_controls
+from phlo_api.api.v1_changes import NewChange
 from phlo_api.assistant import chat, failures, metric_ideas, model_ideas, sql, tidying, work
 from phlo_api.assistant import descriptions as drafts
 from phlo_api.assistant.abilities import Abilities
@@ -853,6 +854,11 @@ def test_the_chat_hears_where_a_failure_is_and_which_days_it_left(ask: Callable[
     ask(chat.answer, model, looks, text="What?")
     assert "2026-12-20.csv" not in model.seen
 
+    looks.answers["run-activity"]["reasons"] = [reason | {"line": None}]
+    model = Model([(look,), "A file."])
+    ask(chat.answer, model, looks, text="What?", settings={"show_errors": True})
+    assert "It broke in workflows/shop.py. It failed" in " ".join(model.seen.split())
+
 
 # -- the project's files, and what the chat offers -----------------------------------------
 
@@ -1036,6 +1042,50 @@ def test_away_from_the_computer_only_models_can_change(
     assert [offer["kind"] for offer in found["offers"]] == ["models"]
     assert "Open Observatory there." in model.asked[0].task
     assert "workflows/shop.py is not the SQL of a model. Open Observatory there." in model.seen
+
+
+@pytest.mark.parametrize(
+    ("said", "asked"),
+    [("", ""), ("/", ""), ("./workflows/", "workflows"), (".phlo", ".phlo"), ("../x", "../x")],
+)
+def test_a_folder_is_looked_up_as_it_was_named(
+    ask: Callable[..., Any], shop: Looks, monkeypatch: pytest.MonkeyPatch, said: str, asked: str
+) -> None:
+    folders = []
+    plain = shop.get
+
+    async def get(path: str, /, **given: Any) -> Any:
+        if path == "project-files":
+            folders.append(given["folder"])
+        return await plain(path, **given)
+
+    monkeypatch.setattr(shop, "get", get)
+    ask(chat.answer, Model([_call("list_files", folder=said), "So."]), shop, text="?", may=ALL)
+    assert folders == [asked]
+
+
+def test_a_change_holds_no_more_models_than_the_api_takes(
+    ask: Callable[..., Any], shop: Looks, tmp_path: Path
+) -> None:
+    names = [f"m{number}" for number in range(21)]
+    for name in names:
+        (tmp_path / f"{name}.sql").write_text("select 1 as id\n")
+    shop.answers["transform"] = {
+        "models": [{"path": f"{name}.sql", "asset_id": name} for name in names]
+    }
+    # Several look-ups at once, since an answer has only so many rounds.
+    calls = tuple(
+        ToolCall(
+            name, "offer_edit", {"path": f"{name}.sql", "find": "1", "replace": "2", "why": ""}
+        )
+        for name in names
+    )
+    rounds = [calls[at : at + 7] for at in range(0, 21, 7)]
+    model = Model([*rounds, "Here."])
+    found = ask(chat.answer, model, shop, text="Change them", may=ALL)
+    (offer,) = found["offers"]
+    assert len(offer["files"]) == 1 + NewChange.model_fields["also"].metadata[0].max_length
+    assert "One change holds 20 models" in _told(model)
 
 
 def test_an_offer_can_be_taken_back(ask: Callable[..., Any], shop: Looks) -> None:

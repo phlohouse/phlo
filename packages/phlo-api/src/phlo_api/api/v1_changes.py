@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import difflib
 import hashlib
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from pathlib import Path as FilePath
 from typing import Annotated, Any, Literal
@@ -613,6 +613,18 @@ async def v1_change_create(
     request: Request, body: NewChange, env: Environment = Query()
 ) -> dict[str, Any]:
     """Keep a new text for a model, or for several at once. The models themselves stay as they are."""
+    return await keep_change(request, body, env)
+
+
+async def keep_change(
+    request: Request,
+    body: NewChange,
+    env: Environment,
+    *,
+    written_for: Mapping[str, str | None] | None = None,
+) -> dict[str, Any]:
+    """Keep new texts. ``written_for`` is what each model said when they were written: one
+    that says something else by now is refused, so that nobody's newer work is lost."""
     texts = [body, *body.also]
     if len({text.model for text in texts}) != len(texts):
         raise UnprocessableInputError("Each model can be in a change once.")
@@ -620,6 +632,10 @@ async def v1_change_create(
     for text in texts:
         selected = await _selected(request, env, text.model)
         source = await asyncio.to_thread(_source, selected)
+        if written_for is not None and source["sql"] != written_for[text.model]:
+            raise ConflictError(
+                f"{source['path']} changed since this was written. Ask for it again."
+            )
         if source["sql"] == text.sql:
             raise UnprocessableInputError(
                 "Nothing is different yet." if text is body else f"{text.model} is not different."

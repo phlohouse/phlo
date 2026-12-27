@@ -75,12 +75,12 @@ def test_duplicate_key_repositories_keep_each_local_definition_complete() -> Non
     )
 
 
-@pytest.mark.parametrize("staging_check", ["shared_check", "staging_only"])
-def test_graphql_export_is_local_for_overlapping_repository_keys(tmp_path, staging_check) -> None:
+def test_graphql_export_is_local_for_overlapping_repository_keys(tmp_path) -> None:
     targets = []
     for location, check_name in (
         ("iot_prod", "shared_check"),
-        ("iot_staging", staging_check),
+        ("iot_staging_shared", "shared_check"),
+        ("iot_staging_only", "staging_only"),
     ):
         directory = tmp_path / location
         directory.mkdir()
@@ -146,8 +146,11 @@ defs = add_asset_check_inventory(dg.Definitions(assets=[shared]))
     assert inventories["iot_prod"]["checks"] == [
         {"name": "shared_check", "description": "iot_prod"}
     ]
-    assert inventories["iot_staging"]["checks"] == [
-        {"name": staging_check, "description": "iot_staging"}
+    assert inventories["iot_staging_shared"]["checks"] == [
+        {"name": "shared_check", "description": "iot_staging_shared"}
+    ]
+    assert inventories["iot_staging_only"]["checks"] == [
+        {"name": "staging_only", "description": "iot_staging_only"}
     ]
 
 
