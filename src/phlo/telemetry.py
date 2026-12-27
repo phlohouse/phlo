@@ -461,9 +461,12 @@ def reset_for_tests() -> None:
     _unsupported_surface_warned.clear()
     runtime = _import_optional("observe_core.runtime")
     if runtime is not None and hasattr(runtime, "_runtime"):
-        # Detach the process singleton instead of shutting it down: shutdown
-        # flushes drains, and a test that deliberately points one at an
-        # unreachable endpoint would block until that drain gives up.
+        existing = getattr(runtime, "_runtime", None)
+        if existing is not None:
+            # Bound shutdown so a test pointing a drain at an unreachable
+            # endpoint never blocks, while normal worker threads exit cleanly.
+            with contextlib.suppress(Exception):
+                existing.shutdown(timeout=0.05)
         runtime._runtime = None
 
 
