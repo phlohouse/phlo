@@ -125,15 +125,23 @@ def pytest_collection_modifyitems(items):
 
 
 @pytest.fixture(autouse=True)
-def restore_color_environment():
-    """``--no-color`` writes NO_COLOR for child tools; keep it inside the test that passed it."""
-    saved = {name: os.environ.get(name) for name in ("NO_COLOR", "CLICOLOR")}
+def restore_environment():
+    """Put back every environment variable after the test.
+
+    A command that runs in this process can set some for its own rest, such as a project's
+    password. The next test would take that for a setting of its project.
+    """
+    saved = dict(os.environ)
     yield
-    for name, value in saved.items():
-        if value is None:
-            os.environ.pop(name, None)
-        else:
-            os.environ[name] = value
+    for name in os.environ.keys() - saved.keys():
+        del os.environ[name]
+    os.environ.update(saved)
+
+
+@pytest.fixture
+def monkeypatch(restore_environment, monkeypatch):
+    """Undone before the environment is put back: undoing sets again what a test took out."""
+    return monkeypatch
 
 
 @pytest.fixture(autouse=True)

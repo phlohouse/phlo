@@ -23,6 +23,8 @@ from phlo_api.assistant.asking import CODE, FILE_DATA, TEXT, Asking, answer_shap
 from phlo_api.assistant.lookups import LookupRefused
 
 _MOST_OFFERS = 6
+# As many as one change holds.
+_MOST_MODELS = 20
 _LONGEST_TEXT = 100 * 1024
 _YES = {"yes", "true", "1"}
 
@@ -143,7 +145,8 @@ class Project:
         }
 
     async def _list(self, given: Mapping[str, str]) -> str:
-        folder = given["folder"].strip().strip("/").removeprefix(".")
+        folder = _plain(given["folder"])
+        folder = "" if folder in {".", "/"} else folder
         await self._step("file", f"The files in {folder or 'the project'}")
         found = await self.asking.lookups.get("project-files", folder=folder)
         self.asking.show("the names of the project's files")
@@ -210,6 +213,10 @@ class Project:
             file["content"] = content
         elif model is not None and (offer := self._of_kind("models")):
             # Models that change together are tried and go live together.
+            if len(offer["files"]) >= _MOST_MODELS:
+                raise LookupRefused(
+                    f"One change holds {_MOST_MODELS} models. Let the person do these first."
+                )
             offer["files"].append(_file(path, before, content, model))
         else:
             offer = self._add(

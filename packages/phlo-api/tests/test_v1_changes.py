@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 import security_test_support
+from phlo.asks import AskStore
 from phlo.capabilities.authentication import NO_AUTH_EMAIL
 from phlo.capabilities.model_promotion import PromotedFile
 from phlo.changes import live, model_files, records
@@ -95,6 +96,42 @@ def test_a_change_is_written_beside_the_model(root: Path) -> None:
     assert viewer.get(f"/api/v1/changes/{change['id']}?env=dev").status_code == 200
     refused = viewer.post("/api/v1/changes?env=dev", json={"model": MODEL, "sql": AFTER})
     assert refused.status_code == 403
+
+
+def test_an_old_offer_of_the_chat_does_not_lose_newer_work(root: Path) -> None:
+    client = authenticated_client("admin")
+    file = {"path": FILE, "model": MODEL, "before": BEFORE, "content": AFTER}
+    offer = {"kind": "models", "why": "It helps.", "files": [file | {"added": 1, "removed": 1}]}
+    asks = AskStore(root)
+    ask = asks.begin(
+        env="dev",
+        kind="chat",
+        person="test:admin",
+        role=None,
+        chat="c1",
+        given={"text": "Fix it"},
+        provider="own",
+        model="words",
+    )
+    asks.end(
+        ask,
+        "done",
+        said="Here.",
+        result={"offers": [offer | {"change": None, "job": None, "undo_job": None}]},
+    )
+    do = f"/api/v1/assistant/asks/{ask}/offers/0/do?env=dev"
+
+    (root / FILE).write_text("select 3 as id\n")
+    refused = client.post(do, json={"keep": True})
+    assert refused.status_code == 409, refused.text
+    assert "changed since this was written" in refused.text
+    assert client.get("/api/v1/changes?env=dev").json()["items"] == []
+
+    (root / FILE).write_text(BEFORE)
+    kept = client.post(do, json={"keep": True})
+    assert kept.status_code == 202, kept.text
+    change = kept.json()["result"]["offers"][0]["change"]
+    assert client.get(f"/api/v1/changes/{change}?env=dev").json()["contents"][0]["content"] == AFTER
 
 
 def test_two_people_do_not_overwrite_each_other(root: Path) -> None:

@@ -87,19 +87,29 @@ export function OfferCard({
   const [error, setError] = React.useState<string | null>(null)
   // A quick one can be over before anything here saw it at work.
   const started = React.useRef(false)
-  const { job, away } = useFollowedJob(env, offer.job, (seenAtWork) => {
-    if (!started.current && !seenAtWork) return
+  const goOn = () => {
     started.current = false
     void router.invalidate()
     onOver()
-  })
+  }
+  const { job, away } = useFollowedJob(
+    env,
+    offer.job,
+    (seenAtWork) => {
+      if (started.current || seenAtWork) goOn()
+    },
+    offer.change,
+  )
   const undone = useFollowedJob(env, offer.undo_job)
   const act = async (work: () => Promise<Ask>) => {
     setBusy(true)
     setError(null)
     try {
       const now = offerAt(await work(), number)
-      if (now) setOffer(now)
+      if (!now) return
+      setOffer(now)
+      // Kept as a change and not put live, so there is no job to wait for.
+      if (now.change && !now.job) goOn()
     } catch (reason) {
       setError(errorWords(reason))
     } finally {
