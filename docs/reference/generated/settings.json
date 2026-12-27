@@ -249,7 +249,7 @@
           "alias": "PHLO_AUTH_STATIC_USERS",
           "annotation": "str | None",
           "default": null,
-          "description": "The fixed list of users, as JSON. Wins over phlo.yaml, unless the JSON is not valid.",
+          "description": "The fixed list of users, as JSON. Wins over phlo.yaml.",
           "environment_names": [
             "PHLO_AUTH_STATIC_USERS"
           ],

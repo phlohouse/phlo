@@ -1091,6 +1091,39 @@ def _release_resolved_for_run(
     return True
 
 
+def _revision_hash(revision: int) -> str | None:
+    """Return a release revision as reports hold it, or None when the catalogue gave no answer."""
+    return str(revision) if revision >= 0 else None
+
+
+def _launch_revision(report: dict[str, Any]) -> int:
+    """Return the release revision a run was launched on, or -1 when its report has none."""
+    try:
+        return int(report["launch_target_hash_before"])
+    except (KeyError, TypeError, ValueError):
+        return -1
+
+
+def _candidate_rows(
+    catalog: SnapshotPromotionCatalog, run: Any, branch_name: str
+) -> list[dict[str, str]] | None:
+    """Return a run's candidates as reports hold them, or None when they can't be listed."""
+    try:
+        candidates = catalog.list_candidates(namespace=branch_name)
+    except Exception:
+        logger.warning(
+            "wap_candidate_listing_failed",
+            run_id=run.run_id,
+            branch_name=branch_name,
+            exc_info=True,
+        )
+        return None
+    return [
+        {"table": candidate.table_name, "snapshot_id": str(candidate.snapshot_id)}
+        for candidate in candidates
+    ]
+
+
 def _advance_snapshot_promotion(
     *,
     catalog: SnapshotPromotionCatalog,
@@ -1113,21 +1146,19 @@ def _advance_snapshot_promotion(
     already_merged = prior_report is not None and prior_report.get("merge_state") == "merged"
     merge_started = prior_report is not None and prior_report.get("merge_state") == "merge_started"
     current_revision = _release_revision(catalog)
-    target_hash_before = str(current_revision) if current_revision >= 0 else None
-    try:
-        candidates = catalog.list_candidates(namespace=branch_name)
-    except Exception:
-        logger.warning(
-            "wap_candidate_listing_failed",
-            run_id=run.run_id,
-            branch_name=branch_name,
-            exc_info=True,
+    if current_revision < 0 and not already_merged:
+        # No answer says nothing about who published; a later pass asks again.
+        write_wap_report(
+            logical_run_id,
+            status="promotion_pending",
+            branch=branch_name,
+            failure_reason="catalog_hash_unavailable",
         )
         return None
-    candidate_rows = [
-        {"table": candidate.table_name, "snapshot_id": str(candidate.snapshot_id)}
-        for candidate in candidates
-    ]
+    target_hash_before = _revision_hash(current_revision)
+    candidate_rows = _candidate_rows(catalog, run, branch_name)
+    if candidate_rows is None:
+        return None
     # The audited evidence is the exact set of candidate snapshot IDs the
     # release pointer is advanced to; join deterministically for the record.
     source_hash = ",".join(sorted(row["snapshot_id"] for row in candidate_rows)) or None
@@ -1189,11 +1220,7 @@ def _advance_snapshot_promotion(
         return None
 
     if not resumed:
-        launch_revision = (prior_report or {}).get("launch_target_hash_before")
-        try:
-            expected_revision = int(launch_revision) if launch_revision is not None else -1
-        except (TypeError, ValueError):
-            expected_revision = -1
+        expected_revision = _launch_revision(prior_report or {})
         if expected_revision < 0 or expected_revision != current_revision:
             write_wap_report(
                 logical_run_id,
@@ -1276,7 +1303,7 @@ def _advance_snapshot_promotion(
                 branch_name=branch_name,
             )
             return None
-        target_hash_after = str(_release_revision(catalog))
+        target_hash_after = _revision_hash(_release_revision(catalog))
         # This acknowledged transition is what makes a subsequent sensor
         # evaluation replay evidence/cleanup rather than promote again.
         if not write_wap_report(
@@ -1296,7 +1323,9 @@ def _advance_snapshot_promotion(
     else:
         source_hash = (prior_report or {}).get("source_hash") or source_hash
         target_hash_before = (prior_report or {}).get("target_hash_before") or target_hash_before
-        target_hash_after = (prior_report or {}).get("target_hash_after") or str(current_revision)
+        target_hash_after = (prior_report or {}).get("target_hash_after") or _revision_hash(
+            current_revision
+        )
 
     source_deleted = bool(prior_report and prior_report.get("source_deleted"))
     if not source_deleted:
@@ -2996,22 +3025,19 @@ def _rebase_onto_moved_target(
     When both changed the same table, or the catalogue cannot replay a branch,
     or audits are bound to the candidate hash, the run stays held as
     ``target_hash_drift``. Returns the branch's new hash and the report's
-    ``rebases`` record (written with the publication intent), or ``None``.
+    ``rebases`` record (written with the publication intent), or ``None``. A
+    catalogue that fails to answer raises: that says nothing about the tables.
     """
     rebase = getattr(catalog, "rebase_branch", None)
     if not callable(rebase) or report.get("context", {}).get("require_candidate_bound_checks"):
         return None
-    try:
-        rebased = rebase(
-            branch_name,
-            onto=target_ref,
-            expected_hash=source_hash,
-            onto_hash=target_hash,
-            message=f"Rebase {branch_name} onto {target_ref} for {logical_run_id}",
-        )
-    except Exception:
-        logger.warning("wap_promotion_rebase_failed", branch_name=branch_name, exc_info=True)
-        return None
+    rebased = rebase(
+        branch_name,
+        onto=target_ref,
+        expected_hash=source_hash,
+        onto_hash=target_hash,
+        message=f"Rebase {branch_name} onto {target_ref} for {logical_run_id}",
+    )
     if not isinstance(rebased, str) or not rebased:
         write_wap_report(logical_run_id, rebase_refused_on=target_hash)
         return None
@@ -3088,15 +3114,24 @@ def _promote_branch(
                 branch_name=branch_name,
             )
             return (promoted, blocked + 1)
-        expected_hash, source_hash, rebases = _publication_base(
-            catalog,
-            branch_name,
-            target_ref,
-            logical_run_id,
-            prior_report or {},
-            source_hash=source_hash,
-            target_hash=target_hash_before,
-        )
+        try:
+            expected_hash, source_hash, rebases = _publication_base(
+                catalog,
+                branch_name,
+                target_ref,
+                logical_run_id,
+                prior_report or {},
+                source_hash=source_hash,
+                target_hash=target_hash_before,
+            )
+        except Exception:
+            logger.warning("wap_promotion_rebase_failed", branch_name=branch_name, exc_info=True)
+            write_wap_report(
+                logical_run_id,
+                status="promotion_pending",
+                failure_reason="catalog_hash_unavailable",
+            )
+            return (promoted, blocked)
         if not expected_hash or target_hash_before != expected_hash:
             write_wap_report(
                 logical_run_id,

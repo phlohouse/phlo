@@ -111,7 +111,7 @@ class CoreProcessSettings(ProjectRootProcessSettings):
     phlo_auth_static_users: str | None = Field(
         None,
         validation_alias="PHLO_AUTH_STATIC_USERS",
-        description="The fixed list of users, as JSON. Wins over phlo.yaml, unless the JSON is not valid.",
+        description="The fixed list of users, as JSON. Wins over phlo.yaml.",
     )
     phlo_auth_proxy_enabled: bool | None = Field(
         None,

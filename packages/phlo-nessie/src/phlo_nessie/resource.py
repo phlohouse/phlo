@@ -24,6 +24,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable, Collection, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from itertools import islice
@@ -66,6 +67,12 @@ _BACKOFF_SCHEDULE = [0.5, 1.0]
 UNDROP_PROPERTY = "phlo.undrop"
 UNDROP_TABLE_PROPERTY = "phlo.undrop-table"
 _CONTENT_READERS = 8
+
+
+def _raise_if_failed(response: requests.Response) -> None:
+    """Raise when Nessie failed. A refusal, which it answers with a 4xx, is no failure."""
+    if response.status_code >= 500:
+        response.raise_for_status()
 
 
 @dataclass
@@ -580,8 +587,7 @@ class NessieResource:
         )
         # A transport/5xx outcome may have committed. Never retry publication
         # or turn that uncertainty into a definitive rejection and expiry.
-        if self._status_code(response) >= 500:
-            response.raise_for_status()
+        _raise_if_failed(response)
         published = self._status_code(response) < 300
         if published and publish_ref != source:
             self._delete_publish_branch(source)
@@ -603,7 +609,7 @@ class NessieResource:
         exactly the source's; its first parent is the target hash, so the
         target's assignment to it stays a strict fast-forward. Returns the
         scratch branch and the merge commit hash, or None when Nessie did not
-        produce exactly that commit.
+        produce exactly that commit. Raises when Nessie fails to answer.
         """
         publish_branch = f"{PUBLISH_BRANCH_PREFIX}{source}"
         stale_hash = self.get_branch_hash(publish_branch)
@@ -623,6 +629,7 @@ class NessieResource:
             json={"type": "BRANCH", "name": target, "hash": target_hash},
             timeout=10,
         )
+        _raise_if_failed(created)
         if self._status_code(created) >= 300:
             logger.warning(
                 "nessie_resource_publish_branch_failed",
@@ -640,6 +647,7 @@ class NessieResource:
             ),
             timeout=30,
         )
+        _raise_if_failed(merged)
         result = merged.json() if self._status_code(merged) < 300 else {}
         merge_hash = result.get("resultantTargetHash") if isinstance(result, dict) else None
         if not isinstance(merge_hash, str) or not merge_hash:
@@ -678,7 +686,8 @@ class NessieResource:
         The result's first parent is ``onto_hash``, so publishing it stays a
         strict fast-forward. Nessie refuses the merge when both sides changed
         the same content key, and so does this (``None``): only work on
-        different tables is combined.
+        different tables is combined. Raises when Nessie fails to answer,
+        since that is no refusal.
         """
         scratch = f"{REBASE_BRANCH_PREFIX}{name}"
         stale = self.get_branch_hash(scratch)
@@ -691,6 +700,7 @@ class NessieResource:
             json={"type": "BRANCH", "name": onto, "hash": onto_hash},
             timeout=10,
         )
+        _raise_if_failed(created)
         if self._status_code(created) >= 300:
             logger.warning(
                 "nessie_resource_rebase_branch_failed",
@@ -708,6 +718,7 @@ class NessieResource:
                 ),
                 timeout=30,
             )
+            _raise_if_failed(merged)
             result = merged.json() if self._status_code(merged) < 300 else {}
             rebased = result.get("resultantTargetHash") if isinstance(result, dict) else None
             if not isinstance(rebased, str) or not rebased:
@@ -738,6 +749,7 @@ class NessieResource:
                 timeout=30,
                 retry=False,
             )
+            _raise_if_failed(moved)
             if self._status_code(moved) >= 300:
                 return None
             logger.info(
@@ -749,9 +761,11 @@ class NessieResource:
             )
             return rebased
         finally:
-            leftover = self.get_branch_hash(scratch)
-            if leftover:
-                self._delete_branch_at(scratch, leftover)
+            # The next rebase of this branch removes what stays behind here.
+            with suppress(requests.RequestException):
+                leftover = self.get_branch_hash(scratch)
+                if leftover:
+                    self._delete_branch_at(scratch, leftover)
 
     def _delete_branch_at(self, name: str, branch_hash: str) -> None:
         self._request(
@@ -768,6 +782,7 @@ class NessieResource:
             params={"max-records": 1, **params},
             timeout=30,
         )
+        _raise_if_failed(response)
         if self._status_code(response) != 200:
             return None
         entries = (response.json() or {}).get("logEntries") or []
@@ -823,6 +838,7 @@ class NessieResource:
                 params={"max-records": 100, **({"page-token": token} if token else {})},
                 timeout=30,
             )
+            _raise_if_failed(response)
             if self._status_code(response) != 200:
                 return False
             history = response.json()

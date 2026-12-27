@@ -40,7 +40,6 @@ def test_metadata_catalog_provider_publishes_quality_result():
     """Metadata catalog provider forwards quality results to OpenMetadata."""
     provider = OpenMetadataResourceProvider().get_metadata_catalogs()[0].provider
     client = Mock()
-    client.create_test_case.return_value = {"fullyQualifiedName": "raw.orders.not_null"}
     event = QualityResultEvent(
         event_type="quality.result",
         asset_key="raw.orders",
@@ -53,9 +52,7 @@ def test_metadata_catalog_provider_publishes_quality_result():
     with patch.object(provider, "_get_client", return_value=client):
         provider.publish_quality_result(event=event)
 
-    client.create_test_definition.assert_called_once()
-    client.create_test_case.assert_called_once()
-    client.publish_test_result.assert_called_once()
+    client.publish_quality_result.assert_called_once_with(event)
 
 
 def test_openmetadata_metadata_catalog_capability_resolves():

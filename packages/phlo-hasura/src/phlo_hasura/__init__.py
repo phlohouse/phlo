@@ -15,14 +15,6 @@ Classes:
     HasuraClient: Client for Hasura Metadata API operations.
     HasuraPermissionManager: Manages permissions from YAML/JSON config files.
     HasuraTableTracker: Automatically discovers and tracks PostgreSQL tables.
-
-Functions:
-    track_tables: Auto-track tables in specified schema(s).
-    auto_track: Convenience function to auto-track all tables in a schema.
-    export_metadata: Export current Hasura metadata.
-    apply_metadata: Apply Hasura metadata from file.
-    sync_permissions: Sync permissions from config file.
-
 """
 
 from phlo_hasura.client import HasuraClient

@@ -41,6 +41,11 @@ from phlo_alerting.manager import Alert, AlertDestination, AlertSeverity
 logger = get_logger(__name__)
 
 
+def as_it_is(text: str) -> str:
+    """Text that Slack shows as it is, not as a mention or a link."""
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 class SlackAlertDestination(AlertDestination):
     """Send alerts to Slack via webhook.
 
@@ -94,9 +99,11 @@ class SlackAlertDestination(AlertDestination):
             payload = self._build_payload(alert)
             response = requests.post(self.webhook_url, json=payload, timeout=10)
             return response.status_code == 200
-        except Exception:
-            logger.exception(
+        except requests.RequestException as exc:
+            # Its text and traceback repeat the address, which is the credential.
+            logger.error(
                 "slack_alert_send_failed",
+                error_type=type(exc).__name__,
                 alert_title=alert.title,
                 severity=alert.severity.value,
                 asset_name=alert.asset_name,
@@ -153,7 +160,7 @@ class SlackAlertDestination(AlertDestination):
             fields.append(
                 {
                     "title": "Asset",
-                    "value": alert.asset_name,
+                    "value": as_it_is(alert.asset_name),
                     "short": True,
                 }
             )
@@ -171,7 +178,7 @@ class SlackAlertDestination(AlertDestination):
             fields.append(
                 {
                     "title": "Error",
-                    "value": f"```{alert.error_message[:500]}```",
+                    "value": f"```{as_it_is(alert.error_message[:500])}```",
                     "short": False,
                 }
             )
@@ -179,8 +186,8 @@ class SlackAlertDestination(AlertDestination):
         # Build attachment
         attachment: dict[str, object] = {
             "color": color,
-            "title": alert.title,
-            "text": alert.message,
+            "title": as_it_is(alert.title),
+            "text": as_it_is(alert.message),
             "fields": fields,
         }
 

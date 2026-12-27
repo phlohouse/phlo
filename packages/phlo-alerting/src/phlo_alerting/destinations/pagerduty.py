@@ -156,7 +156,8 @@ class PagerDutyAlertDestination(AlertDestination):
             "event_action": "trigger",
             "dedup_key": dedup_key,
             "payload": {
-                "summary": alert.title,
+                # PagerDuty refuses a longer one.
+                "summary": alert.title[:1024],
                 "severity": pd_severity,
                 "source": "Phlo",
                 "timestamp": alert.timestamp.isoformat() if alert.timestamp else None,

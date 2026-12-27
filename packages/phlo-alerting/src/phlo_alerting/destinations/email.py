@@ -32,14 +32,17 @@ See Also:
 from __future__ import annotations
 
 import smtplib
-from email.mime.multipart import MIMEMultipart
-from email.mime.text import MIMEText
+import ssl
+from email.message import EmailMessage
+from html import escape
 
 from phlo.logging import get_logger
 
 from phlo_alerting.manager import Alert, AlertDestination, AlertSeverity
 
 logger = get_logger(__name__)
+
+_TIMEOUT_SECONDS = 15
 
 
 class EmailAlertDestination(AlertDestination):
@@ -91,7 +94,7 @@ class EmailAlertDestination(AlertDestination):
         """Send alert via email.
                 Connects to the SMTP server, authenticates if credentials are
         provided, and sends the alert as a multipart email (plain text + HTML).
-        Uses TLS encryption via STARTTLS.
+        Uses TLS encryption via STARTTLS, with a server whose certificate is trusted.
 
         Raises: None; SMTP errors are caught and logged.
         Examples:
@@ -111,8 +114,9 @@ class EmailAlertDestination(AlertDestination):
 
         try:
             # Build email
-            msg = MIMEMultipart("alternative")
-            msg["Subject"] = f"[{alert.severity.value.upper()}] {alert.title}"
+            msg = EmailMessage()
+            # A subject is one line, and a title can be the text of an error.
+            msg["Subject"] = " ".join(f"[{alert.severity.value.upper()}] {alert.title}".split())
             msg["From"] = self.smtp_user or "phlo@example.com"
             msg["To"] = ", ".join(self.recipients)
 
@@ -120,15 +124,17 @@ class EmailAlertDestination(AlertDestination):
             text_content = self._build_text(alert)
             html_content = self._build_html(alert)
 
-            msg.attach(MIMEText(text_content, "plain"))
-            msg.attach(MIMEText(html_content, "html"))
+            msg.set_content(text_content)
+            msg.add_alternative(html_content, subtype="html")
 
             # Send email
-            with smtplib.SMTP(self.smtp_host, self.smtp_port) as server:
-                server.starttls()
+            with smtplib.SMTP(self.smtp_host, self.smtp_port, timeout=_TIMEOUT_SECONDS) as server:
+                server.starttls(context=ssl.create_default_context())
                 if self.smtp_user and self.smtp_password:
                     server.login(self.smtp_user, self.smtp_password)
-                server.sendmail(msg["From"], self.recipients, msg.as_string())
+                refused = server.send_message(msg, to_addrs=self.recipients)
+            if refused:
+                logger.warning("email_alert_recipients_refused", refused_count=len(refused))
 
             return True
 
@@ -211,7 +217,7 @@ Message:
         <html>
             <body style="font-family: Arial, sans-serif;">
                 <div style="border-left: 4px solid {severity_color}; padding: 15px; background: #f9f9f9; margin: 10px 0;">
-                    <h2 style="margin-top: 0; color: {severity_color};">{alert.title}</h2>
+                    <h2 style="margin-top: 0; color: {severity_color};">{escape(alert.title)}</h2>
 
                     <table style="width: 100%; margin: 15px 0;">
                         <tr>
@@ -228,7 +234,7 @@ Message:
             html += f"""
                         <tr>
                             <td style="font-weight: bold;">Asset:</td>
-                            <td>{alert.asset_name}</td>
+                            <td>{escape(alert.asset_name)}</td>
                         </tr>
             """
 
@@ -236,7 +242,7 @@ Message:
             html += f"""
                         <tr>
                             <td style="font-weight: bold;">Run ID:</td>
-                            <td><code>{alert.run_id}</code></td>
+                            <td><code>{escape(alert.run_id)}</code></td>
                         </tr>
             """
 
@@ -245,7 +251,7 @@ Message:
 
                     <div style="margin: 15px 0;">
                         <h3>Message</h3>
-                        <p>{alert.message}</p>
+                        <p>{escape(alert.message)}</p>
                     </div>
         """
 
@@ -253,7 +259,7 @@ Message:
             html += f"""
                     <div style="background: #f0f0f0; padding: 10px; border-radius: 3px; margin: 15px 0;">
                         <h3>Error Details</h3>
-                        <pre style="margin: 0; font-size: 12px;">{alert.error_message}</pre>
+                        <pre style="margin: 0; font-size: 12px;">{escape(alert.error_message)}</pre>
                     </div>
             """
 

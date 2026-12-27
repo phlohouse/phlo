@@ -366,6 +366,78 @@ def test_snapshot_promotion_exception_retains_unknown_publication(monkeypatch, t
     assert report["failure_reason"] == "release_outcome_unknown"
 
 
+class _FailingCatalog(_PromotionCatalog):
+    """A release pointer whose ``at``-th answer fails, before or after the work is done."""
+
+    def __init__(self, *, at: int, after: bool) -> None:
+        super().__init__()
+        self.at, self.after, self.asked = at, after, 0
+        self.release_id: str | None = None
+
+    def _step(self, work):
+        self.asked += 1
+        if self.asked != self.at:
+            return work()
+        if self.after:
+            work()
+        raise ConnectionError(f"step {self.at}")
+
+    def list_candidates(self, *, namespace: str) -> list[CandidateSnapshot]:
+        return self._step(lambda: list(self.candidates))
+
+    def release_revision(self) -> int:
+        return self._step(lambda: self.revision)
+
+    def resolve_release(self, *, table_name: str):
+        return self._step(
+            lambda: (
+                self.release_id
+                and SimpleNamespace(release_id=self.release_id, revision=self.revision)
+            )
+        )
+
+    def promote_candidates(self, *, namespace, release_id, expected_revision=None, tables=None):
+        def promote():
+            assert expected_revision == self.revision
+            self.release_id = release_id
+            return super(_FailingCatalog, self).promote_candidates(
+                namespace=namespace, release_id=release_id, expected_revision=expected_revision
+            )
+
+        return self._step(promote)
+
+    def abort_candidates(self, *, namespace: str) -> bool:
+        return self._step(
+            lambda: super(_FailingCatalog, self).abort_candidates(namespace=namespace)
+        )
+
+
+@pytest.mark.parametrize("after", [False, True], ids=["request lost", "answer lost"])
+def test_a_snapshot_is_released_once_whichever_answer_of_the_catalogue_is_lost(
+    monkeypatch, tmp_path, after
+) -> None:
+    at = 0
+    while True:
+        at += 1
+        logical_run_id = f"lost-{at}"
+        namespace = f"pipeline-run-{logical_run_id}"
+        catalog = _FailingCatalog(at=at, after=after)
+        instance = _promotion_sensor_env(monkeypatch, tmp_path, catalog)
+        _write_snapshot_launch(logical_run_id, f"run-{at}", namespace)
+        instance.get_runs.return_value = [_snap_run(f"run-{at}", logical_run_id, namespace)]
+
+        for _ in range(4):
+            wap_auto_promotion_sensor._raw_fn(MagicMock(instance=instance, cursor=None))
+
+        report = WapEvidence(tmp_path).read_report(logical_run_id)
+        assert report["status"] == "promoted", (at, report)
+        assert catalog.revision == 1, at
+        assert set(catalog.aborted) == {namespace}, at
+        if catalog.asked < at:
+            break
+    assert at > 5
+
+
 def test_snapshot_run_under_branch_strategy_is_blocked(monkeypatch, tmp_path) -> None:
     logical_run_id = "logical-mixed"
     namespace = f"pipeline-run-{logical_run_id}"

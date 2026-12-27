@@ -30,9 +30,13 @@ from urllib.parse import parse_qs, unquote, urlsplit
 import requests
 from phlo.capabilities.alerts import AlertDeliveryError, AlertEvent
 
+from phlo_alerting.destinations.slack import as_it_is
+
 _TIMEOUT_SECONDS = 15
 _SLACK_HOSTS = {"hooks.slack.com"}
 _PAGERDUTY_URL = "https://events.pagerduty.com/v2/enqueue"
+# PagerDuty refuses a longer one.
+_PAGERDUTY_SUMMARY = 1024
 _COLOURS = {"info": "#36a64f", "warning": "#ff9900", "error": "#ff3333", "critical": "#cc0000"}
 
 
@@ -56,11 +60,6 @@ def _post(url: str, payload: dict[str, Any], accepted: set[int] | None = None) -
     ok = response.status_code in accepted if accepted else 200 <= response.status_code < 300
     if not ok:
         raise AlertDeliveryError(f"HTTP {response.status_code}")
-
-
-def _slack_text(text: str) -> str:
-    """Text that Slack shows as it is, not as a mention or a link."""
-    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
 class WebhookDestination:
@@ -92,12 +91,12 @@ class SlackDestination:
 
     def send(self, url: str, event: AlertEvent) -> None:
         payload = {
-            "text": _slack_text(f"[{event.severity.upper()}] {event.title}"),
+            "text": as_it_is(f"[{event.severity.upper()}] {event.title}"),
             "attachments": [
                 {
                     "color": _COLOURS.get(event.severity, "#999999"),
-                    "title": _slack_text(event.title),
-                    "text": _slack_text("\n".join(_lines(event))),
+                    "title": as_it_is(event.title),
+                    "text": as_it_is("\n".join(_lines(event))),
                     "footer": f"phlo · {event.kind}",
                 }
             ],
@@ -129,7 +128,7 @@ class PagerDutyDestination:
         }
         if not recovered:
             payload["payload"] = {
-                "summary": event.title,
+                "summary": event.title[:_PAGERDUTY_SUMMARY],
                 "severity": event.severity,
                 "source": event.project or "phlo",
                 "timestamp": event.occurred_at.isoformat(),
@@ -183,7 +182,8 @@ class EmailDestination:
     def send(self, url: str, event: AlertEvent) -> None:
         settings = self._settings(url)
         message = EmailMessage()
-        message["Subject"] = f"[{event.severity.upper()}] {event.title}"
+        # A subject is one line, and a title can be the text of an error.
+        message["Subject"] = " ".join(f"[{event.severity.upper()}] {event.title}".split())
         message["From"] = settings["sender"]
         message["To"] = ", ".join(settings["recipients"])
         message.set_content("\n\n".join(_lines(event)) + f"\n\nphlo alert: {event.kind}\n")

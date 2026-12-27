@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import smtplib
+from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
 
@@ -196,3 +197,15 @@ def test_email_failure_is_a_delivery_error(monkeypatch) -> None:
     monkeypatch.setattr(dest.smtplib, "SMTP", refuse)
     with pytest.raises(AlertDeliveryError, match="SMTPConnectError"):
         dest.EmailDestination().send("smtp://mail.example.com?to=a@x.org", _event())
+
+
+def test_a_long_title_with_lines_reaches_everyone(smtp, posts) -> None:
+    calls, status = posts
+    status["code"] = 202
+    event = replace(_event(), title="Run failed:\nKeyError " + "x" * 3000)
+
+    dest.EmailDestination().send("smtp://mail.example.com?to=a@x.org", event)
+    dest.PagerDutyDestination().send("pagerduty://key123", event)
+
+    assert smtp[0].messages[0]["Subject"].startswith("[ERROR] Run failed: KeyError xxx")
+    assert len(calls[0][1]["payload"]["summary"]) == 1024

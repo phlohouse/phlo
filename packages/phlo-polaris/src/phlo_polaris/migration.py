@@ -8,7 +8,7 @@ modified or deleted, so the source project remains fully intact.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote
 
@@ -29,19 +29,6 @@ class MigrationPlanEntry:
     table_name: str
     location: str | None = None
     current_snapshot_id: int | None = None
-
-
-@dataclass(frozen=True)
-class MigrationPlan:
-    """Inventory of tables a confirmed migration would register."""
-
-    entries: list[MigrationPlanEntry] = field(default_factory=list)
-    dry_run: bool = True
-
-    @property
-    def table_count(self) -> int:
-        """Return the number of inventoried tables."""
-        return len(self.entries)
 
 
 def _load_source_catalog() -> Any:

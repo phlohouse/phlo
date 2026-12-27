@@ -18,7 +18,7 @@ from phlo.config.secrets import MissingSecretError
 
 import phlo_hasura
 from phlo_hasura.client import HasuraClient
-from phlo_hasura.permissions import HasuraPermissionManager, RoleHierarchy
+from phlo_hasura.permissions import HasuraPermissionManager
 from phlo_hasura.sync import HasuraMetadataSync
 from phlo_hasura.track import DEFAULT_READER_ROLES, HasuraTableTracker, published_schema
 
@@ -135,23 +135,6 @@ class TestHasuraClient:
         assert payload["args"]["name"] == "glucose_readings"
 
     @patch("phlo_hasura.client.requests.request")
-    def test_untrack_table(self, mock_request):
-        """Should untrack table via API."""
-        mock_response = MagicMock()
-        mock_response.status_code = 200
-        mock_response.json.return_value = {"message": "success"}
-        mock_request.return_value = mock_response
-
-        client = HasuraClient(admin_secret="test-secret")
-        result = client.untrack_table("api", "glucose_readings")
-
-        assert result["message"] == "success"
-
-        payload = mock_request.call_args[1]["json"]
-        assert payload["type"] == "pg_untrack_table"
-        assert payload["args"] == {"table": {"schema": "api", "name": "glucose_readings"}}
-
-    @patch("phlo_hasura.client.requests.request")
     def test_create_select_permission(self, mock_request):
         """Should create SELECT permission."""
         mock_response = MagicMock()
@@ -252,27 +235,6 @@ class TestHasuraClient:
 
         assert "api" in tracked
         assert "glucose_readings" in tracked["api"]
-
-    @patch("phlo_hasura.client.requests.request")
-    def test_get_tables_filters_source_and_schema(self, mock_request):
-        mock_response = MagicMock()
-        mock_response.status_code = 200
-        mock_response.json.return_value = {
-            "sources": [
-                {"name": "other", "tables": [{"table": {"schema": "api", "name": "hidden"}}]},
-                {
-                    "name": "default",
-                    "tables": [
-                        {"table": {"schema": "public", "name": "unrelated"}},
-                        {"table": {"schema": "api", "name": "orders"}},
-                    ],
-                },
-            ]
-        }
-        mock_request.return_value = mock_response
-        client = HasuraClient(admin_secret="test-secret")
-        assert client.get_tables("api") == ["orders"]
-        assert client.get_tables("missing") == []
 
     @patch("phlo_hasura.client.requests.request")
     def test_request_error_handling(self, mock_request):
@@ -553,62 +515,6 @@ class TestHasuraPermissionManager:
             set={"tenant_id": "x-hasura-tenant-id"},
         )
 
-    @patch.object(HasuraClient, "export_metadata")
-    def test_export_permissions(self, mock_export, sample_metadata):
-        """Should export current permissions."""
-        mock_export.return_value = sample_metadata
-
-        manager = HasuraPermissionManager(client=HasuraClient(admin_secret="test-secret"))
-        exported = manager.export_permissions()
-
-        assert "tables" in exported
-        assert "api.glucose_readings" in exported["tables"]
-        assert "select" in exported["tables"]["api.glucose_readings"]
-        assert exported["tables"]["api.glucose_readings"]["insert"]["loader"] == {
-            "columns": ["reading_id", "sgv"],
-            "check": {"tenant_id": {"_eq": "X-Hasura-Tenant-Id"}},
-            "set": {"tenant_id": "x-hasura-tenant-id"},
-        }
-        assert exported["tables"]["api.glucose_readings"]["update"]["editor"] == {
-            "filter": {"tenant_id": {"_eq": "X-Hasura-Tenant-Id"}},
-            "columns": ["sgv"],
-            "check": {"tenant_id": {"_eq": "X-Hasura-Tenant-Id"}},
-            "set": {"updated_by": "x-hasura-user-id"},
-        }
-        assert exported["tables"]["api.glucose_readings"]["delete"]["admin"] == {
-            "filter": {"tenant_id": {"_eq": "X-Hasura-Tenant-Id"}}
-        }
-
-
-class TestRoleHierarchy:
-    """Tests for RoleHierarchy."""
-
-    def test_get_inherited_roles(self):
-        """Should get roles inherited by role."""
-        hierarchy = RoleHierarchy()
-
-        admin_roles = hierarchy.get_inherited_roles("admin")
-        assert "admin" in admin_roles
-        assert "analyst" in admin_roles
-        assert "anon" in admin_roles
-
-        analyst_roles = hierarchy.get_inherited_roles("analyst")
-        assert "analyst" in analyst_roles
-        assert "anon" in analyst_roles
-        assert "admin" not in analyst_roles
-
-    def test_expand_permissions(self):
-        """Should expand permissions based on hierarchy."""
-        config = {"tables": {"api.data": {"select": {"analyst": {"columns": ["*"], "filter": {}}}}}}
-
-        hierarchy = RoleHierarchy()
-        expanded = hierarchy.expand_permissions(config)
-
-        # analyst should have permission
-        assert "analyst" in expanded["tables"]["api.data"]["select"]
-        # anon should inherit analyst's permission
-        assert "anon" in expanded["tables"]["api.data"]["select"]
-
 
 class TestHasuraMetadataSync:
     """Tests for HasuraMetadataSync."""
@@ -637,31 +543,6 @@ class TestHasuraMetadataSync:
 
         assert result["message"] == "success"
         mock_apply.assert_called_once_with(sample_metadata)
-
-    def test_get_diff(self, sample_metadata):
-        """Should calculate diff between metadata versions."""
-        current = sample_metadata
-        desired = {
-            "version": 3,
-            "metadata": {},
-            "sources": [
-                {
-                    "name": "default",
-                    "tables": [
-                        {
-                            "table": {"schema": "api", "name": "new_table"},
-                            "select_permissions": [],
-                        }
-                    ],
-                }
-            ],
-        }
-
-        syncer = HasuraMetadataSync(client=HasuraClient(admin_secret="test-secret"))
-        diff = syncer.get_diff(current, desired)
-
-        assert "api.new_table" in diff["tables"]["added"]
-        assert "api.glucose_readings" in diff["tables"]["removed"]
 
 
 def test_hooks_load_shared_secrets_with_local_precedence(tmp_path, monkeypatch):
