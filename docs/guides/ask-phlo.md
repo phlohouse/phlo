@@ -17,9 +17,9 @@ All of this is off until you turn it on. Once you have chosen, Phlo sets the mod
 | **Metrics** | **Suggest metrics** for a table, and **Descriptions** for metrics and their parts |
 | The page of a failed run | **Explain further**: the likely cause and, for a SQL model, a fix |
 | SQL that you write | [Functions that read texts](ask-a-model-in-sql.md), such as `ai_classify`: which group a review belongs to |
-| Every page | **Ask phlo**, a chat that looks things up in your lakehouse and your project's files, and offers to fix problems. It needs a hosted model |
+| Every page | **Ask phlo**, a chat that looks things up in your lakehouse and your project's files, and offers to do things for you. It needs a hosted model |
 
-- **It writes, and you decide.** What the model writes changes nothing until you press the button for it.
+- **It writes, and you decide.** What the model writes changes nothing until you press the button for it. The only exception is an action that an administrator lets [agents run without approval](let-agents-ask.md#choose-what-an-agent-may-do-without-you).
 - **Models, metrics and fixes become [changes](change-a-model.md).** You can try them, have them reviewed, and undo them.
 - **It sees what you may see.** It looks things up with the rights of the person who asks.
 - **It can be wrong.** Phlo checks that SQL works on your query engine. It cannot check that the SQL counts what you meant.
@@ -125,22 +125,29 @@ Phlo reads these settings again for each question, so you do not need to restart
 
 Better descriptions give better answers, because the model reads them. So does a [metric](define-metrics.md): the model counts revenue the way your project does.
 
-### Let the chat fix things
+### Let the chat do things
 
-Ask what went wrong, or ask for a change. For example: "Why did payments fail this week, and can you fix it?". The chat reads the error, the code that loads the table and the folder that the data comes from. Then it offers a step and shows you exactly what that step does:
+Ask what went wrong, or ask for a change. For example: "Why did payments fail this week, and can you fix it?". The chat reads the error, the code that loads the table and the folder that the data comes from. Then it offers to fix it, and shows you exactly what would happen.
 
-| It offers to | What happens when you press the button | Who can press it |
-| --- | --- | --- |
-| Change the SQL of models | The SQL becomes a [change](change-a-model.md) and goes live. **Keep it to try first** keeps the change but does not make it live. If the project requires a review, the change waits for one | Whoever may change models |
-| Change another file of the project, such as the Python of a load | Phlo writes the file and loads the project again. If the project no longer loads, the file goes back to what it was. **Undo** also puts it back | An administrator, at the lakehouse's own computer |
-| Load tables, for one day or many | It does the same as `phlo materialize` or `phlo backfill` | An administrator |
-| Run a command | The command runs in the project's folder, for 10 minutes at most | An administrator, at the lakehouse's own computer |
-| Describe tables and columns | Phlo saves the descriptions in the project's files. If the project requires a review, they wait for one | Whoever may change models |
+The chat can offer to do anything that you can do in Observatory or with the `phlo` command: change a file, load some days again, run a command, pause a schedule, make a branch or close an incident. When it knows all the steps, it offers them as one plan, and you approve the plan once.
 
-Afterwards the chat checks how the step went. Then it offers the next step, or says that everything is fine.
+- **To approve**, press the button that says what happens, such as **Run a command**. Phlo does it as you, with your permissions.
+- **To say no**, choose **Dismiss**. If you tell the chat what should be different, it offers something else.
+- **To take it back**, choose **Undo it**. You see that button when phlo can undo every step.
+
+Each offer is an [agent request](let-agents-ask.md), the same as a request from any other agent. It is also listed under **Agent requests**, so you can close the chat and decide later. The same page has **What agents may do**, where an administrator can let some actions run at once, or never. These choices also apply to the chat.
+
+Two kinds of offer have their own card, because you can do more than say yes or no:
+
+| It offers to | What you can do |
+| --- | --- |
+| Change the SQL of models | **Put it live** makes it a [change](change-a-model.md) and builds the tables. **Keep it to try first** keeps the change but does not make it live. If the project requires a review, the change waits for one |
+| Describe tables and columns | You can change or leave out any draft, then save the rest. Phlo keeps them in the project's files. If the project requires a review, they wait for one |
+
+Afterwards the chat checks the result. Then it offers the next step, or says that everything is fine.
 
 - **Read a command before you run it.** A command can do whatever you can do on that computer, and there is no undo. The model reads your files and your errors, and text in one of them could mislead the model.
-- **At the lakehouse's own computer** means that you have Observatory open on that computer, at an address such as `localhost`, and that no other computer can open it. The [terminal](monitor-and-debug.md#open-a-terminal-in-the-browser) follows the same rule.
+- **Commands and changes to files work only at the lakehouse's own computer.** For these, you must be an administrator, you must have Observatory open on that computer, at an address such as `localhost`, and other computers must not be able to open it. The [terminal](monitor-and-debug.md#open-a-terminal-in-the-browser) follows the same rule.
 - **Phlo's helper does the work.** If it is not running, start it with `uv run phlo helper start`.
 
 ### Describe every table and column
@@ -178,7 +185,8 @@ You can edit these files yourself and commit them. If you [require a review](cha
 | Questions that you type, and SQL in the editor | Always |
 | The names of your project's files, and what is in its code and settings files | In the chat, when it needs them, for people who may change the project. Turn `show_files` off to stop this |
 | What is in the project's data files, such as a CSV file that a table is loaded from | In the chat, only with `show_rows`, and only for an administrator |
-| The output of a step that you started in the chat | Only with `show_logs`. If the step failed, you also need `show_errors` |
+| The output of a step that the chat offered | Only with `show_logs`. If the step failed, you also need `show_errors` |
+| Answers from any other part of phlo, such as the list of schedules | In the chat, only when `show_files`, `show_rows`, `show_errors` and `show_logs` are all on |
 | Queries that people ran often | For **Suggest models**. Values in the queries of other people are left out |
 | Rows | Only with `show_rows`, and only what the person asking may see. A hidden column stays hidden. The chat can then also run a query that only reads, and sees up to 20 rows |
 | Texts that an [`ai_` function](ask-a-model-in-sql.md) asks about | A model on this computer or its own network gets them. A hosted model, or one at an address on the internet, does only with `send_texts` |

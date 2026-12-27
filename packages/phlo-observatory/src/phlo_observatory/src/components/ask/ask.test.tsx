@@ -11,6 +11,7 @@ import { ChatPanel } from './chat'
 import { SuggestedMetrics } from './suggested-metrics'
 import type { Ask, Offer, RecordedAsk } from '@/lib/data/api/assistant'
 import type { HostJob } from '@/lib/data/api/host'
+import type { AgentRequest, RequestStep } from '@/lib/data/api/requests'
 
 const { api, navigate, assistant } = vi.hoisted(() => ({
   api: {
@@ -22,9 +23,12 @@ const { api, navigate, assistant } = vi.hoisted(() => ({
     getChat: vi.fn(),
     deleteChat: vi.fn(),
     doOffer: vi.fn(),
-    undoOffer: vi.fn(),
+    dismissOffer: vi.fn(),
     getHostJob: vi.fn(),
     getChange: vi.fn(),
+    getAgentRequest: vi.fn(),
+    decideAgentRequest: vi.fn(),
+    undoAgentRequest: vi.fn(),
   },
   navigate: vi.fn(),
   assistant: {
@@ -74,6 +78,10 @@ vi.mock('@/lib/data/api/assistant', async (original) => ({
 vi.mock('@/lib/data/api/host', async (original) => ({
   ...(await original()),
   getHostJob: api.getHostJob,
+}))
+vi.mock('@/lib/data/api/requests', async (original) => ({
+  ...(await original()),
+  ...api,
 }))
 vi.mock('@/lib/data/api/changes', async (original) => ({
   ...(await original()),
@@ -391,21 +399,63 @@ describe('the chat', () => {
   describe('what it offers', () => {
     const notDone = {
       why: 'It helps.',
+      dismissed: false,
       change: null,
       job: null,
-      undo_job: null,
     }
-    const command = {
-      ...notDone,
-      kind: 'command' as const,
-      command: 'python shop.py trade 2026-12-20',
+    const offered = {
+      kind: 'request' as const,
+      title: 'Run a command',
+      why: 'It helps.',
+      request: '1'.repeat(32),
     }
-    const file = {
+    const step = (more: Partial<RequestStep> = {}): RequestStep => ({
+      number: 1,
+      action: 'command_run',
+      title: 'Run a command',
+      target: 'python shop.py trade 2026-12-20',
+      area: 'This computer',
+      arguments: { command: 'python shop.py trade 2026-12-20' },
+      ends: false,
+      sign_with: null,
+      secrets: [],
+      optional: [],
+      changes: [],
+      foretold: null,
+      state: 'waiting',
+      said: null,
+      result: null,
+      ...more,
+    })
+    const request = (more: Partial<AgentRequest> = {}): AgentRequest => ({
+      id: offered.request,
+      title: 'Run a command',
+      why: 'It helps.',
+      asked_name: 'ada',
+      through: 'chat',
+      asked_at: answer.asked_at,
+      state: 'pending',
+      by_itself: false,
+      decided_name: null,
+      decided_at: null,
+      finished_at: null,
+      reason: null,
+      undoes: null,
+      undone_by: null,
+      way_back: null,
+      shown_once: {},
+      steps: [step()],
+      ...more,
+    })
+    const decided = { decided_name: 'ada', decided_at: answer.asked_at }
+    const goingOn = (text: string, said: string) =>
+      ask({ ...answer, id: 'q2', goes_on: true, text, said, result: null })
+    const models = {
       ...notDone,
-      kind: 'file' as const,
+      kind: 'models' as const,
       files: [
         {
-          path: 'workflows/shop.py',
+          path: 'models/shop.sql',
           before: 'import a\nimport b\n',
           content: 'import a\nimport c\n',
           added: 1,
@@ -438,64 +488,118 @@ describe('the chat', () => {
     const press = (name: string) =>
       userEvent.click(screen.getByRole('button', { name }))
 
-    it('shows all of a command, runs it on a click, and goes on from there', async () => {
-      api.askAssistant.mockResolvedValueOnce(offering(command))
+    it('asks for what a person can approve, and goes on once it was done', async () => {
+      api.askAssistant.mockResolvedValueOnce(offering(offered))
       api.askAssistant.mockResolvedValueOnce(
-        ask({
-          ...answer,
-          id: 'q2',
-          goes_on: true,
-          text: 'Run it: done',
-          said: 'All is well.',
-          result: null,
+        goingOn('Run a command: done', 'All is well.'),
+      )
+      api.getAgentRequest.mockResolvedValueOnce(request())
+      api.getAgentRequest.mockResolvedValue(
+        request({
+          ...decided,
+          state: 'done',
+          steps: [step({ state: 'done' })],
         }),
       )
-      api.doOffer.mockResolvedValue(offering({ ...command, job: 'j1' }))
-      api.getHostJob.mockResolvedValue(job('done'))
       const { container } = render(<ChatPanel />)
       await say('Fix it{Enter}')
-      expect(await screen.findByText(command.command)).toBeTruthy()
+      expect(await screen.findByText(step().target ?? '')).toBeTruthy()
       expect((await axe(container)).violations).toEqual([])
-      expect(api.doOffer).not.toHaveBeenCalled()
+      expect(api.decideAgentRequest).not.toHaveBeenCalled()
 
-      await press('Run it')
-      expect(await screen.findByText('It ran.')).toBeTruthy()
-      expect(api.doOffer).toHaveBeenCalledWith({
-        data: { env: 'prod', id: 'q1', number: 0, keep: false, words: [] },
+      await press('Run a command')
+      expect(api.decideAgentRequest.mock.calls[0][0].data).toMatchObject({
+        id: offered.request,
+        decision: 'approve',
       })
+      expect(await screen.findByText('Approved by ada, and done.')).toBeTruthy()
       expect(await screen.findByText('All is well.')).toBeTruthy()
       expect(api.askAssistant.mock.calls[1][0].data.ask).toMatchObject({
         chat: 'c1',
         after: { ask: 'q1', number: 0 },
       })
-      expect(screen.queryByRole('button', { name: 'Run it' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull()
     })
 
-    it('shows what changes in a file, and changes it back', async () => {
-      api.askAssistant.mockResolvedValue(offering({ ...file, job: 'j1' }))
-      api.undoOffer.mockResolvedValue(
-        offering({ ...file, job: 'j1', undo_job: 'j1' }),
+    it.each([
+      ['Load both days', 2],
+      ['', 1],
+    ])('goes on after a no only with a reason: “%s”', async (reason, asks) => {
+      api.askAssistant.mockResolvedValueOnce(offering(offered))
+      api.askAssistant.mockResolvedValueOnce(
+        goingOn('Run a command: they said no', 'Then so.'),
       )
-      api.getHostJob.mockResolvedValue(job('done'))
+      api.getAgentRequest.mockResolvedValueOnce(request())
+      api.getAgentRequest.mockResolvedValue(
+        request({ ...decided, state: 'rejected', reason: reason || null }),
+      )
+      render(<ChatPanel />)
+      await say('Fix it{Enter}')
+      await screen.findByText(step().target ?? '')
+      await press('Dismiss')
+      if (reason)
+        await userEvent.type(
+          screen.getByRole('textbox', { name: /What should be different/ }),
+          reason,
+        )
+      await press('Dismiss')
+      expect(await screen.findByText('Dismissed by ada.')).toBeTruthy()
+      expect(api.askAssistant).toHaveBeenCalledTimes(asks)
+    })
+
+    it('shows each step of a plan, and undoes what it can', async () => {
+      const done = request({
+        ...decided,
+        title: 'Load the missing day',
+        state: 'done',
+        steps: [
+          step({ state: 'done' }),
+          step({ number: 2, title: 'Load tables', state: 'done' }),
+        ],
+        way_back: ['Change a file of the project'],
+      })
+      const back = request({
+        ...decided,
+        id: '2'.repeat(32),
+        title: 'Undo: Load the missing day',
+        state: 'done',
+        undoes: done.id,
+      })
+      api.askAssistant.mockResolvedValue(offering(offered))
+      api.getAgentRequest.mockImplementation(({ data: { id } }) =>
+        Promise.resolve(id === back.id ? back : done),
+      )
+      api.undoAgentRequest.mockResolvedValue(back)
+      render(<ChatPanel />)
+      await say('Fix it{Enter}')
+      expect(await screen.findByText('2. Load tables')).toBeTruthy()
+      await press('Undo it')
+      expect(
+        await screen.findByText(/^Undo: Load the missing day\./),
+      ).toBeTruthy()
+      // It was over before this page saw it, so there is nothing to go on from.
+      expect(api.askAssistant).toHaveBeenCalledTimes(1)
+    })
+
+    it('puts a change to a model away', async () => {
+      api.askAssistant.mockResolvedValue(offering(models))
+      api.dismissOffer.mockResolvedValue(
+        offering({ ...models, dismissed: true }),
+      )
       render(<ChatPanel />)
       await say('Fix it{Enter}')
       const lines = await screen.findByRole('list', {
-        name: 'Lines of workflows/shop.py',
+        name: 'Lines of models/shop.sql',
       })
       expect(lines.textContent).toContain('Gone: import b')
       expect(lines.textContent).toContain('New: import c')
-      await screen.findByRole('button', { name: 'Undo' })
-      // It was over before this page saw it, so there is nothing to go on from.
-      expect(api.askAssistant).toHaveBeenCalledTimes(1)
-      await press('Undo')
-      expect(
-        await screen.findByText('Undone. The file is as it was.'),
-      ).toBeTruthy()
-      expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+      await press('Dismiss')
+      expect(await screen.findByText('You dismissed it.')).toBeTruthy()
+      expect(screen.queryByRole('button', { name: 'Put it live' })).toBeNull()
     })
 
     it('says why it did not work, and can try again', async () => {
-      api.askAssistant.mockResolvedValue(offering({ ...file, job: 'j1' }))
+      api.askAssistant.mockResolvedValue(offering({ ...models, job: 'j1' }))
       api.getHostJob.mockResolvedValue(job('failed', 'It does not load.'))
       render(<ChatPanel />)
       await say('Fix it{Enter}')
@@ -504,14 +608,13 @@ describe('the chat', () => {
     })
 
     it('keeps a change to a model to try first', async () => {
-      const models = { ...file, kind: 'models' as const }
       api.askAssistant.mockResolvedValueOnce(offering(models))
       api.askAssistant.mockResolvedValueOnce(
         ask({
           ...answer,
           id: 'q2',
           goes_on: true,
-          text: 'Change shop.py: kept as a change',
+          text: 'Change shop.sql: kept as a change',
           said: 'Try it on a copy next.',
           result: null,
         }),
@@ -608,8 +711,7 @@ describe('the chat', () => {
       'follows a model that goes live without being an admin, with %s there',
       async (id, state) => {
         const live = {
-          ...file,
-          kind: 'models' as const,
+          ...models,
           change: 'c9',
           job: 'j1',
         }
@@ -626,12 +728,12 @@ describe('the chat', () => {
     )
 
     it('says so when it is refused', async () => {
-      api.askAssistant.mockResolvedValue(offering(command))
+      api.askAssistant.mockResolvedValue(offering(models))
       api.doOffer.mockRejectedValue(new Error('This was done already.'))
       render(<ChatPanel />)
       await say('Fix it{Enter}')
-      await screen.findByText(command.command)
-      await press('Run it')
+      await screen.findByRole('button', { name: 'Put it live' })
+      await press('Put it live')
       expect(await screen.findByText('This was done already.')).toBeTruthy()
     })
   })

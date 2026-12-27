@@ -87,6 +87,8 @@ class Action:
     path: str = ""
     # The job of the lakehouse's computer.
     kind: str | None = None
+    # The secrets that it can do without.
+    optional: tuple[str, ...] = ()
     route: Any = field(default=None, repr=False, compare=False)
 
     @cached_property
@@ -293,6 +295,7 @@ def _of_kind(kind: HostJobKind, asks: OperationSpec) -> Action:
         gives_secret=False,
         schema={key: value for key, value in schema.items() if key not in {"title", "description"}},
         secrets=secrets,
+        optional=tuple(name for name in secrets if name not in shape.get("required", ())),
         runs="look" if kind.looks else "job",
         spec=asks,
         method="POST",
@@ -471,7 +474,7 @@ def _body(
 
 def _job_call(action: Action, given: Mapping[str, Any]) -> Call:
     assert action.kind is not None
-    if action.kind not in KINDS or action.runs in {"command", "file"}:
+    if action.kind not in KINDS or action.runs == "file":
         if missing := [name for name in action.schema["required"] if name not in given]:
             raise UnprocessableInputError(f"{action.name}: {', '.join(missing)} is needed")
     else:

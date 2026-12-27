@@ -117,7 +117,7 @@ def test_an_old_offer_of_the_chat_does_not_lose_newer_work(root: Path) -> None:
         ask,
         "done",
         said="Here.",
-        result={"offers": [offer | {"change": None, "job": None, "undo_job": None}]},
+        result={"offers": [offer | {"dismissed": False, "change": None, "job": None}]},
     )
     do = f"/api/v1/assistant/asks/{ask}/offers/0/do?env=dev"
 

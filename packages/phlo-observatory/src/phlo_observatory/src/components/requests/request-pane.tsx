@@ -15,6 +15,7 @@ import { decideAgentRequest, undoAgentRequest } from '@/lib/data/api/requests'
 import {
   approveWords,
   argumentWords,
+  refuseWords,
   requestTone,
   stateWords,
   throughWords,
@@ -42,8 +43,7 @@ export function RequestPane({
   next?: () => void
 }) {
   const zone = useTimeZone()
-  const acts = useActs()
-  const { decided_at: decided, steps: all, way_back: back } = request
+  const { decided_at: decided, steps: all } = request
   return (
     <>
       <PickHeader
@@ -71,12 +71,40 @@ export function RequestPane({
           once={request.shown_once[String(step.number)]}
         />
       ))}
+      <RequestActs
+        env={env}
+        request={request}
+        onUndone={({ id }) => onUndone(id)}
+      />
+    </>
+  )
+}
+
+/** What a person can do about it: decide, or take it back. */
+export function RequestActs({
+  env,
+  request,
+  onDecided,
+  onUndone,
+}: {
+  env: Env
+  request: AgentRequest
+  /** With the request as it is after the decision. */
+  onDecided?: (request: AgentRequest) => void
+  /** With the request that takes this one back. */
+  onUndone: (request: AgentRequest) => void
+}) {
+  const acts = useActs()
+  const back = request.way_back
+  return (
+    <>
       {waits(request) ? (
         <Decide
-          key={all.find(({ state }) => state === 'waiting')?.number}
+          key={request.steps.find(({ state }) => state === 'waiting')?.number}
           env={env}
           request={request}
           acts={acts}
+          onDecided={onDecided}
         />
       ) : null}
       {back ? (
@@ -85,12 +113,11 @@ export function RequestPane({
             variant="outline"
             disabled={acts.busy}
             onClick={() =>
-              void acts.act(async () => {
-                const { id } = await undoAgentRequest({
-                  data: { env, id: request.id },
-                })
-                onUndone(id)
-              })
+              void acts.act(async () =>
+                onUndone(
+                  await undoAgentRequest({ data: { env, id: request.id } }),
+                ),
+              )
             }
           >
             Undo it
@@ -125,10 +152,15 @@ function Undo({
   )
 }
 
-type Deciding = { env: Env; request: AgentRequest; acts: Acts }
+type Deciding = {
+  env: Env
+  request: AgentRequest
+  acts: Acts
+  onDecided?: (request: AgentRequest) => void
+}
 
 /** Remembers nothing: a secret that someone typed is gone once they leave. */
-function Decide({ env, request, acts }: Deciding) {
+function Decide({ env, request, acts, onDecided }: Deciding) {
   const signing = useSigning()
   const next = request.steps.find(({ state }) => state === 'waiting')
   const [words, setWords] = React.useState(next?.sign_with ?? '')
@@ -141,7 +173,7 @@ function Decide({ env, request, acts }: Deciding) {
   )
   const missing =
     (signs && (!words.trim() || !signing.allowed)) ||
-    next.secrets.some((name) => !secrets[name])
+    next.secrets.some((name) => !secrets[name] && !next.optional.includes(name))
   const decide = (
     decision: 'approve' | 'reject',
     more: {
@@ -151,9 +183,12 @@ function Decide({ env, request, acts }: Deciding) {
       run_all?: boolean
     },
   ) =>
-    void acts.act(() =>
-      decideAgentRequest({ data: { env, id: request.id, decision, ...more } }),
-    )
+    void acts.act(async () => {
+      const now = await decideAgentRequest({
+        data: { env, id: request.id, decision, ...more },
+      })
+      onDecided?.(now)
+    })
   const approve = () =>
     decide('approve', {
       secrets,
@@ -171,7 +206,9 @@ function Decide({ env, request, acts }: Deciding) {
       <div className="flex max-w-[640px] flex-col gap-3">
         {next.secrets.map((name) => (
           <Field key={name}>
-            <FieldLabel>{argumentWords(name)}</FieldLabel>
+            <FieldLabel optional={next.optional.includes(name)}>
+              {argumentWords(name)}
+            </FieldLabel>
             <Input
               type="password"
               autoComplete="new-password"
@@ -210,7 +247,7 @@ function Decide({ env, request, acts }: Deciding) {
             {acts.busy ? 'One moment' : approveWords(request)}
           </Button>
           <Refuse
-            paused={request.state === 'paused'}
+            what={refuseWords(request)}
             busy={acts.busy}
             onRefuse={(reason) => decide('reject', reason ? { reason } : {})}
           />
@@ -222,17 +259,17 @@ function Decide({ env, request, acts }: Deciding) {
 
 /** Says no, with or without a reason that whoever asked can use. */
 function Refuse({
-  paused,
+  what,
   busy,
   onRefuse,
 }: {
-  paused: boolean
+  /** What the button says. */
+  what: string
   busy: boolean
   onRefuse: (reason: string) => void
 }) {
   const [asking, setAsking] = React.useState(false)
   const [reason, setReason] = React.useState('')
-  const what = paused ? 'Stop here' : 'Reject'
   return asking ? (
     <div className="flex basis-full flex-col gap-2">
       <Field>

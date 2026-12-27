@@ -104,6 +104,8 @@ class NewRequest(WireModel):
     through: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_-]{0,31}$")] = "api"
     # The same key gives the same request again.
     key: str | None = Field(default=None, min_length=1, max_length=200)
+    # Only say what it would change and whether it would wait for a person. Nothing is kept.
+    check: bool = False
 
 
 class StepInShort(WireModel):
@@ -343,7 +345,13 @@ async def v1_action_request_create(request: Request, body: NewRequest) -> dict[s
     if len(asked) > 1 and body.title is None:
         raise UnprocessableInputError("Say in a title what the steps do together.")
     new = await requests.ask(
-        request, asked, title=body.title, why=body.why, through=body.through, key=body.key
+        request,
+        asked,
+        title=body.title,
+        why=body.why,
+        through=body.through,
+        key=body.key,
+        check=body.check,
     )
     return _whole(request, new)
 

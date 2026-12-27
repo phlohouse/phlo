@@ -141,11 +141,15 @@ async def ask(
     why: str,
     through: str,
     key: str | None,
+    check: bool = False,
 ) -> kept.Request:
-    """Keep what is asked for. It starts at once when the project lets all of it run."""
+    """Keep what is asked for. It starts at once when the project lets all of it run.
+
+    With ``check`` nothing is kept or started: it says what would become of it.
+    """
     who, waiting = someone(request), store()
     enforce_rate_limit(who.subject, "agent_requests.ask")
-    if await asyncio.to_thread(waiting.waiting, who.subject) >= _MOST_WAITING:
+    if not check and await asyncio.to_thread(waiting.waiting, who.subject) >= _MOST_WAITING:
         raise ConflictError(
             f"{_MOST_WAITING} of your requests wait for a person already. They decide first."
         )
@@ -181,6 +185,8 @@ async def ask(
         steps=found,
         by_itself=alone,
     )
+    if check:
+        return new
     _write_down(request, "asked", new)
     request_kept = await asyncio.to_thread(waiting.add, new, key)
     if alone and request_kept.id == new.id:
@@ -189,9 +195,17 @@ async def ask(
 
 
 async def _step(
-    request: Request, number: int, action: Action, arguments: Mapping[str, Any]
+    request: Request,
+    number: int,
+    action: Action,
+    arguments: Mapping[str, Any],
+    *,
+    filled: bool = False,
 ) -> kept.Step:
-    """One step as the card shows it, once it is sure that it could be done."""
+    """One step as the card shows it, once it is sure that it could be done.
+
+    ``filled`` says that the results of earlier steps are in the arguments already.
+    """
     given = dict(arguments)
     if theirs := sorted(given.keys() & {SIGNED, *action.secrets}):
         raise UnprocessableInputError(
@@ -199,7 +213,11 @@ async def _step(
         )
     if "env" in action.takes and "env" not in given:
         given["env"] = usual_environment()
-    refers = _refers(given)
+    refers = [] if filled else _refers(given)
+    if refers and action.runs in {"file", "command"}:
+        raise UnprocessableInputError(
+            f"{action.name}: write it out, because a person has to see all of it."
+        )
     for text in refers:
         before = text.partition(".")[0]
         if not before.isdigit() or not 1 <= int(before) < number:
@@ -229,11 +247,13 @@ async def _step(
         target=target_of(action, given),
         area=action.area,
         arguments=given,
-        ends=action.ends,
+        ends=action.ends or (action.runs == "file" and given["content"] is None),
         sign_with=words,
         secrets=list(action.secrets),
+        optional=list(action.optional),
         changes=changes,
         foretold=foretold,
+        filled=not refers,
         was=was,
     )
 
@@ -527,7 +547,7 @@ def _has_all(request: Request, step: kept.Step, given: Given) -> None:
     fits = {name: value for name, value in given.secrets.items() if value}
     if strangers := sorted(fits.keys() - set(step.secrets)):
         raise UnprocessableInputError(f"This step takes no {', '.join(strangers)}.")
-    if action.secrets and not _refers(step.arguments):
+    if action.secrets and step.filled:
         # The same check as the job itself makes, with what was typed.
         from phlo.hostjobs.kinds import UnknownHostJob, checked
 
@@ -599,6 +619,12 @@ async def _steps(request: Request, request_id: str, given: Given) -> None:
     now = await asyncio.to_thread(store().find, request_id)
     first = True
     while now is not None and (step := now.next_step) is not None:
+        if not step.filled:
+            now = await _fill(request, now, step)
+            if now.state != "running":
+                return
+            # What was approved did not show this yet, so it may have to be asked about.
+            step, first = now.step(step.number), False
         if not first and _stops_before(now, step):
             await _change(request_id, _pause)
             return
@@ -615,6 +641,26 @@ async def _steps(request: Request, request_id: str, given: Given) -> None:
         now = await _change(request_id, finish)
         if now.state != "running":
             return
+
+
+async def _fill(request: Request, now: kept.Request, step: kept.Step) -> kept.Request:
+    """Put the results of earlier steps in, and look at the step again with those."""
+    try:
+        given = _filled(step.arguments, now)
+        action = the_action(request.app, step.action)
+        sure = await _step(request, step.number, action, given, filled=True)
+        if now.by_itself and (sure.sign_with is not None or sure.secrets):
+            raise ForbiddenError("Only a person can do this step.")
+    except PhloApiError as exc:
+        why = exc.message
+    else:
+        return await _change(now.id, lambda one: one.steps.__setitem__(step.number - 1, sure))
+
+    def fail(one: kept.Request) -> None:
+        _ended(one.step(step.number), Outcome(False, why))
+        kept.end(one, "failed", None)
+
+    return await _change(now.id, fail)
 
 
 def _pause(one: kept.Request) -> None:
@@ -649,13 +695,14 @@ async def _one(request: Request, now: kept.Request, step: kept.Step, given: Give
         await _change(now.id, say)
 
     try:
-        arguments = _filled(step.arguments, now)
+        arguments = step.arguments
         if step.sign_with is not None:
             words = given.words or step.sign_with
             arguments = await signed(request, action, arguments, words)
     except PhloApiError as exc:
         return Outcome(False, exc.message)
-    outcome = await do(request, action, {**arguments, **given.secrets}, was=step.was, tell=tell)
+    secrets = {name: value for name, value in given.secrets.items() if value}
+    outcome = await do(request, action, {**arguments, **secrets}, was=step.was, tell=tell)
     if action.gives_secret and outcome.done:
         _show_once(now, step, outcome.result)
         return Outcome(True, f"Only {now.decided_name} can read the answer, for ten minutes.")

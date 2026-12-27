@@ -13,6 +13,7 @@ const step = (action, title, more = {}) => ({
   ends: false,
   sign_with: null,
   secrets: [],
+  optional: [],
   changes: [],
   foretold: null,
   state: 'waiting',

@@ -2,7 +2,7 @@
 
 An agent that uses phlo over [MCP](../getting-started/coding-agents.md#connect-the-mcp-server) can do what you can do in Observatory and with the `phlo` command. It looks things up by itself. When it wants to change something, it asks, and a person approves or rejects it in Observatory. You can let some actions run without that.
 
-A program that calls the [HTTP API](../reference/http-api.md) can ask in the same way.
+The chat in [Ask phlo](ask-phlo.md#let-the-chat-do-things) asks in the same way. You can decide about its requests in the chat or in the list in Observatory. A program that calls the [HTTP API](../reference/http-api.md) can also ask in this way.
 
 ## Decide about a request
 

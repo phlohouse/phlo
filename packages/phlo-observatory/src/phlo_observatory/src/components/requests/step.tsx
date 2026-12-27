@@ -41,25 +41,37 @@ export function Step({
       }
       aside={
         <>
-          {step.ends ? (
-            <Badge variant="warn" size="sm">
-              Deletes, stops or replaces something
-            </Badge>
-          ) : null}
+          <EndsBadge step={step} />
           {says}
         </>
       }
     >
-      <div className="flex flex-col gap-2.5">
-        {step.target ? (
-          <p className="m-0 font-mono text-[12.5px] [overflow-wrap:anywhere]">
-            {step.target}
-          </p>
-        ) : null}
-        <WhatChanges step={step} />
-        <Answer step={step} once={once} />
-      </div>
+      <StepBody step={step} once={once} />
     </Block>
+  )
+}
+
+export const EndsBadge = ({ step }: { step: RequestStep }) =>
+  step.ends ? (
+    <Badge variant="warn" size="sm">
+      {step.action === 'command_run'
+        ? 'Can change anything'
+        : 'Deletes, stops or replaces something'}
+    </Badge>
+  ) : null
+
+/** What it is done to and what changes, without a title. */
+export function StepBody({ step, once }: { step: RequestStep; once: unknown }) {
+  return (
+    <div className="flex flex-col gap-2.5">
+      {step.target ? (
+        <p className="m-0 font-mono text-[12.5px] [overflow-wrap:anywhere]">
+          {step.target}
+        </p>
+      ) : null}
+      <WhatChanges step={step} />
+      <Answer step={step} once={once} />
+    </div>
   )
 }
 

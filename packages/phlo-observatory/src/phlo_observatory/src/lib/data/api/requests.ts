@@ -62,6 +62,8 @@ const stepSchema = stepInShortSchema.extend({
   sign_with: z.string().nullable(),
   /** What only the person can give, such as a password. */
   secrets: z.array(z.string()),
+  /** Those of them that it can do without. */
+  optional: z.array(z.string()),
   changes: z.array(
     z.object({
       label: z.string(),

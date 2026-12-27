@@ -1,17 +1,17 @@
 /** What the chat offers to do: exactly what would happen, a button, and how it went. */
 import * as React from 'react'
 import { Link, useRouter } from '@tanstack/react-router'
+import { LetterTextIcon, WorkflowIcon, WrenchIcon } from 'lucide-react'
 import {
-  DatabaseIcon,
-  FilePenLineIcon,
-  LetterTextIcon,
-  SquareTerminalIcon,
-  WorkflowIcon,
-} from 'lucide-react'
-import { chatPartsSchema, doOffer, undoOffer } from '@/lib/data/api/assistant'
+  chatPartsSchema,
+  dismissOffer,
+  doOffer,
+} from '@/lib/data/api/assistant'
 import { isOver } from '@/lib/data/api/host'
 import { diffLines, hunks } from '@/lib/line-diff'
+import { requestTone, stateWords, waits } from '@/lib/requests'
 import { useFollowedJob } from '@/lib/use-followed-job'
+import { useFollowedRequest } from '@/lib/use-followed-request'
 import { cn } from '@/lib/utils'
 import { counted, errorWords, listed } from '@/lib/words'
 import {
@@ -21,29 +21,25 @@ import {
 } from '@/components/ask/drafted-words'
 import { HostProgress } from '@/components/host/change-dialog'
 import { ActionButton } from '@/components/phlo/action-button'
+import { RequestActs } from '@/components/requests/request-pane'
+import { EndsBadge, Step, StepBody } from '@/components/requests/step'
 import { Button } from '@/components/ui/button'
 import { Fold } from '@/components/ui/fold'
+import { StateMark } from '@/components/ui/marks'
 import { Said } from '@/components/ui/notice'
+import type { LucideIcon } from 'lucide-react'
 import type { Ask, Offer } from '@/lib/data/api/assistant'
 import type { HostJob } from '@/lib/data/api/host'
+import type { AgentRequest } from '@/lib/data/api/requests'
 import type { DiffLine } from '@/lib/line-diff'
 import type { Env } from '@/lib/data/types'
 
-const icons = {
-  command: SquareTerminalIcon,
-  load: DatabaseIcon,
-  file: FilePenLineIcon,
-  models: WorkflowIcon,
-  descriptions: LetterTextIcon,
-}
+type Requested = Extract<Offer, { kind: 'request' }>
+/** What becomes a change of the project, with a button of its own. */
+type Written = Exclude<Offer, Requested>
+
+const icons = { models: WorkflowIcon, descriptions: LetterTextIcon }
 const words = {
-  command: { do: 'Run it', doing: 'Running it', done: 'It ran.' },
-  load: { do: 'Load', doing: 'Loading', done: 'Loaded.' },
-  file: {
-    do: 'Make this change',
-    doing: 'Changing it, and checking that the project still loads',
-    done: 'Changed. The project loads with it.',
-  },
   models: {
     do: 'Put it live',
     doing: 'Putting it live and building the tables',
@@ -56,54 +52,162 @@ const words = {
   },
 }
 
-function titleOf(offer: Offer) {
-  switch (offer.kind) {
-    case 'command':
-      return 'Run a command'
-    case 'load': {
-      const days = !offer.first_day
-        ? ''
-        : offer.first_day === offer.last_day
-          ? ` for ${offer.first_day}`
-          : `, ${offer.first_day} to ${offer.last_day}`
-      const names = listed(offer.tables)
-      return `Load ${names}${offer.onwards ? ` and what is built from ${offer.tables.length > 1 ? 'them' : 'it'}` : ''}${days}`
-    }
-    case 'descriptions': {
-      const columns = offer.tables.reduce(
-        (sum, table) => sum + table.columns.length,
-        0,
-      )
-      const tables =
-        offer.tables.length === 1
-          ? offer.tables[0].table
-          : counted(offer.tables.length, 'table')
-      return `Describe ${tables}${columns ? `, ${counted(columns, 'column')}` : ''}`
-    }
-    default:
-      return offer.files.length === 1 && offer.files[0].before === null
-        ? 'Add a file'
-        : `Change ${listed(offer.files.map(({ path }) => path.split('/').at(-1) ?? path))}`
-  }
+function titleOf(offer: Written) {
+  if (offer.kind === 'models')
+    return `Change ${listed(offer.files.map(({ path }) => path.split('/').at(-1) ?? path))}`
+  const columns = offer.tables.reduce(
+    (sum, table) => sum + table.columns.length,
+    0,
+  )
+  const tables =
+    offer.tables.length === 1
+      ? offer.tables[0].table
+      : counted(offer.tables.length, 'table')
+  return `Describe ${tables}${columns ? `, ${counted(columns, 'column')}` : ''}`
+}
+
+type CardProps<T> = {
+  env: Env
+  ask: string
+  number: number
+  offer: T
+  /** It was seen to end, so that the chat can go on from there. */
+  onOver: () => void
+  /** All of it is in sight, which can be a moment after the answer. */
+  onShown: () => void
+}
+
+export function OfferCard({ offer, ...more }: CardProps<Offer>) {
+  return offer.kind === 'request' ? (
+    <RequestCard offer={offer} {...more} />
+  ) : (
+    <WrittenCard offer={offer} {...more} />
+  )
+}
+
+function Card({
+  icon: Icon,
+  title,
+  why,
+  children,
+}: {
+  icon: LucideIcon
+  title: string
+  why: string
+  children: React.ReactNode
+}) {
+  return (
+    <section
+      aria-label={title}
+      className="shrink-0 overflow-hidden rounded-lg border border-border"
+    >
+      <div className="flex flex-col gap-0.5 px-3 py-2">
+        <div className="flex items-start gap-2 font-medium">
+          <Icon className="mt-[3px] size-3.5 shrink-0 text-link" aria-hidden />
+          <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
+        </div>
+        {why ? <p className="m-0 text-muted-foreground">{why}</p> : null}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+/** A no without a reason ends it. With one, the chat can offer something better. */
+const saysMore = ({ state, reason }: AgentRequest) =>
+  state === 'rejected' ? reason !== null : state !== 'expired'
+
+/** The same request that waits under Agent requests, so either place can decide it. */
+function RequestCard({ env, offer, onOver, onShown }: CardProps<Requested>) {
+  const { request, error, lookAgain } = useFollowedRequest(
+    env,
+    offer.request,
+    (now) => {
+      if (saysMore(now)) onOver()
+    },
+  )
+  const there = request !== null
+  const shown = React.useRef(onShown)
+  shown.current = onShown
+  React.useLayoutEffect(() => {
+    if (there) shown.current()
+  }, [there])
+  const [undoing, setUndoing] = React.useState<string | null>(null)
+  const undo = useFollowedRequest(env, undoing, lookAgain)
+  return (
+    <Card icon={WrenchIcon} title={offer.title} why={offer.why}>
+      <div className="border-t border-line [&>section:last-child]:border-b-0">
+        {request ? <Steps request={request} /> : null}
+        {request && !waits(request) ? (
+          <How request={undo.request ?? request} />
+        ) : null}
+        {request ? (
+          <RequestActs
+            env={env}
+            request={request}
+            onDecided={lookAgain}
+            onUndone={({ id }) => {
+              setUndoing(id)
+              lookAgain()
+            }}
+          />
+        ) : null}
+        {error || undo.error || !request ? (
+          <Said className="px-3 py-2" tone={error ? 'bad' : 'quiet'}>
+            {error ?? undo.error ?? 'Looking at it…'}
+          </Said>
+        ) : null}
+      </div>
+    </Card>
+  )
+}
+
+/** What it does. A single step has the title of the card. */
+function Steps({ request }: { request: AgentRequest }) {
+  const { steps, shown_once: once } = request
+  return steps.length === 1 ? (
+    <div className="flex flex-col items-start gap-2 border-b border-line px-3 py-2 last:border-b-0 *:max-w-full [&>:last-child]:w-full">
+      <EndsBadge step={steps[0]} />
+      <StepBody step={steps[0]} once={once['1']} />
+    </div>
+  ) : (
+    steps.map((step) => (
+      <Step
+        key={step.number}
+        step={step}
+        alone={false}
+        once={once[String(step.number)]}
+      />
+    ))
+  )
+}
+
+function How({ request }: { request: AgentRequest }) {
+  const said = request.undoes
+    ? request.steps.find(({ state }) => state === 'failed')?.said
+    : request.reason
+  return (
+    <div className="flex flex-col gap-1 border-b border-line px-3 py-2 last:border-b-0">
+      <span className="flex items-center gap-2">
+        <StateMark tone={requestTone(request.state)} />
+        {request.undoes ? `${request.title}. ` : null}
+        {stateWords(request)}.
+      </span>
+      {said ? <Said>{said}</Said> : null}
+    </div>
+  )
 }
 
 const offerAt = (ask: Ask, number: number) =>
   chatPartsSchema.parse(ask.result ?? {}).offers.at(number)
 
-export function OfferCard({
+function WrittenCard({
   env,
   ask,
   number,
   offer: first,
   onOver,
-}: {
-  env: Env
-  ask: string
-  number: number
-  offer: Offer
-  /** It was seen to end, so that the chat can go on from there. */
-  onOver: () => void
-}) {
+}: CardProps<Written>) {
   const router = useRouter()
   const [offer, setOffer] = React.useState(first)
   const [busy, setBusy] = React.useState(false)
@@ -123,13 +227,12 @@ export function OfferCard({
     },
     offer.change,
   )
-  const undone = useFollowedJob(env, offer.undo_job)
   const act = async (work: () => Promise<Ask>) => {
     setBusy(true)
     setError(null)
     try {
       const now = offerAt(await work(), number)
-      if (!now) return
+      if (!now || now.kind === 'request') return
       setOffer(now)
       // Kept as a change and not put live, so there is no job to wait for.
       if (now.change && !now.job) goOn()
@@ -142,37 +245,17 @@ export function OfferCard({
   const at = { env, id: ask, number }
   const own = useOwnWords()
   const drafts = offer.kind === 'descriptions' ? offer.tables : []
-  const Icon = icons[offer.kind]
   const say = words[offer.kind]
   return (
-    <section
-      aria-label={titleOf(offer)}
-      className="shrink-0 overflow-hidden rounded-lg border border-border"
-    >
-      <div className="flex flex-col gap-0.5 px-3 py-2">
-        <div className="flex items-start gap-2 font-medium">
-          <Icon className="mt-[3px] size-3.5 shrink-0 text-link" aria-hidden />
-          <span className="min-w-0 [overflow-wrap:anywhere]">
-            {titleOf(offer)}
-          </span>
-        </div>
-        {offer.why ? (
-          <p className="m-0 text-muted-foreground">{offer.why}</p>
-        ) : null}
-      </div>
-      {offer.kind === 'command' ? (
-        <pre className="m-0 border-t border-line bg-sunken px-3 py-2 font-mono text-[12px] leading-normal whitespace-pre-wrap [overflow-wrap:anywhere]">
-          {offer.command}
-        </pre>
-      ) : null}
-      {offer.kind === 'file' || offer.kind === 'models'
+    <Card icon={icons[offer.kind]} title={titleOf(offer)} why={offer.why}>
+      {offer.kind === 'models'
         ? offer.files.map((file) => <Lines key={file.path} {...file} />)
         : null}
       {offer.kind === 'descriptions' ? (
         <DraftedWords
           tables={offer.tables}
           own={own}
-          open={!offer.change && !busy}
+          open={!offer.change && !offer.dismissed && !busy}
         />
       ) : null}
       <div className="flex flex-col gap-1.5 border-t border-line px-3 py-2">
@@ -185,14 +268,8 @@ export function OfferCard({
           />
         ) : offer.change ? (
           <Said>It is kept as a change, and is not live yet.</Said>
-        ) : null}
-        {offer.undo_job ? (
-          <HostProgress
-            job={undone.job}
-            away={undone.away}
-            doing="Writing back what it said before"
-            done="Undone. The file is as it was."
-          />
+        ) : offer.dismissed ? (
+          <Said>You dismissed it.</Said>
         ) : null}
         <Buttons
           env={env}
@@ -204,11 +281,11 @@ export function OfferCard({
             started.current = true
             void act(() => doOffer({ data: { ...at, keep, words: own.words } }))
           }}
-          onUndo={() => void act(() => undoOffer({ data: at }))}
+          onDismiss={() => void act(() => dismissOffer({ data: at }))}
         />
         {error ? <Said tone="bad">{error}</Said> : null}
       </div>
-    </section>
+    </Card>
   )
 }
 
@@ -219,7 +296,7 @@ function DoButtons({
   drafts,
   onDo,
 }: {
-  kind: Offer['kind']
+  kind: Written['kind']
   again: boolean
   busy: boolean
   drafts: number
@@ -264,23 +341,21 @@ function Buttons({
   busy,
   drafts,
   onDo,
-  onUndo,
+  onDismiss,
 }: {
   env: Env
-  offer: Offer
+  offer: Written
   job: HostJob | null
   busy: boolean
   /** How many descriptions there are to save. */
   drafts: number
   onDo: (keep: boolean) => void
-  onUndo: () => void
+  onDismiss: () => void
 }) {
-  const isNew = !offer.job && !offer.change
+  const isNew = !offer.job && !offer.change && !offer.dismissed
   // A change to models that did not go live waits on its own page.
   const again = !offer.change && didNotWork(job)
-  const canUndo =
-    offer.kind === 'file' && job?.state === 'done' && !offer.undo_job
-  if (!isNew && !again && !canUndo && !offer.change) return null
+  if (!isNew && !again && !offer.change) return null
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {isNew || again ? (
@@ -302,9 +377,9 @@ function Buttons({
           Open the change
         </Link>
       ) : null}
-      {canUndo ? (
-        <Button size="sm" variant="outline" disabled={busy} onClick={onUndo}>
-          Undo
+      {isNew ? (
+        <Button size="sm" variant="ghost" disabled={busy} onClick={onDismiss}>
+          Dismiss
         </Button>
       ) : null}
     </div>

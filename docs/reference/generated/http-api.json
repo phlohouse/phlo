@@ -591,22 +591,22 @@
     },
     {
       "deprecated": false,
-      "description": "Do one of the things that an answer in the chat offered.",
+      "description": "Say no to something that an answer in the chat offered, so that it is out of the way.",
       "method": "POST",
-      "operation_id": "v1_assistant_offer_do_api_v1_assistant_asks__ask_id__offers__number__do_post",
-      "path": "/api/v1/assistant/asks/{ask_id}/offers/{number}/do",
-      "summary": "V1 Assistant Offer Do",
+      "operation_id": "v1_assistant_offer_dismiss_api_v1_assistant_asks__ask_id__offers__number__dismiss_post",
+      "path": "/api/v1/assistant/asks/{ask_id}/offers/{number}/dismiss",
+      "summary": "V1 Assistant Offer Dismiss",
       "tags": [
         "v1 assistant"
       ]
     },
     {
       "deprecated": false,
-      "description": "Write back what a file said before the chat's change to it.",
+      "description": "Do one of the things that an answer in the chat offered.",
       "method": "POST",
-      "operation_id": "v1_assistant_offer_undo_api_v1_assistant_asks__ask_id__offers__number__undo_post",
-      "path": "/api/v1/assistant/asks/{ask_id}/offers/{number}/undo",
-      "summary": "V1 Assistant Offer Undo",
+      "operation_id": "v1_assistant_offer_do_api_v1_assistant_asks__ask_id__offers__number__do_post",
+      "path": "/api/v1/assistant/asks/{ask_id}/offers/{number}/do",
+      "summary": "V1 Assistant Offer Do",
       "tags": [
         "v1 assistant"
       ]
