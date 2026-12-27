@@ -58,11 +58,9 @@ def compute_slow_files(
     *,
     min_seconds: float = 10.0,
 ) -> dict[str, int]:
-    """Return sorted ``{file: rounded_seconds}`` for files meeting ``min_seconds``."""
+    """Return sorted ``{file: rounded_seconds}`` for files with unrounded duration >= ``min_seconds``."""
     return {
-        name: round(seconds)
-        for name, seconds in sorted(totals.items())
-        if round(seconds) >= min_seconds
+        name: round(seconds) for name, seconds in sorted(totals.items()) if seconds >= min_seconds
     }
 
 

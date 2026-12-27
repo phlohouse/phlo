@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail when a JUnit XML report contains an unmarked test over the duration budget."""
+"""Fail when a unit-lane JUnit XML report contains a test over the duration budget."""
 
 from __future__ import annotations
 
@@ -7,6 +7,16 @@ import argparse
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+
+def _load_allowlist(path: Path | None) -> set[str]:
+    if path is None:
+        return set()
+    return {
+        line.strip()
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    }
 
 
 def find_slow_tests(
@@ -33,7 +43,7 @@ def find_slow_tests(
             classname = case.attrib.get("classname", "")
             name = case.attrib.get("name", "")
             label = f"{classname}::{name}" if classname else name
-            if label not in allowed and name not in allowed:
+            if label not in allowed:
                 offenders.append((seconds, label))
     return sorted(offenders, reverse=True)
 
@@ -42,9 +52,19 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("junit_xml", nargs="+", type=Path, help="JUnit XML report paths")
     parser.add_argument("--max-seconds", type=float, default=5.0)
+    parser.add_argument(
+        "--allowlist",
+        type=Path,
+        default=None,
+        help="Optional newline-separated file of fully qualified classname::name labels to allow",
+    )
     args = parser.parse_args(argv)
 
-    offenders = find_slow_tests(args.junit_xml, max_seconds=args.max_seconds)
+    offenders = find_slow_tests(
+        args.junit_xml,
+        max_seconds=args.max_seconds,
+        allowlist=_load_allowlist(args.allowlist),
+    )
     if offenders:
         print(
             f"Found {len(offenders)} test(s) exceeding {args.max_seconds:.1f}s:",
