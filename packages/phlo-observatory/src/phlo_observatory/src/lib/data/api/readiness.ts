@@ -33,6 +33,6 @@ export const getReadiness = createServerFn({ method: 'GET' })
   .handler(({ data: env }) =>
     phloApi(`/api/v1/readiness?env=${env}`, readinessSchema, {
       env,
-      timeoutMs: 15_000,
+      timeoutMs: 30_000,
     }),
   )

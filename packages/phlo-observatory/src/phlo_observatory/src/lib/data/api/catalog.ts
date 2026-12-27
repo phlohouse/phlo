@@ -25,6 +25,7 @@ export async function readReadable(env: string, role?: string | null) {
   const [{ catalogs }, listed] = await Promise.all([
     phloApi(`/api/v1/query/catalog?env=${env}`, catalogSchema, {
       env,
+      timeoutMs: 30_000,
       role,
       timeoutMs: 30_000,
     }),

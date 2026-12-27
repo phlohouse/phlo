@@ -144,7 +144,7 @@ export const getQueryWorkspace = createServerFn({ method: 'GET' })
     const readiness = await phloApi(
       `/api/v1/readiness?env=${env}`,
       readinessSchema,
-      { env },
+      { env, timeoutMs: 30_000 },
     )
     const checks = readiness.capabilities.query_preview
     if (
@@ -169,7 +169,7 @@ export const getQueryWorkspace = createServerFn({ method: 'GET' })
           }),
         ),
       }),
-      { env },
+      { env, timeoutMs: 30_000 },
     )
     const browsable = engines.items.some((engine) => engine.can_browse)
     const [picks, refs, saved] = await Promise.all([
@@ -188,7 +188,7 @@ export const getQueryWorkspace = createServerFn({ method: 'GET' })
             }),
           ),
         }),
-        { env },
+        { env, timeoutMs: 30_000 },
       ),
       readSaved(env),
     ])

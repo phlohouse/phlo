@@ -203,7 +203,7 @@ def test_the_page_shows_why_the_engine_failed(readiness_client, monkeypatch):
         return found["message"]
 
     assert "The disk is full." in check(ReadOnlyQueryUnavailable("The disk is full."))
-    assert "4 seconds" in check(ReadOnlyQueryLimitExceeded("Too slow."))
+    assert "20 seconds" in check(ReadOnlyQueryLimitExceeded("Too slow."))
 
 
 def test_no_read_only_engine_disables_the_query_page(readiness_client, monkeypatch):

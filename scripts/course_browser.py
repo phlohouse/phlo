@@ -27,6 +27,8 @@ WAIT_SECONDS = 45
 NOT_IN_THE_SHOP = re.compile(r"\b(Trino|Nessie|Dagster|MinIO|Docker)\b", re.IGNORECASE)
 # Tools lists what someone can add, and Connect says what a tool that cannot connect needs.
 NAMES_EVERY_TOOL = {"/tools", "/connect"}
+# A tool that runs in containers says so once Tools has looked, where there is no Docker.
+NEEDS_CONTAINERS = "This needs Docker or Podman"
 
 # What the page shows now. An alert is how Observatory says that something went wrong, and
 # "unread" is on what it could not read, which can come with a button to check again. A request
@@ -110,7 +112,12 @@ class Browser:
         name = re.sub(r"\W+", "-", what).strip("-") or "home"
         self.do("screenshot", str(self.screenshots / f"{name}.png"))
         self.used.append(what)
-        wrong = [f"says: {said[:300]}" for said in page["alerts"] + page["unread"]]
+        lists_tools = urlsplit(page["address"]).path == "/tools"
+        wrong = [
+            f"says: {said[:300]}"
+            for said in page["alerts"] + page["unread"]
+            if not (lists_tools and said.startswith(NEEDS_CONTAINERS))
+        ]
         wrong += [f"got {failed}" for failed in sorted(set(page["failed"]))]
         errors = self.do("errors").get("errors") or []
         wrong += [f"broke: {str(error)[:300]}" for error in errors]
