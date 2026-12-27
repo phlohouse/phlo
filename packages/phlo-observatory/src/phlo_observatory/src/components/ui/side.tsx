@@ -15,17 +15,17 @@ type SideProps = React.ComponentProps<'aside'> & {
 const right = {
   pane: {
     panel: '@4xl:w-(--sized) @4xl:border-t-0 @4xl:border-l @4xl:px-4',
-    drags: '@4xl:block',
+    drags: '@4xl:block translate-x-[0.5px]',
   },
   lg: {
     panel:
       'lg:w-(--sized) lg:overflow-y-auto lg:border-t-0 lg:border-l lg:px-4',
-    drags: 'lg:block',
+    drags: 'lg:block translate-x-[0.5px]',
   },
   xl: {
     panel:
       'xl:w-(--sized) xl:overflow-y-auto xl:border-t-0 xl:border-l xl:px-4',
-    drags: 'xl:block',
+    drags: 'xl:block translate-x-[0.5px]',
   },
 }
 
@@ -119,7 +119,7 @@ export function SideList({
         name={`list-${name}`}
         label="Width of the list on the left"
         sizes="before"
-        className="lg:block"
+        className="-translate-x-[0.5px] lg:block"
       />
     </>
   )

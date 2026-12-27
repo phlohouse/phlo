@@ -143,7 +143,7 @@ export function ChatPanel() {
         name="chat"
         label="Width of Ask phlo"
         sizes="from-left-edge"
-        className="lg:block"
+        className="lg:block min-[87.5rem]:-left-[9px]"
       />
       {state?.chat?.ready ? (
         <Chat key={env} env={env} open={open} onClose={() => setOpen(false)} />

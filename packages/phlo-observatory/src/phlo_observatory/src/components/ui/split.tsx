@@ -22,14 +22,14 @@ const room = {
     last: 'lg:grid-cols-[minmax(0,1fr)_0px_var(--sized)]',
     line: 'lg:border-r lg:border-line',
     shows: 'lg:flex',
-    drags: 'lg:block',
+    drags: 'lg:block -translate-x-[0.5px]',
   },
   xl: {
     first: 'xl:grid-cols-[var(--sized)_0px_minmax(0,1fr)]',
     last: 'xl:grid-cols-[minmax(0,1fr)_0px_var(--sized)]',
     line: 'xl:border-r xl:border-line',
     shows: 'xl:flex',
-    drags: 'xl:block',
+    drags: 'xl:block -translate-x-[0.5px]',
   },
 }
 

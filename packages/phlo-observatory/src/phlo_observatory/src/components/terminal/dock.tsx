@@ -20,7 +20,7 @@ export function TerminalDock({ env }: { env: string }) {
         label="Height of the terminal"
         sizes="after"
         up
-        className="block"
+        className="block translate-y-[0.5px]"
       />
       <div
         className="flex h-(--sized) shrink-0 border-t border-line"
