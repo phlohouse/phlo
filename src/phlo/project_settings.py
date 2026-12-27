@@ -267,6 +267,13 @@ def _assistant(providers: Iterable[ModelProviderSpec]) -> tuple[SettingCard, ...
             False,
         ),
         card(
+            "show_files",
+            "Show the chat files",
+            "The project's code and settings, so that the chat can explain and change them. "
+            "Never a file that can hold secrets.",
+            True,
+        ),
+        card(
             "send_texts",
             "Send it texts for ai_ functions",
             (

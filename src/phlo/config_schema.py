@@ -1209,6 +1209,13 @@ class AssistantConfig(BaseModel):
     show_logs: bool = Field(
         default=False, description="Lets the model see the last lines of a failed run's log."
     )
+    show_files: bool = Field(
+        default=True,
+        description=(
+            "Lets the chat read the project's code and settings files for someone who may change "
+            "the project. Files that can hold secrets stay closed."
+        ),
+    )
     send_texts: bool = Field(
         default=False,
         description=(

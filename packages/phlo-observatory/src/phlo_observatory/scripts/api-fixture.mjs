@@ -896,6 +896,8 @@ export function startApiFixture({
             'v1_saved_query_delete',
             'v1_notebook_save',
             'v1_change_create',
+            'v1_assistant_offer_do',
+            'v1_assistant_offer_undo',
             'v1_change_edit',
             'v1_change_try',
             'v1_change_try_delete',

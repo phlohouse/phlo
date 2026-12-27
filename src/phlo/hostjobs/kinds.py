@@ -6,9 +6,16 @@ import shlex
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Self
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SecretStr,
+    StringConstraints,
+    model_validator,
+)
 
 from phlo.hostjobs import pages
 
@@ -366,6 +373,55 @@ class ALoad(AnAsset):
     partition: _NAME | None = None
 
 
+_DAY = Annotated[str, StringConstraints(pattern=r"^\d{4}-\d{2}-\d{2}$")]
+
+
+class ManyLoads(_Details):
+    """Tables to load, for each day of a range where they are kept by day."""
+
+    tables: list[_ASSET] = Field(min_length=1, max_length=50)
+    first_day: _DAY | None = None
+    last_day: _DAY | None = None
+    # Also everything that is built from them.
+    onwards: bool = False
+
+    @model_validator(mode="after")
+    def _whole_range(self) -> Self:
+        if (self.first_day is None) != (self.last_day is None):
+            raise ValueError("A range has a first and a last day")
+        if self.first_day and self.last_day and self.last_day < self.first_day:
+            raise ValueError("The last day is before the first")
+        return self
+
+    @property
+    def names_it(self) -> str:
+        return ", ".join(self.tables)
+
+
+class AFileText(_Details):
+    """A new text for a file of the project, or none to delete it."""
+
+    path: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_][^\x00-\x1f\\]{0,511}$")]
+    # The digest of the text that it replaces, or "new" where there is no file yet.
+    was: Annotated[str, StringConstraints(pattern=r"^(?:[0-9a-f]{64}|new)$")]
+    # Not kept with the job, because a file can be long. Whoever asked keeps it.
+    content: SecretStr | None = Field(default=None, max_length=128 * 1024)
+
+    @property
+    def names_it(self) -> str:
+        return self.path
+
+
+class AShellCommand(_Details):
+    """A command, as someone types it in a terminal."""
+
+    command: str = Field(min_length=1, max_length=4000, pattern=r"^[^\x00]*\S[^\x00]*$")
+
+    @property
+    def names_it(self) -> str:
+        return "a command"
+
+
 class AClient(_Details):
     """A program that connects to the lakehouse, as ``phlo connect`` names it."""
 
@@ -557,6 +613,27 @@ def _tidy(details: TablesToTidy) -> Command:
 def _build_again(details: ALoad) -> Command:
     partition = ["--partition", details.partition] if details.partition else []
     return Command(["materialize", details.asset, *partition])
+
+
+def _load_many(details: ManyLoads) -> Command:
+    chosen = ",".join(f"{table}+" if details.onwards else table for table in details.tables)
+    if details.first_day is None or details.last_day is None:
+        return Command(["materialize", "--select", chosen])
+    days = ["--start-date", details.first_day, "--end-date", details.last_day]
+    return Command(["backfill", "--select", chosen, *days])
+
+
+def _write_file(details: AFileText) -> Command:
+    content = details.content.get_secret_value() if details.content else None
+    # After the options, so that no path can become one.
+    return Command(
+        [
+            *("approved", "write", "--was", details.was, "--json"),
+            *(["--delete"] if content is None else []),
+            *("--", details.path),
+        ],
+        secret_input=content,
+    )
 
 
 # Where the plan for sign-in waits in the project to be read and applied.
@@ -998,6 +1075,31 @@ KINDS: dict[str, HostJobKind] = {
             command=_build_again,
             alone=False,
             prints=True,
+        ),
+        HostJobKind(
+            name="runs.many",
+            title="Load tables",
+            details=ManyLoads,
+            command=_load_many,
+            alone=False,
+            prints=True,
+        ),
+        HostJobKind(
+            name="files.write",
+            title="Change a file of the project",
+            details=AFileText,
+            command=_write_file,
+            only_here=True,
+            own_route=True,
+        ),
+        HostJobKind(
+            name="commands.run",
+            title="Run a command",
+            details=AShellCommand,
+            command=lambda details: Command(["approved", "run"], secret_input=details.command),
+            prints=True,
+            only_here=True,
+            own_route=True,
         ),
         HostJobKind(
             name="tries.show",

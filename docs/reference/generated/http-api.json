@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 315,
+  "endpoint_count": 320,
   "endpoints": [
     {
       "deprecated": false,
@@ -486,6 +486,28 @@
       "operation_id": "v1_assistant_answer_api_v1_assistant_asks__ask_id__get",
       "path": "/api/v1/assistant/asks/{ask_id}",
       "summary": "V1 Assistant Answer",
+      "tags": [
+        "v1 assistant"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Do one of the things that an answer in the chat offered.",
+      "method": "POST",
+      "operation_id": "v1_assistant_offer_do_api_v1_assistant_asks__ask_id__offers__number__do_post",
+      "path": "/api/v1/assistant/asks/{ask_id}/offers/{number}/do",
+      "summary": "V1 Assistant Offer Do",
+      "tags": [
+        "v1 assistant"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Write back what a file said before the chat's change to it.",
+      "method": "POST",
+      "operation_id": "v1_assistant_offer_undo_api_v1_assistant_asks__ask_id__offers__number__undo_post",
+      "path": "/api/v1/assistant/asks/{ask_id}/offers/{number}/undo",
+      "summary": "V1 Assistant Offer Undo",
       "tags": [
         "v1 assistant"
       ]
@@ -2495,6 +2517,39 @@
       "path": "/api/v1/plugins/{plugin_type}/{name}",
       "summary": "V1 Get Plugin Info",
       "tags": []
+    },
+    {
+      "deprecated": false,
+      "description": "What is in the project's folder, or in a folder of it.",
+      "method": "GET",
+      "operation_id": "v1_project_files_api_v1_project_files_get",
+      "path": "/api/v1/project-files",
+      "summary": "V1 Project Files",
+      "tags": [
+        "v1 project files"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "The lines of the project's code that have some text in them.",
+      "method": "GET",
+      "operation_id": "v1_project_files_search_api_v1_project_files_search_get",
+      "path": "/api/v1/project-files/search",
+      "summary": "V1 Project Files Search",
+      "tags": [
+        "v1 project files"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Some lines of a file. Passwords in them are left out.",
+      "method": "GET",
+      "operation_id": "v1_project_file_text_api_v1_project_files_text_get",
+      "path": "/api/v1/project-files/text",
+      "summary": "V1 Project File Text",
+      "tags": [
+        "v1 project files"
+      ]
     },
     {
       "deprecated": false,

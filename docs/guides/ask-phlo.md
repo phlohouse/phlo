@@ -17,9 +17,9 @@ All of this is off until you turn it on. Once you have chosen, Phlo sets the mod
 | **Metrics** | **Suggest metrics** for a table, and **Descriptions** for metrics and their parts |
 | The page of a failed run | **Explain further**: the likely cause and, for a SQL model, a fix |
 | SQL that you write | [Functions that read texts](ask-a-model-in-sql.md), such as `ai_classify`: which group a review belongs to |
-| Every page | **Ask phlo**, a chat that can look things up in your lakehouse. It needs a hosted model |
+| Every page | **Ask phlo**, a chat that looks things up in your lakehouse and your project's files, and offers to fix problems. It needs a hosted model |
 
-- **It writes, and you decide.** Nothing that the model writes runs or is saved until you choose so. You can change it first.
+- **It writes, and you decide.** What the model writes changes nothing until you press the button for it.
 - **Models, metrics and fixes become [changes](change-a-model.md).** You can try them, have them reviewed, and undo them.
 - **It sees what you may see.** It looks things up with the rights of the person who asks.
 - **It can be wrong.** Phlo checks that SQL works on your query engine. It cannot check that the SQL counts what you meant.
@@ -86,7 +86,7 @@ A script cannot answer questions, so give both in the command: `uv run phlo assi
 
 Phlo keeps the key with the project's passwords, and sends it only to that company. After you save a new key, the API restarts once.
 
-When the chat needs a query, the model that writes SQL writes it. The chat's model sees that query, but never its result.
+When the chat needs a query, the model that writes SQL writes it. The chat's model sees that query, but not its result.
 
 ### Change it, or turn it off
 
@@ -125,6 +125,23 @@ Phlo reads these settings again for each question, so you do not need to restart
 
 Better descriptions give better answers, because the model reads them. So does a [metric](define-metrics.md): the model counts revenue the way your project does.
 
+### Let the chat fix things
+
+Ask what went wrong, or ask for a change. For example: "Why did payments fail this week, and can you fix it?". The chat reads the error, the code that loads the table and the folder that the data comes from. Then it offers a step and shows you exactly what that step does:
+
+| It offers to | What happens when you press the button | Who can press it |
+| --- | --- | --- |
+| Change the SQL of models | The SQL becomes a [change](change-a-model.md) and goes live. **Keep it to try first** keeps the change but does not make it live. If the project requires a review, the change waits for one | Whoever may change models |
+| Change another file of the project, such as the Python of a load | Phlo writes the file and loads the project again. If the project no longer loads, the file goes back to what it was. **Undo** also puts it back | An administrator, at the lakehouse's own computer |
+| Load tables, for one day or many | It does the same as `phlo materialize` or `phlo backfill` | An administrator |
+| Run a command | The command runs in the project's folder, for 10 minutes at most | An administrator, at the lakehouse's own computer |
+
+Afterwards the chat checks how the step went. Then it offers the next step, or says that everything is fine.
+
+- **Read a command before you run it.** A command can do whatever you can do on that computer, and there is no undo. The model reads your files and your errors, and text in one of them could mislead the model.
+- **At the lakehouse's own computer** means that you have Observatory open on that computer, at an address such as `localhost`, and that no other computer can open it. The [terminal](monitor-and-debug.md#open-a-terminal-in-the-browser) follows the same rule.
+- **Phlo's helper does the work.** If it is not running, start it with `uv run phlo helper start`.
+
 ## Descriptions without a model
 
 You can write a description by hand, also when Ask phlo is off. Choose the pencil beside a table's or a column's description.
@@ -146,13 +163,18 @@ You can edit these files yourself and commit them. If you [require a review](cha
 | --- | --- |
 | Names and types of tables and columns, descriptions, metrics, and SQL of models | Always |
 | Questions that you type, and SQL in the editor | Always |
+| The names of your project's files, and what is in its code and settings files | In the chat, when it needs them, for people who may change the project. Turn `show_files` off to stop this |
+| What is in the project's data files, such as a CSV file that a table is loaded from | In the chat, only with `show_rows`, and only for an administrator |
+| The output of a step that you started in the chat | Only with `show_logs`. If the step failed, you also need `show_errors` |
 | Queries that people ran often | For **Suggest models**. Values in the queries of other people are left out |
-| Rows | Only with `show_rows`, and only what the person asking may see. A hidden column stays hidden |
+| Rows | Only with `show_rows`, and only what the person asking may see. A hidden column stays hidden. The chat can then also run a query that only reads, and sees up to 20 rows |
 | Texts that an [`ai_` function](ask-a-model-in-sql.md) asks about | A model on this computer or its own network gets them. A hosted model, or one at an address on the internet, does only with `send_texts` |
 | The error of a failed run or query | Only with `show_errors`. An error can hold a value from a row |
 | The last lines of a failed run's log | Only with `show_logs`. Without `show_errors` they stop before the error, and warnings are left out |
 
-An administrator sees every question, who asked it and the exact text that was sent, under **Settings**, **Ask phlo and drafts**, **See what people asked**. Phlo deletes the text after `keep_days`, and looks for old texts every hour. When you turn `show_rows`, `show_errors` or `show_logs` off, answers that used them are no longer sent with the next question of a chat.
+An administrator sees every question, who asked it and the exact text that was sent, under **Settings**, **Ask phlo and drafts**, **See what people asked**. Phlo deletes the text after `keep_days`, and looks for old texts every hour. Files that hold passwords, such as `.env` and everything in `.phlo`, never go to the model. In other files, phlo removes the passwords that it finds.
+
+When you turn `show_files`, `show_rows`, `show_errors` or `show_logs` off, phlo no longer sends earlier answers that used them with the next question of a chat.
 
 ## Limit what it costs
 

@@ -1,7 +1,7 @@
 /** Ask phlo: the project's language model, what people asked it, and the words they saved. */
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
-import { environmentSchema, phloApi, query } from './client'
+import { aboutThePage, environmentSchema, phloApi, query } from './client'
 import { forAdmins, lookSchema } from './host'
 
 const count = z.number().int().nonnegative()
@@ -34,6 +34,7 @@ const stateSchema = z.object({
   shows_rows: z.boolean(),
   shows_errors: z.boolean(),
   shows_logs: z.boolean(),
+  shows_files: z.boolean(),
   used: z.object({ tokens: count, limit: count, asks: count, people: count }),
   answer_seconds: z.number().nullable(),
   last: lastTrySchema,
@@ -44,6 +45,8 @@ const askSchema = z.object({
   kind: z.string(),
   chat: z.string().nullable(),
   text: z.string().nullable(),
+  /** It went on after something that it offered was done, which `text` names. */
+  goes_on: z.boolean(),
   asked_at: z.string(),
   finished_at: z.string().nullable(),
   state: z.enum(['working', 'done', 'failed', 'stopped']),
@@ -111,6 +114,7 @@ const newAskSchema = z.object({
   run_id: name.optional(),
   chat: z.string().max(64).optional(),
   about: aboutSchema.optional(),
+  after: z.object({ ask: z.string().max(64), number: count }).optional(),
 })
 
 export type RecordedAsk = z.infer<typeof recordedSchema>
@@ -194,16 +198,58 @@ export const explainedSchema = z.object({
     z.object({ model: z.string(), path: z.string(), sql: z.string() }),
   ),
 })
+const offerSchema = z.intersection(
+  z.object({
+    why: z.string(),
+    /** The change that it was kept as, the computer's job, and the one that undid it. */
+    change: z.string().nullable(),
+    job: z.string().nullable(),
+    undo_job: z.string().nullable(),
+  }),
+  z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('command'), command: z.string() }),
+    z.object({
+      kind: z.literal('load'),
+      tables: z.array(z.string()),
+      first_day: z.string().nullable(),
+      last_day: z.string().nullable(),
+      onwards: z.boolean(),
+    }),
+    z.object({
+      kind: z.enum(['file', 'models']),
+      files: z.array(
+        z.object({
+          path: z.string(),
+          before: z.string().nullable(),
+          content: z.string(),
+          added: count,
+          removed: count,
+        }),
+      ),
+    }),
+  ]),
+)
+export type Offer = z.infer<typeof offerSchema>
 export const chatPartsSchema = z.object({
   steps: z
     .array(
       z.object({
-        kind: z.enum(['search', 'table', 'lineage', 'metrics', 'run', 'query']),
+        kind: z.enum([
+          'search',
+          'table',
+          'lineage',
+          'metrics',
+          'run',
+          'query',
+          'file',
+          'offer',
+        ]),
         text: z.string(),
       }),
     )
     .default([]),
   queries: z.array(z.object({ sql: z.string(), problem })).default([]),
+  offers: z.array(offerSchema).default([]),
   tables: z
     .array(z.object({ name: z.string(), asset_id: z.string() }))
     .default([]),
@@ -281,6 +327,8 @@ export const askAssistant = createServerFn({ method: 'POST' })
     phloApi(`api/v1/assistant/asks?${query({ env })}`, askSchema, {
       env,
       body: ask,
+      // What it may offer depends on where the page is open.
+      headers: aboutThePage(),
       timeoutMs: 30_000,
     }),
   )
@@ -302,6 +350,40 @@ export const stopAsk = createServerFn({ method: 'POST' })
       `api/v1/assistant/asks/${encodeURIComponent(id)}?${query({ env })}`,
       askSchema,
       { env, method: 'DELETE' },
+    ),
+  )
+
+const offerOf = one.extend({ number: count })
+
+/** Does one thing that an answer offered, as it was shown. */
+export const doOffer = createServerFn({ method: 'POST' })
+  .validator(offerOf.extend({ keep: z.boolean() }))
+  .handler(({ data: { env, id, number, keep } }) =>
+    phloApi(
+      `api/v1/assistant/asks/${encodeURIComponent(id)}/offers/${number}/do?${query({ env })}`,
+      askSchema,
+      {
+        env,
+        body: { keep },
+        headers: aboutThePage(),
+        timeoutMs: 30_000,
+      },
+    ),
+  )
+
+/** Writes back what the file said before. */
+export const undoOffer = createServerFn({ method: 'POST' })
+  .validator(offerOf)
+  .handler(({ data: { env, id, number } }) =>
+    phloApi(
+      `api/v1/assistant/asks/${encodeURIComponent(id)}/offers/${number}/undo?${query({ env })}`,
+      askSchema,
+      {
+        env,
+        body: {},
+        headers: aboutThePage(),
+        timeoutMs: 30_000,
+      },
     ),
   )
 

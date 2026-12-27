@@ -32,6 +32,7 @@ ReasonKind = Literal[
     "table",
     "column",
     "new_column",
+    "file",
     "check",
     "row",
     "code",
@@ -82,6 +83,8 @@ _TABLE = re.compile(
     r"|\btable (?:does not exist|not found): [\"'`]?(?P<c>[\w.$-]*\w)",
     re.IGNORECASE,
 )
+# What Python says about a file or folder that it was to open.
+_FILE = re.compile(r"\bNo such file or directory: [\"'](?P<file>[^\"'\n]+)[\"']")
 # What a table store, or a load that keeps to its schema, says about columns it does not know.
 _NEW_COLUMNS = re.compile(
     r"\bUnexpected columns for \S+: \[(?P<listed>[^\]\n]+)\]"
@@ -103,7 +106,7 @@ _ROW = re.compile(
 _POSITION = re.compile(r"^line \d+(?::\d+)?: ")
 # What a check says around the part that matters.
 _AROUND_CHECK = re.compile(
-    r"^(?:\w+ )*(?:contract |schema )?validation failed:\s*|\s*\(not retried:[^)]*\)|\s+\(\d+\)(?=\s|$)",
+    r"^(?:\w+ )*(?:contract |schema )?validation failed:\s*|\s+\(\d+\)(?=\s|$)",
     re.IGNORECASE,
 )
 # Why phlo did not try again, which a run says after what went wrong.
@@ -116,7 +119,7 @@ class Reason:
     """What made a run fail, in a form that is the same for every run it failed.
 
     ``subject`` is the thing at fault when the error names one: a host, a
-    service, a column, a row of a file, or the file the code is in.
+    service, a column, a file, a row of a file, or the file the code is in.
     """
 
     id: str
@@ -221,7 +224,8 @@ def reason_for(cause: Cause, assets: Iterable[str] = ()) -> Reason:
     of the reason.
     """
     assets = list(assets)
-    message = cause.message or ""
+    # Whether phlo tried again is no part of what went wrong.
+    message = _NOT_RETRIED.sub("", cause.message or "")
     error_type = cause.error_type or ""
     if typed := _TYPED.match(message):
         error_type = error_type or typed["type"]
@@ -232,11 +236,7 @@ def reason_for(cause: Cause, assets: Iterable[str] = ()) -> Reason:
     said = f"{error_type} {message}"
     kind: ReasonKind = "error"
     subject: str | None = None
-    title = (
-        _sentence(_NOT_RETRIED.sub("", _first_line(message)))
-        or error_type
-        or "The run failed without an error"
-    )
+    title = _sentence(message) or error_type or "The run failed without an error"
     if error_type in {"OutOfMemory", "ContainerStopped"}:
         kind, key = "stopped", normal.reduce(message)[0]
     elif error_type == "CsvTableError" and (row := _ROW.match(message.strip())):
@@ -266,6 +266,11 @@ def reason_for(cause: Cause, assets: Iterable[str] = ()) -> Reason:
     elif (table := _missing_table(_first_line(message))) is not None:
         kind, subject, key = "table", table, table
         title = f"The table {table} is not there"
+    elif missing := _FILE.search(message):
+        # A file for each day is one reason: whoever delivers them has stopped.
+        kind, subject = "file", missing["file"]
+        title = _sentence(f"The file {subject} is not there")
+        key = normal.reduce(subject)[0]
     elif _CHECKS.search(f"{error_type} {cause.stage or ''}"):
         kind = "check"
         title = _sentence(_AROUND_CHECK.sub("", _first_line(message))) or title

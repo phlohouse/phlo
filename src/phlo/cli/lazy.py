@@ -105,6 +105,8 @@ class LazyPhloGroup(PhloGroup):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.lazy_commands: dict[str, tuple[str, str]] = {}
+        # Commands that phlo runs itself. Help leaves them out without loading them.
+        self.hidden_commands: frozenset[str] = frozenset()
         self.plugin_help: Callable[[], dict[str, str]] = dict
         self.load_plugins: Callable[[], None] | None = None
         # Loads only the extensions known to provide a command, before the full scan.
@@ -144,6 +146,8 @@ class LazyPhloGroup(PhloGroup):
         names = sorted(set(self.commands) | self.lazy_commands.keys() | plugin_help.keys())
         summaries: dict[str, str] = {}
         for name in names:
+            if name in self.hidden_commands:
+                continue
             command = self.commands.get(name)
             if command is not None:
                 if command.hidden:
