@@ -79,12 +79,8 @@ class Asking:
 
     @property
     def approved_ahead(self) -> bool:
-        """Whether the person has all actions done without looking at each first.
-
-        Not once the chat read the web, also in an earlier answer, because a page there can
-        talk a model into something.
-        """
-        return self.given.get("approve_all") is True and WEB not in self._shown
+        """Whether the person has all actions done without looking at each first."""
+        return self.given.get("approve_all") is True
 
     async def doing(self, what: str) -> None:
         """Say what is happening now."""

@@ -408,8 +408,8 @@ def _can_be_ahead(action: Action, step: kept.Step) -> None:
         why = "it takes their signature"
     elif step.secrets:
         why = f"it takes {', '.join(step.secrets)}, which only they can give"
-    elif action.in_person:
-        why = "it changes who may do what or the settings, or it is a review"
+    elif action.reviews:
+        why = "it is a review"
     else:
         return
     raise ForbiddenError(f"A person has to look at this first, because {why}: {action.title}.")

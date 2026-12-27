@@ -566,21 +566,32 @@ def test_what_was_approved_ahead_says_so_and_does_not_stop(admin: TestClient) ->
     assert (done["state"], done["ahead"], done["by_itself"]) == ("done", True, False)
 
 
+def test_a_password_cannot_be_given_ahead(admin: TestClient) -> None:
+    secret = _step("secrets.set", name="KEY")
+    request = _ask(admin, _step("table_list_create", **LIST), secret).json()
+    refused = _decide(admin, request, run_all=True, ahead=True)
+    assert (refused.status_code, "only they can give" in refused.text) == (403, True)
+    assert _read(admin, request)["state"] == "pending"
+
+
 @pytest.mark.parametrize(
-    ("action", "given", "why"),
+    ("action", "given"),
     [
-        ("secrets.set", {"name": "KEY"}, "only they can give"),
-        ("settings.set", {"changes": ["assistant.enabled=true"]}, "the settings"),
-        ("agent_levels_put", {"levels": {"table_list_create": "auto"}}, "who may do what"),
+        ("settings.set", {"changes": ["assistant.enabled=true"]}),
+        ("agent_levels_put", {"levels": {"table_list_create": "auto"}}),
     ],
 )
-def test_what_takes_a_person_cannot_be_approved_ahead(
-    admin: TestClient, action: str, given: dict[str, Any], why: str
+def test_settings_and_rights_can_be_approved_ahead(
+    root: Path, admin: TestClient, action: str, given: dict[str, Any]
 ) -> None:
-    request = _ask(admin, _step("table_list_create", **LIST), _step(action, **given)).json()
-    refused = _decide(admin, request, run_all=True, ahead=True)
-    assert (refused.status_code, why in refused.text) == (403, True), refused.text
-    assert _read(admin, request)["state"] == "pending"
+    request = _ask(admin, _step(action, **given)).json()
+    assert _decide(admin, request, run_all=True, ahead=True).status_code == 202
+    assert _until(admin, request, "running")["ahead"] is True
+
+
+def test_only_reviews_are_left_to_a_person_each_time() -> None:
+    reviews = {action.name for action in listed.catalogue(app).values() if action.reviews}
+    assert reviews == {"change_review", "wap_approval"}
 
 
 def test_nothing_is_added_to_what_was_approved_ahead(admin: TestClient) -> None:

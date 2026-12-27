@@ -429,7 +429,9 @@ describe('the chat', () => {
       await userEvent.click(
         await screen.findByRole('option', { name: 'Approve all actions' }),
       )
-      expect(screen.getByText(/It still asks for a signature/)).toBeTruthy()
+      expect(
+        screen.getByText(/A web page or file that it reads could mislead it/),
+      ).toBeTruthy()
       expect((await axe(container)).violations).toEqual([])
       await say('Fix it{Enter}')
       await screen.findByText(/is made from it/)
@@ -456,9 +458,6 @@ describe('the chat', () => {
       await waitFor(() =>
         expect(picker().textContent).toBe('Approve all actions'),
       )
-      expect(
-        screen.getByText(/so each action waits for you again/),
-      ).toBeTruthy()
     })
   })
 
