@@ -11,5 +11,6 @@
 
 - Fixed a DuckDB query that was cancelled before it started leaving a thread running for as long
   as the process lived.
-- Tests no longer leave log handlers, signal handlers or threads behind for the tests after them,
-  nor write to the checkout's own `.phlo/logs`.
+- Tests no longer leave log handlers, signal handlers or threads behind for the tests after them.
+- pytest no longer logs to the checkout's own `.phlo/logs`; only the phlo processes that a few
+  tests start there still do.
