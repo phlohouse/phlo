@@ -901,8 +901,12 @@ function Composer({
   const [left, setLeft] = React.useState<string | null>(null)
   const taken = page && left !== page.name ? page : null
   const field = React.useRef<HTMLTextAreaElement>(null)
+  const wasFull = React.useRef(full)
   React.useEffect(() => {
-    if (open) field.current?.focus()
+    // Whoever goes on from its page to another one is busy there.
+    const goesOn = wasFull.current && !full
+    wasFull.current = full
+    if (open && !goesOn) field.current?.focus()
   }, [open, full])
   const send = () => {
     if (!busy && text.trim()) onSend(taken?.about ?? {})
