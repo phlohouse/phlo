@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -27,7 +28,11 @@ def cards_of(names: Iterable[str]) -> dict[str, ToolCard]:
         for service in known.values()
         if service.tool and service.tool.add_as
     }
-    published = {plugin.name: plugin.tool for plugin in list_registry_plugins()}
+    published = {
+        plugin.name: replace(plugin.tool, guide=plugin.tool.guide or plugin.homepage)
+        for plugin in list_registry_plugins()
+        if plugin.tool
+    }
     cards = {
         name: known[name].tool if name in known else published.get(name)
         for name in dict.fromkeys(names)

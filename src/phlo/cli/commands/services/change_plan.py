@@ -170,25 +170,27 @@ def going_with(
     services: Mapping[str, ServiceDefinition],
     rendered: Mapping[str, Mapping[str, Any]],
     names: Iterable[str],
-    staying: Iterable[str],
+    *,
+    chosen: Iterable[str],
+    running: Iterable[str],
 ) -> tuple[list[str], list[str]]:
-    """What leaves with ``names``: those in use that need them, and the helpers left alone.
+    """What leaves with ``names``: those in use that need them, and what only they needed.
 
-    A helper is a service nobody adds by itself (a setup job, a proxy only one tool uses).
-    It goes when nothing that stays needs it.
+    That is a setup job, a proxy, or a tool that came along, such as Prometheus with Grafana.
+    It stays when someone chose it too, or when something that stays needs it. That it runs
+    is no reason to stay: it runs because of what leaves.
     """
     names = list(names)
-    staying = set(staying)
+    chosen, running = set(chosen), set(running)
     needing = disabled_with_dependents(services.values(), names) - set(names)
-    dependents = sorted(needing & staying)
+    dependents = sorted(needing & (chosen | running))
     out = {*names, *dependents}
-    kept = needed_by(rendered, staying - out)
-    helpers = sorted(
-        name
-        for name in needed_by(rendered, out) - out - kept
-        if name in services and services[name].tool is None and not services[name].default
+    needed = needed_by(rendered, out) - out
+    kept = needed_by(rendered, (chosen | running - needed) - out)
+    left_alone = sorted(
+        name for name in needed - kept if name in services and not services[name].default
     )
-    return dependents, helpers
+    return dependents, left_alone
 
 
 def _parts(services: Mapping[str, ServiceDefinition], names: Iterable[str]) -> list[Part]:
