@@ -91,7 +91,7 @@ ROOT_SECTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "fivetran",
         ),
     ),
-    ("Extend Phlo", ("plugin", "mcp", "commands", "support")),
+    ("Extend Phlo", ("plugin", "mcp", "agents", "commands", "support")),
 )
 
 

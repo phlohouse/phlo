@@ -27,6 +27,7 @@ import { Route as AppPeopleRouteImport } from './routes/_app/people'
 import { Route as AppPersonalDataRouteImport } from './routes/_app/personal-data'
 import { Route as AppQueryRouteImport } from './routes/_app/query'
 import { Route as AppReportsRouteImport } from './routes/_app/reports'
+import { Route as AppRequestsRouteImport } from './routes/_app/requests'
 import { Route as AppServicesRouteImport } from './routes/_app/services'
 import { Route as AppSourcesRouteImport } from './routes/_app/sources'
 import { Route as AppStagingRouteImport } from './routes/_app/staging'
@@ -150,6 +151,11 @@ const AppQueryRoute = AppQueryRouteImport.update({
 const AppReportsRoute = AppReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRequestsRoute = AppRequestsRouteImport.update({
+  id: '/requests',
+  path: '/requests',
   getParentRoute: () => AppRoute,
 } as any)
 const AppServicesRoute = AppServicesRouteImport.update({
@@ -348,6 +354,7 @@ export interface FileRoutesByFullPath {
   '/personal-data': typeof AppPersonalDataRoute
   '/query': typeof AppQueryRoute
   '/reports': typeof AppReportsRoute
+  '/requests': typeof AppRequestsRoute
   '/services': typeof AppServicesRoute
   '/sources': typeof AppSourcesRoute
   '/staging': typeof AppStagingRoute
@@ -401,6 +408,7 @@ export interface FileRoutesByTo {
   '/personal-data': typeof AppPersonalDataRoute
   '/query': typeof AppQueryRoute
   '/reports': typeof AppReportsRoute
+  '/requests': typeof AppRequestsRoute
   '/services': typeof AppServicesRoute
   '/sources': typeof AppSourcesRoute
   '/staging': typeof AppStagingRoute
@@ -457,6 +465,7 @@ export interface FileRoutesById {
   '/_app/personal-data': typeof AppPersonalDataRoute
   '/_app/query': typeof AppQueryRoute
   '/_app/reports': typeof AppReportsRoute
+  '/_app/requests': typeof AppRequestsRoute
   '/_app/services': typeof AppServicesRoute
   '/_app/sources': typeof AppSourcesRoute
   '/_app/staging': typeof AppStagingRoute
@@ -514,6 +523,7 @@ export interface FileRouteTypes {
     | '/personal-data'
     | '/query'
     | '/reports'
+    | '/requests'
     | '/services'
     | '/sources'
     | '/staging'
@@ -567,6 +577,7 @@ export interface FileRouteTypes {
     | '/personal-data'
     | '/query'
     | '/reports'
+    | '/requests'
     | '/services'
     | '/sources'
     | '/staging'
@@ -622,6 +633,7 @@ export interface FileRouteTypes {
     | '/_app/personal-data'
     | '/_app/query'
     | '/_app/reports'
+    | '/_app/requests'
     | '/_app/services'
     | '/_app/sources'
     | '/_app/staging'
@@ -792,6 +804,13 @@ declare module '@tanstack/react-router' {
       path: '/reports'
       fullPath: '/reports'
       preLoaderRoute: typeof AppReportsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/requests': {
+      id: '/_app/requests'
+      path: '/requests'
+      fullPath: '/requests'
+      preLoaderRoute: typeof AppRequestsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/services': {
@@ -1058,6 +1077,7 @@ interface AppRouteChildren {
   AppPersonalDataRoute: typeof AppPersonalDataRoute
   AppQueryRoute: typeof AppQueryRoute
   AppReportsRoute: typeof AppReportsRoute
+  AppRequestsRoute: typeof AppRequestsRoute
   AppServicesRoute: typeof AppServicesRoute
   AppSourcesRoute: typeof AppSourcesRoute
   AppStagingRoute: typeof AppStagingRoute
@@ -1110,6 +1130,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPersonalDataRoute: AppPersonalDataRoute,
   AppQueryRoute: AppQueryRoute,
   AppReportsRoute: AppReportsRoute,
+  AppRequestsRoute: AppRequestsRoute,
   AppServicesRoute: AppServicesRoute,
   AppSourcesRoute: AppSourcesRoute,
   AppStagingRoute: AppStagingRoute,

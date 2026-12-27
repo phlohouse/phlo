@@ -5,6 +5,7 @@ import { fileTableAnswers } from './file-table-fixture.mjs'
 import { hostAnswers } from './host-fixture.mjs'
 import { modelAnswers } from './models-fixture.mjs'
 import { peopleAnswers } from './people-fixture.mjs'
+import { requestAnswers } from './requests-fixture.mjs'
 import { semanticByDay } from './semantic-fixture.mjs'
 import { terminalAnswers } from './terminal-fixture.mjs'
 import { tableAnswer } from './tables-fixture.mjs'
@@ -725,6 +726,7 @@ export function startApiFixture({
   const modelAnswer = modelAnswers()
   const hostAnswer = hostAnswers()
   const peopleAnswer = peopleAnswers()
+  const requestAnswer = requestAnswers()
   const terminalAnswer = terminalAnswers()
   const controls = { delayMs: 0, overrides: new Map() }
   const server = createServer(async (req, res) => {
@@ -906,6 +908,7 @@ export function startApiFixture({
             'v1_change_ask',
             'v1_change_live',
             'v1_change_undo',
+            'v1_signature_create',
           ].map((operation) => [operation, { allowed: true, reason: null }]),
         ),
       },
@@ -1220,6 +1223,13 @@ export function startApiFixture({
       modelAnswer(req.method, url, env, body) ??
       hostAnswer(req.method, url, body) ??
       peopleAnswer(req.method, url, body) ??
+      requestAnswer(req.method, url, body, () =>
+        hostAnswer(
+          'POST',
+          new URL('/api/v1/host-jobs', url),
+          JSON.stringify({ kind: 'agents.set', details: {} }),
+        ),
+      ) ??
       tableAnswer(url, env, ref)
     if (!response) {
       res

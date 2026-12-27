@@ -67,6 +67,94 @@
       ]
     },
     {
+      "command": "phlo agents",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "non_interactive",
+          "nargs": 1,
+          "options": [
+            "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo agents list",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo agents set",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "levels",
+          "nargs": -1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
       "command": "phlo alerts",
       "package": "phlo-alerting",
       "parameters": []
@@ -14775,11 +14863,11 @@
     }
   ],
   "counts": {
-    "cli_commands": 261,
+    "cli_commands": 264,
     "entry_point_groups": 14,
     "entry_points": 68,
     "hook_event_types": 11,
-    "http_routes": 320,
+    "http_routes": 329,
     "python_api_names": 59
   },
   "entry_points": {
@@ -14898,6 +14986,14 @@
   },
   "http": [
     "GET /api/v1/action-availability",
+    "GET /api/v1/action-requests",
+    "POST /api/v1/action-requests",
+    "GET /api/v1/action-requests/{request_id}",
+    "POST /api/v1/action-requests/{request_id}/decide",
+    "POST /api/v1/action-requests/{request_id}/undo",
+    "GET /api/v1/actions",
+    "GET /api/v1/actions/{name}",
+    "POST /api/v1/actions/{name}/look",
     "GET /api/v1/activity",
     "POST /api/v1/admin/access",
     "GET /api/v1/admin/audit/export",
@@ -14914,6 +15010,7 @@
     "DELETE /api/v1/admin/service-accounts/{subject}",
     "GET /api/v1/admin/settings",
     "PUT /api/v1/admin/settings",
+    "PUT /api/v1/agents/levels",
     "GET /api/v1/alerts",
     "GET /api/v1/assets",
     "GET /api/v1/assets/{asset_id}",

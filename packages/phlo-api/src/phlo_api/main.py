@@ -159,6 +159,7 @@ _ROUTERS = [
     ("phlo_api.api.v1", "/api/v1"),
     ("phlo_api.api.v1_readiness", "/api/v1"),
     ("phlo_api.api.v1_action_availability", "/api/v1"),
+    ("phlo_api.api.v1_actions", "/api/v1"),
     ("phlo_api.api.v1_admin_audit", "/api/v1"),
     ("phlo_api.api.v1_admin_identity", "/api/v1"),
     ("phlo_api.api.v1_packages", "/api/v1"),

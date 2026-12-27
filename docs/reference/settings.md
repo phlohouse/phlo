@@ -492,10 +492,10 @@ To set one for the project, add it to [`env` in `phlo.yaml`](configuration.md#en
 | --- | --- |
 | `PHLO_MCP_API_BASE_URL` | Address of the API that the MCP server uses. Without it, the API of this computer at the project's PHLO_API_PORT, or at port 4000. |
 | `PHLO_MCP_API_TOKEN` | Token with which the MCP server signs in to the API. |
-| `PHLO_MCP_ENABLE_WRITE_TOOLS` | With true, agents can also change things, and not only read. Default: `false`. |
 | `PHLO_MCP_HOST` | The address that the MCP server listens on. Default: `127.0.0.1`. |
 | `PHLO_MCP_HTTP_PATH` | The path of the MCP server, when agents reach it over HTTP. Default: `/mcp`. |
 | `PHLO_MCP_PORT` | The port that the MCP server listens on. Default: `8000`. |
+| `PHLO_MCP_READ_ONLY` | With true, agents can only read, and not ask for changes. Default: `false`. |
 | `PHLO_MCP_TRANSPORT` | How agents reach the MCP server: stdio, sse or streamable-http. Default: `stdio`. |
 
 ## `phlo-minio`

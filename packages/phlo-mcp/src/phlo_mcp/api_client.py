@@ -15,7 +15,6 @@ import re
 import time
 from typing import Annotated, Any, Literal
 from urllib.parse import quote
-from uuid import uuid4
 
 import httpx
 from phlo.config_schema import EnvironmentId
@@ -33,6 +32,8 @@ Environment = Annotated[
 _RUNNING = {"queued", "running", "cancelling"}
 # Past the end of any log: "the lines before this one" are the newest lines.
 _LAST_LINE = 2**31
+# The lakehouse's own computer answers some of these, and is asked every second or so.
+_LOOK_TIMEOUT = 130.0
 
 
 def _failed(code: str, message: str) -> dict[str, Any]:
@@ -48,11 +49,6 @@ def _environment_params(env: Environment) -> dict[str, Any]:
 def asset_path(asset_id: str) -> str:
     """The API path of one asset; its ID may contain slashes."""
     return f"/api/v1/assets/{quote(asset_id.strip('/'), safe='/')}"
-
-
-def _idempotency_key(key: str | None) -> str:
-    """Return the caller's key, or a fresh one: every v1 action requires a key."""
-    return key or f"phlo-mcp-{uuid4().hex}"
 
 
 class PhloApiClient:
@@ -83,24 +79,37 @@ class PhloApiClient:
         given = {key: value for key, value in params.items() if value is not None}
         return self._get_object(path, params={**_environment_params(env), **given})
 
-    def change(
-        self,
-        method: Literal["POST", "PUT", "PATCH", "DELETE"],
-        path: str,
-        env: Environment,
-        *,
-        json: dict[str, Any] | None = None,
-        idempotency_key: str | None = None,
-        headers: dict[str, str] | None = None,
+    def find_actions(
+        self, search: str, *, area: str | None, changes: bool | None, limit: int
     ) -> dict[str, Any]:
-        """Call one route that changes an environment, with its key in the header."""
-        return self._send_object(
-            method,
-            path,
-            params=_environment_params(env),
-            json=json,
-            headers={"Idempotency-Key": _idempotency_key(idempotency_key), **(headers or {})},
-        )
+        """Search the list of everything that phlo can do for someone."""
+        params = {"q": search, "area": area, "changes": changes, "limit": limit}
+        given = {name: value for name, value in params.items() if value is not None}
+        return self._get_object("/api/v1/actions", params=given)
+
+    def describe_action(self, name: str) -> dict[str, Any]:
+        """Fetch what one action does and takes."""
+        return self._get_object(f"/api/v1/actions/{quote(name, safe='')}")
+
+    def look(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Do an action that only reads."""
+        path = f"/api/v1/actions/{quote(name, safe='')}/look"
+        return self._post_object(path, json={"arguments": arguments}, timeout=_LOOK_TIMEOUT)
+
+    def ask_for(
+        self, steps: list[dict[str, Any]], *, why: str, title: str | None, key: str | None
+    ) -> dict[str, Any]:
+        """Ask for changes, which a person approves first."""
+        asked = {"steps": steps, "why": why, "title": title, "key": key, "through": "mcp"}
+        return self._post_object("/api/v1/action-requests", json=asked)
+
+    def get_request(self, request_id: str) -> dict[str, Any]:
+        """Fetch what became of something that was asked for."""
+        return self._get_object(f"/api/v1/action-requests/{quote(request_id, safe='')}")
+
+    def list_requests(self, *, limit: int) -> dict[str, Any]:
+        """List what was asked for, newest first."""
+        return self._get_object("/api/v1/action-requests", params={"limit": limit})
 
     def list_environments(self) -> dict[str, Any]:
         """List the project's environments and which one it uses by default."""
@@ -117,26 +126,6 @@ class PhloApiClient:
     def get_plugins(self) -> dict[str, Any] | list[dict[str, Any]]:
         """Fetch the installed plugin inventory."""
         return self._get_json("/api/v1/plugins")
-
-    def install_plugin(self, package_name: str) -> dict[str, Any] | list[dict[str, Any]]:
-        """Plan a trusted package install, then apply exactly that plan.
-
-        The apply request confirms the plan with its ``plan_token`` and binds an
-        idempotency key derived from it, so a transport retry replays the same
-        install instead of starting another.
-        """
-        path = f"/api/v1/admin/packages/{quote(package_name, safe='')}"
-        planned = self._post_json(f"{path}/install-plan", json={})
-        if not isinstance(planned, dict) or "error" in planned:
-            return planned
-        return self._post_json(
-            f"{path}/install",
-            json={
-                "plan": planned["plan"],
-                "confirmation_token": planned["plan_token"],
-                "idempotency_key": f"phlo-mcp-install-{planned['plan_token']}",
-            },
-        )
 
     def get_services(self) -> dict[str, Any] | list[dict[str, Any]]:
         """Fetch the registry of managed services."""
@@ -299,43 +288,6 @@ class PhloApiClient:
     def get_contract(self, table_name: str) -> dict[str, Any] | list[dict[str, Any]]:
         """Fetch the data contract bound to one table."""
         return self._get_json(f"/api/v1/contracts/{table_name}")
-
-    def create_workflow(
-        self,
-        *,
-        domain: str,
-        table: str,
-        unique_key: str,
-        cron: str = "0 */1 * * *",
-        api_base_url: str | None = None,
-        fields: list[str] | None = None,
-        provider: str | None = None,
-    ) -> dict[str, Any] | list[dict[str, Any]]:
-        """Create a scheduled authoring workflow for a table keyed by its unique key."""
-        payload: dict[str, Any] = {
-            "domain": domain,
-            "table": table,
-            "unique_key": unique_key,
-            "cron": cron,
-            "fields": fields or [],
-        }
-        if api_base_url:
-            payload["api_base_url"] = api_base_url
-        if provider:
-            payload["provider"] = provider
-        return self._post_json("/api/v1/authoring/workflows", json=payload)
-
-    def validate_workflow(self, workflow_path: str) -> dict[str, Any] | list[dict[str, Any]]:
-        """Validate a workflow definition file through the authoring API."""
-        return self._post_json(
-            "/api/v1/authoring/workflows/validate", json={"workflow_path": workflow_path}
-        )
-
-    def validate_schema(self, schema_path: str) -> dict[str, Any] | list[dict[str, Any]]:
-        """Validate a schema definition file through the authoring API."""
-        return self._post_json(
-            "/api/v1/authoring/schemas/validate", json={"schema_path": schema_path}
-        )
 
     def list_templates(self) -> dict[str, Any] | list[dict[str, Any]]:
         """List the authoring templates available for workflow creation."""
@@ -595,156 +547,6 @@ class PhloApiClient:
         params = {"metric": metric} if metric else None
         return self._get_object("/api/v1/observability/links/metrics", params=params)
 
-    def _job_of(
-        self, asset_key_path: str, env: Environment, job_name: str | None
-    ) -> str | dict[str, Any]:
-        """The job named, else the one the API picks for the asset, else its refusal."""
-        if job_name is not None:
-            return job_name
-        plan = self.read(f"{asset_path(asset_key_path)}/materialization-estimate", env)
-        return plan if "error" in plan else plan["job_name"]
-
-    def materialize_asset(
-        self,
-        asset_key_path: str,
-        env: Environment,
-        *,
-        job_name: str | None = None,
-        dry_run: bool = True,
-        partition_key: str | None = None,
-        idempotency_key: str | None = None,
-    ) -> dict[str, Any]:
-        """Request a materialization of an asset, dry-run by default.
-
-        Without ``job_name`` the API picks the job, as it does for the Observatory.
-        """
-        job = self._job_of(asset_key_path, env, job_name)
-        if isinstance(job, dict):
-            return job
-        payload: dict[str, Any] = {
-            "job_name": job,
-            "dry_run": dry_run,
-            "idempotency_key": _idempotency_key(idempotency_key),
-        }
-        if partition_key:
-            payload["partition_key"] = partition_key
-        return self._post_object(
-            f"{asset_path(asset_key_path)}/materialize",
-            params=_environment_params(env),
-            json=payload,
-        )
-
-    def retry_run(
-        self,
-        run_id: str,
-        env: Environment,
-        *,
-        dry_run: bool = True,
-        confirmed: bool = False,
-        idempotency_key: str | None = None,
-    ) -> dict[str, Any]:
-        """Retry a failed run from its failure, dry-run by default."""
-        return self._run_action(
-            run_id,
-            env,
-            "retry",
-            # The API only retries a run whose status is FAILURE, so this is the
-            # only expected status that can succeed; it still rejects a run that
-            # changed state before the action.
-            {"expected_status": "FAILURE", "dry_run": dry_run, "confirmed": confirmed},
-            idempotency_key,
-        )
-
-    def cancel_run(
-        self,
-        run_id: str,
-        env: Environment,
-        *,
-        dry_run: bool = True,
-        confirmed: bool = False,
-        reason: str | None = None,
-        idempotency_key: str | None = None,
-    ) -> dict[str, Any]:
-        """Cancel a run that waits or runs, optionally with a reason; dry-run by default.
-
-        The API refuses when the run moved on since its state was read here.
-        """
-        run = self.get_run(run_id, env)
-        if "error" in run:
-            return run
-        payload: dict[str, Any] = {
-            "expected_status": run["status"],
-            "dry_run": dry_run,
-            "confirmed": confirmed,
-        }
-        if reason:
-            payload["reason"] = reason
-        return self._run_action(run_id, env, "cancel", payload, idempotency_key)
-
-    def _run_action(
-        self,
-        run_id: str,
-        env: Environment,
-        action: Literal["retry", "cancel"],
-        payload: dict[str, Any],
-        idempotency_key: str | None,
-    ) -> dict[str, Any]:
-        return self._post_object(
-            f"/api/v1/runs/{quote(run_id, safe='')}/{action}",
-            params=_environment_params(env),
-            json={**payload, "idempotency_key": _idempotency_key(idempotency_key)},
-        )
-
-    def backfill_asset(
-        self,
-        asset_key_path: str,
-        env: Environment,
-        *,
-        job_name: str | None = None,
-        dry_run: bool = True,
-        confirmed: bool = False,
-        selection: Literal["explicit", "latest", "all"] = "explicit",
-        partitions: list[str] | None = None,
-        idempotency_key: str | None = None,
-    ) -> dict[str, Any]:
-        """Request a partitioned backfill of an asset, dry-run by default."""
-        job = self._job_of(asset_key_path, env, job_name)
-        if isinstance(job, dict):
-            return job
-        payload: dict[str, Any] = {
-            "job_name": job,
-            "selection": selection,
-            "dry_run": dry_run,
-            "confirmed": confirmed,
-            "idempotency_key": _idempotency_key(idempotency_key),
-        }
-        if partitions:
-            payload["partitions"] = partitions
-        return self._post_object(
-            f"{asset_path(asset_key_path)}/backfill",
-            params=_environment_params(env),
-            json=payload,
-        )
-
-    def set_schedule(self, schedule_id: str, env: Environment, *, running: bool) -> dict[str, Any]:
-        """Start or stop a schedule, unless its state changes in between."""
-        page = self.read("/api/v1/schedules", env)
-        if "error" in page:
-            return page
-        found = next((item for item in page["items"] if item["id"] == schedule_id), None)
-        if found is None:
-            return _failed("phlo.resource.not_found", f"No schedule {schedule_id!r} in {env}.")
-        return self.change(
-            "POST",
-            f"/api/v1/schedules/{quote(schedule_id, safe='')}/{'resume' if running else 'pause'}",
-            env,
-            json={
-                "idempotency_key": _idempotency_key(None),
-                "expected_status": found["status"],
-                "confirmed": True,
-            },
-        )
-
     # Transport failures are returned as {"error": ...} payloads instead of being
     # raised, so every tool call yields a structured envelope the agent can act
     # on rather than crashing the MCP request.
@@ -787,6 +589,7 @@ class PhloApiClient:
         *,
         json: dict[str, Any],
         params: dict[str, Any] | None = None,
+        timeout: float = 30.0,
     ) -> dict[str, Any] | list[dict[str, Any]]:
         url = f"{self.api_base_url}{path}"
         with self._tracer.start_as_current_span(
@@ -798,7 +601,7 @@ class PhloApiClient:
         ):
             try:
                 response = httpx.post(
-                    url, params=params, json=json, headers=self.headers, timeout=30.0
+                    url, params=params, json=json, headers=self.headers, timeout=timeout
                 )
                 response.raise_for_status()
                 return response.json()
@@ -811,41 +614,10 @@ class PhloApiClient:
         *,
         json: dict[str, Any],
         params: dict[str, Any] | None = None,
+        timeout: float = 30.0,
     ) -> dict[str, Any]:
         """Post to an endpoint whose response contract is a JSON object."""
-        payload = self._post_json(path, json=json, params=params)
-        if not isinstance(payload, dict):
-            raise TypeError(f"Expected JSON object from {path}, got {type(payload).__name__}")
-        return payload
-
-    def _send_object(
-        self,
-        method: str,
-        path: str,
-        *,
-        params: dict[str, Any],
-        json: dict[str, Any] | None,
-        headers: dict[str, str],
-    ) -> dict[str, Any]:
-        """Call an endpoint with its own headers and an optional JSON body."""
-        url = f"{self.api_base_url}{path}"
-        with self._tracer.start_as_current_span(
-            f"http.client {method}",
-            attributes={"http.request.method": method, "url.full": url},
-        ):
-            try:
-                response = httpx.request(
-                    method,
-                    url,
-                    params=params,
-                    json=json,
-                    headers={**self.headers, **headers},
-                    timeout=30.0,
-                )
-                response.raise_for_status()
-                payload = response.json()
-            except httpx.HTTPError as exc:
-                return {"error": map_httpx_error(exc).to_payload()}
+        payload = self._post_json(path, json=json, params=params, timeout=timeout)
         if not isinstance(payload, dict):
             raise TypeError(f"Expected JSON object from {path}, got {type(payload).__name__}")
         return payload

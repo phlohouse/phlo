@@ -3740,17 +3740,6 @@
           "required": false
         },
         {
-          "alias": "PHLO_MCP_ENABLE_WRITE_TOOLS",
-          "annotation": "<class 'bool'>",
-          "default": false,
-          "description": "With true, agents can also change things, and not only read.",
-          "environment_names": [
-            "PHLO_MCP_ENABLE_WRITE_TOOLS"
-          ],
-          "name": "enable_write_tools",
-          "required": false
-        },
-        {
           "alias": "PHLO_MCP_HOST",
           "annotation": "<class 'str'>",
           "default": "127.0.0.1",
@@ -3770,6 +3759,17 @@
             "PHLO_MCP_PORT"
           ],
           "name": "port",
+          "required": false
+        },
+        {
+          "alias": "PHLO_MCP_READ_ONLY",
+          "annotation": "<class 'bool'>",
+          "default": false,
+          "description": "With true, agents can only read, and not ask for changes.",
+          "environment_names": [
+            "PHLO_MCP_READ_ONLY"
+          ],
+          "name": "read_only",
           "required": false
         },
         {

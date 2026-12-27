@@ -1154,6 +1154,25 @@ class TerminalConfig(BaseModel):
     )
 
 
+#: What happens when an agent asks for an action: it runs, a person decides, or it is refused.
+AgentLevel = Literal["auto", "ask", "never"]
+
+
+class AgentsConfig(BaseModel):
+    """What agents may do without a person, by action."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    actions: dict[
+        Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_.]{0,127}$")], AgentLevel
+    ] = Field(
+        default_factory=dict,
+        description=(
+            "`auto` runs an action at once, `ask` waits until a person approves it in "
+            "Observatory, and `never` refuses it. An action that is not here is `ask`."
+        ),
+    )
+
+
 class AssistantConfig(BaseModel):
     """The language models that Observatory may ask, and what they may be shown."""
 
@@ -1293,6 +1312,8 @@ class ProjectConfig(BaseModel):
     terminal: TerminalConfig = Field(default_factory=TerminalConfig)
     # A language model that helps in Observatory. Off, and shown no rows, errors or logs.
     assistant: AssistantConfig = Field(default_factory=AssistantConfig)
+    # What agents may do without a person. Without exceptions, a person approves every change.
+    agents: AgentsConfig = Field(default_factory=AgentsConfig)
     # Opt-in alerting; absent means phlo sends no alerts.
     alerts: AlertsConfig | None = None
     # Opt-in external secret manager; absent keeps secrets in the project.

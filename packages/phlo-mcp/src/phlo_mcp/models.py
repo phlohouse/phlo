@@ -1,8 +1,7 @@
 """Typed MCP response models for Phlo tool contracts.
 
-Read tools answer through ToolEnvelope and guarded write tools through
-WriteToolEnvelope, both reporting failures as structured ErrorPayload instead
-of raw HTTP exceptions. ToolContract and PromptContract back tool
+Tools answer through ToolEnvelope, which reports failures as a structured
+ErrorPayload instead of raw HTTP exceptions. ToolContract and PromptContract back tool
 self-introspection, including the scope a tool requires.
 """
 
@@ -10,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 
 class ErrorPayload(BaseModel):
@@ -27,24 +26,6 @@ class ToolEnvelope(BaseModel):
     """Common MCP response envelope for API-backed tools."""
 
     api_base_url: str | None = None
-    payload: Any = None
-    error: ErrorPayload | None = None
-
-
-class AuditContext(BaseModel):
-    """Audit metadata emitted by guarded write tools."""
-
-    operation: str
-    target: dict[str, Any] = Field(default_factory=dict)
-    dry_run: bool
-    authenticated: bool
-    api_base_url: str
-
-
-class WriteToolEnvelope(BaseModel):
-    """Common MCP response envelope for guarded write tools."""
-
-    audit_context: AuditContext
     payload: Any = None
     error: ErrorPayload | None = None
 

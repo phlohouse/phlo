@@ -3,17 +3,13 @@
 from __future__ import annotations
 
 import ipaddress
-from datetime import UTC, datetime
-from pathlib import Path
-from typing import Any
 
 from mcp.server.mcpserver import MCPServer
-from phlo.audit.operations import append_operation, operations_log
 
 from phlo_mcp._server_prompts import _register_prompts
 from phlo_mcp._server_resources import _register_resources
-from phlo_mcp._tools_lakehouse import _register_lakehouse_change_tools, _register_lakehouse_tools
-from phlo_mcp._tools_operations import _register_write_tools
+from phlo_mcp._tools_actions import _register_action_tools
+from phlo_mcp._tools_lakehouse import _register_lakehouse_tools
 from phlo_mcp._tools_platform import _register_platform_tools
 from phlo_mcp._tools_project import _register_project_tools
 from phlo_mcp._tools_query import _register_query_tools
@@ -23,32 +19,8 @@ from phlo_mcp.api_client import PhloApiClient
 from phlo_mcp.config import McpConfig, config_from_env
 from phlo_mcp.tracing import get_tracer
 
-_PROJECT_WRITE_TOOLS = frozenset(
-    {
-        "ask_for_model_review",
-        "create_workflow",
-        "lint_project",
-        "save_model_change",
-        "try_model_change",
-        "validate_schema",
-        "validate_workflow",
-    }
-)
-_OPERATE_TOOLS = frozenset(
-    {
-        "backfill_asset",
-        "cancel_run",
-        "create_branch",
-        "create_incident",
-        "decide_held_run",
-        "delete_branch",
-        "materialize_asset",
-        "retry_failed_run",
-        "set_schedule",
-        "undrop_table",
-        "update_incident",
-    }
-)
+# These do whatever is on the list, and each action on it asks for its own scope.
+_ASKS_FOR_ITS_OWN = frozenset({"do_action", "do_plan", "read_with_action"})
 
 
 def create_server(config: McpConfig | None = None) -> MCPServer:
@@ -71,36 +43,10 @@ def create_server(config: McpConfig | None = None) -> MCPServer:
     tracer = get_tracer()
     client = PhloApiClient(resolved)
 
-    def _write_audit_context(
-        operation: str, target: dict[str, Any], dry_run: bool
-    ) -> dict[str, Any]:
-        return {
-            "operation": operation,
-            "target": target,
-            "dry_run": dry_run,
-            "authenticated": bool(resolved.api_token),
-            "api_base_url": client.api_base_url,
-        }
-
-    def _append_audit_record(audit_context: dict[str, Any]) -> None:
-        try:
-            record = {
-                "timestamp": datetime.now(UTC).isoformat(),
-                "surface": "phlo-mcp",
-                **audit_context,
-            }
-            append_operation(operations_log(Path.cwd()), record)
-        except OSError:
-            # Audit logging is best-effort: a read-only or missing workspace
-            # must never fail the tool call that produced the record.
-            return
-
     def _required_scope_for_tool(tool_name: str) -> str | None:
-        if tool_name in _PROJECT_WRITE_TOOLS:
+        if tool_name == "lint_project":
             return "project:write"
-        if tool_name == "install_plugin":
-            return "admin"
-        return "lakehouse:operate" if tool_name in _OPERATE_TOOLS else "lakehouse:read"
+        return None if tool_name in _ASKS_FOR_ITS_OWN else "lakehouse:read"
 
     _register_resources(client, mcp, _required_scope_for_tool)
 
@@ -120,10 +66,7 @@ def create_server(config: McpConfig | None = None) -> MCPServer:
 
     _register_lakehouse_tools(client, tracer, mcp)
 
-    # Off unless asked for. The API still decides what the caller may do.
-    if resolved.enable_write_tools:
-        _register_write_tools(_write_audit_context, _append_audit_record, client, tracer, mcp)
-        _register_lakehouse_change_tools(_write_audit_context, _append_audit_record, client, mcp)
+    _register_action_tools(client, mcp, read_only=resolved.read_only)
 
     return mcp
 

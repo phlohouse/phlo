@@ -32,7 +32,7 @@ def _config_payload(config: Any) -> dict[str, Any]:
     return {
         "api_base_url": config.api_base_url,
         "api_token": "***" if config.api_token else None,
-        "enable_write_tools": config.enable_write_tools,
+        "read_only": config.read_only,
         "transport": config.transport,
         "host": config.host,
         "port": config.port,
@@ -56,7 +56,7 @@ def _mcp_runtime() -> tuple[Any, Any, Any]:
 @click.option("--transport", type=click.Choice(["stdio", "streamable-http"]))
 @click.option("--api-base-url")
 @click.option("--api-token")
-@click.option("--enable-write-tools", is_flag=True)
+@click.option("--read-only", is_flag=True, help="Leave out the tools that ask for changes.")
 @click.option("--host")
 @click.option("--port", type=int)
 @click.option("--path", "streamable_http_path")
@@ -64,7 +64,7 @@ def serve_cmd(
     transport: str | None,
     api_base_url: str | None,
     api_token: str | None,
-    enable_write_tools: bool,
+    read_only: bool,
     host: str | None,
     port: int | None,
     streamable_http_path: str | None,
@@ -75,7 +75,7 @@ def serve_cmd(
     config = McpConfig(
         api_base_url=(api_base_url or env.api_base_url).rstrip("/"),
         api_token=api_token if api_token is not None else env.api_token,
-        enable_write_tools=enable_write_tools or env.enable_write_tools,
+        read_only=read_only or env.read_only,
         transport=transport or env.transport,
         host=host or env.host,
         port=port if port is not None else env.port,
@@ -140,15 +140,15 @@ def prompts_cmd(output_json: bool) -> None:
 @mcp_group.command("install")
 @click.argument("client", type=click.Choice(["claude-code", "amp", "cursor", "vscode"]))
 @click.option(
-    "--enable-write-tools",
+    "--read-only",
     is_flag=True,
-    help="Also give the client the tools that change the lakehouse, such as materialize_asset.",
+    help="Leave out the tools that ask for changes.",
 )
 @click.option("--dry-run", is_flag=True, help="Print the config that would be written.")
 @click.option("--json", "output_json", is_flag=True, help="Emit machine-readable JSON.")
-def install_cmd(client: str, enable_write_tools: bool, dry_run: bool, output_json: bool) -> None:
+def install_cmd(client: str, read_only: bool, dry_run: bool, output_json: bool) -> None:
     """Print or write an MCP client configuration snippet."""
-    launch = _server_launch(Path.cwd(), write_tools=enable_write_tools)
+    launch = _server_launch(Path.cwd(), read_only=read_only)
     target, key, entry = _client_config(client, launch)
     if not dry_run:
         _write_client_config(target, key, entry)
@@ -183,15 +183,15 @@ def _uv_project(start: Path) -> Path | None:
     return None
 
 
-def _server_launch(start: Path, *, write_tools: bool = False) -> dict[str, Any]:
+def _server_launch(start: Path, *, read_only: bool = False) -> dict[str, Any]:
     """How an MCP client, started outside any virtual environment, runs the server.
 
     A uv project's ``phlo`` is only on PATH through ``uv run``, and the client
     may start the server from another directory, so name the project.
     """
     serve = ["mcp", "serve", "--transport", "stdio"]
-    if write_tools:
-        serve.append("--enable-write-tools")
+    if read_only:
+        serve.append("--read-only")
     project = _uv_project(start) if shutil.which("uv") else None
     if project is not None:
         return {"command": "uv", "args": ["run", "--directory", str(project), "phlo", *serve]}

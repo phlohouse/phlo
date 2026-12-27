@@ -28,6 +28,7 @@ vi.mock('@tanstack/react-router', () => ({
       panelErrors: [],
       activity: activity(),
       services: [],
+      asked: 0,
       me: {
         principal_type: 'user',
         subject: 'shell-test',

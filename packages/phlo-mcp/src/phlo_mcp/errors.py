@@ -69,7 +69,7 @@ def map_httpx_error(exc: httpx.HTTPError) -> PhloMcpError:
             message=detail.get("message") or f"phlo-api returned HTTP {status_code}",
             hint=detail.get("hint")
             or detail.get("error")
-            or _HINTS.get(status_code)
+            or _hint_for(status_code, detail.get("code"))
             or "Check phlo-api logs and the requested resource identifier.",
             retryable=status_code in {429, 500, 502, 503, 504},
         )
@@ -93,6 +93,12 @@ def map_httpx_error(exc: httpx.HTTPError) -> PhloMcpError:
         hint="Inspect the MCP server logs for the original exception.",
         retryable=False,
     )
+
+
+def _hint_for(status_code: int, code: str | None) -> str | None:
+    if code == "never_for_agents":
+        return "The person can change it in Observatory: Agent requests, What agents may do."
+    return _HINTS.get(status_code)
 
 
 def _http_error_detail(response: httpx.Response) -> dict[str, str]:

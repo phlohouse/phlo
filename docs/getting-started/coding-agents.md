@@ -1,6 +1,6 @@
 # Use Phlo with coding agents
 
-This page sets up a coding agent, such as Claude Code, Cursor or Codex, to work on a Phlo project. The agent gets two things: documentation it can read as plain text, and, if you want it, an MCP server that reads your running lakehouse.
+This page sets up a coding agent, such as Claude Code, Cursor or Codex, to work on a Phlo project. The agent gets two things: documentation it can read as plain text, and, if you want it, an MCP server that reads your running lakehouse and can ask you to approve changes.
 
 ## Give the agent the docs
 
@@ -59,7 +59,7 @@ uv run phlo services add mcp
 uv run phlo mcp install claude-code
 ```
 
-The client names are `claude-code`, `cursor`, `vscode` and `amp`. Add `--dry-run` to see the configuration without writing it. The command adds phlo to the client's configuration in your home directory and keeps your other settings. A settings file with comments stays as it is: the command prints the lines to add. For `vscode` the file is `~/.copilot/mcp-config.json`, which the agents in VS Code share, and the server it starts belongs to the project you ran it in.
+The client names are `claude-code`, `cursor`, `vscode` and `amp`. Add `--dry-run` to see the configuration without writing it. The command adds phlo to the client's configuration in your home directory and keeps your other settings. If a settings file has comments, the command leaves it as it is and prints the lines for you to add. For `vscode` the file is `~/.copilot/mcp-config.json`, which the agents in VS Code share, and the server it starts belongs to the project where you ran the command.
 
 Check what the agent will see:
 
@@ -67,13 +67,15 @@ Check what the agent will see:
 uv run phlo mcp tools
 ```
 
-The server only reads by default. To let the agent also run assets, change schedules, approve held runs, use branches, record incidents and draft models, install it with `--enable-write-tools`:
+The agent can look at everything that you can see. It can also ask to do anything that you can do in Observatory or with the `phlo` command, such as loading a table, changing a model or merging a branch. Unless you let an action run at once, it waits in Observatory until you approve it, under **Agent requests**. [Let an agent work](../guides/let-agents-ask.md) shows how both work.
+
+To give the agent only the tools that read:
 
 ```bash
-uv run phlo mcp install claude-code --enable-write-tools
+uv run phlo mcp install claude-code --read-only
 ```
 
-If your project has sign-in, those tools also need an API token. See the [`phlo-mcp` README](../../packages/phlo-mcp/README.md) for every tool, its scope, and what stays with a person.
+If your project has sign-in, the server needs an API token. See the [`phlo-mcp` README](../../packages/phlo-mcp/README.md) for every tool and its scope.
 
 ## What to tell the agent
 

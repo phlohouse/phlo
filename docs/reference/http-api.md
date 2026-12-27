@@ -16,13 +16,31 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 - `http://localhost:4000/docs` shows the parameters and answers of each one, and lets you try it.
 - The API is alpha: it can still change between releases. The [stability policy](stability-policy.md) has the rules.
 
-## Endpoints (320)
+## Endpoints (329)
 
 ### action-availability
 
 | Request | What it does |
 | --- | --- |
 | `GET /api/v1/action-availability` | Say which actions you can take now, and why the others are not possible. |
+
+### action-requests
+
+| Request | What it does |
+| --- | --- |
+| `GET /api/v1/action-requests` | List what agents asked for, newest first: yours, or everyone's where you could do it. |
+| `POST /api/v1/action-requests` | Ask for one action, or for several in order. A person approves it first, unless the project lets all of it run. |
+| `GET /api/v1/action-requests/{request_id}` | Read one request: what it changes, what was decided, and how far it is. |
+| `POST /api/v1/action-requests/{request_id}/decide` | Approve a request, which does it as you, or reject it. |
+| `POST /api/v1/action-requests/{request_id}/undo` | Take back what a request did, where phlo has a way. |
+
+### actions
+
+| Request | What it does |
+| --- | --- |
+| `GET /api/v1/actions` | Search everything that can be done in Observatory and with the phlo command. |
+| `GET /api/v1/actions/{name}` | Say what one action takes. |
+| `POST /api/v1/actions/{name}/look` | Do an action that only reads, with your own rights. |
 
 ### activity
 
@@ -49,6 +67,12 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `DELETE /api/v1/admin/service-accounts/{subject}` | Stop a program's account from working. |
 | `GET /api/v1/admin/settings` | Read the settings that an administrator can change in Observatory. |
 | `PUT /api/v1/admin/settings` | Change the settings that an administrator can change in Observatory. |
+
+### agents
+
+| Request | What it does |
+| --- | --- |
+| `PUT /api/v1/agents/levels` | Say which actions an agent may do at once, has to ask for, or never does. |
 
 ### alerts
 

@@ -121,6 +121,7 @@ MUTATION_COMMANDS: frozenset[str] = frozenset(
         "alerts.configure",
         "assistant.configure",
         "settings.set",
+        "agents.set",
     }
 )
 
@@ -232,6 +233,7 @@ COMMAND_RESOURCE_MAP: dict[str, str] = {
     "alerts.configure": "infrastructure",
     "assistant.configure": "infrastructure",
     "settings.set": "infrastructure",
+    "agents.set": "infrastructure",
 }
 
 COMMAND_ACTION_MAP: dict[str, str] = {
@@ -288,6 +290,7 @@ COMMAND_ACTION_MAP: dict[str, str] = {
     "upgrade.rollback": "lakehouse.rollback",
     "secrets.set": "secrets.write",
     "settings.set": "infrastructure.configure",
+    "agents.set": "infrastructure.configure",
     "secrets.unset": "secrets.write",
     "secrets.encrypt": "secrets.encrypt",
     "secrets.decrypt": "secrets.decrypt",

@@ -326,6 +326,18 @@ class SettingChanges(_Details):
         return ", ".join(change.partition("=")[0] for change in self.changes)
 
 
+class AgentLevels(_Details):
+    """What agents may do, each written as ``phlo agents set`` takes it."""
+
+    levels: list[
+        Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_.]{0,127}=(?:auto|ask|never)$")]
+    ] = Field(min_length=1, max_length=500)
+
+    @property
+    def names_it(self) -> str:
+        return ", ".join(self.levels[:20])
+
+
 class TablesToTidy(_Details):
     """Tables to tidy, and how old a version must be to go."""
 
@@ -958,6 +970,14 @@ KINDS: dict[str, HostJobKind] = {
             title="Change settings",
             details=SettingChanges,
             command=lambda details: Command(["settings", "set", *details.changes, "--json"]),
+        ),
+        HostJobKind(
+            name="agents.set",
+            title="Change what agents may do",
+            details=AgentLevels,
+            command=lambda details: Command(["agents", "set", *details.levels, "--json"]),
+            # The API knows which actions there are, and which of them always wait for a person.
+            own_route=True,
         ),
         HostJobKind(
             name="assistant.look",

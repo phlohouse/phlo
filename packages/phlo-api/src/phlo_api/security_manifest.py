@@ -123,6 +123,25 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         any_signed_in=True,
     ),
     *_specs(
+        ("v1_actions", "v1_action", "v1_action_requests", "v1_action_request"),
+        action=CanonicalAction.PLATFORM_METADATA_READ.value,
+        resource_type="platform_metadata",
+        # The list says what phlo can do, and people see the requests that are theirs.
+        any_signed_in=True,
+    ),
+    *_specs(
+        (
+            "v1_action_look",
+            "v1_action_request_create",
+            "v1_action_request_decide",
+            "v1_action_request_undo",
+        ),
+        action=CanonicalAction.PLATFORM_METADATA_READ.value,
+        resource_type="platform_metadata",
+        # Each action asks for its own rights, of whoever asks and of whoever approves.
+        any_signed_in=True,
+    ),
+    *_specs(
         ("v1_environments", "v1_action_availability"),
         action=CanonicalAction.PLATFORM_METADATA_READ.value,
         resource_type="platform_metadata",
@@ -221,6 +240,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
     *_specs(
         (
             "v1_admin_settings_put",
+            "v1_agent_levels_put",
             "v1_assistant_test",
             "v1_admin_access_change",
             "v1_admin_service_account_create",

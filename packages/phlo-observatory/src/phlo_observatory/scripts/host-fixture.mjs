@@ -393,6 +393,7 @@ export function hostAnswers() {
       .filter((one) => names.includes(one.service))
       .forEach((one) => Object.assign(one, to))
   const does = {
+    'agents.set': () => undefined,
     'services.stop': ({ services: names }) => turn(names, down),
     'services.start.chosen': ({ services: names }) => turn(names, running),
     'storage.use.r2': ({ address, folder }) =>

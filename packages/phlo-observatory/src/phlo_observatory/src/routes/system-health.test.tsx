@@ -159,7 +159,7 @@ it('says how to start the helper when nobody looks', () => {
 })
 
 it('puts a number beside the page in the menu', () => {
-  expect(navBadges(null, [], health).lakehouse).toEqual([
+  expect(navBadges(null, [], health, 0).lakehouse).toEqual([
     {
       count: 1,
       tone: 'bad',
@@ -167,5 +167,17 @@ it('puts a number beside the page in the menu', () => {
       page: '/system-health',
     },
   ])
-  expect(navBadges(null, null, null)).toEqual({ runs: [], lakehouse: [] })
+  expect(navBadges(null, null, null, 0)).toEqual({
+    home: [],
+    runs: [],
+    lakehouse: [],
+  })
+  expect(navBadges(null, null, null, 2).home).toEqual([
+    {
+      count: 2,
+      tone: 'warn',
+      says: '2 agent requests to decide about',
+      page: '/requests',
+    },
+  ])
 })

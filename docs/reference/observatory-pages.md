@@ -18,6 +18,8 @@ When memory or a disk runs short, that is a line under what needs someone.
 
 [Monitor and debug](../guides/monitor-and-debug.md#7-look-in-the-browser) says how to go from a problem to its cause.
 
+**Agent requests**, below Home in the menu, has what agents want to change. [Approve or reject it](../guides/let-agents-ask.md), undo it later, and choose what an agent may do without you.
+
 ## Data
 
 | Page | What you do there |

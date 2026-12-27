@@ -1,0 +1,560 @@
+"""What agents can do, what they ask for, and what a person's yes does."""
+
+from __future__ import annotations
+
+import json
+import sys
+import time
+from collections import OrderedDict
+from collections.abc import Callable, Iterator
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any, cast
+
+import pytest
+import yaml
+from fastapi.testclient import TestClient
+from phlo.hostjobs import store as host_store
+from phlo.hostjobs.kinds import KINDS
+from security_test_support import authenticated_client, client_that_stays
+
+from phlo_api.actions import catalogue as listed
+from phlo_api.actions import kept, requests, words
+from phlo_api.actions.levels import may_be_auto
+from phlo_api.actions.signing import SIGNED_ACTIONS
+from phlo_api.api import operation_controls
+from phlo_api.main import app
+from phlo_api.security_manifest import HTTP_ROUTE_KEY_MANIFEST
+
+LIST = {"env": "dev", "name": "Daily", "tables": ["orders"]}
+
+
+@pytest.fixture
+def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setattr(operation_controls, "_RATE_LIMITS", OrderedDict())
+    monkeypatch.setattr(operation_controls, "get_authorization_mode", lambda: "required")
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.setenv(
+        "PHLO_V1_ENVIRONMENTS",
+        json.dumps({"dev": {"dagster_location": "phlo", "nessie_ref": "main"}}),
+    )
+    (tmp_path / "phlo.yaml").write_text("name: shop\n")
+    (tmp_path / "workflows").mkdir()
+    (tmp_path / "workflows/shop.py").write_text("import phlo\n")
+    _helper(tmp_path)
+    _here(monkeypatch, None)
+    return tmp_path
+
+
+def _helper(root: Path) -> None:
+    state = host_store.HelperState(seen_at=datetime.now(UTC), version="1", process=1)
+    host_store.write_private(root / host_store.RECORDS / "helper.json", state.model_dump_json())
+
+
+def _here(monkeypatch: pytest.MonkeyPatch, why_not: str | None) -> None:
+    """Whether the page is open at the lakehouse's own computer."""
+    for name in ("phlo_api.api.v1_host_jobs", "phlo_api.actions.doing"):
+        monkeypatch.setattr(sys.modules[name], "why_not_from_here", lambda *_: why_not)
+
+
+@pytest.fixture
+def admin(root: Path) -> Iterator[TestClient]:
+    with client_that_stays("admin") as client:
+        yield client
+
+
+def _levels(root: Path, **levels: str) -> None:
+    text = {"name": "shop", "agents": {"actions": levels}}
+    (root / "phlo.yaml").write_text(yaml.safe_dump(text))
+
+
+def _step(action: str, **arguments: Any) -> dict[str, Any]:
+    return {"action": action, "arguments": arguments}
+
+
+def _ask(client: TestClient, *steps: dict[str, Any], **more: Any) -> Any:
+    title = {"title": "Two things"} if len(steps) > 1 else {}
+    body = {"steps": list(steps), "why": "It helps.", "through": "mcp"} | title | more
+    return client.post("/api/v1/action-requests", json=body)
+
+
+def _decide(client: TestClient, request: Any, decision: str = "approve", **more: Any) -> Any:
+    body = {"decision": decision, **more}
+    return client.post(f"/api/v1/action-requests/{request['id']}/decide", json=body)
+
+
+def _read(client: TestClient, request: Any) -> Any:
+    return client.get(f"/api/v1/action-requests/{request['id']}").json()
+
+
+def _until(client: TestClient, request: Any, *states: str) -> Any:
+    ends = time.monotonic() + 20
+    while time.monotonic() < ends:
+        now = _read(client, request)
+        if now["state"] in states:
+            return now
+        # reason: the work runs in the API's own loop, on another thread, and tells nobody.
+        time.sleep(0.05)
+    raise AssertionError(f"It never became {states}: {now}")
+
+
+def _until_true(check: Callable[[], Any]) -> Any:
+    ends = time.monotonic() + 20
+    while time.monotonic() < ends:
+        if found := check():
+            return found
+        # reason: the work runs in the API's own loop, on another thread, and tells nobody.
+        time.sleep(0.05)
+    raise AssertionError("It never happened")
+
+
+def _finish(root: Path, kind: str, state: Any = "done", said: str | None = None) -> dict[str, Any]:
+    """Do as the helper does with a job that was asked for, and give what it was told."""
+
+    def asked() -> Any:
+        waiting = (request for _, request in host_store.requests(root) if request is not None)
+        return next((request for request in waiting if request.kind == kind), None)
+
+    request = _until_true(asked)
+    job = host_store.find(root, request.id)
+    assert job is not None
+    job.state, job.said = state, said
+    host_store.keep(root, job)
+    host_store.discard(root, f"{request.id}.json")
+    return request.details
+
+
+# -- the list ------------------------------------------------------------------------------
+
+
+def test_everything_that_a_person_can_do_is_on_the_list() -> None:
+    """A new route or a new job of the lakehouse's computer has to be put in words.py."""
+    app.openapi()
+    specs = HTTP_ROUTE_KEY_MANIFEST.items()
+    routes = {spec.operation_name for _, spec in specs}
+    changing = {spec.operation_name for (method, _), spec in specs if method not in {"GET", "HEAD"}}
+    known = words.CHANGES.keys() | words.ONLY_LOOKS | words.NOT_OFFERED.keys()
+    assert not changing - known, "Say in words.py what these do, or why agents do not get them"
+    assert not known - routes - KINDS.keys(), "These are gone"
+
+    kinds = {action.kind for action in listed.catalogue(app).values() if action.kind}
+    theirs = kinds | words.OWN_WAY.keys() | words.NOT_OFFERED.keys()
+    assert not KINDS.keys() - theirs, "Say in words.py what these jobs are, or their own way"
+    assert not words.OWN_WAY.keys() - KINDS.keys()
+    assert not set(words.OWN_WAY.values()) - listed.catalogue(app).keys()
+
+
+def test_every_action_says_what_it_is_and_takes() -> None:
+    for action in listed.catalogue(app).values():
+        assert action.title and action.does and action.area, action.name
+        assert action.schema["type"] == "object", action.name
+        assert set(action.secrets) <= action.takes, action.name
+        # An incident is signed only when it is resolved, and then the request itself says so.
+        if action.secrets or action.name in SIGNED_ACTIONS - {"update_incident"}:
+            assert not may_be_auto(action), action.name
+
+
+def test_someone_finds_an_action_in_their_own_words(admin: TestClient) -> None:
+    def names(search: str) -> list[str]:
+        found = admin.get("/api/v1/actions", params={"q": search, "limit": 5}).json()
+        return [item["name"] for item in found["items"]]
+
+    assert "branch_merge" in names("merge branch")
+    assert "services.restart" in names("restart a service")
+    assert "table_rollback" in names("roll back table")
+    everything = admin.get("/api/v1/actions?limit=500").json()
+    assert everything["total"] == len(everything["items"]) == len(listed.catalogue(app))
+
+
+def test_an_action_says_what_it_takes_and_who_decides(root: Path, admin: TestClient) -> None:
+    merge = admin.get("/api/v1/actions/branch_merge").json()
+    assert (merge["level"], merge["may_be_auto"], merge["looks"]) == ("ask", False, False)
+    assert merge["person_gives"] == ["signature"]
+    assert "signature_id" not in merge["takes"]["properties"]
+    assert "idempotency_key" not in merge["takes"]["properties"]
+    # Even a file written by hand cannot let it go by itself.
+    _levels(root, branch_merge="auto", table_list_create="auto", saved_query_delete="never")
+    level = {
+        name: admin.get(f"/api/v1/actions/{name}").json()["level"]
+        for name in ("branch_merge", "table_list_create", "saved_query_delete", "tables")
+    }
+    assert level == {
+        "branch_merge": "ask",
+        "table_list_create": "auto",
+        "saved_query_delete": "never",
+        "tables": "auto",
+    }
+
+
+def test_commands_are_found_too(admin: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    commands = [{"command": "phlo contracts check", "does": "Check contracts", "takes": ["--json"]}]
+    monkeypatch.setattr(sys.modules["phlo_api.api.v1_actions"], "_commands", commands)
+    found = admin.get("/api/v1/actions?q=contracts check").json()
+    assert found["commands"] == commands
+    assert admin.get("/api/v1/actions?q=zebra").json()["commands"] == []
+
+
+# -- reading -------------------------------------------------------------------------------
+
+
+def test_reading_needs_nobody_and_has_your_own_rights(root: Path) -> None:
+    analyst, operator = map(authenticated_client, ("analyst", "operator"))
+    path = {"arguments": {"path": "workflows/shop.py"}}
+    found = operator.post("/api/v1/actions/project_file_text/look", json=path)
+    assert found.json()["result"]["lines"] == ["import phlo"]
+    refused = analyst.post("/api/v1/actions/project_file_text/look", json=path).json()
+    assert refused["works"] is False
+    changes = operator.post("/api/v1/actions/table_list_create/look", json={"arguments": LIST})
+    assert changes.status_code == 409
+
+
+def test_wrong_arguments_are_refused_with_a_reason(admin: TestClient) -> None:
+    unknown = _ask(admin, _step("table_list_create", **LIST, colour="red"))
+    assert unknown.status_code == 422
+    assert "colour" in unknown.text
+    assert _ask(admin, _step("table_list_create", env="dev")).status_code == 422
+    assert _ask(admin, _step("no_such_thing")).status_code == 404
+    signature = _ask(admin, _step("branch_merge", env="dev", signature_id="x"))
+    assert "the person gives that" in signature.text
+    looks = _ask(admin, _step("tables", env="dev"))
+    assert "only reads" in looks.text
+
+
+# -- asking and deciding -------------------------------------------------------------------
+
+
+def test_nothing_happens_until_a_person_says_yes(admin: TestClient) -> None:
+    asked = _ask(admin, _step("table_list_create", name="Daily", tables=["orders"]))
+    assert asked.status_code == 202
+    request = asked.json()
+    assert (request["state"], request["by_itself"]) == ("pending", False)
+    assert request["steps"][0]["target"] == "Daily"
+    assert admin.get("/api/v1/table-lists?env=dev").json()["items"] == []
+    assert admin.get("/api/v1/action-requests").json()["waiting"] == 1
+
+    assert _decide(admin, request).status_code == 202
+    done = _until(admin, request, "done", "failed")
+    assert done["state"] == "done", done
+    assert done["decided_name"]
+    [made] = admin.get("/api/v1/table-lists?env=dev").json()["items"]
+    assert done["steps"][0]["result"]["id"] == made["id"]
+    assert _decide(admin, request).status_code == 409
+    assert admin.get("/api/v1/action-requests").json()["waiting"] == 0
+
+
+def test_a_no_ends_it_and_says_why(admin: TestClient) -> None:
+    request = _ask(admin, _step("table_list_create", **LIST)).json()
+    refused = _decide(admin, request, "reject", reason="We have one").json()
+    assert (refused["state"], refused["reason"]) == ("rejected", "We have one")
+    assert _decide(admin, request).status_code == 409
+
+
+def test_asking_twice_makes_one_request(admin: TestClient) -> None:
+    first = _ask(admin, _step("table_list_create", **LIST)).json()
+    assert _ask(admin, _step("table_list_create", **LIST)).json()["id"] == first["id"]
+    other = LIST | {"name": "Weekly"}
+    second = _ask(admin, _step("table_list_create", **other), key="k").json()
+    _decide(admin, second, "reject")
+    assert _ask(admin, _step("table_list_create", **other), key="k").json()["state"] == "rejected"
+    assert _ask(admin, _step("table_list_create", **other)).json()["id"] != second["id"]
+
+
+def test_nobody_asks_for_or_approves_what_they_may_not_do(admin: TestClient) -> None:
+    analyst, operator = map(authenticated_client, ("analyst", "operator"))
+    settings = _step("services.restart", services=["trino"])
+    assert _ask(operator, settings).status_code == 403
+    request = _ask(admin, settings).json()
+    assert _decide(operator, request).status_code == 403
+    assert _read(admin, request)["state"] == "pending"
+    # An analyst sees only their own.
+    assert analyst.get(f"/api/v1/action-requests/{request['id']}").status_code == 404
+    assert analyst.get("/api/v1/action-requests").json() == {"items": [], "waiting": 0}
+
+
+def test_a_program_cannot_approve(admin: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from phlo.capabilities import AuthPrincipal
+
+    request = _ask(admin, _step("table_list_create", **LIST)).json()
+    for principal in (
+        AuthPrincipal(subject="bot", principal_type="service"),
+        AuthPrincipal(subject="t", principal_type="user", issuer=requests.API_TOKENS),
+    ):
+        with monkeypatch.context() as patch:
+            patch.setattr(requests, "get_request_principal", lambda _, one=principal: one)
+            assert _decide(admin, request).status_code == 403
+            assert _decide(admin, request, "reject").status_code == 403
+
+
+def test_a_token_asks_only_for_what_its_scopes_allow(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tokens = {"looks": {"subject": "agent:looks", "scopes": ["lakehouse:read"]}}
+    monkeypatch.setenv("PHLO_API_TOKENS", json.dumps(tokens))
+    client = authenticated_client("viewer")
+    client.headers.pop("X-Test-Principal")
+    client.headers["Authorization"] = "Bearer looks"
+    assert _ask(client, _step("branch_create", env="dev", name="dev-x")).status_code == 403
+    mine = _ask(client, _step("table_list_create", **LIST))
+    assert mine.status_code == 202
+    assert _decide(client, mine.json()).status_code == 403
+
+
+def test_the_project_can_let_it_or_never_let_it(root: Path, admin: TestClient) -> None:
+    _levels(root, table_list_create="auto", table_list_delete="never")
+    request = _ask(admin, _step("table_list_create", **LIST)).json()
+    assert request["by_itself"] is True
+    done = _until(admin, request, "done", "failed")
+    assert (done["state"], done["decided_name"]) == ("done", None)
+    never = _ask(admin, _step("table_list_delete", env="dev", list_id="x"))
+    assert (never.status_code, never.json()["error"]["code"]) == (403, "never_for_agents")
+    # One step that has to be asked for is enough to ask for all of it.
+    more = _step("table_list_create", **LIST | {"name": "Weekly"})
+    file = _step("project_file_write", path="workflows/new.py", content="x = 1\n")
+    assert _ask(admin, more, file).json()["state"] == "pending"
+
+
+def test_an_admin_sets_what_agents_may_do(root: Path, admin: TestClient) -> None:
+    def put(client: TestClient, **levels: str) -> Any:
+        return client.put("/api/v1/agents/levels", json={"levels": levels})
+
+    assert put(authenticated_client("operator"), table_list_create="auto").status_code == 403
+    assert put(admin, no_such_thing="auto").status_code == 422
+    assert put(admin, branch_merge="auto").status_code == 422
+    job = put(admin, table_list_create="auto", branch_merge="never").json()
+    kept_job = host_store.find(root, job["id"])
+    assert kept_job is not None
+    assert kept_job.details["levels"] == ["branch_merge=never", "table_list_create=auto"]
+
+
+# -- plans ---------------------------------------------------------------------------------
+
+
+def test_a_plan_uses_results_and_stops_before_it_ends_something(admin: TestClient) -> None:
+    delete = _step("table_list_delete", env="dev", list_id={"$ref": "1.id"})
+    request = _ask(admin, _step("table_list_create", **LIST), delete).json()
+    _decide(admin, request)
+    paused = _until(admin, request, "paused", "failed", "done")
+    assert paused["state"] == "paused", paused
+    assert len(admin.get("/api/v1/table-lists?env=dev").json()["items"]) == 1
+    _decide(admin, request)
+    assert _until(admin, request, "done", "failed")["state"] == "done"
+    assert admin.get("/api/v1/table-lists?env=dev").json()["items"] == []
+
+    again = _ask(admin, _step("table_list_create", **LIST), delete).json()
+    _decide(admin, again, run_all=True)
+    assert _until(admin, again, "done", "failed", "paused")["state"] == "done"
+
+
+def test_a_plan_stops_at_the_first_failure(admin: TestClient) -> None:
+    missing = _step("table_list_update", env="dev", list_id="nope", name="X", tables=["a"])
+    request = _ask(admin, missing, _step("table_list_create", **LIST)).json()
+    _decide(admin, request, run_all=True)
+    failed = _until(admin, request, "failed", "done")
+    assert [step["state"] for step in failed["steps"]] == ["failed", "skipped"]
+    assert failed["steps"][0]["said"]
+    assert admin.get("/api/v1/table-lists?env=dev").json()["items"] == []
+
+
+def test_a_plan_can_be_stopped_between_steps(admin: TestClient) -> None:
+    delete = _step("table_list_delete", env="dev", list_id={"$ref": "1.id"})
+    request = _ask(admin, _step("table_list_create", **LIST), delete).json()
+    _decide(admin, request)
+    _until(admin, request, "paused")
+    stopped = _decide(admin, request, "reject").json()
+    assert stopped["state"] == "stopped"
+    assert [step["state"] for step in stopped["steps"]] == ["done", "skipped"]
+
+
+def test_a_step_can_only_use_what_came_before(admin: TestClient) -> None:
+    for text in ("1.id", "2.id", "id"):
+        delete = _step("table_list_delete", env="dev", list_id={"$ref": text})
+        assert _ask(admin, delete).status_code == 422
+    wrong = _step("table_list_delete", env="dev", list_id={"$ref": "1.nothing"})
+    request = _ask(admin, _step("table_list_create", **LIST), wrong).json()
+    _decide(admin, request, run_all=True)
+    failed = _until(admin, request, "failed", "done")
+    assert failed["steps"][1]["said"].startswith("Step 1 gave no nothing. It has id,")
+
+
+# -- the lakehouse's computer --------------------------------------------------------------
+
+
+def test_a_file_shows_what_changes_and_can_be_undone(root: Path, admin: TestClient) -> None:
+    new = _step("project_file_write", path="workflows/shop.py", content="import phlo\nx = 1\n")
+    request = _ask(admin, new).json()
+    [change] = request["steps"][0]["changes"]
+    assert (change["before"], change["after"]) == ("import phlo\n", "import phlo\nx = 1\n")
+    _decide(admin, request)
+    assert _finish(root, "files.write")["content"] == "import phlo\nx = 1\n"
+    done = _until(admin, request, "done", "failed")
+    assert done["way_back"] == ["Change a file of the project"]
+
+    (root / "workflows/shop.py").write_text("import phlo\nx = 1\n")
+    undo = admin.post(f"/api/v1/action-requests/{request['id']}/undo").json()
+    assert undo["undoes"] == request["id"]
+    assert _finish(root, "files.write")["content"] == "import phlo\n"
+    assert _until(admin, undo, "done", "failed")["state"] == "done"
+    assert _read(admin, request)["undone_by"] == undo["id"]
+    again = admin.post(f"/api/v1/action-requests/{request['id']}/undo")
+    assert again.status_code == 409
+
+
+def test_a_file_that_changed_since_is_left_alone(root: Path, admin: TestClient) -> None:
+    from phlo.project_files import digest
+
+    new = _step("project_file_write", path="workflows/shop.py", content="x = 1\n")
+    request = _ask(admin, new).json()
+    (root / "workflows/shop.py").write_text("someone = 'else'\n")
+    _decide(admin, request)
+    # The helper compares it with what the person saw, not with what is there now.
+    assert _finish(root, "files.write", "refused", "It changed")["was"] == digest("import phlo\n")
+    failed = _until(admin, request, "done", "failed")
+    assert (failed["state"], failed["steps"][0]["said"]) == ("failed", "It changed")
+
+
+def test_commands_run_only_from_the_lakehouses_own_computer(
+    root: Path, admin: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    command = _step("command_run", command="phlo contracts check")
+    request = _ask(admin, command).json()
+    _decide(admin, request)
+    assert _finish(root, "commands.run")["command"] == "phlo contracts check"
+    assert _until(admin, request, "done", "failed")["state"] == "done"
+    _here(monkeypatch, "It is open elsewhere.")
+    elsewhere = _ask(admin, command).json()
+    _decide(admin, elsewhere)
+    failed = _until(admin, elsewhere, "done", "failed")
+    assert "own computer" in failed["steps"][0]["said"]
+
+
+def test_a_secret_goes_to_the_job_and_is_kept_nowhere(root: Path, admin: TestClient) -> None:
+    refused = _ask(admin, _step("secrets.set", name="KEY", value="hunter2"))
+    assert "the person gives that" in refused.text
+    request = _ask(admin, _step("secrets.set", name="KEY")).json()
+    assert request["steps"][0]["secrets"] == ["value"]
+    assert _decide(admin, request).status_code == 422
+    _decide(admin, request, secrets={"value": "hunter2"})
+    assert _finish(root, "secrets.set")["value"] == "hunter2"
+    assert _until(admin, request, "done", "failed")["state"] == "done"
+    for path in (root / kept.FOLDER).iterdir():
+        assert b"hunter2" not in path.read_bytes()
+
+
+# -- what phlo remembers -------------------------------------------------------------------
+
+
+def _kept(state: Any = "pending", asked_at: datetime | None = None, **more: Any) -> kept.Request:
+    step = kept.Step(
+        number=1,
+        action="table_list_create",
+        title="T",
+        target=None,
+        area="A",
+        arguments=LIST,
+        ends=False,
+        sign_with=None,
+        secrets=[],
+        changes=[],
+    )
+    return kept.Request(
+        id=more.pop("id", "r1"),
+        title="T",
+        why="W",
+        asked_by="test:admin",
+        asked_name="Admin",
+        through="mcp",
+        asked_at=asked_at or datetime.now(UTC),
+        state=state,
+        steps=[step],
+        **more,
+    )
+
+
+def test_what_nobody_decided_about_expires(root: Path) -> None:
+    store = kept.RequestStore(root)
+    store.add(_kept(asked_at=datetime.now(UTC) - timedelta(days=8)), None)
+    found = store.find("r1")
+    assert found is not None
+    assert found.state == "expired"
+    assert store.waiting(None) == 0
+
+
+def test_a_stopped_api_does_not_leave_it_running(root: Path, monkeypatch: Any) -> None:
+    store = kept.RequestStore(root)
+    store.add(_kept("running"), None)
+    store.change("r1", lambda one: setattr(one.steps[0], "state", "running"))
+    found = store.find("r1")
+    assert found is not None
+    assert found.state == "running"
+    monkeypatch.setattr(kept, "_ALIVE", timedelta(seconds=-1))
+    cut = store.find("r1")
+    assert cut is not None
+    assert (cut.state, cut.steps[0].said) == ("failed", kept.CUT_OFF)
+
+
+def _left_by_the_api(root: Path, job_state: str, *, cut_off: bool, steps: int = 1) -> None:
+    """A request whose job went on when the API stopped."""
+    job = host_store.ask(root, "services.restart", {"services": ["trino"]}, "test:admin")
+    found = host_store.find(root, job.id)
+    assert found is not None
+    found.state = cast(Any, job_state)
+    if job_state in host_store.OVER:
+        found.finished_at = datetime.now(UTC) - timedelta(minutes=1)
+    host_store.keep(root, found)
+    one = _kept("running")
+    first = one.steps[0]
+    first.state, first.job = "running", job.id
+    one.steps += [
+        first.model_copy(update={"number": number, "state": "waiting", "job": None})
+        for number in range(2, steps + 1)
+    ]
+    if cut_off:
+        first.state, first.said = "failed", kept.CUT_OFF
+        kept.end(one, "failed", None)
+    kept.RequestStore(root).add(one, None)
+
+
+@pytest.mark.parametrize("cut_off", [True, False])
+@pytest.mark.parametrize(("job", "ends"), [("done", "done"), ("failed", "failed")])
+def test_it_says_how_a_job_went_that_outlived_the_api(
+    root: Path, admin: TestClient, job: str, ends: str, cut_off: bool
+) -> None:
+    _left_by_the_api(root, job, cut_off=cut_off)
+    listed = admin.get("/api/v1/action-requests").json()["items"][0]
+    assert (listed["state"], listed["steps"][0]["state"]) == (ends, ends)
+    found = _read(admin, {"id": "r1"})
+    assert (found["state"], found["steps"][0]["state"]) == (ends, ends)
+
+
+def test_a_plan_can_go_on_after_a_step_that_started_the_api_again(
+    root: Path, admin: TestClient
+) -> None:
+    _left_by_the_api(root, "done", cut_off=True, steps=2)
+    listed = admin.get("/api/v1/action-requests").json()
+    assert (listed["items"][0]["state"], listed["waiting"]) == ("paused", 1)
+    assert [step["state"] for step in listed["items"][0]["steps"]] == ["done", "waiting"]
+
+
+def test_a_job_that_still_runs_is_not_called_a_failure(root: Path, admin: TestClient) -> None:
+    _left_by_the_api(root, "running", cut_off=True, steps=2)
+    found = _read(admin, {"id": "r1"})
+    assert found["state"] == "running"
+    assert [step["state"] for step in found["steps"]] == ["running", "waiting"]
+
+
+def test_results_fill_the_arguments_of_later_steps() -> None:
+    request = _kept("running")
+    request.steps[0].result = {"items": [{"id": "a"}, {"id": "b"}]}
+    given = {"one": {"$ref": "1.items.1.id"}, "many": [{"$ref": "1.items.0.id"}, "c"]}
+    assert requests._filled(given, request) == {"one": "b", "many": ["a", "c"]}
+
+
+def test_undo_has_a_way_back_only_when_all_of_it_does() -> None:
+    from phlo_api.actions.back import way_back
+
+    request = _kept("done")
+    request.steps[0].state, request.steps[0].result = "done", {"id": "l1"}
+    assert way_back(request) == [("table_list_delete", {"env": "dev", "list_id": "l1"})]
+    other = request.steps[0].model_copy(update={"number": 2, "action": "table_list_delete"})
+    request.steps.append(other)
+    assert way_back(request) is None
