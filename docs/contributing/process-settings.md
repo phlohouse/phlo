@@ -146,6 +146,7 @@ helpers, imported constants, whole-environment copies and iteration separately.
 | `phlo-testing/profile_harness.py` dynamic key snapshots | Internal harness setup/restore; carries test controls and temporary environment updates, not additional supported settings. |
 | `config/env.py`, service init/utils/ports, production preflight | Environment composition and validation. Arbitrary project keys, including nested `PHLO_SETTINGS__*` workflow values, are caller configuration rather than new fixed setting names. Their precedence is unchanged. |
 | Native process manager, dbt subprocesses, API subprocesses and test harnesses | Environment forwarding. Copies preserve unknown third-party and user workflow keys rather than coercing them through a fixed Phlo model. |
+| `phlo-api/assistant/phlo_itself.py` with `_ENVIRONMENT` | Closed list of `PATH`, `HOME`, `VIRTUAL_ENV`, `PYTHONPATH` and `SYSTEMROOT`, the only variables that the process which reads phlo's Python for the chat gets; none are Phlo settings. |
 | Sling connection export and summary iteration | Caller-defined JSON connection names (`PHLO_POSTGRES`, `PHLO_S3` and custom names). These are connection payloads, not supported fixed process-setting declarations. |
 
 [`phlo_env_dynamic_reads_allowlist.json`](../../tests/tooling/phlo_env_dynamic_reads_allowlist.json)
