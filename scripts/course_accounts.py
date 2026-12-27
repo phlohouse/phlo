@@ -167,7 +167,13 @@ class Accounts:
 
     def observatory(self) -> None:
         """Use every page with the tables in the cloud."""
-        self.reader.use_observatory("with the tables in the cloud")
+        self.reader.use_observatory(
+            "with the tables in the cloud",
+            storage=(
+                f"Table files in s3://{self.bucket}/shop/",
+                "Catalogue in MotherDuck, as shop",
+            ),
+        )
 
     def look_at_the_server(self) -> None:
         """The version that was put live uses the same tables."""

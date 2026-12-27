@@ -186,6 +186,17 @@ class Browser:
         finally:
             self.do("close")
 
+    def shows(self, address: str, *words: str) -> None:
+        """Open one page, and miss any of the words that it should show."""
+        self.screenshots.mkdir(parents=True, exist_ok=True)
+        try:
+            self.do("open", self.base)
+            self.do("set", "viewport", "1440", "900")
+            text = self.open(address)["text"]
+        finally:
+            self.do("close")
+        self.problems += [f"{address} does not say {word}" for word in words if word not in text]
+
 
 def main() -> int:
     """Use every page and say what was wrong."""

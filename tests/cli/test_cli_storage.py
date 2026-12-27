@@ -106,7 +106,11 @@ def test_a_store_that_can_move_its_files_says_where_they_are(
     )
     monkeypatch.setattr("phlo.application.discovery.discover_capabilities", lambda: None)
     data = json.loads(CliRunner().invoke(storage.storage_group, ["show", "--json"]).output)["data"]
-    assert data["home"] == {"place": "s3://lake/shop/ at https://nas:9000", "in_project": False}
+    assert data["home"] == {
+        "place": "s3://lake/shop/ at https://nas:9000",
+        "url": "s3://lake/shop/",
+        "in_project": False,
+    }
     result = CliRunner().invoke(storage.storage_group, ["show"])
     assert "The files of the tables are in s3://lake/shop/ at https://nas:9000" in result.output
 

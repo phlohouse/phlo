@@ -482,6 +482,22 @@ def test_a_look_is_answered_from_the_newest_one(looking: Path) -> None:
     assert store.recent(looking) == []
 
 
+def test_an_answer_from_before_new_settings_is_not_given(looking: Path) -> None:
+    store.look(looking, "look", {}, "dana")
+    _work(looking)
+    assert store.look(looking, "look", {}, "dana")[0] is not None
+    # A command in a terminal changed them, so no job says that something happened.
+    (looking / "phlo.yaml").write_text("name: moved\n", encoding="utf-8")
+    assert store.look(looking, "look", {}, "dana") == (None, True)
+    assert store.look(looking, "look", {}, "dana") == (None, True)
+    _work(looking)
+    assert store.look(looking, "look", {}, "dana")[0] is not None
+    # A clock that is wrong does not hide every answer.
+    later = time.time() + 3600
+    os.utime(looking / "phlo.yaml", (later, later))
+    assert store.look(looking, "look", {}, "dana")[0] is not None
+
+
 def test_the_host_looks_again_after_a_change_and_keeps_the_newest_answer(looking: Path) -> None:
     store.look(looking, "look", {}, "dana")
     _work(looking)

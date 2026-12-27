@@ -280,11 +280,18 @@ class Reader:
         if code not in {0, 130, -signal.SIGINT}:
             self.problem(f"the worker ended with {code} after Ctrl-C\n{printed}")
 
-    def use_observatory(self, when: str, *, sends_a_file: bool = False) -> None:
-        """Open and use every page of Observatory in a browser."""
+    def use_observatory(
+        self, when: str, *, sends_a_file: bool = False, storage: tuple[str, ...] = ()
+    ) -> None:
+        """Open and use every page of Observatory in a browser.
+
+        ``storage`` is what its Storage page has to say about where the tables are.
+        """
         print(f"  Observatory {when}", flush=True)
         browser = Browser("http://localhost:3001", self.screenshots / re.sub(r"\W+", "-", when))
         try:
+            if storage:
+                browser.shows("/storage", *storage)
             browser.use()
         except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
             self.problem(f"Observatory {when} could not be used: {exc}")
@@ -854,7 +861,9 @@ def main() -> int:
                     reader.left_out.append(f"{page}: run it with --accounts, by hand")
                 else:
                     read_page(reader, page, accounts=accounts)
-            reader.use_observatory("at the end", sends_a_file=True)
+            reader.use_observatory(
+                "at the end", sends_a_file=True, storage=("Table files in .phlo/ducklake/data/",)
+            )
     finally:
         if accounts:
             accounts.clean_up()

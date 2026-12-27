@@ -168,7 +168,9 @@ function Header({
         found
           ? [
               `${size(found.disk.free_bytes)} free of ${size(found.disk.total_bytes)}`,
-              ...(home ? [`Table files in ${home.place}`] : []),
+              ...(home
+                ? [`Table files in ${home.in_project ? home.place : home.url}`]
+                : []),
               ...(inMotherDuck
                 ? [`Catalogue in MotherDuck, as ${inMotherDuck}`]
                 : []),
