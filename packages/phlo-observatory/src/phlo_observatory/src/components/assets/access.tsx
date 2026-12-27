@@ -417,8 +417,10 @@ export function AccessTab({
 }) {
   const hides = data?.status === 'protected'
   return (
-    <div className="grid min-h-0 grid-cols-1 @4xl:grid-cols-[minmax(0,1fr)_300px]">
-      <section className={cn(pad, 'flex min-w-0 flex-col gap-[22px]')}>
+    <div className="flex flex-col @4xl:flex-row">
+      <section
+        className={cn(pad, 'flex min-w-0 flex-col gap-[22px] @4xl:flex-1')}
+      >
         {data ? (
           <>
             <AccessSummary data={data} />
@@ -443,7 +445,7 @@ export function AccessTab({
           </p>
         )}
       </section>
-      <SidePanel from="pane">
+      <SidePanel name="access" usual={300} from="pane">
         {data ? (
           <>
             <AllowLists data={data} />

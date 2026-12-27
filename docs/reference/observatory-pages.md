@@ -90,4 +90,5 @@ These pages are mostly for administrators.
 - **Ask phlo**, or `Ctrl+J` (`⌘J` on a Mac), opens a chat that can look things up in your lakehouse. It shows once you [choose a model](../guides/ask-phlo.md).
 - `Ctrl+K` (`⌘K` on a Mac) goes to a table, a page or an action.
 - Your name, at the bottom of the menu, has your role. If you have several, [work in one of them](auth-and-access.md#work-in-one-role) there.
+- **Drag the line** beside the menu, Ask phlo, a list or a side panel to give it more or less room, or the line above the terminal. Double-click it for the usual size. With the keyboard, go to the line with `Tab`, move it with the arrow keys, and press `Enter` for the usual size. Each page keeps its own sizes, in your browser.
 - The menu at the top changes the [environment](../guides/set-up-observatory-locally.md#show-more-than-one-environment), if your project has more than one.

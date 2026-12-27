@@ -137,6 +137,7 @@ function ProductsPage() {
         }
       />
       <Split
+        name="data-products"
         side="detail"
         picked={creating || (pick !== undefined && picking.row !== undefined)}
         list={

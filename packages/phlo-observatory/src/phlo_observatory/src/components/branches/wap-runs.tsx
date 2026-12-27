@@ -296,6 +296,7 @@ export function WapObservations({
   const picking = usePicked(data.items, (run) => run.run_id, pick, setPick)
   return (
     <Split
+      name="checked-first"
       side="detail"
       picked={pick !== undefined}
       list={

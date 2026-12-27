@@ -106,6 +106,7 @@ function PagedLoadsInventory({ initial }: { initial: LoadsPage }) {
   const now = data.observed_at
   return (
     <Split
+      name="loads"
       side="detail"
       picked={pick !== undefined && picking.row !== undefined}
       list={

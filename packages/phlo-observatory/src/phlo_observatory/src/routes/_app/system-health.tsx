@@ -74,6 +74,7 @@ function SystemHealthPage() {
       />
       {lines.length ? (
         <Split
+          name="system-health"
           picked={pick !== undefined}
           list={machines.map((machine) => (
             <React.Fragment key={machine.id}>

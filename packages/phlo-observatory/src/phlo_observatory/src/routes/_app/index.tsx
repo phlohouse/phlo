@@ -396,6 +396,7 @@ function Home({
         }
       />
       <Split
+        name="home"
         picked={chosen}
         side="slim"
         list={

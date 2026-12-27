@@ -185,6 +185,7 @@ function IncidentsPage() {
         }
       />
       <Split
+        name="incidents"
         side="detail"
         picked={pick !== undefined && picking.row !== undefined}
         list={

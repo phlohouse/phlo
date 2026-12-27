@@ -92,6 +92,7 @@ export function SuggestedModels({ ideas: all }: { ideas: ModelIdeas }) {
   const idea = picking.row ?? (asking.busy ? undefined : ideas[0])
   return (
     <Split
+      name="suggested-models"
       from="xl"
       picked={picking.row !== undefined && chosen !== undefined}
       list={

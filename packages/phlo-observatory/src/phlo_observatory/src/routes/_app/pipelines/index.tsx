@@ -63,6 +63,7 @@ function PipelinesPage() {
         views={<ViewSwitch current="list" env={env} />}
       />
       <Split
+        name="jobs"
         side="detail"
         picked={pick !== undefined && picking.row !== undefined}
         list={

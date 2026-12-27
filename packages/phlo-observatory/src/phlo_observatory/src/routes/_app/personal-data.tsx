@@ -234,6 +234,7 @@ function Tables({
   )
   return (
     <Split
+      name="personal-data"
       side="slim"
       picked={pick !== undefined}
       list={

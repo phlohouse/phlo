@@ -58,6 +58,7 @@ export function UploadInventory({
   const picking = usePicked(items, (item) => item.upload_id, pick, setPick)
   return (
     <Split
+      name="uploads"
       side="detail"
       picked={pick !== undefined && picking.row !== undefined}
       list={

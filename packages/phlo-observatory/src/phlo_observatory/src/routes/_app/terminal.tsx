@@ -91,7 +91,7 @@ function Ready({ access }: { access: Terminals }) {
       <div className="flex min-h-0 min-w-0 flex-1 max-lg:min-h-[60svh]">
         <TerminalWindow />
       </div>
-      <SidePanel className="lg:w-[280px]" aria-label="About the terminal">
+      <SidePanel name="terminal" usual={280} aria-label="About the terminal">
         <SideSection title="Useful here">
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {useful.map(([command, does]) => (

@@ -392,6 +392,7 @@ function WithPast({
   }
   return (
     <Split
+      name="upgrades"
       picked={pick !== undefined}
       list={
         <>

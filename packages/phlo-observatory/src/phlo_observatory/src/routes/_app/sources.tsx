@@ -225,6 +225,7 @@ function Connected() {
   const picking = usePicked(items, ({ id }) => id, pick, open)
   return (
     <Split
+      name="sources"
       side="detail"
       picked={pick !== undefined && picking.row !== undefined}
       list={

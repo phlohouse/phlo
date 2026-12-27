@@ -1,38 +1,49 @@
 /** A list with what was picked in it beside it. A small screen shows one of the two. */
 import * as React from 'react'
 import { ArrowDownIcon, ArrowLeftIcon, ArrowUpIcon, XIcon } from 'lucide-react'
+import { sized } from '@/lib/sizes'
 import { cn } from '@/lib/utils'
 import { ActionGroup } from '@/components/ui/action-group'
 import { Button } from '@/components/ui/button'
 import { Heading } from '@/components/ui/heading'
+import { ResizeLine } from '@/components/ui/resize'
 import { RowButton } from '@/components/ui/table'
+
+// `--usual` is the width of the part that keeps its own, until someone drags the line.
+const usual = {
+  list: 'lg:[--usual:50%] xl:[--usual:472px] 2xl:[--usual:max(560px,40%)]',
+  slim: 'lg:[--usual:50%] xl:[--usual:472px] 2xl:[--usual:560px]',
+  detail: 'lg:[--usual:420px]',
+}
 
 const room = {
   lg: {
-    list: 'lg:grid-cols-2 xl:grid-cols-[472px_minmax(0,1fr)] 2xl:grid-cols-[minmax(560px,2fr)_minmax(0,3fr)]',
-    slim: 'lg:grid-cols-2 xl:grid-cols-[472px_minmax(0,1fr)] 2xl:grid-cols-[560px_minmax(0,1fr)]',
-    detail: 'lg:grid-cols-[minmax(0,1fr)_minmax(300px,420px)]',
+    first: 'lg:grid-cols-[var(--sized)_0px_minmax(0,1fr)]',
+    last: 'lg:grid-cols-[minmax(0,1fr)_0px_var(--sized)]',
     line: 'lg:border-r lg:border-line',
     shows: 'lg:flex',
+    drags: 'lg:block',
   },
   xl: {
-    list: 'xl:grid-cols-[472px_minmax(0,1fr)] 2xl:grid-cols-[minmax(560px,2fr)_minmax(0,3fr)]',
-    slim: 'xl:grid-cols-[472px_minmax(0,1fr)] 2xl:grid-cols-[560px_minmax(0,1fr)]',
-    detail:
-      'xl:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_400px]',
+    first: 'xl:grid-cols-[var(--sized)_0px_minmax(0,1fr)]',
+    last: 'xl:grid-cols-[minmax(0,1fr)_0px_var(--sized)]',
     line: 'xl:border-r xl:border-line',
     shows: 'xl:flex',
+    drags: 'xl:block',
   },
 }
 
 /** The two panes. Each scrolls by itself, so the list stays where it was. */
 export function Split({
+  name,
   list,
   detail,
   picked,
   side = 'list',
   from = 'lg',
 }: {
+  /** What the width that someone drags it to is kept under, so each page has its own. */
+  name: string
   list: React.ReactNode
   /** Leave it out while there is nothing to show. The list then takes all the room. */
   detail?: React.ReactNode
@@ -47,8 +58,20 @@ export function Split({
   from?: 'lg' | 'xl'
 }) {
   const both = room[from]
+  const last = side === 'detail'
   return (
-    <div className={cn('grid min-h-0 flex-1', detail && both[side])}>
+    <div
+      className={cn(
+        'grid min-h-0 flex-1',
+        detail && [usual[side], last ? both.last : both.first],
+        from === 'xl' && last && 'xl:[--usual:340px] 2xl:[--usual:400px]',
+      )}
+      style={sized(`split-${name}`, {
+        least: '260px',
+        usual: 'var(--usual)',
+        most: 'calc(100% - 280px)',
+      })}
+    >
       <div
         className={cn(
           'min-h-0 min-w-0 flex-col overflow-y-auto',
@@ -58,6 +81,14 @@ export function Split({
       >
         {list}
       </div>
+      {detail ? (
+        <ResizeLine
+          name={`split-${name}`}
+          label={last ? 'Width of the details' : 'Width of the list'}
+          sizes={last ? 'after' : 'before'}
+          className={both.drags}
+        />
+      ) : null}
       {detail ? (
         <div
           className={cn(

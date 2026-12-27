@@ -299,6 +299,7 @@ export function ConnectView({
   const client = picking.row
   return (
     <Split
+      name="connect"
       picked={selected !== undefined}
       list={<ToolList plan={plan} picked={client?.name} onSelect={onSelect} />}
       detail={

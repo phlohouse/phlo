@@ -129,6 +129,7 @@ function Asked({ requests, now }: { requests: AgentRequests; now: string }) {
   if (!requests.items.length && !pick) return <NothingYet />
   return (
     <Split
+      name="requests"
       side="slim"
       picked={pick !== undefined}
       list={

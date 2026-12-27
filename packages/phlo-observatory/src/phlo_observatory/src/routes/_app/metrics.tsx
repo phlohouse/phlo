@@ -202,6 +202,7 @@ function Drafts({
     (picked ? other : undefined)
   return (
     <Split
+      name="metrics"
       picked={picked !== undefined}
       list={
         <>

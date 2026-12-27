@@ -30,6 +30,7 @@ import { dayAndClock, moment, useTimeZone } from '@/lib/time'
 import { useAsk } from '@/lib/use-ask'
 import { useFollowEnd } from '@/lib/use-follow-end'
 import { useRead } from '@/lib/use-read'
+import { sized } from '@/lib/sizes'
 import { cn } from '@/lib/utils'
 import { counted, errorWords, tableName } from '@/lib/words'
 import { useAssistant } from '@/components/ask/assistant'
@@ -40,6 +41,7 @@ import { Markdown } from '@/components/notebooks/markdown'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Fold } from '@/components/ui/fold'
 import { Heading } from '@/components/ui/heading'
+import { ResizeLine } from '@/components/ui/resize'
 import {
   Bubble,
   Marker,
@@ -124,10 +126,22 @@ export function ChatPanel() {
       aria-label="Ask phlo"
       hidden={!open}
       className={cn(
-        'fixed inset-0 z-50 min-h-0 flex-col bg-card lg:inset-y-2 lg:right-2 lg:left-auto lg:w-[400px] lg:rounded-xl lg:border lg:border-border-card lg:shadow-dialog min-[87.5rem]:static min-[87.5rem]:z-auto min-[87.5rem]:my-2 min-[87.5rem]:mr-2 min-[87.5rem]:shrink-0 min-[87.5rem]:shadow-none',
+        'fixed inset-0 z-50 min-h-0 flex-col bg-card lg:inset-y-2 lg:right-2 lg:left-auto lg:w-(--sized) lg:rounded-xl lg:border lg:border-border-card lg:shadow-dialog lg:[--beside:1rem] min-[87.5rem]:relative min-[87.5rem]:inset-auto min-[87.5rem]:z-auto min-[87.5rem]:my-2 min-[87.5rem]:mr-2 min-[87.5rem]:shrink-0 min-[87.5rem]:shadow-none min-[87.5rem]:[--beside:560px]',
         open ? 'flex' : 'hidden',
       )}
+      style={sized('chat', {
+        least: '320px',
+        usual: '400px',
+        // Beside the page it leaves the page some room. Over the page it leaves the menu.
+        most: 'calc(100vw - var(--menu-width) - var(--beside, 0px))',
+      })}
     >
+      <ResizeLine
+        name="chat"
+        label="Width of Ask phlo"
+        sizes="from-left-edge"
+        className="lg:block"
+      />
       {state?.chat?.ready ? (
         <Chat key={env} env={env} open={open} onClose={() => setOpen(false)} />
       ) : (

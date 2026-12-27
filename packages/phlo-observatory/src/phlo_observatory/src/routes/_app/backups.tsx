@@ -155,6 +155,7 @@ function Found({
   const picking = usePicked(backups, (one) => one.backup_id, pick, open)
   return (
     <Split
+      name="backups"
       picked={pick !== undefined}
       list={
         <>

@@ -67,6 +67,27 @@ async function followFailure() {
   await browser('wait', '--text', 'holding up 2 of 7 tables')
 }
 
+/** Drags the line beside the list, over the rows and links that lie there, and loads again. */
+async function widenList() {
+  const width = async () =>
+    (
+      await browser(
+        'eval',
+        `Math.round(document.querySelector('[role="separator"][aria-label="Width of the list"]').getBoundingClientRect().x)`,
+      )
+    ).result
+  const from = await width()
+  await browser('mouse', 'move', `${from + 4}`, '300')
+  await browser('mouse', 'down')
+  for (const by of [-60, 0, 60, 90])
+    await browser('mouse', 'move', `${from + 4 + by}`, '300')
+  await browser('mouse', 'up')
+  assert.equal(await width(), from + 90)
+  await browser('reload')
+  await browser('wait', '--text', 'first order')
+  assert.equal(await width(), from + 90)
+}
+
 /** Finds one table among hundreds and opens it, as someone who only knows part of its name. */
 async function findTable() {
   await browser('open', `${base}/assets?env=staging`)
@@ -90,6 +111,7 @@ async function findTable() {
   await browser('wait', '--text', 'Is it up to date?')
   await browser('wait', '--text', 'first order')
   await capture('01f-table')
+  await widenList()
   await browser('open', `${base}/map?env=staging&table=orders_7`)
   await browser('wait', '--text', 'Uses it directly')
   await capture('01g-map')

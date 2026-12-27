@@ -171,6 +171,7 @@ function Listing({
   const catalog = access.roleCatalog
   return (
     <Split
+      name="people"
       picked={pick !== undefined}
       list={
         <>

@@ -589,7 +589,12 @@ function Sections({
           onValueChange={open}
         />
       </ListPad>
-      <SideList hides aria-label="Parts of the settings" className="space-y-3">
+      <SideList
+        name="settings"
+        hides
+        aria-label="Parts of the settings"
+        className="space-y-3"
+      >
         <Listed title="Settings">
           {parts.map(({ view, label, count }) => (
             <li key={view}>
