@@ -147,6 +147,17 @@ function AskedDialog({
   return lake ? <TidyDialog tables={asked} lake={lake} {...common} /> : null
 }
 
+function facts({ disk, home, catalogue }: Storage) {
+  const files = home?.in_project ? home.place : home?.url
+  return [
+    `${size(disk.free_bytes)} free of ${size(disk.total_bytes)}`,
+    ...(files ? [`Table files in ${files}`] : []),
+    ...(catalogue?.database
+      ? [`Catalogue in MotherDuck, as ${catalogue.database}`]
+      : []),
+  ].join(' · ')
+}
+
 function Header({
   found,
   helperRuns,
@@ -164,19 +175,7 @@ function Header({
   return (
     <PageHeader
       title="Storage"
-      meta={
-        found
-          ? [
-              `${size(found.disk.free_bytes)} free of ${size(found.disk.total_bytes)}`,
-              ...(home
-                ? [`Table files in ${home.in_project ? home.place : home.url}`]
-                : []),
-              ...(inMotherDuck
-                ? [`Catalogue in MotherDuck, as ${inMotherDuck}`]
-                : []),
-            ].join(' · ')
-          : undefined
-      }
+      meta={found ? facts(found) : undefined}
       actions={
         <>
           {home && !inMotherDuck ? (

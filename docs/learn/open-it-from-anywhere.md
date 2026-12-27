@@ -142,6 +142,8 @@ Bristol  2949.50
 York     2862.50
 ```
 
+If MotherDuck says that `shop` does not exist, run `attach 'md:shop'` once and try again.
+
 Your numbers are a little different, and another city can be third, because you also loaded the orders of your own yesterday. Compare them with the answer that the API gave you in chapter 6.
 
 Phlo had no part in this answer. MotherDuck found the table in the catalogue and read its files from the bucket. So the query works from any computer, even when yours is off.
