@@ -92,6 +92,76 @@ def test_sql_helpers_validate_read_only_queries() -> None:
         validate_read_only_sql("DROP TABLE raw.events")
 
 
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT * FROM events WHERE action = 'update'",
+        "SELECT 'it''s; DROP TABLE t' AS note",
+        "SELECT 1 -- drop this later",
+        "/* insert; */ SELECT 1",
+        'SELECT "update", `delete` FROM events',
+        "SELECT events.update FROM events",
+        "SELECT truncate(1.25, 1)",
+        "SELECT replace(name, 'a', 'b') AS comment FROM t",
+        "SELECT * FROM paths WHERE path = 'C:\\'",
+        "WITH x AS (SELECT 1) SELECT * FROM x",
+        "(SELECT 1) UNION ALL (SELECT 2)",
+        "VALUES (1), (2)",
+        "FROM events SELECT id",
+        "SHOW CREATE TABLE events",
+        "DESCRIBE events",
+        "EXPLAIN SELECT 1",
+        "EXPLAIN ANALYZE SELECT 1",
+        "EXPLAIN (ANALYZE, VERBOSE) (SELECT 1)",
+        "EXPLAIN ANALYZE (SELECT count(*) FROM t)",
+    ],
+)
+def test_read_only_sql_accepts_reads(sql: str) -> None:
+    assert validate_read_only_sql(sql) == sql
+    assert validate_read_only_sql(f"  {sql}\n;; -- done") == sql
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "CALL system.sync_partition_metadata('raw', 'events', 'FULL')",
+        "COPY events TO 'events.csv'",
+        "ATTACH 'other.duckdb'",
+        "DETACH other",
+        "SET memory_limit = '1GB'",
+        "INSTALL httpfs",
+        "PRAGMA memory_limit='1GB'",
+        "EXECUTE prepared",
+        "OPTIMIZE TABLE events",
+        "/* SELECT */ VACUUM",
+        "INSERT INTO events VALUES (1)",
+        "WITH x AS (SELECT 1) DELETE FROM events",
+        "WITH x AS (DELETE FROM events RETURNING *) SELECT * FROM x",
+        'WITH x AS (UPDATE "events" SET a = 1 RETURNING *) SELECT * FROM x',
+        "SELECT * INTO copied FROM events",
+        "EXPLAIN ANALYZE DELETE FROM events",
+        "EXPLAIN ANALYZE CALL refresh()",
+        "EXPLAIN (ANALYZE, VERBOSE) EXECUTE prepared",
+        "SELECT 1; SELECT 2",
+        "SELECT 1; DROP TABLE events",
+        # ClickHouse and BigQuery end this string after \\', so the DROP is a statement.
+        r"SELECT '\''; DROP TABLE events -- '",
+        "",
+        " ; ",
+        "-- only a comment",
+    ],
+)
+def test_read_only_sql_refuses_everything_else(sql: str) -> None:
+    with pytest.raises(PhloConfigError):
+        validate_read_only_sql(sql)
+
+
+def test_limit_sql_survives_a_closing_comment() -> None:
+    assert limit_sql("SELECT 1 -- note", limit=5) == "SELECT 1 -- note\nLIMIT 5"
+    assert limit_sql("SELECT 1 -- limit 9", limit=5) == "SELECT 1 -- limit 9\nLIMIT 5"
+    assert limit_sql("SELECT 1 LIMIT 3 -- few", limit=5) == "SELECT 1 LIMIT 3 -- few"
+
+
 def test_read_dataframe_delegates_to_query_engine() -> None:
     calls: list[dict[str, object]] = []
 

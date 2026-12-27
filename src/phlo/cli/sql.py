@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import re
 
+from phlo.sql_text import runs_what_it_explains, strip_sql_literals_and_comments
+
 _LEADING_COMMENT_PATTERN = re.compile(
     r"""
     \A
@@ -53,79 +55,6 @@ _MUTATING_SQL_VERBS = frozenset(
     }
 )
 _MUTATING_SQL_PATTERN = re.compile(rf"\b({'|'.join(sorted(_MUTATING_SQL_VERBS))})\b")
-
-
-def strip_sql_literals_and_comments(sql: str) -> str:
-    """Return SQL with string literals, quoted identifiers, and comments blanked."""
-    out: list[str] = []
-    i = 0
-    in_single = False
-    in_double = False
-    in_line_comment = False
-    in_block_comment = False
-    length = len(sql)
-
-    while i < length:
-        ch = sql[i]
-        nxt = sql[i + 1] if i + 1 < length else ""
-
-        if in_line_comment:
-            if ch in "\r\n":
-                in_line_comment = False
-                out.append(ch)
-            else:
-                out.append(" ")
-        elif in_block_comment:
-            if ch == "*" and nxt == "/":
-                out.extend([" ", " "])
-                in_block_comment = False
-                i += 2
-                continue
-            out.append(" ")
-        elif in_single:
-            if ch == "'":
-                if nxt == "'":
-                    out.extend([" ", " "])
-                    i += 2
-                    continue
-                in_single = False
-            out.append(" ")
-        elif in_double:
-            if ch == '"':
-                if nxt == '"':
-                    out.extend([" ", " "])
-                    i += 2
-                    continue
-                in_double = False
-            out.append(" ")
-        elif (ch, nxt) in {("-", "-"), ("/", "*")}:
-            in_line_comment = ch == "-"
-            in_block_comment = ch == "/"
-            out.extend([" ", " "])
-            i += 2
-            continue
-        elif ch == "'":
-            in_single = True
-            out.append(" ")
-        elif ch == '"':
-            in_double = True
-            out.append(" ")
-        else:
-            out.append(ch)
-        i += 1
-
-    return "".join(out)
-
-
-# EXPLAIN ANALYZE runs the statement that it explains. Postgres and DuckDB also take it
-# in brackets: EXPLAIN (ANALYZE, VERBOSE).
-_EXPLAIN_ANALYZE_PATTERN = re.compile(r"\s*EXPLAIN\s*(?:\([^)]*\bANALY[SZ]E\b|ANALY[SZ]E\b)")
-
-
-def runs_what_it_explains(sql: str) -> bool:
-    """Whether ``sql`` is an ``EXPLAIN ANALYZE``, which runs its statement."""
-    cleaned = strip_sql_literals_and_comments(sql).upper()
-    return _EXPLAIN_ANALYZE_PATTERN.match(cleaned) is not None
 
 
 def _first_sql_verb_from_cleaned(sql: str) -> str:
