@@ -22,6 +22,8 @@ from phlo.cli.commands.doctor import (
 from phlo.cli.commands.services.ports import PortMapping
 from phlo.cli.main import cli
 
+pytestmark = pytest.mark.usefixtures("installed_once")
+
 
 def test_diagnostic_result_serializes_to_json_payload() -> None:
     result = DiagnosticResult(

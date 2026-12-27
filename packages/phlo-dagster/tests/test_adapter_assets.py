@@ -747,7 +747,7 @@ def _attempts_until_failure(error: Exception) -> tuple[int, dg.ExecuteInProcessR
         key="rejected",
         group=None,
         description=None,
-        run=RunSpec(fn=run, max_retries=2, retry_delay_seconds=1),
+        run=RunSpec(fn=run, max_retries=2, retry_delay_seconds=0),
     )
     definitions = adapter.DagsterOrchestratorAdapter().build_definitions(
         assets=[spec], checks=[], resources=[]

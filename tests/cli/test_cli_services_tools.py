@@ -19,6 +19,8 @@ from phlo.plugins.discovery.services import ServiceDiscovery
 from phlo.plugins.discovery.tool_card import ToolCard
 from phlo.plugins.registry_client import list_registry_plugins
 
+pytestmark = pytest.mark.usefixtures("installed_once")
+
 
 @pytest.fixture
 def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:

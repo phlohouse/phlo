@@ -56,6 +56,8 @@ DEFAULT_RETRY_DELAY_SECONDS = 30
 SUCCESS, FAILED, SKIPPED, CANCELLED = "success", "failed", "skipped", "cancelled"
 # How soon a launch notices that someone asked for it to be cancelled.
 CANCEL_CHECK_SECONDS = 1.0
+# How long a runner waits for a contested launch lock before reporting LaunchBusy.
+CLAIM_WAIT_SECONDS = 2.0
 # How often a resumed launch polls DBOS for a recovered workflow's result.
 RESULT_POLL_SECONDS = 0.2
 # How often a launch waiting for its staging ref judges what is in its way.
@@ -584,7 +586,7 @@ def claimed(locks: Locks, launch_id: str) -> Generator[None]:
     """Make this process the launch's runner, or refuse when another one is."""
     lock = launch_lock(launch_id)
     # A worker looking for interrupted launches may hold it for an instant.
-    if not acquire_within(locks, lock, 2.0):
+    if not acquire_within(locks, lock, CLAIM_WAIT_SECONDS):
         raise LaunchBusy(f"Launch {launch_id} is already running")
     try:
         yield

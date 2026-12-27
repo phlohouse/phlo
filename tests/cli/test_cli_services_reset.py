@@ -8,9 +8,12 @@ from __future__ import annotations
 
 from subprocess import CompletedProcess
 
+import pytest
 from click.testing import CliRunner
 
 from phlo.cli.commands.services.reset import reset_cmd
+
+pytestmark = pytest.mark.usefixtures("installed_once")
 
 
 def test_services_reset_requires_initialized_services(monkeypatch, tmp_path) -> None:

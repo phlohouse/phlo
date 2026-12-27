@@ -12,10 +12,13 @@ import os
 from subprocess import CompletedProcess
 
 import click
+import pytest
 from click.testing import CliRunner
 
 from phlo.cli.commands.services import status as status_module
 from phlo.cli.infrastructure.container_backend import ContainerRuntimeUnavailable
+
+pytestmark = pytest.mark.usefixtures("installed_once")
 
 
 def test_services_status_empty_compose_output_has_next_step(monkeypatch, tmp_path) -> None:

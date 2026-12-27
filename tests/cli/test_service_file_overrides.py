@@ -18,7 +18,7 @@ from phlo.cli.main import cli
 from phlo.plugins.compose.generator import ComposeGenerator
 from phlo.plugins.discovery import ServiceDefinition, ServiceDiscovery
 
-pytestmark = pytest.mark.core_regression
+pytestmark = [pytest.mark.core_regression, pytest.mark.usefixtures("installed_once")]
 
 
 def _snapshot(root: Path) -> dict[str, bytes]:

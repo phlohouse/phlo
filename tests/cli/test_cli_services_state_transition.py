@@ -16,6 +16,8 @@ from click.testing import CliRunner
 
 from tests.support import FakeDiscovery, _service
 
+pytestmark = pytest.mark.usefixtures("installed_once")
+
 
 def _write_project_config(config_file: Path, *, enabled: list[str], disabled: list[str]) -> None:
     config_file.write_text(

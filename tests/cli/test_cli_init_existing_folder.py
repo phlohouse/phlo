@@ -17,6 +17,8 @@ from phlo.cli.main import cli
 from phlo.cli.templates.builtin import package_name
 from phlo.cli.templates.existing import put_project
 
+pytestmark = pytest.mark.usefixtures("installed_once")
+
 
 def _files(root: Path) -> dict[str, bytes]:
     return {
