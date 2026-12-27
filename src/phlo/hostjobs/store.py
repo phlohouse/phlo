@@ -137,7 +137,8 @@ def look(root: Path, kind: str, details: dict[str, Any], asked_by: str) -> tuple
     """The newest answer to a look, and whether the host is looking again.
 
     Asks for another look when the answer is a minute old, or when something
-    changed the lakehouse after it.
+    changed the lakehouse after it. An answer from before a change of phlo.yaml is not
+    given while the host looks again, because it can be about other settings.
     """
     wanted = shown(checked(kind, details)[1])
     jobs = everything(root)
@@ -148,12 +149,17 @@ def look(root: Path, kind: str, details: dict[str, Any], asked_by: str) -> tuple
         # An upgrade can give the answer another shape, so pages do not get the old one.
         answer = None
     if any(job.state not in OVER for job in same):
-        return answer, True
+        outdated = answer is not None and _settings_changed_since(root, answer.asked_at)
+        return None if outdated else answer, True
     if state is None or not state.is_there:
         return answer, False
     changed = max(
         (job.finished_at for job in jobs if job.finished_at and not looks(job.kind)), default=None
     )
+    if answer is not None and _settings_changed_since(root, answer.asked_at):
+        # A command in a terminal leaves no job. After one that moved the tables, for
+        # example, the old answer would name the place where they were.
+        answer = None
     if (
         answer is not None
         and datetime.now(UTC) - answer.asked_at < _LOOK_AGAIN_AFTER
@@ -162,6 +168,15 @@ def look(root: Path, kind: str, details: dict[str, Any], asked_by: str) -> tuple
         return answer, False
     ask(root, kind, details, asked_by)
     return answer, True
+
+
+def _settings_changed_since(root: Path, moment: datetime) -> bool:
+    try:
+        changed = datetime.fromtimestamp((root / "phlo.yaml").stat().st_mtime, UTC)
+    except OSError:
+        return False
+    # A time that is still to come says nothing, and would hide every answer.
+    return moment < changed <= datetime.now(UTC)
 
 
 def recent(root: Path, limit: int = 50) -> list[Job]:

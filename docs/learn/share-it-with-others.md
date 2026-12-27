@@ -175,7 +175,7 @@ uv run phlo connect duckdb
 
 If they would rather use Power BI, Tableau, Metabase or DBeaver, `uv run phlo connect` lists them all, and `uv run phlo connect metabase` prints the steps for one.
 
-Know what you give away. A puddle is a folder, and someone who can read that folder can read *every* table in it. So this is for a colleague who may see everything, on the same machine. For anyone else, use the file or the API.
+Know what you give away. A puddle is a folder, and someone who can read that folder can read *every* table in it. So this is for a colleague who may see everything, on the same machine. For anyone else, use the file or the API, or put the tables where they can be opened from another computer, as in [chapter 7](open-it-from-anywhere.md).
 
 ## 6. Think about what you do not share
 
@@ -239,3 +239,5 @@ A larger company has more tables and more people. The work is the same: load it 
 - Look up an idea from the course in the [concepts](../concepts/data-engineering-lifecycle.md)
 - [Data products and ownership](../concepts/data-products-and-ownership.md) for what changes when many teams share tables
 - [Define metrics](../guides/define-metrics.md) for averages, ratios and other metrics that build on each other
+
+**Next, if you like:** [Open it from anywhere](open-it-from-anywhere.md). In this extra chapter you move the tables to Cloudflare R2 and MotherDuck, and query them in a web browser.

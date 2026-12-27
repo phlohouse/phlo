@@ -1,11 +1,12 @@
 name: Course
 
 # Does the course of the docs as a reader does: every command and every file of all
-# six chapters, in an empty folder, with phlo installed the way the first command
+# chapters, in an empty folder, with phlo installed the way the first command
 # says and a newest Python that phlo does not support yet. The runner is also the
 # server of chapter 5. Each time a reader would look at Observatory, every page of it
 # is used in a browser. Only here is phlo installed from a Git repository. Nightly calls
-# it, and so do pull requests that change the pages or what such an install builds.
+# it, and so do pull requests that change the pages or what such an install builds. The
+# extra chapter needs accounts at real services, so it runs only when a person asks for it.
 
 on:
   workflow_call:
@@ -13,6 +14,10 @@ on:
     inputs:
       published:
         description: Install phlo from GitHub's main branch, as readers do now
+        type: boolean
+        default: false
+      accounts:
+        description: Do the extra chapter too, with the test accounts at R2 and MotherDuck
         type: boolean
         default: false
 
@@ -27,7 +32,7 @@ jobs:
   course:
     name: course / all chapters
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: ${{ inputs.accounts && 90 || 60 }}
     env:
       PUBLISHED: ${{ inputs.published && 'yes' || '' }}
     steps:
@@ -49,8 +54,15 @@ jobs:
         run: scripts/install_browser_driver.sh
 
       - name: Do the course
+        env:
+          ACCOUNTS: ${{ inputs.accounts && 'yes' || '' }}
+          R2_TEST_ACCOUNT_ID: ${{ inputs.accounts && secrets.R2_TEST_ACCOUNT_ID || '' }}
+          R2_TEST_ACCESS_KEY_ID: ${{ inputs.accounts && secrets.R2_TEST_ACCESS_KEY_ID || '' }}
+          R2_TEST_SECRET_ACCESS_KEY: ${{ inputs.accounts && secrets.R2_TEST_SECRET_ACCESS_KEY || '' }}
+          R2_TEST_BUCKET: ${{ vars.R2_TEST_BUCKET || 'phlo-test' }}
+          MOTHERDUCK_TEST_TOKEN: ${{ inputs.accounts && secrets.MOTHERDUCK_TEST_TOKEN || '' }}
         run: >-
-          python3 scripts/run_course.py --server ${PUBLISHED:+--published}
+          python3 scripts/run_course.py --server ${PUBLISHED:+--published} ${ACCOUNTS:+--accounts}
           --screenshots "$RUNNER_TEMP/observatory-pages"
 
       - name: Keep a picture of every Observatory page

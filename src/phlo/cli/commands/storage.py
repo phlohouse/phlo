@@ -77,7 +77,9 @@ def _tables(keep_days: int, *, local: bool) -> dict[str, Any]:
 def _home() -> dict[str, Any] | None:
     """Where the tables' files are, or None for a table store that cannot move them."""
     home = files_home()
-    return {"place": home_text(home), "in_project": home.in_project} if home else None
+    if home is None:
+        return None
+    return {"place": home_text(home), "url": home.url, "in_project": home.in_project}
 
 
 def _places() -> dict[str, Any]:

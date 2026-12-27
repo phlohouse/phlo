@@ -6039,17 +6039,24 @@ phlo try [OPTIONS] COMMAND [ARGS]...
 
 ## `phlo try discard`
 
+```text
 Delete a try before its 7 days are up. The live tables are not touched.
 
+Examples:
+  phlo try discard orders_clean-1
+  phlo try discard --all
+```
+
 ```console
-phlo try discard [OPTIONS] NAME
+phlo try discard [OPTIONS] [NAME]
 ```
 
 Supports `--json`.
 
 | Parameter | Description | Default |
 | --- | --- | --- |
-| `NAME` | Required. |  |
+| `NAME` |  |  |
+| `--all` | Delete every try. |  |
 | `--yes`, `-y` | Discard without asking. |  |
 | `--local` | Run in this process instead of the orchestrator container. |  |
 | `--json` | Emit a structured command result. |  |

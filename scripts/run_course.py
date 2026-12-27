@@ -12,6 +12,9 @@ run is printed at the end with the reason.
     python scripts/run_course.py                    # chapters 1 to 4 and 6
     python scripts/run_course.py --server           # chapter 5 too: Linux with cron and sudo
     python scripts/run_course.py --published        # what readers get now
+    python scripts/run_course.py --accounts         # chapter 7 too: real R2 and MotherDuck
+
+Chapter 7 needs accounts at real services, so nothing runs it by itself: a person starts it.
 
 Where a page has the reader look at Observatory, every page of it is opened and used in a
 browser, and a picture of each is kept in ``--screenshots``. So is the Observatory of a
@@ -42,12 +45,14 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from course_accounts import Accounts  # noqa: E402  # reason: it is next to this file
 from course_browser import Browser  # noqa: E402  # reason: it is next to this file
 
 ROOT = Path(__file__).resolve().parents[1]
 COURSE = ROOT / "docs" / "learn"
 GITHUB = "https://github.com/phlohouse/phlo"
 SERVER_PAGE = "put-it-on-a-server"
+ACCOUNTS_PAGE = "open-it-from-anywhere"
 COMMAND_SECONDS = 900
 
 # "Create `a.py`:", "Add to `a.py`:", "Change `name` in `a.py` to:", "Replace the top of
@@ -192,15 +197,16 @@ class Reader:
             self.problem(f"`{first}` did not print: {' | '.join(missing)}")
             print(printed[-3000:], flush=True)
 
-    def answer(self, command: str, question: str, reply: str, *, shown: str = "") -> str:
-        """Run one command in a terminal, and type ``reply`` each time it asks."""
-        print(f"$ {command}   (answering {question!r})", flush=True)
+    def answer(self, command: str, replies: dict[str, str], *, shown: str = "") -> str:
+        """Run one command in a terminal, and type each reply whenever its question comes."""
+        print(f"$ {command}   (answering {', '.join(map(repr, replies))})", flush=True)
         child, terminal = pty.fork()
         if child == 0:
             os.chdir(self.shop)
             os.execvpe("bash", ["bash", "-c", command], self.environment)
-        printed, answered, until = "", 0, time.monotonic() + 300
-        while time.monotonic() < until:
+        printed, answered = "", dict.fromkeys(replies, 0)
+        started = time.monotonic()
+        while time.monotonic() < started + COMMAND_SECONDS:
             if not select.select([terminal], [], [], 1)[0]:
                 continue
             try:
@@ -210,15 +216,18 @@ class Reader:
             if not piece:
                 break
             printed += piece.decode(errors="replace")
-            if len(re.findall(question, printed)) > answered:
-                answered += 1
-                os.write(terminal, f"{reply}\n".encode())
+            for question, reply in replies.items():
+                # A question ends the output for as long as it waits.
+                if len(re.findall(rf"{question}.*:", printed)) > answered[question]:
+                    answered[question] += 1
+                    os.write(terminal, f"{reply}\n".encode())
         else:
             os.kill(child, signal.SIGKILL)
         code = os.waitstatus_to_exitcode(os.waitpid(child, 0)[1])
         self.judge(command, code, printed, shown=shown)
-        if not answered:
-            self.problem(f"`{command}` did not ask for anything: {printed}")
+        print(f"  ({time.monotonic() - started:.0f} s)", flush=True)
+        for question in (question for question, times in answered.items() if not times):
+            self.problem(f"`{command}` did not ask {question!r}: {printed}")
         return printed
 
     def edit(self, path: str, change: Callable[[str], str]) -> None:
@@ -271,11 +280,18 @@ class Reader:
         if code not in {0, 130, -signal.SIGINT}:
             self.problem(f"the worker ended with {code} after Ctrl-C\n{printed}")
 
-    def use_observatory(self, when: str, *, sends_a_file: bool = False) -> None:
-        """Open and use every page of Observatory in a browser."""
+    def use_observatory(
+        self, when: str, *, sends_a_file: bool = False, storage: tuple[str, ...] = ()
+    ) -> None:
+        """Open and use every page of Observatory in a browser.
+
+        ``storage`` is what its Storage page has to say about where the tables are.
+        """
         print(f"  Observatory {when}", flush=True)
         browser = Browser("http://localhost:3001", self.screenshots / re.sub(r"\W+", "-", when))
         try:
+            if storage:
+                browser.shows("/storage", *storage)
             browser.use()
         except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
             self.problem(f"Observatory {when} could not be used: {exc}")
@@ -383,7 +399,8 @@ IN_WORDS: dict[str, Callable[[Reader], None]] = {
 
 def _alerts_on(reader: Reader, command: str, shown: str) -> None:
     before = len(reader.messages)
-    reader.answer(command, r"https:// URL\):", reader.environment["COURSE_ALERTS_URL"], shown=shown)
+    replies = {r"https:// URL\)": reader.environment["COURSE_ALERTS_URL"]}
+    reader.answer(command, replies, shown=shown)
     if len(reader.messages) == before:
         reader.problem("no test message arrived at the address of the alerts")
 
@@ -490,7 +507,7 @@ class Server:
         print("\n".join(f"  {user}@server: {line}" for line in commands.splitlines()), flush=True)
         run = f"sudo -iu phlo bash -l {script}" if self.is_phlo else f"bash {script}"
         printed = (
-            reader.answer(run, r"\[y/N\]:", reply, shown=shown)
+            reader.answer(run, {r"\[y/N\]": reply}, shown=shown)
             if reply
             else reader.type(run, shown=shown)
         )
@@ -592,8 +609,9 @@ def _command_blocks(text: str) -> list[re.Match[str]]:
     ]
 
 
-def _server_events(reader: Reader, text: str) -> list[tuple[int, Callable[[], object]]]:
-    server = Server(reader)
+def _server_events(
+    reader: Reader, server: Server, text: str
+) -> list[tuple[int, Callable[[], object]]]:
     words = {
         "Leave the `phlo` user with `exit`, run `sudo reboot`": server.restart,
         "Every night at 02:00, well before the loads": server.backup_of_the_night,
@@ -608,7 +626,9 @@ def _server_events(reader: Reader, text: str) -> list[tuple[int, Callable[[], ob
     ]
 
 
-def read_page(reader: Reader, page: str) -> None:
+def read_page(
+    reader: Reader, page: str, *, server: Server | None = None, accounts: Accounts | None = None
+) -> None:
     """Do everything a page says, from top to bottom."""
     print(f"\n=== {page}", flush=True)
     reader.page = page
@@ -619,8 +639,12 @@ def read_page(reader: Reader, page: str) -> None:
     for words, act in IN_WORDS.items():
         if (at := text.find(words)) >= 0:
             events.append((at, lambda act=act: act(reader)))
-    if page == SERVER_PAGE:
-        events += _server_events(reader, text)
+    if page == SERVER_PAGE and server:
+        events += _server_events(reader, server, text)
+    elif page == ACCOUNTS_PAGE and accounts:
+        events += [(text.index(said), act) for said, act in accounts.words(text).items()]
+        for block in _command_blocks(text):
+            events.append((block.start(), lambda block=block: accounts.do_block(block)))
     else:
         for block in _command_blocks(text):
             events.append((block.start(), lambda block=block: _do_block(reader, block)))
@@ -799,6 +823,11 @@ def main() -> int:
         action="store_true",
         help="do chapter 5 too: this adds a user, /srv/shop and cron jobs here",
     )
+    parser.add_argument(
+        "--accounts",
+        action="store_true",
+        help="do chapter 7 too, with the accounts at R2 and MotherDuck in the environment",
+    )
     parser.add_argument("--from", dest="first", help="continue a kept --folder at this page")
     parser.add_argument("--folder", type=Path, help="an empty folder to work in")
     parser.add_argument("--screenshots", type=Path, help="where the pictures of Observatory go")
@@ -817,19 +846,27 @@ def main() -> int:
         look_at_an_empty_shop(reader)
     pages = json.loads((COURSE / "meta.json").read_text(encoding="utf-8"))["pages"]
     pages = pages[pages.index(args.first) :] if args.first else pages
+    server = Server(reader) if args.server else None
+    accounts = Accounts(reader, server) if args.accounts else None
     try:
         with messages(reader) as address:
             reader.environment["COURSE_ALERTS_URL"] = address
             for page in pages:
-                if page != SERVER_PAGE:
-                    read_page(reader, page)
-                elif args.server:
-                    read_page(reader, page)
+                if page == SERVER_PAGE and server:
+                    read_page(reader, page, server=server)
                     reader.type(STOP_THE_SERVER)
-                else:
+                elif page == SERVER_PAGE:
                     reader.left_out.append(f"{page}: run it with --server on a Linux machine")
-            reader.use_observatory("at the end", sends_a_file=True)
+                elif page == ACCOUNTS_PAGE and not accounts:
+                    reader.left_out.append(f"{page}: run it with --accounts, by hand")
+                else:
+                    read_page(reader, page, accounts=accounts)
+            reader.use_observatory(
+                "at the end", sends_a_file=True, storage=("Table files in .phlo/ducklake/data/",)
+            )
     finally:
+        if accounts:
+            accounts.clean_up()
         if (reader.shop / ".phlo").is_dir():
             subprocess.run(
                 ["uv", "run", "phlo", "services", "stop"],

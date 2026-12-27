@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="494" viewBox="0 0 440 388" role="img" font-family="Geist, Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>The shop&#x27;s tables in a bucket, and the list of them in MotherDuck</title>
+<rect x="0.75" y="0.75" width="438.5" height="386.5" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
+<rect x="20" y="24" width="400" height="66" rx="8" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<text x="220" y="53.6" font-size="15" fill="#eceef1" text-anchor="middle" font-weight="600">Phlo on your computer</text>
+<text x="220" y="71.6" font-size="13" fill="#aeb2ba" text-anchor="middle">loads, checks and builds</text>
+<path d="M105 90 L105 154" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="105.0,156.0 99.5,146.0 110.5,146.0" fill="#aeb2ba"/>
+<text x="115" y="126" font-size="13" fill="#aeb2ba" text-anchor="start">files</text>
+<path d="M335 90 L335 154" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="335.0,156.0 329.5,146.0 340.5,146.0" fill="#aeb2ba"/>
+<text x="325" y="126" font-size="13" fill="#aeb2ba" text-anchor="end">list of tables</text>
+<rect x="20" y="157" width="170" height="84" rx="8" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
+<text x="105" y="187.1" font-size="15" fill="#93dcb3" text-anchor="middle" font-weight="600">Cloudflare R2</text>
+<text x="105" y="205.1" font-size="13" fill="#aeb2ba" text-anchor="middle">a bucket with</text>
+<text x="105" y="222.1" font-size="13" fill="#aeb2ba" text-anchor="middle">the rows</text>
+<rect x="250" y="157" width="170" height="84" rx="8" fill="#241e39" stroke="#8a74cf" stroke-width="1.5"/>
+<text x="335" y="187.1" font-size="15" fill="#c9bbf7" text-anchor="middle" font-weight="600">MotherDuck</text>
+<text x="335" y="205.1" font-size="13" fill="#aeb2ba" text-anchor="middle">the catalogue, and</text>
+<text x="335" y="222.1" font-size="13" fill="#aeb2ba" text-anchor="middle">DuckDB with a web page</text>
+<path d="M190 199 L247 199" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="249.0,199.0 239.0,204.5 239.0,193.5" fill="#aeb2ba"/>
+<text x="219" y="189" font-size="13" fill="#aeb2ba" text-anchor="middle">rows</text>
+<path d="M335 308 L335 244" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="335.0,242.0 340.5,252.0 329.5,252.0" fill="#aeb2ba"/>
+<text x="325" y="280" font-size="13" fill="#aeb2ba" text-anchor="end">a question in SQL</text>
+<rect x="20" y="308" width="400" height="60" rx="8" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<text x="220" y="334.6" font-size="15" fill="#a9cdf8" text-anchor="middle" font-weight="600">A colleague with a web browser</text>
+<text x="220" y="352.6" font-size="13" fill="#aeb2ba" text-anchor="middle">on any computer, also when yours is off</text>
+</svg>

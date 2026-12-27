@@ -59,7 +59,7 @@ export function PageHeader({
       </div>
       {views}
       {meta ? (
-        <span className="hidden truncate text-[13px] text-muted-foreground md:inline">
+        <span className="hidden shrink-[99] truncate text-[13px] text-muted-foreground md:inline">
           {meta}
         </span>
       ) : null}

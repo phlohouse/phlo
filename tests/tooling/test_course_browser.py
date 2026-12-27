@@ -55,6 +55,14 @@ def test_a_broken_page_is_a_problem(
     assert len(problems) == 1 and said in problems[0]
 
 
+def test_a_tool_may_say_that_it_needs_containers(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    said = {"alerts": ["This needs Docker or Podman on the lakehouse's computer."]}
+    assert _judged(monkeypatch, tmp_path, [], address="/tools", **said) == []
+    assert len(_judged(monkeypatch, tmp_path, [], address="/query", **said)) == 1
+
+
 def test_a_part_that_could_not_be_read_is_looked_for() -> None:
     """An error in one part of a page has no alert, only this mark or a button."""
     ui = ROOT / "packages/phlo-observatory/src/phlo_observatory/src/components"

@@ -98,7 +98,11 @@ def test_list_inspect_and_discard(lake: Lake) -> None:  # noqa: F811  # reason: 
 
     refused = _phlo("discard", "orders-1", "--local", "--non-interactive")
     assert refused.exit_code == 2 and lake.refs
-    assert _phlo("discard", "orders-1", "--local", "--yes").exit_code == 0
+    for wrong in ((), ("orders-1", "--all")):
+        assert "or --all" in _phlo("discard", *wrong, "--local", "--yes").output
+    everything = _phlo("discard", "--all", "--local", "--yes")
+    assert everything.output == "Discarded orders-1.\n"
+    assert _phlo("discard", "--all", "--local", "--yes").output == "There are no tries.\n"
     assert (lake.refs, "There are no tries" in _phlo("list").output) == ([], True)
 
 

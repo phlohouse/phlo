@@ -102,6 +102,8 @@ A try is deleted after 7 days, the next time you start one. To delete it now:
 uv run phlo try discard orders_clean-1
 ```
 
+To delete all of them, use `--all` in place of the name.
+
 While a try exists, table clean-up keeps the data files it reads, so storage that clean-up would free is freed after the try is gone.
 
 ## What to know

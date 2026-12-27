@@ -103,6 +103,23 @@ def test_the_course_run_finds_every_instruction_it_carries_out() -> None:
         assert words in pages, words
 
 
+def test_real_accounts_are_used_only_when_a_person_asks(monkeypatch: pytest.MonkeyPatch) -> None:
+    page = (COURSE / f"{run_course.ACCOUNTS_PAGE}.md").read_text(encoding="utf-8")
+    accounts = object.__new__(run_course.Accounts)
+    assert all(words in page for words in accounts.words(page))
+    for name in ("MOTHERDUCK_TEST_TOKEN", "R2_TEST_ACCOUNT_ID"):
+        monkeypatch.delenv(name, raising=False)
+    with pytest.raises(SystemExit, match="MOTHERDUCK_TEST_TOKEN"):
+        run_course.Accounts(None, None)
+    workflow = (ROOT / ".github" / "workflows" / "course.yml").read_text(encoding="utf-8")
+    called, by_hand = workflow.split("workflow_call:")[1].split("workflow_dispatch:")
+    assert "accounts" not in called
+    assert "accounts:" in by_hand
+    lines = [line for line in workflow.splitlines() if "secrets." in line]
+    assert lines
+    assert all("inputs.accounts && secrets." in line for line in lines)
+
+
 def test_the_course_run_compares_output_like_a_person() -> None:
     shown = "Run 3b2b72fd: 3 assets\n  dim_a, dim_b: done\nrows  5"
     assert not run_course.not_shown(shown, "Run 1c2d3e4f: 3 assets\n  dim_b, dim_a: done\nrows\t5")

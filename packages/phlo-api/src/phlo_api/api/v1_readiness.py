@@ -27,7 +27,9 @@ from phlo_api.v1_contract import Environment, WireModel
 
 router = APIRouter(tags=["v1 readiness"])
 
-_PROBE_SECONDS = 4
+# The first query opens the catalogue, which takes several seconds when a service on the
+# internet keeps it. Queries themselves get longer than this.
+_PROBE_SECONDS = 20
 
 
 class ReadinessCheck(WireModel):

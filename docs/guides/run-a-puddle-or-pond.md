@@ -208,6 +208,7 @@ This is what happens during the move:
 
 The tables keep their history. If something fails, the tables keep using the old catalogue.
 
+- Copies that `phlo try` made cannot move. If there are any, Phlo asks you to delete them first with `phlo try discard --all`.
 - `--check` tests the token and moves nothing.
 - `--database NAME` chooses the database's name in MotherDuck. Without it, the database has the project's name.
 - `--keep-keys` does not give the bucket's keys to MotherDuck. Phlo works as usual, but MotherDuck cannot read the tables itself.

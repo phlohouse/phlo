@@ -29,8 +29,9 @@ The shop is not real. A small Python script, `shop.py`, takes its place. It come
 | 4. [When the data goes wrong](when-the-data-goes-wrong.md) | Five real failures found, understood and repaired |
 | 5. [Put it on a server](put-it-on-a-server.md) | The same project on a machine that is always on, with backups and a safe way to change it |
 | 6. [Share it with others](share-it-with-others.md) | A table others can rely on, a file for finance each morning, and one number for every dashboard |
+| 7. [Open it from anywhere](open-it-from-anywhere.md) (extra) | The same tables in Cloudflare R2 and MotherDuck, to query in a web browser |
 
-Do them in order. Each one continues with the project from the one before.
+Do them in order. Each one continues with the project from the one before. The course is complete after chapter 6. Chapter 7 is for when others need the tables on their own computers.
 
 The finished project is in [`examples/online-shop`](../../examples/online-shop/), in case you want to compare.
 
@@ -38,6 +39,7 @@ The finished project is in [`examples/online-shop`](../../examples/online-shop/)
 
 - [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs Python and Phlo for you.
 - About 2 GB of free disk space.
+- For chapter 7 only, an account at [Cloudflare](https://www.cloudflare.com) and one at [MotherDuck](https://motherduck.com). Both have a free plan that is large enough. Cloudflare asks for a payment card.
 
 You do not need Docker. The project uses a *puddle*, the smallest of Phlo's three [stacks](../guides/choose-your-stack.md#pick-a-stack), which runs on your own machine without any services. Your code stays the same when you move it to a larger one later.
 

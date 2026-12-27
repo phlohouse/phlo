@@ -78,6 +78,7 @@ LANE_PATHS = {
         "docs/learn/*",
         "examples/online-shop/**",
         "scripts/run_course.py",
+        "scripts/course_accounts.py",
         # It opens and uses every page of Observatory.
         "scripts/course_browser.py",
         "scripts/install_browser_driver.sh",
