@@ -54,6 +54,7 @@ const request = (more: Partial<AgentRequest> = {}): AgentRequest => ({
   asked_at: '2026-10-10T11:50:00Z',
   state: 'pending',
   by_itself: false,
+  ahead: false,
   decided_name: null,
   decided_at: null,
   finished_at: null,
@@ -264,6 +265,13 @@ describe('Agent requests', () => {
     ).toBeGreaterThan(0)
     await userEvent.click(button('Undo it'))
     await waitFor(() => expect(opened).toHaveBeenCalledWith('2'.repeat(32)))
+  })
+
+  it('says that nobody looked at it first', async () => {
+    await asked(request({ state: 'done', ahead: true, decided_name: 'grace' }))
+    expect(
+      screen.getAllByText(/Approved ahead by grace, and done/).length,
+    ).toBeGreaterThan(0)
   })
 
   it('shows an answer that nobody can read again', async () => {

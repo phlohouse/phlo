@@ -120,6 +120,7 @@ class RequestInShort(WireModel):
     asked_at: AwareDatetime
     state: kept.RequestState
     by_itself: bool
+    ahead: bool
     decided_name: str | None
     decided_at: AwareDatetime | None
     finished_at: AwareDatetime | None
@@ -153,6 +154,8 @@ class Decision(WireModel):
     secrets: dict[str, str] = Field(default_factory=dict)
     # Do not stop before a later step only because it ends something.
     run_all: bool = False
+    # You approved it before you could see it. What takes a person each time is refused then.
+    ahead: bool = False
 
 
 class NewLevels(WireModel):
@@ -318,7 +321,9 @@ async def v1_action_request_decide(
     if body.decision == "reject":
         return _whole(request, await requests.turn_down(request, request_id, body.reason))
     given = requests.Given(words=body.words, secrets=body.secrets)
-    started = await requests.approve(request, request_id, given, run_all=body.run_all)
+    started = await requests.approve(
+        request, request_id, given, run_all=body.run_all, ahead=body.ahead
+    )
     return _whole(request, started)
 
 

@@ -151,6 +151,8 @@ class NewAsk(WireModel):
     about: About | None = None
     # An offer of the chat's last answer that was done, to go on from how it went.
     after: AfterOffer | None = None
+    # You approve all actions of this answer ahead, so that it does them and goes on.
+    approve_all: bool = False
 
     @model_validator(mode="after")
     def _enough(self) -> Self:
@@ -164,6 +166,8 @@ class NewAsk(WireModel):
         }.get(self.kind)
         if self.after is not None and (self.kind != "chat" or self.chat is None or self.text):
             raise ValueError("Going on after an offer takes a chat, and no words of its own.")
+        if self.approve_all and self.kind != "chat":
+            raise ValueError("Only the chat does things, so only there can you approve them.")
         if needed and self.after is None and getattr(self, needed) is None:
             raise ValueError(f"A question of kind {self.kind} needs {needed}.")
         return self
@@ -182,6 +186,8 @@ class AskView(WireModel):
     # What was asked, in the asker's words, or what was done when it went on after an offer.
     text: str | None
     goes_on: bool
+    # They approved all actions of this answer ahead.
+    approve_all: bool
     asked_at: AwareDatetime
     finished_at: AwareDatetime | None
     state: AskState
@@ -244,13 +250,15 @@ def _person(request: Request) -> str:
     return principal.subject if principal is not None else "development:anonymous"
 
 
+_FROM_GIVEN = frozenset({"text", "goes_on", "approve_all"})
+
+
 def view_of(ask: Ask) -> dict[str, Any]:
     return {
         "text": ask.given.get("text"),
         "goes_on": "after" in ask.given,
-        **{
-            key: getattr(ask, key) for key in AskView.model_fields if key not in {"text", "goes_on"}
-        },
+        "approve_all": ask.given.get("approve_all", False),
+        **{key: getattr(ask, key) for key in AskView.model_fields if key not in _FROM_GIVEN},
     }
 
 
@@ -336,8 +344,11 @@ async def v1_assistant(request: Request, env: Environment = Query()) -> Assistan
 async def v1_assistant_ask(
     request: Request, body: NewAsk, env: Environment = Query()
 ) -> dict[str, Any]:
-    """Ask the model for something. Nothing is saved or run for it."""
+    """Ask the model for something. Nothing is saved or run for it, unless you approve all
+    actions of the chat ahead."""
     auth = require_scope(request, "lakehouse:read")
+    if body.approve_all:
+        require_person(request)
     assistant = await asyncio.to_thread(_ready)
     if body.kind == "chat":
         _chat_of(assistant)
@@ -463,6 +474,7 @@ async def _begin(
                 "kind": kind,
                 "provider": who.name,
                 "model": who.model,
+                "approve_all": given.get("approve_all", False),
             },
             seal=False,
         )

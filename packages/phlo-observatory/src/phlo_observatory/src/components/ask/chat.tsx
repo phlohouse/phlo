@@ -60,6 +60,7 @@ import {
 } from '@/components/ui/message'
 import { Notice, Said } from '@/components/ui/notice'
 import { Textarea } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import { Kbd } from '@/components/ui/separator'
 import type { Kept } from '@/components/ask/pages'
 import type { Ask, AskAbout, ChatParts } from '@/lib/data/api/assistant'
@@ -344,6 +345,8 @@ function Chat({
   const [text, setText] = React.useState('')
   const [sent, setSent] = React.useState<string | null>(null)
   const [listing, setListing] = React.useState(false)
+  // It holds for this chat only, and a new one asks again.
+  const [approveAll, setApproveAll] = React.useState(false)
   // What was done and that the chat has not gone on from yet.
   const [done, setDone] = React.useState<Array<Done>>([])
   // The one that phlo would not go on from. Its card can be used again.
@@ -360,6 +363,7 @@ function Chat({
     asking.stop()
     setBefore([])
     setSent(null)
+    setApproveAll(false)
     setListing(false)
     setDone([])
     setKept(null)
@@ -384,7 +388,16 @@ function Chat({
     let went = false
     await answer(async () => {
       const first = await askAssistant({
-        data: { env, ask: { kind: 'chat', text: words, chat, about } },
+        data: {
+          env,
+          ask: {
+            kind: 'chat',
+            text: words,
+            chat,
+            about,
+            approve_all: approveAll,
+          },
+        },
       })
       went = true
       setSent(null)
@@ -402,7 +415,10 @@ function Chat({
     await answer(async () => {
       try {
         return await askAssistant({
-          data: { env, ask: { kind: 'chat', chat, after } },
+          data: {
+            env,
+            ask: { kind: 'chat', chat, after, approve_all: approveAll },
+          },
         })
       } catch (reason) {
         setRefused(after)
@@ -425,6 +441,7 @@ function Chat({
     const found = await getChat({ data: { env, id } })
     if (wanted.current !== id) return
     asking.stop()
+    setApproveAll(found.items.at(-1)?.approve_all ?? false)
     setSent(null)
     setListing(false)
     setDone([])
@@ -515,6 +532,9 @@ function Chat({
             open={open}
             text={text}
             busy={asking.busy}
+            approveAll={approveAll}
+            readWeb={all.some(({ shown }) => shown.includes(theWeb))}
+            onApproveAll={setApproveAll}
             onWords={setText}
             onSend={(about) => void ask(text.trim(), about)}
             onStop={() => {
@@ -687,7 +707,10 @@ function Exchange({
                   number={number}
                   offer={offer}
                   refused={number === refused}
-                  onOver={() => onDone({ ask: ask.id, number })}
+                  onOver={() => {
+                    // Whoever stopped it does not want it to go on by itself.
+                    if (ask.state !== 'stopped') onDone({ ask: ask.id, number })
+                  }}
                 />
               ))}
           {working ? null : <PageButtons env={env} pages={pages} kept={kept} />}
@@ -829,8 +852,8 @@ function Empty({ onAsk }: { onAsk: (words: string, about: AskAbout) => void }) {
             It looks up tables, metrics, runs
             {state?.shows_files ? ' and the project’s files' : ''} that you may
             see{state?.searches_web ? ', searches the web' : ''}, and offers to
-            do things for you. You approve them first, unless your project lets
-            agents do them.
+            do things for you. You approve each one first, unless you choose
+            otherwise below or your project lets agents do it.
             {state?.shows_rows ? '' : ' It does not see rows.'}
           </p>
         </div>
@@ -852,10 +875,24 @@ function Empty({ onAsk }: { onAsk: (words: string, about: AskAbout) => void }) {
   )
 }
 
+/** How phlo says that a chat read the web. */
+const theWeb = 'pages on the web'
+const aboutApproving = (readWeb: boolean) =>
+  readWeb
+    ? 'This chat read a web page, which could mislead it, so each action waits for you again. In a new chat you can approve all. '
+    : 'In this chat it does what it offers at once. It still asks for a signature, a password, and changes to settings and to who may do what. '
+const approvals = [
+  { value: 'each', label: 'Ask for every action' },
+  { value: 'all', label: 'Approve all actions' },
+] as const
+
 function Composer({
   open,
   text,
   busy,
+  approveAll,
+  readWeb,
+  onApproveAll,
   onWords,
   onSend,
   onStop,
@@ -863,6 +900,10 @@ function Composer({
   open: boolean
   text: string
   busy: boolean
+  approveAll: boolean
+  /** The chat read a page that could mislead it, so phlo does nothing without a yes. */
+  readWeb: boolean
+  onApproveAll: (all: boolean) => void
   onWords: (text: string) => void
   onSend: (about: AskAbout) => void
   onStop: () => void
@@ -941,6 +982,19 @@ function Composer({
               </Button>
             </span>
           ) : null}
+          <Select
+            size="sm"
+            aria-label="Before it does something"
+            // It counts from the next question, so it cannot change during an answer.
+            disabled={busy}
+            value={approveAll ? 'all' : 'each'}
+            options={approvals}
+            onValueChange={(value) => onApproveAll(value === 'all')}
+            className={cn(
+              'w-auto shrink-0 border-transparent bg-transparent px-1.5 text-muted-foreground hover:bg-soft lg:px-1.5',
+              approveAll && 'bg-warn-soft text-warn-ink hover:bg-warn-soft',
+            )}
+          />
           {busy ? (
             <Button
               type="button"
@@ -968,6 +1022,7 @@ function Composer({
         </div>
       </div>
       <p className="m-0 px-1 pt-1.5 text-xs text-muted-foreground">
+        {approveAll ? aboutApproving(readWeb) : null}
         {state?.chat?.model
           ? `Answers come from ${state.chat.model} at ${state.chat.where}. `
           : null}

@@ -19,7 +19,7 @@ All of this is off until you turn it on. Once you have chosen, Phlo sets the mod
 | SQL that you write | [Functions that read texts](ask-a-model-in-sql.md), such as `ai_classify`: which group a review belongs to |
 | Every page | **Ask phlo**, a chat that looks things up in your lakehouse and your project's files, and offers to do things for you. It needs a hosted model |
 
-- **It writes, and you decide.** What the model writes changes nothing until you press the button for it. The only exception is an action that an administrator lets [agents run without approval](let-agents-ask.md#choose-what-an-agent-may-do-without-you).
+- **It writes, and you decide.** What the model writes changes nothing until you press the button for it. There are two exceptions, and they apply only if you or an administrator turn them on. The first is a chat where you [approve all actions](#approve-all-actions). The second is an action that an administrator lets [agents run without approval](let-agents-ask.md#choose-what-an-agent-may-do-without-you).
 - **Models, metrics and fixes become [changes](change-a-model.md).** You can try them, have them reviewed, and undo them.
 - **It sees what you may see.** It looks things up with the rights of the person who asks.
 - **It can be wrong.** Phlo checks that SQL works on your query engine. It cannot check that the SQL counts what you meant.
@@ -161,6 +161,27 @@ Afterwards the chat checks the result. Then it offers the next step, or says tha
 - **Phlo's helper does the work.** If it is not running, start it with `uv run phlo helper start`.
 
 If the chat can find something out or choose it for itself, such as a name for a new table, it does not ask you. Instead, it tells you what it chose. If you want something else, tell the chat, or choose **Dismiss**.
+
+### Approve all actions
+
+By default, the chat asks you about every action. If you want it to do a whole job without stopping, change **Ask for every action** to **Approve all actions** below the box where you type. Then, when the chat would offer to do something, it does it at once. It reads the result and continues until the job is done.
+
+This applies to everything that the chat can offer. This includes changing files, running commands, deleting things, and putting models and descriptions live. The chat works as you, with your permissions.
+
+The choice applies to one chat only, and you can change it back between answers. A new chat asks you about every action again. Other agents, such as those that use phlo's MCP server, are not affected.
+
+The chat still stops and waits for you when:
+
+- the step needs your signature, a password or a recent sign-in
+- the step changes who may do what, changes what agents may do, changes the project's settings, or reviews someone's work
+- the project requires a review before a model or a description goes live
+- the chat has read a web page, because text on a page could mislead it. From then on, every action in that chat waits for you. To approve all actions again, start a new chat
+
+If an administrator set an action to **Never**, the chat still cannot do it.
+
+Under **Agent requests**, everything that the chat did this way says that you approved it ahead. You can undo it there or in the chat, when phlo can undo every step. To stop the chat, press the stop button. A step that has already started still finishes, but the steps after it do not run.
+
+A command or a change to a file can do anything that you can do on that computer, and nobody reads it before it runs. Use this choice only when you trust the chat to do the job.
 
 ### Let the chat open a page
 

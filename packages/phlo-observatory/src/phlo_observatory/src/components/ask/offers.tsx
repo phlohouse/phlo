@@ -87,7 +87,9 @@ type CardProps<T> = {
 export function OfferCard({ offer, ...more }: CardProps<Offer>) {
   switch (offer.kind) {
     case 'request':
-      return <RequestCard offer={offer} {...more} />
+      return offer.request ? (
+        <RequestCard id={offer.request} offer={offer} {...more} />
+      ) : null
     case 'web':
       return <WebCard offer={offer} {...more} />
     default:
@@ -188,10 +190,15 @@ const saysMore = ({ state, reason }: AgentRequest) =>
   state === 'rejected' ? reason !== null : state !== 'expired'
 
 /** The same request that waits under Agent requests, so either place can decide it. */
-function RequestCard({ env, offer, onOver }: CardProps<Requested>) {
+function RequestCard({
+  env,
+  id: asked,
+  offer,
+  onOver,
+}: CardProps<Requested> & { id: string }) {
   const { request, error, lookAgain } = useFollowedRequest(
     env,
-    offer.request,
+    asked,
     (now) => {
       if (saysMore(now)) onOver()
     },

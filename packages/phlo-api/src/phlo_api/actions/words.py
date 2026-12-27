@@ -22,20 +22,25 @@ class About:
     always_asks: bool = False
     # It answers with a password or a token, which only the person who approves it sees.
     gives_secret: bool = False
+    # Someone looks at each one, also after they approved all actions ahead: it changes who
+    # may do what or how the project is guarded, or it is a review.
+    in_person: bool = False
 
 
 #: Routes that change something, by operation.
 CHANGES: dict[str, About] = {
     # Who may do what, packages and settings
-    "v1_admin_access_change": About("Change who may do what", always_asks=True),
+    "v1_admin_access_change": About("Change who may do what", always_asks=True, in_person=True),
     "v1_admin_service_account_create": About(
-        "Make an account for a program", always_asks=True, gives_secret=True
+        "Make an account for a program", always_asks=True, gives_secret=True, in_person=True
     ),
     "v1_admin_service_account_revoke": About(
-        "Stop a program's account", ends=True, always_asks=True
+        "Stop a program's account", ends=True, always_asks=True, in_person=True
     ),
-    "v1_admin_settings_put": About("Change the governance settings", always_asks=True),
-    "v1_agent_levels_put": About("Change what agents may do", always_asks=True),
+    "v1_admin_settings_put": About(
+        "Change the governance settings", always_asks=True, in_person=True
+    ),
+    "v1_agent_levels_put": About("Change what agents may do", always_asks=True, in_person=True),
     "v1_package_install": About("Install a package", always_asks=True),
     "v1_personal_data_look": About("Look for personal data"),
     # Tables and runs
@@ -88,7 +93,9 @@ CHANGES: dict[str, About] = {
     "v1_staging_checks": About("Check what is in staging"),
     "v1_staging_promote": About("Bring staging live", ends=True, always_asks=True),
     "v1_staging_resync": About("Reset staging to production", ends=True),
-    "v1_wap_approval": About("Approve or reject held data", ends=True, always_asks=True),
+    "v1_wap_approval": About(
+        "Approve or reject held data", ends=True, always_asks=True, in_person=True
+    ),
     # Models, metrics, words
     "v1_change_ask": About("Ask for a review"),
     "v1_change_comment": About("Comment on a change"),
@@ -96,7 +103,7 @@ CHANGES: dict[str, About] = {
     "v1_change_edit": About("Edit a change"),
     "v1_change_live": About("Put a change live", ends=True),
     "v1_change_new_model": About("Make a new model"),
-    "v1_change_review": About("Review a change", ends=True, always_asks=True),
+    "v1_change_review": About("Review a change", ends=True, always_asks=True, in_person=True),
     "v1_change_throw_away": About("Throw a change away", ends=True),
     "v1_change_try": About("Try a change on a copy"),
     "v1_change_try_delete": About("Delete a try's copy", ends=True),
@@ -199,7 +206,7 @@ KINDS_THAT_END: frozenset[str] = frozenset(
     }
 )
 
-#: Jobs that change who can get in, or what may be done from a page.
+#: Jobs that change who can get in, or what may be done from a page. Nobody approves them ahead.
 KINDS_THAT_ALWAYS_ASK: frozenset[str] = frozenset(
     {
         "secrets.encrypt",

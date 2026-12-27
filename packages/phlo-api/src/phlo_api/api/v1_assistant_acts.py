@@ -59,7 +59,7 @@ async def _offer(
     offers = (ask.result or {}).get("offers", []) if ask else []
     if ask is None or number >= len(offers):
         raise NotFoundError("There is no such offer.")
-    if ask.state == "working":
+    if ask.state == "working" and not ask.given.get("approve_all"):
         raise ConflictError("The answer is still being written.")
     if offers[number]["kind"] not in kinds:
         raise ConflictError("This is decided about under Agent requests.")
