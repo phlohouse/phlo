@@ -18,6 +18,8 @@ from phlo.cli.commands.services.planner import (
 )
 from phlo.plugins.discovery import ServiceDefinition
 
+pytestmark = pytest.mark.usefixtures("installed_once")
+
 
 def _service(
     name: str,

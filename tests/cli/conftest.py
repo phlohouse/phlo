@@ -9,6 +9,7 @@ import pytest
 
 from phlo import installed_packages
 from phlo.cli.commands.services import running
+from phlo.config.project_secrets import ProjectSecretsError
 from phlo.hostjobs.helper import JOB_ENV
 from phlo.orchestrators import selection
 from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
@@ -51,7 +52,11 @@ def installed_once(monkeypatch: pytest.MonkeyPatch, installed_readings: dict[str
 
     def manifests(resolver: ServiceManifestResolver):
         # The project's orchestrator decides which of its services run by default.
-        found = f"manifests for {selection.active_orchestrator_name()}"
+        try:
+            orchestrator = selection.active_orchestrator_name()
+        except ProjectSecretsError:
+            return resolve(resolver)
+        found = f"manifests for {orchestrator}"
         if found not in installed_readings:
             installed_readings[found] = resolve(resolver)
         return deepcopy(installed_readings[found])

@@ -8,10 +8,13 @@ from __future__ import annotations
 
 from subprocess import CompletedProcess
 
+import pytest
 from click.testing import CliRunner
 
 from phlo.cli.commands.services.restart import restart_cmd
 from phlo.plugins.compose.native import note_stopped
+
+pytestmark = pytest.mark.usefixtures("installed_once")
 
 
 def test_services_restart_requires_initialized_services(monkeypatch, tmp_path) -> None:

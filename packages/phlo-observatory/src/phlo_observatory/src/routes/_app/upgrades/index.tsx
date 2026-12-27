@@ -6,7 +6,11 @@ import { FromATerminal, HostProgress } from '@/components/host/change-dialog'
 import { ListTop } from '@/components/host/list-top'
 import { NotSeen } from '@/components/host/not-seen'
 import { UpgradeDialog } from '@/components/host/upgrade-changes'
-import { PlanPane, UpgradePane } from '@/components/host/upgrade-pane'
+import {
+  NewerPane,
+  PlanPane,
+  UpgradePane,
+} from '@/components/host/upgrade-pane'
 import { PageBody, PageHeader } from '@/components/phlo/page'
 import { EmptyState, PageSkeleton } from '@/components/phlo/states'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -29,6 +33,7 @@ import { done, headline, outcome, when } from '@/lib/upgrades'
 import { useHostJob } from '@/lib/use-host-job'
 import { usePick } from '@/lib/use-pick'
 import { useRefresh } from '@/lib/use-refresh'
+import type { HostJobs } from '@/lib/data/api/host'
 import type { UpgradeAsk } from '@/components/host/upgrade-changes'
 import type { Env } from '@/lib/data/types'
 import type { Upgrades, UpgradesLook } from '@/lib/data/api/upgrades'
@@ -69,24 +74,26 @@ function UpgradesPage() {
         meta={result?.release ? `phlo ${result.release}` : undefined}
         actions={<Actions look={look} search={search} env={env} />}
       />
-      {look && result && !result.not_possible ? (
-        <Found
-          found={result}
-          above={
-            <>
-              <ListTop look={look} host={host} busy={busy} />
-              <Search search={search} />
-            </>
-          }
+      {look?.result ? (
+        <Seen
+          look={look}
+          result={look.result}
+          host={host}
+          search={search}
+          busy={busy}
+          onAsk={setAsk}
           zone={zone}
           now={now}
-          disabled={!look.helper.running || busy}
-          helperRuns={look.helper.running}
-          onAsk={setAsk}
         />
       ) : (
         <PageBody>
-          <Nothing look={look} onAsk={setAsk} />
+          {look ? (
+            <NotSeen what="the upgrades" look={look} />
+          ) : (
+            <EmptyState title="Only admins see the upgrades">
+              An upgrade stops the whole lakehouse for some minutes.
+            </EmptyState>
+          )}
         </PageBody>
       )}
       {ask ? (
@@ -106,55 +113,72 @@ function UpgradesPage() {
   )
 }
 
-function Nothing({
+/** What there is to upgrade to, for each kind of lakehouse. */
+function Seen({
   look,
+  result,
+  host,
+  search,
+  busy,
   onAsk,
+  zone,
+  now,
 }: {
-  look: UpgradesLook | null
+  look: UpgradesLook
+  result: Upgrades
+  host: HostJobs | null
+  search: Asked
+  busy: boolean
   onAsk: (ask: UpgradeAsk) => void
+  zone: string
+  now: string
 }) {
-  if (!look)
+  const { newer, not_possible: why, command } = result
+  const helperRuns = look.helper.running
+  const disabled = !helperRuns || busy
+  const above = (
+    <>
+      <ListTop look={look} host={host} busy={busy} />
+      <Search search={search} />
+    </>
+  )
+  const shared = { above, zone, now, disabled, helperRuns }
+  if (!why) return <Found found={result} onAsk={onAsk} {...shared} />
+  if (newer)
     return (
-      <EmptyState title="Only admins see the upgrades">
-        An upgrade stops the whole lakehouse for some minutes.
-      </EmptyState>
+      <NewerPane
+        newer={newer}
+        onStart={() => onAsk({ what: 'packages', newer })}
+        {...shared}
+      />
     )
-  if (!look.result) return <NotSeen what="the upgrades" look={look} />
-  const { not_possible: why, command } = look.result
-  const upgrade =
-    command && look.helper.running
-      ? () => onAsk({ what: 'packages', command })
-      : null
+  if (!command)
+    return (
+      <PageBody>
+        <EmptyState title="phlo cannot upgrade this lakehouse from here">
+          {why}
+        </EmptyState>
+      </PageBody>
+    )
+  const { title, more } = headline(result, now)
   return (
-    <div className="flex flex-col gap-3">
-      <EmptyState
-        title={
-          command
-            ? 'Upgrade to the newest phlo'
-            : 'phlo cannot upgrade this lakehouse from here'
-        }
-      >
-        {why}
-      </EmptyState>
-      {command ? (
-        <>
-          <Button
-            className="self-center"
-            disabled={!upgrade}
-            onClick={() => upgrade?.()}
-          >
-            Upgrade
-          </Button>
-          <FromATerminal
-            command={command}
-            helperRuns={look.helper.running}
-            onRun={upgrade}
-          />
-        </>
-      ) : null}
-    </div>
+    <>
+      {above}
+      <PageBody>
+        <EmptyState title={title}>
+          {more} {why}
+        </EmptyState>
+        <FromATerminal
+          command="phlo upgrade plan"
+          helperRuns={helperRuns}
+          onRun={disabled ? null : () => void search.ask(looking)}
+        />
+      </PageBody>
+    </>
   )
 }
+
+const looking = { kind: 'upgrades.plan', details: {} }
 
 type Asked = ReturnType<typeof useHostJob>
 
@@ -183,15 +207,17 @@ function Actions({
 }
 
 function LookAgain({ look, search }: { look: UpgradesLook; search: Asked }) {
-  if (!look.result || look.result.not_possible) return null
-  const { plan } = look.result
+  if (!look.result) return null
+  const { plan, newer, not_possible: why, command } = look.result
+  if (why && !command) return null
+  const found = plan ?? newer
   return (
     <Button
-      variant={plan ? 'outline' : 'default'}
+      variant={found ? 'outline' : 'default'}
       disabled={!look.helper.running || search.busy}
-      onClick={() => void search.ask({ kind: 'upgrades.plan', details: {} })}
+      onClick={() => void search.ask(looking)}
     >
-      {plan ? 'Look again' : 'Look for a newer phlo'}
+      {found ? 'Look again' : 'Look for a newer phlo'}
     </Button>
   )
 }
@@ -209,7 +235,7 @@ function Search({ search: { job, busy, away, error } }: { search: Asked }) {
       <HostProgress
         job={job}
         away={away}
-        doing="Looking for a newer phlo and what it would change here"
+        doing="Looking for a newer phlo and what is new in it"
         done="Done."
       />
     </ListPad>

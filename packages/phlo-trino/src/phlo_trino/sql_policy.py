@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import re
 
-from phlo.cli.sql import first_sql_verb, runs_what_it_explains
+from phlo.cli.sql import first_sql_verb
 from phlo.plugins.observatory_settings import get_operational_settings
+from phlo.sql_text import runs_what_it_explains
 from sqlglot import exp, parse
 from sqlglot.errors import ParseError
 

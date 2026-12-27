@@ -1,28 +1,36 @@
 """Upgrade a lakehouse whose services are processes: new packages, and a restart.
 
-Nothing is pulled or built here, so it needs no plan of images and files. It backs
-the lakehouse up, installs the newest packages and starts the services with them.
-When a step fails, the packages of before come back.
+Nothing is pulled or built here, so its plan is only a list of packages, with what is
+new in phlo. The upgrade backs the lakehouse up, installs those packages and starts the
+services with them. When a step fails, the packages of before come back.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
+import shutil
 import subprocess
 import sys
 import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from phlo.logging import get_logger
 from phlo.operations.stack_move import StackMoveError, require_uv_project
-from phlo.upgrade.engine import UpgradeError
+from phlo.upgrade.engine import UPGRADES_DIR, UpgradeError
+from phlo.upgrade.whats_new import whats_new
 
 logger = get_logger(__name__)
 
 Report = Callable[[str], None]
+
+_PLANNED = f"{UPGRADES_DIR}/packages"
+# Not plan.json, which marks an upgrade with containers.
+_PLAN = "newer.json"
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,18 +43,103 @@ class PackageUpgrade:
     backup_id: str | None
 
 
-def upgrade_packages(root: Path, report: Report) -> PackageUpgrade:
-    """Install the newest packages the project accepts, and start its services with them."""
+def plan_packages(root: Path, report: Report) -> dict[str, Any] | None:
+    """The newer packages the project accepts and what is new in phlo, or None if there are none.
+
+    It installs nothing. The upgrade can then put in exactly these packages.
+    """
+    uv = _uv(root)
+    folder = root / _PLANNED
+    shutil.rmtree(folder, ignore_errors=True)
+    kept = (root / "uv.lock").read_bytes()
     try:
-        uv = require_uv_project(root)
+        newest = _newest(root, uv, report)
+    finally:
+        (root / "uv.lock").write_bytes(kept)
+    before, after = _locked(kept), _locked(newest)
+    moves = [
+        {"name": name, "before": before.get(name), "after": after.get(name)}
+        for name in sorted(before.keys() | after.keys())
+        if before.get(name) != after.get(name)
+    ]
+    if not moves:
+        return None
+    report("Reading what is new")
+    inputs = _inputs(root)
+    plan = {
+        "token": hashlib.sha256(json.dumps(inputs).encode() + newest).hexdigest()[:16],
+        "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "from": before.get("phlo", ""),
+        "to": after.get("phlo", ""),
+        "packages": moves,
+        "whats_new": whats_new(kept, newest),
+    }
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    (folder / "uv.lock").write_bytes(newest)
+    (folder / _PLAN).write_text(json.dumps({"plan": plan, "inputs": inputs}), encoding="utf-8")
+    return plan
+
+
+def planned_packages(root: Path) -> dict[str, Any] | None:
+    """The newest plan, if it still fits the project."""
+    try:
+        saved = json.loads((root / _PLANNED / _PLAN).read_text(encoding="utf-8"))
+        return saved["plan"] if saved["inputs"] == _inputs(root) else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def installed_phlo(root: Path) -> str | None:
+    """The phlo that the project's lock file installs, with its commit if it has one."""
+    try:
+        return _locked((root / "uv.lock").read_bytes()).get("phlo")
+    except (OSError, ValueError):
+        return None
+
+
+def _inputs(root: Path) -> dict[str, str]:
+    """What the plan was made from. Someone who changes these needs a new one."""
+    return {
+        name: hashlib.sha256((root / name).read_bytes()).hexdigest()
+        for name in ("pyproject.toml", "uv.lock")
+    }
+
+
+def _uv(root: Path) -> str:
+    try:
+        return require_uv_project(root)
     except StackMoveError as exc:
         raise UpgradeError(str(exc), hint=" ".join(exc.suggestions) or None) from exc
+
+
+def _newest(root: Path, uv: str, report: Report) -> bytes:
+    """The lock file with the newest packages. It is in the project afterwards."""
+    report("Looking for newer packages")
+    _run([uv, "lock", "--upgrade"], root, "uv could not look for newer packages")
+    return (root / "uv.lock").read_bytes()
+
+
+def _as_planned(root: Path, token: str) -> bytes:
+    plan = planned_packages(root)
+    if plan is None or plan["token"] != token:
+        raise UpgradeError(
+            "The project's packages changed, or someone looked again, after this was shown.",
+            hint="Run `phlo upgrade plan` to see what an upgrade changes now.",
+        )
+    return (root / _PLANNED / "uv.lock").read_bytes()
+
+
+def upgrade_packages(root: Path, report: Report, token: str | None = None) -> PackageUpgrade:
+    """Install the planned packages, or the newest, and start the project's services with them."""
+    uv = _uv(root)
     lock = root / "uv.lock"
     kept = lock.read_bytes()
     before = _locked(kept)
-    report("Looking for newer packages")
     try:
-        _run([uv, "lock", "--upgrade"], root, "uv could not look for newer packages")
+        if token:
+            lock.write_bytes(_as_planned(root, token))
+        else:
+            _newest(root, uv, report)
     except UpgradeError:
         lock.write_bytes(kept)
         raise

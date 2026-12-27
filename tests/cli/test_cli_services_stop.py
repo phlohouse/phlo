@@ -15,6 +15,8 @@ from click.testing import CliRunner
 from phlo.cli.commands.services.stop import stop_cmd
 from phlo.plugins.compose.native import stopped_processes
 
+pytestmark = pytest.mark.usefixtures("installed_once")
+
 
 def test_services_stop_uses_podman_backend(monkeypatch, tmp_path) -> None:
     phlo_dir = tmp_path / ".phlo"

@@ -13,6 +13,8 @@ from phlo.cli.commands import stack_overview
 from phlo.cli.main import cli
 from phlo.operations.stack_move import MoveRecord
 
+pytestmark = pytest.mark.usefixtures("installed_once")
+
 
 @pytest.fixture
 def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:

@@ -14,6 +14,8 @@ from phlo.cli.commands import migrate_stack
 from phlo.cli.main import cli
 from phlo.operations.stack_move import MoveRecord, StackMoveError, moves
 
+pytestmark = pytest.mark.usefixtures("installed_once")
+
 PYPROJECT = '[project]\nname = "shop"\ndependencies = ["phlo[{extras}]"]\n'
 
 

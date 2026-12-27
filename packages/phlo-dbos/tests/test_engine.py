@@ -284,7 +284,8 @@ def test_a_failed_partition_ends_the_launch_unless_told_to_go_on(shop, keep_goin
     assert seen == built
 
 
-def test_a_launch_runs_in_one_process_and_only_once(shop, asset):
+def test_a_launch_runs_in_one_process_and_only_once(shop, asset, monkeypatch):
+    monkeypatch.setattr(engine, "CLAIM_WAIT_SECONDS", 0.05)
     shop.add(asset("a"))
     launch = shop.plan("a")
     assert shop.locks.acquire(engine.launch_lock(launch))

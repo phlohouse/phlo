@@ -16,6 +16,8 @@ from phlo.cli.infrastructure.container_backend import ContainerInfo
 from phlo.plugins.discovery import ServiceDefinition
 from tests.support import FakeDiscovery
 
+pytestmark = pytest.mark.usefixtures("installed_once")
+
 
 def test_services_list_uses_backend_container_listing(
     monkeypatch: pytest.MonkeyPatch, tmp_path

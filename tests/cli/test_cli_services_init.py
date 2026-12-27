@@ -28,6 +28,8 @@ from phlo.plugins.compose.generator import ComposeGenerator
 from phlo.plugins.discovery import ServiceDefinition, ServiceDiscovery
 from tests.support import FakeDiscovery, _service
 
+pytestmark = pytest.mark.usefixtures("installed_once")
+
 # phlo_dev services must deliver credentials through secret_env.
 _PHLO_DEV_COMPOSE = {"entrypoint": ["/entrypoint.sh"]}
 _PHLO_DEV_SECRET_ENV = {"variables": {"PHLO_TEST_SECRET": "${PHLO_TEST_SECRET:-}"}}

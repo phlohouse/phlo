@@ -164,6 +164,67 @@ def _print_plan(plan: Any) -> None:
             click.echo(f"  {change['state']}: {change['path']}")
 
 
+_NOTES_SHOWN = 10
+
+
+def _print_whats_new(notes: dict[str, Any] | None) -> None:
+    """The release notes, cut to what fits a terminal."""
+    if not notes:
+        return
+    click.echo("\nWhat's new in phlo:")
+    if notes["problem"]:
+        click.echo(f"  {notes['problem']}")
+    for section in notes["sections"]:
+        click.echo(f"\n  {section['name']} ({section['count']})")
+        for note in section["notes"][:_NOTES_SHOWN]:
+            about = f"{', '.join(note['about'])}: " if note["about"] else ""
+            click.echo(f"    - {about}{note['text']}")
+        if section["count"] > _NOTES_SHOWN:
+            click.echo(f"    and {section['count'] - _NOTES_SHOWN} more")
+    if notes["left_out"]:
+        click.echo(
+            f"\n  Left out: {notes['left_out']} about tools this project does not have, "
+            "or about how phlo is made."
+        )
+    if notes["link"]:
+        click.echo(f"  Every change: {notes['link']}")
+
+
+def _plan_packages(to_version: str | None, output_json: bool) -> None:
+    """The plan of a lakehouse without containers: its packages, and what is new."""
+    from phlo.upgrade.engine import UpgradeError
+    from phlo.upgrade.overview import note_newest
+    from phlo.upgrade.packages import installed_phlo, plan_packages
+
+    if to_version:
+        raise user_error(
+            "without containers, pyproject.toml chooses the version",
+            run="phlo upgrade plan",
+        )
+    root = Path.cwd()
+    try:
+        plan = plan_packages(root, lambda line: click.echo(f"• {line}", err=output_json))
+    except UpgradeError as exc:
+        _fail(exc, output_json)
+        return
+    release = plan["to"] if plan else installed_phlo(root) or ""
+    note_newest(root, release)
+    if output_json:
+        _emit(plan or {"release": release}, "planned" if plan else "up_to_date")
+        return
+    if not plan:
+        click.echo("Every package is the newest already.")
+        return
+    click.echo(f"\nphlo {plan['from']} -> {plan['to']}\n\nPackages:")
+    for move in plan["packages"]:
+        click.echo(f"  {move['name']}: {move['before'] or '-'} -> {move['after'] or '-'}")
+    _print_whats_new(plan["whats_new"])
+    click.echo(
+        "\nNothing is installed yet. The upgrade makes a backup first."
+        f"\nUpgrade with: phlo upgrade packages {plan['token']}"
+    )
+
+
 @upgrade_group.command("plan", cls=PhloCommand)
 @click.option("--to", "to_version", help="Release to upgrade to (default: the latest).")
 @click.option(
@@ -175,15 +236,21 @@ def _print_plan(plan: Any) -> None:
 def plan_cmd(
     to_version: str | None, allow_untested_path: bool = False, output_json: bool = False
 ) -> None:
-    """Review an upgrade without changing anything."""
+    """Review an upgrade, with what is new in phlo, without changing anything."""
+    from phlo.config.project import runs_without_containers
     from phlo.upgrade.engine import DriverMismatch, NothingNewer, UpgradeError, plan_upgrade
-    from phlo.upgrade.overview import note_newest
+    from phlo.upgrade.overview import keep_whats_new, note_newest
 
+    if runs_without_containers(Path.cwd()):
+        _plan_packages(to_version, output_json)
+        return
     context = _context(output_json)
     try:
         plan = plan_upgrade(context, to=to_version, allow_untested_path=allow_untested_path)
         if not to_version:
             note_newest(context.root, plan.to_version)
+        context.report("Reading what is new")
+        notes = keep_whats_new(context.root, plan.token)
     except NothingNewer as exc:
         if not to_version:
             note_newest(context.root, exc.version)
@@ -203,9 +270,13 @@ def plan_cmd(
         return
 
     if output_json:
-        _emit(plan.to_dict(), "planned" if not plan.blockers else "blocked")
+        _emit(
+            {**plan.to_dict(), "whats_new": notes},
+            "planned" if not plan.blockers else "blocked",
+        )
         return
     _print_plan(plan)
+    _print_whats_new(notes)
     click.echo(
         "Services to restart: " + (", ".join(plan.running_services) or "none (stack is stopped)")
     )
@@ -294,29 +365,33 @@ def rollback_cmd(token: str, confirm: str, output_json: bool = False) -> None:
 
 
 @upgrade_group.command("packages", cls=PhloCommand)
+@click.argument("token", required=False)
 @json_option
 @require_mutation_authorization("upgrade.packages")
-def packages_cmd(output_json: bool) -> None:
+def packages_cmd(token: str | None, output_json: bool) -> None:
     """Upgrade a lakehouse that runs without containers, such as a puddle.
 
     It backs the lakehouse up, installs the newest packages that the project
     accepts, and starts the services again. If a step fails, the packages of
-    before come back.
+    before come back. `phlo upgrade plan` shows them first, with what is new,
+    and gives a token that installs exactly what it showed.
 
     Examples:
         phlo upgrade packages
     """
     from phlo.config.project import runs_without_containers
     from phlo.upgrade.engine import UpgradeError
+    from phlo.upgrade.overview import note_newest
     from phlo.upgrade.packages import upgrade_packages
 
     if not runs_without_containers(Path.cwd()):
         raise user_error("this lakehouse runs in containers", run="phlo upgrade plan")
     try:
-        done = upgrade_packages(Path.cwd(), lambda line: click.echo(line, err=output_json))
+        done = upgrade_packages(Path.cwd(), lambda line: click.echo(line, err=output_json), token)
     except UpgradeError as exc:
         _fail(exc, output_json)
         return
+    note_newest(Path.cwd(), done.after)
     if not done.changed:
         said = "Every package is the newest already."
     elif done.before == done.after:

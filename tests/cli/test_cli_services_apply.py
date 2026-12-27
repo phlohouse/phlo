@@ -9,6 +9,8 @@ import pytest
 
 import phlo.cli.commands.services.apply as apply_module
 
+pytestmark = pytest.mark.usefixtures("installed_once")
+
 
 def _service(**values):
     return SimpleNamespace(**{"orchestrator": False, "enabled_by": None, **values})

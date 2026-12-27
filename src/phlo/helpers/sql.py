@@ -1,8 +1,8 @@
 """Small SQL construction and safety helpers.
 
 Identifiers are validated or quoted before rendering and literals are
-conservatively escaped; ``validate_read_only_sql`` rejects any statement
-containing a mutating keyword so helper-generated SQL stays read-only.
+conservatively escaped; ``validate_read_only_sql`` accepts only a single
+statement that reads, so helper-generated SQL stays read-only.
 """
 
 from __future__ import annotations
@@ -14,11 +14,27 @@ from typing import Any
 
 from phlo.exceptions import PhloConfigError
 from phlo.helpers.partitions import PartitionScope, today
+from phlo.sql_text import runs_what_it_explains, strip_sql_literals_and_comments
 
-_DANGEROUS_SQL = re.compile(
-    r"\b(insert|update|delete|drop|create|alter|truncate|merge|grant|revoke)\b",
+# Statements that only read. Anything else (CALL, COPY, ATTACH, SET, ...) is refused,
+# so a verb that nobody thought of is refused too.
+_QUERIES = frozenset({"SELECT", "WITH", "VALUES", "TABLE", "FROM"})
+_READS = _QUERIES | {"DESCRIBE", "DESC", "EXISTS", "SUMMARIZE", "EXPLAIN"}
+_FIRST_WORD = re.compile(r"[\s(]*([A-Za-z_]+)")
+# EXPLAIN with its options, up to the statement that it explains.
+_EXPLAIN_OPTIONS = re.compile(
+    r"\s*EXPLAIN\b"
+    r"(?:\s|(?:ANALY[SZ]E|VERBOSE)\b"
+    r"|\((?!\s*(?:\(|(?:SELECT|WITH|VALUES|TABLE|FROM)\b))[^)]*\))*",
     re.IGNORECASE,
 )
+# A statement that starts as a read can still write: WITH ... DELETE, SELECT ... INTO.
+# A column (t.update) or a function (truncate(x, 2)) of that name is not a write.
+_WRITES_INSIDE = re.compile(
+    r"(?<!\.)\b(insert|update|delete|drop|create|alter|truncate|merge|grant|revoke|into)\b(?!\()",
+    re.IGNORECASE,
+)
+_BACKSLASH_ESCAPE = re.compile(r"\\.", re.DOTALL)
 _IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _SYNTHETIC_KEY_DIALECTS = {"oracle", "sqlserver"}
 
@@ -69,9 +85,12 @@ def limit_sql(sql: str, *, limit: int | None) -> str:
     stripped = sql.strip().rstrip(";")
     if limit is None:
         return stripped
-    if re.search(r"\blimit\s+\d+\s*$", stripped, flags=re.IGNORECASE):
+    cleaned = strip_sql_literals_and_comments(stripped)
+    if re.search(r"\blimit\s+\d+\s*$", cleaned, flags=re.IGNORECASE):
         return stripped
-    return f"{stripped} LIMIT {int(limit)}"
+    # After a closing line comment, a LIMIT on the same line would be part of the comment.
+    separator = "\n" if "--" in stripped.rsplit("\n", 1)[-1] else " "
+    return f"{stripped}{separator}LIMIT {int(limit)}"
 
 
 def synthetic_key(
@@ -191,21 +210,60 @@ def apply_where(sql: str, *predicates: str | None) -> str:
 
 
 def validate_read_only_sql(sql: str) -> str:
-    """Validate that SQL is a single read-only statement."""
-    stripped = sql.strip().rstrip(";")
-    if not stripped:
+    """Validate that SQL is a single read-only statement.
+
+    The statement has to start as a read (``SELECT``, ``WITH``, ``VALUES``, ``TABLE``,
+    ``FROM``, ``SHOW``, ``DESCRIBE``, ``EXISTS``, ``SUMMARIZE`` or ``EXPLAIN``) and hold no
+    write. Text in strings, comments and quoted names never counts. A bare column named
+    after a write, such as ``update``, has to be quoted or qualified. What a function does
+    when a ``SELECT`` calls it is not checked.
+    """
+    cleaned = strip_sql_literals_and_comments(sql)
+    end = cleaned.find(";")
+    if end < 0:
+        end = len(sql)
+    if not cleaned[:end].strip():
         raise PhloConfigError(message="SQL query cannot be empty")
-    if ";" in stripped:
-        raise PhloConfigError(
-            message="SQL query must contain a single statement",
-            suggestions=["Remove additional statements and rerun the query."],
-        )
-    if _DANGEROUS_SQL.search(stripped):
-        raise PhloConfigError(
-            message="SQL query must be read-only",
-            suggestions=["Use SELECT/SHOW/DESCRIBE queries in helper read paths."],
-        )
-    return stripped
+    # Some engines read \' inside a string as a quote and others as the string's end.
+    # The SQL has to be a read either way.
+    for text in (
+        cleaned,
+        strip_sql_literals_and_comments(_BACKSLASH_ESCAPE.sub("  ", sql)),
+    ):
+        first, _, rest = text.partition(";")
+        if rest.strip("; \t\r\n"):
+            raise PhloConfigError(
+                message="SQL query must contain a single statement",
+                suggestions=["Remove additional statements and rerun the query."],
+            )
+        if not _only_reads(first):
+            raise PhloConfigError(
+                message="SQL query must be read-only",
+                suggestions=[
+                    "Use SELECT/SHOW/DESCRIBE queries in helper read paths.",
+                    'Quote a column that is named after a statement, such as "update".',
+                ],
+            )
+    return sql[:end].strip()
+
+
+def _only_reads(statement: str) -> bool:
+    """Whether one statement, without its strings and comments, only reads."""
+    verb = _first_word(statement)
+    if verb == "SHOW":
+        return True  # SHOW CREATE TABLE and SHOW GRANTS only show.
+    if verb not in _READS:
+        return False
+    if verb == "EXPLAIN" and runs_what_it_explains(statement):
+        options = _EXPLAIN_OPTIONS.match(statement)
+        if options is None or _first_word(statement[options.end() :]) not in _QUERIES:
+            return False
+    return _WRITES_INSIDE.search(statement) is None
+
+
+def _first_word(statement: str) -> str:
+    match = _FIRST_WORD.match(statement)
+    return match[1].upper() if match else ""
 
 
 def select_columns(table: str, columns: Iterable[str] = ("*",), *, limit: int | None = None) -> str:
