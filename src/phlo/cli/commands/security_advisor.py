@@ -18,6 +18,7 @@ from phlo.config.env import load_project_env, parse_project_config_env
 from phlo.config.layout import env_secrets_path
 from phlo.config.project_file import settings_or_empty
 from phlo.config.project_secrets import ProjectSecretsError, secrets_form
+from phlo.config.sharing import RECORD
 from phlo.docs_links import docs_url
 from phlo.security.advisor import (
     AdvisorCheck,
@@ -368,6 +369,8 @@ def _check_dev_sign_in(ctx: AdvisorContext) -> AdvisorCheck:
     ) or flagged.lower() in {"1", "true", "yes", "on"}
     if not active:
         return ok(check_id, "The local Observatory development sign-in is not active.")
+    if (ctx.project_root / RECORD).exists():
+        return ok(check_id, "phlo share signs people in by their names in a private network.")
     severity = ctx.severity_for_gap()
     return finding(
         check_id,

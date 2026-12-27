@@ -176,6 +176,8 @@ export class PhloApiError extends Error {
     detail?: string,
     readonly reasonCode?: string,
     readonly correlationId?: string,
+    /** Where to sign in, when the lakehouse is shared through a private network. */
+    readonly signInAt?: string,
   ) {
     const explanation = safeDetail(detail)
     super(
@@ -251,6 +253,23 @@ async function apiErrorDetail(response: Response) {
   return { code, message }
 }
 
+async function refusal(response: Response) {
+  const id = z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,64}$/)
+    .safeParse(response.headers.get('x-request-id'))
+  const detail = await apiErrorDetail(response)
+  return new PhloApiError(
+    response.status,
+    detail?.message,
+    response.headers.get('x-phlo-mutation-outcome') === 'rejected-before-write'
+      ? 'rejected_before_write'
+      : detail?.code,
+    id.success ? id.data : undefined,
+    response.headers.get('phlo-sign-in') ?? undefined,
+  )
+}
+
 export async function parseApiResponse<T>({
   response,
   schema,
@@ -262,22 +281,7 @@ export async function parseApiResponse<T>({
   env?: z.infer<typeof environmentSchema>
   responseType?: 'json' | 'text'
 }): Promise<T> {
-  if (!response.ok) {
-    const id = z
-      .string()
-      .regex(/^[A-Za-z0-9_-]{1,64}$/)
-      .safeParse(response.headers.get('x-request-id'))
-    const detail = await apiErrorDetail(response)
-    throw new PhloApiError(
-      response.status,
-      detail?.message,
-      response.headers.get('x-phlo-mutation-outcome') ===
-        'rejected-before-write'
-        ? 'rejected_before_write'
-        : detail?.code,
-      id.success ? id.data : undefined,
-    )
-  }
+  if (!response.ok) throw await refusal(response)
   let payload: unknown
   try {
     const text = await response.text()
@@ -347,16 +351,33 @@ function timedOut(timeoutMs: number, method: string) {
     : `${waited} It may still be working, so reload the page to see the result before you try again.`
 }
 
+/** The cookie that `phlo share` gives someone's browser once it knows who they are. */
+const sharedSession =
+  /(?:^|;\s*)__Host-phlo-session=([\w-]+\.[\w-]+\.[\w-]+)(?=;|$)/
+
 /** Who asks: what the browser sent, or what the sign-in in front of Observatory adds. */
-function bearerOf(
+export function bearerOf(
   header: (
-    name: 'authorization' | 'x-auth-request-access-token',
+    name: 'authorization' | 'x-auth-request-access-token' | 'cookie',
   ) => string | null | undefined,
 ) {
   const authorization = header('authorization')
   if (authorization?.startsWith('Bearer ')) return authorization
-  const accessToken = header('x-auth-request-access-token')
-  return accessToken ? `Bearer ${accessToken}` : undefined
+  const token =
+    header('x-auth-request-access-token') ??
+    sharedSession.exec(header('cookie') ?? '')?.[1]
+  return token ? `Bearer ${token}` : undefined
+}
+
+/** The answers, or where to sign in first, for a lakehouse that says where that is. */
+export async function orSignIn<T>(request: Promise<T>) {
+  try {
+    return { signInAt: null, answers: await request }
+  } catch (error) {
+    if (!(error instanceof PhloApiError) || error.status !== 401) throw error
+    if (!error.signInAt) throw error
+    return { signInAt: error.signInAt, answers: null }
+  }
 }
 
 const passedOn = [

@@ -431,8 +431,12 @@ def get_configured_authentication_provider_name(project_root: Path | None = None
     """Return the one authentication provider that is selected.
 
     A project and an environment that name different ones are refused, so that
-    the check at startup and every request use the same.
+    the check at startup and every request use the same. While ``phlo share``
+    gives a project without sign-in an address, its own sign-in is used.
     """
+    from phlo.config.sharing import PROVIDER, shared
+
+    root = _default_project_root() if project_root is None else project_root
     provider = get_process_settings().get("PHLO_AUTHENTICATION_PROVIDER", "").strip()
     configured = (get_authentication_provider_config(project_root) or "").strip()
     selections = [
@@ -445,7 +449,15 @@ def get_configured_authentication_provider_name(project_root: Path | None = None
             "Conflicting authentication settings: provider selection must match across "
             "environment and phlo.yaml"
         )
-    return selected[0][1] if selected else None
+    chosen = selected[0][1] if selected else None
+    if shared(root) is None:
+        return chosen
+    if chosen is not None and chosen.lower() != "static":
+        raise ValueError(
+            f"Conflicting authentication settings: this project signs people in with {chosen}, "
+            "and phlo share does too. Run phlo share off."
+        )
+    return PROVIDER
 
 
 def get_environment_targets(project_root: Path | None = None) -> dict[str, EnvironmentTarget]:

@@ -10,7 +10,7 @@ import { AssistantProvider, useAssistant } from '@/components/ask/assistant'
 import { ChatPanel } from '@/components/ask/chat'
 import { Fold } from '@/components/ui/fold'
 import { getEnvironments, getShell, nothingKnown } from '@/lib/data/api/core'
-import { environmentSearchSchema, isAway } from '@/lib/data/api/client'
+import { environmentSearchSchema, isAway, query } from '@/lib/data/api/client'
 import { AwayPage, AwayStrip } from '@/components/phlo/away'
 import { RunsProvider } from '@/components/activity/runs'
 import { navAreas } from '@/components/phlo/nav-items'
@@ -64,6 +64,16 @@ async function orLast<TPart extends keyof Known>(
   }
 }
 
+/** A shared lakehouse signs people in by itself: they go there, and come back to the page. */
+async function environmentsOrSignIn(env: string, page: string) {
+  const found = await getEnvironments({ data: env })
+  if (!('signInAt' in found)) return found
+  throw redirect({
+    href: `${found.signInAt}?${query({ to: page })}`,
+    reloadDocument: true,
+  })
+}
+
 /** Pages beside each other ask for the same at once. One answer serves them all. */
 let asking: { env: string; answer: Promise<Known['shell']> } | null = null
 function askShell(env: string) {
@@ -88,7 +98,7 @@ export const Route = createFileRoute('/_app')({
   beforeLoad: async ({ search, location }) => {
     const { away, ...discovery } = await orLast(
       'environments',
-      getEnvironments({ data: search.env }),
+      environmentsOrSignIn(search.env, location.href),
       search.env,
     )
     if (discovery.selected !== search.env) {

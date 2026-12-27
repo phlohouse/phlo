@@ -19,6 +19,7 @@ import secrets
 import time
 from contextlib import suppress
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from phlo.capabilities.interfaces import (
@@ -37,6 +38,7 @@ from phlo.config.process import JwtTimingSettings, get_process_settings
 from phlo.config.project import (
     get_authentication_config,
 )
+from phlo.config.sharing import ISSUER, PROVIDER, Sharing, shared, someone_came
 from phlo.logging_context import get_logger
 from phlo.security.oidc_identity import OIDCIdentityValidator
 
@@ -1079,6 +1081,45 @@ def _provider_enabled(
     return bool(configured_payload)
 
 
+class SharedAuthenticationProvider(JWTAuthenticationProvider):
+    """People who came in by the address of ``phlo share``, and commands of the owner."""
+
+    def __init__(self, sharing: Sharing, root: Path) -> None:
+        super().__init__(secret=sharing.token_key, issuer=ISSUER, audience=sharing.address)
+        self._root = root
+
+    def authenticate(self, request_context: RequestContext) -> AuthResult:
+        """Authenticate by the token, and remember that a person was there."""
+        result = super().authenticate(request_context)
+        if result.principal is not None and result.principal.subject != NO_AUTH_USER:
+            someone_came(self._root)
+        return result
+
+
+def _register_shared_provider() -> None:
+    """Register what checks the sign-in of ``phlo share``, while a project is shared."""
+    from phlo.config.project import _default_project_root
+
+    root = _default_project_root()
+    sharing = shared(root)
+    if sharing is None:
+        return
+    register_capability(
+        "authentication_provider",
+        AuthenticationProviderSpec(
+            name=PROVIDER,
+            provider=SharedAuthenticationProvider(sharing, root),
+            metadata={
+                "auth_method": "bearer_token",
+                "supports_browser_login": False,
+                "supports_proxy_auth": False,
+                "supports_service_tokens": False,
+            },
+            support=CapabilitySupport(supports_permissions=False, supports_attributes=True),
+        ),
+    )
+
+
 def register_default_capability_providers() -> None:
     """Register authentication providers only when explicitly enabled via config.
 
@@ -1088,6 +1129,7 @@ def register_default_capability_providers() -> None:
     from phlo.config.project import get_configured_authentication_provider_name
 
     selected_provider = get_configured_authentication_provider_name()
+    _register_shared_provider()
 
     static_block = _authentication_subconfig("static")
     static_users, dev_mode = _load_static_config()

@@ -496,11 +496,14 @@ def _is_set_up(root: Path, services: list[ServiceDefinition]) -> bool:
 def _show_observatory(root: Path, timeout: float) -> None:
     """Wait until the dashboard loads, and say where it is."""
     from phlo.config.project import get_authentication_config, get_default_environment
-    from phlo.infrastructure.sign_in import project_env_values
+    from phlo.config.sharing import shared
+    from phlo.infrastructure.sign_in import api_port, observatory_port
 
-    values = project_env_values(root)
-    api = f"http://127.0.0.1:{values.get('PHLO_API_PORT') or 4000}"
-    web = f"http://127.0.0.1:{values.get('OBSERVATORY_PORT') or 3001}"
+    if (sharing := shared(root)) is not None:
+        click.echo(f"Observatory: {sharing.url}")
+        return
+    api = f"http://127.0.0.1:{api_port(root)}"
+    web = f"http://127.0.0.1:{observatory_port(root)}"
     if get_authentication_config(root).get("provider") != "static":
         click.echo(f"Observatory: {web}")
         return

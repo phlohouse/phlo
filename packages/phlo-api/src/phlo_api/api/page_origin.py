@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 
 from fastapi import Request
 from phlo.capabilities.authentication import NO_AUTH_USER
+from phlo.config.sharing import RECORD
 from phlo.hostjobs import usage
 from phlo.hostjobs.reach import UNKNOWN, is_this_computer
 
@@ -48,6 +49,9 @@ def why_not_from_here(request: Request, auth: dict[str, Any], root: Path) -> str
     It may when only the lakehouse's own computer can open it: no service listens to
     others, and the browser asked for a name that always means the computer it runs on.
     """
+    if (root / RECORD).exists():
+        # Other people sign in too, and a request can claim to be about any page.
+        return "Observatory is shared, so it opens no terminals and shows no passwords."
     headers = request.headers
     host = headers.get("host", "")
     page = headers.get("phlo-page-host", host)

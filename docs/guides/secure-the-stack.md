@@ -52,6 +52,8 @@ uv run phlo services start
 
 Observatory, the API, Dagster and the MinIO console now ask you to sign in. So do PostgREST, Hasura, pgweb, Grafana and Prometheus, if you added them. To begin with there is one account. [Set up Observatory locally](set-up-observatory-locally.md#require-sign-in) shows how to use it.
 
+This needs containers. If your puddle runs without them, [share it through Tailscale](share-a-puddle.md) instead.
+
 ### Use your company's sign-in
 
 You need a sign-in service that supports OpenID Connect, such as Keycloak, Okta or Microsoft Entra.

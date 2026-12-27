@@ -16,6 +16,7 @@ import {
   PhloApiError,
   environmentSchema,
   optionalRead,
+  orSignIn,
   phloApi,
   servicesSchema,
 } from './client'
@@ -44,7 +45,10 @@ const incidentsPageSchema = z.object({
 
 /** What the app shell needs to know. */
 export type Known = {
-  environments: Awaited<ReturnType<typeof getEnvironments>>
+  environments: Exclude<
+    Awaited<ReturnType<typeof getEnvironments>>,
+    { signInAt: string }
+  >
   shell: Awaited<ReturnType<typeof getShell>>
 }
 
@@ -82,34 +86,41 @@ export const nothingKnown = (env: string): Known => ({
   },
 })
 
+/** The environments and the one to show, or where someone who is not signed in has to go. */
 export const getEnvironments = createServerFn({ method: 'GET' })
   .validator(z.string())
   .handler(async ({ data: selected }) => {
-    const [discovery, me] = await Promise.all([
-      phloApi(
-        'api/v1/environments',
-        z.object({
-          items: z
-            .array(
-              z.object({
-                env: environmentSchema,
-                status: z.enum(['available', 'unavailable']),
-              }),
-            )
-            .min(1),
-          default_environment: environmentSchema.nullable().optional(),
-          promotion_source_environment: environmentSchema.nullable().optional(),
-          timezone: z.string(),
-          audited: z.boolean(),
-        }),
-      ),
-      phloApi(
-        'api/v1/me',
-        z.object({
-          permissions: z.record(environmentSchema, z.array(z.string())),
-        }),
-      ),
-    ])
+    const { signInAt, answers } = await orSignIn(
+      Promise.all([
+        phloApi(
+          'api/v1/environments',
+          z.object({
+            items: z
+              .array(
+                z.object({
+                  env: environmentSchema,
+                  status: z.enum(['available', 'unavailable']),
+                }),
+              )
+              .min(1),
+            default_environment: environmentSchema.nullable().optional(),
+            promotion_source_environment: environmentSchema
+              .nullable()
+              .optional(),
+            timezone: z.string(),
+            audited: z.boolean(),
+          }),
+        ),
+        phloApi(
+          'api/v1/me',
+          z.object({
+            permissions: z.record(environmentSchema, z.array(z.string())),
+          }),
+        ),
+      ]),
+    )
+    if (!answers) return { signInAt }
+    const [discovery, me] = answers
     if (
       Object.hasOwn(me.permissions, selected) &&
       !discovery.items.some((item) => item.env === selected)

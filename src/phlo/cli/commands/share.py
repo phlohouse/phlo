@@ -1,0 +1,477 @@
+"""``phlo share``: open Observatory to people in your private network, by their own names.
+
+Without it, whoever can reach Observatory is its administrator, so it answers this computer
+only. ``on`` gives it an address in a private network such as Tailscale. The network says
+who opens it, and ``access/roles.yaml`` says what they may do.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+import click
+
+from phlo.cli.authorization_wrappers import require_mutation_authorization
+from phlo.cli.contract import PhloCommand, PhloGroup
+from phlo.cli.output import (
+    confirm_action,
+    json_option,
+    progress_on_stderr,
+    report,
+    user_error,
+)
+
+if TYPE_CHECKING:
+    from phlo.capabilities.private_networks import NetworkHere, PrivateNetwork
+    from phlo.config.sharing import Sharing
+    from phlo.rbac.files import AccessPlan
+
+_API = "phlo-api"
+_OBSERVATORY = "observatory"
+_HTTPS = 443
+
+
+@click.group("share", cls=PhloGroup)
+def share_group() -> None:
+    """Open Observatory to people in your private network, by their own names."""
+
+
+@share_group.command("on", cls=PhloCommand)
+@click.argument("network", required=False)
+@click.option(
+    "--admin",
+    help="Who becomes administrator, by their name in the network. "
+    "Default: the administrators that the project has, or else whose computer this is.",
+)
+@click.option(
+    "--https-port",
+    type=click.IntRange(1, 65535),
+    default=_HTTPS,
+    show_default=True,
+    help="The port of the address, for when 443 has something else.",
+)
+@click.option(
+    "--set",
+    "options",
+    multiple=True,
+    metavar="KEY=VALUE",
+    help="A setting of the network, such as socket=PATH for a tailscaled that you started "
+    "yourself. Repeat for several.",
+)
+@click.option("--yes", "-y", is_flag=True, help="Do it without asking.")
+@json_option
+@require_mutation_authorization("share.on")
+def share_on(
+    network: str | None,
+    admin: str | None,
+    https_port: int,
+    options: tuple[str, ...],
+    yes: bool,
+    output_json: bool,
+) -> None:
+    """Give Observatory a private HTTPS address, and sign people in by their own names.
+
+    NETWORK is the private network, such as tailscale. It can be left out when only one is
+    installed. Someone whose name has no role gets nothing.
+
+    Examples:
+        phlo share on
+        phlo share on tailscale --admin ana@example.com
+    """
+    from phlo.capabilities.private_networks import PrivateNetworkError
+    from phlo.config.sharing import Sharing, SharingUnreadableError, new_key, shared
+    from phlo.sharing import forget, keep
+
+    root = Path.cwd()
+    _check_project(root)
+    name, chosen = _network(network)
+    given = _options(options)
+    try:
+        chosen = chosen.with_options(given)
+        here = chosen.here()
+        _check_port(chosen, https_port, root)
+    except PrivateNetworkError as exc:
+        raise user_error(str(exc), reason_code="private_network_unavailable") from exc
+    try:
+        before = shared(root)
+    except SharingUnreadableError:
+        before = None
+    address = here.name if https_port == _HTTPS else f"{here.name}:{https_port}"
+    sharing = Sharing(
+        network=name,
+        address=address,
+        port=https_port,
+        # People who are signed in stay so, when the address is the same.
+        key=before.key if before is not None and before.address == address else new_key(),
+        options=given,
+    )
+    access, admins = _administrators(root, admin, here, chosen)
+    if not output_json:
+        _say_plan(sharing, chosen, admins, access)
+    confirm_action("Share it?", yes=yes, abort=True)
+
+    undo: list[Callable[[], object]] = []
+    with progress_on_stderr(output_json):
+        try:
+            if before is not None and before != sharing:
+                _close(root, before)
+            _write_access(root, access, undo)
+            undo.append(lambda: (forget(root), _restart_api(root)))
+            keep(root, sharing)
+            # First the API asks everyone who they are, and only then can they come.
+            _restart_api(root)
+            targets = _targets(root, sharing)
+            undo.append(lambda: chosen.withdraw(https_port, tuple(targets)))
+            chosen.publish(https_port, targets)
+        except BaseException as exc:
+            _undo(undo)
+            if isinstance(exc, PrivateNetworkError):
+                raise user_error(
+                    f"{exc} Nothing is shared.", reason_code="private_network_unavailable"
+                ) from exc
+            raise
+    if not output_json:
+        click.echo("")
+    report(
+        f"Observatory: {sharing.url}\n"
+        "Give someone else a role with: "
+        """phlo authz sql 'GRANT ROLE viewer TO USER "name@example.com"'""",
+        output_json=output_json,
+        url=sharing.url,
+        network=name,
+        administrators=admins,
+    )
+
+
+@share_group.command("off", cls=PhloCommand)
+@json_option
+@require_mutation_authorization("share.off")
+def share_off(output_json: bool) -> None:
+    """Close the address. Observatory answers this computer only again, without sign-in.
+
+    Everyone who was signed in is signed out. Their roles stay in access/roles.yaml.
+
+    Examples:
+        phlo share off
+    """
+    from phlo.capabilities.private_networks import PrivateNetworkError
+    from phlo.config.sharing import RECORD, SharingUnreadableError, shared
+    from phlo.infrastructure.sign_in import observatory_port
+    from phlo.sharing import SIGN_IN_PATH, forget, left_open, networks
+
+    root = Path.cwd()
+    try:
+        sharing, damaged = shared(root), False
+    except SharingUnreadableError:
+        sharing, damaged = None, True
+    with progress_on_stderr(output_json):
+        try:
+            if sharing is not None:
+                _close(root, sharing)
+            found = left_open(observatory_port(root))
+            if found is not None:
+                networks()[found[0]].withdraw(found[1], ("/", SIGN_IN_PATH))
+        except PrivateNetworkError as exc:
+            # Whoever comes by the address would be the administrator.
+            raise user_error(
+                f"{exc} The address could not be closed, so Observatory still asks people who "
+                "they are.",
+                details=[
+                    f"If this network is gone from this computer for good, delete {RECORD} and "
+                    "restart the services."
+                ],
+                reason_code="private_network_unavailable",
+            ) from exc
+        if sharing is not None or damaged or found is not None:
+            forget(root)
+            _restart_api(root)
+            said = "Observatory answers only this computer now."
+        else:
+            said = "Observatory was not shared."
+    report(said, output_json=output_json, shared=False)
+
+
+@share_group.command("status", cls=PhloCommand)
+@json_option
+def share_status(output_json: bool) -> None:
+    """Show the address, whether it works, and who may come in.
+
+    Examples:
+        phlo share status
+    """
+    from phlo.capabilities.private_networks import PrivateNetworkError
+    from phlo.config.sharing import SharingUnreadableError, last_visit, shared
+    from phlo.infrastructure.sign_in import observatory_port
+    from phlo.sharing import left_open, network_of, networks
+
+    root = Path.cwd()
+    try:
+        sharing = shared(root)
+    except SharingUnreadableError as exc:
+        raise user_error(str(exc), run="phlo share off") from exc
+    if sharing is None:
+        if (found := left_open(observatory_port(root))) is not None:
+            raise user_error(
+                f"Observatory is not shared, and the {networks()[found[0]].title} address of this "
+                "computer still leads to it, so it answers nobody",
+                details=["phlo share on shares it again."],
+                run="phlo share off",
+            )
+        report(
+            "Observatory is not shared. Only this computer can open it.\nShare it with: "
+            "phlo share on",
+            output_json=output_json,
+            shared=False,
+        )
+        return
+    problem = None
+    try:
+        served = network_of(sharing).published().get(sharing.port, {})
+        if any(served.get(path) != target for path, target in _targets(root, sharing).items()):
+            problem = "The address does not lead to Observatory anymore. Run phlo share on again."
+    except PrivateNetworkError as exc:
+        problem = str(exc)
+    if problem is None and not {_API, _OBSERVATORY} <= _running(root):
+        problem = "Observatory is not running. Start it with: phlo services start"
+    people = _people(root)
+    visit = last_visit(root)
+    lines = [f"Observatory: {sharing.url}"]
+    lines += [f"Problem: {problem}"] if problem else []
+    lines += [f"Last used: {_ago(visit)}"]
+    lines += ["", "Who may come in:"]
+    lines += [f"  {who}: {', '.join(roles)}" for who, roles in people.items()] or ["  nobody"]
+    report(
+        "\n".join(lines),
+        output_json=output_json,
+        shared=True,
+        url=sharing.url,
+        network=sharing.network,
+        problem=problem,
+        people=people,
+        last_used=visit.isoformat() if visit else None,
+    )
+
+
+def _check_project(root: Path) -> None:
+    """Refuse a project that this is not for, with what to do instead."""
+    from phlo.cli.commands.services.common import load_enabled_service_names
+    from phlo.cli.commands.services.utils import project_settings
+    from phlo.config.project import (
+        get_configured_authentication_provider_name,
+        runs_without_containers,
+    )
+    from phlo.config.sharing import PROVIDER, SharingUnreadableError
+    from phlo.infrastructure.sign_in import is_no_auth
+    from phlo.security.mode import is_regulated
+
+    if not (root / "phlo.yaml").is_file():
+        raise user_error("this folder is not a phlo project", missing="phlo.yaml")
+    if not runs_without_containers(root):
+        raise user_error(
+            "phlo share is for projects that run without containers",
+            details=["This one can ask people to sign in with an account of its own."],
+            run="phlo services init --auth",
+        )
+    if _OBSERVATORY not in load_enabled_service_names(root):
+        raise user_error("this project has no Observatory", run="phlo services add observatory")
+    settings = project_settings(root)
+    authorization = (settings.get("api") or {}).get("authorization") or {}
+    try:
+        provider = get_configured_authentication_provider_name(root)
+    except SharingUnreadableError:
+        provider = PROVIDER
+    except ValueError as exc:
+        raise user_error(str(exc)) from exc
+    if provider not in {"static", PROVIDER} or not is_no_auth(settings) or is_regulated():
+        raise user_error(
+            "this project has a sign-in already, so phlo share would get in its way",
+            details=["authentication: in phlo.yaml says which."],
+        )
+    if not authorization.get("backend") or authorization.get("mode") != "required":
+        raise user_error(
+            "this project does not check what people may do",
+            details=["Set api.authorization in phlo.yaml to backend: default, mode: required."],
+        )
+
+
+def _network(name: str | None) -> tuple[str, PrivateNetwork]:
+    from phlo.sharing import networks
+
+    known = networks()
+    if name is None and len(known) == 1:
+        name = next(iter(known))
+    if name in known:
+        return name, known[name]
+    if not known:
+        raise user_error("no installed package knows a private network", run="uv add phlo")
+    raise user_error(
+        f"there is no private network {name}" if name else "say which private network to use",
+        details=[f"Installed: {', '.join(sorted(known))}"],
+    )
+
+
+def _options(given: tuple[str, ...]) -> dict[str, str]:
+    settings = {}
+    for option in given:
+        key, separator, value = option.partition("=")
+        if not separator or not key.strip() or not value.strip():
+            raise click.BadParameter(f"{option!r} is not KEY=VALUE", param_hint="--set")
+        settings[key.strip()] = value.strip()
+    return settings
+
+
+def _targets(root: Path, sharing: Sharing) -> dict[str, str]:
+    from phlo.infrastructure.sign_in import api_port, observatory_port
+    from phlo.sharing import SIGN_IN_PATH, target_of
+
+    return {
+        SIGN_IN_PATH: target_of(api_port(root), sharing.door),
+        "/": target_of(observatory_port(root)),
+    }
+
+
+def _check_port(network: PrivateNetwork, port: int, root: Path) -> None:
+    """Leave alone what the address has at this port already, unless it was phlo's."""
+    from phlo.infrastructure.sign_in import observatory_port
+    from phlo.sharing import SIGN_IN_PATH, target_of
+
+    taken = network.published().get(port, {})
+    if taken and SIGN_IN_PATH not in taken and taken != {"/": target_of(observatory_port(root))}:
+        raise user_error(
+            f"{network.title} has something else at port {port} of this computer's address",
+            details=[f"{path} leads to {target}" for path, target in sorted(taken.items())],
+            run="phlo share on --https-port 8443",
+        )
+    if taken.get("/") not in {None, target_of(observatory_port(root))}:
+        raise user_error(
+            f"port {port} of this computer's address leads to the Observatory of another project",
+            details=[f"/ leads to {taken['/']}"],
+            run="phlo share on --https-port 8443",
+        )
+
+
+def _people(root: Path) -> dict[str, list[str]]:
+    """Who has a role, without whoever is at this computer."""
+    from phlo.capabilities.authentication import NO_AUTH_USER
+    from phlo.rbac.config import RBACConfigLoader
+
+    users = RBACConfigLoader(root).load().roles.subjects.users
+    return {
+        name: sorted(roles)
+        for name, roles in sorted(users.items())
+        if roles and name != NO_AUTH_USER
+    }
+
+
+def _administrators(
+    root: Path, wanted: str | None, here: NetworkHere, network: PrivateNetwork
+) -> tuple[AccessPlan | None, list[str]]:
+    """The change that makes someone administrator, if it takes one, and who they are."""
+    from phlo.capabilities.authentication import NO_AUTH_USER
+    from phlo.rbac.config import RBACConfigLoader
+    from phlo.rbac.files import administrators, plan_access
+    from phlo.rbac.refused import AccessRefused
+    from phlo.rbac.statements import RoleGrant
+
+    try:
+        present = administrators(RBACConfigLoader(root).load()) - {NO_AUTH_USER}
+        name = wanted or (None if present else here.owner)
+        if wanted == NO_AUTH_USER:
+            raise user_error(f"{NO_AUTH_USER} is whoever is at this computer, and nobody else")
+        if name is None and not present:
+            raise user_error(
+                f"{network.title} says that this computer belongs to nobody in particular",
+                details=["Say who becomes administrator, by their name in the network."],
+                run="phlo share on --admin NAME",
+            )
+        if name is None or name in present:
+            return None, sorted(present)
+        plan = plan_access(
+            root, [RoleGrant(give=True, roles=("admin",), kind="user", names=(name,))]
+        )
+    except AccessRefused as exc:
+        raise user_error(str(exc)) from exc
+    except (OSError, ValueError) as exc:
+        raise user_error(f"the files in access/ cannot be used: {exc}") from exc
+    return plan, sorted({*present, name})
+
+
+def _say_plan(
+    sharing: Sharing, network: PrivateNetwork, admins: list[str], access: AccessPlan | None
+) -> None:
+    lines = [
+        f"This gives Observatory the address {sharing.url}",
+        "",
+        f"- Only people in your {network.title} network can open it, and {network.title} says "
+        "who they are.",
+        f"- Administrator: {', '.join(admins)}"
+        + (" (written to access/roles.yaml)." if access is not None else "."),
+        "- Someone without a role in access/roles.yaml gets nothing.",
+        "- On this computer you use the same address, since localhost asks for sign-in too.",
+        "- Terminals and passwords in Observatory are off while it is shared.",
+        f"- The name {sharing.address.partition(':')[0]} appears in the public list of HTTPS "
+        "certificates.",
+        "",
+    ]
+    click.echo("\n".join(lines))
+
+
+def _write_access(root: Path, plan: AccessPlan | None, undo: list[Callable[[], object]]) -> None:
+    from phlo.rbac.files import write_access
+    from phlo.rbac.refused import AccessRefused
+
+    if plan is None:
+        return
+    before: Mapping[Path, str] = {root / change.path: change.before for change in plan.files}
+    try:
+        write_access(root, plan)
+    except AccessRefused as exc:
+        raise user_error(str(exc)) from exc
+    undo.append(lambda: [path.write_text(text, "utf-8") for path, text in before.items()])
+
+
+def _close(root: Path, sharing: Sharing) -> None:
+    from phlo.sharing import network_of
+
+    network_of(sharing).withdraw(sharing.port, tuple(_targets(root, sharing)))
+
+
+def _undo(steps: list[Callable[[], object]]) -> None:
+    from phlo.logging import get_logger
+
+    for step in reversed(steps):
+        try:
+            step()
+        except Exception as exc:  # noqa: BLE001  # reason: the other steps still have to be undone
+            get_logger(__name__).warning("share_undo_failed", error=str(exc))
+
+
+def _running(root: Path) -> set[str]:
+    from phlo.cli.commands.services import processes
+
+    return set(processes.running(root))
+
+
+def _restart_api(root: Path) -> None:
+    """Have the API take the new sign-in, when it runs."""
+    from phlo.cli.commands.services import processes
+
+    if _API in _running(root):
+        processes.restart([_API])
+
+
+def _ago(moment: datetime | None) -> str:
+    if moment is None:
+        return "not yet"
+    minutes = int((datetime.now(UTC) - moment).total_seconds() // 60)
+    for size, unit in ((1440, "day"), (60, "hour"), (1, "minute")):
+        if minutes >= size:
+            count = minutes // size
+            return f"{count} {unit}{'' if count == 1 else 's'} ago"
+    return "just now"
+
+
+__all__ = ["share_group"]

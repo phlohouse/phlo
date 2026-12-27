@@ -222,6 +222,10 @@ _BUILTIN_COMMANDS = {
         "phlo.cli.commands.services:_register_commands",
         "Manage Phlo infrastructure services (Docker).",
     ),
+    "share": (
+        "phlo.cli.commands.share:share_group",
+        "Open Observatory to people in your private network, by their own names.",
+    ),
     "logs": (
         "phlo.cli.commands.services.logs:logs_cmd",
         "View logs from Phlo infrastructure services.",
