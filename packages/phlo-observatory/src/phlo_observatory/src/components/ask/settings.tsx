@@ -232,7 +232,7 @@ export function AssistantNow({ env }: { env: Env }) {
 /** Where the key goes. The key itself never shows on a page. */
 export function KeyRow({ env, chat = false }: { env: Env; chat?: boolean }) {
   return (
-    <li className="grid min-h-11 grid-cols-[minmax(0,1fr)] items-center gap-x-6 gap-y-1.5 border-b border-line-soft px-3 py-1.5 text-[13px] sm:grid-cols-[minmax(0,1fr)_240px]">
+    <li className="grid min-h-11 grid-cols-[minmax(0,1fr)] items-center gap-x-6 gap-y-1.5 border-b border-line-soft px-3 py-1.5 text-[13px] @min-[40rem]/page:grid-cols-[minmax(0,1fr)_240px]">
       <span className="min-w-0">
         <span className="block font-medium">Its key</span>
         <span className="block text-[12.5px] leading-snug text-muted-foreground">
@@ -241,7 +241,7 @@ export function KeyRow({ env, chat = false }: { env: Env; chat?: boolean }) {
             : 'PHLO_ASSISTANT_KEY, among the project’s passwords. A model that you run often needs none.'}
         </span>
       </span>
-      <span className="flex sm:justify-end">
+      <span className="flex @min-[40rem]/page:justify-end">
         <SetupLink env={env} step={chat ? 'chat' : 'use'}>
           Set the key and model
         </SetupLink>

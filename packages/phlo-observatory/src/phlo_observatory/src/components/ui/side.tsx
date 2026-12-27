@@ -19,13 +19,13 @@ const right = {
   },
   lg: {
     panel:
-      'lg:w-(--sized) lg:overflow-y-auto lg:border-t-0 lg:border-l lg:px-4',
-    drags: 'lg:block translate-x-[0.5px]',
+      '@two/page:w-(--sized) @two/page:overflow-y-auto @two/page:border-t-0 @two/page:border-l @two/page:px-4',
+    drags: '@two/page:block translate-x-[0.5px]',
   },
   xl: {
     panel:
-      'xl:w-(--sized) xl:overflow-y-auto xl:border-t-0 xl:border-l xl:px-4',
-    drags: 'xl:block translate-x-[0.5px]',
+      '@5xl/page:w-(--sized) @5xl/page:overflow-y-auto @5xl/page:border-t-0 @5xl/page:border-l @5xl/page:px-4',
+    drags: '@5xl/page:block translate-x-[0.5px]',
   },
 }
 
@@ -101,8 +101,8 @@ export function SideList({
     <>
       <aside
         className={cn(
-          'min-w-0 shrink-0 border-line p-2 lg:w-(--sized) lg:overflow-y-auto lg:border-r lg:border-b-0',
-          hides ? 'hidden lg:block' : 'w-full border-b',
+          'min-w-0 shrink-0 border-line p-2 @two/page:w-(--sized) @two/page:overflow-y-auto @two/page:border-r @two/page:border-b-0',
+          hides ? 'hidden @two/page:block' : 'w-full border-b',
           className,
         )}
         style={{
@@ -119,7 +119,7 @@ export function SideList({
         name={`list-${name}`}
         label="Width of the list on the left"
         sizes="before"
-        className="-translate-x-[0.5px] lg:block"
+        className="-translate-x-[0.5px] @two/page:block"
       />
     </>
   )

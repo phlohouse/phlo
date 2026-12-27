@@ -33,7 +33,7 @@ function DatasetsPage() {
         title="Datasets"
         crumbs={[{ label: 'Tables', to: '/assets' }]}
       />
-      <div className="min-h-0 overflow-y-auto p-3 lg:p-4">
+      <div className="min-h-0 overflow-y-auto p-3 @two/page:p-4">
         <p className="text-[13px] text-muted-foreground">
           The datasets your project declares, and whether each one is approved
           and published. This is the same in every environment. Loading a table
@@ -51,7 +51,7 @@ function DatasetsPage() {
             {result.data.truncated ? (
               <Said tone="info">These are the first 500.</Said>
             ) : null}
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid gap-4 @two/page:grid-cols-2">
               {result.data.items.map((dataset) => (
                 <article
                   key={dataset.dataset_id}

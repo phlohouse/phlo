@@ -234,7 +234,7 @@ function QualifierAssistance({
             text as it is in the file.
           </p>
           <Fold title="Change the names of the new columns">
-            <div className="mt-2 grid min-w-0 gap-2 sm:grid-cols-2">
+            <div className="mt-2 grid min-w-0 gap-2 @min-[40rem]/page:grid-cols-2">
               <Labelled label="Numeric column">
                 <Input
                   aria-label={`Numeric column for ${profile.column}`}

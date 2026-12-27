@@ -1,5 +1,4 @@
 /** Chooses the role to work in, for all of Observatory or for one notebook. */
-import { useRouter } from '@tanstack/react-router'
 import { CheckIcon, ChevronDownIcon } from 'lucide-react'
 import {
   DropdownMenu,
@@ -10,6 +9,7 @@ import {
 } from '@/components/ui/menu'
 import { keepRole } from '@/lib/data/api/role'
 import { cn } from '@/lib/utils'
+import { useReadAgain } from '@/lib/panes/context'
 import type * as React from 'react'
 
 export type RoleOption = { value: string; label: string; says?: string }
@@ -101,7 +101,7 @@ export function ObservatoryRole({
   identity: RolesOfSomeone
   className?: string
 }) {
-  const router = useRouter()
+  const readAgain = useReadAgain()
   const { role, roles, usable_roles: usable } = identity
   const says = role ?? (roles.join(', ') || 'No assigned roles')
   if (usable.length < 2 && role === null)
@@ -116,7 +116,7 @@ export function ObservatoryRole({
       value={roleValue(role)}
       onPick={(next) => {
         keepRole(roleOf(next))
-        void router.invalidate()
+        void readAgain()
       }}
       className={className}
     >

@@ -116,7 +116,7 @@ function Nothing({
   const behind = about?.table.state === 'stopped'
   const empty = !file.row_count
   return (
-    <div className="flex flex-col items-start gap-4 px-3 py-3 lg:p-4">
+    <div className="flex flex-col items-start gap-4 px-3 py-3 @two/page:p-4">
       <PageTitle
         title={
           empty
@@ -294,7 +294,7 @@ function WaysOut({
   return (
     <section className="flex flex-col gap-3">
       <Heading level={3}>Pick whichever is true</Heading>
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid gap-3 @two/page:grid-cols-3">
         <Choice
           title={
             missing ? `The ${first.column} was missed out` : 'The file is wrong'

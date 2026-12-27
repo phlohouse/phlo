@@ -27,7 +27,7 @@ export const looks = {
 const track =
   'grid h-[22px] grid-cols-[repeat(48,minmax(0,1fr))] items-center gap-0.5 bg-[linear-gradient(to_right,var(--line-soft)_1px,transparent_1px)] bg-[length:12.5%_100%]'
 const line =
-  'grid min-w-[640px] grid-cols-[132px_minmax(0,1fr)] items-center gap-x-3 border-b border-line-soft px-3 sm:grid-cols-[220px_minmax(0,1fr)]'
+  'grid min-w-[640px] grid-cols-[132px_minmax(0,1fr)] items-center gap-x-3 border-b border-line-soft px-3 @min-[40rem]/page:grid-cols-[220px_minmax(0,1fr)]'
 
 /** The names stay in sight while the rest scrolls sideways. */
 const names = 'sticky left-0 z-10 -ml-3 bg-card py-1 pr-1 pl-3'

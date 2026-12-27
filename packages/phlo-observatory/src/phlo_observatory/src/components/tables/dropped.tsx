@@ -103,7 +103,7 @@ export function DroppedHere({
   return (
     <section
       aria-label="This table was dropped"
-      className="flex flex-col gap-2 px-3 py-3 lg:p-4"
+      className="flex flex-col gap-2 px-3 py-3 @two/page:p-4"
     >
       <Notice tone="warn">
         This table was dropped, so it has no rows now. What is built from it

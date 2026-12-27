@@ -3,6 +3,7 @@ import { Link, getRouteApi, useRouterState } from '@tanstack/react-router'
 import {
   CheckIcon,
   ChevronDownIcon,
+  Columns2Icon,
   DatabaseIcon,
   FileOutputIcon,
   NotebookIcon,
@@ -19,6 +20,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/menu'
 import { Kbd } from '@/components/ui/separator'
+import { usePanes } from '@/lib/panes/context'
 import { useRecent } from '@/lib/recent'
 import { cn } from '@/lib/utils'
 import { Heading } from '@/components/ui/heading'
@@ -133,6 +135,28 @@ export function QuickActionsButton() {
       <SearchIcon className="size-4" />
       <span>Search or do</span>
       <Kbd className="ml-auto @max-[215px]/menu:hidden">⌘K</Kbd>
+    </Button>
+  )
+}
+
+function BesideButton() {
+  const { askBeside } = useCommandPalette()
+  const room = usePanes()?.hasRoom ?? false
+  return (
+    <Button
+      variant="outline"
+      size="icon"
+      className="size-9"
+      onClick={askBeside}
+      disabled={!room}
+      aria-label="Open a page beside this one"
+      title={
+        room
+          ? 'Open a page beside this one (\\). Alt and a click does that with any link.'
+          : 'There is no room for one more page. A wider window has some.'
+      }
+    >
+      <Columns2Icon />
     </Button>
   )
 }
@@ -346,6 +370,7 @@ export function Sidebar({
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
           <QuickActionsButton />
+          <BesideButton />
           <NotificationsButton key={env} env={env} />
         </div>
         <AskButton />

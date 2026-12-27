@@ -31,7 +31,7 @@ import type {
   TableAccess,
 } from '@/lib/data/api/assets'
 
-const pad = 'px-3 py-3 lg:p-4'
+const pad = 'px-3 py-3 @two/page:p-4'
 
 const statusBadge: Record<
   TableAccess['status'],

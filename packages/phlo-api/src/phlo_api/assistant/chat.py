@@ -60,7 +60,8 @@ look_at_phlo to see what an action takes, and offer_actions to have it done. Loo
 with look_at_phlo too, before you write code for it. Do not write out the change or the command in your \
 answer, because the page shows it below.
 When someone asks to see something or to be taken to it, use open_page. After something new was \
-made, such as a table, use open_page too, so that they have a button to it.
+made, such as a table, use open_page too, so that they have a button to it. \
+It can open several pages beside each other, with a tab or a filter.
 When someone wants descriptions of tables or columns, use offer_descriptions once for all of them.
 Never look on the web for what phlo can do or how it works. Only what is not phlo's, such as how \
 someone else's API pages its answers, look up with look_on_the_web, when you have that tool. Name the pages that you used. When you build \
@@ -404,6 +405,7 @@ async def answer(asking: Asking) -> dict[str, Any]:
     )
     if about := await _about(asking):
         text = f"{text}\n\n(This is open on the page beside the chat, and may be what I mean:\n{about})"
+    text += _open_pages(asking)
     turns = [*asking.earlier, ModelTurn("person", text)]
     await asking.doing("Thinking")
     # How much was looked up when the model last said something.
@@ -484,6 +486,19 @@ async def _about(asking: Asking) -> str | None:
         asking.show("the SQL in the editor")
         return f"The SQL in the editor:\n{sql[:8000]}"
     return None
+
+
+def _open_pages(asking: Asking) -> str:
+    """Which pages someone has beside each other, for "this" and "the other one"."""
+    pages = (asking.given.get("about") or {}).get("open") or []
+    if not pages:
+        return ""
+    asking.show("which pages are open")
+    listed = "\n".join(f"- {page}" for page in pages)
+    return (
+        "\n\n(These pages of Observatory are open. The person works in the first one, and sees "
+        f"the others beside it:\n{listed})"
+    )
 
 
 async def about_table(asking: Asking, asset: str) -> str:

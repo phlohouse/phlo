@@ -4,12 +4,14 @@ import {
   Link,
   linkOptions,
   useNavigate,
+  useRouter,
   useRouterState,
 } from '@tanstack/react-router'
 import { ArrowRightIcon } from 'lucide-react'
 import { useAssistant } from '@/components/ask/assistant'
 import { buttonVariants } from '@/components/ui/button'
 import { Said } from '@/components/ui/notice'
+import { usePanes } from '@/lib/panes/context'
 import type { ShownPage } from '@/lib/data/api/assistant'
 import type { Env } from '@/lib/data/types'
 
@@ -45,47 +47,40 @@ const whole = {
   settings: '/settings',
 } as const satisfies Record<ShownPage['page'], string>
 
+/** What the address says besides the page. A page passes over what it does not know. */
+type Look = { env: Env }
+
 /** The pages that open at one thing, such as a table. */
 const at = {
-  tables: (of: string, env: Env) =>
-    linkOptions({
-      to: '/assets/$assetId',
-      params: { assetId: of },
-      search: { env },
-    }),
-  models: (of: string, env: Env) =>
-    linkOptions({ to: '/models', search: { env, model: of } }),
-  map: (of: string, env: Env) =>
-    linkOptions({ to: '/map', search: { env, table: of } }),
-  notebooks: (of: string, env: Env) =>
-    linkOptions({ to: '/notebooks', search: { env, path: of } }),
-  runs: (of: string, env: Env) =>
-    linkOptions({ to: '/runs/$runId', params: { runId: of }, search: { env } }),
-  changes: (of: string, env: Env) =>
-    linkOptions({
-      to: '/changes/$changeId',
-      params: { changeId: of },
-      search: { env },
-    }),
-  incidents: (of: string, env: Env) =>
+  tables: (of: string, search: Look) =>
+    linkOptions({ to: '/assets/$assetId', params: { assetId: of }, search }),
+  models: (of: string, search: Look) =>
+    linkOptions({ to: '/models', search: { ...search, model: of } }),
+  map: (of: string, search: Look) =>
+    linkOptions({ to: '/map', search: { ...search, table: of } }),
+  notebooks: (of: string, search: Look) =>
+    linkOptions({ to: '/notebooks', search: { ...search, path: of } }),
+  runs: (of: string, search: Look) =>
+    linkOptions({ to: '/runs/$runId', params: { runId: of }, search }),
+  changes: (of: string, search: Look) =>
+    linkOptions({ to: '/changes/$changeId', params: { changeId: of }, search }),
+  incidents: (of: string, search: Look) =>
     linkOptions({
       to: '/incidents/$incidentId',
       params: { incidentId: of },
-      search: { env },
+      search,
     }),
-  jobs: (of: string, env: Env) =>
-    linkOptions({
-      to: '/pipelines/$jobName',
-      params: { jobName: of },
-      search: { env },
-    }),
+  jobs: (of: string, search: Look) =>
+    linkOptions({ to: '/pipelines/$jobName', params: { jobName: of }, search }),
 }
 const opensAtOne = (page: string): page is keyof typeof at => page in at
 
-const linkTo = ({ page, of }: ShownPage, env: Env) =>
-  of && opensAtOne(page)
-    ? at[page](of, env)
-    : linkOptions({ to: whole[page], search: { env } })
+const linkTo = ({ page, of, show }: ShownPage, env: Env) => {
+  const search = { ...show, env }
+  return of && opensAtOne(page)
+    ? at[page](of, search)
+    : linkOptions({ to: whole[page], search })
+}
 
 /** Below this width the chat lies over the whole page, which nobody would then see. */
 const coversThePage = () => !window.matchMedia('(min-width: 64rem)').matches
@@ -120,30 +115,71 @@ function useTyped(path: string) {
     document.querySelector('[role="dialog"], [role="alertdialog"]') !== null
 }
 
+/** Waits until the browser has laid out what just changed. */
+const drawn = () =>
+  new Promise((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(resolve)),
+  )
+
+/** Why a page that someone asked for did not open. */
+export type Kept = 'typed' | 'no room'
+
 /**
- * Opens the page that an answer ends with, unless that would get in the way. `begin` notes
- * where someone is when they ask, and `end` says whether their page was kept for what is on it.
+ * Opens the pages that an answer ends with, unless that would get in the way. `begin` notes
+ * where someone is when they ask, and `end` says why one of them did not open.
  */
 export function usePageOpener(env: Env) {
   const navigate = useNavigate()
+  const router = useRouter()
+  const panes = usePanes()
   const { setOpen } = useAssistant()
   const path = useRouterState({ select: (state) => state.location.pathname })
   const typed = useTyped(path)
   const now = React.useRef(path)
   now.current = path
   const from = React.useRef(path)
+  // What it knew of the panes when the question was asked is old by the time of the answer.
+  const latest = React.useRef(panes)
+  latest.current = panes
+  const beside = (page: ShownPage) =>
+    latest.current?.openBeside(router.buildLocation(linkTo(page, env)).href, {
+      quietly: true,
+    }) ?? false
+  /** Opens these beside the others, and says whether there was room for them all. */
+  const openAll = (pages: Array<ShownPage>, stay: boolean) => {
+    const was = latest.current?.now.focused
+    const all = pages.map(beside).every(Boolean)
+    // With several of them, people go on from where they were.
+    if (was !== undefined && (stay || pages.length > 1))
+      latest.current?.change((one) => ({ ...one, focused: was }))
+    return all
+  }
   return {
     begin: () => {
       from.current = now.current
     },
-    end: (pages: Array<ShownPage>): boolean => {
-      const page = pages.find((one) => one.now)
+    end: async (pages: Array<ShownPage>): Promise<Kept | null> => {
+      const asked = pages.filter((one) => one.now)
       // Whoever went elsewhere meanwhile is busy there.
-      if (!page || from.current !== now.current) return false
-      if (typed()) return true
+      if (!asked.length || from.current !== now.current) return null
+      // Beside the chat as a whole page nothing can be seen, so the first one takes its place.
+      const full = now.current === '/ask'
+      const here =
+        asked.find((one) => !one.beside) ?? (full ? asked.at(0) : undefined)
+      // What someone typed stays, and the page that they asked for opens next to it.
+      const stays = here !== undefined && typed()
+      if (stays && !beside(here)) return 'typed'
       if (coversThePage()) setOpen(false)
-      void navigate(linkTo(page, env))
-      return false
+      const others = asked.filter((one) => one !== here)
+      if (here && !stays) {
+        const going = navigate(linkTo(here, env))
+        // The room for the others is only known once the chat has made way.
+        if (full && others.length) {
+          await going
+          await drawn()
+        }
+      }
+      return openAll(others, here !== undefined) ? null : 'no room'
     },
   }
 }
@@ -155,8 +191,8 @@ export function PageButtons({
 }: {
   env: Env
   pages: Array<ShownPage>
-  /** It would have opened, and what someone typed on their page kept it from that. */
-  kept: boolean
+  /** What kept one of them from opening by itself. */
+  kept: Kept | null
 }) {
   const { setOpen } = useAssistant()
   if (!pages.length) return null
@@ -164,13 +200,14 @@ export function PageButtons({
     <div className="flex flex-col items-start gap-1.5">
       {kept ? (
         <Said>
-          There is something on this page that you may not have saved, so it
-          stayed open.
+          {kept === 'typed'
+            ? 'There is something on this page that you may not have saved, so it stayed open.'
+            : 'There is no room for all of them beside each other. Open the others from here.'}
         </Said>
       ) : null}
       {pages.map((page) => (
         <Link
-          key={`${page.page} ${page.of ?? ''}`}
+          key={JSON.stringify([page.page, page.of, page.show])}
           {...linkTo(page, env)}
           className={buttonVariants({
             size: 'sm',

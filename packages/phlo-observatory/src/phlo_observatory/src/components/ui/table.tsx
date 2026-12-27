@@ -118,9 +118,11 @@ export function TableCell<TRow>({
           ? '[overflow-wrap:anywhere]'
           : cn('truncate', !fixed && 'max-w-[420px]'),
         stacks &&
-          'max-lg:h-auto max-lg:border-0 max-lg:p-0 max-lg:text-left max-lg:first:pl-0 max-lg:last:pr-0',
-        stacks && column.phone === 'hide' && 'max-lg:hidden',
-        stacks && column.phone === 'line' && 'max-lg:order-last max-lg:w-full',
+          '@max-two/page:h-auto @max-two/page:border-0 @max-two/page:p-0 @max-two/page:text-left @max-two/page:first:pl-0 @max-two/page:last:pr-0',
+        stacks && column.phone === 'hide' && '@max-two/page:hidden',
+        stacks &&
+          column.phone === 'line' &&
+          '@max-two/page:order-last @max-two/page:w-full',
         typeof column.className === 'function'
           ? column.className(row)
           : column.className,
@@ -142,7 +144,7 @@ export function TableHead<TRow>({
   stacks?: boolean
 }) {
   return (
-    <thead className={cn(stacks && 'max-lg:sr-only')}>
+    <thead className={cn(stacks && '@max-two/page:sr-only')}>
       <tr>
         {columns.map((column) => (
           <th
@@ -209,19 +211,19 @@ function Body<TRow>({
   return (
     <tbody
       className={cn(
-        stacks && 'max-lg:block',
+        stacks && '@max-two/page:block',
         closes && '[&>tr:last-child]:border-b-0 [&>tr:last-child>*]:border-b-0',
       )}
     >
       {part.title ? (
-        <tr className={cn(stacks && 'max-lg:block')}>
+        <tr className={cn(stacks && '@max-two/page:block')}>
           <th
             colSpan={columns.length}
             scope="rowgroup"
             className={cn(
               wide,
               'border-b border-line-soft bg-sunken py-1 text-left text-xs',
-              stacks && 'max-lg:block',
+              stacks && '@max-two/page:block',
             )}
           >
             {part.title}
@@ -239,9 +241,9 @@ function Body<TRow>({
               : 'hover:bg-soft',
             // On a small screen the list hides what was picked, so nothing is.
             stacks &&
-              'max-lg:bg-transparent max-lg:[&>*:first-child]:shadow-none',
+              '@max-two/page:bg-transparent @max-two/page:[&>*:first-child]:shadow-none',
             stacks &&
-              'max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-1 max-lg:border-b max-lg:border-line-soft max-lg:px-4 max-lg:py-2.5',
+              '@max-two/page:flex @max-two/page:flex-wrap @max-two/page:items-center @max-two/page:gap-x-3 @max-two/page:gap-y-1 @max-two/page:border-b @max-two/page:border-line-soft @max-two/page:px-4 @max-two/page:py-2.5',
           )}
         >
           {columns.map((column) => (
@@ -270,11 +272,15 @@ export function NoRows({
   children: React.ReactNode
 }) {
   return (
-    <tbody className={cn(stacks && 'max-lg:block')}>
-      <tr className={cn(stacks && 'max-lg:block')}>
+    <tbody className={cn(stacks && '@max-two/page:block')}>
+      <tr className={cn(stacks && '@max-two/page:block')}>
         <td
           colSpan={span}
-          className={cn(wide, 'py-6 text-center', stacks && 'max-lg:block')}
+          className={cn(
+            wide,
+            'py-6 text-center',
+            stacks && '@max-two/page:block',
+          )}
         >
           {children}
         </td>
@@ -334,7 +340,7 @@ export function DataTable<TRow>({
           className={cn(
             'w-full border-separate border-spacing-0',
             fixed && 'min-w-(--least-width) table-fixed',
-            stacks && 'max-lg:block max-lg:min-w-0',
+            stacks && '@max-two/page:block @max-two/page:min-w-0',
           )}
           style={
             {

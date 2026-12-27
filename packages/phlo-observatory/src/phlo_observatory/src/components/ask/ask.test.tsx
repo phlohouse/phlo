@@ -5,11 +5,19 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
+import { onePane } from '@/lib/panes/arrangement'
+import { PanesContext } from '@/lib/panes/context'
 import { AskLine, FixButton, useSqlWriter } from './ask-line'
 import { AskedDetail } from './asked-detail'
 import { ChatPanel } from './chat'
 import { SuggestedMetrics } from './suggested-metrics'
-import type { Ask, Offer, RecordedAsk } from '@/lib/data/api/assistant'
+import type { Panes } from '@/lib/panes/context'
+import type {
+  Ask,
+  Offer,
+  RecordedAsk,
+  ShownPage,
+} from '@/lib/data/api/assistant'
 import type { HostJob } from '@/lib/data/api/host'
 import type { AgentRequest, RequestStep } from '@/lib/data/api/requests'
 
@@ -53,9 +61,15 @@ const { api, navigate, assistant } = vi.hoisted(() => ({
 vi.mock('@tanstack/react-router', async (original) => ({
   ...(await original()),
   useNavigate: () => navigate,
-  useRouter: () => ({ invalidate: vi.fn() }),
+  useRouter: () => ({
+    invalidate: vi.fn(),
+    buildLocation: ({ to }: { to: string }) => ({ href: to }),
+  }),
   useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
-    select({ matches: [{ search: address }], location: { pathname: page } }),
+    select({
+      matches: [{ search: address }],
+      location: { pathname: page, href: `${page}?env=prod&show=all` },
+    }),
   Link: ({
     children,
     to,
@@ -377,7 +391,7 @@ describe('the chat', () => {
       kind: 'chat',
       text: 'Who uses it?',
       chat: undefined,
-      about: { table: 'sales' },
+      about: { table: 'sales', open: ['/?show=all'] },
       approve_all: false,
     })
     expect((await axe(container)).violations).toEqual([])
@@ -819,8 +833,10 @@ describe('the chat', () => {
       of: 'orders_by_city',
       title: 'gold.orders_by_city',
       now: true,
+      beside: false,
+      show: {},
     }
-    const showing = (...pages: Array<typeof orders>) =>
+    const showing = (...pages: Array<ShownPage>) =>
       ask({
         id: 'q1',
         kind: 'chat',
@@ -893,6 +909,43 @@ describe('the chat', () => {
       },
     )
 
+    it('opens as many beside each other as there is room for', async () => {
+      const opened: Array<string> = []
+      const panes = {
+        now: onePane,
+        openBeside: (href: string) => {
+          opened.push(href)
+          return opened.length < 3
+        },
+        routerOf: () => undefined,
+        change: vi.fn(),
+      } as unknown as Panes
+      const failed = { ...orders, page: 'runs' as const, of: null }
+      const runs = { ...failed, beside: true, show: { state: 'failed' } }
+      const others = ['logs', 'map'] as const
+      api.askAssistant.mockResolvedValue(
+        showing(
+          orders,
+          { ...runs, title: 'All runs, failed' },
+          ...others.map((name) => ({ ...runs, page: name, title: name })),
+        ),
+      )
+      render(
+        <PanesContext value={panes}>
+          <ChatPanel />
+        </PanesContext>,
+      )
+      await say('Show me all of it{Enter}')
+      expect(
+        (
+          await screen.findByRole('link', { name: 'Open All runs, failed' })
+        ).getAttribute('href'),
+      ).toBe('/runs?state=failed&env=prod')
+      expect(navigate).toHaveBeenCalledOnce()
+      expect(opened).toEqual(['/runs', '/logs', '/map'])
+      expect(screen.getByText(/no room for all of them/)).toBeTruthy()
+    })
+
     it('leaves someone who went elsewhere where they are', async () => {
       let reply = (_: Ask) => {}
       api.askAssistant.mockReturnValue(
@@ -928,6 +981,44 @@ describe('the chat', () => {
       page = '/ask'
       assistant.full = true
       api.getChats.mockResolvedValue(earlier)
+    })
+
+    it('makes way for the pages before it opens them beside each other', async () => {
+      const steps: Array<string> = []
+      navigate.mockImplementationOnce(async () => {
+        await Promise.resolve()
+        steps.push('there')
+      })
+      const panes = {
+        now: onePane,
+        openBeside: (href: string) => {
+          steps.push(href)
+          return true
+        },
+        routerOf: () => undefined,
+        change: vi.fn(),
+      } as unknown as Panes
+      const runs = {
+        page: 'runs' as const,
+        of: null,
+        title: 'All runs',
+        now: true,
+        beside: true,
+        show: {},
+      }
+      api.askAssistant.mockResolvedValue({
+        ...answer,
+        result: {
+          pages: [runs, { ...runs, page: 'logs' as const, title: 'Logs' }],
+        },
+      })
+      render(
+        <PanesContext value={panes}>
+          <ChatPanel />
+        </PanesContext>,
+      )
+      await say('What went wrong?{Enter}')
+      await waitFor(() => expect(steps).toEqual(['there', '/logs']))
     })
 
     it('is what the page is about, with the earlier chats beside it', async () => {

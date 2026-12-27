@@ -27,7 +27,7 @@ If Observatory is not ready within three minutes, the command fails and says wha
 
 [Pages of Observatory](../reference/observatory-pages.md) says what every page is for.
 
-Press `Ctrl+K` (`⌘K` on a Mac) to go straight to a table, a page or an action.
+Press `Ctrl+K` (`⌘K` on a Mac) to go straight to a table, a page or an action. To see two pages at once, hold `Alt` and click a link. The page opens [beside the one you are on](../reference/observatory-pages.md#open-pages-beside-each-other).
 
 A team is the `owner` you give a table. A table without one is counted under its `group`.
 

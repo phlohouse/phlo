@@ -268,7 +268,7 @@ export function ResultsChart({
       </p>
     )
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-auto lg:flex-row">
+    <div className="flex min-h-0 flex-1 flex-col overflow-auto @two/page:flex-row">
       <SideList name="chart" usual={280} aria-label="Chart builder">
         <div className="grid gap-1.5 text-[13px]">
           <span>Chart type</span>
@@ -439,7 +439,7 @@ export function ResultsPivot({
       </p>
     )
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-auto lg:flex-row">
+    <div className="flex min-h-0 flex-1 flex-col overflow-auto @two/page:flex-row">
       <SideList name="chart" usual={280} aria-label="Pivot builder">
         <BuilderFields result={result} builder={builder} pivot />
       </SideList>

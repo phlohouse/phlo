@@ -15,6 +15,10 @@ import {
 } from '@/components/ui/dialog'
 import { Heading } from '@/components/ui/heading'
 import { Button } from '@/components/ui/button'
+import { usePanes } from '@/lib/panes/context'
+import { paneIds } from '@/lib/panes/tree'
+import { useCommandPalette } from './command-palette'
+import type { Panes } from '@/lib/panes/context'
 import type { Env } from '@/lib/data/types'
 
 const destinations = {
@@ -31,9 +35,38 @@ const destinations = {
 /** Only where there is a model to ask. */
 const ask = { a: { to: '/ask', label: 'Ask phlo, as a page' } } as const
 
+/** Keys that someone types somewhere, or that belong to a longer shortcut. */
+function isTyping(event: KeyboardEvent) {
+  const { target } = event
+  return (
+    (target instanceof Element &&
+      target.closest(
+        'input, textarea, select, [contenteditable="true"], [role="textbox"]',
+      ) !== null) ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.altKey ||
+    event.defaultPrevented
+  )
+}
+
+/** What G and another key do with the pages that are beside each other. */
+function inPanes(panes: Panes | null, key: string) {
+  if (panes?.now.tree.type !== 'split') return false
+  const { tree, focused, alone } = panes.now
+  const id = /^[1-9]$/.test(key) ? paneIds(tree).at(Number(key) - 1) : undefined
+  if (id !== undefined) panes.focus(id)
+  else if (key === 'x') void panes.close(focused)
+  else if (key === 'f') panes.setAlone(!alone)
+  else return false
+  return true
+}
+
 export function KeyboardShortcuts({ env }: { env: Env }) {
   const navigate = useNavigate()
   const { shows } = useAssistant()
+  const { askBeside } = useCommandPalette()
+  const panes = usePanes()
   const places = React.useMemo(
     () => (shows ? { ...destinations, ...ask } : destinations),
     [shows],
@@ -41,21 +74,20 @@ export function KeyboardShortcuts({ env }: { env: Env }) {
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState('')
   React.useEffect(() => {
+    const besides = () => {
+      if (!panes?.hasRoom) return false
+      askBeside()
+      return true
+    }
+    const goTo = (key: string) => {
+      const destination = places[key as keyof typeof places]
+      if (!destination) return false
+      void navigate({ to: destination.to, search: { env } })
+      return true
+    }
     let prefixAt = 0
     const onKey = (event: KeyboardEvent) => {
-      const target = event.target
-      const editing =
-        target instanceof HTMLElement &&
-        !!target.closest(
-          'input, textarea, select, [contenteditable="true"], [role="textbox"]',
-        )
-      if (
-        editing ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey ||
-        event.defaultPrevented
-      ) {
+      if (isTyping(event)) {
         prefixAt = 0
         return
       }
@@ -67,18 +99,15 @@ export function KeyboardShortcuts({ env }: { env: Env }) {
       }
       if (open || document.querySelector('[role="dialog"]')) return
       const key = event.key.toLowerCase()
-      const destination = places[key as keyof typeof places]
-      if (prefixAt && Date.now() - prefixAt < 1200 && destination) {
-        event.preventDefault()
-        prefixAt = 0
-        void navigate({ to: destination.to, search: { env } })
-      } else {
-        prefixAt = key === 'g' ? Date.now() : 0
-      }
+      const afterG = prefixAt > 0 && Date.now() - prefixAt < 1200
+      const done =
+        key === '\\' ? besides() : afterG && (inPanes(panes, key) || goTo(key))
+      if (done) event.preventDefault()
+      prefixAt = !done && key === 'g' ? Date.now() : 0
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [env, navigate, open, places])
+  }, [env, navigate, open, panes, askBeside, places])
 
   const groups = [
     {
@@ -94,6 +123,17 @@ export function KeyboardShortcuts({ env }: { env: Env }) {
       ],
     },
     {
+      name: 'Pages beside each other',
+      items: [
+        ['Open a page beside this one', '\\'],
+        ['Open a link beside this page', '⌥ / Alt click'],
+        ['Open a link below this page', '⌥ / Alt Shift click'],
+        ['Go to one of them', 'G then 1 to 9'],
+        ['Show this one alone, or all again', 'G then F'],
+        ['Close this one', 'G then X'],
+      ],
+    },
+    {
       name: 'Query editor',
       items: [
         ['Run current query', '⌘ / Ctrl Enter'],
@@ -102,7 +142,7 @@ export function KeyboardShortcuts({ env }: { env: Env }) {
       ],
     },
     {
-      name: 'On a line between two parts of a page',
+      name: 'On a line between two pages or two parts of a page',
       items: [
         ['Move it', 'Arrow keys'],
         ['Move it further', 'Shift + arrow keys'],

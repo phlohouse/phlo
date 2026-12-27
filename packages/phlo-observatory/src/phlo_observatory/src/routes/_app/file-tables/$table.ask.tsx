@@ -107,7 +107,7 @@ function Ask({
   const question = questions.find((item) => item.id === id) ?? questions[0]
   if (!question) return null
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto @two/page:flex-row @two/page:overflow-hidden">
       <SideList name="questions" usual={250} className="p-3">
         <nav
           aria-label="Questions"
@@ -201,7 +201,7 @@ function Answered({ env, question, notebooks }: Asked) {
     <section
       aria-label="The answer"
       aria-busy={!answer}
-      className="flex min-w-0 flex-col gap-4 px-3 py-3 lg:flex-1 lg:overflow-y-auto lg:p-4 lg:*:shrink-0"
+      className="flex min-w-0 flex-col gap-4 px-3 py-3 @two/page:flex-1 @two/page:overflow-y-auto @two/page:p-4 @two/page:*:shrink-0"
     >
       <div className="flex flex-col gap-1.5" aria-live="polite">
         <Quiet>{question.ask}</Quiet>
@@ -225,7 +225,7 @@ function Answered({ env, question, notebooks }: Asked) {
         </Notice>
       ) : null}
       {rows?.length ? (
-        <Panel className="p-4 lg:p-5">
+        <Panel className="p-4 @two/page:p-5">
           {question.name ? (
             <Bars
               label={question.ask}
@@ -236,7 +236,7 @@ function Answered({ env, question, notebooks }: Asked) {
             />
           ) : (
             <FactGrid
-              className="sm:grid-cols-3"
+              className="@min-[40rem]/page:grid-cols-3"
               items={Object.entries(rows[0] ?? {}).map(
                 ([name, value]) =>
                   [

@@ -1,6 +1,5 @@
 /** Runs a command that a page shows on the lakehouse's computer, and shows what it says. */
 import * as React from 'react'
-import { useRouter } from '@tanstack/react-router'
 import { CommandLine } from '@/components/activity/command-line'
 import { Bullets, HostProgress } from '@/components/host/change-dialog'
 import { useTerminals } from '@/components/terminal/terminals'
@@ -19,6 +18,7 @@ import { commandsIn, knownCommand } from '@/lib/commands'
 import { startHelper } from '@/lib/data/api/host'
 import { useHostJob } from '@/lib/use-host-job'
 import { RunsContext } from '@/lib/use-runs'
+import { useReadAgain } from '@/lib/panes/context'
 import type { HostJobWithLines } from '@/lib/data/api/host'
 import type { KnownCommand } from '@/lib/commands'
 import type { Env } from '@/lib/data/types'
@@ -32,10 +32,10 @@ export function RunsProvider({
   env: Env
   children: React.ReactNode
 }) {
-  const router = useRouter()
+  const readAgain = useReadAgain()
   const terminals = useTerminals()
   const work = useHostJob(env, () => {
-    void router.invalidate()
+    void readAgain()
     void terminals?.look()
   })
   const [shown, setShown] = React.useState<{
@@ -57,7 +57,7 @@ export function RunsProvider({
         ? async () => {
             await startHelper({ data: { env } })
             await terminals.look()
-            await router.invalidate()
+            await readAgain()
           }
         : null
     const known = as ?? knownCommand(command)

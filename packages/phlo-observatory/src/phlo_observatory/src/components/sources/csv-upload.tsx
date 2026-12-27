@@ -123,8 +123,8 @@ export function CsvUploadReview({
     )
   }
   return (
-    <div className="w-full min-w-0 flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
-      <div className="min-w-0 max-w-full space-y-5 p-5 lg:flex-1 lg:overflow-y-auto">
+    <div className="w-full min-w-0 flex min-h-0 flex-1 flex-col overflow-y-auto @two/page:flex-row @two/page:overflow-hidden">
+      <div className="min-w-0 max-w-full space-y-5 p-5 @two/page:flex-1 @two/page:overflow-y-auto">
         <UploadSteps upload={upload} dirty={dirty} />
         {upload ? (
           <UploadSummary

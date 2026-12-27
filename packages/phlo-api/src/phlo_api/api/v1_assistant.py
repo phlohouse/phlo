@@ -111,6 +111,8 @@ class About(WireModel):
     table: Name | None = None
     run: Name | None = None
     sql: Sql | None = None
+    # The addresses of all pages that are open. The person works in the first one.
+    open: list[Annotated[str, Field(max_length=1000)]] = Field(default=[], max_length=50)
 
 
 class AfterOffer(WireModel):

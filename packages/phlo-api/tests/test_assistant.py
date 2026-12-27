@@ -891,8 +891,8 @@ def test_the_chat_knows_which_environment_is_open(ask: Callable[..., Any]) -> No
     assert "its environment staging" in model.asked[0].task
 
 
-def _open(page: str, of: str = "", now: str = "") -> ToolCall:
-    return ToolCall("c1", "open_page", {"page": page, "of": of, "now": now})
+def _open(page: str, of: str = "", now: str = "", show: str = "") -> ToolCall:
+    return ToolCall("c1", "open_page", {"page": page, "of": of, "now": now, "show": show})
 
 
 @pytest.mark.parametrize(
@@ -929,32 +929,58 @@ def test_the_chat_opens_a_page(
         found = ask(chat.answer, Model([(_open(page, of),), "No."]), looks, text="Take me there")
         assert found["pages"] == []
         looks.answers[path] = there
-    model = Model([(_open(page, of, "yes"),), "There."])
+    model = Model([(_open(page, of, "here"),), "There."])
     found = ask(chat.answer, model, looks, text="Take me there")
-    assert found["pages"] == [{"page": page, "of": opens[0], "title": opens[1], "now": True}]
+    shown = {"show": {}, "now": True, "beside": False}
+    assert found["pages"] == [{"page": page, "of": opens[0], "title": opens[1], **shown}]
 
 
-def test_one_page_opens_and_a_few_have_a_button(ask: Callable[..., Any]) -> None:
+def test_pages_open_beside_each_other_with_tabs_and_filters(ask: Callable[..., Any]) -> None:
     calls = (
-        _open("tables", "gold.daily_sales"),
-        _open("tables", "gold.daily_sales", "yes"),
-        _open("runs", now="yes"),
+        _open("tables", "gold.daily_sales", show="tab=history"),
+        _open("tables", "gold.daily_sales", "here", "tab=history"),
+        _open("runs", now="here", show="state=failed & range=7d"),
+        _open("query", now="beside", show="sql=select 1 where 'a=b&c' = ''"),
         _open("map"),
-        _open("logs"),
         _open("nowhere"),
         _open("settings", "alerts"),
+        _open("runs", show="state=broken"),
+        _open("runs", show="tab=history"),
     )
     model = Model([calls, "Here."])
-    found = ask(chat.answer, model, _lakehouse(), text="Take me there")
-    assert [(one["page"], one["now"]) for one in found["pages"]] == [
-        ("tables", True),
-        ("runs", False),
-        ("map", False),
+    found = ask(chat.answer, model, _lakehouse(), text="Show me the failures")
+    assert [(one["page"], one["title"], one["now"], one["beside"]) for one in found["pages"]] == [
+        ("tables", "gold.daily_sales, history", True, False),
+        # Only the first one takes the place of the page that is there.
+        ("runs", "All runs, failed, 7d", True, True),
+        ("query", "Query, with your SQL", True, True),
+        ("map", "Map", False, False),
     ]
-    heard = [turn.text for turn in model.asked[1].turns[-3:]]
-    assert "room for 3 pages" in heard[0]
-    assert "There is no page nowhere" in heard[1]
-    assert "opens as a whole" in heard[2]
+    assert found["pages"][1]["show"] == {"state": "failed", "range": "7d"}
+    assert found["pages"][2]["show"] == {"sql": "select 1 where 'a=b&c' = ''"}
+    heard = [turn.text for turn in model.asked[1].turns[-4:]]
+    assert "There is no page nowhere" in heard[0]
+    assert "opens as a whole" in heard[1]
+    assert "state is one of: failed" in heard[2]
+    assert "can't open with tab" in heard[3]
+
+
+def test_an_answer_has_room_for_some_pages(ask: Callable[..., Any]) -> None:
+    calls = tuple(_open("logs", show=f"q=line {number}") for number in range(13))
+    model = Model([calls, "Here."])
+    found = ask(chat.answer, model, _lakehouse(), text="Show me")
+    assert len(found["pages"]) == 12
+    assert "room for 12 pages" in model.asked[1].turns[-1].text
+
+
+def test_the_chat_knows_which_pages_are_open(ask: Callable[..., Any]) -> None:
+    model = Model(["Both."])
+    pages = ["/runs?state=failed", "/logs"]
+    found = ask(chat.answer, model, _lakehouse(), text="Compare", about={"open": pages})
+    said = model.asked[0].turns[-1].text
+    assert said.startswith("Compare")
+    assert "- /runs?state=failed\n- /logs" in said
+    assert "which pages are open" in found["shown"]
 
 
 def test_the_chat_sees_rows_only_when_it_may(ask: Callable[..., Any]) -> None:

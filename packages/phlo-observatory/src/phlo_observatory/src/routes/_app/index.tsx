@@ -411,7 +411,7 @@ function Home({
                 />
               </ListPad>
             ) : null}
-            <div className="max-lg:hidden">
+            <div className="@max-two/page:hidden">
               <PickLines label="The day">
                 <PickLine
                   mark={<StateMark tone="none" />}

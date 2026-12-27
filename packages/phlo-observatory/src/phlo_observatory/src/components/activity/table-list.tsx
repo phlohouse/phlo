@@ -96,7 +96,7 @@ export function TableListButton({
       <Button
         variant="link"
         size="sm"
-        className="px-0 lg:px-0"
+        className="px-0 @two/page:px-0"
         onClick={() => setOpen(true)}
       >
         {children}

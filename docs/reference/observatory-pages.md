@@ -85,6 +85,26 @@ These pages are mostly for administrators.
 
 **What people asked** opens from Settings, under **Ask phlo and drafts**. It has every question to the language model, who asked it and what the model was shown.
 
+## Open pages beside each other
+
+Look at a failed run next to its table, or keep a map open while you write a query. You can open as many pages as fit on your screen.
+
+| To | Do this |
+| --- | --- |
+| Open a link beside this page | Hold `Alt` (`⌥` on a Mac) and click it. Hold `Shift` too to open it below |
+| Open any page beside this one | Press `\`, or choose the button with two columns next to the search box, and pick the page |
+| Choose where a page opens | Drag a link, or the bar at the top of a page, to an edge of another page |
+| Give a page more room | Drag the line between two pages. Double-click it to make both the same size |
+| Show one page alone, and go back | Choose **Show it alone** on its bar, or press `G` and then `F` |
+| Go to another open page | Click it, or press `G` and then its number, counted from the left |
+| Close a page | Choose **Close** on its bar, or press `G` and then `X` |
+
+- The menu, the search box and Ask phlo act on the page you used last. That page has a darker bar.
+- Query, Notebooks, Terminal, Settings and Table files can each be open only once, so your work stays in one place. If one is already open, a link to it takes you there.
+- If a page has changes that you have not saved, Phlo asks before you close it.
+- If the window gets too small, you see one page at a time, with the others as tabs above it. On a phone, pages do not open beside each other.
+- Your pages are still there when you reload the browser tab. If you change the environment, only one page stays open.
+
 ## On every page
 
 - **Ask phlo**, or `Ctrl+J` (`⌘J` on a Mac), opens a chat that can look things up in your lakehouse. It shows once you [choose a model](../guides/ask-phlo.md). It can also [have the whole page](../guides/ask-phlo.md#give-the-chat-the-whole-page).

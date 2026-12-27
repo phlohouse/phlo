@@ -5,6 +5,7 @@ import {
   Scripts,
   createRootRoute,
 } from '@tanstack/react-router'
+import { usePane } from '@/lib/panes/context'
 import { sizesInitScript } from '@/lib/sizes'
 import { ThemeProvider, themeInitScript } from '@/lib/theme'
 import { TooltipProvider } from '@/components/ui/menu'
@@ -36,6 +37,9 @@ export const Route = createRootRoute({
 })
 
 function RootComponent() {
+  // A page beside another is inside the document already.
+  const inPane = usePane() !== null
+  if (inPane) return <Outlet />
   return (
     <RootDocument>
       <ThemeProvider>
@@ -53,7 +57,8 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
       <head>
         <HeadContent />
       </head>
-      <body>
+      {/* A dialog lies over all pages, so it goes by the window's width. */}
+      <body className="@container/page">
         {children}
         <Scripts />
       </body>

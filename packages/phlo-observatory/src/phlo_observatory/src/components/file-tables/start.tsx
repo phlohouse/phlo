@@ -141,7 +141,7 @@ export function Start({
       <div
         className={cn(
           'grid gap-3.5',
-          sources ? 'md:grid-cols-3' : 'sm:grid-cols-2',
+          sources ? '@two/page:grid-cols-3' : '@min-[40rem]/page:grid-cols-2',
         )}
       >
         <Way
@@ -193,7 +193,7 @@ export function Start({
       <Notice tone="bad">{start.error}</Notice>
       <section className="flex flex-col gap-4">
         <Heading level={3}>From a file to an answer</Heading>
-        <ol className="m-0 grid list-none gap-5 p-0 sm:grid-cols-2 lg:grid-cols-4">
+        <ol className="m-0 grid list-none gap-5 p-0 @min-[40rem]/page:grid-cols-2 @two/page:grid-cols-4">
           {journey.map(({ title, says }, index) => (
             <li key={title} className="flex flex-col gap-1 text-[13px]">
               <span
@@ -216,7 +216,7 @@ export function Start({
       <section className="flex flex-col gap-3.5 rounded-xl bg-sunken p-5">
         <Heading level={3}>Words you’ll see</Heading>
         <FactGrid
-          className="sm:grid-cols-2 lg:grid-cols-4"
+          className="@min-[40rem]/page:grid-cols-2 @two/page:grid-cols-4"
           items={glossary.map(([word, meaning]) => [word, meaning] as const)}
         />
       </section>

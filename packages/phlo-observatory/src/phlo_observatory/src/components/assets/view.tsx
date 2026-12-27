@@ -371,7 +371,7 @@ export function TableBody(props: BodyProps) {
       )
     case 'unavailable':
       return (
-        <div className="p-3 lg:p-4">
+        <div className="p-3 @two/page:p-4">
           <PanelUnavailable
             title="This part"
             status="could not be read"

@@ -181,7 +181,7 @@ export function MetricModelEditor({
       <div className="grid gap-2.5 px-3 py-2">
         {error ? <Said tone="bad">{error}</Said> : null}
         <SourceRepairNotice model={model} />
-        <div className="grid gap-2.5 md:grid-cols-2">
+        <div className="grid gap-2.5 @two/page:grid-cols-2">
           <Labelled label="Short name for addresses">
             <Input
               required
@@ -334,7 +334,7 @@ function DefinitionRows({
         {definition.measures.map((measure, index) => (
           <div
             key={index}
-            className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_110px_32px] [&>input]:col-span-2 sm:[&>input]:col-span-1"
+            className="grid grid-cols-2 gap-2 @min-[40rem]/page:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_110px_32px] [&>input]:col-span-2 @min-[40rem]/page:[&>input]:col-span-1"
           >
             <Input
               aria-label={`Measure ${index + 1} name`}
@@ -427,7 +427,7 @@ function DefinitionRows({
         {definition.dimensions.map((dimension, index) => (
           <div
             key={index}
-            className="grid grid-cols-2 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_80px_32px] [&>input]:col-span-2 sm:[&>input]:col-span-1"
+            className="grid grid-cols-2 items-center gap-2 @min-[40rem]/page:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_80px_32px] [&>input]:col-span-2 @min-[40rem]/page:[&>input]:col-span-1"
           >
             <Input
               aria-label={`Dimension ${index + 1} name`}

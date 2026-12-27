@@ -1,17 +1,18 @@
 /** The terminals below whichever page is open, so that someone can work beside it. */
-import { Link, useRouterState } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { Maximize2Icon, XIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ResizeLine } from '@/components/ui/resize'
+import { useOpenPaths } from '@/lib/panes/context'
 import { sized } from '@/lib/sizes'
 import { useTerminals } from './terminals'
 import { TerminalWindow } from './window'
 
 export function TerminalDock({ env }: { env: string }) {
   const terminals = useTerminals()
-  const onItsPage = useRouterState({
-    select: ({ location }) => location.pathname === '/terminal',
-  })
+  const onItsPage = useOpenPaths().some(
+    (href) => href.split(/[?#]/)[0] === '/terminal',
+  )
   if (!terminals?.docked || onItsPage) return null
   return (
     <>
