@@ -8,6 +8,8 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
+pytestmark = pytest.mark.usefixtures("installed_once")
+
 # An HTTP API service: production requires sign-in on it unless turned off.
 _API_SERVICE = (
     "  phlo-api:\n"

@@ -17,6 +17,8 @@ from phlo.config.layout import SHARED_LAYOUT_MARKER
 from phlo.plugins.discovery import ServiceDefinition
 from tests.support import FakeDiscovery, _service
 
+pytestmark = pytest.mark.usefixtures("installed_once")
+
 
 def test_services_add_clears_disabled_after_remove_and_reenables_install_selection(
     monkeypatch: pytest.MonkeyPatch,

@@ -12,6 +12,8 @@ from click.testing import CliRunner
 from phlo.cli.main import cli
 from phlo.config.transformation import active_transformation_provider
 
+pytestmark = pytest.mark.usefixtures("installed_once")
+
 
 @pytest.mark.parametrize(
     ("stack", "extra"),

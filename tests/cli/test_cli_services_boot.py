@@ -13,6 +13,8 @@ from phlo.backup import schedule
 from phlo.cli.commands.services.boot import START_AT_BOOT, boot_group
 from phlo.config.project import clear_config_cache
 
+pytestmark = pytest.mark.usefixtures("installed_once")
+
 
 @pytest.fixture
 def crontab(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
