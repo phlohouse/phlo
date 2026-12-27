@@ -106,6 +106,15 @@ it('goes back to its usual size with a double click', () => {
   expect(kept()).toEqual({})
 })
 
+it('says how small and how large the part can be', () => {
+  const { line } = show('before')
+  fireEvent.focus(line)
+  expect(
+    ['min', 'now', 'max'].map((at) => line.getAttribute(`aria-value${at}`)),
+  ).toEqual(['100', '240', '500'])
+  expect(shown('tables')).toBe('')
+})
+
 it('can be used without seeing it', async () => {
   const { container } = show('before')
   expect((await axe(container)).violations).toEqual([])

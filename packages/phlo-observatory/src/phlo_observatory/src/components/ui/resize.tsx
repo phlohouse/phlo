@@ -4,6 +4,8 @@ import { keepSize, showSize } from '@/lib/sizes'
 import { cn } from '@/lib/utils'
 
 const step = 16
+/** Larger than any window. */
+const beyond = 99_999
 
 /** What gets the size: the element before the line or after it, or the one whose edge it is. */
 type Sizes = 'before' | 'after' | 'from-left-edge' | 'from-right-edge'
@@ -34,25 +36,37 @@ export function ResizeLine({
   const drag = React.useRef<{ from: number; size: number; moved: boolean }>(
     null,
   )
-  const [now, setNow] = React.useState({ size: 0, room: 0 })
+  const [now, setNow] = React.useState({ size: 0, least: 0, most: 0 })
   const [dragging, setDragging] = React.useState(false)
   // Going right or down, what lies before the line grows and what lies after it shrinks.
   const grows = sizes === 'before' || sizes === 'from-right-edge' ? 1 : -1
 
   const measure = React.useCallback(() => {
-    const part = line.current ? partOf(line.current, sizes) : null
-    const of = (element?: Element | null) => {
-      const box = element?.getBoundingClientRect()
-      return Math.round((up ? box?.height : box?.width) ?? 0)
-    }
-    return { size: of(part), room: of(part?.parentElement) }
+    const box = line.current
+      ? partOf(line.current, sizes)?.getBoundingClientRect()
+      : undefined
+    return Math.round((up ? box?.height : box?.width) ?? 0)
   }, [sizes, up])
-  const look = React.useCallback(() => setNow(measure()), [measure])
-  React.useEffect(look, [look])
+  React.useEffect(() => {
+    const size = measure()
+    setNow({ size, least: 0, most: size })
+  }, [measure])
+  /** Its styles say how small and how large it can be, so try both before anything is drawn. */
+  const look = () => {
+    const root = document.documentElement.style
+    const before = root.getPropertyValue(`--size-${name}`)
+    const size = measure()
+    showSize(name, 0)
+    const least = measure()
+    showSize(name, beyond)
+    const most = measure()
+    showSize(name, before ? parseFloat(before) : null)
+    setNow({ size, least, most })
+  }
 
   /** Keeps what the part really became, so that the next drag starts where the line is. */
   const settle = () => {
-    keepSize(name, measure().size)
+    keepSize(name, measure())
     look()
   }
   const reset = () => {
@@ -69,10 +83,10 @@ export function ResizeLine({
     if (event.metaKey || event.ctrlKey || event.altKey) return
     const by = (event.shiftKey ? 4 : 1) * step * grows
     const to: Record<string, number | undefined> = {
-      [up ? 'ArrowDown' : 'ArrowRight']: measure().size + by,
-      [up ? 'ArrowUp' : 'ArrowLeft']: measure().size - by,
+      [up ? 'ArrowDown' : 'ArrowRight']: measure() + by,
+      [up ? 'ArrowUp' : 'ArrowLeft']: measure() - by,
       Home: 0,
-      End: measure().room,
+      End: beyond,
     }
     if (event.key === 'Enter') reset()
     else {
@@ -93,8 +107,8 @@ export function ResizeLine({
       aria-label={label}
       aria-orientation={up ? 'horizontal' : 'vertical'}
       aria-valuenow={now.size}
-      aria-valuemin={0}
-      aria-valuemax={Math.max(now.size, now.room)}
+      aria-valuemin={now.least}
+      aria-valuemax={now.most}
       aria-valuetext={`${now.size} pixels`}
       tabIndex={0}
       title="Drag to resize. Double-click for the usual size."
@@ -112,7 +126,7 @@ export function ResizeLine({
         event.currentTarget.setPointerCapture(event.pointerId)
         drag.current = {
           from: up ? event.clientY : event.clientX,
-          size: measure().size,
+          size: measure(),
           moved: false,
         }
         setDragging(true)

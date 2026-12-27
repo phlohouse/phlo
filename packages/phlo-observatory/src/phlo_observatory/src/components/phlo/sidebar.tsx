@@ -132,7 +132,7 @@ export function QuickActionsButton() {
     >
       <SearchIcon className="size-4" />
       <span>Search or do</span>
-      <Kbd className="ml-auto @max-[235px]/menu:hidden">⌘K</Kbd>
+      <Kbd className="ml-auto @max-[215px]/menu:hidden">⌘K</Kbd>
     </Button>
   )
 }
