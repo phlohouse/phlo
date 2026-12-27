@@ -1,10 +1,9 @@
 /** Says in words what an upgrade changes, and how one went. */
-import { ago, day, moment } from './time'
+import { lasting, moment, whenWords } from './time'
 import { counted, listed, sentence } from './words'
 import type { Tone } from './data/types'
 import type {
   Move,
-  NewerPackages,
   Upgrade,
   UpgradePlan,
   Upgrades,
@@ -21,21 +20,49 @@ export const newest: Record<WhatsNew['sections'][number]['name'], string> = {
   Security: 'Security',
 }
 
-/** Says what newer packages bring, in a title and a line below it. */
-export function newerWords(
-  { from, to, packages, whats_new: notes }: NewerPackages,
-  zone: string,
-): { title: string; more: string } {
+const minute = 60_000
+
+/**
+ * Whether to look for a newer phlo for someone who opens the page. What was found stays for an
+ * hour, so that it is not taken away from someone who reads it and comes back.
+ */
+export function isDue(
+  { release, not_possible: why, command, looked, plan, newer }: Upgrades,
+  now: string,
+) {
+  if (why && !command) return false
+  const found = plan ?? newer
+  if (!looked || (!found && looked.newest !== release)) return true
+  return Date.parse(now) - Date.parse(looked.at) > (found ? 60 : 10) * minute
+}
+
+/** Without the commit of a phlo that comes from Git: 0.20.0 (41572ff) is 0.20.0. */
+const plain = (version: string) => version.replace(/ \(.*\)$/, '')
+
+/** Says what an upgrade brings, in a title and a line below it. */
+export function newerWords({
+  from,
+  to,
+  packages,
+  whats_new: notes,
+}: Pick<UpgradePlan, 'from' | 'to' | 'packages' | 'whats_new'>): {
+  title: string
+  more: string
+} {
   if (from === to)
     return {
       title: counted(packages.length, 'newer package'),
-      more: `phlo itself stays at ${to}.`,
+      more: 'phlo itself is the newest already.',
     }
+  const changes = notes?.sections.reduce((sum, { count }) => sum + count, 0)
+  const name = plain(from) === plain(to) ? 'A newer phlo' : `phlo ${plain(to)}`
   return {
-    title: `phlo ${from} to ${to}`,
+    title: changes ? `${name}, with ${counted(changes, 'change')}` : name,
     more:
-      notes?.from_at && notes.to_at
-        ? `Yours is from ${day(notes.from_at, zone)}, and this one is from ${day(notes.to_at, zone)}.`
+      notes?.from_at &&
+      notes.to_at &&
+      Date.parse(notes.to_at) > Date.parse(notes.from_at)
+        ? `It is ${lasting(notes.from_at, notes.to_at)} newer than yours.`
         : '',
   }
 }
@@ -85,25 +112,24 @@ export function warnings({ not_answering: down }: UpgradePlan) {
     : []
 }
 
+/** What is known when there is nothing to upgrade to. */
 export function headline(
-  { release, plan, looked }: Upgrades,
+  { release, looked }: Upgrades,
+  zone: string,
   now: string,
-): { title: string; more: string } {
-  if (plan)
-    return {
-      title: `Upgrade phlo from ${plan.from} to ${plan.to}`,
-      more: 'A backup is made first. Everything is offline while the new version goes in, these pages too.',
-    }
+): { title: string; more: string; newest: boolean } {
   if (looked && looked.newest === release)
     return {
-      title: `phlo ${release} is the newest`,
-      more: `Someone looked ${ago(looked.at, now)}.`,
+      title: 'phlo is up to date',
+      more: `phlo ${release} was the newest when this was checked ${whenWords(looked.at, zone, now)}.`,
+      newest: true,
     }
   return {
     title: `This lakehouse runs phlo ${release}`,
     more: looked
-      ? `The newest was ${looked.newest}, ${ago(looked.at, now)}. Look again to see what it would change.`
-      : 'See whether there is a newer one, and what it would change here. Looking changes nothing.',
+      ? `The newest was ${looked.newest} ${whenWords(looked.at, zone, now)}. Check again to see what it would change.`
+      : 'Nobody has checked for a newer one yet.',
+    newest: false,
   }
 }
 

@@ -23,13 +23,15 @@ const notes: WhatsNew = {
 }
 afterEach(cleanup)
 
-it('opens the short sections and says what is not shown', async () => {
+it('shows every section and says what is not shown', async () => {
   const { container } = render(<WhatsNewBlock notes={notes} />)
-  const [added, fixed] = container.querySelectorAll('details')
-  expect([added?.open, fixed?.open]).toEqual([true, false])
-  expect(added?.textContent).toBe('New (1)phlo-api: Read phlo why here')
+  screen.getByRole('heading', { name: 'New (1)' })
+  screen.getByRole('heading', { name: 'Fixed (50)' })
+  expect(container.querySelector('details')).toBeNull()
+  const [added] = screen.getAllByRole('listitem')
+  expect(added?.textContent).toBe('phlo-api: Read phlo why here')
   expect(added?.querySelector('code')?.textContent).toBe('phlo why')
-  expect(fixed?.textContent).toContain('And 49 others.')
+  screen.getByText('And 49 others.')
   screen.getByText(/3 notes left out/)
   screen.getByRole('link', { name: 'Every change on GitHub' })
   expect((await axe(container)).violations).toEqual([])

@@ -2,9 +2,9 @@
 import * as React from 'react'
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { z } from 'zod'
-import { FromATerminal, HostProgress } from '@/components/host/change-dialog'
-import { ListTop } from '@/components/host/list-top'
-import { NotSeen } from '@/components/host/not-seen'
+import { FromATerminal, Steps } from '@/components/host/change-dialog'
+import { GoingOn } from '@/components/host/going-on'
+import { NotSeen, SeenBefore } from '@/components/host/not-seen'
 import { UpgradeDialog } from '@/components/host/upgrade-changes'
 import {
   NewerPane,
@@ -15,25 +15,29 @@ import { PageBody, PageHeader } from '@/components/phlo/page'
 import { EmptyState, PageSkeleton } from '@/components/phlo/states'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { StateMark } from '@/components/ui/marks'
-import { Notice, Said } from '@/components/ui/notice'
+import { Notice } from '@/components/ui/notice'
 import {
   BackToList,
   ListPad,
   ListStrip,
+  Pane,
+  PickHeader,
   PickLine,
   PickLines,
   Split,
   usePicked,
 } from '@/components/ui/split'
-import { getHostJobs } from '@/lib/data/api/host'
+import { getHostJobs, isOver } from '@/lib/data/api/host'
 import { getUpgrades } from '@/lib/data/api/upgrades'
 import { markOf } from '@/lib/marks'
 import { moment, useTimeZone } from '@/lib/time'
-import { done, headline, outcome, when } from '@/lib/upgrades'
-import { useHostJob } from '@/lib/use-host-job'
+import { done, headline, newerWords, outcome, when } from '@/lib/upgrades'
 import { usePick } from '@/lib/use-pick'
 import { useRefresh } from '@/lib/use-refresh'
+import { useUpdateCheck } from '@/lib/use-update-check'
+import { sentence } from '@/lib/words'
 import type { HostJobs } from '@/lib/data/api/host'
+import type { UpdateCheck } from '@/lib/use-update-check'
 import type { UpgradeAsk } from '@/components/host/upgrade-changes'
 import type { Env } from '@/lib/data/types'
 import type { Upgrades, UpgradesLook } from '@/lib/data/api/upgrades'
@@ -63,38 +67,32 @@ function UpgradesPage() {
   const zone = useTimeZone()
   const [ask, setAsk] = React.useState<UpgradeAsk | null>(null)
   const again = () => void router.invalidate()
-  const search = useHostJob(env, again)
-  const busy = ask !== null || search.busy
-  useRefresh(look?.looking ? 2 : 30, look !== null && !busy)
+  const check = useUpdateCheck({ env, look, host, now, paused: ask !== null })
+  useRefresh(
+    look?.looking || check.checking ? 2 : 30,
+    look !== null && ask === null,
+  )
   const result = look?.result
   return (
     <>
       <PageHeader
         title="Upgrades"
         meta={result?.release ? `phlo ${result.release}` : undefined}
-        actions={<Actions look={look} search={search} env={env} />}
+        actions={<Actions look={look} check={check} env={env} />}
       />
       {look?.result ? (
         <Seen
           look={look}
           result={look.result}
           host={host}
-          search={search}
-          busy={busy}
+          check={check}
+          busy={ask !== null || check.checking}
           onAsk={setAsk}
           zone={zone}
           now={now}
         />
       ) : (
-        <PageBody>
-          {look ? (
-            <NotSeen what="the upgrades" look={look} />
-          ) : (
-            <EmptyState title="Only admins see the upgrades">
-              An upgrade stops the whole lakehouse for some minutes.
-            </EmptyState>
-          )}
-        </PageBody>
+        <NotYet look={look} check={check} />
       )}
       {ask ? (
         <UpgradeDialog
@@ -113,12 +111,39 @@ function UpgradesPage() {
   )
 }
 
-/** What there is to upgrade to, for each kind of lakehouse. */
+/** There is no answer of the lakehouse's computer to show. */
+function NotYet({
+  look,
+  check,
+}: {
+  look: UpgradesLook | null
+  check: UpdateCheck
+}) {
+  if (look?.helper.running && (look.looking || !look.said))
+    return (
+      <Pane>
+        <Checking check={check} />
+      </Pane>
+    )
+  return (
+    <PageBody>
+      {look ? (
+        <NotSeen what="the upgrades" look={look} />
+      ) : (
+        <EmptyState title="Only admins see the upgrades">
+          An upgrade stops the whole lakehouse for some minutes.
+        </EmptyState>
+      )}
+    </PageBody>
+  )
+}
+
+/** One thing at a time: a check that is going on, or what the last one found. */
 function Seen({
   look,
   result,
   host,
-  search,
+  check,
   busy,
   onAsk,
   zone,
@@ -127,32 +152,15 @@ function Seen({
   look: UpgradesLook
   result: Upgrades
   host: HostJobs | null
-  search: Asked
+  check: UpdateCheck
   busy: boolean
   onAsk: (ask: UpgradeAsk) => void
   zone: string
   now: string
 }) {
-  const { newer, not_possible: why, command } = result
-  const helperRuns = look.helper.running
-  const disabled = !helperRuns || busy
-  const above = (
-    <>
-      <ListTop look={look} host={host} busy={busy} />
-      <Search search={search} />
-    </>
-  )
-  const shared = { above, zone, now, disabled, helperRuns }
-  if (!why) return <Found found={result} onAsk={onAsk} {...shared} />
-  if (newer)
-    return (
-      <NewerPane
-        newer={newer}
-        onStart={() => onAsk({ what: 'packages', newer })}
-        {...shared}
-      />
-    )
-  if (!command)
+  const { plan, newer, not_possible: why } = result
+  const past = done(result.upgrades)
+  if (!canUpgrade(result))
     return (
       <PageBody>
         <EmptyState title="phlo cannot upgrade this lakehouse from here">
@@ -160,38 +168,100 @@ function Seen({
         </EmptyState>
       </PageBody>
     )
-  const { title, more } = headline(result, now)
+  const helperRuns = look.helper.running
+  const shared = { zone, now, helperRuns, disabled: !helperRuns || busy }
+  const above = (
+    <Above
+      look={look}
+      host={host}
+      check={check}
+      busy={busy}
+      found={Boolean(plan ?? newer)}
+      zone={zone}
+    />
+  )
+  const state = check.checking ? (
+    <Checking check={check} />
+  ) : newer ? (
+    <NewerPane
+      newer={newer}
+      onStart={() => onAsk({ what: 'packages', newer })}
+      {...shared}
+    />
+  ) : plan && !past.length ? (
+    <PlanPane
+      plan={plan}
+      onStart={() => onAsk({ what: 'apply', plan })}
+      {...shared}
+    />
+  ) : plan ? null : (
+    <NothingToDo result={result} check={check} {...shared} />
+  )
+  return past.length ? (
+    <WithPast
+      above={
+        <>
+          {above}
+          {state}
+        </>
+      }
+      plan={check.checking ? null : plan}
+      past={past}
+      onAsk={onAsk}
+      {...shared}
+    />
+  ) : (
+    <Pane>
+      {above}
+      {state}
+    </Pane>
+  )
+}
+
+const canUpgrade = ({ not_possible: why, command }: Upgrades) =>
+  !why || command !== null
+
+/** What someone has to know before they believe what is below it. */
+function Above({
+  look,
+  host,
+  check: { checking, problem },
+  busy,
+  found,
+  zone,
+}: {
+  look: UpgradesLook
+  host: HostJobs | null
+  check: UpdateCheck
+  busy: boolean
+  found: boolean
+  zone: string
+}) {
   return (
     <>
-      {above}
-      <PageBody>
-        <EmptyState title={title}>
-          {more} {why}
-        </EmptyState>
-        <FromATerminal
-          command="phlo upgrade plan"
-          helperRuns={helperRuns}
-          onRun={disabled ? null : () => void search.ask(looking)}
-        />
-      </PageBody>
+      {busy ? null : <GoingOn jobs={host?.items} strip />}
+      <SeenBefore look={look} zone={zone} />
+      {found && problem && !checking ? (
+        <Notice tone="warn" strip>
+          phlo could not check again, so there can be a newer one than this.{' '}
+          {sentence(problem)}
+        </Notice>
+      ) : null}
     </>
   )
 }
 
-const looking = { kind: 'upgrades.plan', details: {} }
-
-type Asked = ReturnType<typeof useHostJob>
-
 function Actions({
   look,
-  search,
+  check,
   env,
 }: {
   look: UpgradesLook | null
-  search: Asked
+  check: UpdateCheck
   env: Env
 }) {
   if (!look) return null
+  const { result, helper } = look
   return (
     <>
       <Link
@@ -201,58 +271,106 @@ function Actions({
       >
         Move to another stack
       </Link>
-      <LookAgain look={look} search={search} />
+      {result && canUpgrade(result) ? (
+        <Button
+          variant="outline"
+          disabled={!helper.running || check.checking}
+          onClick={check.again}
+        >
+          Check again
+        </Button>
+      ) : null}
     </>
   )
 }
 
-function LookAgain({ look, search }: { look: UpgradesLook; search: Asked }) {
-  if (!look.result) return null
-  const { plan, newer, not_possible: why, command } = look.result
-  if (why && !command) return null
-  const found = plan ?? newer
+function Checking({ check: { job, away } }: { check: UpdateCheck }) {
   return (
-    <Button
-      variant={found ? 'outline' : 'default'}
-      disabled={!look.helper.running || search.busy}
-      onClick={() => void search.ask(looking)}
-    >
-      {found ? 'Look again' : 'Look for a newer phlo'}
-    </Button>
+    <>
+      <PickHeader
+        mark={<StateMark tone="now" />}
+        title="Checking for a newer phlo"
+      >
+        {away
+          ? 'These pages lost sight of it for a moment. It goes on.'
+          : job?.state === 'waiting'
+            ? 'It starts when the lakehouse’s computer is ready with what it does now.'
+            : 'It goes on if you leave this page. Nothing is installed.'}
+      </PickHeader>
+      <ListPad>
+        <Steps
+          lines={job?.lines.length ? job.lines : ['Starting']}
+          state={job && isOver(job) ? job.state : 'running'}
+        />
+      </ListPad>
+    </>
   )
 }
 
-/** Looking takes a while: it finds the packages and compares every service file. */
-function Search({ search: { job, busy, away, error } }: { search: Asked }) {
-  if (error)
-    return (
-      <Notice tone="bad" strip>
-        {error}
-      </Notice>
-    )
-  return busy || job?.state === 'failed' ? (
-    <ListPad>
-      <HostProgress
-        job={job}
-        away={away}
-        doing="Looking for a newer phlo and what is new in it"
-        done="Done."
-      />
-    </ListPad>
-  ) : null
+/** There is no newer phlo, or nobody could find out. */
+function NothingToDo({
+  result,
+  check,
+  zone,
+  now,
+  disabled,
+  helperRuns,
+}: {
+  result: Upgrades
+  check: UpdateCheck
+  zone: string
+  now: string
+  disabled: boolean
+  helperRuns: boolean
+}) {
+  const { title, more, newest } = headline(result, zone, now)
+  return (
+    <>
+      {check.problem ? (
+        <>
+          <PickHeader
+            mark={<StateMark tone="bad" />}
+            title="phlo could not check for a newer version"
+          >
+            {more}
+          </PickHeader>
+          <Notice tone="bad" strip className="whitespace-pre-line">
+            {sentence(check.problem)}
+          </Notice>
+        </>
+      ) : (
+        <PickHeader
+          mark={<StateMark tone={newest ? 'ok' : 'none'} />}
+          title={title}
+        >
+          {more}
+        </PickHeader>
+      )}
+      <ListPad>
+        <FromATerminal
+          command="phlo upgrade plan"
+          helperRuns={helperRuns}
+          onRun={disabled ? null : check.again}
+        />
+      </ListPad>
+    </>
+  )
 }
 
-function Found({
-  found,
+/** What can be started now, and how the upgrades before went. */
+function WithPast({
   above,
+  plan,
+  past,
   zone,
   now,
   disabled,
   helperRuns,
   onAsk,
 }: {
-  found: Upgrades
   above: React.ReactNode
+  plan: Upgrades['plan']
+  past: Upgrades['upgrades']
   zone: string
   now: string
   disabled: boolean
@@ -261,14 +379,11 @@ function Found({
 }) {
   const { pick } = Route.useSearch()
   const { open, back } = usePick(pick)
-  const { plan } = found
-  const past = done(found.upgrades)
   const tokens = [
     ...(plan ? [plan.token] : []),
     ...past.map((one) => one.token),
   ]
   const picking = usePicked(tokens, (token) => token, pick, open)
-  const { title, more } = headline(found, now)
   const upgrade = past.find(({ token }) => token === picking.id)
   const steps = {
     previous: picking.previous,
@@ -281,10 +396,6 @@ function Found({
       list={
         <>
           {above}
-          <ListPad>
-            <p className="m-0 text-[13px] font-medium">{title}</p>
-            <Said>{more}</Said>
-          </ListPad>
           {plan ? (
             <>
               <ListStrip title="Ready to start" />
@@ -298,33 +409,29 @@ function Found({
                 >
                   {plan.blockers.length
                     ? 'Something has to be sorted out first'
-                    : 'Nothing has changed yet'}
+                    : newerWords(plan).title}
                 </PickLine>
               </PickLines>
             </>
           ) : null}
-          {past.length ? (
-            <>
-              <ListStrip title="Upgrades before" />
-              <PickLines label="Upgrades before">
-                {past.map((one) => {
-                  const { words, tone } = outcome(one)
-                  return (
-                    <PickLine
-                      key={one.token}
-                      mark={<StateMark tone={markOf(tone)} />}
-                      title={`${one.from} to ${one.to}`}
-                      when={when(one, zone, now)}
-                      picked={picking.id === one.token}
-                      onPick={() => open(one.token)}
-                    >
-                      {words}
-                    </PickLine>
-                  )
-                })}
-              </PickLines>
-            </>
-          ) : null}
+          <ListStrip title="Upgrades before" />
+          <PickLines label="Upgrades before">
+            {past.map((one) => {
+              const { words, tone } = outcome(one)
+              return (
+                <PickLine
+                  key={one.token}
+                  mark={<StateMark tone={markOf(tone)} />}
+                  title={`${one.from} to ${one.to}`}
+                  when={when(one, zone, now)}
+                  picked={picking.id === one.token}
+                  onPick={() => open(one.token)}
+                >
+                  {words}
+                </PickLine>
+              )
+            })}
+          </PickLines>
         </>
       }
       detail={
