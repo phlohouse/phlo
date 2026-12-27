@@ -97,7 +97,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--write",
         action="store_true",
-        help="replace the table marker in the index with the generated table (docs build only)",
+        help="replace the table marker in the index with the generated table (the website's build only)",
     )
     args = parser.parse_args(argv)
     problems = failures()

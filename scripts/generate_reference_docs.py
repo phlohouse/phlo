@@ -140,8 +140,7 @@ def _usage(command: Mapping[str, Any], concrete: Any) -> str:
 def _prose(text: str) -> str:
     """Put placeholders such as ``<table>`` and ``{name}`` in code spans.
 
-    The documentation build reads Markdown as MDX, where a bare ``<`` or ``{``
-    starts markup or an expression and fails the build.
+    Markdown takes a bare ``<table>`` for an HTML tag, so readers would not see it.
     """
     parts = re.split(r"(`[^`]*`)", text)
     # A token ends before closing punctuation; "..." stays part of it.
