@@ -98,8 +98,8 @@ class Asking:
     ) -> ModelAnswer:
         """Ask the model once: the one that writes SQL and drafts, or the one of the ``chat``.
 
-        ``aloud`` shows the words on the page as they come. ``until`` says when enough was
-        written, because small models can go on and on after their answer."""
+        ``aloud`` shows the words on the page as they come, in place of earlier ones.
+        ``until`` says when enough was written, because small models can go on and on after their answer."""
         await self._check_limit()
         who = self.assistant.chat if chat else self.assistant.writer
         if who is None:
@@ -116,10 +116,15 @@ class Asking:
         self._sent.append(_record(question))
         await self._tell(sent=self._sent, shown=self._shown)
         written: list[str] = []
+        fresh = False
 
         async def on_text(piece: str) -> None:
+            nonlocal fresh
             written.append(piece)
-            if aloud:
+            if aloud and piece.strip() and not fresh:
+                # What was said before stays in sight until there is something new.
+                self.said, fresh = "", True
+            if fresh:
                 self.said += piece
             if until is not None and until("".join(written)):
                 raise _EnoughError

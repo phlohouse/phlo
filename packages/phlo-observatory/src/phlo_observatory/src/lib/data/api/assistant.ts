@@ -247,6 +247,45 @@ const offerSchema = z.discriminatedUnion('kind', [
   }),
 ])
 export type Offer = z.infer<typeof offerSchema>
+const pageSchema = z.object({
+  page: z.enum([
+    'home',
+    'requests',
+    'tables',
+    'sources',
+    'data_products',
+    'metrics',
+    'map',
+    'connect',
+    'query',
+    'notebooks',
+    'models',
+    'changes',
+    'branches',
+    'terminal',
+    'runs',
+    'incidents',
+    'jobs',
+    'logs',
+    'services',
+    'system_health',
+    'tools',
+    'upgrades',
+    'backups',
+    'storage',
+    'people',
+    'personal_data',
+    'passwords',
+    'audit_log',
+    'settings',
+  ]),
+  /** The one thing to open there, such as a table. */
+  of: z.string().nullable(),
+  title: z.string(),
+  /** It opens by itself, because someone asked to be taken there. */
+  now: z.boolean(),
+})
+export type ShownPage = z.infer<typeof pageSchema>
 export type DescribedTable = Extract<
   Offer,
   { kind: 'descriptions' }
@@ -271,6 +310,7 @@ export const chatPartsSchema = z.object({
           'query',
           'file',
           'offer',
+          'said',
         ]),
         text: z.string(),
       }),
@@ -279,6 +319,7 @@ export const chatPartsSchema = z.object({
   queries: z.array(z.object({ sql: z.string(), problem })).default([]),
   // An older answer can hold offers that phlo no longer makes.
   offers: z.array(offerSchema).default([]).catch([]),
+  pages: z.array(pageSchema).default([]),
   tables: z
     .array(z.object({ name: z.string(), asset_id: z.string() }))
     .default([]),

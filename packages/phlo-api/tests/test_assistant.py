@@ -68,7 +68,8 @@ SALES = KnownTable(
     {"revenue": "What customers paid."},
 )
 ORDERS = KnownTable("silver.orders", {"id": "BIGINT", "city": "VARCHAR"})
-Reply = str | tuple[ToolCall, ...] | Exception
+# What a model says, what it looks up, or both.
+Reply = str | tuple[ToolCall, ...] | ModelTurn | Exception
 
 
 @dataclass
@@ -97,6 +98,11 @@ class Model:
             raise reply
         if isinstance(reply, tuple):
             return ModelAnswer(ModelTurn("model", "", reply), read=10, wrote=1)
+        if isinstance(reply, ModelTurn):
+            # Models often start with an empty line or two.
+            for piece in ("\n", reply.text):
+                await on_text(piece)
+            return ModelAnswer(reply, read=10, wrote=1)
         await on_text(reply)
         read, wrote = (100, 10) if self.counts else (None, None)
         return ModelAnswer(ModelTurn("model", reply), read=read, wrote=wrote)
@@ -816,6 +822,110 @@ def test_the_chat_looks_things_up_before_it_answers(ask: Callable[..., Any]) -> 
     answered = model.asked[1].turns[-1]
     assert (answered.who, answered.call_id) == ("tool", "c1")
     assert "table gold.daily_sales" in answered.text
+
+
+def test_the_chat_says_its_answer_once(ask: Callable[..., Any]) -> None:
+    look = (ToolCall("c1", "look_at_table", {"table": "daily_sales"}),)
+    model = Model(
+        [
+            ModelTurn("model", "I cannot tell yet.\nI'll look.", look),
+            look,
+            ModelTurn("model", "Once more.", look),
+            "It has one row for each city.",
+        ]
+    )
+    found = ask(chat.answer, model, _lakehouse(), text="What is it?")
+    assert found["said"] == "It has one row for each city."
+    # What it said on the way stands among the look-ups, where it said it.
+    table = {"kind": "table", "text": "What daily_sales is"}
+    assert found["steps"] == [
+        {"kind": "said", "text": "I cannot tell yet. I'll look."},
+        table,
+        table,
+        {"kind": "said", "text": "Once more."},
+        table,
+    ]
+
+
+def test_words_with_the_last_look_up_stay_when_nothing_follows(ask: Callable[..., Any]) -> None:
+    look = (ToolCall("c1", "look_at_table", {"table": "daily_sales"}),)
+    model = Model([ModelTurn("model", "It has one row for each city.", look), " \n"])
+    found = ask(chat.answer, model, _lakehouse(), text="What is it?")
+    assert found["said"] == "It has one row for each city."
+    assert [step["kind"] for step in found["steps"]] == ["table"]
+
+
+def test_the_chat_knows_which_environment_is_open(ask: Callable[..., Any]) -> None:
+    looks, model = _lakehouse(), Model(["Fine."])
+    looks.env = "staging"
+    ask(chat.answer, model, looks, text="Load it")
+    assert "its environment staging" in model.asked[0].task
+
+
+def _open(page: str, of: str = "", now: str = "") -> ToolCall:
+    return ToolCall("c1", "open_page", {"page": page, "of": of, "now": now})
+
+
+@pytest.mark.parametrize(
+    ("page", "of", "path", "there", "opens"),
+    [
+        ("runs", "", None, {}, (None, "All runs")),
+        ("tables", "gold.daily_sales", None, {}, ("daily_sales", "gold.daily_sales")),
+        ("map", "daily_sales", None, {}, ("daily_sales", "gold.daily_sales on the map")),
+        (
+            "models",
+            "daily_sales",
+            "transform/models/daily_sales/source",
+            {"sql": ""},
+            ("daily_sales", "the model of gold.daily_sales"),
+        ),
+        ("runs", "abcdef123456", "runs/abcdef123456", {"run_id": "r"}, ("r", "run abcdef12")),
+        ("changes", "7", "changes/7", {"id": "7"}, ("7", "change 7")),
+        ("incidents", "9", "incidents/9", {"id": "9", "title": "No file"}, ("9", "No file")),
+        ("jobs", "daily", "jobs/daily", {"id": "daily"}, ("daily", "the job daily")),
+        ("notebooks", "a/b.ipynb", "notebooks/content", {}, ("a/b.ipynb", "b.ipynb")),
+    ],
+)
+def test_the_chat_opens_a_page(
+    ask: Callable[..., Any],
+    page: str,
+    of: str,
+    path: str | None,
+    there: dict[str, Any],
+    opens: tuple[str | None, str],
+) -> None:
+    looks = _lakehouse()
+    if path:
+        # What is not there for this person has no page either.
+        found = ask(chat.answer, Model([(_open(page, of),), "No."]), looks, text="Take me there")
+        assert found["pages"] == []
+        looks.answers[path] = there
+    model = Model([(_open(page, of, "yes"),), "There."])
+    found = ask(chat.answer, model, looks, text="Take me there")
+    assert found["pages"] == [{"page": page, "of": opens[0], "title": opens[1], "now": True}]
+
+
+def test_one_page_opens_and_a_few_have_a_button(ask: Callable[..., Any]) -> None:
+    calls = (
+        _open("tables", "gold.daily_sales"),
+        _open("tables", "gold.daily_sales", "yes"),
+        _open("runs", now="yes"),
+        _open("map"),
+        _open("logs"),
+        _open("nowhere"),
+        _open("settings", "alerts"),
+    )
+    model = Model([calls, "Here."])
+    found = ask(chat.answer, model, _lakehouse(), text="Take me there")
+    assert [(one["page"], one["now"]) for one in found["pages"]] == [
+        ("tables", True),
+        ("runs", False),
+        ("map", False),
+    ]
+    heard = [turn.text for turn in model.asked[1].turns[-3:]]
+    assert "room for 3 pages" in heard[0]
+    assert "There is no page nowhere" in heard[1]
+    assert "opens as a whole" in heard[2]
 
 
 def test_the_chat_sees_rows_only_when_it_may(ask: Callable[..., Any]) -> None:
@@ -1777,6 +1887,8 @@ def test_the_chat_finds_an_action_and_offers_a_plan(admin: TestClient, model: Mo
     done = _finished(admin, admin.post(ASKS, json={"kind": "chat", "text": "Get ready"}))
     assert "- table_list_create: " in model.seen
     assert '"tables"' in model.seen
+    # Nobody has to be asked for the environment.
+    assert "It is for dev." in model.seen and '"env"' not in model.seen
     (offer,) = done["result"]["offers"]
     request = admin.get(f"/api/v1/action-requests/{offer['request']}").json()
     assert (request["state"], request["title"], request["through"]) == (

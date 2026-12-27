@@ -52,7 +52,7 @@ vi.mock('@tanstack/react-router', async (original) => ({
   useNavigate: () => navigate,
   useRouter: () => ({ invalidate: vi.fn() }),
   useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
-    select({ matches: [], location: { pathname: '/' } }),
+    select({ matches: [], location: { pathname: page } }),
   Link: ({
     children,
     to,
@@ -101,6 +101,10 @@ vi.mock('@/components/phlo/action-button', () => ({
   ),
 }))
 
+/** Where someone is, and whether their screen has room for the chat beside it. */
+let page = '/'
+let wide = true
+
 const ask = (more: Partial<Ask>): Ask => ({
   id: 'a1',
   kind: 'sql',
@@ -127,6 +131,9 @@ beforeEach(() => {
       disconnect = vi.fn()
     },
   )
+  vi.stubGlobal('matchMedia', () => ({ matches: wide }))
+  wide = true
+  page = '/'
   assistant.ready = true
   api.stopAsk.mockResolvedValue(undefined)
 })
@@ -743,6 +750,103 @@ describe('the chat', () => {
       await screen.findByRole('button', { name: 'Put it live' })
       await press('Put it live')
       expect(await screen.findByText('This was done already.')).toBeTruthy()
+    })
+  })
+
+  describe('pages', () => {
+    const orders = {
+      page: 'tables' as const,
+      of: 'orders_by_city',
+      title: 'gold.orders_by_city',
+      now: true,
+    }
+    const showing = (...pages: Array<typeof orders>) =>
+      ask({
+        id: 'q1',
+        kind: 'chat',
+        chat: 'c1',
+        text: 'Take me there',
+        said: 'It has one row for each city.',
+        result: { pages },
+      })
+    const button = () =>
+      screen.findByRole('link', { name: 'Open gold.orders_by_city' })
+
+    it('takes someone to the page that they asked for', async () => {
+      api.askAssistant.mockResolvedValue(showing(orders))
+      render(<ChatPanel />)
+      await say('Take me there{Enter}')
+      expect((await button()).getAttribute('href')).toBe(
+        '/assets/orders_by_city?env=prod',
+      )
+      expect(navigate).toHaveBeenCalledExactlyOnceWith({
+        to: '/assets/$assetId',
+        params: { assetId: 'orders_by_city' },
+        search: { env: 'prod' },
+      })
+      expect(assistant.setOpen).not.toHaveBeenCalled()
+    })
+
+    it('only has a button when nobody asked to be taken there', async () => {
+      api.askAssistant.mockResolvedValue(showing({ ...orders, now: false }))
+      render(<ChatPanel />)
+      await say('Make it{Enter}')
+      await button()
+      expect(navigate).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['a field', '/people', <input key="1" aria-label="Name" />, true],
+      ['a search', '/people', <input key="2" type="search" />, false],
+      ['a query', '/query', <input key="3" aria-label="SQL" />, false],
+    ])(
+      'looks out for what was typed in %s of the page',
+      async (_, path, field, stays) => {
+        page = path
+        api.askAssistant.mockResolvedValue(showing(orders))
+        render(
+          <>
+            <main id="main-content">{field}</main>
+            <ChatPanel />
+          </>,
+        )
+        await userEvent.type(
+          screen.getByRole('main').firstElementChild!,
+          'something',
+        )
+        await say('Take me there{Enter}')
+        await button()
+        expect(navigate).toHaveBeenCalledTimes(stays ? 0 : 1)
+        expect(
+          screen.queryAllByText(/something on this page that you may not/),
+        ).toHaveLength(stays ? 1 : 0)
+      },
+    )
+
+    it('leaves someone who went elsewhere where they are', async () => {
+      let reply = (_: Ask) => {}
+      api.askAssistant.mockReturnValue(
+        new Promise<Ask>((resolve) => {
+          reply = resolve
+        }),
+      )
+      const { rerender } = render(<ChatPanel />)
+      await say('Take me there{Enter}')
+      page = '/runs'
+      rerender(<ChatPanel />)
+      reply(showing(orders))
+      await button()
+      expect(navigate).not.toHaveBeenCalled()
+    })
+
+    it('makes room for the page on a phone', async () => {
+      wide = false
+      api.askAssistant.mockResolvedValue(showing(orders))
+      render(<ChatPanel />)
+      await say('Take me there{Enter}')
+      await button()
+      expect(assistant.setOpen).toHaveBeenCalledWith(false)
+      expect(navigate).toHaveBeenCalledOnce()
     })
   })
 })

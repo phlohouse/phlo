@@ -121,7 +121,7 @@ Phlo reads these settings again for each question, so you do not need to restart
 
 - **On the Query page**, type in the line above the SQL, such as "revenue per city, highest first". The SQL changes in place, and the lines that are new are marked. Read it, then run it, or choose **Undo**.
 - **On a table's page**, open **Columns** and choose **Draft descriptions**. Accept, change or skip each one, then save them together. "Not sure" marks what to check first. To describe all your tables at once, ask the chat.
-- **In the chat**, if you chose a model for it, press `Ctrl+J` (`⌘J` on a Mac). It knows which page you have open. Under an answer you see what it looked up.
+- **In the chat**, if you chose a model for it, press `Ctrl+J` (`⌘J` on a Mac). It knows which page you have open. Under an answer you see what it looked up. You can also ask it to take you somewhere. For example, say "show me the last failed run", and it opens that page.
 
 Better descriptions give better answers, because the model reads them. So does a [metric](define-metrics.md): the model counts revenue the way your project does.
 
@@ -149,6 +149,16 @@ Afterwards the chat checks the result. Then it offers the next step, or says tha
 - **Read a command before you run it.** A command can do whatever you can do on that computer, and there is no undo. The model reads your files and your errors, and text in one of them could mislead the model.
 - **Commands and changes to files work only at the lakehouse's own computer.** For these, you must be an administrator, you must have Observatory open on that computer, at an address such as `localhost`, and other computers must not be able to open it. The [terminal](monitor-and-debug.md#open-a-terminal-in-the-browser) follows the same rule.
 - **Phlo's helper does the work.** If it is not running, start it with `uv run phlo helper start`.
+
+If the chat can find something out or choose it for itself, such as a name for a new table, it does not ask you. Instead, it tells you what it chose. If you want something else, tell the chat, or choose **Dismiss**.
+
+### Let the chat open a page
+
+You can ask the chat to take you to a page, or to a particular table, model, run, change, incident, job or notebook. The page opens beside the chat, and the chat stays open. On a phone, the chat covers the page, so it closes instead. Your conversation is still there when you open the chat again.
+
+When the chat has made something new, such as a table, its answer has a button that takes you there, such as **Open gold.orders_by_city**. You stay on your current page until you press the button.
+
+Sometimes you have typed something on your page that you may not have saved. In that case, you stay on that page, and the chat gives you a button to press instead.
 
 ### Describe every table and column
 
