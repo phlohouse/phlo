@@ -41,15 +41,15 @@ def test_postgrest_serves_a_published_table(project: LiveProject) -> None:
 
 
 def test_postgrest_follows_changed_and_dropped_tables(project: LiveProject) -> None:
-    def answer(status: int) -> requests.Response:
+    def answers(status: int) -> bool:
         response = requests.get(project.url("postgrest", "/live_changes"), timeout=10)
         assert response.status_code == status, response.text
-        return response
+        return True
 
     project.psql("create table marts.live_changes (id integer);")
-    wait_until(lambda: answer(200), describe="PostgREST to serve a new table")
+    wait_until(lambda: answers(200), describe="PostgREST to serve a new table")
     project.psql("drop table marts.live_changes;")
-    wait_until(lambda: answer(404), describe="PostgREST to forget a dropped table")
+    wait_until(lambda: answers(404), describe="PostgREST to forget a dropped table")
 
 
 def test_postgrest_filters_rows(project: LiveProject) -> None:
