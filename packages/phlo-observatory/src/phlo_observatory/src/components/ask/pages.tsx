@@ -115,6 +115,12 @@ function useTyped(path: string) {
     document.querySelector('[role="dialog"], [role="alertdialog"]') !== null
 }
 
+/** Waits until the browser has laid out what just changed. */
+const drawn = () =>
+  new Promise((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(resolve)),
+  )
+
 /** Why a page that someone asked for did not open. */
 export type Kept = 'typed' | 'no room'
 
@@ -152,20 +158,27 @@ export function usePageOpener(env: Env) {
     begin: () => {
       from.current = now.current
     },
-    end: (pages: Array<ShownPage>): Kept | null => {
+    end: async (pages: Array<ShownPage>): Promise<Kept | null> => {
       const asked = pages.filter((one) => one.now)
       // Whoever went elsewhere meanwhile is busy there.
       if (!asked.length || from.current !== now.current) return null
       // Beside the chat as a whole page nothing can be seen, so the first one takes its place.
+      const full = now.current === '/ask'
       const here =
-        asked.find((one) => !one.beside) ??
-        (now.current === '/ask' ? asked.at(0) : undefined)
+        asked.find((one) => !one.beside) ?? (full ? asked.at(0) : undefined)
       // What someone typed stays, and the page that they asked for opens next to it.
       const stays = here !== undefined && typed()
       if (stays && !beside(here)) return 'typed'
       if (coversThePage()) setOpen(false)
-      if (here && !stays) void navigate(linkTo(here, env))
       const others = asked.filter((one) => one !== here)
+      if (here && !stays) {
+        const going = navigate(linkTo(here, env))
+        // The room for the others is only known once the chat has made way.
+        if (full && others.length) {
+          await going
+          await drawn()
+        }
+      }
       return openAll(others, here !== undefined) ? null : 'no room'
     },
   }

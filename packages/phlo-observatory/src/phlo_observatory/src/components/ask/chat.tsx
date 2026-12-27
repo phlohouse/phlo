@@ -371,7 +371,7 @@ function Chat({
     const last = await asking.run(begin)
     const parts = chatPartsSchema.safeParse(last?.result ?? {})
     if (!last || !parts.success) return
-    const why = opener.end(parts.data.pages)
+    const why = await opener.end(parts.data.pages)
     if (why) setKept({ id: last.id, why })
   }
   const ask = async (words: string, about: AskAbout) => {

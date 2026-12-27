@@ -52,6 +52,21 @@ describe('which pages are open', () => {
     expect(two).toMatchObject({ focused: 'a', hrefs: { a: '/a' } })
   })
 
+  it('does not pile them up in one place while others have more room', () => {
+    // Six in a row, and then as many again.
+    let now = onePane
+    const stage = { width: 3580, height: 1580 }
+    for (let count = 1; count < 12; count += 1) {
+      const place = roomFor(now, stage)
+      if (!place) throw new Error('There is room.')
+      now = withPane(now, `p${count}`, `/runs?n=${count}`, place)
+    }
+    const areas = [...layoutOf(now.tree).panes.values()].map(
+      ({ w, h }) => w * h,
+    )
+    expect(Math.max(...areas) / Math.min(...areas)).toBeLessThan(2.1)
+  })
+
   it('gives each in a row the same room', () => {
     const widths = [...layoutOf(three.tree).panes.values()].map(({ w }) => w)
     for (const width of widths) expect(width).toBeCloseTo(1 / 3)

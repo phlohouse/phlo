@@ -933,6 +933,44 @@ describe('the chat', () => {
       api.getChats.mockResolvedValue(earlier)
     })
 
+    it('makes way for the pages before it opens them beside each other', async () => {
+      const steps: Array<string> = []
+      navigate.mockImplementationOnce(async () => {
+        await Promise.resolve()
+        steps.push('there')
+      })
+      const panes = {
+        now: onePane,
+        openBeside: (href: string) => {
+          steps.push(href)
+          return true
+        },
+        routerOf: () => undefined,
+        change: vi.fn(),
+      } as unknown as Panes
+      const runs = {
+        page: 'runs' as const,
+        of: null,
+        title: 'All runs',
+        now: true,
+        beside: true,
+        show: {},
+      }
+      api.askAssistant.mockResolvedValue({
+        ...answer,
+        result: {
+          pages: [runs, { ...runs, page: 'logs' as const, title: 'Logs' }],
+        },
+      })
+      render(
+        <PanesContext value={panes}>
+          <ChatPanel />
+        </PanesContext>,
+      )
+      await say('What went wrong?{Enter}')
+      await waitFor(() => expect(steps).toEqual(['there', '/logs']))
+    })
+
     it('is what the page is about, with the earlier chats beside it', async () => {
       const { container } = render(<ChatPanel />)
       expect(screen.getByRole('main').id).toBe('main-content')

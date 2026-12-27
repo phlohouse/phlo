@@ -47,12 +47,25 @@ export function fits(tree: PaneTree, stage: Size, least = LEAST) {
   )
 }
 
-/** Where the next pane goes: beside what someone works in when that leaves room to read. */
+/**
+ * Where the next pane goes: beside what someone works in when that leaves room to read, and
+ * is not already small next to another.
+ */
 export function roomFor(
   { tree, focused }: Arrangement,
   stage: Size,
 ): Place | null {
-  const besides = [focused, ...paneIds(tree).filter((id) => id !== focused)]
+  const { panes } = layoutOf(tree)
+  const area = (id: string) => {
+    const pane = panes.get(id)
+    return pane ? pane.w * pane.h : 0
+  }
+  const bySize = paneIds(tree).sort((a, b) => area(b) - area(a))
+  const largest = area(bySize[0])
+  const besides =
+    area(focused) * 1.9 > largest
+      ? [focused, ...bySize.filter((id) => id !== focused)]
+      : bySize
   for (const least of [GOOD, LEAST])
     for (const beside of besides)
       for (const direction of ['row', 'column'] as const)
