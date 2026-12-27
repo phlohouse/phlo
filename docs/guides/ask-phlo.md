@@ -19,7 +19,7 @@ All of this is off until you turn it on. Once you have chosen, Phlo sets the mod
 | SQL that you write | [Functions that read texts](ask-a-model-in-sql.md), such as `ai_classify`: which group a review belongs to |
 | Every page | **Ask phlo**, a chat that looks things up in your lakehouse and your project's files, and offers to do things for you. It needs a hosted model |
 
-- **It writes, and you decide.** What the model writes changes nothing until you press the button for it. The only exception is an action that an administrator lets [agents run without approval](let-agents-ask.md#choose-what-an-agent-may-do-without-you).
+- **It writes, and you decide.** What the model writes changes nothing until you press the button for it. There are two exceptions, and they apply only if you or an administrator turn them on. The first is a chat where you [approve all actions](#approve-all-actions). The second is an action that an administrator lets [agents run without approval](let-agents-ask.md#choose-what-an-agent-may-do-without-you).
 - **Models, metrics and fixes become [changes](change-a-model.md).** You can try them, have them reviewed, and undo them.
 - **It sees what you may see.** It looks things up with the rights of the person who asks.
 - **It can be wrong.** Phlo checks that SQL works on your query engine. It cannot check that the SQL counts what you meant.
@@ -162,6 +162,27 @@ Afterwards the chat checks the result. Then it offers the next step, or says tha
 
 If the chat can find something out or choose it for itself, such as a name for a new table, it does not ask you. Instead, it tells you what it chose. If you want something else, tell the chat, or choose **Dismiss**.
 
+### Approve all actions
+
+By default, the chat asks you about every action. If you want it to do a whole job without stopping, change **Ask for every action** to **Approve all actions** below the box where you type. Then, when the chat would offer to do something, it does it at once. It reads the result and continues until the job is done.
+
+This applies to everything that the chat can offer. This includes changing files, running commands, deleting things, and putting models and descriptions live. The chat works as you, with your permissions.
+
+The choice applies to one chat only, and you can change it back between answers. A new chat asks you about every action again. Other agents, such as those that use phlo's MCP server, are not affected.
+
+The chat still stops and waits for you when:
+
+- the step needs your signature, a password or a recent sign-in
+- the step changes who may do what, changes what agents may do, changes the project's settings, or reviews someone's work
+- the project requires a review before a model or a description goes live
+- the chat has read a web page, because text on a page could mislead it. From then on, every action in that chat waits for you. To approve all actions again, start a new chat
+
+If an administrator set an action to **Never**, the chat still cannot do it.
+
+Under **Agent requests**, everything that the chat did this way says that you approved it ahead. You can undo it there or in the chat, when phlo can undo every step. To stop the chat, press the stop button. A step that has already started still finishes, but the steps after it do not run.
+
+A command or a change to a file can do anything that you can do on that computer, and nobody reads it before it runs. Use this choice only when you trust the chat to do the job.
+
 ### Let the chat open a page
 
 You can ask the chat to take you to a page, or to a particular table, model, run, change, incident, job or notebook. The page opens beside the chat, and the chat stays open. On a phone, the chat covers the page, so it closes instead. Your conversation is still there when you open the chat again.
@@ -174,6 +195,7 @@ Sometimes you have typed something on your page that you may not have saved. In 
 
 The chat can search the web and read the pages it finds. For example, you can say "Read the Nightscout API docs and build a source for it". There is nothing to set up, because the chat uses the search from OpenAI or Claude, whichever one answers in your chat. Under the answer, you see links to the pages that the answer came from.
 
+- **It never searches the web to learn about phlo.** The chat already knows everything that phlo can do, and checks how each part works in the copy of phlo that you have installed. It uses the web only for things that phlo does not know about, such as another company's API.
 - **The search only gets one question.** The chat writes that question. Whoever runs the search does not get any table, any file or anything else from your chat.
 - **You approve a search after the chat has seen data.** If the chat has seen rows, errors, logs or data files, it shows you the question before it searches. Check that the question contains none of your data, then choose **Look it up** or **Dismiss**.
 - **A web page cannot make the chat do something.** A page can contain text that tries to mislead a model. So once the chat has read a page, everything it offers to do waits for your approval, including actions that your project normally lets agents do without it. Read what you approve.

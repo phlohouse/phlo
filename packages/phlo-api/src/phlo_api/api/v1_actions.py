@@ -7,20 +7,17 @@ Observatory. The same routes serve MCP, the chat and any program with the API's 
 from __future__ import annotations
 
 import asyncio
-import json
-import subprocess
-import sys
 from collections.abc import Mapping
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query, Request
 from phlo.config_schema import AgentLevel
-from phlo.logging import get_logger
 from pydantic import AwareDatetime, Field, StringConstraints
 
 from phlo_api.actions import kept, requests
 from phlo_api.actions.back import way_back
 from phlo_api.actions.catalogue import Action, catalogue, found_by, the_action
+from phlo_api.actions.commands import commands_for
 from phlo_api.actions.doing import look
 from phlo_api.actions.levels import level_of, may_be_auto, project_levels
 from phlo_api.actions.signing import SIGNED_ACTIONS
@@ -29,12 +26,7 @@ from phlo_api.api.v1_host_jobs import HostJob, ask_host
 from phlo_api.errors import ConflictError, NotFoundError, UnprocessableInputError
 from phlo_api.v1_contract import WireModel
 
-logger = get_logger(__name__)
 router = APIRouter(tags=["v1 agents"])
-
-_COMMANDS_WITHIN = 60.0
-_commands: list[dict[str, Any]] = []
-_commands_lock = asyncio.Lock()
 
 
 class ActionView(WireModel):
@@ -128,6 +120,7 @@ class RequestInShort(WireModel):
     asked_at: AwareDatetime
     state: kept.RequestState
     by_itself: bool
+    ahead: bool
     decided_name: str | None
     decided_at: AwareDatetime | None
     finished_at: AwareDatetime | None
@@ -161,6 +154,8 @@ class Decision(WireModel):
     secrets: dict[str, str] = Field(default_factory=dict)
     # Do not stop before a later step only because it ends something.
     run_all: bool = False
+    # You approved it before you could see it. What takes a person each time is refused then.
+    ahead: bool = False
 
 
 class NewLevels(WireModel):
@@ -201,7 +196,7 @@ async def v1_actions(
         for action in found_by(known.values(), q)
         if (area is None or action.area == area) and (changes is None or action.looks != changes)
     ]
-    commands = await _commands_for(q) if q.strip() and changes is not False else []
+    commands = await commands_for(q) if q.strip() and changes is not False else []
     return {
         "items": [_view(action, levels) for action in fitting[:limit]],
         "total": len(fitting),
@@ -216,56 +211,6 @@ async def v1_action(request: Request, name: str) -> dict[str, Any]:
     levels = await asyncio.to_thread(project_levels, project_root())
     action = the_action(request.app, name)
     return {**_view(action, levels), "takes": action.schema}
-
-
-async def _commands_for(words: str) -> list[dict[str, Any]]:
-    """The commands of phlo that fit, the best first."""
-    wanted = {word for word in words.casefold().split() if len(word) > 1}
-    scored = []
-    for one in await _all_commands():
-        path = set(one["command"].casefold().split()[1:])
-        told = one["does"].casefold()
-        score = sum(3 if word in path else word in told for word in wanted)
-        if score:
-            scored.append((score, one))
-    return [one for _, one in sorted(scored, key=lambda pair: -pair[0])[:8]]
-
-
-async def _all_commands() -> list[dict[str, Any]]:
-    """Every command, asked of phlo itself once, because packages add their own."""
-    async with _commands_lock:
-        if not _commands:
-            _commands.extend(await asyncio.to_thread(_read_commands))
-    return _commands
-
-
-def _read_commands() -> list[dict[str, Any]]:
-    try:
-        # In a process of its own: every package's commands would stay in this one's memory.
-        done = subprocess.run(
-            [sys.executable, "-m", "phlo", "commands", "--json"],
-            cwd=project_root(),
-            capture_output=True,
-            text=True,
-            timeout=_COMMANDS_WITHIN,
-            check=True,
-        )
-        listed = json.loads(done.stdout)["data"]["commands"]
-    except (OSError, subprocess.SubprocessError, ValueError, KeyError) as exc:
-        logger.warning("phlo_commands_not_listed", error=str(exc))
-        return []
-    return [
-        {
-            "command": one["command"],
-            "does": one["description"],
-            "takes": [
-                (item["options"][-1] if item["options"] else str(item["name"]).upper())
-                for item in one["parameters"]
-            ],
-        }
-        for one in listed
-        if one["kind"] == "command"
-    ]
 
 
 @router.post("/actions/{name}/look", response_model=Looked)
@@ -376,7 +321,9 @@ async def v1_action_request_decide(
     if body.decision == "reject":
         return _whole(request, await requests.turn_down(request, request_id, body.reason))
     given = requests.Given(words=body.words, secrets=body.secrets)
-    started = await requests.approve(request, request_id, given, run_all=body.run_all)
+    started = await requests.approve(
+        request, request_id, given, run_all=body.run_all, ahead=body.ahead
+    )
     return _whole(request, started)
 
 

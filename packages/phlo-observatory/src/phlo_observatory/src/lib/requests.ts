@@ -25,7 +25,7 @@ export const throughWords = (through: string) => programs[through] ?? through
 
 type Asked = Pick<
   AgentRequest,
-  'state' | 'by_itself' | 'decided_name' | 'undone_by' | 'through'
+  'state' | 'by_itself' | 'ahead' | 'decided_name' | 'undone_by' | 'through'
 >
 
 const tones: Record<RequestState, MarkTone> = {
@@ -46,11 +46,14 @@ const by = (name: string | null) => (name ? ` by ${name}` : '')
 export function stateWords({
   state,
   by_itself: alone,
+  ahead,
   decided_name: name,
   undone_by: undone,
   through,
 }: Asked) {
-  const approved = alone ? 'Ran by itself' : `Approved${by(name)}`
+  const approved = alone
+    ? 'Ran by itself'
+    : `Approved${ahead ? ' ahead' : ''}${by(name)}`
   const said: Record<RequestState, string> = {
     pending: 'Waits for a person',
     paused: 'Stopped to ask before the next step',

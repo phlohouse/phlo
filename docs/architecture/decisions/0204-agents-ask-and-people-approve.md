@@ -26,6 +26,7 @@ The changes that it had ran at once. One option turned all of them on, and the s
 7. **Secrets come from the person.** A password that an action needs is typed at the approval and is not kept in the request. A token that an action makes is shown to the approver, for ten minutes, from memory.
 8. **A plan is approved once, and stops before an end.** Steps run in order, and a later one can use an earlier result. phlo stops before a later step that deletes or replaces something, unless the person said not to.
 9. **Undo is another request.** Where phlo has an action that takes a step back, the person can run it. There is no undo of its own to keep right.
+10. **A person can approve all actions of one chat ahead.** It is a choice in the chat of Ask phlo, for that chat only, and a program cannot make it. Each action is still a request, marked as approved ahead, so there is a record and an undo. Signatures, passwords, reviews, settings and changes to who may do what still wait, and so does everything once the chat has read the web. A command or a file can still change most things, so this is a choice of trust and not a safe mode.
 
 ## Consequences
 

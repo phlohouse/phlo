@@ -38,7 +38,7 @@ from security_test_support import (
     client_that_stays,
 )
 
-from phlo_api.actions import kept
+from phlo_api.actions import commands, kept
 from phlo_api.actions.catalogue import call_of, the_action
 from phlo_api.actions.requests import target_of, title_of
 from phlo_api.api import operation_controls, v1_assistant
@@ -144,6 +144,26 @@ class Hosted:
         return ModelAnswer(ModelTurn("model", "It pages by `skip`."), read=1, wrote=1)
 
 
+ACTIONS = [
+    {"name": name, "title": title, "area": "Tables", "looks": looks, "level": level}
+    for name, title, looks, level in (
+        ("asset_materialize", "Build a table", False, "ask"),
+        ("moves.go", "Move to another stack", False, "never"),
+        ("asset_runs", "List the runs of a table", True, "auto"),
+    )
+]
+
+
+@pytest.fixture(autouse=True)
+def _commands(monkeypatch: pytest.MonkeyPatch) -> None:
+    known = [
+        {"command": "phlo backup create", "does": "Back up.", "takes": ["--json"]},
+        {"command": "phlo backup list", "does": "List the backups.", "takes": []},
+        {"command": "phlo status", "does": "Show what runs.", "takes": []},
+    ]
+    monkeypatch.setattr(commands, "_known", known)
+
+
 @dataclass
 class Looks:
     """What the API would answer, by path."""
@@ -158,6 +178,8 @@ class Looks:
     async def get(self, path: str, /, **asked: Any) -> Any:
         if path in {"actions/project_file_write", "actions/command_run"}:
             return {"takes": {}}
+        if path == "actions":
+            return {"items": ACTIONS}
         if path not in self.answers:
             raise LookupRefused(f"There is no {path}.")
         return self.answers[path]
@@ -1050,7 +1072,7 @@ def shop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Looks:
     return looks
 
 
-def _call(name: str, **given: str) -> tuple[ToolCall, ...]:
+def _call(name: str, /, **given: str) -> tuple[ToolCall, ...]:
     return (ToolCall("c1", name, given),)
 
 
@@ -1094,8 +1116,8 @@ def test_the_chat_gets_only_what_the_person_may_do(
     model = Model(["Yes."])
     ask(chat.answer, model, shop, text="Hi", may=may, settings=settings)
     known = {tool.name for tool in model.asked[0].tools}
-    # What each action takes is checked when it is offered, so everyone can look for them.
-    assert {"find_actions", "look_at_action", "offer_actions", "take_back_offers"} <= known
+    # What each action takes is checked when it is offered, so everyone can look at them.
+    assert {"look_at_phlo", "offer_actions", "take_back_offers"} <= known
     assert {name for name in known if "file" in name or name.startswith("offer_")} == there | {
         "offer_actions"
     }
@@ -1351,6 +1373,56 @@ def test_a_question_waits_for_a_person_once_the_chat_saw_rows(
     assert "the person reads this question" in model.asked[-1].turns[-1].text
 
 
+@pytest.mark.parametrize(
+    "question", ["How does Phlo load an API?", "What does phlo_dlt take?", "phlohouse docs"]
+)
+def test_what_phlo_can_do_is_never_looked_up_on_the_web(
+    ask: Callable[..., Any], question: str
+) -> None:
+    model = Reader([(_on_the_web(question),), "I know."])
+    found = ask(chat.answer, model, _lakehouse(), text="How?")
+    assert (model.searched, found["offers"], found["steps"]) == ([], [], [])
+    assert "look_at_phlo says how it works" in model.asked[1].turns[-1].text
+
+
+def test_the_chat_knows_what_phlo_can_do_from_the_start(ask: Callable[..., Any]) -> None:
+    everything = dict.fromkeys(("show_rows", "show_errors", "show_logs", "show_files"), True)
+    model = Model(["Yes."])
+    ask(chat.answer, model, _lakehouse(), text="?", settings=everything, may=Abilities(here=True))
+    task = model.asked[0].task
+    assert "- asset_materialize: Build a table" in task
+    assert "- Tables: asset_runs" in task
+    assert "- phlo backup: create, list\n- phlo status" in task
+    assert "moves.go" not in task
+    # Someone elsewhere cannot run a command, and what a setting hides cannot be read.
+    model = Model(["Yes."])
+    ask(chat.answer, model, _lakehouse(), text="?", settings={"show_rows": False}, may=Abilities())
+    assert "phlo backup" not in model.asked[0].task and "asset_runs" not in model.asked[0].task
+
+
+@pytest.mark.parametrize(
+    ("name", "told"),
+    [
+        ("phlo backup create", "phlo backup create: Back up.\nIt takes: --json"),
+        ("`phlo backup create --json`", "phlo backup create: Back up."),
+        ("phlo backup", "- phlo backup list: List the backups."),
+        ("phlo nothing", "phlo has no command `phlo nothing`."),
+        ("@phlo.export", "phlo.export(*, name: "),
+        ("phlo.quality", "- phlo.quality."),
+        ("phlo.ingest", "- phlo.ingest.dlt: Register a function"),
+        ("phlo.ingest.dlt", "phlo.ingest.dlt(table_name: "),
+        ("phlo.nothing", "There is no phlo.nothing here: "),
+        ("phlo.export.__globals__", "There is no "),
+        ("phlo.helpers.connections", "phlo.helpers.connections: "),
+        ("phlo.helpers.connections.os.environ", "os is not part of phlo"),
+    ],
+)
+def test_phlo_itself_says_how_it_works(ask: Callable[..., Any], name: str, told: str) -> None:
+    model = Model([_call("look_at_phlo", name=name), "So."])
+    ask(chat.answer, model, _lakehouse(), text="How?")
+    assert told in model.asked[1].turns[-1].text
+
+
 def test_no_web_when_it_is_off_or_the_provider_has_none(ask: Callable[..., Any]) -> None:
     for model, settings, why in (
         (Reader([(_on_the_web(),), "No."]), {"search_web": False}, "assistant.search_web"),
@@ -1519,6 +1591,42 @@ def test_very_many_tables_come_in_parts(
     assert "raw.t50, raw.t51, raw.t52" in _told(model)
 
 
+@pytest.mark.parametrize("works", [True, False])
+def test_changes_to_models_go_live_once_all_is_said(
+    ask: Callable[..., Any],
+    shop: Looks,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    works: bool,
+) -> None:
+    pressed: list[str] = []
+
+    async def press(path: str, _: Mapping[str, Any]) -> None:
+        pressed.append(path)
+        if not works:
+            raise LookupRefused("The table is gone.")
+        AskStore(tmp_path).change_offer(path.split("/")[2], 0, "change", None, "c" * 32)
+
+    monkeypatch.setattr(shop, "post", press)
+    model = Model(
+        [
+            _edit("sales.sql", "1 as id", "2 as id"),
+            _edit("sales.sql", "2 as id", "3 as id"),
+            "Written.",
+            "All done.",
+        ]
+    )
+    may = Abilities(code=True)
+    found = ask(chat.answer, model, shop, text="Fix it", may=may, approve_all=True)
+    # Both edits went live together, and the model then heard how it went.
+    assert len(pressed) == 1 and pressed[0].endswith("/offers/0/do")
+    (offer,) = found["offers"]
+    assert "3 as id" in offer["files"][0]["content"]
+    assert offer["change"] == ("c" * 32 if works else None)
+    assert ("not live yet" if works else "The table is gone.") in _told(model)
+    assert found["said"] == "All done."
+
+
 def test_an_offer_can_be_taken_back(ask: Callable[..., Any], shop: Looks) -> None:
     calls = [
         _call("offer_command", command="phlo materialize sales", why=""),
@@ -1649,7 +1757,7 @@ def _configure(root: Path, **more: Any) -> None:
 def _finished(client: TestClient, answer: Any) -> dict[str, Any]:
     assert answer.status_code == 202, answer.text
     ask_id = answer.json()["id"]
-    for _ in range(100):
+    for _ in range(600):  # The first look at the list of actions takes seconds.
         now = client.get(f"/api/v1/assistant/asks/{ask_id}?env=dev").json()
         if now["state"] != "working":
             return now
@@ -1966,13 +2074,14 @@ LIST = {"action": "table_list_create", "arguments": {"name": "Daily", "tables": 
 def test_the_chat_finds_an_action_and_offers_a_plan(admin: TestClient, model: Model) -> None:
     command = {"action": "command_run", "arguments": {"command": "ls"}}
     model.replies = [
-        _call("find_actions", words="save list tables"),
-        _call("look_at_action", action="table_list_create"),
+        _call("look_at_phlo", name="table_list_create"),
         _plan(LIST, command),
         "Here.",
     ]
     done = _finished(admin, admin.post(ASKS, json={"kind": "chat", "text": "Get ready"}))
-    assert "- table_list_create: " in model.seen
+    # It knew of the action without a search.
+    assert "\n- table_list_create: Keep a list of tables\n" in model.asked[0].task
+    assert done["result"]["steps"][0]["kind"] == "offer"
     assert '"tables"' in model.seen
     # Nobody has to be asked for the environment.
     assert "It is for dev." in model.seen and '"env"' not in model.seen
@@ -2085,6 +2194,128 @@ def test_the_chat_does_at_once_what_the_project_lets_it(
     assert "never lets an agent do this" in model.seen
     # What it answered may hold anything, and a setting keeps that here.
     assert "What it said is not shown to you." in model.seen
+
+
+APPROVED = {"kind": "chat", "text": "Sort it out", "approve_all": True}
+
+
+def test_the_chat_does_everything_once_all_is_approved(admin: TestClient, model: Model) -> None:
+    remove = {
+        "action": "table_list_delete",
+        "arguments": {"list_id": {"$ref": "1.id"}},
+    }
+    model.replies = [_plan(LIST, remove), "I did both."]
+    done = _finished(admin, admin.post(ASKS, json=APPROVED))
+    assert (done["approve_all"], done["said"]) == (True, "I did both.")
+    (offer,) = done["result"]["offers"]
+    request = admin.get(f"/api/v1/action-requests/{offer['request']}").json()
+    assert (request["state"], request["by_itself"], request["ahead"]) == ("done", False, True)
+    assert request["decided_name"]
+    # A step that ends something does not stop it.
+    assert [step["state"] for step in request["steps"]] == ["done", "done"]
+    assert "approved all actions of this chat, so it was done." in model.seen
+    assert "Nothing happens until the person presses the button" not in model.seen
+
+
+def test_the_chat_asks_for_every_action_unless_told_otherwise(
+    admin: TestClient, model: Model
+) -> None:
+    model.replies = [_plan(LIST), "Press it."]
+    done = _finished(admin, admin.post(ASKS, json={**APPROVED, "approve_all": False}))
+    (offer,) = done["result"]["offers"]
+    request = admin.get(f"/api/v1/action-requests/{offer['request']}").json()
+    assert (done["approve_all"], request["state"], request["ahead"]) == (False, "pending", False)
+    assert "Nothing happens until the person presses the button" in model.seen
+
+
+def test_what_takes_a_person_each_time_still_waits_for_them(
+    admin: TestClient, model: Model
+) -> None:
+    levels = {"action": "agent_levels_put", "arguments": {"levels": {"table_list_create": "auto"}}}
+    model.replies = [_plan(levels), _plan(LIST), "One waits for you."]
+    done = _finished(admin, admin.post(ASKS, json=APPROVED))
+    states = [
+        admin.get(f"/api/v1/action-requests/{offer['request']}").json()["state"]
+        for offer in done["result"]["offers"]
+    ]
+    assert states == ["pending", "done"]
+    assert "This one waits for the person." in model.seen
+
+
+def test_stopping_the_answer_stops_what_it_does(admin: TestClient, model: Model) -> None:
+    command = {"action": "command_run", "arguments": {"command": "ls"}}
+    model.replies = [_plan(command, LIST), "Never said."]
+    ask_id = admin.post(ASKS, json=APPROVED).json()["id"]
+    one = f"/api/v1/assistant/asks/{ask_id}?env=dev"
+    for _ in range(100):
+        now = admin.get(one).json()
+        offers = (now["result"] or {}).get("offers", [])
+        if offers and offers[0]["request"]:
+            break
+        # reason: the answer is written on a thread of its own, and this looks as the page does.
+        time.sleep(0.05)
+    assert admin.delete(one).status_code < 300
+    for _ in range(100):
+        now = admin.get(one).json()
+        request = admin.get(f"/api/v1/action-requests/{offers[0]['request']}").json()
+        if request["reason"] == "The chat was stopped.":
+            break
+        # reason: the answer is written on a thread of its own, and this looks as the page does.
+        time.sleep(0.05)
+    assert now["result"]["offers"][0]["request"] == request["id"]
+    assert (request["state"], request["steps"][1]["state"]) == ("running", "waiting")
+
+
+def test_never_stays_never_when_all_is_approved(
+    admin: TestClient, project: Path, model: Model
+) -> None:
+    text = json.loads((project / "phlo.yaml").read_text())
+    levels = {"actions": {"table_list_create": "never"}}
+    (project / "phlo.yaml").write_text(json.dumps({**text, "agents": levels}))
+    model.replies = [_plan(LIST), "I may not."]
+    done = _finished(admin, admin.post(ASKS, json=APPROVED))
+    assert done["result"]["offers"] == []
+    assert "never lets an agent do this" in model.seen
+
+
+def test_only_a_person_can_approve_all(
+    admin: TestClient, model: Model, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(_: object) -> None:
+        raise ForbiddenError("Only a person can decide about this.")
+
+    monkeypatch.setattr(v1_assistant, "require_person", refuse)
+    assert admin.post(ASKS, json=APPROVED).status_code == 403
+    assert admin.post(ASKS, json={**APPROVED, "kind": "sql"}).status_code == 422
+    assert model.asked == []
+
+
+def test_after_the_web_everything_waits_again(
+    admin: TestClient, project: Path, model: Model
+) -> None:
+    _configure(project, search_web=True)
+    model.replies = [
+        _plan(LIST),
+        (_on_the_web(),),
+        _plan({**LIST, "arguments": {"name": "Weekly", "tables": ["orders"]}}),
+        "Look.",
+    ]
+    done = _finished(admin, admin.post(ASKS, json=APPROVED))
+    states = [
+        admin.get(f"/api/v1/action-requests/{offer['request']}").json()["state"]
+        for offer in done["result"]["offers"]
+    ]
+    assert states == ["done", "pending"]
+    assert "from here on all that you offer waits" in model.seen
+
+    # What it read there stays in the chat, and so does the care.
+    model.replies = [_plan({**LIST, "arguments": {"name": "Monthly", "tables": ["a"]}}), "Look."]
+    second = _finished(admin, admin.post(ASKS, json={**APPROVED, "chat": done["chat"]}))
+    assert "pages on the web" in second["shown"]
+    (offer,) = second["result"]["offers"]
+    request = admin.get(f"/api/v1/action-requests/{offer['request']}").json()
+    assert request["state"] == "pending"
+    assert "Nothing happens until the person presses the button" in model.asked[-1].task
 
 
 def test_the_chat_hears_that_what_it_did_at_once_did_not_work(

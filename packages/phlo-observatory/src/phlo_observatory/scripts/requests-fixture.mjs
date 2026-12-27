@@ -31,6 +31,7 @@ const request = (id, title, minutes, steps, more = {}) => ({
   asked_at: minutesAgo(minutes),
   state: 'pending',
   by_itself: false,
+  ahead: false,
   decided_name: null,
   decided_at: null,
   finished_at: null,

@@ -227,7 +227,7 @@ class SlingIngestionProvider(IngestionProviderPlugin):
 
         The returned decorator registers Sling-backed replication assets.
         """
-        from phlo_sling import phlo_sling_replication
+        from phlo_sling.decorator import phlo_sling_replication
 
         return phlo_sling_replication
 

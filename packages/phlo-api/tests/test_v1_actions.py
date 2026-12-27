@@ -197,7 +197,7 @@ def test_an_action_says_what_it_takes_and_who_decides(root: Path, admin: TestCli
 
 def test_commands_are_found_too(admin: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     commands = [{"command": "phlo contracts check", "does": "Check contracts", "takes": ["--json"]}]
-    monkeypatch.setattr(sys.modules["phlo_api.api.v1_actions"], "_commands", commands)
+    monkeypatch.setattr(sys.modules["phlo_api.actions.commands"], "_known", commands)
     found = admin.get("/api/v1/actions?q=contracts check").json()
     assert found["commands"] == commands
     assert admin.get("/api/v1/actions?q=zebra").json()["commands"] == []
@@ -377,6 +377,17 @@ def test_a_plan_can_be_stopped_between_steps(admin: TestClient) -> None:
     assert [step["state"] for step in stopped["steps"]] == ["done", "skipped"]
 
 
+def test_a_plan_that_runs_ends_after_the_step_it_is_at(root: Path, admin: TestClient) -> None:
+    command = _step("command_run", command="ls")
+    request = _ask(admin, command, _step("table_list_create", **LIST)).json()
+    _decide(admin, request, run_all=True)
+    assert _until(admin, request, "running")["steps"][0]["state"] in {"waiting", "running"}
+    assert _decide(admin, request, "reject").status_code == 202
+    _finish(root, "commands.run")
+    stopped = _until(admin, request, "stopped", "done", "failed")
+    assert [step["state"] for step in stopped["steps"]] == ["done", "skipped"]
+
+
 def test_a_step_can_only_use_what_came_before(admin: TestClient) -> None:
     for text in ("1.id", "2.id", "id"):
         delete = _step("table_list_delete", env="dev", list_id={"$ref": text})
@@ -545,6 +556,67 @@ def test_a_secret_goes_to_the_job_and_is_kept_nowhere(root: Path, admin: TestCli
     assert _until(admin, request, "done", "failed")["state"] == "done"
     for path in (root / kept.FOLDER).iterdir():
         assert b"hunter2" not in path.read_bytes()
+
+
+def test_what_was_approved_ahead_says_so_and_does_not_stop(admin: TestClient) -> None:
+    delete = _step("table_list_delete", env="dev", list_id={"$ref": "1.id"})
+    request = _ask(admin, _step("table_list_create", **LIST), delete).json()
+    assert _decide(admin, request, run_all=True, ahead=True).status_code == 202
+    done = _until(admin, request, "done", "failed", "paused")
+    assert (done["state"], done["ahead"], done["by_itself"]) == ("done", True, False)
+
+
+@pytest.mark.parametrize(
+    ("action", "given", "why"),
+    [
+        ("secrets.set", {"name": "KEY"}, "only they can give"),
+        ("settings.set", {"changes": ["assistant.enabled=true"]}, "the settings"),
+        ("agent_levels_put", {"levels": {"table_list_create": "auto"}}, "who may do what"),
+    ],
+)
+def test_what_takes_a_person_cannot_be_approved_ahead(
+    admin: TestClient, action: str, given: dict[str, Any], why: str
+) -> None:
+    request = _ask(admin, _step("table_list_create", **LIST), _step(action, **given)).json()
+    refused = _decide(admin, request, run_all=True, ahead=True)
+    assert (refused.status_code, why in refused.text) == (403, True), refused.text
+    assert _read(admin, request)["state"] == "pending"
+
+
+def test_nothing_is_added_to_what_was_approved_ahead(admin: TestClient) -> None:
+    request = _ask(admin, _step("table_list_create", **LIST)).json()
+    for more in ({"secrets": {"name": "Other"}}, {"words": "Because."}):
+        assert _decide(admin, request, ahead=True, **more).status_code == 422
+    assert _read(admin, request)["state"] == "pending"
+
+
+def test_a_stop_between_two_steps_keeps_the_next_from_starting(
+    admin: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fill = requests._fill
+
+    async def slow(request: Any, now: kept.Request, step: kept.Step) -> kept.Request:
+        filled = await fill(request, now, step)
+        await requests.turn_down(request, now.id, "Enough.")
+        return filled
+
+    monkeypatch.setattr(requests, "_fill", slow)
+    delete = _step("table_list_delete", env="dev", list_id={"$ref": "1.id"})
+    request = _ask(admin, _step("table_list_create", **LIST), delete).json()
+    _decide(admin, request, run_all=True)
+    stopped = _until(admin, request, "stopped", "done", "failed")
+    assert [step["state"] for step in stopped["steps"]] == ["done", "skipped"]
+
+
+def test_a_signature_cannot_be_given_ahead(
+    admin: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    signs = sys.modules["phlo_api.actions.signing"]._SIGNS
+    monkeypatch.setitem(signs, "table_list_create", (None, "name"))
+    request = _ask(admin, _step("table_list_create", **LIST)).json()
+    refused = _decide(admin, request, run_all=True, ahead=True)
+    assert "it takes their signature" in refused.text
+    assert _read(admin, request)["state"] == "pending"
 
 
 # -- what phlo remembers -------------------------------------------------------------------
