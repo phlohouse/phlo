@@ -279,7 +279,26 @@ _LAZY_EXPORTS: dict[str, str] = {
 }
 
 
+_SUBMODULE_EXPORTS: frozenset[str] = frozenset(
+    {
+        "conftest_template",
+        "execution",
+        "hooks",
+        "local_mode",
+        "mock_dlt",
+        "mock_iceberg",
+        "mock_trino",
+        "non_versioned_profile_harness",
+        "profile_harness",
+    }
+)
+
+
 def __getattr__(name: str) -> Any:
+    if name in _SUBMODULE_EXPORTS:
+        module = importlib.import_module(f"{__name__}.{name}")
+        globals()[name] = module
+        return module
     module_name = _LAZY_EXPORTS.get(name)
     if module_name is None:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
