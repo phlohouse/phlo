@@ -18401,8 +18401,24 @@
           "name": "name",
           "nargs": 1,
           "options": [],
-          "required": true,
+          "required": false,
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Delete every try.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "every",
+          "nargs": 1,
+          "options": [
+            "--all"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         },
         {
           "default": false,

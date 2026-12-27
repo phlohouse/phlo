@@ -345,7 +345,8 @@ class LakeCatalogueMove:
         """Try the target, and see that the lake can move now."""
         if not self._there and open_copies(self._before):
             raise CatalogueMoveError(
-                "The lake has a private copy from phlo try. Discard it first: see phlo try list"
+                "The lake still has a private copy from phlo try, which cannot move with it. "
+                "Delete it first: phlo try discard --all"
             )
         self._target.check()
 

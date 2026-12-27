@@ -162,7 +162,7 @@ class Accounts:
             return
         self.server.type("sudo -iu phlo\ncd /srv/shop\nuv run phlo deploy --back", reply="y")
         printed = self.server.type("uv run phlo storage show\nexit")
-        if ".phlo/ducklake/catalog.sqlite" not in printed:
+        if ".phlo/ducklake/data/" not in printed:
             self.reader.problem(f"the server does not use its own tables again: {printed}")
 
     def observatory(self) -> None:

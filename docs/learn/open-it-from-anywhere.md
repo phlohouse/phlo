@@ -25,12 +25,13 @@ Ask Phlo:
 uv run phlo storage show
 ```
 
-The list ends with the disk space of the project. Above that it says where the tables are:
+The list has the size of every table. Below that it says where they are:
 
 ```text
 The files of the tables are in .phlo/ducklake/data/
-Their catalogue is in .phlo/ducklake/catalog.sqlite
 ```
+
+The catalogue is next to that folder, in `.phlo/ducklake/catalog.sqlite`.
 
 Then ask for the revenue, to compare with later. Write down the number:
 
@@ -85,7 +86,13 @@ If you look at the bucket in Cloudflare, you see folders with Parquet files. A c
 1. In MotherDuck, open [the access tokens](https://app.motherduck.com/settings/tokens).
 2. Create a token of the type **Read/Write**, and copy it.
 
-This command asks for the token. Then it tells you what MotherDuck will get, and asks whether to go on:
+Your project still has the private copies of the tables that `phlo try` made in the chapters before. Phlo keeps each for a week, and they cannot move. Delete them:
+
+```bash
+uv run phlo try discard --all --yes
+```
+
+The next command asks for the token. Then it tells you what MotherDuck will get, and asks whether to go on:
 
 ```bash
 uv run phlo storage use motherduck
@@ -135,7 +142,7 @@ Bristol  2949.50
 York     2862.50
 ```
 
-Your numbers are a little different, because you also loaded the orders of your own yesterday. Compare them with the answer that the API gave you in chapter 6.
+Your numbers are a little different, and another city can be third, because you also loaded the orders of your own yesterday. Compare them with the answer that the API gave you in chapter 6.
 
 Phlo had no part in this answer. MotherDuck found the table in the catalogue and read its files from the bucket. So the query works from any computer, even when yours is off.
 

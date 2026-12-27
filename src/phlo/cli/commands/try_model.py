@@ -457,30 +457,50 @@ def inspect_cmd(
     _dispatch(child, local, output_json, lambda: _inspect_local(name, table, rows, output_json))
 
 
-def _discard_local(name: str, output_json: bool) -> int:
-    from phlo.tries.records import read_record
+def _discard_local(name: str | None, output_json: bool) -> int:
+    from phlo.tries.records import list_records, read_record
     from phlo.tries.session import discard_try
 
     _discover()
-    discard_try(read_record(name))
+    records = [read_record(name)] if name else list_records()
+    for record in records:
+        discard_try(record)
+        if not output_json:
+            click.echo(f"Discarded {record.name}.")
     if output_json:
-        click.echo(json_envelope(data={"discarded": name}))
-    else:
-        click.echo(f"Discarded {name}.")
+        discarded = name or [record.name for record in records]
+        click.echo(json_envelope(data={"discarded": discarded}))
+    elif not records:
+        click.echo("There are no tries.")
     return 0
 
 
 @try_group.command("discard", cls=PhloCommand)
-@click.argument("name")
+@click.argument("name", required=False)
+@click.option("--all", "every", is_flag=True, help="Delete every try.")
 @click.option("--yes", "-y", is_flag=True, help="Discard without asking.")
 @_local_option
 @_json_option
 @require_mutation_authorization("try.discard")
-def discard_cmd(name: str, yes: bool, local: bool, output_json: bool = False) -> None:
-    """Delete a try before its 7 days are up. The live tables are not touched."""
+def discard_cmd(
+    name: str | None, every: bool, yes: bool, local: bool, output_json: bool = False
+) -> None:
+    """Delete a try before its 7 days are up. The live tables are not touched.
+
+    \b
+    Examples:
+      phlo try discard orders_clean-1
+      phlo try discard --all
+    """
+    if every == bool(name):
+        raise click.UsageError("Give the name of one try, or --all.")
+    what = name or "every try"
     if not yes and not output_json:
-        click.echo(f"This deletes {name}'s copy of the lake and what it built there.", err=True)
-    confirm_action(f"Discard {name}?", yes=yes, abort=True)
+        click.echo(f"This deletes {what}: its copy of the lake and what it built there.", err=True)
+    confirm_action(f"Discard {what}?", yes=yes, abort=True)
     _dispatch(
-        ["discard", name, "--yes"], local, output_json, lambda: _discard_local(name, output_json)
+        ["discard", name or "--all", "--yes"],
+        local,
+        output_json,
+        lambda: _discard_local(name, output_json),
     )
