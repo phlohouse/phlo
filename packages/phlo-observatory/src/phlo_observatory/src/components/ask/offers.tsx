@@ -64,7 +64,7 @@ function titleOf(offer: Offer) {
   }
 }
 
-const offerIn = (ask: Ask, number: number) =>
+const offerAt = (ask: Ask, number: number) =>
   chatPartsSchema.parse(ask.result ?? {}).offers.at(number)
 
 export function OfferCard({
@@ -98,7 +98,7 @@ export function OfferCard({
     setBusy(true)
     setError(null)
     try {
-      const now = offerIn(await work(), number)
+      const now = offerAt(await work(), number)
       if (now) setOffer(now)
     } catch (reason) {
       setError(errorWords(reason))

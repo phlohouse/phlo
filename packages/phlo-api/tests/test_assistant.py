@@ -821,6 +821,39 @@ def test_a_table_is_known_by_the_name_that_runs_use(ask: Callable[..., Any]) -> 
     assert "table raw.payments" in model.asked[1].turns[-1].text
 
 
+def test_the_chat_hears_where_a_failure_is_and_which_days_it_left(ask: Callable[..., Any]) -> None:
+    looks = _lakehouse()
+    reason = {
+        "title": "The file a/2026-12-20.csv is not there",
+        "detail": "No such file: 'a/2026-12-20.csv'",
+        "file": "workflows/shop.py",
+        "line": 35,
+        "affected": ["payments"],
+        "run_count": 4,
+        "first_failed_at": "Monday",
+        "last_failed_at": "Tuesday",
+        "latest_run_id": "r9",
+        "stopped_count": 1,
+        "missing": ["2026-12-20", "2026-12-21"],
+        "missing_count": 3,
+    }
+    looks.answers["run-activity"] = {"reasons": [reason], "runs": {"worked": 9, "failed": 4}}
+    look = ToolCall("c1", "recent_failures", {})
+    model = Model([(look,), "A file."])
+    found = ask(chat.answer, model, looks, text="What?", settings={"show_errors": True})
+    assert found["steps"][0]["text"] == "What failed in the last week: 1 reason"
+    for said in (
+        "No such file: 'a/2026-12-20.csv' It broke in workflows/shop.py, line 35.",
+        "It failed 4 runs of payments",
+        "3 days or parts: 2026-12-20, 2026-12-21 and 1 later ones.",
+    ):
+        assert said in model.seen
+
+    model = Model([(look,), "An error."])
+    ask(chat.answer, model, looks, text="What?")
+    assert "2026-12-20.csv" not in model.seen
+
+
 # -- the project's files, and what the chat offers -----------------------------------------
 
 

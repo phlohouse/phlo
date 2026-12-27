@@ -263,8 +263,9 @@ class _Talk:
         lines = []
         for item in reasons[:10]:
             said = f"{item['title']}. {item['detail'][:400]}" if errors else "An error."
+            where = f" It broke in {item['file']}, line {item['line']}." if item["file"] else ""
             lines.append(
-                f"- {said}\n  It failed {item['run_count']} runs of "
+                f"- {said}{where}\n  It failed {item['run_count']} runs of "
                 f"{', '.join(item['affected']) or 'a job'}, the first at {item['first_failed_at']} "
                 f"and the last at {item['last_failed_at']}. {_still(item)} "
                 f"Latest of these runs: {item['latest_run_id']}"
