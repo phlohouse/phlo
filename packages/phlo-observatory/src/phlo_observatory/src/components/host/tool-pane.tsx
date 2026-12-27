@@ -76,6 +76,7 @@ export function ToolPane({
       <Facts tool={tool} />
       <ToolDown tool={tool} env={env} />
       <Work tool={tool} work={work} />
+      {tool.no_use ? null : <Use tool={tool} />}
       {work.busy ? null : (
         <Change
           env={env}
@@ -227,7 +228,7 @@ function FirstCommand({ tool, command }: { tool: Tool; command: string }) {
       as={{
         kind: 'tools.first',
         details: { name: tool.name },
-        first: tool.first ? [tool.first] : undefined,
+        first: [`This makes ${tool.title} ready to use.`],
       }}
     />
   ) : (
@@ -250,12 +251,9 @@ function Change({
 }) {
   if (tool.comes_along)
     return (
-      <>
-        <Notice strip>
-          Another package of this project brought it, so it stays.
-        </Notice>
-        <Use tool={tool} />
-      </>
+      <Notice strip>
+        Another package of this project brought it, so it stays.
+      </Notice>
     )
   if (!canChange(tool))
     return (
@@ -283,7 +281,6 @@ function Change({
     )
   return (
     <>
-      <Use tool={tool} />
       <ToolChanges tool={tool} change={change.result} />
       <ByAdmins
         command={`phlo services ${tool.added ? 'remove' : 'add'} ${tool.name}`}

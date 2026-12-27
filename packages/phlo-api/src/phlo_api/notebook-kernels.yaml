@@ -1,6 +1,6 @@
 # Companion service for phlo-api: runs Observatory notebook kernels.
 name: phlo-notebook-kernels
-description: Observatory notebook kernels, one Unix user per kernel; kernel network is sealed by default (notebooks.kernel_network in phlo.yaml)
+description: Runs the Python of notebooks, closed off from the rest unless you open it
 category: api
 default: false
 profile: notebooks
