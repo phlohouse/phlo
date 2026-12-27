@@ -524,10 +524,9 @@ def test_extensions_that_duckdb_installed_itself_stay_out_of_backups(tmp_path) -
     class Connection:
         """Loads at once, as DuckDB does when it installs an extension by itself."""
 
-        def load_extension(self, _name: str) -> None:
-            (tmp_path / "v2").mkdir()
-
-        def execute(self, _sql: str):
+        def execute(self, sql: str):
+            if sql.startswith("LOAD"):
+                (tmp_path / "v2").mkdir()
             return SimpleNamespace(fetchall=lambda: [(str(tmp_path),)])
 
     load_extensions(cast(Any, Connection()), ("ducklake",))

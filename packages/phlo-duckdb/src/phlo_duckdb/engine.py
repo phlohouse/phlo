@@ -280,11 +280,13 @@ def register_filesystems(conn: duckdb.DuckDBPyConnection, attachment: EngineAtta
 
 def load_extensions(conn: duckdb.DuckDBPyConnection, names: tuple[str, ...]) -> None:
     for name in names:
+        # As SQL: `conn.load_extension` holds up every other thread of Python until it is done.
+        load = f"LOAD {quote_identifier(name)}"
         try:
-            conn.load_extension(name)
+            conn.execute(load)
         except duckdb.Error:
-            conn.install_extension(name)
-            conn.load_extension(name)
+            conn.execute(f"INSTALL {quote_identifier(name)}")
+            conn.execute(load)
     # DuckDB can also have installed them by itself, on the load.
     [(folder,)] = conn.execute("SELECT current_setting('extension_directory')").fetchall()
     if folder and Path(folder).is_dir():
@@ -350,6 +352,23 @@ def start_duckdb(
     return conn
 
 
+def start_key(attachment: EngineAttachment, directory: str) -> tuple[Any, ...]:
+    """What ``start_duckdb`` goes by: DuckDBs with the same key were started the same way.
+
+    The process comes first, since a forked child has none of a DuckDB's threads.
+    """
+    settings = get_settings()
+    return (
+        os.getpid(),
+        directory,
+        attachment.extensions,
+        tuple(attachment.settings.items()),
+        settings.duckdb_threads,
+        settings.duckdb_memory_limit,
+        tls_ca_statements(),
+    )
+
+
 def _secret_names(attachment: EngineAttachment) -> list[str]:
     return [f"phlo_{attachment.alias}_{index}" for index in range(len(attachment.secrets))]
 
@@ -388,8 +407,7 @@ def open_connection(
 
 
 # DuckDBs between reads, with their extensions loaded and nothing attached:
-# starting one takes longer than most reads. The key says how one was started,
-# and by which process, since a forked child has none of its threads.
+# starting one takes longer than most reads. The key is ``start_key``.
 _idle: dict[tuple[Any, ...], list[duckdb.DuckDBPyConnection]] = {}
 # As many as one run builds assets at the same time. Each idle one takes about 5 MB.
 MAX_IDLE = 8
@@ -477,20 +495,8 @@ class DuckDBEngine:
             with self.connect(read_only=True) as conn:
                 yield conn
             return
-        settings = get_settings()
-        directory = settings.extension_directory()
-        idle = _idle.setdefault(
-            (
-                os.getpid(),
-                directory,
-                attachment.extensions,
-                tuple(attachment.settings.items()),
-                settings.duckdb_threads,
-                settings.duckdb_memory_limit,
-                tls_ca_statements(),
-            ),
-            [],
-        )
+        directory = get_settings().extension_directory()
+        idle = _idle.setdefault(start_key(attachment, directory), [])
         try:
             root = idle.pop()
         except IndexError:

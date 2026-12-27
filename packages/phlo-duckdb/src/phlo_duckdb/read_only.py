@@ -1,9 +1,9 @@
 """DuckDB's read-only query path for the Observatory Query page and notebooks.
 
-Each statement runs on a fresh connection that attaches the table store read
-only, then turns off file-system access and locks the configuration, so a
-query can read the lake's tables and nothing else: no files, no other
-databases, no settings changes. SQL is also checked before it runs: one query,
+Each statement runs in a DuckDB that nobody used before (see ``phlo_duckdb.ready``).
+It attaches the table store read only, then turns off file-system access and locks
+the configuration, so a query can read the lake's tables and nothing else: no files,
+no other databases, no settings changes. SQL is also checked before it runs: one query,
 no mutations, no table functions, and only the lake's catalog. The lake has no
 refs, so it serves a single environment: the project's default one.
 
