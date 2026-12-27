@@ -23,7 +23,7 @@ Example:
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 from phlo.capabilities import (
@@ -343,11 +343,13 @@ class DbtTransformationProvider(TransformationProviderPlugin):
         """Return whether dbt named ``table`` itself, as it does while it builds a model."""
         return "__dbt_" in table.lower()
 
-    def plan_descriptions(self, project: Path, words: WordsFor) -> list[PlannedFile] | None:
-        """Return the dbt YAML that describes a model with the new words in it."""
+    def plan_descriptions(
+        self, project: Path, several: Sequence[WordsFor]
+    ) -> tuple[list[PlannedFile], list[WordsFor]]:
+        """Return the dbt YAML with the new words in it, and those for no dbt model."""
         from phlo_dbt.descriptions import plan_descriptions
 
-        return plan_descriptions(project, self.get_model_folders(project), words)
+        return plan_descriptions(project, self.get_model_folders(project), several)
 
     def get_model_promotion(self):
         """Return how a query becomes a dbt model."""

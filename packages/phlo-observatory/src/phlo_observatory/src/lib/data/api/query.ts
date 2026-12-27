@@ -137,10 +137,59 @@ export type SavedScope = z.infer<typeof savedScopeSchema>
 /** Whether someone can keep queries to themselves, and change those of the workspace. */
 export type SavingRights = { personal: boolean; canShare: boolean }
 
+/** What the page lists beside the editor: engines, tables, branches and saved queries. */
+async function readChoices(env: string) {
+  // Engines that cannot list their tables still run queries; their catalog is empty.
+  const engines = await phloApi(
+    `/api/v1/query/engines?env=${env}`,
+    z.object({
+      env: environmentSchema,
+      items: z.array(
+        z.object({
+          id: z.string(),
+          status: z.enum(['configured', 'unavailable']),
+          display_name: z.string().nullable().optional(),
+          sql_dialect: z.string().nullable().optional(),
+          can_explain: z.boolean().default(false),
+          can_browse: z.boolean().default(false),
+          can_write: z.boolean().default(false),
+        }),
+      ),
+    }),
+    { env, timeoutMs: 30_000 },
+  )
+  const browsable = engines.items.some((engine) => engine.can_browse)
+  const [picks, refs, saved] = await Promise.all([
+    browsable
+      ? readReadable(env)
+      : Promise.resolve({ schemas: [], known: [], truncated: false }),
+    phloApi(
+      `/api/v1/query/refs?env=${env}`,
+      z.object({
+        env: environmentSchema,
+        items: z.array(
+          z.object({
+            env: environmentSchema,
+            name: z.string(),
+            catalog: z.string(),
+          }),
+        ),
+      }),
+      { env, timeoutMs: 30_000 },
+    ),
+    readSaved(env),
+  ])
+  return { engines, picks, refs, saved }
+}
+
 export const getQueryWorkspace = createServerFn({ method: 'GET' })
   .validator(inputSchema)
   .handler(async ({ data }) => {
     const env = data.env
+    // Asked for at the same time, since either can take a while. When the check
+    // fails or says that nothing can be queried, the page doesn't need them.
+    const choices = readChoices(env)
+    choices.catch(() => {})
     const readiness = await phloApi(
       `/api/v1/readiness?env=${env}`,
       readinessSchema,
@@ -152,46 +201,7 @@ export const getQueryWorkspace = createServerFn({ method: 'GET' })
       checks.some((check) => ['disabled', 'unavailable'].includes(check.state))
     )
       return { state: 'unavailable' as const, readiness }
-    // Engines that cannot list their tables still run queries; their catalog is empty.
-    const engines = await phloApi(
-      `/api/v1/query/engines?env=${env}`,
-      z.object({
-        env: environmentSchema,
-        items: z.array(
-          z.object({
-            id: z.string(),
-            status: z.enum(['configured', 'unavailable']),
-            display_name: z.string().nullable().optional(),
-            sql_dialect: z.string().nullable().optional(),
-            can_explain: z.boolean().default(false),
-            can_browse: z.boolean().default(false),
-            can_write: z.boolean().default(false),
-          }),
-        ),
-      }),
-      { env, timeoutMs: 30_000 },
-    )
-    const browsable = engines.items.some((engine) => engine.can_browse)
-    const [picks, refs, saved] = await Promise.all([
-      browsable
-        ? readReadable(env)
-        : Promise.resolve({ schemas: [], known: [], truncated: false }),
-      phloApi(
-        `/api/v1/query/refs?env=${env}`,
-        z.object({
-          env: environmentSchema,
-          items: z.array(
-            z.object({
-              env: environmentSchema,
-              name: z.string(),
-              catalog: z.string(),
-            }),
-          ),
-        }),
-        { env, timeoutMs: 30_000 },
-      ),
-      readSaved(env),
-    ])
+    const { engines, picks, refs, saved } = await choices
     return {
       state: 'available' as const,
       readiness,

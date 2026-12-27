@@ -10,7 +10,7 @@ methods so the base class stays dependency-free.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -121,14 +121,16 @@ class TransformationProviderPlugin(Plugin, ABC):
         """
         return False
 
-    def plan_descriptions(self, project: Path, words: WordsFor) -> list[PlannedFile] | None:
-        """Return the provider's own files that would describe a model, or None.
+    def plan_descriptions(
+        self, project: Path, several: Sequence[WordsFor]
+    ) -> tuple[list[PlannedFile], list[WordsFor]]:
+        """Return the provider's own files that would describe models, and what is left.
 
-        ``words.model_file`` says which model. None means that the model is not
-        this provider's, or that it has no home of its own for descriptions, so
-        that they go in the project's ``descriptions/`` (``phlo.descriptions``).
+        ``model_file`` says which model each is for. Left are those whose model is not
+        this provider's, or that have no home of their own for descriptions, so that
+        they go in the project's ``descriptions/`` (``phlo.descriptions``).
         """
-        return None
+        return [], list(several)
 
     def get_model_promotion(self) -> Any | None:
         """Return how a query becomes this provider's models, or None.

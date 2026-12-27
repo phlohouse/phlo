@@ -25,6 +25,9 @@ def in_words(offer: Mapping[str, Any]) -> str:
             days = f" for {first}" + (f" to {last}" if last != first else "") if first else ""
             onwards = " and what is built from them" if offer["onwards"] else ""
             return f"Load {', '.join(offer['tables'])}{onwards}{days}"
+        case "descriptions":
+            tables = offer["tables"]
+            return f"Describe {tables[0]['table'] if len(tables) == 1 else f'{len(tables)} tables'}"
         case _:
             return f"Change {', '.join(file['path'] for file in offer['files'])}"
 

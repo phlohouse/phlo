@@ -198,6 +198,12 @@ export const explainedSchema = z.object({
     z.object({ model: z.string(), path: z.string(), sql: z.string() }),
   ),
 })
+const wordsSchema = z.object({
+  text: z.string(),
+  /** What the model was not sure of, or nothing. */
+  unsure: z.string(),
+  before: z.string().nullable(),
+})
 const offerSchema = z.intersection(
   z.object({
     why: z.string(),
@@ -216,6 +222,17 @@ const offerSchema = z.intersection(
       onwards: z.boolean(),
     }),
     z.object({
+      kind: z.literal('descriptions'),
+      tables: z.array(
+        z.object({
+          asset_id: z.string(),
+          table: z.string(),
+          description: wordsSchema.nullable(),
+          columns: z.array(wordsSchema.extend({ name: z.string() })),
+        }),
+      ),
+    }),
+    z.object({
       kind: z.enum(['file', 'models']),
       files: z.array(
         z.object({
@@ -230,6 +247,17 @@ const offerSchema = z.intersection(
   ]),
 )
 export type Offer = z.infer<typeof offerSchema>
+export type DescribedTable = Extract<
+  Offer,
+  { kind: 'descriptions' }
+>['tables'][number]
+/** What someone made of one draft. An empty text leaves it out. */
+const ownWordsSchema = z.object({
+  asset_id: z.string(),
+  column: z.string().nullable(),
+  text: z.string(),
+})
+export type OwnWords = z.infer<typeof ownWordsSchema>
 export const chatPartsSchema = z.object({
   steps: z
     .array(
@@ -357,14 +385,16 @@ const offerOf = one.extend({ number: count })
 
 /** Does one thing that an answer offered, as it was shown. */
 export const doOffer = createServerFn({ method: 'POST' })
-  .validator(offerOf.extend({ keep: z.boolean() }))
-  .handler(({ data: { env, id, number, keep } }) =>
+  .validator(
+    offerOf.extend({ keep: z.boolean(), words: z.array(ownWordsSchema) }),
+  )
+  .handler(({ data: { env, id, number, keep, words } }) =>
     phloApi(
       `api/v1/assistant/asks/${encodeURIComponent(id)}/offers/${number}/do?${query({ env })}`,
       askSchema,
       {
         env,
-        body: { keep },
+        body: { keep, words },
         headers: aboutThePage(),
         timeoutMs: 30_000,
       },

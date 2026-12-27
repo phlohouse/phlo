@@ -12,7 +12,7 @@ from phlo.exceptions import PhloConfigError
 
 
 def _save(root: Path, said: WordsFor) -> str:
-    (file,) = plan_words(root, said)
+    (file,) = plan_words(root, [said])
     path = root / file.path
     path.parent.mkdir(exist_ok=True)
     path.write_text(file.content)

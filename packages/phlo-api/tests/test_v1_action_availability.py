@@ -303,3 +303,15 @@ def test_a_failed_upload_source_lookup_is_replayed_to_every_csv_action(configure
     csv_actions = sorted(availability._CSV)
     assert len(csv_actions) > 1
     assert all(actions[name]["allowed"] is False for name in csv_actions)
+
+
+def test_the_query_settings_are_checked_once_for_all_operations(configured, monkeypatch):
+    checked = []
+    check = availability._workspace
+    monkeypatch.setattr(
+        availability, "_workspace", lambda *args: (checked.append(1), check(*args))[1]
+    )
+    response = authenticated_client("operator").get("/api/v1/action-availability?env=prod")
+    assert response.status_code == 200, response.text
+    assert list(response.json()["actions"]) == sorted(response.json()["actions"])
+    assert len(checked) == 1

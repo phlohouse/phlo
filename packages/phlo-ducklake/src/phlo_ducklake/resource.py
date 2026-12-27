@@ -55,6 +55,7 @@ from phlo_ducklake.connection import (
     retry_transient,
 )
 from phlo_ducklake.dropped import (
+    NamedRange,
     bringing_back,
     dropped_tables,
     names_in_use,
@@ -1649,15 +1650,22 @@ def _table_partition_spec(
 
 
 def _snapshot_ids(
-    conn: Any, settings: DuckLakeSettings, name: TableName, *, limit: int | None = None
+    conn: Any,
+    settings: DuckLakeSettings,
+    name: TableName,
+    *,
+    limit: int | None = None,
+    names: Sequence[NamedRange] | None = None,
 ) -> list[int]:
     """Return the snapshots that changed the table, newest first.
 
     Read from the catalogue's own table: ``snapshots()`` unpacks the changes of
-    every snapshot the lake has, for whichever table.
+    every snapshot the lake has, for whichever table. ``names`` is what ``names_of``
+    says, when the caller has asked that already.
     """
     metadata = settings.metadata_database()
-    names = names_of(conn, metadata, name)
+    if names is None:
+        names = names_of(conn, metadata, name)
     if not names:
         return []
     ids = sorted({named.table_id for named in names})
@@ -1676,10 +1684,15 @@ def _snapshot_ids(
 
 
 def _table_snapshots(
-    conn: Any, settings: DuckLakeSettings, name: TableName, *, limit: int | None = None
+    conn: Any,
+    settings: DuckLakeSettings,
+    name: TableName,
+    *,
+    limit: int | None = None,
+    names: Sequence[NamedRange] | None = None,
 ) -> list[dict[str, Any]]:
     """Describe the snapshots that changed the table, newest first."""
-    wanted = _snapshot_ids(conn, settings, name, limit=limit)
+    wanted = _snapshot_ids(conn, settings, name, limit=limit, names=names)
     snapshots: list[dict[str, Any]] = []
     for snapshot_id, timestamp, changes, extra in conn.execute(
         f"SELECT snapshot_id, snapshot_time, changes, commit_extra_info "

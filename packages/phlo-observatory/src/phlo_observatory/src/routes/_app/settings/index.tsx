@@ -3,6 +3,7 @@ import * as React from 'react'
 import {
   Link,
   createFileRoute,
+  getRouteApi,
   useBlocker,
   useRouter,
 } from '@tanstack/react-router'
@@ -26,7 +27,6 @@ import { Select } from '@/components/ui/select'
 import { SideList } from '@/components/ui/side'
 import { ListPad, ListStrip } from '@/components/ui/split'
 import { optionalRead } from '@/lib/data/api/client'
-import { getShell } from '@/lib/data/api/core'
 import { getHostJobs } from '@/lib/data/api/host'
 import { getProjectSettings, groups } from '@/lib/data/api/project-settings'
 import { getReadiness } from '@/lib/data/api/readiness'
@@ -57,6 +57,9 @@ import type { InstalledExtension } from '@/lib/data/api/extensions'
 const views = ['all', 'chosen', ...groups, 'connections'] as const
 type View = (typeof views)[number]
 
+/** The frame around every page has already read who is here and what is installed. */
+const appRoute = getRouteApi('/_app')
+
 export const Route = createFileRoute('/_app/settings/')({
   validateSearch: z.object({
     /** The part of the list that shows. */
@@ -66,14 +69,13 @@ export const Route = createFileRoute('/_app/settings/')({
   }),
   loaderDeps: ({ search }) => ({ env: search.env }),
   loader: async ({ deps: { env } }) => {
-    const [shell, app, look, host, readiness] = await Promise.all([
-      getShell({ data: env }),
+    const [app, look, host, readiness] = await Promise.all([
       optionalRead(getSettings()),
       getProjectSettings({ data: { env } }),
       getHostJobs({ data: { env } }).catch(() => null),
       optionalRead(getReadiness({ data: env })),
     ])
-    return { shell, app, look, host, readiness }
+    return { app, look, host, readiness }
   },
   head: () => ({ meta: [{ title: 'Settings · phlo' }] }),
   pendingComponent: PageSkeleton,
@@ -224,7 +226,8 @@ function Top({ busy }: { busy: boolean }) {
 }
 
 function Where() {
-  const { shell, readiness } = Route.useLoaderData()
+  const shell = appRoute.useLoaderData()
+  const { readiness } = Route.useLoaderData()
   return (
     <Connections
       env={shell.env}
@@ -246,7 +249,8 @@ function Choices({
   wrong: Wrong
   onDraft: (draft: Draft) => void
 }) {
-  const { shell, look, readiness } = Route.useLoaderData()
+  const shell = appRoute.useLoaderData()
+  const { look, readiness } = Route.useLoaderData()
   const { rows, draft } = list
   // Until the computer answers, only the settings of these pages are there.
   const waits = !look?.result && !words
@@ -313,7 +317,8 @@ function SaveBar({
 
 /** The list, with what was just saved until the lakehouse's computer read the file again. */
 function useRows() {
-  const { shell, app, look } = Route.useLoaderData()
+  const shell = appRoute.useLoaderData()
+  const { app, look } = Route.useLoaderData()
   const [saved, setSaved] = React.useState<{
     values: Draft
     at: string

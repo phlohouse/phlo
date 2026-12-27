@@ -234,7 +234,9 @@ class ChangeEdit(WireModel):
     # The text it was based on, so that two people do not overwrite each other.
     digest: str
     note: str | None = Field(default=None, max_length=4000)
-    contents: dict[str, _Text] | None = Field(default=None, min_length=1, max_length=20)
+    contents: dict[str, _Text] | None = Field(
+        default=None, min_length=1, max_length=records.MAX_FILES
+    )
     # Take what the live files say now as the text this change starts from.
     take_live: bool = False
 
@@ -582,6 +584,9 @@ async def write_change(
     auth, person = require_scope(request, _WRITES), _person(request)
     enforce_rate_limit(auth["subject"], "changes.write")
     root = project_root()
+    text = sum(len(file.before or "") + len(file.content) for file in files)
+    if len(files) > records.MAX_FILES or text > records.MAX_TEXT:
+        raise UnprocessableInputError("This is too much for one change. Make several of it.")
 
     def write() -> dict[str, Any]:
         for file in files:

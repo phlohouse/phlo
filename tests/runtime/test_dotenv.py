@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-from phlo.config.dotenv import edit_dotenv, parse_dotenv, text_of
+from phlo.config.dotenv import edit_dotenv, parse_dotenv, text_of, value_of
 from phlo.plugins.compose.env import render_env
 
 AWKWARD = [
@@ -89,3 +89,10 @@ def test_settings_from_phlo_yaml_survive_the_generated_file() -> None:
         "FLAG": "true",
         "LIST": '["a", "b"]',
     }
+
+
+def test_value_of_handles_escaped_single_quotes_unclosed_quotes_and_trailing_spaces() -> None:
+    assert value_of(r"'it\'s'") == "it's"
+    assert value_of("'unclosed # keep") == "'unclosed # keep"
+    assert value_of('"unclosed # keep') == '"unclosed # keep'
+    assert value_of("hello   ") == "hello"

@@ -42,6 +42,7 @@ and offer last. Offer only what you know from the files to be right. When one st
 it: you hear how it went, and then offer the next. Nothing happens until the person presses the \
 button, so never say that you did something. Do not write out the change or the command in your \
 answer, because the page shows it below.
+When someone wants descriptions of tables or columns, use offer_descriptions once for all of them.
 When someone wants a number or a query, use the tool write_query. The page shows the query below \
 your answer with a button to run it, so do not write it out yourself. Say in one or two sentences \
 what it counts and that you have not run it.
@@ -117,7 +118,9 @@ class _Talk:
     project: Project = field(init=False)
 
     def __post_init__(self) -> None:
-        self.project = Project(self.asking, self._step, self._asset)
+        self.project = Project(
+            self.asking, self._step, self._asset, list(self.assets.values()), self._so_far
+        )
 
     def result(self) -> dict[str, Any]:
         said = self.asking.said.lower()
@@ -167,6 +170,9 @@ class _Talk:
     async def _step(self, kind: str, text: str) -> None:
         self.steps.append({"kind": kind, "text": text})
         await self.asking.doing(text)
+        await self._so_far()
+
+    async def _so_far(self) -> None:
         await self.asking.so_far(self.result())
 
     def _asset(self, name: str) -> str:

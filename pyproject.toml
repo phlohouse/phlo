@@ -589,12 +589,14 @@ name = "RBAC layering"
 type = "layers"
 
 [tool.mutmut]
-also_copy = ["conftest.py"]
+also_copy = ["conftest.py", "scripts/"]
 only_mutate = [
     "src/phlo/security/mode.py",
     "src/phlo/quality_rules.py",
     "src/phlo/config/project.py",
     "src/phlo/backup/prune.py",
+    "src/phlo/config/dotenv.py",
+    "src/phlo/helpers/sql.py",
 ]
 pytest_add_cli_args_test_selection = [
     "tests/security/test_mode.py",
@@ -602,6 +604,10 @@ pytest_add_cli_args_test_selection = [
     "tests/cli/test_cli_services_utils.py",
     "tests/backup/test_cron_and_prune_properties.py",
     "tests/backup/test_schedule_prune_pitr.py",
+    "tests/runtime/test_dotenv.py",
+    "tests/operations/test_env_and_sharding_properties.py",
+    "tests/helpers/test_helpers_core.py",
+    "tests/security/test_sql_and_redaction_properties.py",
 ]
 source_paths = ["src/"]
 

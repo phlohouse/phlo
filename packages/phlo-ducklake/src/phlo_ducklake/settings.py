@@ -13,9 +13,10 @@ there, and DuckDB still works in the project's own processes.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 from urllib.parse import urlsplit
 
 from phlo.capabilities.interfaces import EngineSecret
@@ -138,6 +139,8 @@ class DuckLakeSettings(BaseConfig):
     )
 
     _lake_root: Path | None = PrivateAttr(default=None)
+    # The answers that settings made by `for_one_attach` keep, by method; None keeps none.
+    _kept: dict[str, Any] | None = PrivateAttr(default=None)
 
     @field_validator("ducklake_s3_url_style")
     @classmethod
@@ -151,6 +154,24 @@ class DuckLakeSettings(BaseConfig):
     @classmethod
     def _check_metadata_schema(cls, value: str) -> str:
         return value.strip()
+
+    def for_one_attach(self) -> Self:
+        """Return a copy that finds the project's object store once.
+
+        Attaching a lake asks for its data path several times, and each time phlo.yaml
+        and the store providers say where it is. The copy is for one attach, so a
+        change to phlo.yaml still counts from the next one.
+        """
+        copy = self.model_copy()
+        copy._kept = {}
+        return copy
+
+    def _keep(self, name: str, find: Callable[[], Any]) -> Any:
+        if self._kept is None:
+            return find()
+        if name not in self._kept:
+            self._kept[name] = find()
+        return self._kept[name]
 
     def _root(self) -> Path:
         if self._lake_root is not None:
@@ -247,7 +268,7 @@ class DuckLakeSettings(BaseConfig):
             parts.append(schema)
         return ".".join('"' + part.replace('"', '""') + '"' for part in parts)
 
-    def project_object_store(self) -> Any | None:
+    def project_object_store(self) -> ObjectStoreAddressing | None:
         """Return the addressing of the project's S3 object store, or None.
 
         Two stores count: phlo.yaml's S3 ``object_store`` block, and an in-stack
@@ -256,6 +277,9 @@ class DuckLakeSettings(BaseConfig):
         of a stack that merely includes it is not where a DuckLake keeps its
         data unless DUCKLAKE_DATA_PATH says so.
         """
+        return self._keep("project_object_store", self._find_project_object_store)
+
+    def _find_project_object_store(self) -> ObjectStoreAddressing | None:
         bundled = self._bundled_store()
         if bundled is not None:
             addressing, access = bundled
@@ -275,6 +299,9 @@ class DuckLakeSettings(BaseConfig):
 
     def _bundled_store(self) -> tuple[ObjectStoreAddressing, S3Access] | None:
         """The addressing and client access of an in-stack store phlo.yaml switches on."""
+        return self._keep("bundled_store", self._find_bundled_store)
+
+    def _find_bundled_store(self) -> tuple[ObjectStoreAddressing, S3Access] | None:
         from phlo.config.object_store import AddressableObjectStore, S3AccessibleObjectStore
         from phlo.config.project import load_project_config
         from phlo.plugins.object_store import enabled_object_store

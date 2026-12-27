@@ -65,7 +65,13 @@ def project_env_files(project_root: Path | str | None = None) -> tuple[Path, ...
 @contextmanager
 def use_project_root(project_root: Path | str | None) -> Generator[Path, None, None]:
     """Make a project root explicit while constructing nested settings."""
-    root = resolve_project_root(project_root)
+    with use_resolved_project_root(resolve_project_root(project_root)) as root:
+        yield root
+
+
+@contextmanager
+def use_resolved_project_root(root: Path) -> Generator[Path, None, None]:
+    """The same for a root that ``resolve_project_root`` returned, without asking the disk again."""
     token = _PROJECT_ROOT.set(root)
     try:
         yield root
