@@ -1058,7 +1058,7 @@ def test_a_file_that_is_there_can_be_changed_by_an_action(
 ) -> None:
     found = ask(chat.answer, Model([_plan(*steps), "Here."]), shop, text="Change it", may=ALL)
     assert [one["steps"] for one in shop.asked_for] == [list(steps)]
-    assert not any(set(offer) & {"asked", "befores"} for offer in found["offers"])
+    assert not any(set(offer) & {"asked", "written_for"} for offer in found["offers"])
 
 
 @pytest.mark.parametrize(
