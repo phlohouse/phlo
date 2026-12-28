@@ -71,8 +71,12 @@ def ensure_principal(client, *, name: str, credentials: dict[str, str] | None = 
     created = client.create_principal(name=name)
     payload = created.get("principal", {}) if isinstance(created, dict) else {}
     creds = payload.get("credentials") or created.get("credentials") or {}
-    if isinstance(creds, dict) and credentials is not None:
-        credentials[name] = f"{creds.get('clientId', '')}:{creds.get('clientSecret', '')}"
+    if credentials is not None:
+        client_id, secret = creds.get("clientId"), creds.get("clientSecret")
+        if not client_id or not secret:
+            # Polaris says it once, so nothing can sign in as this principal any more.
+            raise ValueError(f"Polaris created {name} without saying its credentials")
+        credentials[name] = f"{client_id}:{secret}"
     logger.info("polaris_bootstrap_principal_created", principal=name)
     return True
 

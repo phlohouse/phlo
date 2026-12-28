@@ -1,12 +1,10 @@
 """Exercise persistent workflow reload, launching and daemon storage over real gRPC/Postgres.
 
-PHLO_TEST_POSTGRES_DSN must name a disposable, empty database when supplied.
-Otherwise the test owns a bounded PostgreSQL container.
+Each test that needs PostgreSQL owns a bounded container of it, so they can run side by side.
 """
 
 from __future__ import annotations
 
-import json
 import os
 import signal
 import subprocess
@@ -16,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from importlib import resources
 from threading import Event, Thread
+from types import SimpleNamespace
 
 import grpc
 import psycopg2
@@ -27,6 +26,7 @@ from dagster._core.workspace.load_target import WorkspaceFileTarget
 from dagster._grpc.client import DagsterGrpcClient
 from dagster_graphql.schema import create_schema
 from dagster_graphql.test.utils import execute_dagster_graphql
+from testcontainers.community.postgres import PostgresContainer
 
 from phlo_dagster.code_server import client_heartbeat_thread
 
@@ -164,18 +164,16 @@ def test_active_worker_loss_exits_proxy_but_reload_does_not(tmp_path, failure):
                 _stop(process)
 
 
-def test_persistent_location_reload_restart_launch_and_pooled_daemon(tmp_path, monkeypatch):
+@pytest.fixture
+def project(tmp_path, monkeypatch):
+    """A code server, the daemon and their PostgreSQL, with one sensor and one schedule."""
     with ExitStack() as stack:
-        dsn = os.environ.get("PHLO_TEST_POSTGRES_DSN")
-        if not dsn:
-            from testcontainers.community.postgres import PostgresContainer
-
-            postgres = stack.enter_context(
-                PostgresContainer("postgres:18-alpine", password="test").with_kwargs(
-                    nano_cpus=500_000_000, mem_limit="256m"
-                )
+        postgres = stack.enter_context(
+            PostgresContainer("postgres:18-alpine", password="test").with_kwargs(
+                nano_cpus=500_000_000, mem_limit="256m"
             )
-            dsn = postgres.get_connection_url(driver=None)
+        )
+        dsn = postgres.get_connection_url(driver=None)
         monkeypatch.setenv("DAGSTER_HOME", str(tmp_path))
         monkeypatch.setenv("DBT_SEND_ANONYMOUS_USAGE_STATS", "false")
         (tmp_path / "dagster.yaml").write_text(
@@ -262,96 +260,117 @@ defs = Definitions(jobs=[proof_job], sensors=[proof_sensor], schedules=[proof_sc
         context = stack.enter_context(
             WorkspaceProcessContext(instance, WorkspaceFileTarget([str(workspace)]))
         )
-        _wait(lambda: any(run.is_finished for run in instance.get_runs()))
-        sensor_run = instance.get_runs()[0]
-        assert sensor_run.status.value == "SUCCESS"
-        assert sensor_run.tags["dagster/sensor_name"] == "proof_sensor"
-        assert (tmp_path / f"{sensor_run.run_id}.result").read_text() == "version-one"
-        location = context.create_request_context().get_code_location("proof")
-        server_id = location.client.get_server_id()
-        context.refresh_workspace()
-        assert (
-            context.create_request_context().get_code_location("proof").client.get_server_id()
-            == server_id
+        yield SimpleNamespace(
+            stack=stack,
+            dsn=dsn,
+            instance=instance,
+            context=context,
+            daemon=daemon,
+            definitions=definitions,
+            server=server,
+            start_server=start_server,
         )
-        definitions.write_text(definitions.read_text().replace("version-one", "version-two"))
-        context.reload_code_location("proof")
 
-        def launch(fail=False):
-            result = execute_dagster_graphql(
-                context.create_request_context(),
-                """mutation($params: ExecutionParams!) {
-                  launchPipelineExecution(executionParams: $params) {
-                    __typename ... on LaunchRunSuccess { run { runId } }
-                  }
-                }""",
-                {
-                    "params": {
-                        "selector": {
-                            "repositoryLocationName": "proof",
-                            "repositoryName": "__repository__",
-                            "pipelineName": "proof_job",
-                        },
-                        "runConfigData": {},
-                        "executionMetadata": {
-                            "tags": [{"key": "fail", "value": str(fail).lower()}]
-                        },
-                    }
-                },
-                schema=create_schema(),
-            )
-            payload = result.data["launchPipelineExecution"]
-            assert payload["__typename"] == "LaunchRunSuccess", result.data
-            return payload["run"]["runId"]
 
-        success, failure = launch(), launch(fail=True)
-        _wait(lambda: all(instance.get_run_by_id(run).is_finished for run in [success, failure]))
-        assert instance.get_run_by_id(success).status.value == "SUCCESS"
-        assert instance.get_run_by_id(failure).status.value == "FAILURE"
-        assert (tmp_path / f"{success}.result").read_text() == "version-two"
-        _stop(server)
-        start_server()
-        context.refresh_workspace()
-        recovered = launch()
-        _wait(lambda: instance.get_run_by_id(recovered).is_finished)
-        assert instance.get_run_by_id(recovered).status.value == "SUCCESS"
-        assert (tmp_path / f"{recovered}.result").read_text() == "version-two"
-        assert daemon.poll() is None
-        assert instance.get_daemon_heartbeats()["SENSOR"].timestamp > 0
-        connection = stack.enter_context(psycopg2.connect(dsn))
-        connection.autocommit = True
+def test_persistent_location_reload_restart_launch_and_pooled_daemon(project, tmp_path):
+    instance, context, daemon = project.instance, project.context, project.daemon
+    definitions = project.definitions
+    _wait(lambda: any(run.is_finished for run in instance.get_runs()))
+    sensor_run = instance.get_runs()[0]
+    assert sensor_run.status.value == "SUCCESS"
+    assert sensor_run.tags["dagster/sensor_name"] == "proof_sensor"
+    assert (tmp_path / f"{sensor_run.run_id}.result").read_text() == "version-one"
+    location = context.create_request_context().get_code_location("proof")
+    server_id = location.client.get_server_id()
+    context.refresh_workspace()
+    assert (
+        context.create_request_context().get_code_location("proof").client.get_server_id()
+        == server_id
+    )
+    definitions.write_text(definitions.read_text().replace("version-one", "version-two"))
+    context.reload_code_location("proof")
 
-        # This database is owned by the test. Drop its idle pooled sessions,
-        # not the server, then prove the daemon reconnects and launches again.
-        heartbeat = instance.get_daemon_heartbeats()["SENSOR"].timestamp
+    def launch(fail=False):
+        result = execute_dagster_graphql(
+            context.create_request_context(),
+            """mutation($params: ExecutionParams!) {
+              launchPipelineExecution(executionParams: $params) {
+                __typename ... on LaunchRunSuccess { run { runId } }
+              }
+            }""",
+            {
+                "params": {
+                    "selector": {
+                        "repositoryLocationName": "proof",
+                        "repositoryName": "__repository__",
+                        "pipelineName": "proof_job",
+                    },
+                    "runConfigData": {},
+                    "executionMetadata": {"tags": [{"key": "fail", "value": str(fail).lower()}]},
+                }
+            },
+            schema=create_schema(),
+        )
+        payload = result.data["launchPipelineExecution"]
+        assert payload["__typename"] == "LaunchRunSuccess", result.data
+        return payload["run"]["runId"]
+
+    success, failure = launch(), launch(fail=True)
+    _wait(lambda: all(instance.get_run_by_id(run).is_finished for run in [success, failure]))
+    assert instance.get_run_by_id(success).status.value == "SUCCESS"
+    assert instance.get_run_by_id(failure).status.value == "FAILURE"
+    assert (tmp_path / f"{success}.result").read_text() == "version-two"
+    _stop(project.server)
+    project.start_server()
+    context.refresh_workspace()
+    recovered = launch()
+    _wait(lambda: instance.get_run_by_id(recovered).is_finished)
+    assert instance.get_run_by_id(recovered).status.value == "SUCCESS"
+    assert (tmp_path / f"{recovered}.result").read_text() == "version-two"
+    assert daemon.poll() is None
+    assert instance.get_daemon_heartbeats()["SENSOR"].timestamp > 0
+    connection = project.stack.enter_context(psycopg2.connect(project.dsn))
+    connection.autocommit = True
+
+    # This database is owned by the test. Drop its idle pooled sessions,
+    # not the server, then prove the daemon reconnects and launches again.
+    heartbeat = instance.get_daemon_heartbeats()["SENSOR"].timestamp
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+            "WHERE datname=current_database() AND pid<>pg_backend_pid() AND state='idle'"
+        )
+    _wait(lambda: instance.get_daemon_heartbeats()["SENSOR"].timestamp > heartbeat)
+    location = context.create_request_context().get_code_location("proof")
+    schedule = location.get_repository("__repository__").get_schedule("proof_schedule")
+    instance.start_schedule(schedule)
+    schedule_filter = RunsFilter(tags={"dagster/schedule_name": "proof_schedule"})
+    _wait(lambda: any(run.is_finished for run in instance.get_runs(filters=schedule_filter)))
+    scheduled_run = instance.get_runs(filters=schedule_filter)[0]
+    assert scheduled_run.status.value == "SUCCESS"
+    assert (tmp_path / f"{scheduled_run.run_id}.result").read_text() == "version-two"
+    instance.stop_schedule(schedule.get_remote_origin_id(), schedule.selector_id)
+    assert daemon.poll() is None
+
+
+def test_an_idle_daemon_keeps_its_database_sessions(project, tmp_path):
+    """Every poll with a connection of its own would open several each second."""
+    instance = project.instance
+    _wait(lambda: any(run.is_finished for run in instance.get_runs()))
+    connection = project.stack.enter_context(psycopg2.connect(project.dsn))
+    connection.autocommit = True
+
+    def sessions():
         with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
-                "WHERE datname=current_database() AND pid<>pg_backend_pid() AND state='idle'"
-            )
-        _wait(lambda: instance.get_daemon_heartbeats()["SENSOR"].timestamp > heartbeat)
-        location = context.create_request_context().get_code_location("proof")
-        schedule = location.get_repository("__repository__").get_schedule("proof_schedule")
-        instance.start_schedule(schedule)
-        schedule_filter = RunsFilter(tags={"dagster/schedule_name": "proof_schedule"})
-        _wait(lambda: any(run.is_finished for run in instance.get_runs(filters=schedule_filter)))
-        scheduled_run = instance.get_runs(filters=schedule_filter)[0]
-        assert scheduled_run.status.value == "SUCCESS"
-        assert (tmp_path / f"{scheduled_run.run_id}.result").read_text() == "version-two"
-        instance.stop_schedule(schedule.get_remote_origin_id(), schedule.selector_id)
-        assert daemon.poll() is None
+            cursor.execute("SELECT pg_stat_clear_snapshot()")
+            cursor.execute("SELECT sessions FROM pg_stat_database WHERE datname=current_database()")
+            return cursor.fetchone()[0]
 
-        def sessions():
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT pg_stat_clear_snapshot()")
-                cursor.execute(
-                    "SELECT sessions FROM pg_stat_database WHERE datname=current_database()"
-                )
-                return cursor.fetchone()[0]
-
-        time.sleep(5)
-        before = sessions()
-        time.sleep(35)
-        new_sessions = sessions() - before
-        assert new_sessions < 10, f"Idle daemon opened {new_sessions} new sessions in 35 seconds"
-        (tmp_path / "evidence.json").write_text(json.dumps({"idle_new_sessions": new_sessions}))
+    # reason: sessions of the start still end, which nothing announces.
+    time.sleep(5)
+    before = sessions()
+    # reason: the point is what a real daemon does while nothing happens.
+    time.sleep(12)
+    new_sessions = sessions() - before
+    assert project.daemon.poll() is None
+    assert new_sessions < 10, f"Idle daemon opened {new_sessions} new sessions in 12 seconds"

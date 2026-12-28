@@ -6,9 +6,13 @@ failure and nonzero-exit logging, and the schemas and grants anonymous callers g
 
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 from unittest.mock import MagicMock
+
+import pytest
+from click.testing import CliRunner
 
 
 def test_reload_schema_notifies_postgrest(monkeypatch, tmp_path):
@@ -27,6 +31,7 @@ def test_reload_schema_notifies_postgrest(monkeypatch, tmp_path):
 
     def fake_run(cmd, **kwargs):
         captured["cmd"] = cmd
+        captured["env"] = kwargs["env"]
 
         class Result:
             returncode = 0
@@ -39,7 +44,9 @@ def test_reload_schema_notifies_postgrest(monkeypatch, tmp_path):
     hooks.reload_schema()
 
     assert captured["cmd"][:3] == ["docker", "exec", "-e"]
-    assert "PGPASSWORD=secret" in captured["cmd"]
+    # Everyone on the computer can read the arguments of a command.
+    assert "PGPASSWORD" in captured["cmd"] and "secret" not in " ".join(captured["cmd"])
+    assert captured["env"]["PGPASSWORD"] == "secret"
     assert "demo-postgres-1" in captured["cmd"]
     assert "NOTIFY pgrst, 'reload schema';" in captured["cmd"]
 
@@ -167,8 +174,6 @@ def test_the_exposed_schemas_are_stored_in_the_database(monkeypatch, tmp_path):
 
 def test_configure_schemas_rejects_an_unsafe_mart_schema(monkeypatch, tmp_path):
     """The mart schema is interpolated into SQL, so only plain identifiers pass."""
-    import pytest
-
     from phlo_postgrest import hooks
 
     _write_config(tmp_path, anon_role="phlo")
@@ -226,3 +231,75 @@ def test_a_postgres_that_is_a_process_is_asked_directly(monkeypatch, tmp_path):
     )
     connected.cursor().__enter__().execute.assert_called_once_with("SELECT 1;")
     connected.close.assert_called_once_with()
+
+
+def test_a_setting_is_read_as_postgrest_reads_it(tmp_path):
+    from phlo_postgrest import hooks
+
+    config = tmp_path / "postgrest.conf"
+    config.write_text(
+        "# a comment\n\nnot a setting\n"
+        'db-uri = "postgresql://phlo:a#b@postgres/phlo" # the database\n'
+        "db-anon-role = 'anon'\n"
+        "server-port = 3000 # inside the container\n"
+    )
+
+    assert hooks._read_config_values(config) == {
+        "db-uri": "postgresql://phlo:a#b@postgres/phlo",
+        "db-anon-role": "anon",
+        "server-port": "3000",
+    }
+    assert hooks._read_config_values(tmp_path / "missing.conf") == {}
+
+
+@pytest.mark.parametrize("uri", ["postgresql://postgres/phlo", "postgresql://phlo@postgres"])
+def test_nothing_runs_without_a_user_and_a_database(monkeypatch, uri):
+    from phlo_postgrest import hooks
+
+    monkeypatch.setattr(hooks.subprocess, "run", MagicMock(side_effect=AssertionError))
+    with pytest.raises(ValueError, match="username and database"):
+        hooks._run_psql(uri, "SELECT 1;")
+
+
+def test_a_project_without_postgrest_has_nothing_to_configure(monkeypatch, tmp_path):
+    from phlo_postgrest import hooks
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(hooks, "_run_psql", lambda *_: pytest.fail("ran SQL"))
+    hooks.configure_schemas()
+
+    with pytest.raises(FileNotFoundError):
+        hooks.reload_schema()
+    config_file = _write_config(tmp_path, anon_role="anon")
+    config_file.write_text("db-schemas = public\n")
+    with pytest.raises(ValueError, match="db-uri"):
+        hooks.reload_schema()
+
+
+def test_the_commands_say_what_happened_or_what_to_run(monkeypatch, tmp_path):
+    from phlo_postgrest import cli
+
+    asked: list[dict] = []
+    monkeypatch.setattr(cli, "reload_schema", lambda: None)
+    monkeypatch.setattr(cli, "generate_views", lambda **given: asked.append(given) or "SELECT 1")
+
+    def run(*arguments):
+        return CliRunner().invoke(cli.postgrest, list(arguments))
+
+    assert "reload requested" in run("reload-schema").output
+    assert json.loads(run("reload-schema", "--json").stdout)["data"] == {"reload_requested": True}
+    assert run("generate-views").output == "SELECT 1\n"
+    assert run("generate-views", "--apply", "--models", "mrt_*").output == ""
+    assert (asked[-1]["apply"], asked[-1]["models"], asked[-1]["verbose"]) == (True, "mrt_*", True)
+    said = json.loads(run("generate-views", "--json", "--schema", "web").stdout)["data"]
+    assert said == {"applied": False, "output": None, "schema": "web", "sql": "SELECT 1"}
+
+    def refuse(**_given):
+        raise RuntimeError("password=hunter2")
+
+    monkeypatch.setattr(cli, "reload_schema", refuse)
+    monkeypatch.setattr(cli, "generate_views", refuse)
+    for command in ("reload-schema", "generate-views"):
+        refused = run(command)
+        assert refused.exit_code == 1
+        assert "Error: could not" in refused.output and "hunter2" not in refused.output

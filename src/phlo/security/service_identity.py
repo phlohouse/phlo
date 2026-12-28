@@ -428,7 +428,7 @@ def validate_scoped_service_token(
 
     body = f"{WORKLOAD_TOKEN_VERSION}.{kid}.{payload_b64}"
     expected = _b64url(hmac.new(key.secret.encode(), body.encode(), hashlib.sha256).digest())
-    if not hmac.compare_digest(expected, provided_sig):
+    if not hmac.compare_digest(expected.encode(), provided_sig.encode()):
         return None
 
     try:
@@ -538,7 +538,7 @@ def validate_service_token(
     message = f"{service_id}:{timestamp_str}:{nonce}"
     expected = hmac.new(secret.encode(), message.encode(), hashlib.sha256).hexdigest()
 
-    if not hmac.compare_digest(expected, provided_hmac):
+    if not hmac.compare_digest(expected.encode(), provided_hmac.encode()):
         return None
 
     return service_id

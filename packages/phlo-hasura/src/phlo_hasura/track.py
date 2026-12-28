@@ -178,7 +178,10 @@ class HasuraTableTracker:
             conn.close()
 
     def get_foreign_keys(self, schema: str, table: str) -> list[dict]:
-        """Return the foreign key constraints defined on a table.
+        """Return the single-column foreign keys defined on a table.
+
+        A key over several columns has no one column to name a relationship
+        after, so it is left out.
 
         Each result dict carries local_column, ref_schema, ref_table, and
         ref_column. Raises psycopg2.Error if the database query fails.
@@ -196,22 +199,21 @@ class HasuraTableTracker:
         try:
             cursor.execute(
                 """
-                SELECT
-                    kcu.column_name,
-                    ccu.table_schema,
-                    ccu.table_name,
-                    ccu.column_name
-                FROM information_schema.table_constraints AS tc
-                JOIN information_schema.key_column_usage AS kcu
-                    ON tc.constraint_name = kcu.constraint_name
-                    AND tc.table_schema = kcu.table_schema
-                JOIN information_schema.constraint_column_usage AS ccu
-                    ON ccu.constraint_name = tc.constraint_name
-                    AND ccu.table_schema = tc.table_schema
-                WHERE tc.constraint_type = 'FOREIGN KEY'
-                    AND tc.table_schema = %s
-                    AND tc.table_name = %s
-                ORDER BY kcu.column_name
+                SELECT own_column.attname, ref_schema.nspname, ref_table.relname, ref_column.attname
+                FROM pg_constraint AS fk
+                JOIN pg_class AS own_table ON own_table.oid = fk.conrelid
+                JOIN pg_namespace AS own_schema ON own_schema.oid = own_table.relnamespace
+                JOIN pg_attribute AS own_column
+                    ON own_column.attrelid = fk.conrelid AND own_column.attnum = fk.conkey[1]
+                JOIN pg_class AS ref_table ON ref_table.oid = fk.confrelid
+                JOIN pg_namespace AS ref_schema ON ref_schema.oid = ref_table.relnamespace
+                JOIN pg_attribute AS ref_column
+                    ON ref_column.attrelid = fk.confrelid AND ref_column.attnum = fk.confkey[1]
+                WHERE fk.contype = 'f'
+                    AND cardinality(fk.conkey) = 1
+                    AND own_schema.nspname = %s
+                    AND own_table.relname = %s
+                ORDER BY own_column.attname
             """,
                 (schema, table),
             )
@@ -301,7 +303,7 @@ class HasuraTableTracker:
             fks = self.get_foreign_keys(schema, table)
 
             for fk in fks:
-                rel_name = fk["local_column"].replace("_id", "")
+                rel_name = fk["local_column"].removesuffix("_id")
 
                 try:
                     if verbose:

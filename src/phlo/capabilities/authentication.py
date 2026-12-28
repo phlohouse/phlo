@@ -18,7 +18,6 @@ import json
 import secrets
 import threading
 import time
-from contextlib import suppress
 from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
@@ -81,11 +80,12 @@ def _string_dict(value: Any, *, path: str) -> dict[str, dict[str, Any]]:
         raise ValueError(f"{path} must be a mapping")
 
     normalized: dict[str, dict[str, Any]] = {}
-    for key, item in value.items():
+    for position, (key, item) in enumerate(value.items(), 1):
         if not isinstance(key, str) or not key.strip():
             raise ValueError(f"{path} keys must be non-empty strings")
         if not isinstance(item, dict):
-            raise ValueError(f"{path}.{key} must be a mapping")
+            # The key is the token itself, so the message must not repeat it.
+            raise ValueError(f"{path} entry {position} must be a mapping")
         normalized[key] = item
     return normalized
 
@@ -189,6 +189,14 @@ class _SignIns:
 _sign_ins = _SignIns()
 
 
+def _same(known: str, given: str) -> bool:
+    """Compare a secret in constant time, whatever characters a request sends."""
+    # compare_digest refuses text that is not ASCII, and a header can hold any.
+    return hmac.compare_digest(
+        known.encode("utf-8", "surrogatepass"), given.encode("utf-8", "surrogatepass")
+    )
+
+
 def bearer_token(authorization: str) -> str | None:
     """The token in an ``Authorization`` header, or None when it holds another kind of sign-in."""
     scheme, separator, token = authorization.partition(" ")
@@ -210,32 +218,16 @@ class StaticAuthenticationProvider(AuthenticationProvider):
         dev_mode: bool = False,
     ):
         self._static_users = static_users or {}
+        for user_data in self._static_users.values():
+            subject = user_data.get("subject")
+            if not isinstance(subject, str) or not subject.strip():
+                # Logs name the subject, so the token cannot stand in for it.
+                raise ValueError("Each static user requires a non-empty explicit subject")
         self._dev_mode = dev_mode
-        self._sessions: dict[str, AuthenticatedSession] = {}
 
     def authenticate(self, request_context: RequestContext) -> AuthResult:
         """Authenticate using static credentials or dev mode."""
         token = bearer_token(request_context.headers.get("authorization", ""))
-        cookie_session = request_context.cookies.get("phlo_session")
-
-        if cookie_session and cookie_session in self._sessions:
-            session = self._sessions[cookie_session]
-            if self._is_session_valid(session):
-                _log_auth_event(
-                    "success",
-                    session.principal,
-                    "authenticated",
-                    "static",
-                    auth_method="session",
-                    path=request_context.path,
-                )
-                return AuthResult(
-                    authenticated=True,
-                    principal=session.principal,
-                    session=session,
-                    reason_code="authenticated",
-                )
-            del self._sessions[cookie_session]
 
         if token is not None:
             session = self.validate_token(token)
@@ -311,12 +303,12 @@ class StaticAuthenticationProvider(AuthenticationProvider):
         # Compare every configured key in full rather than dict-lookup by
         # token: comparison time must not reveal whether a prefix matched.
         for key in self._static_users:
-            if hmac.compare_digest(key, token):
+            if _same(key, token):
                 matched_key = key
         if matched_key is not None:
             user_data = self._static_users[matched_key]
             principal = AuthPrincipal(
-                subject=user_data.get("subject", token),
+                subject=user_data["subject"],
                 principal_type=user_data.get("principal_type", "user"),
                 email=user_data.get("email"),
                 groups=tuple(user_data.get("groups", [])),
@@ -340,17 +332,8 @@ class StaticAuthenticationProvider(AuthenticationProvider):
         raise NotImplementedError("Static provider does not support browser login")
 
     def logout(self, request_context: RequestContext) -> LogoutResult:
-        """Log out the current user."""
-        cookie_session = request_context.cookies.get("phlo_session")
-        if cookie_session and cookie_session in self._sessions:
-            del self._sessions[cookie_session]
+        """Log out the current user. Static tokens leave no session behind."""
         return LogoutResult(success=True)
-
-    def _is_session_valid(self, session: AuthenticatedSession) -> bool:
-        """Check if session is still valid."""
-        if session.expires_at is None:
-            return True
-        return datetime.now(UTC) < session.expires_at
 
 
 class ProxyAuthenticationProvider(AuthenticationProvider):
@@ -451,7 +434,7 @@ class ProxyAuthenticationProvider(AuthenticationProvider):
         )
         payload = ":".join(payload_parts)
         expected = hmac.new(self._shared_secret.encode(), payload.encode(), "sha256").hexdigest()
-        if not hmac.compare_digest(signature, expected):
+        if not _same(expected, signature):
             logger.debug("invalid_proxy_signature", remote_addr=request_context.remote_addr)
             return False
         return True
@@ -570,7 +553,7 @@ class ServiceTokenAuthenticationProvider(AuthenticationProvider):
             if not isinstance(token, str) or not token.strip():
                 raise ValueError("Each service token configuration requires a non-empty token")
             if not isinstance(service_data, dict):
-                raise ValueError(f"Service token {token!r} must map to an object")
+                raise ValueError("Each service token must map to an object")
             subject = service_data.get("subject")
             if not isinstance(subject, str) or not subject.strip():
                 raise ValueError(
@@ -607,7 +590,7 @@ class ServiceTokenAuthenticationProvider(AuthenticationProvider):
         # progress through comparison timing.
         matched_key: str | None = None
         for key in self._service_tokens:
-            if hmac.compare_digest(key, token):
+            if _same(key, token):
                 matched_key = key
         if matched_key is not None:
             service_data = self._service_tokens[matched_key]
@@ -940,8 +923,11 @@ def _load_static_config() -> tuple[dict[str, dict[str, Any]], bool]:
 
     users_json = get_process_settings().phlo_auth_static_users
     if users_json:
-        with suppress(json.JSONDecodeError):
-            static_users = json.loads(users_json)
+        try:
+            static_users = _string_dict(json.loads(users_json), path="PHLO_AUTH_STATIC_USERS")
+        except json.JSONDecodeError as exc:
+            # Going on with the users of phlo.yaml would let in people who were taken off.
+            raise ValueError("PHLO_AUTH_STATIC_USERS must be valid JSON") from exc
 
     return static_users, dev_mode
 
@@ -1027,12 +1013,13 @@ def _load_service_token_config() -> dict[str, dict[str, Any]]:
     if not isinstance(service_tokens, dict):
         raise ValueError("PHLO_AUTH_SERVICE_TOKENS must be a JSON object")
 
-    for token, service_data in service_tokens.items():
+    # The messages count the tokens, because a token is a secret.
+    for position, service_data in enumerate(service_tokens.values(), 1):
         if not isinstance(service_data, dict):
-            raise ValueError(f"Service token {token!r} must map to an object")
+            raise ValueError(f"Service token {position} must map to an object")
         subject = service_data.get("subject")
         if not isinstance(subject, str) or not subject.strip():
-            raise ValueError(f"Service token {token!r} requires a non-empty explicit subject")
+            raise ValueError(f"Service token {position} requires a non-empty explicit subject")
 
     return service_tokens
 

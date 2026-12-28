@@ -1,12 +1,7 @@
 """Hasura permission management and synchronization.
 
-This module provides classes and functions for managing Hasura permissions
-from configuration files. It supports YAML and JSON formats, role hierarchies,
-and bulk permission operations.
-
-Classes:
-    HasuraPermissionManager: Manages permissions from config files.
-    RoleHierarchy: Manages role inheritance for permission expansion.
+HasuraPermissionManager reads which role may do what from a YAML or JSON file
+and sets it in Hasura.
 
 Example:
     >>> from phlo_hasura.permissions import HasuraPermissionManager
@@ -22,7 +17,6 @@ from typing import Any
 
 from phlo.logging import get_logger
 from phlo.yaml_reader import load_yaml
-from phlo.yaml_writer import dump_yaml
 
 from phlo_hasura.client import HasuraClient, HasuraConflictError
 
@@ -32,15 +26,13 @@ logger = get_logger(__name__)
 class HasuraPermissionManager:
     """Manages Hasura permissions from YAML/JSON config files.
 
-    Provides methods for loading permission configurations, synchronizing
-    them with Hasura, and exporting current permissions back to config format.
+    Provides methods for loading permission configurations and synchronizing
+    them with Hasura.
 
     Example:
         >>> manager = HasuraPermissionManager()
         >>> config = manager.load_config("permissions.yaml")
         >>> manager.sync_permissions(config, verbose=True)
-        >>> current = manager.export_permissions()
-        >>> manager.save_permissions(current, "backup.json")
     """
 
     def __init__(self, client: HasuraClient | None = None):
@@ -198,183 +190,3 @@ class HasuraPermissionManager:
             logger.info("=" * 60)
 
         return results
-
-    def export_permissions(self) -> dict[str, Any]:
-        """Export current Hasura permissions to config format.
-
-        Retrieves the current permission configuration from Hasura and
-        formats it as a config dictionary suitable for saving to a file.
-
-        Example:
-            >>> config = manager.export_permissions()
-            >>> for table, perms in config["tables"].items():
-            ...     print(f"{table}: {list(perms.keys())}")
-        """
-        metadata = self.client.export_metadata()
-
-        config = {"tables": {}}
-
-        for source in metadata.get("sources", []):
-            if source.get("name") != "default":
-                continue
-
-            for table in source.get("tables", []):
-                schema = table.get("table", {}).get("schema", "public")
-                table_name = table["table"]["name"]
-                table_path = f"{schema}.{table_name}"
-
-                config["tables"][table_path] = {}
-
-                # Extract permissions
-                for perm_type in ["select", "insert", "update", "delete"]:
-                    perm_key = f"{perm_type}_permissions"
-                    perms = table.get(perm_key, [])
-
-                    if not perms:
-                        continue
-
-                    config["tables"][table_path][perm_type] = {}
-
-                    for perm in perms:
-                        role = perm.get("role")
-                        permission = perm.get("permission", {})
-
-                        exported_permission: dict[str, Any] = {}
-
-                        if "filter" in permission or perm_type in {"select", "update", "delete"}:
-                            exported_permission["filter"] = permission.get("filter", {})
-                        if "columns" in permission or perm_type in {"select", "insert", "update"}:
-                            exported_permission["columns"] = permission.get("columns", ["*"])
-                        if "check" in permission or perm_type in {"insert", "update"}:
-                            exported_permission["check"] = permission.get("check", {})
-                        if "set" in permission:
-                            exported_permission["set"] = permission["set"]
-
-                        config["tables"][table_path][perm_type][role] = exported_permission
-
-        return config
-
-    def save_permissions(
-        self, config: dict[str, Any], output_path: str | Path, format: str = "json"
-    ) -> None:
-        """Save permissions to file.
-
-        Writes a permission configuration dictionary to a file in either
-        JSON or YAML format.
-
-        Raises: ImportError if PyYAML is required but not installed (YAML format only).
-        Raises: ValueError if an unsupported format is specified.
-        Example:
-            >>> config = manager.export_permissions()
-            >>> manager.save_permissions(config, "perms.json")
-            >>> manager.save_permissions(config, "perms.yaml", format="yaml")
-        """
-        output_path = Path(output_path)
-
-        if format == "json":
-            with output_path.open("w") as f:
-                json.dump(config, f, indent=2)
-
-        elif format == "yaml":
-            with output_path.open("w") as f:
-                f.write(dump_yaml(config))
-
-        else:
-            raise ValueError(f"Unsupported format: {format}")
-
-
-class RoleHierarchy:
-    """Manages role hierarchy for permission inheritance.
-
-    Implements role-based permission inheritance where roles can inherit
-    permissions from other roles. For example, an "admin" role might
-    inherit all permissions from "analyst" and "anon" roles.
-
-    Example:
-        >>> hierarchy = RoleHierarchy()
-        >>> inherited = hierarchy.get_inherited_roles("admin")
-        >>> print(inherited)  # ['admin', 'analyst', 'anon']
-        >>> expanded = hierarchy.expand_permissions(config)
-    """
-
-    def __init__(self, hierarchy: dict[str, list[str]] | None = None):
-        """Initialize role hierarchy.
-
-        Example:
-            >>> default = RoleHierarchy()
-            >>> custom = RoleHierarchy({
-            ...     "superuser": ["admin", "user"],
-            ...     "admin": ["user"],
-            ...     "user": []
-            ... })
-        """
-        self.hierarchy = hierarchy or {
-            "admin": ["analyst", "anon"],
-            "analyst": ["anon"],
-            "anon": [],
-        }
-
-    def get_inherited_roles(self, role: str) -> list[str]:
-        """Get all roles inherited by a role.
-
-        Performs a depth-first traversal of the role hierarchy to find
-        all roles that the specified role inherits from, including itself.
-
-        Example:
-            >>> hierarchy = RoleHierarchy()
-            >>> hierarchy.get_inherited_roles("admin")
-            ['admin', 'analyst', 'anon']
-            >>> hierarchy.get_inherited_roles("anon")
-            ['anon']
-        """
-        inherited = [role]
-
-        def visit(r: str) -> None:
-            """Depth-first traversal that accumulates inherited roles."""
-            for inherited_role in self.hierarchy.get(r, []):
-                if inherited_role not in inherited:
-                    inherited.append(inherited_role)
-                    visit(inherited_role)
-
-        visit(role)
-        return inherited
-
-    def expand_permissions(self, config: dict[str, Any]) -> dict[str, Any]:
-        """Expand permissions based on role hierarchy.
-
-        Takes a permission configuration and expands it to include
-        all inherited permissions. Higher-level roles receive the
-        permissions of their inherited roles.
-
-        Example:
-            >>> config = {
-            ...     "tables": {
-            ...         "api.users": {
-            ...             "select": {"admin": {"filter": {}, "columns": ["*"]}}
-            ...         }
-            ...     }
-            ... }
-            >>> expanded = hierarchy.expand_permissions(config)
-            >>> # Now includes select permissions for analyst and anon too
-        """
-        expanded = {"tables": {}}
-
-        for table_path, permissions in config.get("tables", {}).items():
-            expanded["tables"][table_path] = {}
-
-            for perm_type in ["select", "insert", "update", "delete"]:
-                if perm_type not in permissions:
-                    continue
-
-                expanded["tables"][table_path][perm_type] = {}
-
-                for role, perm_config in permissions[perm_type].items():
-                    inherited_roles = self.get_inherited_roles(role)
-
-                    for inherited_role in inherited_roles:
-                        if inherited_role not in expanded["tables"][table_path][perm_type]:
-                            expanded["tables"][table_path][perm_type][inherited_role] = (
-                                perm_config.copy()
-                            )
-
-        return expanded

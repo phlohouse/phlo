@@ -226,23 +226,6 @@ class HasuraClient:
 
         return self._request("POST", data, f"track_table({schema}.{table})")
 
-    def untrack_table(self, schema: str, table: str) -> dict[str, Any]:
-        """Remove a previously tracked table from Hasura metadata so it is no
-        longer exposed through the GraphQL API.
-
-        Example:
-            >>> client.untrack_table("api", "old_table")
-
-        """
-        data = {
-            "type": "pg_untrack_table",
-            "args": {
-                "table": {"schema": schema, "name": table},
-            },
-        }
-
-        return self._request("POST", data, f"untrack_table({schema}.{table})")
-
     def create_select_permission(
         self,
         schema: str,
@@ -460,45 +443,6 @@ class HasuraClient:
             f"create_object_relationship({schema}.{table}.{name})",
         )
 
-    def create_array_relationship(
-        self,
-        schema: str,
-        table: str,
-        name: str,
-        manual_configuration: dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
-        """Create a one-to-many relationship where a row of the source table
-        relates to multiple rows of another table (e.g., customer -> orders);
-        manual_configuration typically carries 'foreign_key_constraint_on'
-        with table and column.
-
-        Example:
-            >>> client.create_array_relationship(
-            ...     "api", "customers", "orders",
-            ...     manual_configuration={
-            ...         "foreign_key_constraint_on": {
-            ...             "table": "orders",
-            ...             "column": "customer_id"
-            ...         }
-            ...     }
-            ... )
-
-        """
-        data = {
-            "type": "pg_create_array_relationship",
-            "args": {
-                "table": {"schema": schema, "name": table},
-                "name": name,
-                "using": manual_configuration or {},
-            },
-        }
-
-        return self._request(
-            "POST",
-            data,
-            f"create_array_relationship({schema}.{table}.{name})",
-        )
-
     def export_metadata(self) -> dict[str, Any]:
         """Export the complete Hasura metadata: tracked tables, relationships,
         permissions, event triggers, remote schemas, actions, and more.
@@ -524,38 +468,6 @@ class HasuraClient:
         """
         data = {"type": "replace_metadata", "args": {"metadata": metadata}}
         return self._request("POST", data, "apply_metadata")
-
-    def reload_metadata(self) -> dict[str, Any]:
-        """Force Hasura to reload its metadata from the database, e.g. after
-        schema changes made outside Hasura.
-
-        Example:
-            >>> client.reload_metadata()  # After manual DB schema changes
-
-        """
-        data = {"type": "reload_metadata", "args": {}}
-        return self._request("POST", data, "reload_metadata")
-
-    def get_tables(self, schema: str) -> list[str]:
-        """Return the names of all tables tracked in a schema, read from the
-        current metadata.
-
-        Example:
-            >>> tables = client.get_tables("api")
-            >>> print(tables)
-            ['orders', 'customers', 'products']
-
-        """
-        metadata = self.export_metadata()
-
-        tables = []
-        for source in metadata.get("sources", []):
-            if source.get("name") == "default":
-                for table in source.get("tables", []):
-                    if table.get("table", {}).get("schema") == schema:
-                        tables.append(table["table"]["name"])
-
-        return tables
 
     def get_tracked_tables(self) -> dict[str, list[str]]:
         """Return tracked table names grouped by schema across all data

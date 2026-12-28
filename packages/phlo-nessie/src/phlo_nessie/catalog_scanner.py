@@ -26,6 +26,7 @@ from urllib.parse import quote, urlparse
 
 import requests
 from phlo.capabilities import QueryEngine, resolve_capability
+from phlo.helpers.sql import quote_identifier
 from phlo.logging import get_logger
 
 from phlo_nessie.settings import get_settings
@@ -259,7 +260,7 @@ class NessieTableScanner:
         if trino is None:
             return []
         try:
-            rows = trino.execute(f"SHOW TABLES FROM {namespace}")
+            rows = trino.execute(f"SHOW TABLES FROM {quote_identifier(namespace)}")
         except Exception as exc:  # noqa: BLE001 - log and return empty
             logger.warning(
                 "nessie_trino_table_list_failed",
@@ -288,7 +289,9 @@ class NessieTableScanner:
         if trino is None:
             return None
         try:
-            rows = trino.execute(f"DESCRIBE {namespace}.{table_name}")
+            rows = trino.execute(
+                f"DESCRIBE {quote_identifier(namespace)}.{quote_identifier(table_name)}"
+            )
         except Exception as exc:  # noqa: BLE001 - log and return None
             logger.warning(
                 "nessie_trino_describe_failed",

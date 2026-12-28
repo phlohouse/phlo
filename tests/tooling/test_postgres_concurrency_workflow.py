@@ -159,12 +159,11 @@ def test_named_contract_jobs_preserve_results() -> None:
     job = _parse_yaml(WORKFLOW_ROOT / INTEGRATION_WORKFLOW)["jobs"]["contracts"]
     assert job["env"]["MINIO_IMAGE"] == MINIO_IMAGE
     assert "needs" not in job
-    storage = _step_named(job, "Run storage behavioral contracts")
-    assert "!cancelled()" in storage["if"]
-    assert storage["run"] == "uv run --locked python scripts/run_integration.py --group storage"
-    api_query = _step_named(job, "Run API query contracts")
-    assert "!cancelled()" in api_query["if"]
-    assert api_query["run"] == "uv run --locked python scripts/run_integration.py --group api-query"
+    contracts = _step_named(job, "Run storage and API query contracts")
+    assert "!cancelled()" in contracts["if"]
+    assert contracts["run"] == (
+        "uv run --locked python scripts/run_integration.py --group storage --group api-query"
+    )
     upload = _step_named(job, "Upload required suite results")
     assert upload["if"] == "always()"
     assert upload["with"]["name"] == "integration-results-contracts"
@@ -178,15 +177,15 @@ def test_operations_keep_independent_guards_and_failure_artifacts() -> None:
     job = _parse_yaml(WORKFLOW_ROOT / INTEGRATION_WORKFLOW)["jobs"][OPERATIONS_JOB]
     assert "needs" not in job
     assert job["env"]["MINIO_IMAGE"] == MINIO_IMAGE
-    api_contracts = _step_named(job, "Run API behavioral contracts")
-    assert api_contracts["run"] == (
-        "uv run --locked python scripts/run_integration.py --group api-contracts"
-    )
+    side_by_side = "Run API behavioral contracts beside the owned backup and restore drill"
+    commands = _step_named(job, side_by_side)["run"]
+    assert "scripts/run_integration.py --group api-contracts" in commands
+    assert "scripts/recovery_drill.py" in commands
     for name in (
         "Preflight PostgreSQL gate dependencies",
         GATE_STEP,
         "Run quickstart smoke test",
-        "Run owned backup and restore drill",
+        side_by_side,
     ):
         step = _step_named(job, name)
         assert "!cancelled()" in step.get("if", "")

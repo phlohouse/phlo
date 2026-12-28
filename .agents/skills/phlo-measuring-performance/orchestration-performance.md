@@ -406,11 +406,10 @@ The dbt integration checks verify real output values, compatible reuse, changed
 variables, models, profiles and WAP targets, explicit docs and artifact isolation.
 The concurrent-build regression also covers one failed build.
 
-The Dagster lifecycle check owns a bounded disposable PostgreSQL container.
-`PHLO_TEST_POSTGRES_DSN`, if supplied, must name an empty disposable database;
-the test deliberately terminates its idle sessions. It exercises sensor-triggered
+Each Dagster lifecycle check owns a bounded disposable PostgreSQL container,
+since one of them deliberately terminates its idle sessions. They exercise sensor-triggered
 execution, queued successful and failed jobs, code reload, code-server restart,
-cron execution after connection loss and low idle connection counts. It uses real gRPC and
+cron execution after connection loss and low idle connection counts. They use real gRPC and
 the default run launcher, not a mocked launch path. The storage integration CI
 group runs both real-provider modules.
 

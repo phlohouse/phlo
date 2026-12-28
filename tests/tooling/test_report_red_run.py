@@ -117,16 +117,24 @@ def test_nightly_reports_red_schedules_and_closes_on_green_schedule_or_main_disp
 
 def test_mutation_reports_red_schedules_and_closes_on_green_schedule_or_main_dispatch() -> None:
     report = _workflow("mutation.yml")["jobs"]["report"]
-    condition = report["if"]
-    assert "needs.mutation.result == 'failure' && github.event_name == 'schedule'" in condition
-    assert "needs.mutation.result == 'success'" in condition
+    condition = " ".join(report["if"].split())
+    assert report["needs"] == ["mutation", "score"]
+    assert (
+        "(github.event_name == 'schedule' && "
+        "(needs.mutation.result != 'success' || needs.score.result != 'success'))" in condition
+    )
+    assert (
+        "(needs.mutation.result == 'success' && needs.score.result == 'success' && "
+        "(github.event_name == 'schedule' ||" in condition
+    )
     assert (
         "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'" in condition
     )
     step = next(s for s in report["steps"] if s.get("uses") == "./.github/actions/report-red-run")
     assert step["with"]["title"] == "ci: weekly mutation tests are failing"
-    assert (
-        step["with"]["outcome"] == "${{ needs.mutation.result == 'success' && 'green' || 'red' }}"
+    assert step["with"]["outcome"] == (
+        "${{ needs.mutation.result == 'success' && needs.score.result == 'success' "
+        "&& 'green' || 'red' }}"
     )
 
 

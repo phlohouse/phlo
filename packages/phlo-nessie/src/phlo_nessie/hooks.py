@@ -273,7 +273,7 @@ def init_branches() -> int:
                 attempt=attempt,
                 exc_info=True,
             )
-            time.sleep(1)
+        time.sleep(1)
     else:
         logger.warning(
             "nessie_hooks_nessie_not_ready",

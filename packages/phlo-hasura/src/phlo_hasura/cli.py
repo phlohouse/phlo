@@ -53,6 +53,11 @@ def _fail_if_partial(what: str, results: dict) -> None:
         raise SystemExit(1)
 
 
+def _by_name(results: dict[tuple[str, str], bool]) -> dict[str, bool]:
+    """Name each item ``table.relationship`` or ``table.role``, as JSON takes no pairs as keys."""
+    return {".".join(item): ok for item, ok in results.items()}
+
+
 def _echo_item_results(summary: dict, results: dict) -> None:
     """Print per-item outcomes; exit 1 naming how many failed so a partial run is not a success."""
     flat = {
@@ -169,7 +174,12 @@ def relationships(schema: str, verbose: bool, output_json: bool) -> None:
 
         if output_json:
             echo_json(
-                {"schema": schema, "created": successful, "total": total, "relationships": results}
+                {
+                    "schema": schema,
+                    "created": successful,
+                    "total": total,
+                    "relationships": _by_name(results),
+                }
             )
         else:
             if verbose:
@@ -216,7 +226,12 @@ def permissions(schema: str, verbose: bool, output_json: bool) -> None:
 
         if output_json:
             echo_json(
-                {"schema": schema, "created": successful, "total": total, "permissions": results}
+                {
+                    "schema": schema,
+                    "created": successful,
+                    "total": total,
+                    "permissions": _by_name(results),
+                }
             )
         else:
             if verbose:

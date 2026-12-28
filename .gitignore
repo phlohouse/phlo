@@ -185,3 +185,5 @@ docs-site
 
 # Local evidence: screenshots, reports and captures from checks
 /.artifacts/
+/.mutation-tests
+/mutation-sample*.json

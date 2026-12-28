@@ -7,7 +7,6 @@ table upserts and retry handling.
 
 import base64
 import json
-from datetime import UTC, datetime
 from unittest.mock import Mock, patch
 from urllib.parse import urlsplit
 
@@ -235,81 +234,6 @@ class TestOpenMetadataClient:
 
         assert result is None
 
-    @patch("phlo_openmetadata.openmetadata.requests.Session.request")
-    def test_create_lineage(self, mock_request, om_client):
-        """Test creating a lineage edge."""
-        mock_response = Mock()
-        mock_response.status_code = 200
-        mock_response.json.return_value = {
-            "edges": [{"fromEntity": "source", "toEntity": "target"}]
-        }
-        mock_response.text = "{}"
-        mock_request.return_value = mock_response
-
-        result = om_client.create_lineage(
-            "public.source",
-            "public.target",
-            description="Data flows from source to target",
-        )
-
-        assert "edges" in result
-        assert mock_request.call_count == 3
-        assert mock_request.call_args_list[-1].kwargs["method"] == "PUT"
-
-    @patch("phlo_openmetadata.openmetadata.requests.Session.request")
-    def test_list_databases(self, mock_request, om_client):
-        """Test listing databases."""
-        mock_response = Mock()
-        mock_response.status_code = 200
-        mock_response.json.return_value = {
-            "data": [
-                {"id": "1", "name": "postgres"},
-                {"id": "2", "name": "iceberg"},
-            ]
-        }
-        mock_response.text = "{}"
-        mock_request.return_value = mock_response
-
-        result = om_client.list_databases()
-
-        assert len(result) == 2
-        assert result[0]["name"] == "postgres"
-
-    @patch("phlo_openmetadata.openmetadata.requests.Session.request")
-    def test_list_databases_error_handling(self, mock_request, om_client):
-        """Test error handling in list_databases."""
-        mock_request.side_effect = requests.ConnectionError("Connection failed")
-
-        result = om_client.list_databases()
-
-        assert result == []
-
-    @patch("phlo_openmetadata.openmetadata.requests.Session.request")
-    def test_add_owner(self, mock_request, om_client):
-        """Test adding an owner to an entity."""
-        # First call gets the entity
-        mock_response_get = Mock()
-        mock_response_get.status_code = 200
-        mock_response_get.json.return_value = {"id": "123", "name": "users"}
-        mock_response_get.text = "{}"
-
-        # Second call updates the entity
-        mock_response_update = Mock()
-        mock_response_update.status_code = 200
-        mock_response_update.json.return_value = {
-            "id": "123",
-            "name": "users",
-            "owner": {"name": "alice", "type": "user"},
-        }
-        mock_response_update.text = "{}"
-
-        mock_request.side_effect = [mock_response_get, mock_response_update]
-
-        result = om_client.add_owner("public.users", "alice")
-
-        assert result["owner"]["name"] == "alice"
-        assert mock_request.call_count == 2
-
 
 @pytest.mark.parametrize("status", [403, 429, 500])
 def test_table_lookup_does_not_hide_access_or_server_failures(api, status):
@@ -392,60 +316,6 @@ def test_an_unauthorized_retry_does_not_loop_forever(api):
     assert error.value.response.status_code == 401
 
 
-@pytest.mark.parametrize("status", [404, 405])
-def test_quality_definition_falls_back_to_older_api_paths(api, status):
-    client, routes, received = api
-    routes["POST", "/api/v1/dataQuality/testDefinitions"] = [(status, {})]
-    routes["POST", "/api/v1/testDefinitions"] = [(201, {"id": "unique-check"})]
-
-    assert client.create_test_definition("unique orders") == {"id": "unique-check"}
-    assert json.loads(received[-1].body)["name"] == "unique_orders"
-
-
-def test_a_conflicting_definition_is_resolved_by_its_sanitized_name(api):
-    client, routes, _ = api
-    routes["POST", "/api/v1/dataQuality/testDefinitions"] = [(409, {})]
-    routes["GET", "/api/v1/dataQuality/testDefinitions/name/unique_orders"] = [
-        (404, {}),
-    ]
-    routes["GET", "/api/v1/testDefinitions/name/unique_orders"] = [
-        (200, {"id": "existing-definition"}),
-    ]
-    assert client.create_test_definition("unique orders") == {"id": "existing-definition"}
-
-
-@pytest.mark.parametrize("status", [403, 429, 500])
-def test_quality_result_does_not_treat_real_failures_as_a_missing_endpoint(api, status):
-    client, routes, _ = api
-    routes["PUT", "/api/v1/dataQuality/testCases/orders.unique/testCaseResult"] = [
-        (status, {"message": "storage unavailable"}),
-    ]
-    with pytest.raises(requests.HTTPError) as error:
-        client.publish_test_result("orders.unique", "Failed", datetime(2026, 12, 20, tzinfo=UTC))
-    assert error.value.response.status_code == status
-
-
-@pytest.mark.parametrize("status", [404, 405])
-def test_missing_result_endpoints_are_best_effort(api, status):
-    client, routes, received = api
-    routes["PUT", "/api/v1/dataQuality/testCases/orders.unique/testCaseResult"] = [(status, {})]
-    for method in ("POST", "PUT"):
-        routes[method, "/api/v1/testCases/orders.unique/testCaseResult"] = [(status, {})]
-
-    assert (
-        client.publish_test_result(
-            "orders.unique", "Failed", datetime(2026, 12, 20, 1, 2, 3, 456000, tzinfo=UTC), "7"
-        )
-        == {}
-    )
-    assert json.loads(received[0].body) == {
-        "result": "Failed",
-        "testCaseStatus": "Failed",
-        "timestamp": 1797728523456,
-        "result_value": "7",
-    }
-
-
 def test_schema_creation_is_scoped_to_service_and_database_and_reused(api):
     client, routes, received = api
     for database, schema_id in (("warehouse", "schema-1"), ("archive", "schema-2")):
@@ -485,13 +355,3 @@ def test_schema_creation_is_scoped_to_service_and_database_and_reused(api):
         {"name": "archive", "service": "lake"},
         {"name": "gold", "database": "lake.archive"},
     ]
-
-
-def test_a_server_error_that_says_not_found_is_a_missing_result_endpoint(api):
-    client, routes, _ = api
-    routes["PUT", "/api/v1/dataQuality/testCases/orders.unique/testCaseResult"] = [
-        (500, {"message": "HTTP 404 Not Found"}),
-    ]
-    when = datetime(2026, 12, 20, tzinfo=UTC)
-
-    assert client.publish_test_result("orders.unique", "Failed", when) == {}

@@ -1,19 +1,15 @@
-"""PostgREST hooks for auto-configuration and schema discovery.
+"""PostgREST hooks for auto-configuration.
 
 This module provides automated configuration hooks that integrate PostgREST
-with Phlo's infrastructure management. It handles dynamic schema discovery
-and the PostgREST settings that depend on the current database state.
+with Phlo's infrastructure management: the PostgREST settings that depend on
+the current database state.
 
 Functions:
-    discover_schemas: Automatically discover user schemas containing tables.
     configure_schemas: Expose published schemas to read-only anonymous callers.
+    reload_schema: Have PostgREST read its list of tables again.
 
 Example:
     $ python -m phlo_postgrest.hooks configure-schemas
-    >>> from phlo_postgrest.hooks import discover_schemas
-    >>> schemas = discover_schemas()
-    >>> print(schemas)
-    ['public', 'marts', 'staging']
 
 Run as a standalone module (python -m phlo_postgrest.hooks) for schema auto-configuration rather
 than imported directly; builds on phlo.infrastructure.config and phlo.logging.
@@ -21,6 +17,7 @@ than imported directly; builds on phlo.infrastructure.config and phlo.logging.
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
@@ -67,18 +64,16 @@ def _read_config_values(config_file: Path) -> dict[str, str]:
         line = raw_line.strip()
         if not line or line.startswith("#"):
             continue
-        if "#" in line:
-            line = line.split("#", 1)[0].strip()
         if "=" not in line:
             continue
         key, _, value = line.partition("=")
-        key = key.strip()
         value = value.strip()
-        if (value.startswith('"') and value.endswith('"')) or (
-            value.startswith("'") and value.endswith("'")
-        ):
-            value = value[1:-1]
-        values[key] = value
+        if value[:1] in ("'", '"'):
+            # A # between the quotes, as in a password, starts no comment.
+            value = value[1:].partition(value[0])[0]
+        else:
+            value = value.partition("#")[0].strip()
+        values[key.strip()] = value
 
     return values
 
@@ -109,105 +104,6 @@ def _resolve_container_name(service_name: str) -> str:
     return resolve_container_name(service_name, get_project_name_from_config() or Path.cwd().name)
 
 
-def _discover_schemas_via_docker(db_uri: str) -> list[str]:
-    """Discover database schemas by querying PostgreSQL container.
-
-    Executes psql inside the PostgreSQL Docker container to discover all user
-    schemas containing tables, excluding system schemas; returns a sorted list
-    of schema names.
-
-    Raises: ValueError when db_uri lacks username or database components;
-    RuntimeError when the psql command fails or returns an error.
-
-    Example:
-        >>> schemas = _discover_schemas_via_docker(
-        ...     "postgres://lake:lakepass@postgres/lakehouse"
-        ... )
-        >>> print(schemas)
-        ['marts', 'public', 'staging']
-    """
-    db_parts = _parse_db_uri(db_uri)
-    if not db_parts["username"] or not db_parts["database"]:
-        raise ValueError("db-uri must include username and database")
-
-    sql = (
-        "SELECT DISTINCT table_schema "
-        "FROM information_schema.tables "
-        "WHERE table_type = 'BASE TABLE' "
-        "AND table_schema NOT LIKE 'pg_%' "
-        "AND table_schema != 'information_schema' "
-        "AND table_schema != 'hdb_catalog' "
-        "ORDER BY table_schema;"
-    )
-
-    postgres_container = _resolve_container_name("postgres")
-    logger.info(
-        "postgrest_schema_discovery_docker_exec_started",
-        postgres_container=postgres_container,
-        database=db_parts["database"],
-        db_user=db_parts["username"],
-    )
-    cmd = [
-        "docker",
-        "exec",
-    ]
-    if db_parts["password"]:
-        cmd.extend(["-e", f"PGPASSWORD={db_parts['password']}"])
-    cmd.extend(
-        [
-            postgres_container,
-            "psql",
-            "-t",
-            "-A",
-            "-U",
-            db_parts["username"],
-            "-d",
-            db_parts["database"],
-            "-c",
-            sql,
-        ]
-    )
-
-    try:
-        result = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-    except Exception:
-        logger.exception(
-            "postgrest_schema_discovery_docker_exec_failed",
-            postgres_container=postgres_container,
-            database=db_parts["database"],
-            db_user=db_parts["username"],
-        )
-        raise
-
-    if result.returncode != 0:
-        stderr_lines = [line for line in result.stderr.splitlines() if line.strip()]
-        logger.error(
-            "postgrest_schema_discovery_docker_exec_failed",
-            postgres_container=postgres_container,
-            database=db_parts["database"],
-            db_user=db_parts["username"],
-            return_code=result.returncode,
-            stderr_line_count=len(stderr_lines),
-        )
-        raise RuntimeError(f"psql failed: {result.stderr.strip()}")
-
-    schemas = [line.strip() for line in result.stdout.splitlines() if line.strip()]
-    logger.info(
-        "postgrest_schema_discovery_docker_exec_succeeded",
-        postgres_container=postgres_container,
-        database=db_parts["database"],
-        db_user=db_parts["username"],
-        schema_count=len(schemas),
-        schemas=schemas,
-    )
-    return schemas
-
-
 def _run_on_process(user: str, database: str, sql: str) -> None:
     """Run SQL on a PostgreSQL that is a process of this computer."""
     root = Path.cwd()
@@ -236,8 +132,11 @@ def _run_psql(db_uri: str, sql: str) -> None:
 
     postgres_container = _resolve_container_name("postgres")
     cmd = ["docker", "exec"]
+    env = dict(os.environ)
     if db_parts["password"]:
-        cmd.extend(["-e", f"PGPASSWORD={db_parts['password']}"])
+        # Only the name: everyone on this computer can read a command's arguments.
+        cmd.extend(["-e", "PGPASSWORD"])
+        env["PGPASSWORD"] = db_parts["password"]
     cmd.extend(
         [
             postgres_container,
@@ -253,7 +152,7 @@ def _run_psql(db_uri: str, sql: str) -> None:
         ]
     )
     try:
-        result = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=30, env=env)
     except Exception:
         logger.exception(
             "postgrest_schema_reload_psql_failed",
@@ -293,25 +192,6 @@ def reload_schema() -> None:
     db_uri = _get_db_uri()
     _run_psql(db_uri, "NOTIFY pgrst, 'reload schema';")
     logger.info("postgrest_schema_reload_notified")
-
-
-def discover_schemas() -> list[str]:
-    """Discover all user schemas containing tables.
-
-    Reads PostgREST configuration to obtain database connection details, then
-    queries the database for all non-system schemas with tables.
-
-    Raises: FileNotFoundError when the PostgREST configuration file is missing;
-    ValueError when db-uri is not configured in PostgREST config.
-
-    Example:
-        >>> from phlo_postgrest.hooks import discover_schemas
-        >>> schemas = discover_schemas()
-        >>> print(schemas)
-        ['marts', 'public']
-    """
-    db_uri = _get_db_uri()
-    return _discover_schemas_via_docker(db_uri)
 
 
 ANON_ROLE = "anon"

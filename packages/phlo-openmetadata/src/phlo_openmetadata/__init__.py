@@ -7,9 +7,7 @@ check publishing to an OpenMetadata data catalog.
 Key components:
     - OpenMetadataClient: REST API client for OpenMetadata
     - OpenMetadataSettings: Configuration management
-    - QualityCheckPublisher: Publishes quality checks to OM
     - DbtManifestParser: Syncs dbt documentation to OM
-    - LineageExtractor: Extracts and publishes lineage
 
 Example:
     >>> from phlo_openmetadata import OpenMetadataClient, get_settings
@@ -28,7 +26,6 @@ from phlo_openmetadata.dbt_sync import DbtManifestParser
 from phlo_openmetadata.openmetadata import (
     OpenMetadataClient,
     OpenMetadataColumn,
-    OpenMetadataLineageEdge,
     OpenMetadataTable,
 )
 from phlo_openmetadata.settings import OpenMetadataSettings, get_settings
@@ -38,7 +35,6 @@ __all__ = [
     "OpenMetadataSettings",
     "OpenMetadataClient",
     "OpenMetadataColumn",
-    "OpenMetadataLineageEdge",
     "OpenMetadataTable",
     "get_settings",
 ]

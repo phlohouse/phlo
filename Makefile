@@ -42,11 +42,11 @@ COVERAGE_SHARD_COUNT ?= 4
 COVERAGE_SHARD_INDEX ?= 0
 COVERAGE_SOURCE_ARGS := --cov=src/phlo --cov=scripts $(addprefix --cov=,$(wildcard packages/*/src))
 
-UNIT_SHARD_COUNT ?= 2
+UNIT_SHARD_COUNT ?= 3
 UNIT_SHARD_INDEX ?= 0
 UNIT_TEST_PATHS ?=
 
-.PHONY: setup setup-js install test test-unit-shard test-coverage test-coverage-workspace \
+.PHONY: setup setup-js install test mutation-map test-unit-shard test-coverage test-coverage-workspace \
 	test-coverage-postgres test-coverage-combine \
 	dagster superset hub minio pgweb trino nessie grafana prometheus api hasura openmetadata catalog \
 	check lint lint-sql lint-python format-python typecheck-python \
@@ -108,6 +108,13 @@ test-coverage:
 		--cov-report=json:$(COVERAGE_DIR)/coverage.json --cov-report= \
 		--junitxml=$(COVERAGE_DIR)/postgres.xml --tb=short -ra
 	python3 scripts/coverage_report.py $(COVERAGE_DIR)/coverage.json --output $(COVERAGE_DIR)/totals.json
+
+# Notes which test runs which line, for scripts/mutation_sample.py.
+mutation-map:
+	@mkdir -p test-results/mutation
+	COVERAGE_FILE=$(CURDIR)/test-results/mutation/coverage.data uv run --locked pytest -m 'not integration' \
+		$(PYTEST_PARALLEL_ARGS) $(COVERAGE_SOURCE_ARGS) --cov-context=test --cov-report= \
+		--junitxml=test-results/mutation/results.xml --tb=short
 
 test-coverage-workspace:
 	@mkdir -p "$(COVERAGE_INPUTS_DIR)/workspace-$(COVERAGE_SHARD_INDEX)"

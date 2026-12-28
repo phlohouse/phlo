@@ -50,7 +50,14 @@ def select_suites(group: str) -> dict[str, list[str]]:
     suites = {
         "iceberg": ["packages/phlo-iceberg/tests/test_integration_iceberg.py"],
         "dagster": ["packages/phlo-dagster/tests/test_integration_dagster.py"],
-        "dagster-lifecycle": ["packages/phlo-dagster/tests/test_code_server_lifecycle.py"],
+        # Each test owns its processes and its PostgreSQL, and mostly waits for them.
+        "dagster-lifecycle": [
+            "packages/phlo-dagster/tests/test_code_server_lifecycle.py",
+            "-n",
+            "3",
+            "--dist",
+            "worksteal",
+        ],
         "dbt-build": ["packages/phlo-dbt/tests/test_integration_dbt.py"],
         "dbt-full-refresh": [
             "packages/phlo-dbt/tests/test_asset_full_refresh.py",
@@ -89,9 +96,10 @@ def select_suites(group: str) -> dict[str, list[str]]:
             "-m",
             "integration",
             # Modules own their containers and ports; loadscope keeps each
-            # module intact while two workers overlap their service startup.
+            # module intact while workers overlap their service startup, which is
+            # waiting and not work: the preview module alone waits a minute for Trino.
             "-n",
-            "2",
+            "4",
             "--dist",
             "loadscope",
         ],
@@ -144,10 +152,11 @@ def run_suites(env: dict[str, str], suites: dict[str, list[str]]) -> int:
             print(f"::group::required contract / {name}\n{result.stdout}\n::endgroup::", flush=True)
         return result
 
-    # One suite mostly waits for Dagster's daemon for three minutes, as long as all
-    # others together. Each suite is its own process with its own services.
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        slowest_first = sorted(suites, key=lambda name: name != "dagster-lifecycle")
+    # Two suites mostly wait, for Dagster's daemon and for Trino, so they start first and
+    # leave the processors to the others. Each suite is its own process with its own services.
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        waiting = {"dagster-lifecycle", "api-query"}
+        slowest_first = sorted(suites, key=lambda name: name not in waiting)
         results = list(pool.map(run, slowest_first))
     return int(any(result.returncode for result in results))
 
@@ -208,11 +217,13 @@ def run_with_services(env: dict[str, str], suites: dict[str, list[str]]) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run one required group, provisioning shared services only for Iceberg."""
+    """Run the required groups side by side, provisioning shared services only for Iceberg."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--group", choices=GROUPS, default="all")
+    parser.add_argument("--group", choices=GROUPS, action="append")
     args = parser.parse_args(argv)
-    suites = select_suites(args.group)
+    suites = {}
+    for group in args.group or ["all"]:
+        suites.update(select_suites(group))
     env = dict(os.environ, PHLO_CI_REQUIRED="true")
     if "iceberg" in suites:
         return run_with_services(env, suites)

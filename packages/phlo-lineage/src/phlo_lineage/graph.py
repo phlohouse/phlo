@@ -52,6 +52,11 @@ def type_label(asset: Asset) -> str:
     return "" if asset.asset_type == "unknown" else f" ({asset.asset_type})"
 
 
+def _dot(name: str) -> str:
+    """A name as it stands between Graphviz's quotes."""
+    return name.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
+
+
 @dataclass
 class Asset:
     """Represents a single asset node in the lineage graph.
@@ -376,7 +381,7 @@ class LineageGraph:
             }.get(asset.status, "gray")
 
             lines.append(
-                f'  "{asset_name}" [label="{asset_name}", '
+                f'  "{_dot(asset_name)}" [label="{_dot(asset_name)}", '
                 f'shape="box", style="filled", fillcolor="{color}", '
                 f'color="{status_color}", penwidth="2"];'
             )
@@ -384,7 +389,7 @@ class LineageGraph:
         # Add edges
         for source, targets in self.edges.items():
             for target in targets:
-                lines.append(f'  "{source}" -> "{target}";')
+                lines.append(f'  "{_dot(source)}" -> "{_dot(target)}";')
 
         lines.append("}")
         return "\n".join(lines)

@@ -44,7 +44,7 @@ To set one for the project, add it to [`env` in `phlo.yaml`](configuration.md#en
 | `PHLO_AUTH_SERVICE_ENABLED` | Turns sign-in with service tokens on (true) or off (false). Wins over phlo.yaml. To choose it, set PHLO_AUTHENTICATION_PROVIDER or authentication.provider in phlo.yaml to service_token. |
 | `PHLO_AUTH_SERVICE_TOKENS` | The service tokens and who each one stands for, as JSON. Wins over phlo.yaml. Every token must name its subject. |
 | `PHLO_AUTH_STATIC_ENABLED` | Turns sign-in with a fixed list of users on (true) or off (false). Wins over phlo.yaml. To choose it, set PHLO_AUTHENTICATION_PROVIDER or authentication.provider in phlo.yaml to static. |
-| `PHLO_AUTH_STATIC_USERS` | The fixed list of users, as JSON. Wins over phlo.yaml, unless the JSON is not valid. |
+| `PHLO_AUTH_STATIC_USERS` | The fixed list of users, as JSON. Wins over phlo.yaml. |
 | `PHLO_AUTH_SUBJECT` | Who you are when you use the phlo command. Without it, Phlo uses the service account or the development user. |
 | `PHLO_AUTH_TYPE` | What you are when you use the phlo command: user (the default) or service. |
 | `PHLO_CATALOG_URL` | Base URL of the phlo-catalog service used by Phlo hooks, CLI, and phlo-api proxy. |

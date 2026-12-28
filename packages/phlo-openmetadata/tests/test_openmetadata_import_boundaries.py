@@ -16,7 +16,7 @@ import importlib, sys
 for name in (
     "phlo_openmetadata.cli_openmetadata",
     "phlo_openmetadata.settings",
-    "phlo_openmetadata.lineage",
+    "phlo_openmetadata.hooks_plugin",
 ):
     importlib.import_module(name)
 peers = ("phlo_nessie", "phlo_trino", "phlo_lineage")

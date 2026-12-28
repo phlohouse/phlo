@@ -1297,6 +1297,36 @@ def _busy_target(environment, monkeypatch):
     monkeypatch.setattr(catalog, "merge_branch", merge_branch)
 
 
+def test_a_catalogue_that_does_not_answer_keeps_the_run_waiting(
+    environment, monkeypatch, published_after_approval
+):
+    """An outage says nothing about the tables, so nobody is told that they conflict."""
+    from phlo.orchestrators.wap.wait import outcome_from_report
+
+    published_after_approval(False)
+    _, run = _staged(environment, "away")
+    environment.catalog.refs["qa"] = "other-table"
+
+    def away(*_args, **_kwargs):
+        raise ConnectionError("no answer")
+
+    monkeypatch.setattr(environment.catalog, "rebase_branch", away, raising=False)
+    _promote(run)
+    report = environment.evidence.read_report("away")
+    assert report["failure_reason"] == "catalog_hash_unavailable"
+    assert outcome_from_report(report, logical_run_id="away", run_id="x") is None
+
+    monkeypatch.setattr(
+        environment.catalog,
+        "rebase_branch",
+        lambda name, **pins: environment.catalog.refs.update({name: "moved"}) or "moved",
+        raising=False,
+    )
+    _promote(run)
+    assert environment.evidence.read_report("away")["status"] == "promoted"
+    assert environment.catalog.refs["qa"] == "moved"
+
+
 def test_an_approval_holds_when_phlo_moves_the_run_onto_a_newer_target(
     environment, monkeypatch, published_after_approval, tmp_path
 ):

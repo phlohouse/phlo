@@ -324,8 +324,7 @@ def test_independent_jobs_preserve_named_checks_and_single_setup():
         assert not any(step.get("continue-on-error") for step in job["steps"])
     for name, checks in {
         "frontend": {
-            "Run tests",
-            "Smoke the built Node app against the controlled authenticated API",
+            "Run tests, and smoke the built Node app against the controlled authenticated API",
         },
     }.items():
         assert checks <= {step.get("name") for step in jobs[name]["steps"]}

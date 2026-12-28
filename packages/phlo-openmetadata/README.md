@@ -70,7 +70,7 @@ client = OpenMetadataClient(
     username=settings.openmetadata_username,
     password=settings.admin_password(),
 )
-tables = client.search_tables("users")
+orders = client.get_table(client.full_name("marts.orders"))
 ```
 
 ## Entry Points

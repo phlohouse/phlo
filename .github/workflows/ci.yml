@@ -149,7 +149,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1]
+        shard: [0, 1, 2]
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -163,7 +163,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           SELECTION: ${{ inputs.selection }}
           SHARD_INDEX: ${{ matrix.shard }}
-          SHARD_COUNT: ${{ strategy.job-total || 2 }}
+          SHARD_COUNT: ${{ strategy.job-total || 3 }}
         run: |
           set -euo pipefail
           broad="$(jq -r 'if .broad == false then "false" else "true" end' <<< "$SELECTION")"
@@ -224,43 +224,37 @@ jobs:
       - name: Install authoritative API for the method/schema drift gate
         uses: ./.github/actions/python-workspace
 
-      - name: Check formatting with Prettier
+      # Each of these uses one processor, so together they take as long as the slowest.
+      # The steps below look for the bundle, so that a formatting mistake does not hide them.
+      - name: Check formatting, lint, types and unused files, and build the production bundle
         if: ${{ !cancelled() && steps.observatory_install.outcome == 'success' }}
-        run: npx prettier --check .
-
-      - name: Lint with ESLint
-        if: ${{ !cancelled() && steps.observatory_install.outcome == 'success' }}
-        run: npm run lint -- --max-warnings 0
-
-      - name: Type check with TypeScript
-        if: ${{ !cancelled() && steps.observatory_install.outcome == 'success' }}
-        run: npx tsc --noEmit
-
-      - name: Check for unused files and dependencies with knip
-        if: ${{ !cancelled() && steps.observatory_install.outcome == 'success' }}
-        run: npm run knip
-
-      - name: Build production bundle
-        if: ${{ !cancelled() && steps.observatory_install.outcome == 'success' }}
-        id: observatory_build
-        run: npm run build
+        run: >-
+          ${{ github.workspace }}/scripts/run-parallel
+          "Prettier" "npx prettier --check ."
+          "ESLint" "npm run lint -- --max-warnings 0"
+          "TypeScript" "npx tsc --noEmit"
+          "knip" "npm run knip"
+          "Production bundle" "npm run build"
 
       - name: Verify production cache headers and request body limits
-        if: ${{ !cancelled() && steps.observatory_build.outcome == 'success' }}
+        if: ${{ !cancelled() && hashFiles('packages/phlo-observatory/src/phlo_observatory/.output/server/index.mjs') != '' }}
         run: npm run test:cache
 
-      - name: Run tests
-        if: ${{ !cancelled() && steps.observatory_install.outcome == 'success' }}
-        run: npm test
-
       - name: Install pinned browser driver with runner Chrome
-        if: ${{ !cancelled() && steps.observatory_build.outcome == 'success' }}
+        if: ${{ !cancelled() && hashFiles('packages/phlo-observatory/src/phlo_observatory/.output/server/index.mjs') != '' }}
+        id: browser_driver
         run: ${{ github.workspace }}/scripts/install_browser_driver.sh
-      - name: Smoke the built Node app against the controlled authenticated API
-        if: ${{ !cancelled() && steps.observatory_build.outcome == 'success' }}
+      # The smoke test mostly waits for pages, so the tests lose little by running beside it.
+      # Without a bundle or a driver only the tests run, and the smoke test counts as failed.
+      - name: Run tests, and smoke the built Node app against the controlled authenticated API
+        if: ${{ !cancelled() && steps.observatory_install.outcome == 'success' }}
         env:
+          BROWSER_DRIVER: ${{ steps.browser_driver.outcome }}
           SMOKE_ARTIFACT_DIR: ${{ github.workspace }}/test-results/browser
-        run: node scripts/browser-smoke.mjs
+        run: >-
+          ${{ github.workspace }}/scripts/run-parallel
+          "Tests" "npm test"
+          "Browser smoke test" "test '$BROWSER_DRIVER' = success && node scripts/browser-smoke.mjs"
       - name: Upload built browser smoke evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

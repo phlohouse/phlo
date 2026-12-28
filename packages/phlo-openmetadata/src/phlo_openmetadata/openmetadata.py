@@ -27,9 +27,10 @@ import re
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from typing import Any
-from urllib.parse import urljoin
+from urllib.parse import quote, urljoin
 
 import requests
+from phlo.hooks import LineageEvent, QualityResultEvent
 from phlo.logging import get_logger
 from phlo.utils import compact_dict
 from requests import exceptions as requests_exceptions
@@ -88,25 +89,6 @@ class OpenMetadataTable:
                 "tags": self.tags,
                 "sourceUrl": self.sourceUrl,
                 "location": self.location,
-            }
-        )
-
-
-@dataclass(slots=True)
-class OpenMetadataLineageEdge:
-    """Lineage edge between two OpenMetadata entities."""
-
-    fromEntity: str
-    toEntity: str
-    description: str | None = None
-
-    def to_dict(self) -> dict[str, Any]:
-        """Convert to dict for API submission."""
-        return compact_dict(
-            {
-                "fromEntity": self.fromEntity,
-                "toEntity": self.toEntity,
-                "description": self.description,
             }
         )
 
@@ -302,53 +284,11 @@ class OpenMetadataClient:
 
         """
         try:
-            return self._request("GET", endpoint)
+            return self._request("GET", endpoint, log_errors=False)
         except requests_exceptions.HTTPError as e:
             if e.response is not None and e.response.status_code == 404:
                 return None
             raise
-
-    def _get_optional_any(self, endpoints: list[str]) -> dict[str, Any] | None:
-        """GET the first available endpoint, returning None if all are missing."""
-        for endpoint in endpoints:
-            try:
-                return self._request("GET", endpoint)
-            except requests_exceptions.HTTPError as e:
-                if e.response is not None and e.response.status_code == 404:
-                    continue
-                raise
-        return None
-
-    def _request_fallback(
-        self,
-        attempts: list[tuple[str, str]],
-        *,
-        data: dict[str, Any] | None = None,
-        params: dict[str, Any] | None = None,
-        retry_statuses: tuple[int, ...] = (404, 405),
-        log_errors: bool = True,
-    ) -> dict[str, Any]:
-        """Try multiple request targets, falling back on specific statuses.
-
-        Returns the response from the first successful attempt. Raises:
-        requests_exceptions.HTTPError when all attempts fail.
-
-        """
-        last_exc: requests_exceptions.HTTPError | None = None
-        for method, endpoint in attempts:
-            try:
-                return self._request(
-                    method, endpoint, data=data, params=params, log_errors=log_errors
-                )
-            except requests_exceptions.HTTPError as exc:
-                status = exc.response.status_code if exc.response is not None else None
-                if status in retry_statuses:
-                    last_exc = exc
-                    continue
-                raise
-        if last_exc:
-            raise last_exc
-        return {}
 
     @staticmethod
     def _sanitize_name(value: str) -> str:
@@ -359,16 +299,6 @@ class OpenMetadataClient:
         cleaned = re.sub(r"[^A-Za-z0-9_]", "_", value).strip("_")
         return cleaned or "phlo"
 
-    @staticmethod
-    def _build_entity_link(table_fqn: str, column: str | None = None) -> str:
-        """Build an OpenMetadata entityLink string for a table, optionally
-        scoped to a single column.
-
-        """
-        if column:
-            return f"<#E::table::{table_fqn}::columns::{column}>"
-        return f"<#E::table::{table_fqn}>"
-
     def health_check(self) -> bool:
         """Check if OpenMetadata is reachable and healthy, returning True
         when healthy and False otherwise.
@@ -378,7 +308,9 @@ class OpenMetadataClient:
         for endpoint in endpoints:
             try:
                 response = self.session.request(
-                    "GET", urljoin(self.base_url + "/", endpoint.lstrip("/"))
+                    "GET",
+                    urljoin(self.base_url + "/", endpoint.lstrip("/")),
+                    timeout=self.timeout,
                 )
                 if response.status_code == 200:
                     return True
@@ -529,19 +461,6 @@ class OpenMetadataClient:
             return f"{service_name}.{database_name}.{schema_name}"
         return schema_name
 
-    def search_tables(self, query: str, limit: int = 100) -> list[dict[str, Any]]:
-        """Search for tables matching a query, returning at most ``limit``
-        matching table entities.
-
-        """
-        result = self._request(
-            "GET",
-            "/v1/search/query",
-            params={"q": query, "index": "table_search_index", "size": limit},
-        )
-        hits = result.get("hits", {}).get("hits", [])
-        return [hit.get("_source", {}) for hit in hits]
-
     def create_or_update_table(
         self,
         schema_name: str,
@@ -578,263 +497,118 @@ class OpenMetadataClient:
         # OpenMetadata expects CreateTable schema (no id) for upserts via PUT.
         return self._request("PUT", "/v1/tables", data=payload)
 
-    def create_lineage(
-        self, from_fqn: str, to_fqn: str, description: str | None = None
-    ) -> dict[str, Any]:
-        """Create a lineage edge between two table entities, referencing
-        them by id when they exist and by fully qualified name otherwise;
-        ``description`` is optional. Returns the lineage creation result.
+    def full_name(self, table: str) -> str:
+        """Name a table as OpenMetadata does: ``service.database.schema.table``.
 
+        phlo's own events say ``schema.table``, or ``database.schema.table`` where
+        a query engine named it.
         """
-        from_entity = self.get_table(from_fqn) or {}
-        to_entity = self.get_table(to_fqn) or {}
-        from_ref: dict[str, Any] = {"type": "table"}
-        to_ref: dict[str, Any] = {"type": "table"}
-        if isinstance(from_entity.get("id"), str):
-            from_ref["id"] = from_entity["id"]
-        else:
-            from_ref["fullyQualifiedName"] = from_fqn
-        if isinstance(to_entity.get("id"), str):
-            to_ref["id"] = to_entity["id"]
-        else:
-            to_ref["fullyQualifiedName"] = to_fqn
+        parts = table.split(".")
+        if not self.service_name or not self.database_name:
+            return table
+        if len(parts) == 2:
+            return f"{self.service_name}.{self.database_name}.{table}"
+        if len(parts) == 3 and parts[0] == self.database_name:
+            return f"{self.service_name}.{table}"
+        return table
 
-        edge: dict[str, Any] = {"fromEntity": from_ref, "toEntity": to_ref}
-        if description:
-            edge["description"] = description
-
-        payload = {
-            "edge": {
-                **edge,
-            }
-        }
+    def create_lineage(self, from_table: str, to_table: str) -> dict[str, Any]:
+        """Draw an edge between two tables. Raises LookupError when one is not there yet."""
+        ends = []
+        for table in (from_table, to_table):
+            name = self.full_name(table)
+            entity = self.get_table(name)
+            if entity is None:
+                raise LookupError(f"OpenMetadata has no table {name}")
+            ends.append({"type": "table", "id": entity["id"]})
+        payload = {"edge": {"fromEntity": ends[0], "toEntity": ends[1]}}
         return self._request("PUT", "/v1/lineage", data=payload)
 
-    def list_databases(self) -> list[dict[str, Any]]:
-        """List databases from OpenMetadata, returning an empty list when
-        the request fails.
-
-        """
-        try:
-            result = self._request("GET", "/v1/databases")
-            data = result.get("data", [])
-            return data if isinstance(data, list) else []
-        except Exception as exc:
-            logger.warning("openmetadata_list_databases_failed", error=str(exc))
-            return []
-
-    def add_owner(self, table_fqn: str, owner_name: str) -> dict[str, Any]:
-        """Set the owner of a table entity, returning the updated table.
-        Raises: ValueError when the table is not found.
-
-        """
-        entity = self.get_table(table_fqn)
-        if not entity:
-            raise ValueError(f"Table not found: {table_fqn}")
-
-        payload = dict(entity)
-        payload["owner"] = {"name": owner_name, "type": "user"}
-
-        return self._request("PUT", "/v1/tables", data=payload)
-
-    def create_test_definition(
-        self,
-        test_name: str,
-        test_type: str | None = None,
-        description: str | None = None,
-        *,
-        entity_type: str | None = None,
-        parameter_definition: list[dict[str, Any]] | None = None,
-        test_platforms: list[str] | None = None,
-    ) -> dict[str, Any]:
-        """Create a test definition in OpenMetadata, returning the created
-        or already-existing definition entity. ``test_type`` (e.g. nullCheck,
-        rangeCheck) applies to the legacy API schema; ``entity_type`` is
-        TABLE or COLUMN.
-
-        """
-        resolved_description = description or f"Phlo test definition: {test_name}"
-        # OpenMetadata renamed the test-definition API across versions. Try the
-        # current schema first, then fall back to the legacy "testType" payload;
-        # a 409 means the definition already exists under either schema.
-        sanitized_name = self._sanitize_name(test_name)
-        data_new: dict[str, Any] = {
-            "name": sanitized_name,
+    def create_test_definition(self, test_name: str) -> dict[str, Any]:
+        """Create or update the definition of a check on a whole table."""
+        payload = {
+            "name": self._sanitize_name(test_name),
             "displayName": test_name,
-            "entityType": entity_type or "TABLE",
-            "description": resolved_description,
-            "testPlatforms": test_platforms or ["OpenMetadata"],
+            "entityType": "TABLE",
+            "description": f"phlo check: {test_name}",
+            "testPlatforms": ["Other"],
         }
-        if parameter_definition is not None:
-            data_new["parameterDefinition"] = parameter_definition
-        data_new = compact_dict(data_new)
+        return self._request("PUT", "/v1/dataQuality/testDefinitions", data=payload)
 
-        data_legacy: dict[str, Any] = {
-            "name": sanitized_name,
+    def create_test_case(self, table: str, test_name: str) -> dict[str, Any]:
+        """Create or update the case of a check on one table, and return it."""
+        name = self._sanitize_name(test_name)
+        payload = {
+            "name": name,
             "displayName": test_name,
-            "testType": test_type,
-            "description": resolved_description,
+            "entityLink": f"<#E::table::{self.full_name(table)}>",
+            "testDefinition": name,
         }
-        if parameter_definition is not None:
-            data_legacy["parameterDefinition"] = parameter_definition
-        data_legacy = compact_dict(data_legacy)
-
-        try:
-            return self._request_fallback(
-                [("POST", "/v1/dataQuality/testDefinitions"), ("POST", "/v1/testDefinitions")],
-                data=data_new,
-            )
-        except requests_exceptions.HTTPError as exc:
-            status = exc.response.status_code if exc.response is not None else None
-            if status == 409:
-                existing = self.get_test_definition(sanitized_name)
-                return existing or {}
-            if status in (400, 404):
-                return self._request("POST", "/v1/testDefinitions", data=data_legacy)
-            raise
-
-    def get_test_definition(self, name: str) -> dict[str, Any] | None:
-        """Get a test definition by name, or None if not found."""
-        sanitized_name = self._sanitize_name(name)
-        return self._get_optional_any(
-            [
-                f"/v1/dataQuality/testDefinitions/name/{sanitized_name}",
-                f"/v1/testDefinitions/name/{sanitized_name}",
-            ]
-        )
-
-    def get_test_suite(self, name: str) -> dict[str, Any] | None:
-        """Get a test suite by name, or None if not found."""
-        return self._get_optional_any([f"/v1/dataQuality/testSuites/name/{name}"])
-
-    def create_test_suite(
-        self,
-        name: str,
-        table_fqn: str,
-        description: str | None = None,
-    ) -> dict[str, Any]:
-        """Create a test suite associated with a table, returning the
-        created suite entity. An empty name defaults to
-        ``<table_fqn>.testSuite``.
-
-        """
-        suite_name = name or f"{table_fqn}.testSuite"
-        data: dict[str, Any] = {
-            "name": suite_name,
-            "basicEntityReference": table_fqn,
-            "description": description,
-        }
-        data = compact_dict(data)
-        return self._request("POST", "/v1/dataQuality/testSuites", data=data)
-
-    def ensure_test_suite(
-        self,
-        name: str,
-        table_fqn: str,
-        description: str | None = None,
-    ) -> dict[str, Any]:
-        """Ensure a test suite exists for a table, returning the existing or
-        created suite entity.
-
-        """
-        suite_name = name or f"{table_fqn}.testSuite"
-        existing = self.get_test_suite(suite_name)
-        if existing:
-            return existing
-        try:
-            return self.create_test_suite(suite_name, table_fqn, description=description)
-        except requests_exceptions.HTTPError as exc:
-            status = exc.response.status_code if exc.response is not None else None
-            if status == 409:
-                existing = self.get_test_suite(suite_name)
-                return existing or {"name": suite_name}
-            raise
-
-    def create_test_case(
-        self,
-        test_case_name: str,
-        table_fqn: str,
-        test_definition_name: str,
-        parameters: dict[str, Any] | None = None,
-        description: str | None = None,
-        *,
-        entity_link: str | None = None,
-        test_suite_name: str | None = None,
-    ) -> dict[str, Any]:
-        """Create a test case for a table, returning the created test case
-        entity. ``parameters`` become parameter values and ``entity_link``
-        overrides the derived entity link.
-
-        """
-        sanitized_case_name = self._sanitize_name(test_case_name)
-        payload: dict[str, Any] = {
-            "name": sanitized_case_name,
-            "displayName": sanitized_case_name,
-            "entityLink": entity_link or self._build_entity_link(table_fqn),
-            "testDefinition": self._sanitize_name(test_definition_name),
-            "description": description,
-        }
-        if parameters:
-            payload["parameterValues"] = [
-                {"name": k, "value": str(v)} for k, v in parameters.items()
-            ]
-
-        try:
-            return self._request_fallback(
-                [("POST", "/v1/dataQuality/testCases"), ("POST", "/v1/testCases")],
-                data=payload,
-            )
-        except requests_exceptions.HTTPError as exc:
-            status = exc.response.status_code if exc.response is not None else None
-            if status in (400, 404, 409):
-                # Some OpenMetadata versions reject bare definition names; resolve
-                # the server-side FQN and retry once before giving up.
-                test_def = self.get_test_definition(test_definition_name)
-                if isinstance(test_def, dict):
-                    test_def_fqn = test_def.get("fullyQualifiedName") or test_def.get("name")
-                    if isinstance(test_def_fqn, str):
-                        payload["testDefinition"] = test_def_fqn
-                return self._request_fallback(
-                    [("POST", "/v1/dataQuality/testCases"), ("POST", "/v1/testCases")],
-                    data=payload,
-                )
-            raise
+        return self._request("PUT", "/v1/dataQuality/testCases", data=payload)
 
     def publish_test_result(
         self,
         test_case_fqn: str,
-        result: str,
-        test_execution_date: datetime,
-        result_value: str | None = None,
+        *,
+        passed: bool,
+        at: datetime,
+        metric_value: object = None,
     ) -> dict[str, Any]:
-        """Publish a test execution result ('Success' or 'Failed') for a
-        test case, returning the response, or an empty dict when no result
-        endpoint is available.
-
-        """
-        data = {
-            "result": result,
-            "testCaseStatus": result,
-            "timestamp": int(test_execution_date.timestamp() * 1000),
-            "result_value": result_value,
+        """Add one outcome to the history of a test case."""
+        status = "Success" if passed else "Failed"
+        values = [] if metric_value is None else [{"name": "value", "value": str(metric_value)}]
+        payload = {
+            "timestamp": int(at.timestamp() * 1000),
+            "testCaseStatus": status,
+            "result": status,
+            "testResultValue": values,
         }
-        # Result endpoints moved between OpenMetadata versions. A missing
-        # endpoint (404/405, or a 500 carrying "Not Found") is skipped rather
-        # than failing the whole sync: result publishing is best-effort.
-        attempts = [
-            ("PUT", f"/v1/dataQuality/testCases/{test_case_fqn}/testCaseResult"),
-            ("POST", f"/v1/testCases/{test_case_fqn}/testCaseResult"),
-            ("PUT", f"/v1/testCases/{test_case_fqn}/testCaseResult"),
-        ]
-        try:
-            return self._request_fallback(attempts, data=data, log_errors=False)
-        except requests_exceptions.HTTPError as exc:
-            status = exc.response.status_code if exc.response is not None else None
-            body = exc.response.text if exc.response is not None else ""
-            if status in (404, 405) or (status == 500 and "Not Found" in body):
-                logger.info("OpenMetadata test result endpoint unavailable, skipping.")
-                return {}
-            raise
+        name = quote(test_case_fqn, safe="")
+        return self._request(
+            "POST", f"/v1/dataQuality/testCases/testCaseResults/{name}", data=payload
+        )
+
+    def publish_quality_result(self, event: QualityResultEvent) -> None:
+        """Record a check of phlo's as a test of its table, with this outcome.
+
+        The check of a whole pipeline run is about no single table, so it is left out.
+        Raises ValueError when any other event does not say which table was checked.
+        """
+        if event.asset_key == "__pipeline__":
+            return
+        table = _table_of(event)
+        if table is None:
+            raise ValueError(f"The result of {event.check_name} names no table")
+        self.create_test_definition(event.check_name)
+        test_case = self.create_test_case(table, event.check_name)
+        self.publish_test_result(
+            test_case["fullyQualifiedName"],
+            passed=event.passed,
+            at=event.timestamp,
+            metric_value=event.metadata.get("metric_value"),
+        )
+
+    def publish_lineage(self, event: LineageEvent) -> dict[str, int]:
+        """Draw the edges between tables, and count those that could not be drawn.
+
+        dbt's edges name assets; ``relations`` of the event says which table each builds.
+        """
+        relations = event.metadata.get("relations") or {}
+        counts = {"synced": 0, "failed": 0}
+        for ends in event.edges:
+            from_table, to_table = (relations.get(end, end) for end in ends)
+            try:
+                self.create_lineage(from_table, to_table)
+                counts["synced"] += 1
+            except (requests_exceptions.RequestException, LookupError) as exc:
+                counts["failed"] += 1
+                logger.warning(
+                    "openmetadata_lineage_sync_failed",
+                    from_table=from_table,
+                    to_table=to_table,
+                    error=str(exc),
+                )
+        return counts
 
     def close(self) -> None:
         """Close underlying HTTP session.
@@ -843,10 +617,11 @@ class OpenMetadataClient:
         """
         self.session.close()
 
-    @staticmethod
-    def format_timestamp(dt: datetime) -> str:
-        """Format a datetime as an ISO 8601 string with a Z suffix for
-        OpenMetadata.
 
-        """
-        return dt.isoformat() + "Z"
+def _table_of(event: QualityResultEvent) -> str | None:
+    """Return the table that an event names, or its asset, which is named after its table."""
+    for key in ("table_fqn", "table_name", "table"):
+        value = event.metadata.get(key)
+        if isinstance(value, str) and value:
+            return value
+    return event.asset_key or None
