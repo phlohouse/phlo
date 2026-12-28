@@ -20,6 +20,7 @@ from pathlib import Path
 from pydantic import BaseModel, ValidationError
 
 from phlo.config.project import load_project_model, runs_without_containers
+from phlo.hosting.machine import on_host
 from phlo.hostjobs import store, usage
 from phlo.process_lock import lock_file, lock_is_free
 
@@ -53,8 +54,11 @@ class Target:
 
 
 def are_on(root: Path) -> bool:
-    """Whether this project wants names. In containers, that is for a proxy such as Traefik."""
-    return runs_without_containers(root) and load_project_model(root).names
+    """Whether this project wants names. In containers, that is for a proxy such as Traefik.
+
+    Nobody has a browser on a machine of ``phlo host add``.
+    """
+    return runs_without_containers(root) and not on_host(root) and load_project_model(root).names
 
 
 def _folder() -> Path:
