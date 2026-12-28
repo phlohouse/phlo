@@ -490,7 +490,7 @@ def build_dags(
     for dag in platform.platform_dags(asset_list, frozenset(dags)):
         _add_dag(dags, dag)
 
-    logger.info(
+    logger.debug(
         "airflow_dags_built",
         asset_count=len(asset_list),
         dag_count=len(dags),

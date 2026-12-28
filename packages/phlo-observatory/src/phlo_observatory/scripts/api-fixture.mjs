@@ -1149,6 +1149,20 @@ export function startApiFixture({
           observed_at: new Date().toISOString(),
           response_time_seconds: 0.012,
           definition_state: 'configured',
+          page:
+            id === 'reports'
+              ? {
+                  title: 'Reports',
+                  port: 10007,
+                  path: '/',
+                  scheme: 'http',
+                  open_to_others: false,
+                  public_url: null,
+                  first: 'Sign in as ada.',
+                  password: null,
+                  inside: false,
+                }
+              : null,
         })),
         dagster_location: 'fixture-location',
         nessie_ref: ref,

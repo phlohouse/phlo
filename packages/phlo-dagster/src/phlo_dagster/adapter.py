@@ -1123,6 +1123,15 @@ def _execute_asset(
                 if run_results is not None:
                     # A grouped build already did the work; this step only reports it.
                     step_event.set(**measured_work(results))
+                # Materializations are reported after the step ends, so it says itself what it wrote.
+                written = [
+                    rows
+                    for item in results
+                    if isinstance(item, MaterializeResult)
+                    and (rows := phlo_observe.rows_written(item.metadata)) is not None
+                ]
+                if written:
+                    step_event.set(rows=sum(written))
                 _report_asset_results(context, spec, runtime, results)
         except Exception as exc:
             if not results:

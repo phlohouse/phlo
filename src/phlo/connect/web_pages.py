@@ -1,0 +1,64 @@
+"""Where a person's browser finds the web page of each service that has one."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+from phlo.connect.context import ConnectContext, PublishedPort
+from phlo.plugins.compose.gateway import GATEWAY_SERVICE, entrypoint_port
+from phlo.plugins.discovery.services import ServiceDefinition
+
+
+@dataclass(frozen=True, slots=True)
+class WebAddress:
+    """A service's web page, on the computer that the lakehouse runs on."""
+
+    title: str
+    port: int
+    path: str
+    # http, or https where the service has a certificate of the project's own.
+    scheme: str
+    # Whether other computers can reach that port, or only this one.
+    open_to_others: bool
+    # The whole address, for a project that gave the page one of its own.
+    public_url: str | None
+    first: str | None
+    password: str | None
+    inside: bool
+
+
+def web_addresses(
+    context: ConnectContext, known: Mapping[str, ServiceDefinition]
+) -> dict[str, WebAddress]:
+    """The page of each service of the project whose port is published, by service."""
+    found = {}
+    for name in context.services:
+        service = known.get(name)
+        if service is None or (page := service.web_page) is None:
+            continue
+        own = context.published_port(name, page.port)
+        published = own or _through_sign_in(context, name, page.port)
+        if published is None:
+            continue
+        public = context.env.get(page.public_url or "", "").strip()
+        certified = own is not None and context.tls and service.tls.get("certificate") is True
+        found[name] = WebAddress(
+            title=page.title,
+            port=published.port,
+            path=page.path,
+            scheme="https" if certified else "http",
+            open_to_others=not published.loopback_only,
+            public_url=public if public.startswith(("http://", "https://")) else None,
+            first=page.first,
+            password=page.password,
+            inside=page.inside,
+        )
+    return found
+
+
+def _through_sign_in(context: ConnectContext, name: str, port: int) -> PublishedPort | None:
+    """The port at which the sign-in in front of the lakehouse publishes the page."""
+    gateway = context.services.get(GATEWAY_SERVICE)
+    listens = entrypoint_port(gateway, name, port) if gateway else None
+    return context.published_port(GATEWAY_SERVICE, listens) if listens else None

@@ -71,7 +71,7 @@ def pandera_to_delta(
 
         arrow_schema = pandera_to_delta(EventSchema)
     """
-    logger.info(
+    logger.debug(
         "delta_schema_conversion_started",
         schema_name=pandera_schema.__name__,
         add_dlt_metadata=add_dlt_metadata,
@@ -87,7 +87,7 @@ def pandera_to_delta(
     if add_phlo_metadata:
         _append_missing(fields, _PHLO_METADATA_FIELDS)
 
-    logger.info(
+    logger.debug(
         "delta_schema_conversion_finished",
         schema_name=pandera_schema.__name__,
         total_field_count=len(fields),

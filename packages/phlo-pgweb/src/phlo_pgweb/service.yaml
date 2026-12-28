@@ -11,9 +11,12 @@ tool:
   group: run
   shows: >-
     A website of its own. It does not ask who you are, and it can change and delete what it shows.
-    Nothing new in Observatory.
+    Observatory's menu opens it.
   keeps: The database itself stays as it is.
   opens: "8081"
+
+web_page:
+  inside: true
 
 image: sosedoff/pgweb:0.17.0@sha256:a5256d416e2e8b92d69a4459058e3eca33a9f075d8325491644411d0bc3bd70b
 

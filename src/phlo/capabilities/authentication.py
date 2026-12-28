@@ -16,10 +16,13 @@ import hmac
 import ipaddress
 import json
 import secrets
+import threading
 import time
 from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
+from functools import lru_cache
+from time import monotonic
 from typing import Any
 
 from phlo.capabilities.interfaces import (
@@ -125,7 +128,11 @@ def _log_auth_event(
     auth_method: str | None = None,
     **extra: Any,
 ) -> None:
-    """Log authentication event for audit purposes."""
+    """Log a refused request, or a person's sign-in.
+
+    Every request authenticates, and one page sends dozens, so a success is logged once per
+    sign-in. The rest are kept for debugging: ``api.audit`` is what records each access.
+    """
     log_args = {
         "event_type": event_type,
         "reason_code": reason_code,
@@ -143,8 +150,43 @@ def _log_auth_event(
     log_args.update(extra)
 
     event_name = f"authentication_{event_type}"
-    log_fn = logger.info if event_type == "success" else logger.warning
-    log_fn(event_name, **log_args)
+    if event_type != "success":
+        logger.warning(event_name, **log_args)
+    elif principal is not None and _sign_ins.is_new(provider_name, principal):
+        logger.info(event_name, **log_args)
+    else:
+        logger.debug(event_name, **log_args)
+
+
+class _SignIns:
+    """The sign-ins this process has seen, to tell a new one from the next request."""
+
+    # No provider tells when a person leaves. Who was away this long has signed in again.
+    away_seconds = 3600.0
+    most = 10_000
+
+    def __init__(self) -> None:
+        self._seen: dict[tuple[str, ...], float] = {}
+        self._lock = threading.Lock()
+
+    def is_new(self, provider: str, principal: AuthPrincipal) -> bool:
+        """Whether this request is the first of a sign-in; never for the user without one."""
+        if principal.attributes.get("mode") == "development":
+            return False
+        # What an identity provider keeps the same while it renews the token of one sign-in.
+        session = principal.claims.get("sid") or principal.claims.get("auth_time") or ""
+        key = (provider, principal.issuer or "", principal.subject, str(session))
+        now = monotonic()
+        with self._lock:
+            last = self._seen.pop(key, None)
+            # The one seen longest ago is first, so that the oldest leave.
+            self._seen[key] = now
+            if len(self._seen) > self.most:
+                del self._seen[next(iter(self._seen))]
+        return last is None or now - last > self.away_seconds
+
+
+_sign_ins = _SignIns()
 
 
 def bearer_token(authorization: str) -> str | None:
@@ -844,6 +886,32 @@ def base64url_decode(data: str | bytes) -> bytes:
     return base64.urlsafe_b64decode(data)
 
 
+@lru_cache(maxsize=8)  # Once in a process, however often its providers are registered.
+def _say_no_sign_in(regulated: bool, environment: str) -> None:
+    """Say loudly what it means that nobody signs in.
+
+    No sign-in (the default, or `--no-auth`) is the operator's choice in any environment.
+    """
+    logger.warning(
+        "auth_dev_mode_active",
+        reason="All requests authenticate as dev_user with admin privileges",
+        # A notice about how the project is set up, not about one run.
+        standing=True,
+    )
+    if regulated or environment not in {"dev", "development", "local", "test"}:
+        # An explicit PHLO_AUTH_DEV_MODE is the user's choice; honour it loudly.
+        logger.warning(
+            "auth_dev_mode_in_protected_environment",
+            regulated=regulated,
+            environment=environment,
+            reason=(
+                "PHLO_AUTH_DEV_MODE is enabled in "
+                + ("regulated mode" if regulated else f"environment {environment!r}")
+                + ": anyone who can reach this service is signed in as an admin"
+            ),
+        )
+
+
 def _load_static_config() -> tuple[dict[str, dict[str, Any]], bool]:
     """Load static authentication configuration from env first, then phlo.yaml."""
     static_config = _authentication_subconfig("static")
@@ -866,28 +934,9 @@ def _load_static_config() -> tuple[dict[str, dict[str, Any]], bool]:
     from phlo.security.mode import is_regulated
 
     if dev_mode:
-        # No sign-in (the default, or `--no-auth`) is the operator's choice in
-        # any environment; say loudly what it means.
-        regulated = is_regulated()
-        environment = get_process_settings().get("PHLO_ENVIRONMENT", "dev").lower()
-        logger.warning(
-            "auth_dev_mode_active",
-            reason="All requests authenticate as dev_user with admin privileges",
-            # A notice about how the project is set up, not about one run.
-            standing=True,
+        _say_no_sign_in(
+            is_regulated(), get_process_settings().get("PHLO_ENVIRONMENT", "dev").lower()
         )
-        if regulated or environment not in {"dev", "development", "local", "test"}:
-            # An explicit PHLO_AUTH_DEV_MODE is the user's choice; honour it loudly.
-            logger.warning(
-                "auth_dev_mode_in_protected_environment",
-                regulated=regulated,
-                environment=environment,
-                reason=(
-                    "PHLO_AUTH_DEV_MODE is enabled in "
-                    + ("regulated mode" if regulated else f"environment {environment!r}")
-                    + ": anyone who can reach this service is signed in as an admin"
-                ),
-            )
 
     users_json = get_process_settings().phlo_auth_static_users
     if users_json:

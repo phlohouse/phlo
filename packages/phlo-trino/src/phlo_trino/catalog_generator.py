@@ -66,7 +66,7 @@ def _filter_catalogs(catalogs: list[CatalogPlugin], target: str) -> list[Catalog
     for catalog in catalogs:
         if catalog.supports_target(target):
             filtered.append(catalog)
-            logger.info(
+            logger.debug(
                 "trino_catalog_discovered",
                 target=target,
                 catalog_name=catalog.catalog_name,

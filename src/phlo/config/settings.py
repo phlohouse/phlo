@@ -146,6 +146,11 @@ def _get_config(project_root: Path) -> Settings:
     return Settings()
 
 
+def reload_settings() -> None:
+    """Read the settings again on next use, after this process changed its own environment."""
+    _get_config.cache_clear()
+
+
 def get_settings(project_root: Path | str | None = None) -> Settings:
     """Get application settings.
 

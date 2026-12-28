@@ -23,6 +23,7 @@ Key Event Types:
     - :class:`PublishEvent`: Data publication events
     - :class:`TelemetryEvent`: Metrics and logging events
     - :class:`LogEvent`: Structured log records
+    - :class:`WorkEvent`: A run, step or stage that ended
 
 Example:
     ```python
@@ -361,3 +362,21 @@ class LogEvent(HookEvent):
     partition_key: str | None = None
     check_name: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(kw_only=True)
+class WorkEvent(HookEvent):
+    """A run, a step of it or a stage of a step that ended, with when it began.
+
+    ``timestamp`` is when it ended. ``correlation.span_id`` identifies this
+    piece of work, and ``parent_span_id`` the one it was part of; a run has
+    neither, and a step without a parent belongs to its run.
+    """
+
+    kind: str
+    name: str
+    outcome: str
+    started_at: datetime
+    parent_span_id: str | None = None
+    error: str | None = None
+    attributes: dict[str, Any] = field(default_factory=dict)

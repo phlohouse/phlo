@@ -174,7 +174,7 @@ def create_workflow_cmd(
             (unique_key, "Unique key field", "--unique-key"),
         ],
     )
-    logger.info(
+    logger.debug(
         "dlt_workflow_create_started",
         workflow_type=workflow_type,
         domain=domain,

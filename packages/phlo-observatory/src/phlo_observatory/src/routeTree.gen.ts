@@ -47,6 +47,7 @@ import { Route as AppExtensionsNameRouteImport } from './routes/_app/extensions.
 import { Route as AppFileTablesNewRouteImport } from './routes/_app/file-tables/new'
 import { Route as AppIncidentsIndexRouteImport } from './routes/_app/incidents/index'
 import { Route as AppIncidentsIncidentIdRouteImport } from './routes/_app/incidents/$incidentId'
+import { Route as AppOpenServiceRouteImport } from './routes/_app/open.$service'
 import { Route as AppPipelinesIndexRouteImport } from './routes/_app/pipelines/index'
 import { Route as AppPipelinesJobNameRouteImport } from './routes/_app/pipelines/$jobName'
 import { Route as AppPipelinesTimelineRouteImport } from './routes/_app/pipelines/timeline'
@@ -256,6 +257,11 @@ const AppIncidentsIncidentIdRoute = AppIncidentsIncidentIdRouteImport.update({
   path: '/incidents/$incidentId',
   getParentRoute: () => AppRoute,
 } as any)
+const AppOpenServiceRoute = AppOpenServiceRouteImport.update({
+  id: '/open/$service',
+  path: '/open/$service',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppPipelinesIndexRoute = AppPipelinesIndexRouteImport.update({
   id: '/pipelines/',
   path: '/pipelines/',
@@ -382,6 +388,7 @@ export interface FileRoutesByFullPath {
   '/extensions/$name': typeof AppExtensionsNameRoute
   '/file-tables/new': typeof AppFileTablesNewRoute
   '/incidents/$incidentId': typeof AppIncidentsIncidentIdRoute
+  '/open/$service': typeof AppOpenServiceRoute
   '/pipelines/$jobName': typeof AppPipelinesJobNameRoute
   '/pipelines/timeline': typeof AppPipelinesTimelineRoute
   '/runs/$runId': typeof AppRunsRunIdRoute
@@ -439,6 +446,7 @@ export interface FileRoutesByTo {
   '/extensions/$name': typeof AppExtensionsNameRoute
   '/file-tables/new': typeof AppFileTablesNewRoute
   '/incidents/$incidentId': typeof AppIncidentsIncidentIdRoute
+  '/open/$service': typeof AppOpenServiceRoute
   '/pipelines/$jobName': typeof AppPipelinesJobNameRoute
   '/pipelines/timeline': typeof AppPipelinesTimelineRoute
   '/runs/$runId': typeof AppRunsRunIdRoute
@@ -498,6 +506,7 @@ export interface FileRoutesById {
   '/_app/extensions/$name': typeof AppExtensionsNameRoute
   '/_app/file-tables/new': typeof AppFileTablesNewRoute
   '/_app/incidents/$incidentId': typeof AppIncidentsIncidentIdRoute
+  '/_app/open/$service': typeof AppOpenServiceRoute
   '/_app/pipelines/$jobName': typeof AppPipelinesJobNameRoute
   '/_app/pipelines/timeline': typeof AppPipelinesTimelineRoute
   '/_app/runs/$runId': typeof AppRunsRunIdRoute
@@ -557,6 +566,7 @@ export interface FileRouteTypes {
     | '/extensions/$name'
     | '/file-tables/new'
     | '/incidents/$incidentId'
+    | '/open/$service'
     | '/pipelines/$jobName'
     | '/pipelines/timeline'
     | '/runs/$runId'
@@ -614,6 +624,7 @@ export interface FileRouteTypes {
     | '/extensions/$name'
     | '/file-tables/new'
     | '/incidents/$incidentId'
+    | '/open/$service'
     | '/pipelines/$jobName'
     | '/pipelines/timeline'
     | '/runs/$runId'
@@ -672,6 +683,7 @@ export interface FileRouteTypes {
     | '/_app/extensions/$name'
     | '/_app/file-tables/new'
     | '/_app/incidents/$incidentId'
+    | '/_app/open/$service'
     | '/_app/pipelines/$jobName'
     | '/_app/pipelines/timeline'
     | '/_app/runs/$runId'
@@ -970,6 +982,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIncidentsIncidentIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/open/$service': {
+      id: '/_app/open/$service'
+      path: '/open/$service'
+      fullPath: '/open/$service'
+      preLoaderRoute: typeof AppOpenServiceRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/pipelines/': {
       id: '/_app/pipelines/'
       path: '/pipelines'
@@ -1131,6 +1150,7 @@ interface AppRouteChildren {
   AppExtensionsNameRoute: typeof AppExtensionsNameRoute
   AppFileTablesNewRoute: typeof AppFileTablesNewRoute
   AppIncidentsIncidentIdRoute: typeof AppIncidentsIncidentIdRoute
+  AppOpenServiceRoute: typeof AppOpenServiceRoute
   AppPipelinesJobNameRoute: typeof AppPipelinesJobNameRoute
   AppPipelinesTimelineRoute: typeof AppPipelinesTimelineRoute
   AppRunsRunIdRoute: typeof AppRunsRunIdRoute
@@ -1186,6 +1206,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppExtensionsNameRoute: AppExtensionsNameRoute,
   AppFileTablesNewRoute: AppFileTablesNewRoute,
   AppIncidentsIncidentIdRoute: AppIncidentsIncidentIdRoute,
+  AppOpenServiceRoute: AppOpenServiceRoute,
   AppPipelinesJobNameRoute: AppPipelinesJobNameRoute,
   AppPipelinesTimelineRoute: AppPipelinesTimelineRoute,
   AppRunsRunIdRoute: AppRunsRunIdRoute,

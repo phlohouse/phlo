@@ -29,6 +29,7 @@ import click
 import httpx
 
 from phlo.logging import get_logger
+from phlo.plugins.compose.generator import SERVICE_NAME_VARIABLE
 from phlo.plugins.discovery.services import ServiceDefinition
 
 logger = get_logger(__name__)
@@ -275,6 +276,8 @@ class NativeProcessManager:
                 }
             )
         env.update(overrides)
+        # Without a name of its own, every process's logs and traces say they are from "phlo".
+        env[SERVICE_NAME_VARIABLE] = overrides.get(SERVICE_NAME_VARIABLE) or service.name
 
         project_venv = self.project_root / ".venv"
         project_venv_bin = project_venv / "bin"

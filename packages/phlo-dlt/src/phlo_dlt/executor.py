@@ -628,7 +628,7 @@ class DltIngester(BaseIngester):
                 "parquet_path": str(parquet_paths[0]),
                 "parquet_path_count": len(parquet_paths),
             }
-            log_event(self.logger, "info", "pandera_contract_evaluation_started", **details)
+            log_event(self.logger, "debug", "pandera_contract_evaluation_started", **details)
             try:
                 evaluation = evaluate_pandera_contract_parquet_files(
                     parquet_paths,
@@ -642,7 +642,7 @@ class DltIngester(BaseIngester):
                 evaluation = PanderaContractEvaluation(False, 1, 0, [{"error": str(exc)}], str(exc))
             log_event(
                 self.logger,
-                "info" if evaluation.passed else "warning",
+                "debug" if evaluation.passed else "warning",
                 "pandera_contract_evaluation_passed"
                 if evaluation.passed
                 else "pandera_contract_evaluation_failed",
@@ -1023,7 +1023,7 @@ class DltIngester(BaseIngester):
             )
         )
 
-        log_event(self.logger, "info", "starting_ingestion", partition_key=partition_key)
+        log_event(self.logger, "debug", "starting_ingestion", partition_key=partition_key)
         start_time = time.time()
         evidence_resources: list[dict[str, Any]] = []
         source_identity: str | None = None
@@ -1261,7 +1261,7 @@ class DltIngester(BaseIngester):
             total_elapsed = time.time() - start_time
             log_event(
                 self.logger,
-                "info",
+                "debug",
                 "ingestion_completed",
                 partition_key=partition_key,
                 total_elapsed_seconds=total_elapsed,

@@ -208,7 +208,7 @@ def _register_quality_checks(
             )
             final_query = apply_partition_scope(sql_query, scope=scope)
             if partition_key and not full_table:
-                logger.info("validating_partition", partition_key=partition_key)
+                logger.debug("validating_partition", partition_key=partition_key)
 
             try:
                 final_query, scope = scope_query(runtime, sql_query, backend, scope)
@@ -500,7 +500,7 @@ def _register_schema_checks(
             )
             final_query = apply_partition_scope(sql_query, scope=scope)
             if partition_key and not full_table:
-                logger.info("validating_partition", partition_key=partition_key)
+                logger.debug("validating_partition", partition_key=partition_key)
 
             try:
                 final_query, scope = scope_query(runtime, sql_query, backend, scope)

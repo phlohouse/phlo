@@ -198,7 +198,7 @@ class AlertManager:
             if self.destinations.get(name) is not destination:
                 self._delivered = {receipt for receipt in self._delivered if receipt[1] != name}
             self.destinations[name] = destination
-        logger.info("alert_destination_registered", destination_name=name)
+        logger.debug("alert_destination_registered", destination_name=name)
 
     def send(
         self, alert: Alert, destinations: list[str] | None = None, *, channel: str | None = None

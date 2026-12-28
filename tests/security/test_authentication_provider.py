@@ -15,6 +15,7 @@ import pytest
 
 from phlo.capabilities import (
     RequestContext,
+    authentication,
     clear_all_capabilities,
 )
 from phlo.capabilities.authentication import (
@@ -29,13 +30,73 @@ from phlo.infrastructure.config import clear_config_cache
 
 
 @pytest.fixture(autouse=True)
-def clear_auth_providers():
+def clear_auth_providers(monkeypatch):
     """Clear auth providers before and after each test."""
     clear_all_capabilities()
     clear_config_cache()
+    authentication._say_no_sign_in.cache_clear()
+    monkeypatch.setattr(authentication, "_sign_ins", authentication._SignIns())
     yield
     clear_all_capabilities()
     clear_config_cache()
+
+
+def _said(recorder) -> list[tuple[str, str]]:
+    return [record[:2] for record in recorder.records]
+
+
+class TestWhatIsLogged:
+    """Every request authenticates, so what is logged must not grow with the requests."""
+
+    @pytest.fixture
+    def recorder(self, monkeypatch):
+        recorder = _RecordingLogger()
+        monkeypatch.setattr(authentication, "logger", recorder)
+        return recorder
+
+    @staticmethod
+    def _request(subject: str = "ada", **principal) -> None:
+        authentication._log_auth_event(
+            "success",
+            authentication.AuthPrincipal(subject=subject, principal_type="user", **principal),
+            "ok",
+            "oidc",
+        )
+
+    def test_a_sign_in_is_said_once_and_not_for_every_request(self, recorder):
+        for _ in range(3):
+            self._request(claims={"auth_time": 100})
+        self._request(claims={"auth_time": 200})
+        self._request("grace")
+
+        levels = [level for level, _ in _said(recorder)]
+        assert levels == ["info", "debug", "debug", "info", "info"]
+
+    def test_who_was_away_for_long_has_signed_in_again(self, recorder, monkeypatch):
+        now = [1000.0]
+        monkeypatch.setattr(authentication, "monotonic", lambda: now[0])
+        for later in (0, 3000, 3000, 3601):
+            now[0] += later
+            self._request()
+
+        assert [level for level, _ in _said(recorder)] == ["info", "debug", "debug", "info"]
+
+    def test_nobody_signs_in_without_a_sign_in(self, recorder):
+        StaticAuthenticationProvider(dev_mode=True).authenticate(RequestContext(headers={}))
+
+        assert _said(recorder) == [("debug", "authentication_success")]
+
+    def test_every_refused_request_is_a_warning(self, recorder):
+        for _ in range(2):
+            authentication._log_auth_event("failure", None, "bad_token", "oidc")
+
+        assert _said(recorder) == [("warning", "authentication_failure")] * 2
+
+    def test_that_nobody_signs_in_is_said_once(self, recorder):
+        for _ in range(3):
+            authentication._say_no_sign_in(False, "dev")
+
+        assert _said(recorder) == [("warning", "auth_dev_mode_active")]
 
 
 class TestStaticAuthenticationProvider:

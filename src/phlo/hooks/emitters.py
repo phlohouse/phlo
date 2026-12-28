@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -31,6 +32,9 @@ from phlo.hooks.events import (
 )
 from phlo.hooks.step_try import step_try_identity
 from phlo.logging import get_bound_correlation_context
+
+# Metrics that say how long the work took.
+_DURATIONS = frozenset({"duration_seconds", "total_elapsed_seconds", "elapsed_seconds"})
 
 
 def _merge_correlation(
@@ -66,6 +70,14 @@ class _ContextEmitterBase:
     def __init__(self, context, hook_bus: HookBus | None = None) -> None:
         self._context = context
         self._hook_bus = hook_bus or get_hook_bus()
+        self._began: float | None = None
+
+    def _timed(self, metrics: dict[str, Any] | None) -> dict[str, Any]:
+        """The metrics of ended work, with how long it took unless they say so already."""
+        metrics = dict(metrics or {})
+        if self._began is not None and not _DURATIONS & metrics.keys():
+            metrics["elapsed_seconds"] = time.monotonic() - self._began
+        return metrics
 
     def _emit_event(
         self,
@@ -153,6 +165,7 @@ class IngestionEventEmitter(_ContextEmitterBase):
 
     def emit_start(self, *, status: str = "started", event_id: str | None = None) -> None:
         """Emit an ingestion start event."""
+        self._began = time.monotonic()
         self._emit(
             event_type="ingestion.start", status=status, metrics=None, error=None, event_id=event_id
         )
@@ -169,7 +182,7 @@ class IngestionEventEmitter(_ContextEmitterBase):
         self._emit(
             event_type="ingestion.end",
             status=status,
-            metrics=metrics,
+            metrics=self._timed(metrics),
             error=error,
             event_id=event_id,
         )
@@ -234,6 +247,7 @@ class TransformEventEmitter(_ContextEmitterBase):
 
     def emit_start(self, *, status: str = "started", event_id: str | None = None) -> None:
         """Emit a transform start event."""
+        self._began = time.monotonic()
         self._emit(
             event_type="transform.start", status=status, metrics=None, error=None, event_id=event_id
         )
@@ -250,7 +264,7 @@ class TransformEventEmitter(_ContextEmitterBase):
         self._emit(
             event_type="transform.end",
             status=status,
-            metrics=metrics,
+            metrics=self._timed(metrics),
             error=error,
             event_id=event_id,
         )
@@ -312,6 +326,7 @@ class PublishEventEmitter(_ContextEmitterBase):
 
     def emit_start(self, *, status: str = "started", event_id: str | None = None) -> None:
         """Emit a publish start event."""
+        self._began = time.monotonic()
         self._emit(
             event_type="publish.start", status=status, metrics=None, error=None, event_id=event_id
         )
@@ -326,7 +341,11 @@ class PublishEventEmitter(_ContextEmitterBase):
     ) -> None:
         """Emit a publish end event."""
         self._emit(
-            event_type="publish.end", status=status, metrics=metrics, error=error, event_id=event_id
+            event_type="publish.end",
+            status=status,
+            metrics=self._timed(metrics),
+            error=error,
+            event_id=event_id,
         )
 
     def _emit(

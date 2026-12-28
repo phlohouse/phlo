@@ -103,3 +103,46 @@ it('says what it could not search, and still finds the rest', async () => {
   ).toBeTruthy()
   expect(screen.getByRole('option', { name: /late-orders/ })).toBeTruthy()
 })
+
+it('opens another tool in a new tab, or says why it does not', async () => {
+  saved.mockResolvedValue([])
+  const opened = vi.spyOn(window, 'open').mockReturnValue(null)
+  const charts = {
+    service: 'charts',
+    title: 'Charts',
+    address: 'http://localhost:10007/',
+    shut: null,
+    inside: false,
+    first: null,
+    password: null,
+  }
+  const grids = { ...charts, service: 'grids', title: 'Grids' }
+  render(
+    <ActionAvailabilityProvider
+      env="sandbox"
+      initial={{ env: 'sandbox', actions: {} }}
+    >
+      <CommandPaletteProvider
+        env="sandbox"
+        menu={[]}
+        tools={[charts, { ...grids, shut: 'stopped' }]}
+      >
+        Page
+      </CommandPaletteProvider>
+    </ActionAvailabilityProvider>,
+  )
+  const pick = async (name: RegExp) => {
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'open' },
+    })
+    fireEvent.click(await screen.findByRole('option', { name }))
+  }
+  await pick(/Open Charts/)
+  expect(opened).toHaveBeenCalledWith(charts.address, '_blank', 'noopener')
+  await pick(/Open Grids.*Someone stopped Grids/)
+  expect(navigate).toHaveBeenCalledWith({
+    to: '/services',
+    search: { env: 'sandbox', pick: 'grids' },
+  })
+})

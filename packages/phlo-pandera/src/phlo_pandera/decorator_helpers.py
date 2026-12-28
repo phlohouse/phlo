@@ -287,7 +287,7 @@ def _load_data(
     """
     engine_name, engine = resolve_query_engine(runtime, backend)
     frame = load_frame(engine, query)
-    logger.info("loaded_quality_rows", engine=engine_name, row_count=len(frame))
+    logger.debug("loaded_quality_rows", engine=engine_name, row_count=len(frame))
     return frame
 
 

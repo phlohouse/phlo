@@ -148,7 +148,7 @@ def ensure_table(
     # possibly divergent initial version.
     try:
         dt = delta_table_cls(table_uri, storage_options=opts)
-        logger.info(
+        logger.debug(
             "delta_table_loaded",
             table_name=table_name,
             table_uri=table_uri,
@@ -156,7 +156,7 @@ def ensure_table(
         return dt
     except Exception:
         pass
-    logger.info(
+    logger.debug(
         "delta_table_creating",
         table_name=table_name,
         table_uri=table_uri,
@@ -207,7 +207,7 @@ def append_to_table(
     source_row_count = 0
     rows_inserted = 0
 
-    logger.info(
+    logger.debug(
         "delta_table_append_started",
         table_name=table_name,
         source=source_path,
@@ -241,7 +241,7 @@ def append_to_table(
         raise
 
     result = {"rows_inserted": rows_inserted, "rows_deleted": 0}
-    logger.info(
+    logger.debug(
         "delta_table_append_succeeded",
         table_name=table_name,
         source=source_path,
@@ -348,7 +348,7 @@ def merge_to_table(
     source_path = str(data_path)
     source_row_count = 0
 
-    logger.info(
+    logger.debug(
         "delta_table_merge_started",
         table_name=table_name,
         source=source_path,
@@ -418,7 +418,7 @@ def merge_to_table(
         "rows_updated": rows_updated,
         "rows_deleted": rows_deleted,
     }
-    logger.info(
+    logger.debug(
         "delta_table_merge_succeeded",
         table_name=table_name,
         source=source_path,
@@ -455,7 +455,7 @@ def overwrite_table(
     source_row_count = 0
     rows_inserted = 0
 
-    logger.info(
+    logger.debug(
         "delta_table_overwrite_started",
         table_name=table_name,
         source=source_path,
@@ -489,7 +489,7 @@ def overwrite_table(
         raise
 
     result = {"rows_inserted": rows_inserted, "rows_deleted": 0}
-    logger.info(
+    logger.debug(
         "delta_table_overwrite_succeeded",
         table_name=table_name,
         source=source_path,
@@ -521,7 +521,7 @@ def delete_rows_from_table(
     table_uri = _resolve_table_uri(table_name)
     opts = _default_storage_options(storage_options)
 
-    logger.info(
+    logger.debug(
         "delta_table_delete_started",
         table_name=table_name,
         predicate=predicate,
@@ -564,7 +564,7 @@ def expire_snapshots(
         print(result["note"])  # "Delta Lake does not support explicit snapshot expiration..."
 
     """
-    logger.info(
+    logger.debug(
         "delta_expire_snapshots_noop",
         table_name=table_name,
     )
@@ -595,7 +595,7 @@ def remove_orphan_files(
     table_uri = _resolve_table_uri(table_name)
     opts = _default_storage_options(storage_options)
 
-    logger.info(
+    logger.debug(
         "delta_vacuum_started",
         table_name=table_name,
         retain_hours=retain_hours,
@@ -727,7 +727,7 @@ def rollback_table_to_version(
     table_uri = _resolve_table_uri(table_name)
     opts = _default_storage_options(storage_options)
 
-    logger.info(
+    logger.debug(
         "delta_table_rollback_started",
         table_name=table_name,
         version=version,

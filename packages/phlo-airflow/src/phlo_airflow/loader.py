@@ -70,5 +70,5 @@ def phlo_dags(project_dir: str | Path | None = None) -> dict[str, Any]:
     os.environ.setdefault("PHLO_PROJECT_PATH", str(root))
     specs = load_workflow_specs(workflows)
     dags = build_dags(assets=specs.assets, checks=specs.checks, resources=specs.resources)
-    logger.info("airflow_project_dags_loaded", project=str(root), dags=len(dags))
+    logger.debug("airflow_project_dags_loaded", project=str(root), dags=len(dags))
     return dags

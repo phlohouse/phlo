@@ -66,11 +66,11 @@ class TestOtelHookPlugin:
     def test_registers_otel_hooks(self, plugin: OtelHookPlugin):
         """Test plugin registers all expected hook handlers.
 
-        Verifies that get_hooks() returns all 10 expected hook registrations
+        Verifies that get_hooks() returns all 11 expected hook registrations
         covering ingestion, transform, quality, lineage, publish, service
-        lifecycle, schema migration, data migration, telemetry, and log events."""
+        lifecycle, schema migration, data migration, telemetry, log, and work events."""
         hooks = plugin.get_hooks()
-        assert len(hooks) == 10
+        assert len(hooks) == 11
         names = {h.hook_name for h in hooks}
         assert names == {
             "otel_ingestion",
@@ -83,6 +83,7 @@ class TestOtelHookPlugin:
             "otel_data_migration",
             "otel_telemetry",
             "otel_log_record",
+            "otel_work",
         }
 
     @patch("phlo_otel.hooks_plugin.get_tracer")
@@ -90,7 +91,7 @@ class TestOtelHookPlugin:
         """Handlers must not start a span for an event type they do not own."""
         wrong = TransformEvent(event_type="transform.start", tool="dbt")
         plugin._handle_ingestion(wrong)
-        mock_tracer_fn.return_value.start_as_current_span.assert_not_called()
+        mock_tracer_fn.return_value.start_span.assert_not_called()
 
     @patch("phlo_otel.hooks_plugin.get_meter")
     @patch("phlo_otel.hooks_plugin.get_tracer")
@@ -100,10 +101,8 @@ class TestOtelHookPlugin:
         Verifies that _handle_ingestion creates a properly named span with
         correct attributes, and records both runs and rows counters."""
         mock_span = MagicMock()
-        mock_span.__enter__ = MagicMock(return_value=mock_span)
-        mock_span.__exit__ = MagicMock(return_value=False)
         mock_tracer = MagicMock()
-        mock_tracer.start_as_current_span.return_value = mock_span
+        mock_tracer.start_span.return_value = mock_span
         mock_tracer_fn.return_value = mock_tracer
 
         mock_counter = MagicMock()
@@ -121,8 +120,8 @@ class TestOtelHookPlugin:
         )
         plugin._handle_ingestion(event)
 
-        mock_tracer.start_as_current_span.assert_called_once()
-        call_args = mock_tracer.start_as_current_span.call_args
+        mock_tracer.start_span.assert_called_once()
+        call_args = mock_tracer.start_span.call_args
         assert "ingestion.glucose_entries" in call_args[0]
         assert call_args.kwargs["attributes"]["phlo.stage"] == "ingestion"
 
@@ -139,10 +138,8 @@ class TestOtelHookPlugin:
         Verifies that correlation information (run_id, partition_key, job_name)
         is properly propagated to span attributes and parent context."""
         mock_span = MagicMock()
-        mock_span.__enter__ = MagicMock(return_value=mock_span)
-        mock_span.__exit__ = MagicMock(return_value=False)
         mock_tracer = MagicMock()
-        mock_tracer.start_as_current_span.return_value = mock_span
+        mock_tracer.start_span.return_value = mock_span
         mock_tracer_fn.return_value = mock_tracer
 
         mock_meter = MagicMock()
@@ -165,7 +162,7 @@ class TestOtelHookPlugin:
 
         plugin._handle_ingestion(event)
 
-        _, kwargs = mock_tracer.start_as_current_span.call_args
+        _, kwargs = mock_tracer.start_span.call_args
         assert kwargs["context"] is not None
         mock_span.set_attribute.assert_any_call("phlo.run_id", "run-123")
         mock_span.set_attribute.assert_any_call("phlo.partition_key", "2026-03-08")
@@ -205,10 +202,8 @@ class TestOtelHookPlugin:
         Verifies that a rows_loaded value of 0 is properly recorded to the
         counter, rather than being treated as falsy and skipped."""
         mock_span = MagicMock()
-        mock_span.__enter__ = MagicMock(return_value=mock_span)
-        mock_span.__exit__ = MagicMock(return_value=False)
         mock_tracer = MagicMock()
-        mock_tracer.start_as_current_span.return_value = mock_span
+        mock_tracer.start_span.return_value = mock_span
         mock_tracer_fn.return_value = mock_tracer
 
         mock_runs_counter = MagicMock()
@@ -235,10 +230,8 @@ class TestOtelHookPlugin:
     def test_ingestion_records_duration_histogram(self, mock_tracer_fn, mock_meter_fn, plugin):
         """Test ingestion handler records duration histogram when available."""
         mock_span = MagicMock()
-        mock_span.__enter__ = MagicMock(return_value=mock_span)
-        mock_span.__exit__ = MagicMock(return_value=False)
         mock_tracer = MagicMock()
-        mock_tracer.start_as_current_span.return_value = mock_span
+        mock_tracer.start_span.return_value = mock_span
         mock_tracer_fn.return_value = mock_tracer
 
         mock_runs_counter = MagicMock()
@@ -270,10 +263,8 @@ class TestOtelHookPlugin:
     def test_quality_fail_sets_error_status(self, mock_tracer_fn, mock_meter_fn, plugin):
         """Test quality handler sets span status to ERROR on failure."""
         mock_span = MagicMock()
-        mock_span.__enter__ = MagicMock(return_value=mock_span)
-        mock_span.__exit__ = MagicMock(return_value=False)
         mock_tracer = MagicMock()
-        mock_tracer.start_as_current_span.return_value = mock_span
+        mock_tracer.start_span.return_value = mock_span
         mock_tracer_fn.return_value = mock_tracer
 
         mock_meter = MagicMock()
@@ -294,13 +285,13 @@ class TestOtelHookPlugin:
 
     @patch("phlo_otel.hooks_plugin.get_meter")
     @patch("phlo_otel.hooks_plugin.get_tracer")
-    def test_lineage_creates_span_and_counters(self, mock_tracer_fn, mock_meter_fn, plugin):
-        """Test lineage handler creates span and edge counters."""
+    def test_lineage_counts_and_takes_no_time_of_its_own(
+        self, mock_tracer_fn, mock_meter_fn, plugin
+    ):
+        """Lineage is counted, and is no span: it took no time."""
         mock_span = MagicMock()
-        mock_span.__enter__ = MagicMock(return_value=mock_span)
-        mock_span.__exit__ = MagicMock(return_value=False)
         mock_tracer = MagicMock()
-        mock_tracer.start_as_current_span.return_value = mock_span
+        mock_tracer.start_span.return_value = mock_span
         mock_tracer_fn.return_value = mock_tracer
 
         mock_events_counter = MagicMock()
@@ -319,17 +310,7 @@ class TestOtelHookPlugin:
 
         plugin._handle_lineage(event)
 
-        mock_tracer.start_as_current_span.assert_called_once_with(
-            "lineage.edges",
-            attributes={
-                "phlo.event_type": "lineage.edges",
-                "phlo.stage": "lineage",
-                "phlo.operation": "edges",
-                "phlo.edge_count": 2,
-                "phlo.asset_count": 2,
-            },
-            context=None,
-        )
+        mock_tracer.start_span.assert_not_called()
         mock_events_counter.add.assert_called_once_with(1, {"tool": "dbt", "target": "warehouse"})
         mock_edges_counter.add.assert_called_once_with(2, {"tool": "dbt", "target": "warehouse"})
 
@@ -338,10 +319,8 @@ class TestOtelHookPlugin:
     def test_publish_creates_span_and_counters(self, mock_tracer_fn, mock_meter_fn, plugin):
         """Test publish handler creates span and records metrics."""
         mock_span = MagicMock()
-        mock_span.__enter__ = MagicMock(return_value=mock_span)
-        mock_span.__exit__ = MagicMock(return_value=False)
         mock_tracer = MagicMock()
-        mock_tracer.start_as_current_span.return_value = mock_span
+        mock_tracer.start_span.return_value = mock_span
         mock_tracer_fn.return_value = mock_tracer
 
         mock_runs_counter = MagicMock()
@@ -361,8 +340,8 @@ class TestOtelHookPlugin:
 
         plugin._handle_publish(event)
 
-        mock_tracer.start_as_current_span.assert_called_once()
-        call_args = mock_tracer.start_as_current_span.call_args
+        mock_tracer.start_span.assert_called_once()
+        call_args = mock_tracer.start_span.call_args
         assert call_args.kwargs["attributes"]["phlo.stage"] == "publish"
         assert call_args.kwargs["attributes"]["phlo.system"] == "clickhouse"
         assert call_args.kwargs["attributes"]["phlo.operation"] == "publish"
@@ -379,10 +358,8 @@ class TestOtelHookPlugin:
     ):
         """Test publish handler records error counter and duration on failure."""
         mock_span = MagicMock()
-        mock_span.__enter__ = MagicMock(return_value=mock_span)
-        mock_span.__exit__ = MagicMock(return_value=False)
         mock_tracer = MagicMock()
-        mock_tracer.start_as_current_span.return_value = mock_span
+        mock_tracer.start_span.return_value = mock_span
         mock_tracer_fn.return_value = mock_tracer
 
         mock_runs_counter = MagicMock()
@@ -417,10 +394,8 @@ class TestOtelHookPlugin:
     ):
         """Test service lifecycle handler sets error status on failure."""
         mock_span = MagicMock()
-        mock_span.__enter__ = MagicMock(return_value=mock_span)
-        mock_span.__exit__ = MagicMock(return_value=False)
         mock_tracer = MagicMock()
-        mock_tracer.start_as_current_span.return_value = mock_span
+        mock_tracer.start_span.return_value = mock_span
         mock_tracer_fn.return_value = mock_tracer
 
         mock_counter = MagicMock()
@@ -439,7 +414,7 @@ class TestOtelHookPlugin:
 
         plugin._handle_service_lifecycle(event)
 
-        call_args = mock_tracer.start_as_current_span.call_args
+        call_args = mock_tracer.start_span.call_args
         assert call_args.kwargs["attributes"]["phlo.stage"] == "service"
         assert call_args.kwargs["attributes"]["phlo.operation"] == "post_start"
         mock_span.set_status.assert_called_once()
@@ -465,10 +440,8 @@ class TestOtelHookPlugin:
     def test_schema_and_data_migrations_emit_metrics(self, mock_tracer_fn, mock_meter_fn, plugin):
         """Test migration handlers emit appropriate metrics."""
         mock_span = MagicMock()
-        mock_span.__enter__ = MagicMock(return_value=mock_span)
-        mock_span.__exit__ = MagicMock(return_value=False)
         mock_tracer = MagicMock()
-        mock_tracer.start_as_current_span.return_value = mock_span
+        mock_tracer.start_span.return_value = mock_span
         mock_tracer_fn.return_value = mock_tracer
 
         schema_runs = MagicMock()
@@ -510,8 +483,8 @@ class TestOtelHookPlugin:
         plugin._handle_schema_migration(schema_event)
         plugin._handle_data_migration(data_event)
 
-        schema_call = mock_tracer.start_as_current_span.call_args_list[0]
-        data_call = mock_tracer.start_as_current_span.call_args_list[1]
+        schema_call = mock_tracer.start_span.call_args_list[0]
+        data_call = mock_tracer.start_span.call_args_list[1]
         assert schema_call.kwargs["attributes"]["phlo.stage"] == "migration"
         assert schema_call.kwargs["attributes"]["phlo.system"] == "schema"
         assert data_call.kwargs["attributes"]["phlo.stage"] == "migration"
@@ -583,7 +556,7 @@ class TestOtelHookPlugin:
             mock_span.__enter__ = MagicMock(return_value=mock_span)
             mock_span.__exit__ = MagicMock(return_value=False)
             mock_tracer = MagicMock()
-            mock_tracer.start_as_current_span.return_value = mock_span
+            mock_tracer.start_span.return_value = mock_span
             mock_tracer_fn.return_value = mock_tracer
 
             plugin._handle_ingestion(first)
@@ -824,9 +797,8 @@ class TestOtelHookPlugin:
 
         mock_get_log_emitter.assert_called_once()
         emitted_record = mock_emitter.emit.call_args.args[0]
-        assert emitted_record.body == "lag spike detected"
+        assert emitted_record.body == "lag spike detected attempt=2"
         assert emitted_record.severity_text == "WARNING"
-        assert _log_span_context(emitted_record).trace_id == int("abc123", 16)
         assert emitted_record.attributes["phlo.stage"] == "log"
         assert emitted_record.attributes["phlo.service"] == "phlo-worker"
         assert emitted_record.attributes["phlo.system"] == "phlo-worker"
@@ -857,7 +829,7 @@ class TestOtelHookPlugin:
 
     @patch("phlo_otel.hooks_plugin.get_log_emitter")
     def test_log_record_uses_correlation_for_trace_context(self, mock_get_log_emitter, plugin):
-        """Test log handler extracts trace context from correlation."""
+        """A line of a run is in the run's trace, at the step that wrote it."""
         mock_emitter = MagicMock()
         mock_get_log_emitter.return_value = mock_emitter
 
@@ -877,7 +849,9 @@ class TestOtelHookPlugin:
         plugin._handle_log_record(event)
 
         emitted_record = mock_emitter.emit.call_args.args[0]
-        assert _log_span_context(emitted_record).trace_id == int("abc123", 16)
+        in_run = plugin._build_parent_context(HookCorrelation(run_id="run-42"))
+        run_trace = get_current_span(in_run).get_span_context().trace_id
+        assert _log_span_context(emitted_record).trace_id == run_trace
         assert _log_span_context(emitted_record).span_id == int("def456", 16)
         assert emitted_record.attributes["phlo.run_id"] == "run-42"
         assert emitted_record.attributes["phlo.asset_key"] == "silver.orders"

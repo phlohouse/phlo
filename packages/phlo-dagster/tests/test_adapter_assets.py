@@ -34,7 +34,7 @@ def execution(monkeypatch):
         active.append(name)
         events.append((name, "enter", kwargs))
         try:
-            yield
+            yield SimpleNamespace(set=lambda **said: events.append((name, "set", said)))
         except dg.Failure:
             events.append((name, "failed", kwargs))
             raise
@@ -179,6 +179,16 @@ def test_user_failure_and_non_dagster_exception_leave_scopes(execution):
     with pytest.raises(ValueError, match="broken"):
         next(_execute(broken))
     assert active == []
+
+
+def test_a_step_says_how_many_rows_it_wrote(execution):
+    """Its materializations are reported after it ended, too late for its own line."""
+    _, events, _ = execution
+
+    list(_execute(lambda runtime: [MaterializeResult(metadata={"rows_inserted": 20})]))
+
+    said = events.index(("step", "set", {"rows": 20}))
+    assert said < next(i for i, event in enumerate(events) if event[0] == "materialize")
 
 
 @pytest.fixture

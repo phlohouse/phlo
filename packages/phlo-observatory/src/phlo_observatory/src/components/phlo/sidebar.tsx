@@ -33,10 +33,12 @@ import { currentPage, pageKey } from './nav-items'
 import { ObservatoryRole } from './role-picker'
 import { Dot } from './status'
 import { ThemeSwitch } from './theme-switch'
+import { ToolLinks } from './tool-links'
 import type * as React from 'react'
 import type { NavArea, NavAreaId, NavPage } from './nav-items'
 import type { RolesOfSomeone } from './role-picker'
 import type { Recent } from '@/lib/recent'
+import type { WebPage } from '@/lib/web-pages'
 import type { Env } from '@/lib/data/types'
 
 export function BrandMark({ className }: { className?: string }) {
@@ -363,11 +365,13 @@ export function Sidebar({
   env,
   menu,
   badges,
+  tools,
   identity,
 }: {
   env: Env
   menu: Array<NavArea>
   badges: NavBadges
+  tools: Array<WebPage>
   identity: { subject: string; email: string | null } & RolesOfSomeone
 }) {
   const current = useCurrentPage(menu)
@@ -402,6 +406,7 @@ export function Sidebar({
             />
           ))}
         </ul>
+        <ToolLinks env={env} tools={tools} className={subCls} />
         {recent.length ? (
           <section aria-labelledby="recent-heading">
             <Heading
