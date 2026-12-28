@@ -758,7 +758,7 @@
       }
     },
     "reports": {
-      "type": "report_renderer",
+      "type": "resources",
       "package": "phlo-reports",
       "description": "Reports: Markdown and SQL files that become pages of charts and tables, built again after their tables load",
       "author": "Phlo Team",

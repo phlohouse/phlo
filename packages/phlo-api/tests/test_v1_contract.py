@@ -171,6 +171,7 @@ def test_documented_route_decisions_partition_the_mounted_inventory() -> None:
         "/api/v1/reports/{name}",
         "/api/v1/reports/{name}/page",
         "/api/v1/reports/{name}/pdf",
+        "/api/v1/reports/{name}/words",
         "/api/v1/reports/{name}/build",
         "/api/v1/notebooks",
         "/api/v1/notebooks/content",

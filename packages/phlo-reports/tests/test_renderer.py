@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from phlo.capabilities.report_renderers import QueryAnswer, ReportInvalid, ReportRenderer
 
+from phlo_reports.image_build import uses_reports
 from phlo_reports.plugin import ReportsProvider
 from phlo_reports.renderer import QueryMDRenderer
 
@@ -164,8 +165,26 @@ def test_the_browser_for_pdfs_goes_into_every_image_that_makes_them(tmp_path) ->
     (contributor,) = (
         found.load() for found in entry_points(group="phlo.image_builds") if found.name == "reports"
     )
+    assert contributor(tmp_path) is None
+    (tmp_path / "uv.lock").write_text('name = "phlo-reports"', encoding="utf-8")
     packages = Path(__file__).resolve().parents[2]
     for image in ("phlo-api/src/phlo_api", "phlo-dagster/src/phlo_dagster"):
         dockerfile = (packages / image / "Dockerfile").read_text(encoding="utf-8")
         rendered = render_dockerfile(dockerfile, [contributor(tmp_path)])
         assert rendered.index("chromium") < rendered.rindex("\nUSER ")
+
+
+@pytest.mark.parametrize(
+    ("file", "text", "uses"),
+    [
+        ("pyproject.toml", '[project]\ndependencies = ["phlo-reports>=0.1"]\n', True),
+        ("pyproject.toml", '[project]\ndependencies = ["phlo[lake,reports]"]\n', True),
+        ("pyproject.toml", '[project]\ndependencies = ["phlo[lake]", "reports"]\n', False),
+        ("pyproject.toml", "[project\n", False),
+        ("uv.lock", '[[package]]\nname = "phlo-reports"\n', True),
+        ("uv.lock", '[[package]]\nname = "phlo"\n', False),
+    ],
+)
+def test_only_a_project_that_uses_reports_gets_the_browser(tmp_path, file, text, uses) -> None:
+    (tmp_path / file).write_text(text, encoding="utf-8")
+    assert uses_reports(tmp_path) is uses

@@ -50,8 +50,7 @@
             "assets",
             "resources",
             "orchestrator",
-            "catalog",
-            "report_renderer"
+            "catalog"
           ]
         },
         "package": {

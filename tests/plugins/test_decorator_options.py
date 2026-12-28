@@ -24,6 +24,7 @@ import pytest
 import phlo.exports as exports
 from phlo.capabilities import clear_capabilities
 from phlo.capabilities.registry import get_capability_registry
+from phlo.capabilities.specs import WatchSpec
 from phlo.contracts import SLA
 from phlo.exceptions import PhloConfigError
 
@@ -216,6 +217,7 @@ EXPORT = {
     "retry_delay_seconds": 77,
     "deliver_to": ["partner"],
     "cron": "0 5 * * *",
+    "watch": WatchSpec(fn=lambda: None, interval_seconds=90),
     "metadata": {"for": "finance"},
 }
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -209,10 +210,10 @@ def test_a_load_still_going_on_is_waited_for(project, monkeypatch):
     project.table("marts.sales")
     project.report("sales", SALES)
     project.loads["sales"] = TODAY
-    monkeypatch.setattr(built.time, "time", lambda: TODAY.timestamp() + 5)
+    monkeypatch.setattr(built, "time", SimpleNamespace(time=lambda: TODAY.timestamp() + 5))
     assert built.pending(project.root, "sales") is None
 
-    monkeypatch.setattr(built.time, "time", lambda: TODAY.timestamp() + 25)
+    monkeypatch.setattr(built, "time", SimpleNamespace(time=lambda: TODAY.timestamp() + 25))
     assert built.pending(project.root, "sales") is not None
 
 

@@ -16,7 +16,7 @@ from phlo.cli.commands.services.change_plan import Part
 from phlo.cli.commands.services.remove import remove_cmd
 from phlo.cli.commands.services.tools import tools_of
 from phlo.config.layout import SHARED_LAYOUT_MARKER
-from phlo.plugins import project_install
+from phlo.plugins import project_install, registry_client
 from phlo.plugins.base.image_build import ImageBuildContribution
 from phlo.plugins.compose import generator, service_files
 from phlo.plugins.compose.artifacts import HOST_IDENTITY_LABEL
@@ -56,6 +56,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Project:
     (tmp_path / "phlo.yaml").write_text("infrastructure: {container_backend: none}\n")
     (tmp_path / "pyproject.toml").write_text(_PYPROJECT.format(more=""))
     monkeypatch.chdir(tmp_path)
+    registry_client.clear_registry_cache()
     made = _Project(tmp_path)
     monkeypatch.setattr(package_tools, "installed_packages", lambda: made.packages)
     monkeypatch.setattr(project_install, "install_packages", made.install)

@@ -473,7 +473,7 @@ class ProjectCommands:
             name
             for name, service in self._composed().items()
             if service.get("build")
-            and not service.get("image")
+            and (not service.get("image") or service.get("pull_policy") == "never")
             and (not service.get("profiles") or name in started)
         ]
         if own:

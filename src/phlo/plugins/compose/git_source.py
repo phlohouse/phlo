@@ -85,12 +85,15 @@ def built_here(
     contributions: Iterable[ImageBuildContribution],
     env_values: Mapping[str, Any],
 ) -> dict[str, str]:
-    """Name the image that is built for the installed commit; empty for a release.
+    """Name the image that is built in the project; empty when the published one will do.
 
-    The name changes with the commit and with what goes into the image, so Compose builds
-    it once and again after an update. It is never pulled: no registry has it.
+    One is built for a phlo from git, and for a release when a package adds to the image.
+    The name changes with the version and with what goes into the image, so Compose builds
+    it once, and again after a change. It is never pulled: no registry has it.
     """
-    if not build.get("holds_phlo") or not env_values.get(GIT_COMMIT_ENV):
+    added = list(contributions)
+    from_git = bool(build.get("holds_phlo") and env_values.get(GIT_COMMIT_ENV))
+    if not from_git and not added:
         return {}
     inputs = {
         "args": {
@@ -100,12 +103,21 @@ def built_here(
         },
         "contributed": [
             [item.name, item.stages, item.runtime, sorted(item.build_args.items())]
-            for item in contributions
+            for item in added
         ],
     }
     digest = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()[:8]
     name = image.rsplit("/", 1)[-1].split(":", 1)[0]
+    version = f"${{{GIT_COMMIT_ENV}}}" if from_git else _release()
     return {
-        "image": f"${{COMPOSE_PROJECT_NAME:-phlo}}/{name}:${{{GIT_COMMIT_ENV}}}-{digest}",
+        "image": f"${{COMPOSE_PROJECT_NAME:-phlo}}/{name}:{version}-{digest}",
         "pull_policy": "never",
     }
+
+
+def _release() -> str:
+    """The installed phlo's version, in the characters that an image tag may have."""
+    try:
+        return metadata.version("phlo").replace("+", "-")
+    except metadata.PackageNotFoundError:
+        return "local"
