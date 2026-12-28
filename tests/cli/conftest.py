@@ -15,6 +15,7 @@ from click.testing import CliRunner
 
 from phlo import installed_packages
 from phlo.cli.commands.services import running
+from phlo.cli.contract import _configure
 from phlo.config.project_secrets import ProjectSecretsError
 from phlo.hostjobs.helper import JOB_ENV
 from phlo.orchestrators import selection
@@ -93,7 +94,8 @@ def brief(output: str) -> str:
     answer = json.loads(output)
     assert answer.pop("schema_version") == 1
     data = answer.pop("data") or {}
-    fields = [*answer.items(), *((f"data.{key}", value) for key, value in data.items())]
+    parts = data.items() if isinstance(data, dict) else enumerate(data)
+    fields = [*answer.items(), *((f"data.{key}", value) for key, value in parts)]
     return "".join(f"{key} = {json.dumps(value)}\n" for key, value in fields if value != [])
 
 
@@ -105,6 +107,7 @@ def shown(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., str]
 
     def run(command: click.Command, *args: str) -> str:
         """The exit status, what went to stdout, then what went to stderr after `! `."""
+        _configure(command)  # As the group does that the command is in.
         result = CliRunner().invoke(command, args)
         beside = "".join(f"! {line}".rstrip() + "\n" for line in result.stderr.splitlines())
         text = f"[{result.exit_code}]\n{brief(result.stdout)}{beside}"

@@ -493,10 +493,10 @@ def _format_table(port_mappings: list[PortMapping], conflicts: list[tuple[str, s
     has_urls = any(pm.url for pm in port_mappings)
 
     if has_urls:
-        header = f"{'Service':<20} {'Host Port':<12} {'Container Port':<16} {'URL':<35} {'Source':<10} {'Status':<10}"
+        header = f"{'Service':<20} {'Host Port':<12} {'Container Port':<16} {'URL':<35} {'Source':<10} Status"
         separator = "-" * 105
     else:
-        header = f"{'Service':<20} {'Host Port':<12} {'Container Port':<16} {'Source':<10} {'Status':<10}"
+        header = f"{'Service':<20} {'Host Port':<12} {'Container Port':<16} {'Source':<10} Status"
         separator = "-" * 70
 
     click.echo(header)
@@ -512,7 +512,7 @@ def _format_table(port_mappings: list[PortMapping], conflicts: list[tuple[str, s
                 f"{pm.container_port:<16} "
                 f"{url_str:<35} "
                 f"{pm.source:<10} "
-                f"{pm.status:<10}"
+                f"{pm.status}"
             )
         else:
             row = (
@@ -520,7 +520,7 @@ def _format_table(port_mappings: list[PortMapping], conflicts: list[tuple[str, s
                 f"{pm.host_port:<12} "
                 f"{pm.container_port:<16} "
                 f"{pm.source:<10} "
-                f"{pm.status:<10}"
+                f"{pm.status}"
             )
         click.echo(row)
 

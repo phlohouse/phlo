@@ -21,6 +21,7 @@ from phlo.cli.commands.services.common import (
     parse_service_args,
     run_compose,
     service_names,
+    validate_requested_profiles,
 )
 from phlo.cli.commands.services.processes import _stop_native_services
 from phlo.cli.commands.services.running import require_rendered
@@ -122,6 +123,10 @@ def stop_cmd(
             stopped=stopped,
         )
         return
+    # Without a service to stop, Compose would take the whole project down instead.
+    profile = validate_requested_profiles(profile)
+    if profile and not get_profile_service_names(profile):
+        raise click.UsageError(f"profile(s) resolve to no services: {', '.join(profile)}")
     if volumes:
         if parse_service_args(service):
             # Compose only deletes volumes when it takes the whole project down.
@@ -177,8 +182,6 @@ def _stop_processes_beside(
     names = parse_service_args(service)
     if profile and not names and not volumes:
         names = get_profile_service_names(profile)
-        if not names:
-            return
     # Deleting the volumes takes the whole project down, whatever the profile.
     processes.stop(names, asked=True)
 

@@ -5,6 +5,7 @@ backend, reporting enabled/disabled flags, ports, and running status per
 service.
 """
 
+import contextlib
 from pathlib import Path
 
 import click
@@ -43,9 +44,9 @@ def _first_declared_container_port(svc: ServiceDefinition) -> str | None:
     """Return the first container port declared by the service compose config."""
     for entry in svc.compose.get("ports", []) or []:
         if isinstance(entry, str):
-            port_spec = _parse_compose_port_spec(entry)
-            if port_spec.container_port.isdigit():
-                return port_spec.container_port
+            # Compose also takes a range, which says nothing about one port.
+            with contextlib.suppress(ValueError):
+                return _parse_compose_port_spec(entry).container_port
         elif isinstance(entry, dict):
             target = entry.get("target")
             if target is not None and str(target).isdigit():
