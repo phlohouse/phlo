@@ -176,7 +176,7 @@ def test_under_wap_a_missed_day_is_a_queued_launch_of_its_own():
     from phlo.orchestrators.wap.serial import project_launch_queue
 
     [run] = _missed("2026-03-07", wap=True)
-    assert run["trigger_dag_id"] == wap_schedules.REQUESTS_DAG_ID
+    assert run["trigger_dag_id"] == naming.REQUESTS_DAG_ID
     [queued] = project_launch_queue().queued()
     assert run["conf"] == {"logical_run_id": queued.logical_run_id}
     assert queued.launch["partition_key"] == "2026-03-08"

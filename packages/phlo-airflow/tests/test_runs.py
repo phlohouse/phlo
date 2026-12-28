@@ -6,7 +6,7 @@ import pytest
 from phlo.capabilities.specs import AssetSpec, PartitionSpec, RunGroupSpec, RunSpec
 from phlo.orchestrators.asset_selection import SelectionError, resolve_selection
 
-from phlo_airflow.dags import asset_dag_ids
+from phlo_airflow.naming import asset_dag_ids
 from phlo_airflow.runs import plan_runs
 
 

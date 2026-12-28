@@ -6,10 +6,11 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
+from phlo.capabilities.orchestrator_reads import OrchestratorUnavailable
 from phlo.capabilities.specs import AssetSpec, RunSpec
 from phlo.orchestrators.platform_jobs import freshness_events
 
-from phlo_airflow import alerting, platform
+from phlo_airflow import alerting, naming, platform
 
 NOW = datetime(2026, 12, 17, 12, tzinfo=UTC)
 
@@ -63,6 +64,47 @@ def test_send_alerts_sends_each_stale_spell_once(monkeypatch, variables):
     assert [len(events) for events in sent] == [1, 0]
     assert variables[platform._SOURCE_STATE_VARIABLE] == {"seen": 1}
     assert variables[platform._STALE_SENT_VARIABLE] == ["freshness:orders:never"]
+
+
+@pytest.mark.parametrize(
+    ("paused", "titles"),
+    [
+        (set(), ["Late: orders", "Late: sales"]),
+        ({naming.asset_dag_id("orders")}, ["Late: sales"]),
+        ({naming.cron_dag_id("0 * * * *")}, []),
+        ({naming.wap_cron_dag_id("0 * * * *")}, []),
+        (OrchestratorUnavailable("Airflow is unavailable."), ["Late: orders", "Late: sales"]),
+    ],
+)
+def test_a_table_whose_schedule_is_paused_is_not_late(monkeypatch, variables, paused, titles):
+    import phlo.alerts
+
+    from phlo_airflow.read_model import AirflowReadModel
+
+    async def paused_dags(self):
+        if isinstance(paused, Exception):
+            raise paused
+        return paused
+
+    sent: list = []
+    monkeypatch.setattr(AirflowReadModel, "paused_dags", paused_dags)
+    monkeypatch.setattr(phlo.alerts, "collect_source_events", lambda state: ([], {}))
+    monkeypatch.setattr(phlo.alerts, "deliver", sent.extend)
+    now = datetime.now(UTC)
+    monkeypatch.setattr(alerting, "last_materialized", lambda key: now - timedelta(hours=9))
+    monkeypatch.setattr(platform, "_awake_since", lambda now: now - timedelta(days=1))
+    platform.send_alerts(
+        [
+            AssetSpec(
+                key=key,
+                group="g",
+                description=None,
+                run=RunSpec(fn=lambda *_: [], cron="0 * * * *"),
+            )
+            for key in ("orders", "sales")
+        ]
+    )
+    assert [event.title for event in sent] == titles
 
 
 def test_retention_fails_the_task_when_a_table_failed(monkeypatch):

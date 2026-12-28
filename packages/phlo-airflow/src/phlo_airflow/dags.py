@@ -389,7 +389,7 @@ def _wap_requests_dag(assets: list[AssetSpec], dag_ids: Mapping[str, str]) -> An
     from airflow.sdk import DAG
 
     dag = DAG(
-        wap_schedules.REQUESTS_DAG_ID,
+        naming.REQUESTS_DAG_ID,
         schedule=None,
         start_date=START_DATE,
         catchup=False,
@@ -496,17 +496,3 @@ def build_dags(
         dag_count=len(dags),
     )
     return dags
-
-
-def asset_dag_ids(assets: Iterable[AssetSpec]) -> dict[str, str]:
-    """Which DAG runs each asset, as :func:`build_dags` names them."""
-    result: dict[str, str] = {}
-    for members in group_asset_specs(list(assets)):
-        run = members[0].run
-        if len(members) > 1 and run is not None and run.group is not None:
-            dag_id = naming.group_dag_id(run.group.name, [spec.key for spec in members])
-        else:
-            dag_id = naming.asset_dag_id(members[0].key)
-        for spec in members:
-            result[spec.key] = dag_id
-    return result

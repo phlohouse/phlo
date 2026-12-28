@@ -116,3 +116,36 @@ def _partitions_carry_no_run_config(monkeypatch):
         return {}
 
     monkeypatch.setattr("phlo_dagster.wap_launch.partition_run_config", no_config)
+
+
+@pytest.fixture
+def turn():
+    """Turn a sensor or schedule on or off, as a person does in Dagster or Observatory."""
+    from dagster._core.definitions.run_request import InstigatorType
+    from dagster._core.remote_origin import (
+        RegisteredCodeLocationOrigin,
+        RemoteInstigatorOrigin,
+        RemoteRepositoryOrigin,
+    )
+    from dagster._core.scheduler.instigation import (
+        InstigatorState,
+        InstigatorStatus,
+        ScheduleInstigatorData,
+    )
+
+    def turn(instance, repository, name: str, *, on: bool) -> None:
+        schedules = {schedule.name: schedule for schedule in repository.schedule_defs}
+        schedule = schedules.get(name)
+        origin = RemoteInstigatorOrigin(
+            RemoteRepositoryOrigin(RegisteredCodeLocationOrigin("project"), repository.name), name
+        )
+        state = InstigatorState(
+            origin,
+            InstigatorType.SCHEDULE if schedule else InstigatorType.SENSOR,
+            InstigatorStatus.RUNNING if on else InstigatorStatus.STOPPED,
+            ScheduleInstigatorData(schedule.cron_schedule) if schedule else None,
+        )
+        known = instance.get_instigator_state(origin.get_id(), state.selector_id)
+        (instance.update_instigator_state if known else instance.add_instigator_state)(state)
+
+    return turn

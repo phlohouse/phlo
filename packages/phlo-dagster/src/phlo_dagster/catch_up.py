@@ -5,7 +5,8 @@ daemon was off, or whose run failed, would stay empty. Once for each new day thi
 sensor looks for them and starts one run for each, one after the other and oldest
 first. Tables on the same cron that are not built by the day run once before them if
 the days read them, and once more after them if they read the days. Tables on any cron
-that were built for such a day without it are built again with it. Under
+that were built for such a day without it are built again with it. A paused schedule
+loads nothing here either, until it is resumed. Under
 Write-Audit-Publish the cron's own schedule launches the days instead
 (:mod:`phlo_dagster.wap_schedules`), before its latest one.
 """
@@ -30,6 +31,8 @@ from phlo.orchestrators.asset_schedules import (
 )
 from phlo.orchestrators.asset_selection import reachable
 from phlo.orchestrators.partition_windows import scheduled_partition_key
+
+from phlo_dagster.pauses import paused_assets
 
 logger = get_logger(__name__)
 
@@ -172,12 +175,21 @@ def build_catch_up_sensor(
 
     def evaluate(context: dg.SensorEvaluationContext) -> dg.SensorResult:
         states = json.loads(context.cursor) if context.cursor else {}
+        paused = paused_assets(context.instance, context.repository_def)
+
+        def awake(specs: Sequence[AssetSpec]) -> list[AssetSpec]:
+            return [spec for spec in specs if asset_key_from_string(spec.key) not in paused]
+
         following: dict[str, Any] = {}
         requests = []
-        for cron, members in daily.items():
-            following[cron], request = _advance(
-                context, cron, members, assets, states.get(cron) or {}, now()
-            )
+        for cron, specs in daily.items():
+            state = states.get(cron) or {}
+            members = awake(specs)
+            if not members:
+                # The days of a pause are missed days once the schedule runs again.
+                following[cron] = state
+                continue
+            following[cron], request = _advance(context, cron, members, awake(assets), state, now())
             if request is not None:
                 requests.append(request)
         return dg.SensorResult(run_requests=requests, cursor=json.dumps(following, sort_keys=True))

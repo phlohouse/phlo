@@ -26,7 +26,9 @@ from collections.abc import Collection
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from phlo.capabilities.alerts import AlertEvent
 from phlo.capabilities.specs import AssetSpec
+from phlo.logging import get_logger
 from phlo.orchestrators.platform_jobs import (
     HEARTBEAT_SECONDS,
     enforce_retention,
@@ -38,6 +40,8 @@ from phlo.orchestrators.platform_jobs import (
 )
 
 from phlo_airflow import alerting, naming
+
+logger = get_logger(__name__)
 
 ALERTS_DAG = naming.platform_dag_id("alerts")
 HEARTBEAT_DAG = naming.platform_dag_id("heartbeat")
@@ -71,6 +75,48 @@ def _awake_since(now: datetime) -> datetime:
     return since
 
 
+def _paused_dags() -> set[str]:
+    """The DAGs that a person paused; none when Airflow does not say, so alerts still go out."""
+    import asyncio
+
+    from phlo.capabilities.orchestrator_reads import (
+        OrchestratorActionRefused,
+        OrchestratorInvalid,
+        OrchestratorUnavailable,
+    )
+
+    from phlo_airflow.read_model import AirflowReadModel
+
+    try:
+        return asyncio.run(AirflowReadModel().paused_dags())
+    except (OrchestratorActionRefused, OrchestratorInvalid, OrchestratorUnavailable):
+        logger.warning("airflow_paused_dags_unreadable", exc_info=True)
+        return set()
+
+
+def _without_paused(late: list[AlertEvent], assets: list[AssetSpec]) -> list[AlertEvent]:
+    """Leave out tables that are late only because somebody paused their schedule."""
+    scheduled = {event.subject for event in late if "cron" in event.details}
+    paused = _paused_dags() if scheduled else set()
+    if not paused:
+        return late
+    dag_ids = naming.asset_dag_ids(assets)
+    stopped = {
+        spec.key
+        for spec in assets
+        if spec.key in scheduled
+        and spec.run is not None
+        and spec.run.cron is not None
+        and paused
+        & {
+            dag_ids[spec.key],
+            naming.cron_dag_id(spec.run.cron),
+            naming.wap_cron_dag_id(spec.run.cron),
+        }
+    }
+    return [event for event in late if event.subject not in stopped]
+
+
 def send_alerts(assets: list[AssetSpec]) -> int:
     """One tick of the alerts DAG; the state advances only once the events are taken."""
     from airflow.sdk import Variable
@@ -81,6 +127,7 @@ def send_alerts(assets: list[AssetSpec]) -> int:
     events, next_state = collect_source_events(state)
     now = datetime.now(UTC)
     late = freshness_events(assets, now, alerting.last_materialized, awake_since=_awake_since(now))
+    late = _without_paused(late, assets)
     already = set(Variable.get(_STALE_SENT_VARIABLE, default=None, deserialize_json=True) or [])
     # One freshness alert per stale spell, not one a minute.
     events.extend(event for event in late if event.key not in already)

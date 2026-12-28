@@ -12,7 +12,7 @@ import pytest
 from phlo.capabilities.specs import AssetSpec, PartitionSpec, RunSpec
 
 from phlo_airflow import runs
-from phlo_airflow.dags import asset_dag_ids
+from phlo_airflow.naming import asset_dag_ids
 
 
 def _asset(key, deps=()):

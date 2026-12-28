@@ -16,6 +16,7 @@ from phlo.capabilities.registry import clear_capabilities, register_capability
 from phlo.capabilities.specs import AssetSpec, RunSpec
 from phlo.config.project import clear_config_cache
 
+from phlo_dagster.adapter import CRON_SENSOR_NAME, DagsterOrchestratorAdapter
 from phlo_dagster.alerts_sensor import phlo_alerts_sensor
 from phlo_dagster.load_history import _record
 
@@ -79,8 +80,10 @@ def recorder(tmp_path: Path, monkeypatch):
     clear_config_cache()
 
 
-def _tick(instance, cursor):
-    result = phlo_alerts_sensor(dg.build_sensor_context(instance=instance, cursor=cursor))
+def _tick(instance, cursor, repository=None):
+    result = phlo_alerts_sensor(
+        dg.build_sensor_context(instance=instance, cursor=cursor, repository_def=repository)
+    )
     return result.cursor
 
 
@@ -258,3 +261,27 @@ def test_alerts_turned_off_and_on_again_bring_news_and_no_history(recorder, tmp_
         broken_job.execute_in_process(instance=instance, raise_on_error=False)
         _tick(instance, cursor)
     assert [event.kind for event in recorder.events] == ["run_failed"]
+
+
+def test_a_table_whose_schedule_is_paused_is_not_late(recorder, turn) -> None:
+    spec = AssetSpec(
+        key="hourly", group=None, description=None, run=RunSpec(fn=lambda _: [], cron="0 * * * *")
+    )
+    register_capability("asset", spec)
+    definitions = DagsterOrchestratorAdapter().build_definitions(
+        assets=[spec], checks=[], resources=[]
+    )
+    repository = definitions.get_repository_def()
+    # The sensor has run without a break for a day.
+    now = datetime.now(UTC)
+    cursor = json.dumps(
+        {"at": now.isoformat(), "awake_since": (now - timedelta(days=1)).isoformat()}
+    )
+    with dg.instance_for_test() as instance:
+        _materialized(instance, "hourly", 9)
+        turn(instance, repository, CRON_SENSOR_NAME, on=False)
+        _tick(instance, cursor, repository)
+        assert recorder.events == []
+        turn(instance, repository, CRON_SENSOR_NAME, on=True)
+        _tick(instance, cursor, repository)
+        assert [event.title for event in recorder.events] == ["Late: hourly"]
