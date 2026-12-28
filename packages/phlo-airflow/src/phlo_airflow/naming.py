@@ -9,6 +9,10 @@ from __future__ import annotations
 
 import hashlib
 import re
+from collections.abc import Iterable
+
+from phlo.capabilities.specs import AssetSpec
+from phlo.orchestrators.grouping import group_asset_specs
 
 DAG_PREFIX = "phlo_"
 GROUP_DAG_PREFIX = "phlo_group_"
@@ -57,6 +61,16 @@ def wap_cron_dag_id(cron: str) -> str:
     return f"{WAP_CRON_DAG_PREFIX}{hashlib.sha256(cron.encode()).hexdigest()[:10]}"
 
 
+# Under WAP, the DAG that starts launches asked for from the Observatory.
+REQUESTS_DAG_ID = f"{DAG_PREFIX}wap_requests"
+REQUEST_TRIGGER = "request"
+
+
+def request_dag_run_id(logical_run_id: str) -> str:
+    """The run of ``REQUESTS_DAG_ID`` that starts one requested launch."""
+    return f"{REQUEST_TRIGGER}__{logical_run_id}"
+
+
 def platform_dag_id(name: str) -> str:
     """A DAG for one of phlo's own jobs (retention, alerts)."""
     return f"{PLATFORM_DAG_PREFIX}{_safe(name)}"
@@ -95,3 +109,17 @@ def check_results_xcom_key(asset_key: str) -> str:
 def check_task_id(asset_key: str, check_name: str) -> str:
     """The task that runs one asset check; the assets of a group can share a check's name."""
     return f"check__{_safe(asset_key)}__{_safe(check_name)}"
+
+
+def asset_dag_ids(assets: Iterable[AssetSpec]) -> dict[str, str]:
+    """Which DAG runs each asset, as ``build_dags`` names them."""
+    result: dict[str, str] = {}
+    for members in group_asset_specs(list(assets)):
+        run = members[0].run
+        if len(members) > 1 and run is not None and run.group is not None:
+            dag_id = group_dag_id(run.group.name, [spec.key for spec in members])
+        else:
+            dag_id = asset_dag_id(members[0].key)
+        for spec in members:
+            result[spec.key] = dag_id
+    return result

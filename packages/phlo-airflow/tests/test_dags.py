@@ -17,7 +17,8 @@ from phlo.capabilities.specs import (
 from phlo.exceptions import PhloConfigError
 
 from phlo_airflow import naming, wap_schedules
-from phlo_airflow.dags import asset_dag_ids, build_dags
+from phlo_airflow.dags import build_dags
+from phlo_airflow.naming import asset_dag_ids
 
 
 def _noop(context):
@@ -201,7 +202,7 @@ def test_an_asset_named_like_a_phlo_dag_is_refused(monkeypatch):
     from types import SimpleNamespace as WapConfig
 
     monkeypatch.setattr("phlo.infrastructure.load_wap_config", lambda: WapConfig(enabled=True))
-    assert naming.asset_dag_id("wap_requests") == wap_schedules.REQUESTS_DAG_ID
+    assert naming.asset_dag_id("wap_requests") == naming.REQUESTS_DAG_ID
     with pytest.raises(PhloConfigError, match="phlo_wap_requests"):
         build_dags(assets=[_asset("wap_requests")], checks=[], resources=[])
 
@@ -240,7 +241,7 @@ def test_wap_projects_run_cron_and_watch_as_wap_batches(monkeypatch):
         naming.watch_dag_id("orders"),
         cron_id,
         # Starts the WAP launches asked for from the Observatory.
-        wap_schedules.REQUESTS_DAG_ID,
+        naming.REQUESTS_DAG_ID,
         # Starts any of them whose start from the API was lost.
         wap_schedules.SWEEP_DAG_ID,
     }

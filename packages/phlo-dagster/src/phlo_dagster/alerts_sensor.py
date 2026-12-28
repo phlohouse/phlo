@@ -146,7 +146,9 @@ def _check_failure_event(instance: Any, record: Any) -> AlertEvent | None:
     )
 
 
-def _late_assets(instance: Any, now: datetime, awake_since: datetime) -> list[AlertEvent]:
+def _late_assets(
+    instance: Any, repository: Any, now: datetime, awake_since: datetime
+) -> list[AlertEvent]:
     """Alerts for assets past their freshness window or scheduled time.
 
     Dagster keeps a freshness policy's state to itself: it is not a check, so
@@ -154,6 +156,7 @@ def _late_assets(instance: Any, now: datetime, awake_since: datetime) -> list[Al
     """
     from phlo_dagster.asset_keys import asset_key_from_string
     from phlo_dagster.load_history import newest_visible_writes
+    from phlo_dagster.pauses import paused_assets
 
     assets = [
         spec
@@ -161,11 +164,13 @@ def _late_assets(instance: Any, now: datetime, awake_since: datetime) -> list[Al
         if spec.run is not None and (spec.run.freshness_hours or spec.run.cron)
     ]
     written = newest_visible_writes(instance, [asset_key_from_string(spec.key) for spec in assets])
+    paused = paused_assets(instance, repository)
     return freshness_events(
         assets,
         now,
         lambda key: written.get(asset_key_from_string(key)),
         awake_since=awake_since,
+        stopped={spec.key for spec in assets if asset_key_from_string(spec.key) in paused},
     )
 
 
@@ -230,7 +235,7 @@ def phlo_alerts_sensor(context: dg.SensorEvaluationContext) -> dg.SensorResult:
         *found,
     ]
 
-    late = _late_assets(instance, now, awake_since)
+    late = _late_assets(instance, context.repository_def, now, awake_since)
     already = set(cursor.get("late") or [])
     events.extend(event for event in late if event.key not in already)
     next_cursor["late"] = [event.key for event in late]

@@ -303,6 +303,11 @@ class AirflowReadModel:
             if dag.get("timetable_summary") not in (None, "", "None")
         ]
 
+    async def paused_dags(self) -> set[str]:
+        """The ids of phlo's paused DAGs, with those that only start others."""
+        dags = await self._pages("/dags", "dags", limit=10_000, tags=[naming.TAG], paused=True)
+        return {str(dag["dag_id"]) for dag in dags if dag.get("is_paused")}
+
     async def set_schedule_running(self, schedule_id: str, running: bool) -> OrchestratorSchedule:
         dag = await self._client.request(
             "PATCH", f"/dags/{quote(schedule_id, safe='')}", json={"is_paused": not running}
@@ -682,10 +687,8 @@ class AirflowReadModel:
         return _run(row, default_ref())
 
     async def start_queued_launch(self, logical_run_id: str) -> None:
-        from phlo_airflow import wap_schedules
-
-        dag_id = wap_schedules.REQUESTS_DAG_ID
-        run_id = wap_schedules.request_dag_run_id(logical_run_id)
+        dag_id = naming.REQUESTS_DAG_ID
+        run_id = naming.request_dag_run_id(logical_run_id)
         path = f"/dags/{quote(dag_id, safe='')}/dagRuns"
         existing = await self._get(f"{path}/{quote(run_id, safe='')}")
         if existing is not None:

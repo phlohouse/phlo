@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 from phlo.capabilities.specs import PartitionSpec
 
-from phlo_airflow import wap, wap_schedules
+from phlo_airflow import naming, wap, wap_schedules
 
 TICK = datetime(2026, 12, 17, 2, tzinfo=UTC)
 RUNS = [("phlo_orders", ["orders"], False), ("phlo_events", ["events"], True)]
@@ -378,7 +378,7 @@ def test_the_requests_dag_starts_one_launch_and_records_its_run():
     from airflow.sdk import DAG
 
     dag = wap_schedules.requests_dag(
-        DAG(wap_schedules.REQUESTS_DAG_ID, schedule=None, auto_register=False),
+        DAG(naming.REQUESTS_DAG_ID, schedule=None, auto_register=False),
         assets=[_orders_spec()],
         dag_ids={"orders": "phlo_orders"},
     )
@@ -406,7 +406,7 @@ def test_the_sweep_starts_only_requests_whose_start_was_lost(monkeypatch, tmp_pa
         "phlo.orchestrators.wap.launch._evidence",
         lambda: SimpleNamespace(read_report={launched: {"status": "launched"}}.get),
     )
-    runs = {(wap_schedules.REQUESTS_DAG_ID, wap_schedules.request_dag_run_id(started)): "queued"}
+    runs = {(naming.REQUESTS_DAG_ID, naming.request_dag_run_id(started)): "queued"}
     monkeypatch.setattr(
         wap.TaskSdkApi, "dag_run_state", lambda self, dag, run: runs.get((dag, run))
     )
@@ -416,7 +416,7 @@ def test_the_sweep_starts_only_requests_whose_start_was_lost(monkeypatch, tmp_pa
     monkeypatch.setattr(wap_schedules, "SWEEP_GRACE_SECONDS", 0.0)
     assert wap_schedules.unstarted_requests() == [
         {
-            "trigger_run_id": wap_schedules.request_dag_run_id(lost),
+            "trigger_run_id": naming.request_dag_run_id(lost),
             "conf": {"logical_run_id": lost},
         }
     ]
@@ -429,7 +429,7 @@ def test_the_sweep_dag_starts_each_lost_request_once():
         DAG(wap_schedules.SWEEP_DAG_ID, schedule=None, auto_register=False)
     )
     start = dag.get_task("start")
-    assert start.partial_kwargs["trigger_dag_id"] == wap_schedules.REQUESTS_DAG_ID
+    assert start.partial_kwargs["trigger_dag_id"] == naming.REQUESTS_DAG_ID
     assert start.partial_kwargs["skip_when_already_exists"] is True
     assert dag.get_task("find").python_callable is wap_schedules.unstarted_requests
 
@@ -455,7 +455,7 @@ def test_finish_counts_a_run_whose_trigger_succeeded_even_if_its_state_is_unknow
     }
     wap_schedules.finish_batch(
         ti=Ti({wap_schedules.START_TASK: started}),
-        dag_run=SimpleNamespace(dag_id=wap_schedules.REQUESTS_DAG_ID),
+        dag_run=SimpleNamespace(dag_id=naming.REQUESTS_DAG_ID),
         run_id="request__request-1",
     )
     assert recorded == [("request-1", [("phlo_orders", "b__0")], True)]
@@ -484,8 +484,8 @@ def test_the_sweep_gives_a_request_whose_run_died_early_an_outcome(monkeypatch, 
     assert failed == [
         (
             died.logical_run_id,
-            f"its {wap_schedules.REQUESTS_DAG_ID} run "
-            f"{wap_schedules.request_dag_run_id(died.logical_run_id)} failed before preparing it",
+            f"its {naming.REQUESTS_DAG_ID} run "
+            f"{naming.request_dag_run_id(died.logical_run_id)} failed before preparing it",
         )
     ]
     assert queue.get(died.logical_run_id) is None
@@ -545,9 +545,7 @@ def test_finish_gives_a_request_whose_start_died_an_outcome(monkeypatch, start_s
     )
     from airflow.sdk.exceptions import AirflowFailException
 
-    dag_run = SimpleNamespace(
-        dag_id=wap_schedules.REQUESTS_DAG_ID, conf={"logical_run_id": "request-9"}
-    )
+    dag_run = SimpleNamespace(dag_id=naming.REQUESTS_DAG_ID, conf={"logical_run_id": "request-9"})
     try:
         wap_schedules.finish_batch(ti=Ti(), dag_run=dag_run, run_id="request__request-9")
     except AirflowFailException:
@@ -570,7 +568,7 @@ def test_the_sweep_keeps_requests_waiting_for_their_run_and_clears_leftovers(mon
         "phlo.orchestrators.wap.launch._evidence",
         lambda: SimpleNamespace(read_report={done: {"status": "launch_rejected"}}.get),
     )
-    states = {wap_schedules.request_dag_run_id(waiting): "queued"}
+    states = {naming.request_dag_run_id(waiting): "queued"}
     monkeypatch.setattr(wap.TaskSdkApi, "dag_run_state", lambda self, dag, run: states.get(run))
     kept: list = []
     monkeypatch.setattr(WapLaunchQueue, "keep_waiting", lambda self, logical: kept.append(logical))
@@ -618,9 +616,7 @@ def test_finish_settles_a_prepared_request_whose_start_died_before_its_run(monke
     )
     from airflow.sdk.exceptions import AirflowFailException
 
-    dag_run = SimpleNamespace(
-        dag_id=wap_schedules.REQUESTS_DAG_ID, conf={"logical_run_id": "request-7"}
-    )
+    dag_run = SimpleNamespace(dag_id=naming.REQUESTS_DAG_ID, conf={"logical_run_id": "request-7"})
     with pytest.raises(AirflowFailException):
         wap_schedules.finish_batch(ti=Ti(), dag_run=dag_run, run_id="request__request-7")
     assert recorded == [("request-7", [], False)]

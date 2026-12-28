@@ -12,8 +12,9 @@ from phlo.capabilities.load_history import AssetLoad
 from phlo.capabilities.specs import AssetSpec, MaterializeResult, PartitionSpec, RunSpec
 
 from phlo_dagster import catch_up, wap_schedules
-from phlo_dagster.adapter import DagsterOrchestratorAdapter
+from phlo_dagster.adapter import CRON_SENSOR_NAME, DagsterOrchestratorAdapter
 from phlo_dagster.load_history import _record
+from phlo_dagster.pauses import paused_assets
 
 CRON = "0 6 * * *"
 NOW = datetime(2026, 3, 10, 6, 5, tzinfo=UTC)
@@ -34,6 +35,10 @@ def _asset(key: str, deps: tuple[str, ...] = (), partitions=None) -> AssetSpec:
 ASSETS = [_asset("orders", partitions=DAILY), _asset("sales", ("orders",)), _asset("other")]
 
 
+def _definitions() -> dg.Definitions:
+    return DagsterOrchestratorAdapter().build_definitions(assets=ASSETS, checks=[], resources=[])
+
+
 def _load(instance, *days: str) -> None:
     for day in days:
         _record(instance, dg.AssetKey("orders"), AssetLoad("orders", day, NOW, None))
@@ -42,9 +47,7 @@ def _load(instance, *days: str) -> None:
 @pytest.fixture
 def ticks(monkeypatch):
     """Evaluate the sensor and run what it asks for, as the daemon would."""
-    definitions = DagsterOrchestratorAdapter().build_definitions(
-        assets=ASSETS, checks=[], resources=[]
-    )
+    definitions = _definitions()
     assert catch_up.CATCH_UP_SENSOR_NAME in {sensor.name for sensor in definitions.sensors or []}
 
     def run(instance, sensor, cursor=None, *, launch=True):
@@ -211,3 +214,53 @@ def test_a_table_on_another_schedule_is_built_again_with_the_day(monkeypatch):
         ("2026-03-09:missed:2026-03-07:1", ["late"], "2026-03-07"),
     ]
     assert {key.to_user_string() for key in request.asset_selection} == {"orders", "lines"}
+
+
+def test_a_paused_schedule_loads_no_missed_days_until_it_is_resumed(turn):
+    repository = _definitions().get_repository_def()
+    with dg.instance_for_test() as instance:
+        _load(instance, "2026-03-08")
+
+        def look(day: int, cursor=None):
+            sensor = catch_up.build_catch_up_sensor(
+                {CRON: ASSETS}, ASSETS, now=lambda: NOW.replace(day=day)
+            )
+            result = sensor(
+                dg.build_sensor_context(instance=instance, cursor=cursor, repository_def=repository)
+            )
+            return [request.partition_key for request in result.run_requests], result.cursor
+
+        turn(instance, repository, CRON_SENSOR_NAME, on=False)
+        asked, cursor = look(10)
+        assert asked == []
+        asked, cursor = look(11, cursor)
+        assert asked == []
+        # The days of the pause are missed days now.
+        turn(instance, repository, CRON_SENSOR_NAME, on=True)
+        assert look(11, cursor)[0] == ["2026-03-09"]
+
+
+def test_a_pause_holds_for_the_assets_that_nothing_else_starts(turn):
+    repository = dg.Definitions(
+        assets=_definitions().assets,
+        sensors=[
+            dg.AutomationConditionSensorDefinition(
+                name, target=[key], default_status=dg.DefaultSensorStatus.RUNNING
+            )
+            for name, key in (("theirs", "orders"), ("ours", "sales"))
+        ],
+        schedules=[
+            dg.ScheduleDefinition(
+                name="nightly",
+                cron_schedule=CRON,
+                target=dg.AssetSelection.assets("sales", "other"),
+                default_status=dg.DefaultScheduleStatus.RUNNING,
+            )
+        ],
+    ).get_repository_def()
+    with dg.instance_for_test() as instance:
+        assert paused_assets(instance, repository) == set()
+        turn(instance, repository, "ours", on=False)
+        assert paused_assets(instance, repository) == set()
+        turn(instance, repository, "nightly", on=False)
+        assert paused_assets(instance, repository) == {dg.AssetKey("sales"), dg.AssetKey("other")}

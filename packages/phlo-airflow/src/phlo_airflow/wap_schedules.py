@@ -164,15 +164,6 @@ def start_batch(
     }
 
 
-REQUESTS_DAG_ID = "phlo_wap_requests"
-REQUEST_TRIGGER = "request"
-
-
-def request_dag_run_id(logical_run_id: str) -> str:
-    """The ``phlo_wap_requests`` run that starts one requested launch."""
-    return f"{REQUEST_TRIGGER}__{logical_run_id}"
-
-
 def request_missed_day(
     cron: str, run: Any, slot: datetime, after: Sequence[str] = ()
 ) -> dict[str, Any]:
@@ -194,8 +185,8 @@ def request_missed_day(
         tags={SCHEDULE_NAME_TAG: name},
     )
     return {
-        "trigger_dag_id": REQUESTS_DAG_ID,
-        "trigger_run_id": request_dag_run_id(queued.logical_run_id),
+        "trigger_dag_id": naming.REQUESTS_DAG_ID,
+        "trigger_run_id": naming.request_dag_run_id(queued.logical_run_id),
         "conf": {"logical_run_id": queued.logical_run_id},
     }
 
@@ -272,7 +263,7 @@ def start_request(
                     list(queued.assets),
                     environment=launch.get("environment"),
                     logical_run_id=logical,
-                    tags={**tags, TRIGGER_TAG: REQUEST_TRIGGER},
+                    tags={**tags, TRIGGER_TAG: naming.REQUEST_TRIGGER},
                     run_timeout=RUN_TIMEOUT_SECONDS,
                 )
     except AirflowSkipException:
@@ -377,8 +368,8 @@ def unstarted_requests(**_context: Any) -> list[dict[str, Any]]:
             # the record: it no longer waits for anything.
             queue.dequeue(queued.logical_run_id)
             continue
-        run_id = request_dag_run_id(queued.logical_run_id)
-        state = api.dag_run_state(REQUESTS_DAG_ID, run_id)
+        run_id = naming.request_dag_run_id(queued.logical_run_id)
+        state = api.dag_run_state(naming.REQUESTS_DAG_ID, run_id)
         if state in {"queued", "running"}:
             # Waiting for the DAG's active-run limit (a long backfill): still
             # wanted, so it must not lapse before its run starts.
@@ -389,7 +380,9 @@ def unstarted_requests(**_context: Any) -> list[dict[str, Any]]:
             # the request a visible outcome and free its assets.
             record_failed_request(
                 queued.logical_run_id,
-                RuntimeError(f"its {REQUESTS_DAG_ID} run {run_id} failed before preparing it"),
+                RuntimeError(
+                    f"its {naming.REQUESTS_DAG_ID} run {run_id} failed before preparing it"
+                ),
             )
             queue.dequeue(queued.logical_run_id)
             continue
@@ -411,7 +404,7 @@ def sweep_dag(dag: Any) -> Any:
     find = PythonOperator(task_id="find", python_callable=unstarted_requests, dag=dag)
     TriggerDagRunOperator.partial(
         task_id="start",
-        trigger_dag_id=REQUESTS_DAG_ID,
+        trigger_dag_id=naming.REQUESTS_DAG_ID,
         wait_for_completion=False,
         # Started meanwhile by the API: one run per request, never two.
         skip_when_already_exists=True,
@@ -508,7 +501,8 @@ def finish_batch(**context: Any) -> None:
             runs=len(runs),
         )
     elif (
-        getattr(dag_run, "dag_id", None) == REQUESTS_DAG_ID and states.get(START_TASK) != "skipped"
+        getattr(dag_run, "dag_id", None) == naming.REQUESTS_DAG_ID
+        and states.get(START_TASK) != "skipped"
     ):
         # Skipped: launched, or being launched, by another run of the request.
         _record_request_that_never_started(getattr(dag_run, "conf", None) or {})

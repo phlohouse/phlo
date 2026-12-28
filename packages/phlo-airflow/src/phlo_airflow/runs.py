@@ -174,8 +174,8 @@ def _wait(run: PlannedRun, timeout: float, emit: Any) -> None:
 def _load() -> tuple[list[AssetSpec], dict[str, str]]:
     from phlo.orchestrators.workflows import load_workflow_specs
 
-    from phlo_airflow.dags import asset_dag_ids
     from phlo_airflow.loader import project_paths
+    from phlo_airflow.naming import asset_dag_ids
 
     specs = load_workflow_specs(project_paths()[1])
     return specs.assets, asset_dag_ids(specs.assets)
