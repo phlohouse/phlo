@@ -8,7 +8,7 @@ Provides S3-compatible object storage for the data lake. Stores Iceberg table da
 
 ## Container image
 
-The server and bucket setup use `ghcr.io/phlohouse/phlo-minio:0.17.6`.
+The server and bucket setup use `ghcr.io/phlohouse/phlo-minio:0.17.7`.
 One image contains both MinIO and `mc`, built from checksum-verified upstream
 source archives. New projects use `/bitnami/minio/data` and UID 1001.
 Older projects can retain `/data`; migrate their volume ownership before
@@ -20,7 +20,8 @@ The client release is `RELEASE.2025-08-13T08-35-41Z`.
 These pins and their SHA-256 checksums live in `src/phlo_minio/Dockerfile`.
 Review upstream releases and security advisories before changing the pins.
 The build also pins dependency updates for vulnerabilities in those releases.
-Image `0.17.6` moves `github.com/klauspost/compress` to v1.20.2
+Image `0.17.7` is rebuilt on Alpine 3.25.1 with busybox 1.38.0-r13
+(CVE-2026-124747, CVE-2026-38754). Image `0.17.6` moved `github.com/klauspost/compress` to v1.20.2
 (CVE-2026-116591) and `github.com/go-openapi/swag/yamlutils` to v0.27.1
 (CVE-2026-85280), builds with Go 1.26.12 and `golang.org/x/net` v0.64.0
 (CVE-2026-97044, CVE-2026-97047, CVE-2026-97048, CVE-2026-97049,
@@ -39,7 +40,7 @@ the dependency pins and runtime compatibility while it distributes this image.
 
 MinIO image versions are independent of both Phlo and the Python plugin.
 The initial image version is `0.17.0`. An image-only fix can advance to
-`0.17.6` without releasing either Python distribution. Published tags are
+`0.17.7` without releasing either Python distribution. Published tags are
 immutable. Phlo release staging consumes the published MinIO image by digest
 as a provider dependency and does not rebuild or promote it.
 

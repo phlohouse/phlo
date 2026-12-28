@@ -16,7 +16,7 @@ from phlo.plugins.compose.secret_env import wrap_entrypoint
 
 from phlo_minio.cli import minio_group
 
-IMAGE = "ghcr.io/phlohouse/phlo-minio:0.17.6"
+IMAGE = "ghcr.io/phlohouse/phlo-minio:0.17.7"
 
 
 def _project(root: Path, directory: str = "/data") -> Path:
