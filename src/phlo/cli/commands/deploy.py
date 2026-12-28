@@ -380,7 +380,7 @@ def _status_data(
 @click.option(
     "--replace-roles",
     is_flag=True,
-    help="Use the version's files in access/, also where the project's were changed since.",
+    help="Use the version's files in access/, even where the project's were changed since.",
 )
 @click.option("-y", "--yes", is_flag=True, help="Put it live without asking.")
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
@@ -407,12 +407,12 @@ def deploy_cmd(
 
     Going back changes the code only. Tables keep their rows and columns.
 
-    Roles that people were given in Observatory since the last version stay. When VERSION
-    changes the same file in access/, phlo asks you to bring the two together first.
+    Roles that people were given in Observatory since the last version are kept. When
+    VERSION changes the same file in access/, phlo asks you to merge the two first.
 
-    With a machine of `phlo host add`, all of this happens on that machine. Its
-    first version is copied and installed there. `--dry-run` wakes it and copies the
-    version, to load it there, and puts nothing live.
+    If the project has a machine from `phlo host add`, all of this happens on that
+    machine. The first version is copied and installed there. `--dry-run` wakes the
+    machine, copies the version and loads it there, but puts nothing live.
 
     \b
     Examples:

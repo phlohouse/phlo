@@ -37,15 +37,15 @@ This gives Observatory the address https://shop.tail1234.ts.net
 
 - Only people in your Tailscale network can open it, and Tailscale says who they are.
 - Administrator: ana@example.com (written to access/roles.yaml).
-- Someone without a role in access/roles.yaml gets nothing.
-- On this computer you use the same address, since localhost asks for sign-in too.
+- Anyone without a role in access/roles.yaml gets no access.
+- On this computer you use the same address, since localhost asks you to sign in too.
 - Terminals and passwords in Observatory are off while it is shared.
 - The name shop.tail1234.ts.net appears in the public list of HTTPS certificates.
 
 Share it? [y/N]:
 ```
 
-If the project does not have an administrator yet, the person who signed this computer in to Tailscale becomes one. To choose someone else, add `--admin NAME`, using the name that they sign in to Tailscale with. You need to do this on a server that has a [tag](https://tailscale.com/kb/1068/tags) in Tailscale, because such a server does not belong to any person. If the project has an administrator already, `--admin` adds one.
+If the project does not have an administrator yet, the person who signed this computer in to Tailscale becomes the administrator. To choose someone else, add `--admin NAME`, using the name that they sign in to Tailscale with. You need to do this on a server that has a [tag](https://tailscale.com/kb/1068/tags) in Tailscale, because such a server does not belong to any person. If the project has an administrator already, `--admin` adds one.
 
 The first visit to the address can take a few seconds, while Tailscale gets the certificate.
 
@@ -59,9 +59,9 @@ Someone who does not have a role yet sees a page that tells them so. The page al
 uv run phlo authz sql 'GRANT ROLE viewer TO USER "ben@example.com"'
 ```
 
-When they reload the page, they are in. [Roles and rules](../reference/auth-and-access.md#roles-and-rules) lists what each role may do. If you take something away, it is gone at once, even for someone who has the page open.
+When they reload the page, they are in. [Roles and rules](../reference/auth-and-access.md#roles-and-rules) lists what each role may do. If you take a role or permission away, it is gone at once, even for someone who has the page open.
 
-`phlo share status` shows the address, who may come in, and when someone last did.
+`phlo share status` shows the address, who has access, and when someone last used it.
 
 ## Turn it off
 
@@ -75,7 +75,7 @@ This closes the address and signs everyone out. After that, Observatory only ans
 
 - **Only Observatory is shared.** The database and other tools, such as Superset, stay on the computer.
 - **Terminals and passwords stay off** for everyone while it is shared, even on the computer itself. Use an ordinary terminal there instead.
-- **Anyone who uses the computer itself comes in under the name of the person who signed it in to Tailscale.** Tailscale cannot tell the users of one computer apart. Only give an account on the computer to people that you would let in.
+- **Anyone who uses the computer itself gets in under the name of the person who signed it in to Tailscale.** Tailscale cannot tell the users of one computer apart. Only give an account on the computer to people that you would let in.
 - **On a Mac**, another user of the same computer could pretend to be somebody else, because macOS does not tell phlo which program is asking. On Linux, phlo checks that it is Tailscale that is asking.
 - **A sign-in lasts 12 hours**, and then renews by itself. Someone you remove from Tailscale can no longer reach the address.
 - **Commands on the computer keep working** without a token, such as `phlo monitor` and [phlo's MCP server](../getting-started/coding-agents.md#connect-the-mcp-server).
@@ -87,7 +87,7 @@ This closes the address and signs everyone out. After that, Observatory only ans
 | --- | --- |
 | `Your Tailscale network has no HTTPS yet` | Turn on **HTTPS Certificates**, as in step 2 |
 | `Tailscale does not let you change what it serves` | Run the command in step 3 |
-| `Tailscale has something else at port 443` | Add `--https-port 8443`. Your address will then end in `:8443` |
+| `Tailscale already serves something else on port 443` | Add `--https-port 8443`. Your address will then end in `:8443` |
 | `.phlo/sharing.json is damaged` | Run `phlo share off`, and then `phlo share on` |
 | `Tailscale does not say who you are` | The device has a tag, so it does not belong to a person. Open the page from your own device |
 | `This project is not shared, and this computer's private address still leads to its Observatory` | The project came from a backup, its `.phlo` folder is new, or someone ran `tailscale serve` by hand. Run `phlo share on` or `phlo share off` |

@@ -142,7 +142,7 @@ def _sign_in(request: Request, sharing: Sharing, root: Path) -> Response:
         return _page("Phlo does not know who you are.", str(exc), status=403)
     except PrivateNetworkError as exc:
         logger.error("shared_sign_in_failed", reason=str(exc))
-        return _page("Phlo cannot find out who you are just now.", str(exc), status=503)
+        return _page("Phlo cannot find out who you are right now.", str(exc), status=503)
     if not _roles_of(visitor, root):
         logger.warning("shared_sign_in_refused", reason="no role", subject=visitor.login)
         return _no_role(visitor)
@@ -189,7 +189,7 @@ def _no_role(visitor: Visitor) -> Response:
     return _page(
         "You have no access to this lakehouse yet.",
         f"You are signed in as {visitor.login}. Ask an administrator to give that name a role. "
-        "They can do it on the page People and access, or with this on the page Query:",
+        "They can do that on the People and access page, or by running this on the Query page:",
         code=statement,
         status=403,
     )

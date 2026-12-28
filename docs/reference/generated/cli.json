@@ -5661,7 +5661,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Use the version's files in access/, also where the project's were changed since.",
+          "help": "Use the version's files in access/, even where the project's were changed since.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -7321,7 +7321,7 @@
         {
           "default": null,
           "envvar": null,
-          "help": "Where the machine is. Shown when it is not known.",
+          "help": "Where the machine is. An unknown one gets you the list.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -7337,7 +7337,7 @@
         {
           "default": null,
           "envvar": null,
-          "help": "Its processors, by the provider's name for them.",
+          "help": "The provider's name for its processors.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -7385,7 +7385,7 @@
         {
           "default": null,
           "envvar": null,
-          "help": "What it is called there (default: made up).",
+          "help": "Its name at the provider (default: one is made up).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -7477,7 +7477,7 @@
         {
           "default": null,
           "envvar": null,
-          "help": "Where Observatory opens on this computer (default: the project's OBSERVATORY_PORT, else 3001).",
+          "help": "The port for Observatory on this computer (default: the project's OBSERVATORY_PORT, else 3001).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -7544,14 +7544,14 @@
         "json": true
       },
       "command": "phlo host resize",
-      "description": "Give the machine other processors, more memory or a bigger disk.",
+      "description": "Give the machine different processors, more memory or a bigger disk.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
         {
           "default": null,
           "envvar": null,
-          "help": "Its processors, by the provider's name for them.",
+          "help": "The provider's name for its processors.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -16777,7 +16777,7 @@
         "json": false
       },
       "command": "phlo share",
-      "description": "Open Observatory to people in your private network, by their own names.",
+      "description": "Open Observatory to people in your private network, each under their own name.",
       "kind": "group",
       "package": "phlo",
       "parameters": [
@@ -16851,7 +16851,7 @@
         "json": true
       },
       "command": "phlo share on",
-      "description": "Give Observatory a private HTTPS address, and sign people in by their own names.",
+      "description": "Give Observatory a private HTTPS address, and sign people in under their own names.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -16868,7 +16868,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Who becomes administrator, by their name in the network. Default: the administrators that the project has, or else whose computer this is.",
+          "help": "Who becomes administrator, given as their name in the network. Default: the project's current administrators, or else the owner of this computer.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -16884,7 +16884,7 @@
         {
           "default": 443,
           "envvar": null,
-          "help": "The port of the address, for when 443 has something else.",
+          "help": "The port of the address. Change it if something else already uses 443.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -16916,7 +16916,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Do it without asking.",
+          "help": "Share it without asking.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -16955,7 +16955,7 @@
         "json": true
       },
       "command": "phlo share status",
-      "description": "Show the address, whether it works, and who may come in.",
+      "description": "Show the address, whether it works, and who has access.",
       "kind": "command",
       "package": "phlo",
       "parameters": [

@@ -348,8 +348,8 @@ def _require_clean(deployment: Deployment, target: LiveVersion) -> None:
     if not deployment.replace_roles and (both := roles.in_the_way(root, target.commit)):
         raise DeployError(
             f"{' and '.join(both)} changed in this folder and in {target.label} too, so a "
-            "deploy would take back who was given or refused something here",
-            hint="bring the two together and commit that, or use what the version says with "
+            "deploy would undo access that was given or refused here",
+            hint="merge the two and commit the result, or use the version's files with "
             "--replace-roles",
         )
 

@@ -177,9 +177,9 @@ def test_a_machine_nobody_can_wake_is_a_problem(fly, host) -> None:
     sleep(fly)
     machine = fly.machine(PLAN.name)
     machine["config"]["metadata"][WAKE_AT] = (datetime.now(UTC) - timedelta(hours=3)).isoformat()
-    assert "should have been awake since" in (host.state(PLAN).problem or "")
+    assert "should have woken at" in (host.state(PLAN).problem or "")
     fly.apps[PLAN.name].machines.remove(fly.machine(PLAN.name, "waker"))
-    assert "does not wake by itself" in (host.state(PLAN).problem or "")
+    assert "will not wake by itself" in (host.state(PLAN).problem or "")
 
 
 def test_resize_grows_the_disk_and_keeps_the_rest(fly, host) -> None:
