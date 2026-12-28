@@ -1793,8 +1793,8 @@ def _finished(client: TestClient, answer: Any) -> dict[str, Any]:
 
 @pytest.fixture
 def viewer(project: Path, model: Model) -> Iterator[TestClient]:
-    # Entered, so that what works behind a request goes on after it.
-    with authenticated_client("analyst") as client:
+    # What works behind a request goes on after it, and looks things up as the same person.
+    with client_that_stays("analyst") as client:
         yield client
 
 
