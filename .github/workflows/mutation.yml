@@ -161,7 +161,7 @@ jobs:
       - name: Score the sample
         run: |
           set -o pipefail
-          python3 scripts/mutation_sample.py report --floor 0 mutation-sample-*.json \
+          python3 scripts/mutation_sample.py report --floor 60 mutation-sample-*.json \
             | tee -a "$GITHUB_STEP_SUMMARY"
 
   report:
