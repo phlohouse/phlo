@@ -164,6 +164,7 @@ def _download(digest: str, platform_name: str, out: Path) -> None:
                 seen.update(chunk)
                 file.write(chunk)
     except HTTPError as exc:
+        exc.close()
         if exc.code == 404:
             raise _NotPublished(
                 "The monitor's screen for this version of phlo is not published. A change that "

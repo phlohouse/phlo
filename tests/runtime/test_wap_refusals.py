@@ -390,6 +390,15 @@ def test_a_published_branch_goes_only_as_it_was_published(wap: Wap, old_branch: 
     assert old_branch.cleaned.call_args.kwargs == {"expected_hash": "new"}
 
 
+def test_a_published_run_cannot_become_a_launch_that_was_refused(wap: Wap) -> None:
+    for status in ("launch_submitting", "launch_ambiguous"):
+        assert write_wap_report("r1", status=status)
+    assert write_wap_report("r1", merge_state="merged", source_hash="new")
+    before = wap.report()
+    assert not write_wap_report("r1", status="launch_rejected")
+    assert wap.report() == before
+
+
 def test_a_branch_that_would_not_go_is_said_so(wap: Wap, old_branch: Any) -> None:
     old_branch.cleaned.return_value = False
     assert old_branch()
