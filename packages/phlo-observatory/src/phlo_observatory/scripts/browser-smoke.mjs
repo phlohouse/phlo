@@ -111,6 +111,8 @@ async function findTable() {
     'orders_7',
   )
   await browser('wait', '--fn', `location.search.includes('q=orders_7')`)
+  // The address changes before the list does, and the table moves up when that shrinks.
+  await browser('wait', '--text', '1 to 11 of 11')
   await browser(
     'find',
     'role',

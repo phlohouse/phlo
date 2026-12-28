@@ -27,7 +27,7 @@ from phlo.cli.infrastructure.command import run_command
 from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.secure_files import write_sensitive_file
 from phlo.cli.infrastructure.utils import get_project_name
-from phlo.cli.output import json_envelope, user_error
+from phlo.cli.output import json_envelope, missing_compose_file_error, user_error
 from phlo.config.layout import ACCESS, OLD_ACCESS, access_files_to_move
 from phlo.config.process import get_process_settings
 from phlo.config.project import (
@@ -216,6 +216,9 @@ def _observatory_dev_preflight(
     phlo_dir: Path, production: bool, as_json: bool, output: Path | None
 ) -> None:
     """Report setup failures separately, without claiming live dependency readiness."""
+    compose_file = phlo_dir / "docker-compose.yml"
+    if not compose_file.exists():
+        raise missing_compose_file_error(".phlo/docker-compose.yml")
     checks = []
     values = {}
     for _, layer in project_env_layers(phlo_dir):
@@ -232,14 +235,10 @@ def _observatory_dev_preflight(
             "message": "Use only a development deployment.",
         }
     )
-    compose = load_yaml((phlo_dir / "docker-compose.yml").read_text())
-    published_by = (
-        ("gateway",) if "gateway" in compose.get("services", {}) else ("phlo-api", "observatory")
-    )
+    compose = {"services": _rendered_services(compose_file)}
+    published_by = ("gateway",) if "gateway" in compose["services"] else ("phlo-api", "observatory")
     ports = [
-        port
-        for name in published_by
-        for port in compose.get("services", {}).get(name, {}).get("ports", [])
+        port for name in published_by for port in compose["services"].get(name, {}).get("ports", [])
     ]
     checks.append(
         {

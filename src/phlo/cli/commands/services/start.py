@@ -351,7 +351,7 @@ def _preflight_requested_host_ports(
         )
         raise click.ClickException(
             "invalid host port value before starting services: "
-            f"{rendered}. Use a numeric TCP port in .phlo/.env.local or phlo.yaml env:."
+            f"{rendered}. Set a numeric TCP port under env: in phlo.yaml."
         )
 
     if not conflicts:
