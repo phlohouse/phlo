@@ -7,6 +7,7 @@ from datetime import datetime
 
 from phlo.orchestrators.selection import runs_in_container
 from phlo.runs.diff import Change, RunDiff, ranked, template
+from phlo.runs.duration import duration
 from phlo.runs.journal import RunSummary, short_run_id
 from phlo.runs.now import Running, Unusual, View
 from phlo.runs.services import DOWN_ACTIONS, ServiceLine, describe
@@ -20,22 +21,6 @@ _LOG_LEVELS = {"debug": 10, "info": 20, "warn": 30, "warning": 30, "error": 40, 
 def plain(text: str, **_: object) -> str:
     """Style function that adds nothing (no colour)."""
     return text
-
-
-def duration(ms: float | None) -> str:
-    """A duration people read at a glance: 240ms, 1.5s, 1m 49s."""
-    if ms is None:
-        return ""
-    if ms < 1000:
-        return f"{ms:.0f}ms"
-    seconds = ms / 1000.0
-    if seconds < 60:
-        return f"{seconds:.1f}s"
-    minutes, rest = divmod(int(round(seconds)), 60)
-    if minutes < 60:
-        return f"{minutes}m {rest:02d}s"
-    hours, minutes = divmod(minutes, 60)
-    return f"{hours}h {minutes:02d}m"
 
 
 def clock(moment: str) -> str:

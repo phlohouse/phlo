@@ -19,6 +19,7 @@ from typing import Any
 
 from phlo.runs import journal, services
 from phlo.runs.code_version import CodeVersion
+from phlo.runs.duration import duration
 from phlo.runs.tree import Node, RunTree, build_run_tree
 
 HISTORY_RUNS = 10
@@ -217,14 +218,13 @@ def problems_of(tree: RunTree, *, errors: bool = True) -> set[str]:
 
 def _amount(measure: str, value: float) -> str:
     if measure == "duration_ms" or measure.endswith("_ms"):
-        seconds = value / 1000
-        return f"{seconds:.1f}s" if seconds < 60 else f"{int(seconds // 60)}m {int(seconds % 60)}s"
+        return duration(value)
     if measure.endswith("_seconds"):
-        return f"{value:.1f}s"
+        return duration(value * 1000)
     if measure.endswith("_bytes") or measure.startswith("bytes_"):
         size = value
         for unit in ("B", "kB", "MB", "GB"):
-            if size < 1000 or unit == "GB":
+            if round(size, 0 if unit == "B" else 1) < 1000 or unit == "GB":
                 return f"{size:.0f} {unit}" if unit == "B" else f"{size:.1f} {unit}"
             size /= 1000
     return f"{value:,.0f}" if float(value).is_integer() else f"{value:,.2f}"

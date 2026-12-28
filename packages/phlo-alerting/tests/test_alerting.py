@@ -241,3 +241,58 @@ def test_package_exports_public_surface():
     assert hasattr(phlo_alerting, "AlertManager")
     assert hasattr(phlo_alerting, "AlertSeverity")
     assert hasattr(phlo_alerting, "get_alert_manager")
+
+
+def test_a_quality_alert_says_everything_that_is_known():
+    """Each fact has a line, and one that is missing has none."""
+    from phlo_alerting.hooks_plugin import _format_quality_message
+
+    known = {"error": "Null values", "failure_message": "3 rows"}
+    full = QualityResultEvent(
+        event_type="quality.result",
+        asset_key="orders",
+        check_name="not_null",
+        passed=False,
+        partition_key="2026-01-01",
+        metadata=known,
+    )
+    assert _format_quality_message(full) == (
+        "Asset: orders\nCheck: not_null\nPartition: 2026-01-01\nError: Null values\nDetails: 3 rows"
+    )
+    bare = QualityResultEvent(
+        event_type="quality.result", asset_key="orders", check_name="not_null", passed=False
+    )
+    assert _format_quality_message(bare) == "Asset: orders\nCheck: not_null"
+
+
+def test_only_what_went_wrong_is_sent(monkeypatch):
+    """A check that passed, an ordinary measurement or another event alerts nobody."""
+    from phlo.hooks.events import TelemetryEvent
+
+    import phlo_alerting.hooks_plugin as hooks
+
+    sent = []
+    manager = type("Manager", (), {"send": staticmethod(sent.append)})
+    monkeypatch.setattr(hooks, "get_alert_manager", lambda: manager)
+    quality, telemetry = (hook.handler for hook in AlertingHookPlugin().get_hooks())
+
+    def measured(level, **more):
+        return TelemetryEvent(event_type="telemetry.metric", name="lag", level=level, **more)
+
+    passed = QualityResultEvent(
+        event_type="quality.result", asset_key="orders", check_name="not_null", passed=True
+    )
+    for event in (passed, measured("error"), object()):
+        quality(event)
+    for event in (measured(None), measured("info"), passed):
+        telemetry(event)
+    assert sent == []
+
+    telemetry(measured("ERROR", value=3, tags={"asset": "orders"}))
+    telemetry(measured("critical", value=3, payload={"why": "late"}))
+    telemetry(measured("error"))
+    assert [(a.title, a.message, a.severity, a.asset_name) for a in sent] == [
+        ("Telemetry ERROR event: lag", "3", AlertSeverity.ERROR, "orders"),
+        ("Telemetry critical event: lag", "{'why': 'late'}", AlertSeverity.CRITICAL, None),
+        ("Telemetry error event: lag", "", AlertSeverity.ERROR, None),
+    ]

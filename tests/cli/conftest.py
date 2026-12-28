@@ -2,13 +2,20 @@
 
 from __future__ import annotations
 
+import json
+import time
+from collections.abc import Callable, Iterator
 from copy import deepcopy
+from pathlib import Path
 from subprocess import CompletedProcess
 
+import click
 import pytest
+from click.testing import CliRunner
 
 from phlo import installed_packages
 from phlo.cli.commands.services import running
+from phlo.cli.contract import _configure
 from phlo.config.project_secrets import ProjectSecretsError
 from phlo.hostjobs.helper import JOB_ENV
 from phlo.orchestrators import selection
@@ -68,3 +75,42 @@ def installed_once(monkeypatch: pytest.MonkeyPatch, installed_readings: dict[str
 
     monkeypatch.setattr(ServiceManifestResolver, "resolve_plugin_manifests", manifests)
     monkeypatch.setattr(installed_packages, "installed_packages", packages)
+
+
+@pytest.fixture
+def utc(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """The computer's own time is UTC."""
+    with monkeypatch.context() as patch:
+        patch.setenv("TZ", "UTC")
+        time.tzset()
+        yield
+    time.tzset()
+
+
+def brief(output: str) -> str:
+    """A `--json` answer with one line for each field that says something."""
+    if not output.startswith("{\n"):
+        return output
+    answer = json.loads(output)
+    assert answer.pop("schema_version") == 1
+    data = answer.pop("data") or {}
+    parts = data.items() if isinstance(data, dict) else enumerate(data)
+    fields = [*answer.items(), *((f"data.{key}", value) for key, value in parts)]
+    return "".join(f"{key} = {json.dumps(value)}\n" for key, value in fields if value != [])
+
+
+@pytest.fixture
+def shown(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., str]:
+    """Runs a command in a small project and gives all that it printed."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "phlo.yaml").write_text("name: shop\n")
+
+    def run(command: click.Command, *args: str) -> str:
+        """The exit status, what went to stdout, then what went to stderr after `! `."""
+        _configure(command)  # As the group does that the command is in.
+        result = CliRunner().invoke(command, args)
+        beside = "".join(f"! {line}".rstrip() + "\n" for line in result.stderr.splitlines())
+        text = f"[{result.exit_code}]\n{brief(result.stdout)}{beside}"
+        return text.replace(str(tmp_path), "PROJECT")
+
+    return run
