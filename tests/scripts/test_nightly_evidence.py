@@ -272,8 +272,9 @@ def test_the_access_rules_are_checked_where_they_are_written(project, monkeypatc
     )
 
     nightly_evidence.sync_and_verify(project)
+    # Before the command below, which can start programs of its own.
+    paths = {tuple(words)[tuple(words).index("--path") + 1] for words in (*asked, *verified)}
 
     checked = CliRunner().invoke(authz_group, list(asked[0][1:]))
     assert checked.exit_code == 0, checked.output
-    paths = {tuple(words)[tuple(words).index("--path") + 1] for words in (*asked, *verified)}
     assert paths == {str(project)}
