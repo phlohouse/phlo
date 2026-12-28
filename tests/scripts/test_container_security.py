@@ -1,8 +1,7 @@
 """Focused contracts for the container waiver and scan-policy helper.
 
 Validates waiver rules (expiry, length, duplicates), the allow-only-waived-
-unfixed-findings policy, affected-image selection from changed paths, rescan
-manifest completeness, upstream runtime inventory provenance, and that image
+unfixed-findings policy, affected-image selection from changed paths, upstream runtime inventory provenance, and that image
 candidate upgrades require a Pareto improvement.
 """
 
@@ -57,19 +56,6 @@ def _published_images_by_service() -> dict[str, str]:
     )
     images["dbos-worker"] = container_security._image_default(dbos["image"])
     return images
-
-
-def _rescan_records() -> list[dict[str, object]]:
-    return [
-        {
-            "image": entry["image"],
-            "digest": f"sha256:{letter * 64}",
-            "services": entry["services"],
-        }
-        for letter, entry in zip(
-            "abcdef0", container_security.published_fleet(REPO_ROOT), strict=True
-        )
-    ]
 
 
 def _waiver(**overrides: object) -> dict[str, object]:
@@ -210,89 +196,6 @@ def test_pr_scan_selection_tracks_build_inputs_without_unrelated_images(path, ex
     assert {target["service"] for target in targets["include"]} == expected
 
 
-def test_published_fleet_is_derived_from_source_with_required_shared_mapping() -> None:
-    images = _published_images_by_service()
-    assert container_security.published_fleet(REPO_ROOT) == [
-        {
-            "image": images["airflow"],
-            "services": ["airflow", "airflow-dag-processor", "airflow-scheduler"],
-        },
-        {
-            "image": images["phlo-api"],
-            "services": ["phlo-api"],
-        },
-        {
-            "image": images["dagster"],
-            "services": ["dagster", "dagster-code", "dagster-daemon"],
-        },
-        {
-            "image": images["dbos-worker"],
-            "services": ["dbos-worker"],
-        },
-        {
-            "image": images["minio"],
-            "services": ["minio", "minio-setup"],
-        },
-        {
-            "image": images["phlo-notebook-kernels"],
-            "services": ["phlo-notebook-kernels"],
-        },
-        {
-            "image": images["observatory"],
-            "services": ["observatory"],
-        },
-    ]
-
-
-def test_rescan_manifest_assembly_sorts_and_validates_complete_fleet() -> None:
-    records = list(reversed(_rescan_records()))
-
-    manifest = container_security.assemble_rescan_manifest(records, REPO_ROOT)
-
-    assert [entry["image"] for entry in manifest] == sorted(entry["image"] for entry in records)
-    assert manifest[2]["services"] == ["dagster", "dagster-code", "dagster-daemon"]
-
-
-def test_rescan_manifest_rejects_incomplete_duplicate_unexpected_and_malformed_records(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    fleet = container_security.published_fleet(REPO_ROOT)
-    monkeypatch.setattr(container_security, "published_fleet", lambda _root: fleet)
-    valid = _rescan_records()
-    invalid_cases = {
-        "missing": valid[:-1],
-        "duplicate": [*valid, valid[0]],
-        "unexpected": [
-            *valid,
-            {
-                "image": "ghcr.io/phlohouse/phlo-extra:1.0.0",
-                "digest": "sha256:" + "d" * 64,
-                "services": ["extra"],
-            },
-        ],
-        "bad digest": [{**valid[0], "digest": "latest"}, *valid[1:]],
-        "wrong Dagster mapping": [
-            valid[0],
-            valid[1],
-            {**valid[2], "services": ["dagster"]},
-            *valid[3:],
-        ],
-        "conflicting service": [
-            valid[0],
-            valid[1],
-            {**valid[2], "services": ["phlo-api"]},
-        ],
-        "malformed": [json.loads('{"image": 1}'), *valid[1:]],
-    }
-
-    for label, records in invalid_cases.items():
-        try:
-            container_security.assemble_rescan_manifest(records, REPO_ROOT)
-        except ValueError:
-            continue
-        raise AssertionError(f"{label} records were accepted")
-
-
 def test_upstream_runtime_inventory_is_complete_deduplicated_and_provenanced() -> None:
     inventory = container_security.upstream_runtime_inventory(REPO_ROOT)
     image_documents = []
@@ -373,73 +276,6 @@ def test_upstream_runtime_inventory_rejects_malformed_runtime_images(
 
 def _trivy_report(*findings: dict[str, object]) -> dict[str, object]:
     return {"SchemaVersion": 2, "Results": [{"Target": "fixture", "Vulnerabilities": findings}]}
-
-
-def test_upstream_report_summary_counts_findings_without_blocking_on_severity(
-    tmp_path: Path,
-) -> None:
-    reference = "alpine:3.24@sha256:" + "a" * 64
-    report_name = hashlib.sha256(reference.encode()).hexdigest() + ".json"
-    inventory = {
-        "version": 1,
-        "images": [
-            {
-                "reference": reference,
-                "report": report_name,
-                "sources": [{"path": "packages/a/src/a/service.yaml", "service": "a"}],
-            }
-        ],
-    }
-    reports = tmp_path / "reports"
-    reports.mkdir()
-    (reports / report_name).write_text(
-        json.dumps(
-            _trivy_report(
-                {"VulnerabilityID": "CVE-1", "Severity": "CRITICAL", "FixedVersion": "2"},
-                {"VulnerabilityID": "CVE-2", "Severity": "HIGH", "FixedVersion": ""},
-                {"VulnerabilityID": "CVE-3", "Severity": "LOW", "FixedVersion": "3"},
-            )
-        ),
-        encoding="utf-8",
-    )
-
-    summary = container_security.summarize_upstream_reports(inventory, reports)
-
-    assert "non-blocking visibility" in summary.lower()
-    assert "| CRITICAL | 1 | 1 | 0 |" in summary
-    assert "| HIGH | 1 | 0 | 1 |" in summary
-    assert "| LOW | 1 | 1 | 0 |" in summary
-    assert "packages/a/src/a/service.yaml (a)" in summary
-
-
-@pytest.mark.parametrize("failure", ["missing", "unexpected", "malformed"])
-def test_upstream_report_summary_rejects_incomplete_or_invalid_report_sets(
-    tmp_path: Path, failure: str
-) -> None:
-    reference = "alpine:3.24@sha256:" + "a" * 64
-    report_name = hashlib.sha256(reference.encode()).hexdigest() + ".json"
-    inventory = {
-        "version": 1,
-        "images": [
-            {
-                "reference": reference,
-                "report": report_name,
-                "sources": [{"path": "packages/a/src/a/service.yaml", "service": "a"}],
-            }
-        ],
-    }
-    reports = tmp_path / "reports"
-    reports.mkdir()
-    if failure != "missing":
-        (reports / report_name).write_text(
-            "not json" if failure == "malformed" else json.dumps(_trivy_report()),
-            encoding="utf-8",
-        )
-    if failure == "unexpected":
-        (reports / ("b" * 64 + ".json")).write_text(json.dumps(_trivy_report()), encoding="utf-8")
-
-    with pytest.raises(ValueError, match=failure):
-        container_security.summarize_upstream_reports(inventory, reports)
 
 
 def test_upstream_candidate_comparison_requires_pareto_improvement_and_reports_id_deltas(

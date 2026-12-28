@@ -633,49 +633,6 @@ def test_ruleset_requires_exact_pr_gate_and_all_green_squash_queue() -> None:
     assert rules["merge_queue"]["merge_method"] == "SQUASH"
 
 
-@pytest.mark.parametrize("mode", ["scanner", "policy"])
-def test_rescan_attempts_every_image_before_reporting_failure(tmp_path, mode) -> None:
-    step = next(
-        step
-        for step in workflow("container-rescan.yml")["jobs"]["rescan"]["steps"]
-        if step.get("name") == "Rescan immutable images with fresh Trivy data"
-    )
-    (tmp_path / "published").mkdir()
-    (tmp_path / "published/generated-service-images.json").write_text(
-        json.dumps(
-            [
-                {"image": "example/first", "digest": "sha256:1"},
-                {"image": "example/second", "digest": "sha256:2"},
-            ]
-        )
-    )
-    (tmp_path / "scripts").symlink_to(ROOT / "scripts")
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    for name in ("docker", "uv"):
-        executable = bin_dir / name
-        executable.write_text(
-            "#!/bin/sh\n"
-            f'echo "{name} $*" >> "$RUNNER_TEMP/calls"\n'
-            f'if [ "$MODE" = "{"scanner" if name == "docker" else "policy"}" ]; then\n'
-            '  case "$*" in *example/first*) exit 1 ;; esac\n'
-            "fi\nexit 0\n"
-        )
-        executable.chmod(0o755)
-    env = dict(
-        os.environ,
-        RUNNER_TEMP=str(tmp_path),
-        MODE=mode,
-        RETRY_DELAY_SECONDS="0",
-        PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
-    )
-    result = subprocess.run(["bash", "-c", step["run"]], cwd=tmp_path, env=env, capture_output=True)
-    assert result.returncode == 1, result.stderr
-    calls = (tmp_path / "calls").read_text()
-    assert "example/first@sha256:1" in calls
-    assert "example/second@sha256:2" in calls
-
-
 def _select_step(job: dict) -> dict:
     return next(step for step in job["steps"] if step.get("id") == "select")
 

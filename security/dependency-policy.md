@@ -40,52 +40,30 @@ own (ADR 0063). The assessment always reads the ledger from the trusted `main`
 checkout, never the proposed revision's ledger, so an unmerged waiver has no
 effect. An agent or bot cannot own a waiver.
 
-## Daily ownership and handoff
+## Ownership and remediation
 
-The daily security schedule produces a complete assessment independent of agent
-availability. Repository maintainers own unavailable scans and unaccepted risks;
-critical/exploited findings require immediate escalation to the security contact
-in SECURITY.md, high findings same-day assignment, and other findings assignment
-before the next daily scan. Deduplicate remediation by advisory, package and
-version, retaining all affected lockfiles and named owners in the existing issue.
+Repository maintainers own unaccepted risks. Critical or exploited findings go
+to the security contact in SECURITY.md at once.
 
-Phlo's existing `phlo-maintenance` mode attempts advisory remediation before
-routine work on every scheduled wake-up. It reconciles the independent assessment
-and outstanding advisory issues, including bot-authored issues, with current
-main. An existing issue does not suppress a verified mechanical fix. Renovate
-remains the preferred updater for routine work, and existing remediation PRs take
-precedence over new PRs. Protected CI verifies every update.
-The agent runs resolvers for every affected consumer and focused checks in its
-orb checkout. It verifies candidate locks against the advisory and checks for
-new vulnerable versions before opening or updating a draft PR. Findings without
-a fix, compatibility decisions, and failed checks remain issue-only escalations.
-Existing issues are retained rather than duplicated, with blockers reported in
-the maintenance result. The agent searches issues/PRs before publishing and
-permits one bounded issue or draft PR per wake-up via
-`publish_phlo_maintenance_issue` / `publish_phlo_maintenance_pull_request`.
-The writer remains the only GitHub write path: the agent never pushes with Git.
-It cannot run release scanners, approve risks, change workflows or change live
-settings.
-The scheduled Security workflow calls the trusted-main `dependency-triage.yml`
-reusable workflow after dependency assessment. It authenticates the scheduled
-Security run and exact SHA/attempt, requires its dependency-assessment job to be
-complete, verifies the matching JSON artifact, and reuses matching
-advisory/package PRs before creating or updating deduplicated security issues.
-PR comments preserve all consumer paths; ordinary version bumps do not count as
-advisory remediation. Unavailable scans create maintainer-owned escalation
-issues. Scheduled maintenance reads this backlog directly and does not depend on
-immediate triage. Issues created with the fallback `github.token` start no
-workflow; configure `PHLO_DEPENDENCY_TRIAGE_TOKEN` (human-owned, with Issues
-write, Pull requests write, Actions read and Contents read) so that new issues
-also start agent triage in `agent-review.yml`. Maintainers own escalation if
-that agent is unavailable. No competing updater or shared setting is
-introduced. Renovate remains the preferred updater, and the agent may produce a bounded
-remediation PR only from resolver output it has verified.
+Renovate is the preferred updater. It reads OSV (`osvVulnerabilityAlerts` in
+`renovate.json`) and opens a pull request, outside its weekly schedule, once a
+fixed version exists. It checks every package in a `uv.lock`, but only direct
+npm dependencies; the weekly lock file maintenance pull request picks up the
+other npm packages. Nothing reports an advisory that has no fix. Run
+`scripts/dependency_delta.py` in queue mode to list those.
+
+The weekly `phlo-maintenance` run assesses current main in queue mode before
+routine work and looks for fixes that no open pull request covers. It runs
+resolvers for every affected consumer and focused checks, verifies candidate
+locks against the advisory, checks for new vulnerable versions, and opens at
+most one draft pull request. Findings that have a fix but need a compatibility
+decision become one issue. It cannot approve risks, change workflows or change
+live settings. Protected CI verifies every update.
 
 ## Caller contract
 
-PR callers use delta mode with exact base/head SHAs; merge-queue callers use queue
-mode with the queue base/head, without changed-path shortcuts. Release callers
+PR and merge-queue callers use delta mode with exact base/head SHAs. Dependency
+Refresh, a manual run, uses queue mode. Release callers
 use release mode. The reusable workflow executes the script and ledger from
 trusted default-branch checkout; callers must also use a trusted workflow
 definition. Ensure inspected commits are available in the object database.

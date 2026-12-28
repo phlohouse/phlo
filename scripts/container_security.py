@@ -44,20 +44,6 @@ REQUIRED_WAIVER_FIELDS = {
     "remediation_issue",
 }
 BLOCKING_SEVERITIES = {"CRITICAL", "HIGH"}
-PUBLISHED_SERVICE_REPOSITORIES = {
-    "phlo-api": "ghcr.io/phlohouse/phlo-api:",
-    "airflow": "ghcr.io/phlohouse/phlo-airflow:",
-    "airflow-dag-processor": "ghcr.io/phlohouse/phlo-airflow:",
-    "airflow-scheduler": "ghcr.io/phlohouse/phlo-airflow:",
-    "dbos-worker": "ghcr.io/phlohouse/phlo-dbos:",
-    "dagster": "ghcr.io/phlohouse/phlo-dagster:",
-    "dagster-code": "ghcr.io/phlohouse/phlo-dagster:",
-    "dagster-daemon": "ghcr.io/phlohouse/phlo-dagster:",
-    "minio": "ghcr.io/phlohouse/phlo-minio:",
-    "minio-setup": "ghcr.io/phlohouse/phlo-minio:",
-    "observatory": "ghcr.io/phlohouse/phlo-observatory:",
-    "phlo-notebook-kernels": "ghcr.io/phlohouse/phlo-notebook-kernels:",
-}
 BROAD_IMAGE_PATHS = {
     ".github/workflows/build-core-services.yml",
     ".github/workflows/build-service-images.yml",
@@ -281,112 +267,6 @@ def affected_images(
     return {"include": targets}
 
 
-def published_fleet(root: Path) -> list[dict[str, Any]]:
-    """Derive and validate the complete unique published fleet from service source."""
-    by_service: dict[str, str] = {}
-    for service_file in sorted((root / "packages").glob("*/src/*/*.yaml")):
-        service = _load_yaml(service_file.read_text(encoding="utf-8"))
-        if not isinstance(service, dict) or not isinstance(service.get("build"), dict):
-            continue
-        build = service["build"]
-        if str(build.get("context", "")).startswith(("http://", "https://", "git@", "ssh://")):
-            # Remote-context builds produce local-only third-party images;
-            # they are never members of the published fleet.
-            continue
-        service_name = service.get("name")
-        image = service.get("image")
-        if not isinstance(service_name, str) or not isinstance(image, str):
-            raise ValueError(f"built service in {service_file} has invalid name or image")
-        image = _image_default(image).split("@", 1)[0]
-        if service_name in by_service:
-            raise ValueError(f"duplicate published service {service_name!r}")
-        by_service[service_name] = image
-
-    expected_services = set(PUBLISHED_SERVICE_REPOSITORIES)
-    actual_services = set(by_service)
-    if actual_services != expected_services:
-        missing = sorted(expected_services - actual_services)
-        unexpected = sorted(actual_services - expected_services)
-        raise ValueError(
-            f"published service fleet mismatch; missing={missing!r}, unexpected={unexpected!r}"
-        )
-    for service_name, repository in PUBLISHED_SERVICE_REPOSITORIES.items():
-        if not by_service[service_name].startswith(repository):
-            raise ValueError(
-                f"published service {service_name!r} must use a versioned {repository!r} image"
-            )
-    if len({by_service[name] for name in ("dagster", "dagster-code", "dagster-daemon")}) != 1:
-        raise ValueError("dagster, dagster-code and dagster-daemon must share one published image")
-    if by_service["minio"] != by_service["minio-setup"]:
-        raise ValueError("minio and minio-setup must share one published image")
-
-    grouped: dict[str, list[str]] = {}
-    for service_name, image in by_service.items():
-        grouped.setdefault(image, []).append(service_name)
-    expected_images = len(set(PUBLISHED_SERVICE_REPOSITORIES.values()))
-    if len(grouped) != expected_images:
-        raise ValueError(
-            f"published fleet must contain exactly {expected_images} unique images, "
-            f"found {len(grouped)}"
-        )
-    return [
-        {"image": image, "services": sorted(services)}
-        for image, services in sorted(grouped.items())
-    ]
-
-
-def assemble_rescan_manifest(records: Any, root: Path) -> list[dict[str, Any]]:
-    """Validate resolved registry records against source and return a stable manifest."""
-    if not isinstance(records, list):
-        raise ValueError("resolved registry records must be a list")
-    expected = {entry["image"]: entry["services"] for entry in published_fleet(root)}
-    resolved: dict[str, dict[str, Any]] = {}
-    seen_services: set[str] = set()
-    for index, raw_record in enumerate(records, start=1):
-        if not isinstance(raw_record, dict) or set(raw_record) != {"image", "digest", "services"}:
-            raise ValueError(f"resolved registry record {index} is malformed")
-        record = cast(dict[str, Any], raw_record)
-        image = record["image"]
-        digest = record["digest"]
-        services = record["services"]
-        if (
-            not isinstance(image, str)
-            or not isinstance(digest, str)
-            or DIGEST_PATTERN.fullmatch(digest) is None
-            or not isinstance(services, list)
-            or not services
-            or not all(isinstance(service, str) and service for service in services)
-            or len(services) != len(set(services))
-        ):
-            raise ValueError(f"resolved registry record {index} is malformed")
-        if image in resolved:
-            raise ValueError(f"duplicate resolved registry image {image!r}")
-        normalized_services = sorted(services)
-        conflicting = seen_services.intersection(normalized_services)
-        if conflicting:
-            raise ValueError(f"services mapped to multiple images: {sorted(conflicting)!r}")
-        seen_services.update(normalized_services)
-        resolved[image] = {
-            "image": image,
-            "digest": digest,
-            "services": normalized_services,
-        }
-
-    if set(resolved) != set(expected):
-        missing = sorted(set(expected) - set(resolved))
-        unexpected = sorted(set(resolved) - set(expected))
-        raise ValueError(
-            f"resolved image fleet mismatch; missing={missing!r}, unexpected={unexpected!r}"
-        )
-    for image, services in expected.items():
-        if resolved[image]["services"] != services:
-            raise ValueError(
-                f"resolved image {image!r} has services {resolved[image]['services']!r}; "
-                f"expected {services!r}"
-            )
-    return [resolved[image] for image in sorted(resolved)]
-
-
 def _upstream_image_default(value: str, path: Path) -> tuple[str, str | None]:
     """Strictly unwrap one shell-style environment default."""
     if value.startswith("${"):
@@ -538,54 +418,6 @@ def upstream_runtime_candidates(base: str, head: str) -> dict[str, Any]:
     return {"version": 1, "images": images}
 
 
-def _validate_upstream_inventory(inventory: Any) -> list[dict[str, Any]]:
-    if not isinstance(inventory, dict) or set(inventory) != {"version", "images"}:
-        raise ValueError("upstream inventory is malformed")
-    if inventory["version"] != 1 or not isinstance(inventory["images"], list):
-        raise ValueError("upstream inventory is malformed")
-    images: list[dict[str, Any]] = []
-    references: set[str] = set()
-    reports: set[str] = set()
-    for index, raw_image in enumerate(inventory["images"], start=1):
-        if not isinstance(raw_image, dict) or set(raw_image) != {
-            "reference",
-            "report",
-            "sources",
-        }:
-            raise ValueError(f"upstream inventory image {index} is malformed")
-        image = cast(dict[str, Any], raw_image)
-        reference = image["reference"]
-        report = image["report"]
-        sources = image["sources"]
-        if (
-            not isinstance(reference, str)
-            or IMMUTABLE_IMAGE_PATTERN.fullmatch(reference) is None
-            or reference.startswith("ghcr.io/phlohouse/phlo-")
-            or not isinstance(report, str)
-            or re.fullmatch(r"[0-9a-f]{64}\.json", report) is None
-            or report != hashlib.sha256(reference.encode()).hexdigest() + ".json"
-            or not isinstance(sources, list)
-            or not sources
-        ):
-            raise ValueError(f"upstream inventory image {index} is malformed")
-        if reference in references or report in reports:
-            raise ValueError(f"upstream inventory image {index} is duplicate")
-        references.add(reference)
-        reports.add(report)
-        for source in sources:
-            if (
-                not isinstance(source, dict)
-                or not set(source).issubset({"path", "service", "env"})
-                or not {"path", "service"}.issubset(source)
-                or not all(isinstance(value, str) and value for value in source.values())
-            ):
-                raise ValueError(f"upstream inventory image {index} source is malformed")
-        images.append(image)
-    if images != sorted(images, key=lambda image: image["reference"]):
-        raise ValueError("upstream inventory images are not sorted")
-    return images
-
-
 def _report_findings(report: Any, report_name: str) -> list[dict[str, Any]]:
     if not isinstance(report, dict) or not isinstance(report.get("SchemaVersion"), int):
         raise ValueError(f"malformed Trivy report {report_name}")
@@ -609,72 +441,6 @@ def _report_findings(report: Any, report_name: str) -> list[dict[str, Any]]:
                 raise ValueError(f"malformed Trivy report {report_name}")
             findings.append(finding)
     return findings
-
-
-def summarize_upstream_reports(inventory: Any, reports_dir: Path) -> str:
-    """Validate a complete Trivy report set and render non-blocking visibility."""
-    images = _validate_upstream_inventory(inventory)
-    expected = {image["report"] for image in images}
-    actual = {path.name for path in reports_dir.iterdir() if path.is_file()}
-    missing = sorted(expected - actual)
-    unexpected = sorted(actual - expected)
-    if missing:
-        raise ValueError(f"missing upstream Trivy reports: {missing!r}")
-    if unexpected:
-        raise ValueError(f"unexpected upstream Trivy reports: {unexpected!r}")
-
-    aggregate = {severity: {"total": 0, "fixable": 0} for severity in UPSTREAM_SEVERITIES}
-    per_image: list[tuple[dict[str, Any], dict[str, dict[str, int]]]] = []
-    for image in images:
-        report_path = reports_dir / image["report"]
-        try:
-            report = json.loads(report_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
-            raise ValueError(f"malformed Trivy report {image['report']}: {exc}") from exc
-        counts = {severity: {"total": 0, "fixable": 0} for severity in UPSTREAM_SEVERITIES}
-        for finding in _report_findings(report, image["report"]):
-            severity = str(finding["Severity"]).upper()
-            counts[severity]["total"] += 1
-            aggregate[severity]["total"] += 1
-            if finding.get("FixedVersion"):
-                counts[severity]["fixable"] += 1
-                aggregate[severity]["fixable"] += 1
-        per_image.append((image, counts))
-
-    lines = [
-        "# Upstream runtime image vulnerability visibility",
-        "",
-        "> Generated non-blocking visibility. Findings do not apply Phlo's first-party",
-        "> waiver policy and do not fail this workflow; malformed or incomplete scans do.",
-        "",
-        "## Aggregate findings",
-        "",
-        "| Severity | Total | Fixable | Unfixed |",
-        "|---|---:|---:|---:|",
-    ]
-    for severity in UPSTREAM_SEVERITIES:
-        counts = aggregate[severity]
-        lines.append(
-            f"| {severity} | {counts['total']} | {counts['fixable']} | "
-            f"{counts['total'] - counts['fixable']} |"
-        )
-    lines.extend(("", "## Inventory and per-image findings", ""))
-    for image, counts in per_image:
-        lines.extend((f"### `{image['reference']}`", "", "Sources:"))
-        for source in image["sources"]:
-            provenance = f"{source['path']} ({source['service']})"
-            if source.get("env"):
-                provenance += f" via ${{{source['env']}}}"
-            lines.append(f"- `{provenance}`")
-        lines.extend(("", "| Severity | Total | Fixable | Unfixed |", "|---|---:|---:|---:|"))
-        for severity in UPSTREAM_SEVERITIES:
-            severity_counts = counts[severity]
-            lines.append(
-                f"| {severity} | {severity_counts['total']} | {severity_counts['fixable']} | "
-                f"{severity_counts['total'] - severity_counts['fixable']} |"
-            )
-        lines.append("")
-    return "\n".join(lines)
 
 
 def _validate_candidate_manifest(manifest: Any) -> list[dict[str, Any]]:
@@ -921,25 +687,12 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Select changed image sources and shared runtime inputs, not container-contract paths.",
     )
-    fleet = sub.add_parser("published-fleet")
-    fleet.add_argument("--root", type=Path, default=Path.cwd())
-    assemble = sub.add_parser("assemble-rescan-manifest")
-    assemble.add_argument("--records", type=Path, required=True)
-    assemble.add_argument("--output", type=Path, required=True)
-    assemble.add_argument("--root", type=Path, default=Path.cwd())
     upstream = sub.add_parser("upstream-runtime-images")
     upstream.add_argument("--root", type=Path, default=Path.cwd())
-    write_upstream = sub.add_parser("write-upstream-inventory")
-    write_upstream.add_argument("--root", type=Path, default=Path.cwd())
-    write_upstream.add_argument("--output", type=Path, required=True)
     write_candidates = sub.add_parser("write-upstream-candidates")
     write_candidates.add_argument("--base", required=True)
     write_candidates.add_argument("--head", required=True)
     write_candidates.add_argument("--output", type=Path, required=True)
-    summarize_upstream = sub.add_parser("summarize-upstream-reports")
-    summarize_upstream.add_argument("--inventory", type=Path, required=True)
-    summarize_upstream.add_argument("--reports", type=Path, required=True)
-    summarize_upstream.add_argument("--output", type=Path, required=True)
     compare_upstream = sub.add_parser("compare-upstream-candidates")
     compare_upstream.add_argument("--manifest", type=Path, required=True)
     compare_upstream.add_argument("--base-reports", type=Path, required=True)
@@ -960,33 +713,13 @@ def _read_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _cmd_published_fleet(args: argparse.Namespace) -> int:
-    print(json.dumps(published_fleet(args.root), separators=(",", ":")))
-    return 0
-
-
-def _cmd_assemble_rescan_manifest(args: argparse.Namespace) -> int:
-    _write_json(args.output, assemble_rescan_manifest(_read_json(args.records), args.root))
-    return 0
-
-
 def _cmd_upstream_inventory(args: argparse.Namespace) -> int:
-    inventory = upstream_runtime_inventory(args.root)
-    if args.command == "upstream-runtime-images":
-        print(json.dumps(inventory, indent=2, sort_keys=True))
-    else:
-        _write_json(args.output, inventory)
+    print(json.dumps(upstream_runtime_inventory(args.root), indent=2, sort_keys=True))
     return 0
 
 
 def _cmd_write_upstream_candidates(args: argparse.Namespace) -> int:
     _write_json(args.output, upstream_runtime_candidates(args.base, args.head))
-    return 0
-
-
-def _cmd_summarize_upstream_reports(args: argparse.Namespace) -> int:
-    summary = summarize_upstream_reports(_read_json(args.inventory), args.reports)
-    args.output.write_text(summary, encoding="utf-8")
     return 0
 
 
@@ -1059,12 +792,8 @@ def _cmd_apply_policy(args: argparse.Namespace) -> int:
 
 
 _COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
-    "published-fleet": _cmd_published_fleet,
-    "assemble-rescan-manifest": _cmd_assemble_rescan_manifest,
     "upstream-runtime-images": _cmd_upstream_inventory,
-    "write-upstream-inventory": _cmd_upstream_inventory,
     "write-upstream-candidates": _cmd_write_upstream_candidates,
-    "summarize-upstream-reports": _cmd_summarize_upstream_reports,
     "compare-upstream-candidates": _cmd_compare_upstream_candidates,
     "affected-images": _cmd_affected_images,
     "validate-waivers": _cmd_validate_waivers,

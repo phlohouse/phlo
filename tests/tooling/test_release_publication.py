@@ -361,63 +361,6 @@ def test_only_qualified_promotion_owns_python_publication() -> None:
                 assert ("uv", "publish") not in pairwise(words), path.name
 
 
-@pytest.mark.parametrize("valid", [True, False])
-def test_rescan_verifies_exact_subject_and_workflow_and_rejects_unsigned_images(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, valid: bool
-) -> None:
-    rescan = workflow("container-rescan.yml")
-    step = next(
-        s
-        for s in rescan["jobs"]["rescan"]["steps"]
-        if s.get("name") == "Verify signatures for every first-party rescan subject"
-    )
-    published = tmp_path / "published"
-    published.mkdir()
-    (published / "generated-service-images.json").write_text(
-        json.dumps(
-            [
-                {"image": "ghcr.io/phlohouse/phlo-api:0.15.0", "digest": "sha256:" + "a" * 64},
-                {"image": "ghcr.io/phlohouse/phlo-minio:0.29.1", "digest": "sha256:" + "b" * 64},
-                {"image": "postgres:18", "digest": "sha256:" + "c" * 64},
-            ]
-        )
-    )
-    cosign = tmp_path / "cosign"
-    cosign.write_text(
-        "#!/bin/bash\nset -eu\n"
-        '[[ "$1" = verify && "$2" = --certificate-identity && "$4" = --certificate-oidc-issuer ]]\n'
-        '[[ "$5" = https://token.actions.githubusercontent.com ]]\n'
-        'case "$6" in\n'
-        " ghcr.io/phlohouse/phlo-api@sha256:*) workflow=release-promotion.yml;;\n"
-        " ghcr.io/phlohouse/phlo-minio@sha256:*) workflow=publish-minio.yml;;\n"
-        " *) exit 9;;\nesac\n"
-        '[[ "$3" = "https://github.com/phlohouse/phlo/.github/workflows/$workflow@refs/heads/main" ]]\n'
-        'echo "$6" >> verified-subjects\n'
-        '[[ "$VALID_SIGNATURE" = true ]] || exit 1\n'
-        "echo '[{\"verified\":true}]'\n"
-    )
-    cosign.chmod(0o755)
-    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
-    monkeypatch.setenv("RUNNER_TEMP", str(tmp_path))
-    monkeypatch.setenv("VALID_SIGNATURE", str(valid).lower())
-    result = subprocess.run([BASH, "-c", step["run"]], cwd=tmp_path, capture_output=True, text=True)
-    assert (result.returncode == 0) is valid, result.stderr
-    if valid:
-        assert (tmp_path / "verified-subjects").read_text().splitlines() == [
-            "ghcr.io/phlohouse/phlo-api@sha256:" + "a" * 64,
-            "ghcr.io/phlohouse/phlo-minio@sha256:" + "b" * 64,
-        ]
-        assert len(list((tmp_path / "reports").glob("*-signatures.json"))) == 2
-    scan = next(
-        s
-        for s in rescan["jobs"]["rescan"]["steps"]
-        if s.get("name") == "Rescan immutable images with fresh Trivy data"
-    )
-    fleet = next(s for s in rescan["jobs"]["rescan"]["steps"] if s.get("id") == "fleet")
-    assert fleet["name"] == "Include the latest independently published MinIO image"
-    assert step["if"] == scan["if"] == "${{ !cancelled() && steps.fleet.outcome == 'success' }}"
-
-
 def test_of_the_pull_requests_only_the_release_one_rehearses() -> None:
     select = workflow("release-rehearsal.yml")["jobs"]["select"]
     assert " ".join(select["if"].split()) == (

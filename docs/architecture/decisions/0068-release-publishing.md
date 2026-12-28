@@ -80,8 +80,11 @@ reconciliation was red on 21 of 21 runs.
    recovery demonstrations. Every other release must also pass those. The smoke
    records the scope, and artifact qualification never stands in for production
    qualification.
-8. **Published images are rescanned weekly.** Container Rescan runs weekly
-   with fresh vulnerability data and verifies image signatures. The daily
+8. **The published MinIO image is rescanned weekly.** MinIO Image Rescan runs
+   weekly with fresh vulnerability data and verifies the image signature. The
+   other published images were rescanned too until 2026-12-28, but only a release
+   can change them, and a release scans what it builds
+   ([ADR 0063](0063-dependency-and-container-vulnerability-policy.md)). The daily
    byte reconciliation is dropped, because publishing already verifies every
    public digest.
 9. **Revocation is manual and forward.** A defect found after publishing is

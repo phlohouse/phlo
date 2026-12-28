@@ -64,9 +64,8 @@ and scan reports, and does not publish to PyPI or require whole-release
 acceptance runs. The first publication also requires making the GHCR package
 public before consumers can pull anonymously.
 
-Nightly rescans cover the latest independently published MinIO image even
-before the next Phlo release, alongside the latest Phlo release's pinned fleet.
-Registry and scanner failures still fail the rescan.
+A weekly rescan covers the latest published MinIO image, even before the next
+Phlo release. Registry and scanner failures also fail the rescan.
 
 ### Publish the MinIO plugin independently
 

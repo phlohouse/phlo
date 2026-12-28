@@ -4,9 +4,8 @@
 
 Phlo treats container scan results as release gates. A fixable critical finding
 blocks every image. A fixable high finding blocks production images (all
-`ghcr.io/phlohouse/phlo-*` images). These findings also fail the daily rescan of
-the published fleet until a rebuilt image is released; a waiver cannot defer
-them. Critical or high findings without an available fix are inherited from the
+`ghcr.io/phlohouse/phlo-*` images). For the MinIO image, which is published on its own,
+they also fail the weekly rescan until a rebuilt image is published. Critical or high findings without an available fix are inherited from the
 upstream base and are reported as non-blocking notices. Medium and low findings
 are reported but do not block publication. A waiver records an accepted,
 time-limited exception; an expired waiver always blocks.
