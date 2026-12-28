@@ -17,7 +17,7 @@ environment names, not a substring match on field names.
 
 | Owner | Settings models | Scope |
 | --- | --- | --- |
-| `phlo` | `Settings`, `CoreProcessSettings`, `LineageDatabaseSettings`, `ObservatoryDatabaseSettings`, `JwtTimingSettings`, `RunEvidencePoolSettings`, `PluginDiscoverySettings`, `TelemetryProcessSettings` | Shared authentication, security, run evidence, project-root overrides, operational identity, database declarations, plugin bootstrap and telemetry |
+| `phlo` | `Settings`, `CoreProcessSettings`, `LineageDatabaseSettings`, `ObservatoryDatabaseSettings`, `JwtTimingSettings`, `RunEvidencePoolSettings`, `TelemetryProcessSettings` | Shared authentication, security, run evidence, project-root overrides, operational identity, database declarations, and telemetry |
 | `phlo-api` | `ApiSettings`, `ApiDeploymentSettings`, `ApiProcessSettings` | API runtime controls, infrastructure assertions, operational JSON contracts, preview credentials, review and promotion overrides |
 | `phlo-dagster` | `DagsterSettings`, `DagsterProcessSettings`, `DagsterOidcTimingSettings`, `DagsterWebsocketSettings`, `WapSensorSettings`, `WapBackfillSettings` | Executor, identity, sensor, CLI and websocket settings |
 | `phlo-dbt` | `DbtSettings`, `DbtDescriptionSettings`, `DbtTranslatorSettings` | Project configuration and compiled SQL presentation |
@@ -94,9 +94,6 @@ deployment configuration and have no announced removal release.
 | `PHLO_TEST_MINIO_ACCESS_KEY` | `phlo-testing`, `profile_harness.py` | Harness credential override before local MinIO settings and fixture defaults. |
 | `PHLO_TEST_MINIO_SECRET_KEY` | `phlo-testing`, `profile_harness.py` | Harness secret override before local MinIO settings and fixture defaults. |
 
-`PHLO_NO_AUTO_DISCOVER` is a supported typed bootstrap control, not an exception.
-`phlo init` sets it before plugin discovery.
-
 ## Temporary compatibility controls
 
 No remaining deployment assertion or opt-in feature has a source-declared
@@ -129,7 +126,7 @@ helpers, imported constants, whole-environment copies and iteration separately.
 | dbt `_bool_env` and `_int_env` | Replaced by `DbtDescriptionSettings` and `DbtTranslatorSettings`; invalid byte limits still warn and use 64000 only when read. |
 | Registry and lineage database-key loops | Explicit process fields preserve nonempty fallback chains; third-party Dagster and PostgreSQL keys remain outside this issue. |
 | Telemetry flag helper and supplied run mapping | Supported typed telemetry fields; supplied mappings exclude process fallback, including when a mapping is empty. |
-| Auto-discovery imported constant | Replaced by `PluginDiscoverySettings`; unknown nonempty tokens still disable discovery and warn. |
+| Auto-discovery imported constant | Removed: plugins load when something asks for them, so nothing read it. |
 | `application/observability.py::_service_env_value(key)` | Closed callers use non-PHLO provider URL, path and port keys. Shared PHLO public host and scheme are settings fields. |
 | `helpers/connections.py::resolve_database(env_prefix=...)` | Caller-defined connection namespace, not a finite Phlo setting family. No production caller supplies a PHLO prefix. URL precedes DSN, then capability resolution. |
 | `cli/contract.py` with `JSON_LINES_ENV` | Internal transport hook; the helper sets `PHLO_JSON_LINES` for the commands it runs, and each command removes it before it starts others. |

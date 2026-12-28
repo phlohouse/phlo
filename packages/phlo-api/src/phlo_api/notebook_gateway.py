@@ -52,6 +52,7 @@ import json
 import logging
 import os
 import re
+import secrets
 import shutil
 import signal
 import socket
@@ -477,6 +478,10 @@ class Kernel:
     connection: dict[str, Any] | None = None
     process: subprocess.Popen[bytes] | None = None
     last_used: float = field(default_factory=time.time)
+    # Held while the kernel's process starts or is stopped, so that never both happen.
+    changing: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
+    # Counts starts and restarts: an earlier start says and stops nothing once a later one began.
+    starts: int = 0
 
     def view(self) -> dict[str, Any]:
         alive = self.process is not None and self.process.poll() is None
@@ -545,27 +550,46 @@ class KernelHost:
         task.add_done_callback(self._tasks.discard)
 
     async def _bring_up(self, kernel: Kernel) -> None:
+        start = kernel.starts
+
+        def overtaken() -> bool:
+            return self._stopped(kernel) or kernel.starts != start
+
         try:
             if kernel.packages:
                 await self._ensure_environment(kernel.packages)
+            async with kernel.changing:
+                if overtaken():
+                    return
                 kernel.state = "starting"
-            await asyncio.to_thread(self._launch, kernel)
+                await asyncio.to_thread(self._launch, kernel)
             await self._wait_ready(kernel)
         except Exception as exc:  # reason: any start failure is reported on the kernel
-            logger.warning("kernel_start_failed", extra={"kernel": kernel.id})
-            kernel.state = "failed"
-            kernel.message = str(exc)[-2000:] or "The kernel did not start."
-            await asyncio.to_thread(self.launcher.reap, kernel)
+            async with kernel.changing:
+                # Its user may already belong to another kernel, or its process to a restart.
+                if overtaken():
+                    return
+                logger.warning("kernel_start_failed", extra={"kernel": kernel.id})
+                kernel.state = "failed"
+                kernel.message = str(exc)[-2000:] or "The kernel did not start."
+                await asyncio.to_thread(self.launcher.reap, kernel)
             return
-        kernel.state = "ready"
-        kernel.message = None
+        if not overtaken():
+            kernel.state = "ready"
+            kernel.message = None
+
+    def _stopped(self, kernel: Kernel) -> bool:
+        return self.kernels.get(kernel.id) is not kernel
 
     def _launch(self, kernel: Kernel) -> None:
         from jupyter_client.connect import write_connection_file
 
         folder = self.launcher.make_folder(kernel)
         connection = folder / "kernel.json"
-        filename, info = write_connection_file(str(connection), transport="tcp", ip="127.0.0.1")
+        # Without a key a kernel runs whatever any process that reaches its ports sends.
+        filename, info = write_connection_file(
+            str(connection), transport="tcp", ip="127.0.0.1", key=secrets.token_hex(32).encode()
+        )
         kernel.connection = dict(info)
         if isinstance(kernel.connection.get("key"), bytes):
             kernel.connection["key"] = kernel.connection["key"].decode()
@@ -601,8 +625,14 @@ class KernelHost:
         return client
 
     async def stop(self, kernel: Kernel) -> None:
-        self.kernels.pop(kernel.id, None)
-        await asyncio.to_thread(self.launcher.reap, kernel)
+        async with kernel.changing:
+            if self._stopped(kernel):
+                return
+            # Listed until its processes are gone, so no other kernel gets its user.
+            try:
+                await asyncio.to_thread(self.launcher.reap, kernel)
+            finally:
+                self.kernels.pop(kernel.id, None)
 
     def interrupt(self, kernel: Kernel) -> None:
         if kernel.process is not None and kernel.process.poll() is None:
@@ -610,10 +640,14 @@ class KernelHost:
                 os.kill(kernel.process.pid, signal.SIGINT)
 
     async def restart(self, kernel: Kernel) -> Kernel:
-        await asyncio.to_thread(self.launcher.reap, kernel)
-        kernel.process = None
-        kernel.connection = None
-        kernel.state = "starting"
+        async with kernel.changing:
+            if self._stopped(kernel):
+                raise HostError(404, "kernel_not_found", "No such kernel.")
+            kernel.starts += 1
+            await asyncio.to_thread(self.launcher.reap, kernel)
+            kernel.process = None
+            kernel.connection = None
+            kernel.state = "starting"
         await self._bring_up(kernel)
         return kernel
 
@@ -832,6 +866,9 @@ async def _pump_channel(
         except Exception:  # reason: an empty poll is not an error
             if handler.ws_connection is None:
                 return
+            # A cell that prints nothing still has someone waiting for it.
+            if handler.kernel is not None:
+                handler.kernel.last_used = time.time()
             continue
         if handler.kernel is not None:
             handler.kernel.last_used = time.time()

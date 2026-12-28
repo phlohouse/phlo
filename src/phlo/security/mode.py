@@ -16,7 +16,6 @@ logger = get_logger(__name__)
 PHLO_REGULATED_ENV = "PHLO_REGULATED"
 _REMOVED_REGULATED_MODE_ENV = "PHLO_REGULATED_MODE"
 
-PHLO_ENVIRONMENT_ENV = "PHLO_ENVIRONMENT"
 # Environments that require HTTP authorization independently of regulated
 # mode (ADR 0047 decision 2). Development, test, blank, and absent values
 # stay opt-in.

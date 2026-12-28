@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import fnmatch
 import posixpath
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from importlib.metadata import entry_points
 from typing import Any, Literal, Protocol, runtime_checkable
@@ -229,6 +229,3 @@ def iter_parts(parts: Iterable[Part], limit: int | None) -> Iterator[Part]:
         if limit is not None and index >= limit:
             return
         yield part
-
-
-ParserFactory = Callable[[], FileParser]

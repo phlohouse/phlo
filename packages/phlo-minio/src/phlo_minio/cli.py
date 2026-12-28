@@ -48,38 +48,6 @@ def _require_container_backend() -> None:
     _require_selected_container_backend()
 
 
-def _mc_exec_base(*, tty: bool) -> list[str]:
-    """Build the docker compose exec command base for MinIO client operations.
-    Constructs a command list that will execute mc (MinIO Client) commands
-    inside the running MinIO container via docker compose exec.
-
-    Examples:
-        Non-TTY for programmatic use:
-            >>> cmd = _mc_exec_base(tty=False)
-            >>> cmd.extend(["ls", "local/my-bucket"])
-            # Result: ['docker', 'compose', ..., 'exec', '-T', 'minio', 'mc', 'ls', ...]
-
-        TTY for interactive use:
-            >>> cmd = _mc_exec_base(tty=True)
-            >>> cmd.extend(["admin", "info"])
-            # Result: ['docker', 'compose', ..., 'exec', 'minio', 'mc', 'admin', 'info']
-
-    Implementation:
-        Uses phlo CLI infrastructure to determine project configuration:
-            - ensure_phlo_dir: Locate .phlo directory
-            - get_project_name: Get compose project name
-            - compose_base_cmd: Build base docker compose command
-    """
-    phlo_dir = ensure_phlo_dir()
-    project_name = get_project_name()
-    cmd = compose_base_cmd(phlo_dir=phlo_dir, project_name=project_name)
-    cmd.append("exec")
-    if not tty:
-        cmd.append("-T")
-    cmd.extend(["minio", "mc"])
-    return cmd
-
-
 def _mc_shell_exec_base(*, tty: bool) -> list[str]:
     """Build a compose exec shell command that configures the default mc alias."""
     phlo_dir = ensure_phlo_dir()

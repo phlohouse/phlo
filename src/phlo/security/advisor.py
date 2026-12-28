@@ -97,10 +97,6 @@ class AdvisorContext:
         """Return whether any host port is published beyond loopback."""
         return bool(self.exposed_ports)
 
-    def severity_by_exposure(self) -> AdvisorState:
-        """Return ``warn`` when host ports are reachable from the network, else ``info``."""
-        return AdvisorState.WARN if self.exposed else AdvisorState.INFO
-
     @property
     def hardening_expected(self) -> bool:
         """Whether the project says it needs hardening: regulated mode, or a

@@ -98,9 +98,3 @@ def test_governance_check_datasets_section_matches_cli_projection(
         item for item in payload["datasets"]["datasets"] if item["dataset_id"] == "gold.orders"
     )
     assert section == cli_projection
-
-
-def _asset(asset_id: str):
-    from phlo_api.observatory_api.observatory_models import ObservatoryAsset
-
-    return ObservatoryAsset(id=asset_id, name=asset_id, group=asset_id.split(".")[0], metadata={})

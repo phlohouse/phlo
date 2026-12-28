@@ -299,7 +299,6 @@ def test_migrated_settings_inventory_is_complete(live_inventory) -> None:
         "PHLO_V1_PREVIEW_TRINO_PASSWORD_STAGING",
         "PHLO_REGISTRY_DB_URL",
         "PHLO_LINEAGE_DB_URL",
-        "PHLO_NO_AUTO_DISCOVER",
         "PHLO_DBT_INCLUDE_COMPILED_SQL_IN_DESCRIPTION",
         "PHLO_DBT_COMPILED_SQL_MAX_BYTES",
         "PHLO_MCP_READ_ONLY",

@@ -311,7 +311,7 @@ class StaticAuthenticationProvider(AuthenticationProvider):
                 subject=user_data["subject"],
                 principal_type=user_data.get("principal_type", "user"),
                 email=user_data.get("email"),
-                groups=tuple(user_data.get("groups", [])),
+                groups=_claimed_groups(user_data.get("groups")),
                 claims=user_data.get("claims", {}),
                 attributes=user_data.get("attributes", {}),
             )
@@ -599,7 +599,7 @@ class ServiceTokenAuthenticationProvider(AuthenticationProvider):
                 principal_type="service",
                 issuer=service_data.get("issuer"),
                 email=service_data.get("email"),
-                groups=tuple(service_data.get("groups", [])),
+                groups=_claimed_groups(service_data.get("groups")),
                 claims=service_data.get("claims", {}),
                 attributes=service_data.get("attributes", {}),
             )
@@ -740,6 +740,9 @@ class JWTAuthenticationProvider(AuthenticationProvider):
                 return None
 
             claims = self._decode_payload(payload)
+            if not isinstance(claims, dict):
+                logger.warning("jwt_claims_not_an_object")
+                return None
 
             if not self._validate_claims(claims):
                 return None
@@ -815,7 +818,8 @@ class JWTAuthenticationProvider(AuthenticationProvider):
 
         exp = claims.get("exp", 0)
         iat = claims.get("iat", 0)
-        if not (_is_time(exp) and _is_time(iat)):
+        nbf = claims.get("nbf", 0)
+        if not all(_is_time(moment) for moment in (exp, iat, nbf)):
             logger.warning("jwt_time_invalid")
             return False
 
@@ -825,6 +829,10 @@ class JWTAuthenticationProvider(AuthenticationProvider):
 
         if iat > now + self._leeway:
             logger.warning("jwt_token_future", iat=iat, now=now)
+            return False
+
+        if nbf > now + self._leeway:
+            logger.warning("jwt_token_not_yet_valid", nbf=nbf, now=now)
             return False
 
         if self._issuer and claims.get("iss") != self._issuer:
@@ -854,7 +862,7 @@ def _is_time(value: object) -> bool:
 
 
 def _claimed_groups(value: object) -> tuple[str, ...]:
-    """Read the groups of a token: a list, or names with commas between them."""
+    """Read the groups of a user or token: a list, or names with commas between them."""
     if isinstance(value, str):
         value = value.split(",")
     if not isinstance(value, list):

@@ -127,6 +127,9 @@ def test_close_waits_briefly_then_spools_held_critical_events(
     assert time.monotonic() - started < 2
     assert [event.event for event in delivery.spooled] == ["run"]
     gate.set()
+    drain._thread.join(timeout=5)
+    # What went to the spool is not delivered as well.
+    assert [event.event for event in remote.received] == ["first"]
 
 
 def test_an_unreachable_observer_cannot_grow_the_process_without_bound(

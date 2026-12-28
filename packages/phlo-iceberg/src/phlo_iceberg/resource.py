@@ -132,11 +132,9 @@ def _as_int(value: object) -> int:
     return 0
 
 
-DEFAULT_MAX_AFFECTED_OBJECTS = 1_000
 # Unreferenced files are deleted this many at a time, in parallel requests.
 _DELETE_BATCH = 1_000
 _DELETE_WORKERS = 16
-DEFAULT_MAX_AFFECTED_BYTES = 10 * 1024 * 1024 * 1024
 
 
 def _validate_compaction_table_name(table_name: str) -> str:

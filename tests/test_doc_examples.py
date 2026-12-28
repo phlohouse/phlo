@@ -13,10 +13,7 @@ import importlib
 import re
 from pathlib import Path
 
-CURATED_MODULES = (
-    "phlo._attempt",
-    "phlo_trino.type_mapping",
-)
+CURATED_MODULES = ("phlo._attempt",)
 
 
 def test_curated_docstring_examples() -> None:

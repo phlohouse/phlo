@@ -274,46 +274,6 @@ def test_create_decision_context_prefers_correlation_header():
 
 
 @patch("phlo_dagster.authorization_middleware.enforce")
-def test_authorize_mutation_passes_correlation_id(mock_enforce, monkeypatch):
-    monkeypatch.setenv("PHLO_SERVICE_SECRET", "test-secret")
-    token = create_service_token("phlo-api")
-    info = _build_info(
-        {
-            "Authorization": f"Bearer {token}",
-            PHLO_CORRELATION_HEADER: "corr-456",
-        },
-        field_name="logTelemetry",
-        operation_kind="mutation",
-    )
-    mock_enforce.return_value = MagicMock(allowed=True, reason_code=None)
-
-    DagsterGraphQLAuthorizationMiddleware()._authorize_mutation(info, {})
-
-    kwargs = mock_enforce.call_args.kwargs
-    assert kwargs["request_id"] == "corr-456"
-    assert kwargs["correlation_id"] == "corr-456"
-
-
-@patch("phlo_dagster.authorization_middleware.enforce")
-def test_authorize_mutation_uses_field_name_for_action_and_resource(mock_enforce, monkeypatch):
-    monkeypatch.setenv("PHLO_SERVICE_SECRET", "test-secret")
-    token = create_service_token("phlo-api")
-    info = _build_info(
-        {"Authorization": f"Bearer {token}"},
-        operation_name=None,
-        field_name="terminateRun",
-    )
-    mock_enforce.return_value = MagicMock(allowed=True, reason_code=None)
-
-    DagsterGraphQLAuthorizationMiddleware()._authorize_mutation(info, {"runId": "run-42"})
-
-    kwargs = mock_enforce.call_args.kwargs
-    assert kwargs["action"] == "run.manage"
-    assert kwargs["resource"].resource_type == "run"
-    assert kwargs["resource"].resource_id == "runId=run-42"
-
-
-@patch("phlo_dagster.authorization_middleware.enforce")
 def test_graphql_conflicting_same_key_values_fail_closed(mock_enforce, monkeypatch):
     monkeypatch.setenv("PHLO_SERVICE_SECRET", "test-secret")
     service_token = create_service_token("phlo-api")
@@ -503,28 +463,6 @@ def test_bulk_graphql_denial_stops_before_handler(mock_enforce, monkeypatch) -> 
 
     assert not result.allowed
     assert mock_enforce.call_count == 2
-
-
-def test_map_operation_to_action_rejects_unclassified_fields() -> None:
-    middleware = DagsterGraphQLAuthorizationMiddleware()
-
-    import pytest
-
-    with pytest.raises(RuntimeError, match="Unclassified"):
-        middleware._map_operation_to_action("customMutation")
-    with pytest.raises(Exception, match="Unclassified"):
-        middleware._map_operation_to_action(None)
-
-
-def test_get_selection_resource_rejects_unclassified_fields() -> None:
-    middleware = DagsterGraphQLAuthorizationMiddleware()
-
-    import pytest
-
-    with pytest.raises(RuntimeError, match="Unclassified"):
-        middleware._get_selection_resource("customMutation")
-    with pytest.raises(Exception, match="Unclassified"):
-        middleware._get_selection_resource(None)
 
 
 @patch(

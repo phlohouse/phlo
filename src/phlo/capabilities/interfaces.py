@@ -1324,15 +1324,6 @@ class ReleaseRecord:
     metadata: dict[str, Any] = field(default_factory=dict)
 
 
-@dataclass(frozen=True, slots=True)
-class PromotionOutcome:
-    """Result of one candidate promotion attempt."""
-
-    promoted: bool
-    release: ReleaseRecord | None = None
-    failure_reason: str | None = None
-
-
 @runtime_checkable
 class SnapshotPromotionCatalog(Protocol):
     """Protocol for snapshot-based write-audit-publish catalogs.
@@ -1565,20 +1556,12 @@ class WorkflowAuthoringProvider(Protocol):
 class OrchestratorOperationsProvider(Protocol):
     """Protocol for providers that expose orchestrator run and asset operations."""
 
-    async def get_run_status(self, run_id: str) -> Any:
-        """Return status for one orchestrator run."""
-        ...
-
     async def retry_run(self, run_id: str, request: Mapping[str, Any]) -> Any:
         """Validate or request retry for one orchestrator run."""
         ...
 
     async def cancel_run(self, run_id: str, request: Mapping[str, Any]) -> Any:
         """Request cancellation for one orchestrator run."""
-        ...
-
-    async def get_materialization_history(self, asset_key_path: str, *, limit: int = 10) -> Any:
-        """Return recent materializations for one asset."""
         ...
 
     async def materialize_asset(self, asset_key_path: str, request: Mapping[str, Any]) -> Any:

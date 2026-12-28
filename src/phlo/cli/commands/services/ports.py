@@ -70,15 +70,6 @@ class TraefikContext:
     env: Mapping[str, str] = field(default_factory=dict, compare=False)
 
 
-def _parse_compose_port(port_str: str) -> tuple[str | None, str]:
-    """Parse a compose port string into (env_var, container_port).
-
-    Format: "${VAR:-default}:container" or "host:container"
-    """
-    spec = _parse_compose_port_spec(port_str)
-    return (spec.env_var, spec.container_port)
-
-
 def _parse_compose_port_spec(port_str: str | int | dict[str, Any]) -> ComposePortSpec:
     """Parse a Compose port into its env/literal host and container parts."""
     port = ServicePort.parse(port_str)

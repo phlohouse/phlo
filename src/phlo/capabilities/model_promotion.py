@@ -30,10 +30,6 @@ class ModelPromotionConflict(RuntimeError):
     """A model with that name already exists."""
 
 
-class ModelPromotionUnavailable(RuntimeError):
-    """The project's transformation provider cannot take promoted models."""
-
-
 @dataclass(frozen=True)
 class PromotedFile:
     """One file a promotion writes, relative to the project root."""
@@ -115,7 +111,6 @@ __all__ = [
     "ModelPromotion",
     "ModelPromotionConflict",
     "ModelPromotionInvalid",
-    "ModelPromotionUnavailable",
     "PromotedFile",
     "active_model_promotion",
 ]

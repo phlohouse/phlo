@@ -441,11 +441,6 @@ def render_runs(runs: list[RunSummary], *, style: Style = plain) -> list[str]:
     return lines
 
 
-def live_line(node: Node, *, depth: int, style: Style = plain) -> str:
-    """One finished piece of work, for the live view of a running command."""
-    return f"{'  ' * depth}{clock(node.at)}  {_line(node, style)}"
-
-
 def _when(moment: str) -> str:
     return _started(moment) if moment else "-"
 

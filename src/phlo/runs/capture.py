@@ -485,16 +485,6 @@ def describe_error(error: BaseException) -> dict[str, Any]:
     return described
 
 
-def user_error_location(error: BaseException) -> dict[str, Any]:
-    """Where in the project's own code an error was raised, if it was.
-
-    Returns ``error_file`` (relative to the project), ``error_line`` and
-    ``error_function`` for the innermost project frame, following the chain
-    of causes; empty when the error never passed through project code.
-    """
-    return _own_error(error)[0]
-
-
 def _own_error(error: BaseException) -> tuple[dict[str, Any], BaseException | None]:
     """Where the project's code raised an error, and the innermost one that passed there."""
     root = _project_root()

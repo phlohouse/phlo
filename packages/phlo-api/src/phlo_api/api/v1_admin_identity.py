@@ -147,6 +147,13 @@ class ServiceAccountCreate(WireModel):
     roles: list[str] = Field(min_length=1, max_length=50)
     reason: str | None = Field(default=None, max_length=4000)
 
+    @field_validator("name")
+    @classmethod
+    def _name_something(cls, name: str) -> str:
+        if not (stripped := name.strip()):
+            raise ValueError("Name the account.")
+        return stripped
+
 
 class ServiceAccountCreated(WireModel):
     account: ServiceAccountView
@@ -587,7 +594,7 @@ async def v1_admin_service_account_create(
         account, token = await asyncio.to_thread(
             _identity_call,
             lambda: authority.create_service_account(
-                name=payload.name.strip(),
+                name=payload.name,
                 idempotency_key=idempotency_key,
                 actor_subject=actor.subject,
             ),

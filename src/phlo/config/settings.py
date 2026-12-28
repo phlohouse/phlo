@@ -110,10 +110,6 @@ class Settings(BaseConfig):
     plugins_enabled: bool = Field(
         default=True, description="With false, Phlo loads no plugins at all."
     )
-    plugins_auto_discover: bool = Field(
-        default=True,
-        description="With true, Phlo finds the installed plugins by itself.",
-    )
     plugins_whitelist: list[str] = Field(
         default_factory=list,
         description="The only plugins that Phlo may load, as a JSON list of names. Empty means all of them.",

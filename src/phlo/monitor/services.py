@@ -34,7 +34,6 @@ HISTORY = 60
 _SPIKE_PERCENT = 90.0
 _CALM_PERCENT = 50.0
 _SPIKE_SAMPLES = 3
-SORT_KEYS = ("cpu", "memory", "network", "disk", "name")
 
 
 @dataclass
@@ -94,18 +93,6 @@ class ServiceRow:
     def trouble(self) -> bool:
         """Whether the service needs someone to look at it."""
         return self.status in {"down", "unhealthy"}
-
-    def sort_value(self, key: str) -> float | str:
-        """The number (or name) a ranking by ``key`` uses."""
-        if key == "name":
-            return self.service
-        value = {
-            "cpu": self.cpu,
-            "memory": self.memory,
-            "network": self.network_rate,
-            "disk": self.disk_rate,
-        }[key]
-        return -(value or 0.0)
 
 
 @dataclass(frozen=True)

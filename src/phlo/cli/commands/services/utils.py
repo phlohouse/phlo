@@ -226,11 +226,6 @@ def stale_generated_build_inputs(
     return sorted(stale)
 
 
-def require_docker():
-    """Exit with helpful message if the Docker CLI is unavailable."""
-    require_container_backend("docker")
-
-
 def require_container_backend(backend_name: str | None = None) -> None:
     """Exit with helpful message if the selected container backend is unavailable."""
     try:

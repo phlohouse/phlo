@@ -1534,3 +1534,111 @@ def test_rows_loaded_while_the_services_start_do_not_undo_the_upgrade(ctx, stack
     stack.counts_after = [{"raw.events": 2}, {"raw.events": 5}]
     assert apply_upgrade(ctx, plan.token).state == "applied"
     assert backups.restored == []
+
+
+def test_a_store_that_does_not_come_up_runs_no_migration(
+    project, world, stack, backups, migrations
+) -> None:
+    ctx = _ctx(project, world, stack, backups, migrations)
+    plan = plan_upgrade(ctx)
+    needed = [name for migration in migrations for name in migration.requires]
+    assert needed == ["postgres"] * len(needed) and needed
+    world.stack.unhealthy = ["postgres"]
+    with pytest.raises(UpgradeError, match="stores needed for migrations did not become healthy"):
+        apply_upgrade(ctx, plan.token)
+    assert not [event for event in stack.events if event.startswith("run ")]
+
+
+def test_rows_that_cannot_be_counted_afterwards_are_not_taken_for_kept(ctx, stack) -> None:
+    plan = plan_upgrade(ctx)
+    stack.counts_after = [{"raw.events": 2}, None, {"raw.events": 2}]
+    with pytest.raises(UpgradeError, match="could not count table rows after the upgrade"):
+        apply_upgrade(ctx, plan.token)
+    assert load_journal(ctx.root, plan.token).state == "rolled_back"
+
+
+def test_a_failed_backup_is_named_though_scheduled_runs_do_not_start_again(
+    project, world, stack, backups, migrations, monkeypatch
+) -> None:
+    ctx = _ctx(project, world, stack, backups, migrations)
+    ctx.run_starters = ("dagster",)
+    plan = plan_upgrade(ctx)
+    backups.fail_create = True
+
+    def refuse(services, profiles) -> None:
+        raise UpgradeError("could not start dagster")
+
+    monkeypatch.setattr(stack, "start_services", refuse)
+    with pytest.raises(UpgradeError) as failed:
+        apply_upgrade(ctx, plan.token)
+    assert "disk full" in str(failed.value)
+    assert "could not start dagster" in str(failed.value)
+
+
+@pytest.fixture
+def pending(project, world, stack, backups) -> UpgradeContext:
+    """A stack in place whose metadata schema is one step behind."""
+    stack.running.add("phlo-api")
+    stack.running_before.add("phlo-api")
+    stack.oneoff[("schema", "--check")] = [1, 1, 0]
+    stack.oneoff_stdout[("schema", "--check")] = _schema_state("pending")
+    return _ctx(project, world, stack, backups, (METADATA,))
+
+
+@pytest.mark.parametrize(("code", "said"), [(2, None), (0, "nothing"), (1, "")])
+def test_a_schema_check_that_says_nothing_is_not_taken_for_current(
+    pending, stack, backups, code, said
+) -> None:
+    stack.oneoff[("schema", "--check")] = [code]
+    if said is not None:
+        stack.oneoff_stdout[("schema", "--check")] = said
+    with pytest.raises(UpgradeError, match="checking the metadata schema in phlo-api failed"):
+        engine.migrate_metadata_schema(pending)
+    assert backups.created == []
+
+
+def test_the_schema_is_not_read_from_a_store_that_is_down(pending, stack) -> None:
+    stack.unhealthy = ["postgres"]
+    with pytest.raises(UpgradeError, match="did not become healthy: postgres"):
+        engine.metadata_schema_status(pending)
+    assert stack.events == []
+
+
+def test_a_metadata_migration_that_failed_leaves_the_stack_stopped(
+    pending, stack, world, backups
+) -> None:
+    stack.oneoff[("schema", "--apply")] = [1]
+    with pytest.raises(UpgradeError, match="migration phlo-api.metadata-schema failed") as failed:
+        engine.migrate_metadata_schema(pending)
+    assert "The stack was left stopped" in failed.value.hint
+    # Only postgres was started, for the migration.
+    assert [call[-2:] for call in world.calls if "start" in call] == [("--service", "postgres")]
+
+
+def test_a_service_that_stays_down_after_a_metadata_migration_is_named(
+    pending, stack, monkeypatch
+) -> None:
+    waits: list[list[str]] = []
+
+    def wait(services, timeout):
+        waits.append(list(services))
+        return ["phlo-api"] if len(waits) == 3 else []
+
+    monkeypatch.setattr(stack, "wait_healthy", wait)
+    with pytest.raises(UpgradeError, match="after the migration: phlo-api") as failed:
+        engine.migrate_metadata_schema(pending)
+    assert "20261202T000000Z-abcdef" in failed.value.hint
+    assert waits[2] == ["dagster", "phlo-api", "postgres", "trino"]
+
+
+def test_a_stopped_stack_is_stopped_again_after_a_metadata_migration(project, backups) -> None:
+    (project / ".phlo/docker-compose.yml").write_text("services:\n  phlo-api: {}\n  postgres: {}\n")
+    stack = FakeStack(running=())
+    stack.running_before = {"postgres"}
+    stack.oneoff[("schema", "--check")] = [1, 1, 0]
+    stack.oneoff_stdout[("schema", "--check")] = _schema_state("pending")
+    world = FakeWorld(project, stack)
+    ctx = _ctx(project, world, stack, backups, (METADATA,))
+    assert engine.migrate_metadata_schema(ctx)["state"] == "applied"
+    assert stack.running == set()
+    assert world.call_keys()[-1] == "services stop"

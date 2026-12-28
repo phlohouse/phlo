@@ -45,19 +45,6 @@ if TYPE_CHECKING:
         validate_plugins,
     )
 
-_PLUGIN_EXPORTS = frozenset(
-    {
-        "ENTRY_POINT_GROUPS",
-        "PLUGIN_FAMILIES",
-        "PluginFamilyDefinition",
-        "discover_plugins",
-        "get_plugin",
-        "get_plugin_info",
-        "list_plugins",
-        "validate_plugins",
-    }
-)
-
 
 def refresh() -> None:
     """Forget process-wide entry-point, discovery and service-manifest caches.

@@ -218,7 +218,6 @@ def worker(args: argparse.Namespace) -> None:
     """Load selected checkout before editable-install import finders."""
     for path in [args.root / "src", *sorted((args.root / "packages").glob("*/src"))]:
         sys.path.insert(0, str(path))
-    os.environ["PHLO_NO_AUTO_DISCOVER"] = "1"
     paths = sorted(args.fixture.glob("*.parquet"))
     result = SCENARIOS[args.scenario](paths, args.optimized, args.rows, args.batch_size)
     loaded = {

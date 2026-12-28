@@ -59,15 +59,6 @@ def _emit(data: Any, *, status: str | None = None, reason_code: str | None = Non
         click.echo(json.dumps(data, indent=2, sort_keys=False))
 
 
-def _read_json(path: str) -> Any:
-
-    try:
-        with Path(path).open(encoding="utf-8") as handle:
-            return json.load(handle)
-    except (OSError, json.JSONDecodeError) as exc:
-        raise click.UsageError(f"could not read plan file {path}: {exc}") from exc
-
-
 @click.group("operations", cls=PhloGroup)
 def operations_group() -> None:
     """Guarded plan-first operations (table maintenance)."""

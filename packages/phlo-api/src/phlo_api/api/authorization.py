@@ -12,31 +12,14 @@ Key Functions:
     get_authorization_backend: Resolve the configured authorization backend.
     get_authorization_mode: Resolve optional/required route-guard behavior.
     resolve_request_principal: Resolve the authenticated request principal.
-    check_admin_read: Verify read permission on observatory admin settings.
-    check_admin_manage: Verify manage permission on observatory admin settings.
 
 Route authorization for the versioned API is enforced centrally by
-``phlo_api.security_manifest.install_manifest_enforcement``; the admin guards
-below cover the observatory settings routes.
+``phlo_api.security_manifest.install_manifest_enforcement``.
 
 Environment Variables:
     PHLO_AUTHORIZATION_BACKEND: Name of the authorization backend to use.
         Required when multiple backends are installed.
     PHLO_REGULATED: Enable regulated mode (enables core enforcement).
-
-Example:
-    Enforcing authorization in an observatory admin route:
-
-    .. code-block:: python
-
-        from fastapi import Request
-        from phlo_api.api.authorization import check_admin_read
-
-        @app.get("/api/v1/preferences")
-        async def get_preferences(request: Request):
-            check_admin_read(request, "observatory_settings")
-            return {"theme": "dark"}
-
 """
 
 from __future__ import annotations
@@ -46,14 +29,12 @@ from dataclasses import replace
 from typing import Any, TypeVar
 from uuid import uuid4
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 from phlo.capabilities import (
-    AuthorizationDecision,
     AuthorizationPolicyBackend,
     AuthPrincipal,
     DecisionContext,
     Principal,
-    ResourceRef,
     list_capabilities,
     resolve_capability,
 )
@@ -64,10 +45,9 @@ from phlo.infrastructure.config import (
     get_configured_authorization_backend_name,
 )
 from phlo.logging import get_logger
-from phlo.security import enforce, is_regulated
+from phlo.security import is_regulated
 from phlo.security.enforcement import EnforcementContext
 from phlo.security.mode import requires_http_authorization
-from phlo.security.service_identity import build_service_headers
 
 from phlo_api.api.authentication import get_request_principal
 
@@ -152,27 +132,6 @@ def get_authorization_mode() -> str:
     return mode
 
 
-def _get_backend_for_route_guard() -> AuthorizationPolicyBackend | None:
-    """Return the backend used by route guards or raise in strict mode."""
-    backend = get_authorization_backend()
-    if backend is not None:
-        return backend
-    if get_authorization_mode() == _AUTHORIZATION_MODE_OPTIONAL:
-        return None
-
-    logger.warning(
-        "authorization_backend_required_but_not_configured",
-        mode=_AUTHORIZATION_MODE_REQUIRED,
-    )
-    raise HTTPException(
-        status_code=503,
-        detail={
-            "error": "service_unavailable",
-            "reason": "authorization_backend_not_configured",
-        },
-    )
-
-
 def create_decision_context(
     request: Request,
     environment: str | None = None,
@@ -198,40 +157,6 @@ def get_request_correlation_id(request: Request) -> str:
         if state is not None:
             state.request_id = request_id
     return request_id
-
-
-def build_downstream_service_headers(request: Request, service_id: str) -> dict[str, str]:
-    """Build authenticated headers for service-to-service requests from phlo-api.
-
-    In production the headers carry a verified phlo1 workload token for the
-    ``phlo-api`` caller and the receiver audience; missing credentials raise
-    before any HTTP call. Development keeps the legacy shared-secret path.
-    """
-    correlation_id = get_request_correlation_id(request)
-    initiator = None
-    auth_principal = get_request_principal(request)
-    if auth_principal is not None:
-        initiator = auth_principal.subject
-
-    if requires_http_authorization():
-        from phlo.security.service_identity import (
-            build_scoped_service_headers,
-            load_service_identity_credentials,
-        )
-
-        return build_scoped_service_headers(
-            "phlo-api",
-            audience=service_id,
-            scp=("dagster:control",),
-            credentials=load_service_identity_credentials(),
-            initiator=initiator,
-            correlation_id=correlation_id,
-        )
-    return build_service_headers(
-        service_id=service_id,
-        initiator=initiator,
-        correlation_id=correlation_id,
-    )
 
 
 def resolve_request_principal(request: Request, require_auth: bool = False) -> Principal | None:
@@ -301,171 +226,3 @@ def role_bridge() -> IdentityBridge:
         backend = None
     rbac = getattr(backend, "rbac", None)
     return IdentityBridge(IdentityBridgeConfig(canonical_rbac=rbac))
-
-
-def _enforce_or_raise(
-    request: Request,
-    action: str,
-    resource: ResourceRef,
-    environment: str | None = None,
-    require_auth: bool = True,
-) -> None:
-    """Enforce authorization via core EnforcementContext or raise HTTPException."""
-    auth_principal = get_request_principal(request)
-    if auth_principal is None:
-        if require_auth:
-            raise HTTPException(
-                status_code=401,
-                detail={"error": "unauthorized", "reason": "authentication_required"},
-            )
-        principal = AuthPrincipal(
-            subject="anonymous",
-            principal_type="user",
-            groups=(),
-        )
-    else:
-        principal = auth_principal
-
-    context = create_decision_context(request, environment)
-    correlation_id = get_request_correlation_id(request)
-    result = enforce(
-        principal=principal,
-        action=action,
-        resource=resource,
-        context=context,
-        request_id=correlation_id,
-        surface="phlo-api",
-        correlation_id=correlation_id,
-    )
-
-    if result.variant == "error":
-        logger.error(
-            "authorization_backend_error",
-            principal=principal.subject,
-            action=action,
-            resource_type=resource.resource_type,
-            resource_id=resource.resource_id,
-            reason_code=result.reason_code,
-        )
-        raise HTTPException(
-            status_code=503,
-            detail={"error": "service_unavailable", "reason": result.reason_code or "unknown"},
-        )
-
-    if not result.allowed:
-        logger.warning(
-            "authorization_denied",
-            principal=principal.subject,
-            action=action,
-            resource_type=resource.resource_type,
-            resource_id=resource.resource_id,
-            reason_code=result.reason_code,
-        )
-        raise HTTPException(
-            status_code=403,
-            detail={"error": "forbidden", "reason": result.reason_code or "explicit_deny"},
-        )
-
-
-def check_admin_read(
-    request: Request,
-    admin_id: str,
-    environment: str | None = None,
-    require_auth: bool = True,
-) -> None:
-    """Check if the request can read admin resources."""
-    if is_regulated():
-        _enforce_or_raise(
-            request,
-            _ACTION_ADMIN_READ,
-            ResourceRef(resource_type="admin", resource_id=admin_id),
-            environment,
-            require_auth=require_auth,
-        )
-        return
-
-    backend = _get_backend_for_route_guard()
-    if backend is None:
-        return
-
-    principal = resolve_request_principal(request, require_auth=require_auth)
-    if principal is None:
-        raise HTTPException(
-            status_code=401,
-            detail={"error": "unauthorized", "reason": "authentication_required"},
-        )
-    resource = ResourceRef(
-        resource_type="admin",
-        resource_id=admin_id,
-    )
-    context = create_decision_context(request, environment)
-
-    if not backend.is_allowed(principal, _ACTION_ADMIN_READ, resource, context):
-        decision = backend.explain_decision(principal, _ACTION_ADMIN_READ, resource, context)
-        _log_deny(principal, _ACTION_ADMIN_READ, resource, decision)
-        raise HTTPException(
-            status_code=403,
-            detail={"error": "forbidden", "reason": decision.reason_code},
-        )
-
-
-def check_admin_manage(
-    request: Request,
-    admin_id: str,
-    environment: str | None = None,
-    require_auth: bool = True,
-) -> None:
-    """Check if the request can manage admin resources."""
-    if is_regulated():
-        _enforce_or_raise(
-            request,
-            _ACTION_ADMIN_MANAGE,
-            ResourceRef(resource_type="admin", resource_id=admin_id),
-            environment,
-            require_auth=require_auth,
-        )
-        return
-
-    backend = _get_backend_for_route_guard()
-    if backend is None:
-        return
-
-    principal = resolve_request_principal(request, require_auth=require_auth)
-    if principal is None:
-        raise HTTPException(
-            status_code=401,
-            detail={"error": "unauthorized", "reason": "authentication_required"},
-        )
-    resource = ResourceRef(
-        resource_type="admin",
-        resource_id=admin_id,
-    )
-    context = create_decision_context(request, environment)
-
-    if not backend.is_allowed(principal, _ACTION_ADMIN_MANAGE, resource, context):
-        decision = backend.explain_decision(principal, _ACTION_ADMIN_MANAGE, resource, context)
-        _log_deny(principal, _ACTION_ADMIN_MANAGE, resource, decision)
-        raise HTTPException(
-            status_code=403,
-            detail={"error": "forbidden", "reason": decision.reason_code},
-        )
-
-
-def _log_deny(
-    principal: Principal,
-    action: str,
-    resource: ResourceRef,
-    decision: AuthorizationDecision,
-) -> None:
-    """Log authorization denial for auditing."""
-    logger.warning(
-        "authorization_denied",
-        principal=principal.subject,
-        principal_type=principal.principal_type,
-        roles=list(principal.roles),
-        action=action,
-        resource_type=resource.resource_type,
-        resource_id=resource.resource_id,
-        reason_code=decision.reason_code,
-        policy_id=decision.policy_id,
-    )

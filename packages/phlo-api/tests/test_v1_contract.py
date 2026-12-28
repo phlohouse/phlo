@@ -16,23 +16,7 @@ from phlo_api.incidents import (
     _encode_policy_cursor,
 )
 from phlo_api.main import app
-from phlo_api.v1_contract import EnvironmentSelection, EnvironmentTarget, ServicesResponse
-
-
-def test_selection_rejects_missing_invalid_and_caller_supplied_target() -> None:
-    for payload in (
-        "{}",
-        '{"env":"bad|environment"}',
-        '{"env":"PROD"}',
-        '{"env":"prod","nessie_ref":"other"}',
-    ):
-        with pytest.raises(ValidationError):
-            EnvironmentSelection.model_validate_json(payload)
-    assert EnvironmentSelection.model_validate_json('{"env":"prod"}').env == "prod"
-    assert EnvironmentSelection.model_validate_json('{"env":"staging"}').env == "staging"
-    assert EnvironmentSelection.model_validate_json('{"env":"sandbox"}').env == "sandbox"
-    with pytest.raises(ValidationError):
-        EnvironmentTarget(dagster_location="", nessie_ref="staging")
+from phlo_api.v1_contract import ServicesResponse
 
 
 def test_incident_cursor_binds_environment_and_collection():

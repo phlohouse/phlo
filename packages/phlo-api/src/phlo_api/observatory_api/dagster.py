@@ -77,23 +77,29 @@ mutation Reload($name: String!) {
 """
 
 
+def _inside(answer: Any, key: str) -> dict[str, Any]:
+    """The object under ``key``, or an empty one when the answer holds anything else there."""
+    found = answer.get(key) if isinstance(answer, dict) else None
+    return found if isinstance(found, dict) else {}
+
+
 async def reload_location(location: str) -> None:
     """Load the project's workflow files again; what was written stays if that fails."""
     try:
         value = await graphql_request(
             resolve_dagster_url(), _RELOAD, {"name": location}, timeout=60.0
         )
-    except httpx.HTTPError as exc:
+    except (httpx.HTTPError, ValueError) as exc:
         raise BackendUnavailableError(
             "The files were written, but Dagster did not answer when asked to load them."
         ) from exc
-    entry = value.get("data", {}).get("reloadRepositoryLocation", {})
-    loaded = entry.get("locationOrLoadError") or {}
+    entry = _inside(_inside(value, "data"), "reloadRepositoryLocation")
+    loaded = _inside(entry, "locationOrLoadError")
     if entry.get("loadStatus") != "LOADED" or loaded.get("name") != location:
         reason = str(loaded.get("message") or "").strip().splitlines()
         raise BackendUnavailableError(
             "The files were written, but Dagster could not load the project"
-            + (f": {reason[-1]}" if reason else ".")
+            + (f": {reason[-1].strip()}" if reason else ".")
         )
 
 
@@ -105,31 +111,6 @@ def resolve_dagster_url() -> str:
 
 # --- GraphQL Queries ---
 
-ASSETS_QUERY = """
-query AssetsQuery {
-    assetsOrError {
-        __typename
-        ... on AssetConnection {
-            nodes {
-                id
-                key { path }
-                definition {
-                    description
-                    computeKind
-                    groupName
-                    hasMaterializePermission
-                    opNames
-                }
-                assetMaterializations(limit: 1) {
-                    timestamp
-                    runId
-                }
-            }
-        }
-        ... on PythonError { message }
-    }
-}
-"""
 
 ASSET_DETAILS_QUERY = """
 query AssetDetailsQuery($assetKey: AssetKeyInput!) {
@@ -192,26 +173,6 @@ query AssetDetailsQuery($assetKey: AssetKeyInput!) {
 }
 """
 
-MATERIALIZATION_HISTORY_QUERY = """
-query MaterializationHistory($assetKey: AssetKeyInput!, $limit: Int!) {
-    assetOrError(assetKey: $assetKey) {
-        ... on Asset {
-            assetMaterializations(limit: $limit) {
-                timestamp
-                runId
-                stepKey
-                metadataEntries {
-                    label
-                    ... on TextMetadataEntry { text }
-                    ... on IntMetadataEntry { intValue }
-                    ... on FloatMetadataEntry { floatValue }
-                }
-            }
-        }
-        ... on AssetNotFoundError { message }
-    }
-}
-"""
 
 RUN_STATUS_QUERY = """
 query RunStatus($runId: ID!) {
@@ -234,30 +195,6 @@ query RunStatus($runId: ID!) {
 }
 """
 
-RUNS_QUERY = """
-query Runs($limit: Int!) {
-    runsOrError(limit: $limit) {
-        __typename
-        ... on Runs {
-            results {
-                runId
-                status
-                startTime
-                endTime
-                pipelineName
-                assetSelection {
-                    path
-                }
-                tags {
-                    key
-                    value
-                }
-            }
-        }
-        ... on PythonError { message }
-    }
-}
-"""
 
 # --- Pydantic Models ---
 
@@ -305,17 +242,6 @@ class AssetDetails(Asset):
     columns: list[ColumnSchema] | None = None
     column_lineage: dict[str, list[ColumnLineageDep]] | None = None
     partition_definition: dict[str, str] | None = None
-
-
-class MaterializationEvent(BaseModel):
-    """Single historical materialization event for an asset."""
-
-    timestamp: str
-    run_id: str
-    status: str = "SUCCESS"
-    step_key: str | None = None
-    metadata: list[dict[str, str]] = []
-    duration: int | None = None
 
 
 class MaterializeAssetRequest(BaseModel):
@@ -445,108 +371,6 @@ async def graphql_request(
         )
         response.raise_for_status()
         return response.json()
-
-
-async def get_assets() -> list[Asset] | dict[str, str]:
-    """List all Dagster assets with their latest materialization.
-
-    Errors return {'error': message} instead of raising.
-    """
-    url = resolve_dagster_url()
-
-    try:
-        result = await graphql_request(url, ASSETS_QUERY)
-
-        if result.get("errors"):
-            return {"error": result["errors"][0].get("message", "GraphQL error")}
-
-        data = result.get("data", {})
-        assets_or_error = data.get("assetsOrError", {})
-
-        if assets_or_error.get("message"):  # PythonError
-            return {"error": assets_or_error["message"]}
-
-        assets = []
-        for node in assets_or_error.get("nodes", []):
-            definition = node.get("definition") or {}
-            mats = node.get("assetMaterializations") or []
-
-            last_mat = None
-            if mats:
-                last_mat = LastMaterialization(
-                    timestamp=mats[0]["timestamp"], run_id=mats[0]["runId"]
-                )
-
-            assets.append(
-                Asset(
-                    id=node["id"],
-                    key=node["key"]["path"],
-                    key_path="/".join(node["key"]["path"]),
-                    description=definition.get("description"),
-                    compute_kind=definition.get("computeKind"),
-                    group_name=definition.get("groupName"),
-                    has_materialize_permission=definition.get("hasMaterializePermission", False),
-                    last_materialization=last_mat,
-                )
-            )
-
-        return assets
-    except Exception as e:
-        logger.exception("Failed to get assets")
-        return {"error": str(e)}
-
-
-async def get_materialization_history(
-    asset_key_path: str,
-    limit: int = 20,
-) -> list[MaterializationEvent] | dict[str, str]:
-    """Return up to limit recent materializations for the asset at asset_key_path.
-
-    Errors return {'error': message} instead of raising.
-    """
-    url = resolve_dagster_url()
-    asset_key = asset_key_path.split("/")
-
-    try:
-        result = await graphql_request(
-            url,
-            MATERIALIZATION_HISTORY_QUERY,
-            {"assetKey": {"path": asset_key}, "limit": limit},
-        )
-
-        if result.get("errors"):
-            return {"error": result["errors"][0].get("message", "GraphQL error")}
-
-        asset_or_error = result.get("data", {}).get("assetOrError", {})
-
-        if asset_or_error.get("message"):
-            return {"error": asset_or_error["message"]}
-
-        events = []
-        for mat in asset_or_error.get("assetMaterializations", []):
-            events.append(
-                MaterializationEvent(
-                    timestamp=mat["timestamp"],
-                    run_id=mat["runId"],
-                    status="SUCCESS",
-                    step_key=mat.get("stepKey"),
-                    metadata=[
-                        {
-                            "key": e["label"],
-                            "value": e.get("text")
-                            or str(e.get("intValue", ""))
-                            or str(e.get("floatValue", ""))
-                            or "",
-                        }
-                        for e in mat.get("metadataEntries", [])
-                    ],
-                )
-            )
-
-        return events
-    except Exception as e:
-        logger.exception("Failed to get materialization history")
-        return {"error": str(e)}
 
 
 _ASSET_OPERATION_PERMISSION_QUERY = """query AssetOperationPermission($selector: RepositorySelector!) {
@@ -707,9 +531,8 @@ async def list_partitions(
     asset_key_path: str,
 ) -> list[DagsterPartitionStatus] | dict[str, str]:
     """List partition keys for an asset."""
-    operations = _dagster_operations()
     try:
-        partitions = await operations.list_partitions(
+        partitions = await _dagster_operations().list_partitions(
             dagster_url=resolve_dagster_url(),
             asset_key_path=asset_key_path,
         )
@@ -837,45 +660,6 @@ async def get_run_status(
     except Exception as e:
         logger.exception("Failed to get run status")
         return {"error": str(e)}
-
-
-async def get_runs(
-    limit: int = 100,
-) -> list[dict[str, Any]]:
-    """Get recent Dagster runs for provider-neutral adapters."""
-    url = resolve_dagster_url()
-
-    try:
-        result = await graphql_request(url, RUNS_QUERY, {"limit": limit})
-        if result.get("errors"):
-            return []
-
-        runs_or_error = result.get("data", {}).get("runsOrError", {})
-        if runs_or_error.get("message"):
-            return []
-
-        runs = runs_or_error.get("results", [])
-        if not isinstance(runs, list):
-            return []
-
-        return [_normalize_run_payload(run) for run in runs if isinstance(run, dict)]
-    except Exception:
-        logger.exception("Failed to get runs")
-        return []
-
-
-def _normalize_run_payload(run: dict[str, Any]) -> dict[str, Any]:
-    """Normalize a Dagster GraphQL run payload for v2 adapters."""
-    asset_selection = run.get("assetSelection")
-    if isinstance(asset_selection, list):
-        asset_keys = [
-            item.get("path")
-            for item in asset_selection
-            if isinstance(item, dict) and isinstance(item.get("path"), list)
-        ]
-        if asset_keys:
-            return {**run, "assetKeys": asset_keys}
-    return run
 
 
 _RETRIED = frozenset({"FAILURE", "CANCELED"})

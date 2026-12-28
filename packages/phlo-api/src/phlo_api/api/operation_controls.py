@@ -54,7 +54,6 @@ from phlo_api.errors import BackendUnavailableError
 from phlo_api.settings import get_deployment_settings
 from phlo_api.settings import get_settings as get_api_settings
 
-_TOKEN_CONFIG_ENV = "PHLO_API_TOKENS"
 _DEFAULT_IDEMPOTENCY_RETENTION_HOURS = 24
 # Busy timeout (ms) for SQLite write contention during atomic idempotency claims.
 _IDEMPOTENCY_BUSY_TIMEOUT_MS = 5000

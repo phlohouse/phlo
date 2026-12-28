@@ -191,24 +191,6 @@ def test_maintenance_sensor_has_optimize_target_job() -> None:
     assert "optimize_tables_job" in target_job_names
 
 
-def test_load_optimize_query_engine_uses_capability(monkeypatch) -> None:
-    """Optimize operations should resolve the query engine via capabilities."""
-    from phlo_dagster import maintenance_sensor
-
-    engine = object()
-    monkeypatch.setattr(
-        maintenance_sensor,
-        "resolve_capability",
-        lambda capability_type, name: (
-            type("Resolution", (), {"provider": engine})()
-            if capability_type == "query_engine" and name == "trino"
-            else None
-        ),
-    )
-
-    assert maintenance_sensor._load_optimize_query_engine() is engine
-
-
 def test_load_optimize_table_store_uses_registered_capability(monkeypatch) -> None:
     """Dagster resolves the maintenance table store through core capabilities."""
     from phlo.capabilities import MaintenanceTableStore

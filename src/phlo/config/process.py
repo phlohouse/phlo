@@ -492,33 +492,3 @@ class JwtTimingSettings(BaseSettings):
         except ValueError as exc:
             name = cls.model_fields[info.field_name].validation_alias
             raise ValueError(f"{name} must be an integer") from exc
-
-
-class PluginDiscoverySettings(BaseSettings):
-    """Evaluate bootstrap controls at the plugin discovery decision boundary."""
-
-    model_config = SettingsConfigDict(case_sensitive=True, extra="ignore", env_file=None)
-    no_auto_discover: bool = Field(
-        False,
-        validation_alias="PHLO_NO_AUTO_DISCOVER",
-        description="With true, Phlo does not look for installed plugins when it starts.",
-    )
-
-    @field_validator("no_auto_discover", mode="before")
-    @classmethod
-    def _disabled(cls, value: object) -> bool:
-        if not isinstance(value, str):
-            return bool(value)
-        normalized = value.strip().lower()
-        if normalized in {"0", "false", "no", "off", ""}:
-            return False
-        if normalized not in {"1", "true", "yes", "on"}:
-            from phlo.logging_context import get_logger
-
-            get_logger("phlo.plugins.discovery._plugin_auto_discovery").warning(
-                "plugin_auto_discover_env_invalid",
-                env_var="PHLO_NO_AUTO_DISCOVER",
-                value=value,
-                hint="Use PHLO_NO_AUTO_DISCOVER=1 to disable auto-discovery",
-            )
-        return True

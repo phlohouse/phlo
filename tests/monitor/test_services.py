@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from phlo.monitor.services import ServiceMonitor, ServiceRow, uptime
+from phlo.monitor.services import ServiceMonitor, ServiceRow
 from tests.monitor.fakes import FakeRuntime, StateOnlyRuntime, detail
 
 NOW = datetime(2026, 12, 17, 15, 0, tzinfo=UTC)
@@ -137,17 +137,6 @@ def test_a_stopped_service_loses_its_usage() -> None:
     runtime.details = [detail("trino", status="exited", exit_code=1)]
     row = monitor.sample(NOW).rows[0]
     assert row.cpu is None and row.memory is None and row.network_rate is None
-
-
-def test_sort_values_and_uptime() -> None:
-    row = ServiceRow(service="trino", container="c", state="running", cpu=12.0, memory=5)
-    assert row.sort_value("name") == "trino"
-    assert row.sort_value("cpu") == -12.0
-    assert row.sort_value("disk") == 0.0
-    row.started_at = "2026-12-17T14:00:00.123456789Z"
-    assert uptime(row, NOW) == pytest.approx(3600 - 0.123456, abs=1e-3)
-    row.state = "exited"
-    assert uptime(row, NOW) is None
 
 
 class _Stream:

@@ -110,11 +110,6 @@ def ask(root: Path, asked_by: str, size: Size) -> Opening:
     return opening
 
 
-def asked_for(root: Path, terminal_id: str) -> Opening | None:
-    """An opening the host has not taken yet."""
-    return _opening(root / ASKED / f"{terminal_id}.json")
-
-
 def find(root: Path, terminal_id: str) -> Terminal | None:
     """One terminal, or None when there is none with this name."""
     with contextlib.suppress(OSError, ValidationError):

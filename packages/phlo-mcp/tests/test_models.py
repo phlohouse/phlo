@@ -10,13 +10,7 @@ import httpx
 
 from phlo_mcp.config import McpConfig
 from phlo_mcp.errors import map_httpx_error
-from phlo_mcp.models import ToolContract, ToolEnvelope
 from phlo_mcp.server import create_server
-
-
-def test_response_models_export_json_schema() -> None:
-    assert ToolEnvelope.model_json_schema()["type"] == "object"
-    assert ToolContract.model_json_schema()["properties"]["output_schema"]["anyOf"]
 
 
 def test_every_registered_tool_has_input_and_output_schema() -> None:

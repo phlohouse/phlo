@@ -40,7 +40,6 @@ def test_worker_reports_independent_quality_outcomes(
     assert len(digest) == 64
     root = Path(__file__).resolve().parents[2]
     monkeypatch.setattr(sys, "path", sys.path.copy())
-    monkeypatch.setenv("PHLO_NO_AUTO_DISCOVER", "1")
     argv = [
         "quality_algorithms.py",
         "--worker",

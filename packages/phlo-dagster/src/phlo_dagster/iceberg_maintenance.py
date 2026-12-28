@@ -14,7 +14,6 @@ from phlo.capabilities import (
     MaintenanceRetentionStore,
     resolve_capability,
 )
-from phlo.config.project import project_timezone
 from phlo.logging import get_logger
 from phlo.operations.journal import (
     OperationJournal,
@@ -540,30 +539,3 @@ def orphan_cleanup_job():
 def table_stats_job():
     """Job that only collects table statistics."""
     collect_table_stats()
-
-
-# Default schedule: run full maintenance daily at 2 AM
-iceberg_maintenance_schedule = dg.ScheduleDefinition(
-    job=iceberg_maintenance_job,
-    cron_schedule="0 2 * * *",
-    default_status=dg.DefaultScheduleStatus.STOPPED,
-    execution_timezone=project_timezone().key,
-)
-
-
-def get_maintenance_definitions() -> dg.Definitions:
-    """Return Dagster definitions for Iceberg maintenance, for merging into a project."""
-    logger.debug(
-        "dagster_iceberg_maintenance_definitions_built",
-        job_count=4,
-        schedule_count=1,
-    )
-    return dg.Definitions(
-        jobs=[
-            iceberg_maintenance_job,
-            expire_snapshots_job,
-            orphan_cleanup_job,
-            table_stats_job,
-        ],
-        schedules=[iceberg_maintenance_schedule],
-    )

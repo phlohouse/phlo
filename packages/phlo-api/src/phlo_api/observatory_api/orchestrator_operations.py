@@ -23,12 +23,6 @@ from phlo.capabilities import (
 class LegacyDagsterOrchestratorOperationsProvider:
     """Adapter for the built-in Dagster Observatory operation implementation."""
 
-    async def get_run_status(self, run_id: str) -> Any:
-        """Return current status details for an orchestrator run."""
-        from phlo_api.observatory_api.dagster import get_run_status
-
-        return await get_run_status(run_id)
-
     async def retry_run(self, run_id: str, request: Mapping[str, Any]) -> Any:
         """Retry a failed orchestrator run using the supplied request payload."""
         from phlo_api.observatory_api.dagster import RetryRunRequest, retry_run
@@ -40,12 +34,6 @@ class LegacyDagsterOrchestratorOperationsProvider:
         from phlo_api.observatory_api.dagster import CancelRunRequest, cancel_run
 
         return await cancel_run(run_id, CancelRunRequest(**dict(request)))
-
-    async def get_materialization_history(self, asset_key_path: str, *, limit: int = 10) -> Any:
-        """Return recent materialization history entries for an asset."""
-        from phlo_api.observatory_api.dagster import get_materialization_history
-
-        return await get_materialization_history(asset_key_path, limit=limit)
 
     async def materialize_asset(self, asset_key_path: str, request: Mapping[str, Any]) -> Any:
         """Trigger a materialization run for an asset."""

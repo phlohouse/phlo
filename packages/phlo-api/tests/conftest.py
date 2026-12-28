@@ -118,18 +118,8 @@ def data_access() -> Callable[..., object]:
 _OBSERVATORY_LOADER_SEAMS: tuple[str, ...] = (
     "capability_registry",
     "capability_registry_uncached",
-    "capabilities",
-    "extensions",
-    "lakehouse_manifest",
-    "logs",
     "operation_detail",
     "operations",
-    "project_log_events",
-    "services",
-    "settings",
-    "table_preview",
-    "tables",
-    "tables_without_catalog",
     "wap_report_operations",
 )
 
@@ -149,7 +139,7 @@ def observatory_loaders(monkeypatch: pytest.MonkeyPatch) -> Callable[..., dict[s
 
     Usage::
 
-        observatory_loaders(assets=[asset], quality=[], logs=[], operations=[])
+        observatory_loaders(capability_registry=None, operations=[])
 
     Keyword names mirror the ``_load_*`` functions on
     ``phlo_api.observatory_api.observatory`` minus the ``_load_`` prefix.

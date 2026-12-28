@@ -160,10 +160,6 @@ class SettingsDatasetStateStore:
         """Return the append-only audit stream, oldest first."""
         return tuple(TransitionAuditEvent(**event) for event in self._read_state()["audit"])
 
-    def committed_migration(self, action_id: str) -> dict[str, Any] | None:
-        migration = self._read_state()["migrations"].get(action_id)
-        return dict(migration) if migration else None
-
     # -- Compare-and-set ----------------------------------------------------
 
     def compare_and_set(

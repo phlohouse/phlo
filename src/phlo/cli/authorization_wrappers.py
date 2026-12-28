@@ -30,7 +30,6 @@ from typing import Any, ParamSpec, TypeVar
 from phlo.cli.command_log import record_command
 from phlo.cli.output import user_error
 from phlo.logging import get_logger
-from phlo.security.adapters import EnforcementResult
 
 logger = get_logger(__name__)
 
@@ -138,60 +137,6 @@ def enforce_surface_mutation_authorization(
     if result.explanation:
         msg += f": {result.explanation}"
     raise user_error(msg, reason_code=result.reason_code or "authorization_denied")
-
-
-class MutationContext:
-    """Context manager for enforcing mutation authorization around a block."""
-
-    def __init__(
-        self,
-        command: str,
-        resource_id: str | None = None,
-        adapter=None,
-    ) -> None:
-        self.command = command
-        self.resource_id = resource_id
-        self.adapter = adapter
-        self._result: EnforcementResult | None = None
-
-    def __enter__(self) -> MutationContext:
-        if self.adapter is None:
-            from phlo.cli.authorization import get_cli_adapter
-
-            self.adapter = get_cli_adapter()
-
-        self._result = self.adapter.enforce_mutation(self.command, self.resource_id)
-        return self
-
-    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
-        pass
-
-    @property
-    def result(self) -> EnforcementResult | None:
-        """Return the enforcement result captured on entry, or None before entry."""
-        return self._result
-
-    def is_allowed(self) -> bool:
-        """Return True when enforcement ran and allowed the mutation."""
-        return self._result is not None and self._result.allowed
-
-
-def enforce_mutation_context(
-    command: str,
-    resource_id: str | None = None,
-) -> MutationContext:
-    """Create a mutation context for use in a with statement.
-
-    Example:
-        from phlo.cli.authorization import enforce_mutation_context
-
-        def stop_service(service_name: str):
-            with enforce_mutation_context("services.stop", resource_id=service_name) as ctx:
-                if not ctx.is_allowed():
-                    raise PermissionError("Not authorized")
-                # perform stop
-    """
-    return MutationContext(command=command, resource_id=resource_id)
 
 
 def check_cli_surface_active() -> bool:

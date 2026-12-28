@@ -297,36 +297,6 @@ class PhloCapabilitySetupError(PhloError):
 # Utility Functions for Error Suggestions
 
 
-def suggest_similar_field_names(
-    invalid_field: str,
-    valid_fields: list[str],
-    max_suggestions: int = 3,
-) -> list[str]:
-    """Generate "Did you mean?" suggestions for field name typos.
-
-    Uses fuzzy matching against valid_fields, returning at most
-    max_suggestions; falls back to listing all valid fields when nothing
-    is close enough.
-    """
-    from difflib import get_close_matches
-
-    similar = get_close_matches(
-        invalid_field,
-        valid_fields,
-        n=max_suggestions,
-        cutoff=0.6,  # Similarity threshold (0-1)
-    )
-
-    if similar:
-        return [f"Did you mean '{field}'?" for field in similar]
-    return [f"Available fields: {', '.join(valid_fields)}"]
-
-
-def format_field_list(fields: list[str]) -> str:
-    """Format a list of fields for error messages."""
-    return ", ".join(f"'{field}'" for field in fields)
-
-
 SENSITIVE_KEYWORDS = (
     "password",
     "passwd",

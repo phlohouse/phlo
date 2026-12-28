@@ -192,11 +192,6 @@ def get_approved_services() -> list[str]:
     return sorted(APPROVED_SERVICES)
 
 
-def get_write_restricted_services() -> list[str]:
-    """Return sorted list of write-restricted service names."""
-    return sorted(WRITE_RESTRICTED_SERVICES)
-
-
 def _surface_flag(normalized: str, key: str) -> bool:
     """Return whether phlo.yaml sets ``surfaces.<normalized>.<key>: true``."""
     try:
@@ -259,28 +254,6 @@ def is_write_restricted(service_name: str, regulated: bool | None = None) -> boo
         return False
 
     return True
-
-
-def check_cli_package_allowed(package_name: str, regulated: bool | None = None) -> None:
-    """Check if a CLI plugin package is allowed in regulated mode.
-
-    Raises UnsupportedSurfaceError when package_name is not in the approved
-    list; non-regulated mode allows everything.
-    """
-    if regulated is None:
-        regulated = is_regulated()
-
-    if not regulated:
-        return
-
-    normalized = package_name.lower().replace("_", "-").replace(" ", "-")
-
-    if normalized not in APPROVED_CLI_PACKAGES:
-        raise UnsupportedSurfaceError(
-            surface=package_name,
-            reason=f"'{package_name}' is not an approved CLI package. "
-            "Use only approved CLI plugin packages in regulated mode.",
-        )
 
 
 def validate_service_selection(

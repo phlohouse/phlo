@@ -28,6 +28,7 @@ import yaml
 from phlo.config.env import load_project_env
 from phlo.infrastructure.config import get_project_name_from_config
 from phlo.infrastructure.container_activity import ended_on_request
+from phlo.infrastructure.utils import stack_name
 from phlo.plugins.registry_models import RegistryPayloadError, RegistryServiceEntry, parse_registry
 from phlo.yaml_reader import load_yaml
 
@@ -689,11 +690,7 @@ def project_compose_name(project_root: Path | None) -> str | None:
     if not compose_file.exists():
         return None
 
-    name = get_project_name_from_config(project_root)
-    if name and name.strip():
-        return name.strip()
-
-    return project_root.name
+    return stack_name(get_project_name_from_config(project_root), project_root)
 
 
 def configured_compose_services(project_root: Path) -> set[str]:
@@ -773,23 +770,22 @@ def service_name_from_container(name: str, service_ids: set[str]) -> str | None:
     return None
 
 
-def load_docker_service_statuses(
+def _service_containers(
     service_ids: set[str],
-    containers: Sequence[DockerPsContainer | Mapping[str, Any]] | None = None,
-    project_root: Path | None = None,
-) -> dict[str, tuple[ServiceStatus, ObservatoryHealth]]:
-    """Map known service ids to status and health from the project's containers."""
+    containers: Sequence[DockerPsContainer | Mapping[str, Any]] | None,
+    project_root: Path | None,
+) -> dict[str, tuple[ServiceStatus, ObservatoryHealth, dict[str, Any]]]:
+    """The container that stands for each known service, by the rank of its status."""
     if not service_ids:
         return {}
-
-    statuses: dict[str, tuple[ServiceStatus, ObservatoryHealth]] = {}
     containers = (
         containers if containers is not None else load_project_docker_containers(project_root)
     )
     compose_project = current_compose_project(containers, project_root)
     if not compose_project:
-        return statuses
+        return {}
 
+    chosen: dict[str, tuple[ServiceStatus, ObservatoryHealth, dict[str, Any]]] = {}
     ours = _of_project(containers, compose_project)
     runtime = docker_runtime_metadata_by_id(ours)
     for container in ours:
@@ -802,47 +798,28 @@ def load_docker_service_statuses(
         if service_id is None:
             continue
         status, health = docker_status_from_container(container)
-        runtime_metadata = runtime.get(container.id, {})
-        health = health_with_runtime_evidence(health, runtime_metadata)
-        current = statuses.get(service_id)
+        metadata = runtime.get(container.id, {})
+        current = chosen.get(service_id)
         if (
             current is None
             or DOCKER_SERVICE_STATUS_RANK[status] > DOCKER_SERVICE_STATUS_RANK[current[0]]
         ):
-            statuses[service_id] = (status, health)
-    return statuses
+            chosen[service_id] = (status, health_with_runtime_evidence(health, metadata), metadata)
+    return chosen
 
 
-def load_docker_service_metadata(
+def load_docker_service_statuses(
     service_ids: set[str],
     containers: Sequence[DockerPsContainer | Mapping[str, Any]] | None = None,
     project_root: Path | None = None,
-) -> dict[str, dict[str, Any]]:
-    """Map known service ids to runtime metadata from the project's containers."""
-    if not service_ids:
-        return {}
-
-    metadata_by_service: dict[str, dict[str, Any]] = {}
-    containers = (
-        containers if containers is not None else load_project_docker_containers(project_root)
-    )
-    compose_project = current_compose_project(containers, project_root)
-    if not compose_project:
-        return metadata_by_service
-
-    ours = _of_project(containers, compose_project)
-    runtime = docker_runtime_metadata_by_id(ours)
-    for container in ours:
-        name = container.name
-        service_id = compose_service_name(container) or service_name_from_container(
-            name, service_ids
-        )
-        if service_id not in service_ids:
-            service_id = service_name_from_container(name, service_ids)
-        if service_id is None:
-            continue
-        metadata_by_service[service_id] = runtime.get(container.id, {})
-    return metadata_by_service
+) -> dict[str, tuple[ServiceStatus, ObservatoryHealth]]:
+    """Map known service ids to status and health from the project's containers."""
+    return {
+        service_id: (status, health)
+        for service_id, (status, health, _) in _service_containers(
+            service_ids, containers, project_root
+        ).items()
+    }
 
 
 def runtime_services_from_containers(
@@ -894,6 +871,26 @@ def runtime_services_from_containers(
     return services
 
 
+def _port_links(ports: object) -> list[ObservatoryExternalLink]:
+    """A link for each port that is published on this computer."""
+    links: list[ObservatoryExternalLink] = []
+    for port in ports if isinstance(ports, list) else []:
+        if not isinstance(port, str) or ":" not in port:
+            continue
+        # One published for this computer alone names its address first.
+        host = port.rsplit(":", 1)[0].removeprefix("127.0.0.1:").removeprefix("0.0.0.0:")
+        published = resolve_env_default(host)
+        if published.isdigit():
+            links.append(
+                ObservatoryExternalLink(
+                    label=f":{published}",
+                    url=f"http://localhost:{published}",
+                    kind="port",
+                )
+            )
+    return links
+
+
 def service_links_from_definition(service: Any) -> list[ObservatoryExternalLink]:
     """Extract external links from a service definition's Traefik rules and published ports."""
     compose = getattr(service, "compose", {}) if service is not None else {}
@@ -910,18 +907,7 @@ def service_links_from_definition(service: Any) -> list[ObservatoryExternalLink]
                         ObservatoryExternalLink(label="Open", url=f"http://{host}", kind="app")
                     )
 
-    for port in ports if isinstance(ports, list) else []:
-        if not isinstance(port, str) or ":" not in port:
-            continue
-        published = resolve_env_default(port.rsplit(":", 1)[0])
-        if published.isdigit():
-            links.append(
-                ObservatoryExternalLink(
-                    label=f":{published}",
-                    url=f"http://localhost:{published}",
-                    kind="port",
-                )
-            )
+    links.extend(_port_links(ports))
 
     return links[:4]
 
@@ -939,21 +925,7 @@ def service_links_from_compose(
     service = services.get(service_name) if isinstance(services, Mapping) else None
     if not isinstance(service, Mapping):
         return []
-    ports = service.get("ports")
-    links: list[ObservatoryExternalLink] = []
-    for port in ports if isinstance(ports, list) else []:
-        if not isinstance(port, str) or ":" not in port:
-            continue
-        published = resolve_env_default(port.rsplit(":", 1)[0])
-        if published.isdigit():
-            links.append(
-                ObservatoryExternalLink(
-                    label=f":{published}",
-                    url=f"http://localhost:{published}",
-                    kind="port",
-                )
-            )
-    return links[:4]
+    return _port_links(service.get("ports"))[:4]
 
 
 def merge_service_links(
@@ -1062,16 +1034,13 @@ def load_services(
     registry_entries = _registry_package_entries()
     registry_services = _registry_service_entries(registry_entries)
     configured_services = configured_compose_services(project_root)
-    runtime_statuses = load_docker_service_statuses(
+    observed = _service_containers(
         {service.name for service in discovered} | set(registry_services),
         containers,
         project_root,
     )
-    runtime_metadata_by_service = load_docker_service_metadata(
-        {service.name for service in discovered} | set(registry_services),
-        containers,
-        project_root,
-    )
+    runtime_statuses = {name: (status, health) for name, (status, health, _) in observed.items()}
+    runtime_metadata_by_service = {name: metadata for name, (_, _, metadata) in observed.items()}
     for service in discovered:
         in_stack = service.name in runtime_statuses
         configured = in_stack or service.name in configured_services

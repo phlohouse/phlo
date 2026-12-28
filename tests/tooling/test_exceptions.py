@@ -14,13 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from phlo.exceptions import (
-    PhloError,
-    PhloErrorCode,
-    _redact_sensitive,
-    format_field_list,
-    suggest_similar_field_names,
-)
+from phlo.exceptions import PhloError, PhloErrorCode, _redact_sensitive
 
 
 def test_phlo_error_formats_message_with_code_suggestions_cause_and_docs() -> None:
@@ -68,44 +62,6 @@ def test_the_guide_explains_every_code_and_no_other() -> None:
     page = Path(__file__).parents[2] / "docs/guides/troubleshoot-errors.md"
     sections = re.findall(r"^## (PHLO-\d{3})$", page.read_text(), re.M)
     assert sections == [code.value for code in PhloErrorCode]
-
-
-def test_suggest_similar_field_names_returns_fuzzy_matches() -> None:
-    """Returns did-you-mean suggestions when close field matches exist."""
-    suggestions = suggest_similar_field_names(
-        invalid_field="temperatur",
-        valid_fields=["temperature", "timestamp", "city", "humidity"],
-        max_suggestions=2,
-    )
-
-    assert suggestions
-    assert suggestions[0] == "Did you mean 'temperature'?"
-    assert len(suggestions) <= 2
-    assert all(suggestion.startswith("Did you mean '") for suggestion in suggestions)
-
-
-def test_suggest_similar_field_names_returns_available_fields_when_no_match() -> None:
-    """Falls back to listing available fields when fuzzy matching yields no results."""
-    suggestions = suggest_similar_field_names(
-        invalid_field="planet",
-        valid_fields=["city", "country"],
-    )
-
-    assert suggestions == ["Available fields: city, country"]
-
-
-def test_format_field_list_quotes_and_joins_fields() -> None:
-    """Formats each field with single quotes and comma separators."""
-    formatted = format_field_list(["id", "city", "temperature"])
-
-    assert formatted == "'id', 'city', 'temperature'"
-
-
-def test_format_field_list_handles_empty_field_list() -> None:
-    """Returns an empty string when there are no fields."""
-    formatted = format_field_list([])
-
-    assert formatted == ""
 
 
 def test_phlo_error_redacts_sensitive_data_in_cause() -> None:

@@ -29,11 +29,6 @@ def step_try_scope(retry_number: int | None) -> Generator[None]:
         _STEP_TRY.reset(token)
 
 
-def current_step_try() -> int:
-    """The retry number of the running step: 0 on its first try."""
-    return _STEP_TRY.get()
-
-
 def step_try_identity() -> tuple[str, ...]:
     """Identity parts that set a retry's evidence apart; empty on a first try."""
     retry = _STEP_TRY.get()
