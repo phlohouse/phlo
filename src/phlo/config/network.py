@@ -39,7 +39,9 @@ def inside_container() -> bool:
     A machine of ``phlo host add`` may be a container too, but it is no part of a stack: the
     services are beside phlo in it, as they are on someone's own computer.
     """
-    if os.environ.get(HOSTED_VARIABLE):
+    from phlo.config.process import get_process_settings
+
+    if get_process_settings().phlo_hosted:
         return False
     if os.environ.get("KUBERNETES_SERVICE_HOST"):
         return True

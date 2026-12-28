@@ -70,6 +70,7 @@ def test_commands_advertise_json_unless_they_refuse_it_or_pass_arguments_through
 
     assert without == {
         "phlo dev",
+        "phlo host run",
         "phlo mcp serve",
         "phlo monitor",
         "phlo minio",

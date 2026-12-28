@@ -294,7 +294,10 @@ def test_a_command_that_ended_no_longer_counts(tmp_path: Path) -> None:
 def test_a_broken_project_is_tried_again_after_somebody_was_there(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, somebody: bool
 ) -> None:
-    visits = [1, 1] if somebody else []
+    sessions = tmp_path / "sessions"
+    sessions.mkdir()
+    if somebody:
+        (sessions / "999999999").touch()  # A command that is over before anyone looks.
     looks: list[float] = []
     again: list[bool] = []
 
@@ -305,9 +308,9 @@ def test_a_broken_project_is_tried_again_after_somebody_was_there(
     monkeypatch.setattr(machine, "AWAKE", str(tmp_path / "run" / "awake"))
     monkeypatch.setattr(keeping, "_run", broken)
     monkeypatch.setattr(keeping.signal, "signal", lambda *_: None)
-    monkeypatch.setattr(keeping, "commands_from_outside", lambda: visits.pop() if visits else 0)
-    monkeypatch.setattr(keeping.time, "sleep", looks.append)
+    monkeypatch.setattr(machine, "SESSIONS", str(sessions))
+    monkeypatch.setattr(keeping, "time", SimpleNamespace(sleep=looks.append))
     monkeypatch.setattr(keeping, "_start_again", lambda: again.append(True))
     assert keeping.main() == 0
     assert bool(again) is somebody
-    assert len(looks) == (3 if somebody else keeping.QUIET_SECONDS / keeping.LOOK_SECONDS)
+    assert len(looks) == (1 if somebody else keeping.QUIET_SECONDS / keeping.LOOK_SECONDS)

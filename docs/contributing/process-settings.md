@@ -147,6 +147,8 @@ helpers, imported constants, whole-environment copies and iteration separately.
 | `config/env.py`, service init/utils/ports, production preflight | Environment composition and validation. Arbitrary project keys, including nested `PHLO_SETTINGS__*` workflow values, are caller configuration rather than new fixed setting names. Their precedence is unchanged. |
 | Native process manager, dbt subprocesses, API subprocesses and test harnesses | Environment forwarding. Copies preserve unknown third-party and user workflow keys rather than coercing them through a fixed Phlo model. |
 | `phlo-api/assistant/phlo_itself.py` with `_ENVIRONMENT` | Closed list of `PATH`, `HOME`, `VIRTUAL_ENV`, `PYTHONPATH` and `SYSTEMROOT`, the only variables that the process which reads phlo's Python for the chat gets; none are Phlo settings. |
+| `phlo-core-plugins/fly/host.py`, `fly/waker.py` with `TOKEN_VARIABLE` | Internal transport: `PHLO_FLY_TOKEN` is a secret that `phlo host add fly` puts on the machines it makes, and nobody sets it. The small machine that wakes the project runs these files without phlo or Pydantic, so no settings model can read it. |
+| `hosting/keeper.py::_run` with `host.private_variables` | The names a host declares as its own, such as the token above. The keeper takes them out of its environment, so that no service or load sees them, and puts them back only for the host; none are Phlo settings. |
 | Sling connection export and summary iteration | Caller-defined JSON connection names (`PHLO_POSTGRES`, `PHLO_S3` and custom names). These are connection payloads, not supported fixed process-setting declarations. |
 
 [`phlo_env_dynamic_reads_allowlist.json`](../../tests/tooling/phlo_env_dynamic_reads_allowlist.json)

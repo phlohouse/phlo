@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import sys
 import time
 from collections.abc import Mapping, Sequence
@@ -11,6 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from phlo.config.process import get_process_settings
 from phlo.deploy.answers import answer
 from phlo.hosting import machine
 
@@ -19,7 +19,7 @@ def _begin(root: Path) -> dict[str, Any]:
     """Say that the project is complete and its version live, so that the keeper starts."""
     from phlo.deploy.engine import record_first
 
-    record_first(root, by=os.environ.get(machine.ASKED_BY))
+    record_first(root, by=get_process_settings().phlo_asked_by)
     mark = root / machine.MARK
     mark.parent.mkdir(parents=True, exist_ok=True)
     mark.touch()

@@ -28,7 +28,6 @@ Read commands (no authorization):
 
 from __future__ import annotations
 
-import os
 import threading
 from typing import TYPE_CHECKING, Any
 
@@ -602,9 +601,7 @@ def person_here() -> str | None:
     """Who runs this command: the configured principal, else the user of this machine."""
     import getpass
 
-    from phlo.hosting.machine import ASKED_BY
-
-    if asked := os.environ.get(ASKED_BY):
+    if asked := get_process_settings().phlo_asked_by:
         return asked  # Here, on the machine, everyone is root.
 
     subject = CliPrincipalResolver.resolve().subject

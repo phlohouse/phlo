@@ -1,5 +1,5 @@
 {
-  "field_count": 410,
+  "field_count": 412,
   "model_count": 61,
   "models": [
     {
@@ -23,6 +23,17 @@
             "PHLO_API_DB_URL"
           ],
           "name": "phlo_api_db_url",
+          "required": false
+        },
+        {
+          "alias": "PHLO_ASKED_BY",
+          "annotation": "str | None",
+          "default": null,
+          "description": "Set by phlo for a command that it sends to a machine of `phlo host add`: who asked for it.",
+          "environment_names": [
+            "PHLO_ASKED_BY"
+          ],
+          "name": "phlo_asked_by",
           "required": false
         },
         {
@@ -397,6 +408,17 @@
             "PHLO_HOST_ADDRESS"
           ],
           "name": "phlo_host_address",
+          "required": false
+        },
+        {
+          "alias": "PHLO_HOSTED",
+          "annotation": "<class 'bool'>",
+          "default": false,
+          "description": "Set by phlo on a machine of `phlo host add`: the services are beside phlo there, also when the machine is a container.",
+          "environment_names": [
+            "PHLO_HOSTED"
+          ],
+          "name": "phlo_hosted",
           "required": false
         },
         {

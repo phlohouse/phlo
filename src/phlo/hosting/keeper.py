@@ -336,8 +336,10 @@ def _leave_open(root: Path) -> bool:
     try:
         while quiet < QUIET_SECONDS:
             time.sleep(LOOK_SECONDS)
+            # A short command is over by now, and only its file is left.
+            came = came or any(Path(machine.SESSIONS).glob("*"))
             if commands_from_outside() or holds.running_commands(root):
-                quiet, came = 0.0, True
+                quiet = 0.0
             elif came:
                 return True
             else:
