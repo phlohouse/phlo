@@ -45,13 +45,22 @@ Phlo settings supported for resource defaults:
 | `IngestionEvent` | `ingestion.<table>` | `phlo.ingestion.runs`, `phlo.ingestion.rows`, `phlo.ingestion.duration` |
 | `TransformEvent` | `transform.<tool>.<target>` | `phlo.transform.runs`, `phlo.transform.duration` |
 | `QualityResultEvent` | `quality.<check>` | `phlo.quality.checks` |
-| `LineageEvent` | `lineage.edges` | `phlo.lineage.events`, `phlo.lineage.edges` |
+| `LineageEvent` | — | `phlo.lineage.events`, `phlo.lineage.edges` |
 | `PublishEvent` | `publish.<target_system>` | `phlo.publish.runs`, `phlo.publish.tables`, `phlo.publish.duration` |
 | `ServiceLifecycleEvent` | `service.<service>.<phase>` | `phlo.service.lifecycle.events` |
 | `SchemaMigrationEvent` | `schema_migration.<table>` | `phlo.schema_migration.runs`, `phlo.schema_migration.changes` |
 | `DataMigrationEvent` | `data_migration.<migration>` | `phlo.data_migration.runs`, `phlo.data_migration.rows_read`, `phlo.data_migration.rows_written`, `phlo.data_migration.duration` |
 | `TelemetryEvent` | — | `phlo.telemetry.<name>` fallback (`gauge` by default; `counter`, `histogram`, and `up_down_counter` supported via payload) |
 | `LogEvent` | — | OTLP log records with Phlo correlation attributes |
+| `WorkEvent` | `run <job>`, the name of the step, the name of the stage | — (a log record for each run and step) |
+
+A run is one trace. Its steps are the children of the run, and the stages, loads, models and
+checks are children of their step. The trace id comes from the run id, so processes that work on
+the same run need not tell each other. Log records of a run have the same trace id.
+
+The text of a log record is the message with its own fields after it, as the terminal shows it.
+Records about exporting (`opentelemetry.*`), and notices about how the project is set up that every
+process repeats, are not exported.
 
 Trace and metric export activate when you configure an OTLP endpoint or set the
 standard exporter env vars. OTLP log export is supported but stays opt-in.

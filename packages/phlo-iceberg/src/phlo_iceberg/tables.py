@@ -542,7 +542,7 @@ def ensure_table(
             partition_spec=spec,
         )
     except TableAlreadyExistsError:
-        logger.info("iceberg_table_exists_during_create", table_name=table_name, ref=ref)
+        logger.debug("iceberg_table_exists_during_create", table_name=table_name, ref=ref)
         existing = catalog.load_table(table_name)
         validate_declared_schema(
             existing, schema_to_pyarrow(schema), table_name=table_name, schema_policy=schema_policy
@@ -587,7 +587,7 @@ def append_to_table(
     source_row_count = 0
     rows_inserted = 0
 
-    logger.info(
+    logger.debug(
         "iceberg_table_append_started",
         table_name=table_name,
         ref=ref,
@@ -639,7 +639,7 @@ def append_to_table(
         )
         raise
 
-    logger.info(
+    logger.debug(
         "iceberg_table_append_succeeded",
         table_name=table_name,
         ref=ref,
@@ -714,7 +714,7 @@ def merge_to_table(
     rows_deleted = 0
     rows_inserted = 0
 
-    logger.info(
+    logger.debug(
         "iceberg_table_merge_started",
         table_name=table_name,
         ref=ref,
@@ -811,7 +811,7 @@ def merge_to_table(
         raise
 
     result = {"rows_deleted": rows_deleted, "rows_inserted": rows_inserted}
-    logger.info(
+    logger.debug(
         "iceberg_table_merge_succeeded",
         table_name=table_name,
         ref=ref,
@@ -915,7 +915,7 @@ def overwrite_table(
     source_row_count = 0
     rows_inserted = 0
 
-    logger.info(
+    logger.debug(
         "iceberg_table_overwrite_started",
         table_name=table_name,
         ref=ref,
@@ -965,7 +965,7 @@ def overwrite_table(
         )
         raise
 
-    logger.info(
+    logger.debug(
         "iceberg_table_overwrite_succeeded",
         table_name=table_name,
         ref=ref,
@@ -1004,7 +1004,7 @@ def delete_rows_from_table(
             )
     """
     _require_direct_write(ref)
-    logger.info(
+    logger.debug(
         "iceberg_table_delete_started",
         table_name=table_name,
         ref=ref,
@@ -1084,7 +1084,7 @@ def rollback_table_to_snapshot(
     from phlo_iceberg.table_history import version_catalog
 
     _require_direct_write(ref)
-    logger.info(
+    logger.debug(
         "iceberg_table_rollback_started",
         table_name=table_name,
         ref=ref,

@@ -541,7 +541,7 @@ def get_policy_maintenance_definitions() -> dg.Definitions:
     else:
         jobs.insert(0, expire_snapshots_job)
 
-    logger.info(
+    logger.debug(
         "dagster_policy_maintenance_definitions_built",
         job_count=len(jobs),
         sensor_count=1,

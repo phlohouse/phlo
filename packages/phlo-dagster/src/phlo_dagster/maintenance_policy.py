@@ -173,5 +173,5 @@ def load_policies(path: str | Path) -> list[NamespacePolicy]:
             )
         )
 
-    logger.info("maintenance_policies_loaded", policy_count=len(policies), path=str(policy_path))
+    logger.debug("maintenance_policies_loaded", policy_count=len(policies), path=str(policy_path))
     return policies

@@ -278,7 +278,7 @@ def _load_plugins(
 
             entry_point_group = ENTRY_POINT_GROUPS[current_type]
 
-            logger.info(
+            logger.debug(
                 "plugin_discovery_started",
                 plugin_type=current_type,
                 entry_point_group=entry_point_group,
@@ -293,7 +293,7 @@ def _load_plugins(
                     if only is not None and entry_point.name not in only:
                         continue
 
-                    logger.info(
+                    logger.debug(
                         "plugin_loading",
                         plugin_name=entry_point.name,
                         entry_point=entry_point.value,

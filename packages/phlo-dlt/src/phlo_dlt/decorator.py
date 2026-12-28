@@ -744,8 +744,8 @@ def phlo_ingestion(
             attempt = routing.attempt
             logger = runtime.logger
 
-            log_event(logger, "info", "starting_ingestion", partition_date=partition_date)
-            log_event(logger, "info", "ingesting_to_branch", branch_name=branch_name)
+            log_event(logger, "debug", "starting_ingestion", partition_date=partition_date)
+            log_event(logger, "debug", "ingesting_to_branch", branch_name=branch_name)
             if write_branch_name != branch_name:
                 log_event(
                     logger,
@@ -755,10 +755,10 @@ def phlo_ingestion(
                     write_branch_name=write_branch_name,
                 )
             log_event(
-                logger, "info", "target_table_selected", table_name=table_config.full_table_name
+                logger, "debug", "target_table_selected", table_name=table_config.full_table_name
             )
 
-            logger.info("Calling user function to get DLT source...")
+            logger.debug("Calling user function to get DLT source...")
             try:
                 from phlo_dlt.executor import DltIngester
 
@@ -784,7 +784,7 @@ def phlo_ingestion(
                     allow_empty=accept_empty,
                 )
                 log_event(
-                    logger, "info", "target_table_store_selected", table_store=table_store_name
+                    logger, "debug", "target_table_store_selected", table_store=table_store_name
                 )
 
                 result = ingester.run_ingestion(

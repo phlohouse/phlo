@@ -433,7 +433,7 @@ class FivetranClient:
         started = self._clock()
         requested_at = datetime.now(UTC)
         self.start_sync(connection_id, force=force)
-        logger.info(
+        logger.debug(
             "fivetran_sync_requested",
             connection_id=connection_id,
             force=force,

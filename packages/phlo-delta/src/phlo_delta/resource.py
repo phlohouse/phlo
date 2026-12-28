@@ -352,7 +352,7 @@ class DeltaResource:
 
         """
         _resolve_delta_ref(override_ref)
-        logger.info(
+        logger.debug(
             "delta_resource_append_requested",
             table_name=table_name,
             source=data_path,
@@ -369,7 +369,7 @@ class DeltaResource:
             )
             raise
         self._announce(table_name)
-        logger.info(
+        logger.debug(
             "delta_resource_append_completed",
             table_name=table_name,
             source=data_path,
@@ -404,7 +404,7 @@ class DeltaResource:
 
         """
         _resolve_delta_ref(override_ref)
-        logger.info(
+        logger.debug(
             "delta_resource_merge_requested",
             table_name=table_name,
             source=data_path,
@@ -429,7 +429,7 @@ class DeltaResource:
             )
             raise
         self._announce(table_name)
-        logger.info(
+        logger.debug(
             "delta_resource_merge_completed",
             table_name=table_name,
             source=data_path,
@@ -460,7 +460,7 @@ class DeltaResource:
 
         """
         _resolve_delta_ref(override_ref)
-        logger.info(
+        logger.debug(
             "delta_resource_overwrite_requested",
             table_name=table_name,
             source=data_path,
@@ -477,7 +477,7 @@ class DeltaResource:
             )
             raise
         self._announce(table_name)
-        logger.info(
+        logger.debug(
             "delta_resource_overwrite_completed",
             table_name=table_name,
             source=data_path,
@@ -507,7 +507,7 @@ class DeltaResource:
 
         """
         _resolve_delta_ref(override_ref)
-        logger.info(
+        logger.debug(
             "delta_resource_delete_rows_requested",
             table_name=table_name,
             predicate=predicate,
@@ -545,7 +545,7 @@ class DeltaResource:
         opts = get_settings().get_storage_options()
         delta_table_cls = _load_delta_table()
 
-        logger.info("delta_resource_compact_requested", table_name=table_name)
+        logger.debug("delta_resource_compact_requested", table_name=table_name)
         dt = delta_table_cls(table_uri, storage_options=opts)
         result = dt.optimize.compact()
         logger.info("delta_resource_compact_completed", table_name=table_name)
@@ -576,7 +576,7 @@ class DeltaResource:
             print(f"Rolled back to version {result['rolled_back_to']}")
 
         """
-        logger.info(
+        logger.debug(
             "delta_resource_rollback_requested",
             table_name=table_name,
             version=snapshot_id,
@@ -609,7 +609,7 @@ class DeltaResource:
             print(f"Removed {result['files_removed']} files")
 
         """
-        logger.info(
+        logger.debug(
             "delta_resource_vacuum_requested",
             table_name=table_name,
             retain_hours=retain_hours,
@@ -694,7 +694,7 @@ class DeltaResource:
     ) -> dict[str, int]:
         """Delete rows with ``column`` before ``cutoff``; return ``rows_deleted``."""
         _resolve_delta_ref(override_ref)
-        logger.info("delta_resource_retention_delete_requested", table_name=table_name)
+        logger.debug("delta_resource_retention_delete_requested", table_name=table_name)
         result = delta_retention.delete_rows_older_than(
             table_name=table_name, column=column, cutoff=cutoff
         )

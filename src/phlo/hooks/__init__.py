@@ -69,6 +69,7 @@ __all__ = [
     "TransformEvent",
     "RunEvidenceObservationEvent",
     "LogEvent",
+    "WorkEvent",
     "get_hook_bus",
 ]
 
@@ -108,6 +109,7 @@ _EVENT_EXPORTS = {
     "TransformEvent",
     "RunEvidenceObservationEvent",
     "LogEvent",
+    "WorkEvent",
 }
 
 
@@ -147,6 +149,7 @@ if TYPE_CHECKING:
         ServiceLifecycleEvent,
         TelemetryEvent,
         TransformEvent,
+        WorkEvent,
     )
 
 

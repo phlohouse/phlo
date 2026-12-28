@@ -134,7 +134,7 @@ class SlingIngester(BaseIngester):
 
             log_event(
                 self.logger,
-                "info",
+                "debug",
                 "sling_execution_started",
                 stream_name=config.stream_name,
                 mode=config.mode,

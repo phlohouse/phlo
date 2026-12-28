@@ -5,7 +5,7 @@
   "src/phlo/cli/commands/assistant.py": [
     "name"
   ],
-  "src/phlo/cli/commands/services/processes.py": [
+  "src/phlo/cli/commands/services/utils.py": [
     "key.strip()"
   ],
   "src/phlo/cli/commands/storage_use.py": [

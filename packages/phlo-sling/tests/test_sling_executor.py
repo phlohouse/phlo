@@ -36,7 +36,9 @@ def test_build_sling_kwargs_derives_default_target_object() -> None:
     ingester = SlingIngester(
         context=SimpleNamespace(job_name="test_job"),
         logger=SimpleNamespace(
-            info=lambda *_args, **_kwargs: None, error=lambda *_args, **_kwargs: None
+            debug=lambda *_args, **_kwargs: None,
+            info=lambda *_args, **_kwargs: None,
+            error=lambda *_args, **_kwargs: None,
         ),
         replication_config=config,
         source_func=lambda _context: None,
@@ -58,7 +60,9 @@ def test_build_sling_kwargs_requires_destination() -> None:
     ingester = SlingIngester(
         context=SimpleNamespace(job_name="test_job"),
         logger=SimpleNamespace(
-            info=lambda *_args, **_kwargs: None, error=lambda *_args, **_kwargs: None
+            debug=lambda *_args, **_kwargs: None,
+            info=lambda *_args, **_kwargs: None,
+            error=lambda *_args, **_kwargs: None,
         ),
         replication_config=config,
         source_func=lambda _context: None,
@@ -101,7 +105,9 @@ def test_run_ingestion_injects_auto_connections(monkeypatch) -> None:
     ingester = SlingIngester(
         context=SimpleNamespace(job_name="test_job"),
         logger=SimpleNamespace(
-            info=lambda *_args, **_kwargs: None, error=lambda *_args, **_kwargs: None
+            debug=lambda *_args, **_kwargs: None,
+            info=lambda *_args, **_kwargs: None,
+            error=lambda *_args, **_kwargs: None,
         ),
         replication_config=config,
         source_func=lambda _context: None,
@@ -150,7 +156,9 @@ def test_run_without_a_destination_lands_in_the_table_store(
     ingester = SlingIngester(
         context=SimpleNamespace(job_name="test_job"),
         logger=SimpleNamespace(
-            info=lambda *_args, **_kwargs: None, error=lambda *_args, **_kwargs: None
+            debug=lambda *_args, **_kwargs: None,
+            info=lambda *_args, **_kwargs: None,
+            error=lambda *_args, **_kwargs: None,
         ),
         replication_config=config,
         source_func=lambda _context: None,

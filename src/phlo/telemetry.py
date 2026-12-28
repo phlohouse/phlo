@@ -321,6 +321,7 @@ def configure(**overrides: Any) -> bool:
             _attach_pretty_drain(runtime)
         if journal_dir is not None:
             _attach_journal_drain(runtime, journal_dir)
+        _attach_work_drain(runtime)
         _flush_when_worker_exits()
     except Exception as exc:  # noqa: BLE001 - telemetry config must never abort startup
         logger.warning("phlo_observe_configure_failed", error=str(exc))
@@ -421,6 +422,16 @@ def _attach_pretty_drain(runtime: Any) -> None:
         return
     add_drain(drain_cls(mode="verbose" if _pretty_verbose() else "pretty"))
     _pretty_drain_attached = True
+
+
+def _attach_work_drain(runtime: Any) -> None:
+    """Tell the hook bus about ended runs, steps and stages."""
+    add_drain = getattr(runtime, "add_drain", None)
+    if add_drain is None or not getattr(getattr(runtime, "settings", None), "enabled", True):
+        return
+    from phlo.telemetry_work import WorkDrain
+
+    add_drain(WorkDrain())
 
 
 def _attach_journal_drain(runtime: Any, journal_dir: Any) -> None:

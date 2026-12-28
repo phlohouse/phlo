@@ -44,7 +44,7 @@ def discover_user_workflows(
     elif not workflows_path.is_dir():
         raise ValueError(f"Workflows path must be a directory, got: {workflows_path}")
     else:
-        logger.info("discovering_user_workflows", workflows_path=str(workflows_path))
+        logger.debug("discovering_user_workflows", workflows_path=str(workflows_path))
         parent_dir = workflows_path.parent.resolve()
         if str(parent_dir) not in sys.path:
             sys.path.insert(0, str(parent_dir))

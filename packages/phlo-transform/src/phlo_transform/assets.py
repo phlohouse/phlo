@@ -1104,7 +1104,7 @@ def build_workspace_asset_specs(
                 ),
             )
         )
-    logger.info(
+    logger.debug(
         "phlo_transform_asset_specs_built",
         workspace_root=str(workspace.root),
         spec_count=len(specs),
@@ -1118,7 +1118,7 @@ def build_transform_asset_specs(project_root: Path | None = None) -> list[AssetS
     root = resolve_project_root(project_root)
     settings = get_settings(root)
     if not provider_is_active(root):
-        logger.info(
+        logger.debug(
             "phlo_transform_provider_inactive",
             active_provider=active_transformation_provider(root),
             workspace=settings.root,
