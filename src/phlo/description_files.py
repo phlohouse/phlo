@@ -1,4 +1,4 @@
-"""What people want to say about a table, and the files that say it.
+"""What people want to say about a table, who looks after it, and the files that say it.
 
 These stand on their own because transformation providers and ``phlo.descriptions``
 both use them.
@@ -20,6 +20,8 @@ class WordsFor:
     # The file that makes it, relative to the project, when a model does.
     model_file: str | None = None
     description: str | None = None
+    # A team or a person. Providers leave it out: it always goes in ``descriptions/``.
+    owner: str | None = None
     columns: Mapping[str, str] = field(default_factory=dict)
 
 

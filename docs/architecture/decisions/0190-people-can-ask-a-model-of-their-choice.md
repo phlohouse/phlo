@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-25). Amended on the same day: the chat has a hosted model of its own, and there is no second model for SQL (point 2). Amended by [ADR 0202](0202-phlo-sets-a-model-up-once-you-choose-one.md): phlo sets a model up once someone chooses one.
+Accepted (2026-12-25). Amended on the same day: the chat has a hosted model of its own, and there is no second model for SQL (point 2). Amended by [ADR 0202](0202-phlo-sets-a-model-up-once-you-choose-one.md): phlo sets a model up once someone chooses one. Amended by [ADR 0214](0214-an-owner-is-named-where-it-shows.md): `descriptions/` also says who owns a table.
 
 - Decision owner: Phlo project maintainers
 - Applies to `assistant` in `phlo.yaml`, the `model_provider` capability, `descriptions/`, and Ask phlo in Observatory.

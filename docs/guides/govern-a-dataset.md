@@ -95,6 +95,19 @@ Phlo records who made the change and when. The records are in the project's Post
 
 In Observatory, at `http://localhost:3001`, open the table. It now shows the owner, the consumers and how fresh the data should be.
 
+## Name an owner in Observatory
+
+You can also name a table's owner without changing any code. In Observatory, open the table and select **Choose an owner**. If the table already has an owner, select the pencil beside the name. Pick one of the suggested teams, type a name, or choose **Me**.
+
+Phlo saves the owner in your project, in the table's file in `descriptions/`:
+
+```yaml
+table: raw.events
+owner: data-platform
+```
+
+This owner wins over one set in the code, and `phlo governance check` uses it too. If you remove it, Phlo uses the owner from the code again. If you [require a review](change-a-model.md#require-a-review), a new owner waits for one.
+
 ## Group tables into a data product
 
 A data product puts tables that belong together under one name, with an owner and a purpose. You make one in Observatory:

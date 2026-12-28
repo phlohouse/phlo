@@ -28,7 +28,7 @@ from phlo.capabilities.orchestrator_reads import (
 from phlo.orchestrators.backfills import BACKFILL_TAGS
 from pydantic import AwareDatetime, Field
 
-from phlo_api.api import operation_controls
+from phlo_api.api import operation_controls, v1_assets
 from phlo_api.api.v1 import _run_on_ref, _target
 from phlo_api.errors import BackendUnavailableError, BadGatewayError, ConflictError, NotFoundError
 from phlo_api.observatory_api import run_action_contract
@@ -752,8 +752,9 @@ async def _job_data(
         pipelines = repository.get("pipelines")
         if not isinstance(repository.get("name"), str) or not isinstance(pipelines, list):
             raise BadGatewayError("Dagster returned an invalid job inventory.")
-        repository_nodes = await _repository_asset_nodes(
-            target.dagster_location, repository["name"]
+        repository_nodes = await asyncio.to_thread(
+            v1_assets.with_descriptions,
+            await _repository_asset_nodes(target.dagster_location, repository["name"]),
         )
         repository["phlo_asset_nodes"] = repository_nodes
         for pipeline in pipelines:

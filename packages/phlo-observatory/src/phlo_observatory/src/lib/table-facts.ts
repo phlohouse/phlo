@@ -1,6 +1,6 @@
 /** Works out what a table's own page says from what was read about it. */
 import { moment } from './time'
-import { are, counted, number, teamName } from './words'
+import { are, counted, number } from './words'
 import type {
   AssetChecks,
   AssetSchemaHistory,
@@ -175,16 +175,6 @@ export function rightness(
           : `All ${number(all)} checks pass`,
     more,
   }
-}
-
-export function keeper({ table }: TableAbout): Fact {
-  return table.owned
-    ? { tone: 'ok', words: teamName(table.team), more: 'Its owner' }
-    : {
-        tone: 'warn',
-        words: 'Nobody yet',
-        more: `Counted with ${teamName(table.team)}`,
-      }
 }
 
 const kinds: Array<[RegExp, string]> = [

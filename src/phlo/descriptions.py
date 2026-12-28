@@ -1,23 +1,25 @@
 """What people say about the project's tables, in ``descriptions/*.yml``.
 
-One file says what a table and its columns are::
+One file says what a table and its columns are, and who looks after it::
 
     table: gold.daily_sales
     description: Sales for each day, city and category.
+    owner: finance
     columns:
       revenue: What customers paid, without the orders they sent back.
 
 It works for every table, however it is made, and it wins over what the table's
 own code says. A transformation provider with a home of its own for descriptions,
-such as dbt's YAML, keeps them there instead
+such as dbt's YAML, keeps the words there instead
 (:meth:`~phlo.plugins.base.transformation_provider.TransformationProviderPlugin.plan_descriptions`).
+The owner stays here, where phlo reads it at once and no model has to be built again.
 """
 
 from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import yaml
@@ -42,6 +44,7 @@ class _File(BaseModel):
     # ``schema.table``, or what phlo calls something that is no table.
     table: str = Field(min_length=1)
     description: str | None = None
+    owner: str | None = None
     columns: dict[str, str | None] = Field(default_factory=dict)
 
 
@@ -52,6 +55,12 @@ class Described:
     path: str
     description: str | None = None
     columns: Mapping[str, str] = field(default_factory=dict)
+    owner: str | None = None
+
+    @property
+    def has_words(self) -> bool:
+        """Whether it says what the table is, and not only who owns it."""
+        return bool(self.description or self.columns)
 
 
 _Signature = tuple[tuple[str, int, int], ...]
@@ -113,15 +122,26 @@ def plan_words(root: Path, several: Sequence[WordsFor]) -> list[PlannedFile]:
     from phlo.installed_packages import entry_points
 
     now = [(words, described(root, words.table, words.asset)) for words in several]
-    left = [words for words, there in now if there is None and words.model_file]
+    left = [
+        words
+        for words, there in now
+        if (there is None or not there.has_words)
+        and words.model_file
+        and (words.description is not None or words.columns)
+    ]
+    elsewhere = list(left)
     planned: list[PlannedFile] = []
     try:
         for entry_point in entry_points(group=TRANSFORMATION_PROVIDER_GROUP) if left else ():
             files, left = entry_point.load()().plan_descriptions(root, left)
             planned += files
         for words, there in now:
-            if there is not None or not words.model_file or words in left:
-                planned.append(_planned(root, words, there))
+            if words in elsewhere and words not in left:
+                # The model's own file says what it is.
+                if words.owner is None:
+                    continue
+                words = replace(words, description=None, columns={})
+            planned.append(_planned(root, words, there))
     except YamlNotEditable as exc:
         names = several[0].table if len(several) == 1 else f"{len(several)} tables"
         raise PhloConfigError(
@@ -137,6 +157,7 @@ def _planned(root: Path, words: WordsFor, now: Described | None) -> PlannedFile:
         content = {
             "table": words.table,
             **({"description": words.description} if words.description else {}),
+            **({"owner": words.owner} if words.owner else {}),
             "columns": {key: text for key, text in words.columns.items() if text},
         }
         if not content["columns"]:
@@ -144,6 +165,8 @@ def _planned(root: Path, words: WordsFor, now: Described | None) -> PlannedFile:
         return PlannedFile(f"{FOLDER}/{name}.yml", dump_yaml(content))
     text = (root / now.path).read_text(encoding="utf-8")
     edits = [] if words.description is None else [Put(["description"], words.description)]
+    if words.owner is not None:
+        edits.append(Put(["owner"], words.owner))
     if words.columns:
         written = load_yaml(text).get("columns")
         if not written:
@@ -179,7 +202,7 @@ def _read(root: Path, path: Path) -> tuple[str, Described]:
             message=f"{shown} is not right", suggestions=[f"{where}: {first['msg']}"]
         ) from exc
     columns = {name.lower(): text for name, text in file.columns.items() if text}
-    return file.table, Described(shown, file.description or None, columns)
+    return file.table, Described(shown, file.description or None, columns, file.owner or None)
 
 
 __all__ = [

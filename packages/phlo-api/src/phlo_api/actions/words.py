@@ -111,7 +111,7 @@ CHANGES: dict[str, About] = {
     "v1_data_product_reclaim": About("Delete a data product", ends=True),
     "v1_data_product_restore": About("Bring back a data product"),
     "v1_data_product_update": About("Change a data product"),
-    "v1_descriptions_save": About("Describe a table"),
+    "v1_descriptions_save": About("Describe a table or name its owner"),
     "v1_metric_model_archive": About("Put a metric away"),
     "v1_metric_model_create": About("Make a metric"),
     "v1_metric_model_reclaim": About("Delete a metric", ends=True),

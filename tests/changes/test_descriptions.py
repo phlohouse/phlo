@@ -1,12 +1,13 @@
 """What people say about tables, in the project's files."""
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from phlo.changes import words
 from phlo.changes.records import Change, ChangedFile
-from phlo.description_files import WordsFor
+from phlo.description_files import PlannedFile, WordsFor
 from phlo.descriptions import described, plan_words, read_descriptions
 from phlo.exceptions import PhloConfigError
 
@@ -122,3 +123,47 @@ def test_words_that_cannot_be_read_do_not_go_live(tmp_path: Path) -> None:
             tmp_path,
             _change("semantic/a.yml", None, f"semantic_models: [{model}]\nmetrics: [{metric}]\n"),
         )
+
+
+def test_an_owner_is_named_and_taken_off(tmp_path: Path) -> None:
+    table = {"table": "gold.sales", "asset": "sales"}
+    assert _save(tmp_path, WordsFor(**table, owner="finance")) == (
+        "table: gold.sales\nowner: finance\n"
+    )
+    _save(tmp_path, WordsFor(**table, description="Sales."))
+    found = described(tmp_path, "gold.sales")
+    assert found is not None
+    assert (found.owner, found.description) == ("finance", "Sales.")
+    _save(tmp_path, WordsFor(**table, owner=""))
+    found = described(tmp_path, "gold.sales")
+    assert found is not None
+    assert (found.owner, found.description) == (None, "Sales.")
+
+
+def test_a_models_words_stay_with_it_when_its_owner_is_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Models:
+        def plan_descriptions(
+            self, project: Path, several: list[WordsFor]
+        ) -> tuple[list[PlannedFile], list[WordsFor]]:
+            return [PlannedFile("models/sales.yml", str(one.description)) for one in several], []
+
+    entry_point = SimpleNamespace(load=lambda: Models)
+    monkeypatch.setattr("phlo.installed_packages.entry_points", lambda group: [entry_point])
+    model = {"table": "gold.sales", "asset": "sales", "model_file": "models/sales.sql"}
+
+    (owner,) = plan_words(tmp_path, [WordsFor(**model, owner="finance")])
+    assert owner == PlannedFile(
+        "descriptions/gold.sales.yml", "table: gold.sales\nowner: finance\n"
+    )
+    path = tmp_path / owner.path
+    path.parent.mkdir()
+    path.write_text(owner.content)
+    # The file that names the owner does not take the words over.
+    (words,) = plan_words(tmp_path, [WordsFor(**model, description="Sales.")])
+    assert words == PlannedFile("models/sales.yml", "Sales.")
+    path.write_text("table: gold.sales\nowner: ''\n")
+    assert plan_words(tmp_path, [WordsFor(**model, description="Sales.")]) == [words]
+    both = plan_words(tmp_path, [WordsFor(**model, description="Sales.", owner="ada")])
+    assert {file.path for file in both} == {"models/sales.yml", "descriptions/gold.sales.yml"}

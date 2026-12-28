@@ -266,7 +266,11 @@ export function DraftBar({
 }
 
 /** Where the words went, with the way to undo them or to have them reviewed. */
-function SavedNote({ saving: { saved, error } }: { saving: Saving }) {
+export function SavedNote({
+  saving: { saved, error },
+}: {
+  saving: Pick<Saving, 'saved' | 'error'>
+}) {
   const { env } = useAssistant()
   if (error) return <Notice tone="bad">{error}</Notice>
   if (!saved) return null

@@ -42,6 +42,7 @@ import { useAnswer } from '@/components/query/use-answer'
 import { FilesLate } from '@/components/file-tables/late'
 import { useLoad } from '@/components/file-tables/use-load'
 import { later } from '@/components/file-tables/later'
+import { TableOwner } from '@/components/assets/table-owner'
 import { RowsGrid } from '@/components/assets/rows'
 import { NoFileTable } from '@/components/file-tables/no-table'
 import { DroppedHere } from '@/components/tables/dropped'
@@ -324,7 +325,6 @@ function About({
   page: FileTablePage
 }) {
   const zone = useTimeZone()
-  const { me } = getRouteApi('/_app').useLoaderData()
   return (
     <Beside title="About this table">
       <Facts
@@ -349,7 +349,13 @@ function About({
             : []),
           [
             'Owner',
-            file.owner === me.subject ? 'You' : (file.owner ?? 'Nobody yet'),
+            <TableOwner
+              key="owner"
+              env={env}
+              table={file.asset_id}
+              // Someone can have named another since the file was read.
+              owner={about?.table.owned ? about.table.team : file.owner}
+            />,
           ],
           [
             'New files',
