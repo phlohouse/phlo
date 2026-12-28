@@ -2080,7 +2080,8 @@ afterwards, it returns to the version it had.
 Going back changes the code only. Tables keep their rows and columns.
 
 With a machine of `phlo host add`, all of this happens on that machine. Its
-first version is copied and installed there.
+first version is copied and installed there. `--dry-run` wakes it and copies the
+version, to load it there, and puts nothing live.
 
 Examples:
   phlo deploy v12
@@ -2812,7 +2813,7 @@ Supports `--json`.
 
 | Parameter | Description | Default |
 | --- | --- | --- |
-| `--port` `INTEGER RANGE` | Where Observatory opens on this computer. | `3001` |
+| `--port` `INTEGER RANGE` | Where Observatory opens on this computer (default: the project's OBSERVATORY_PORT, else 3001). |  |
 
 ## `phlo host remove`
 

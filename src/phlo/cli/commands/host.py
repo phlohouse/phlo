@@ -27,7 +27,6 @@ if TYPE_CHECKING:
     from phlo.capabilities.hosts import HostPlan, HostState
     from phlo.hosting.client import HostedProject, Version
 
-_OBSERVATORY_PORT = 3001
 # A worker has read the schedules of its version by then, or something is wrong with it.
 _KNOWN_SECONDS = 60
 
@@ -263,6 +262,14 @@ def add(
     )
     _guarded(lambda: host.check(plan))
     _guarded(host.ready)
+    if before is None and _guarded(lambda: host.taken(plan)):
+        raise user_error(
+            f"{host.title} has something called {plan.name} already, which may not be this project",
+            details=[
+                "Choose another name with --name. If it is this project's machine, put its host "
+                "settings back into phlo.yaml"
+            ],
+        )
     if before is not None and _guarded(lambda: host.state(plan)).state != "missing":
         raise user_error(
             f"{plan.name} is there already", details=["Put a version on it: phlo deploy VERSION"]
@@ -442,12 +449,12 @@ def status(output_json: bool) -> None:
 @click.option(
     "--port",
     type=click.IntRange(1, 65535),
-    default=_OBSERVATORY_PORT,
-    show_default=True,
-    help="Where Observatory opens on this computer.",
+    default=None,
+    help="Where Observatory opens on this computer (default: the project's OBSERVATORY_PORT, "
+    "else 3001).",
 )
 @require_mutation_authorization("host.use")
-def open_command(port: int) -> None:
+def open_command(port: int | None) -> None:
     """Open the machine's Observatory on this computer, until you press Ctrl-C.
 
     Nobody else can: it goes through your own sign-in at the provider. The machine stays
@@ -457,8 +464,10 @@ def open_command(port: int) -> None:
         phlo host open
     """
     from phlo.cli.commands.services.containerless import process_services
+    from phlo.infrastructure.sign_in import observatory_port
 
     project = _required()
+    port = port or observatory_port(project.root)
     if "observatory" not in process_services(project.root):
         raise user_error("This project has no Observatory yet", run="phlo services add observatory")
     if not _guarded(project.wake):
@@ -480,7 +489,7 @@ def open_command(port: int) -> None:
             f"Port {port} on this computer is in use",
             details=[
                 "Stop your own Observatory with phlo services stop, or choose another port: "
-                "phlo host open --port 3002"
+                f"phlo host open --port {port + 1}"
             ],
         ) from exc
     raise user_error("The connection to the machine ended", run="phlo host open")
@@ -633,7 +642,7 @@ def deploy_there(
                 "The machine has no version of the project yet", run="phlo deploy VERSION"
             )
         if looks:
-            click.echo(f"{chosen.name} would be the first version on {project.plan.name}.")
+            _would_be_first(project, chosen, output_json=output_json)
             return 0
         _first(project, chosen, yes=yes)
         if output_json:
@@ -647,7 +656,7 @@ def deploy_there(
     if chosen is not None:
         project.report(f"Sending {chosen.name} to {project.plan.name}")
         _guarded(lambda: project.send(chosen))
-        _let_read_secrets(project, chosen)
+        _let_read_secrets(project, chosen, looks=looks)
     command = ["phlo", "deploy", *([chosen.name] if chosen else []), *options]
     asks = has_terminal() and not (yes or output_json or looks)
     if not asks and not looks:
@@ -657,6 +666,15 @@ def deploy_there(
     if ended == 0 and not looks and not output_json:
         _tell_times(project)
     return ended
+
+
+def _would_be_first(project: HostedProject, version: Version, *, output_json: bool) -> None:
+    if output_json:
+        from phlo.cli.output import json_envelope
+
+        click.echo(json_envelope(data={"commit": version.commit, "first": True}, status="planned"))
+        return
+    click.echo(f"{version.name} would be the first version on {project.plan.name}.")
 
 
 def _to_send(project: HostedProject, version: str) -> Version:
@@ -692,9 +710,9 @@ def _first(project: HostedProject, version: Version, *, yes: bool) -> None:
     name = project.plan.name
     form = secrets_form(project.root / ".phlo")
     values = _own_secrets(project.root) if form == "plaintext" else {}
-    click.echo(f"{version.name} is the first version on {name}.")
+    project.report(f"{version.name} is the first version on {name}.")
     if values:
-        click.echo(f"It gets the project's secrets too: {', '.join(sorted(values))}")
+        project.report(f"It gets the project's secrets too: {', '.join(sorted(values))}")
     confirm_action(f"Put it live on {name}?", yes=yes, abort=True)
     project.report("Copying the project")
     _guarded(lambda: project.send(version))
@@ -711,10 +729,13 @@ def _first(project: HostedProject, version: Version, *, yes: bool) -> None:
     _guarded(project.wake)
 
 
-def _let_read_secrets(project: HostedProject, version: Version) -> None:
-    """See that the machine can open the secrets that come encrypted with the version."""
+def _let_read_secrets(project: HostedProject, version: Version, *, looks: bool = False) -> None:
+    """See that the machine can open the secrets that come encrypted with the version.
+
+    With ``looks``, nothing in this folder changes.
+    """
     from phlo.config import sops_dotenv
-    from phlo.config.project_secrets import add_recipient, encrypted_secrets_path
+    from phlo.config.project_secrets import add_recipient, encrypted_secrets_path, secrets_form
     from phlo.runs.code_version import git
 
     phlo_dir = project.root / ".phlo"
@@ -734,12 +755,29 @@ def _let_read_secrets(project: HostedProject, version: Version) -> None:
                 f"from now on: {', '.join(missing)}"
             )
         return
+    problem = f"{project.plan.name} cannot open the secrets of {version.name}"
+    if looks:
+        raise user_error(
+            problem,
+            details=["Without --dry-run, phlo deploy adds the machine's key to them"],
+        )
+    # The key goes into the files of this folder, so they must be those of the version.
+    here = git(project.root, "rev-parse", "HEAD")
+    if here != version.commit or secrets_form(phlo_dir) != "encrypted":
+        raise user_error(
+            problem,
+            details=[
+                f"Its key can only be added where {version.name} is checked out, with {where} as "
+                "it is there. Do that, and deploy again:",
+                f"  git checkout {version.name}",
+                "  phlo deploy HEAD",
+            ],
+        )
     add_recipient(phlo_dir, key)
     raise user_error(
-        f"{project.plan.name} could not open the secrets of {version.name}",
+        problem,
         details=[
-            "It has a key of its own, which may open them from now on. Commit that, and deploy "
-            "again:",
+            "Its own key is in them from now on. Commit that, and deploy again:",
             f'  git commit -m "Let {project.plan.name} read the secrets" {where}',
             "  phlo deploy HEAD",
         ],

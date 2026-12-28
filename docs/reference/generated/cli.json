@@ -7459,9 +7459,9 @@
       "package": "phlo",
       "parameters": [
         {
-          "default": 3001,
+          "default": null,
           "envvar": null,
-          "help": "Where Observatory opens on this computer.",
+          "help": "Where Observatory opens on this computer (default: the project's OBSERVATORY_PORT, else 3001).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,

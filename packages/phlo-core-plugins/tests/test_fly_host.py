@@ -81,6 +81,17 @@ def test_making_it_goes_on_where_it_stopped(fly) -> None:
     assert [item["name"] for item in fly.apps[PLAN.name].machines] == ["waker", "project"]
 
 
+def test_a_name_is_taken_by_any_app_of_that_name(fly, host) -> None:
+    from dataclasses import replace
+
+    assert host.taken(PLAN) and not host.taken(replace(PLAN, name="free"))
+    # An app without a machine is somebody's too, and so is one that this account may not see.
+    fly.apps[PLAN.name].machines.clear()
+    assert host.taken(PLAN)
+    fly.refusals["GET", f"/apps/{PLAN.name}"] = (403, {"error": "unauthorized"})
+    assert host.taken(PLAN)
+
+
 def test_a_missing_card_and_a_lost_sign_in_say_what_to_do(fly) -> None:
     host = FlyHost()
     fly.refusals["POST", "/apps"] = (422, {"error": "add a payment method to your account"})
@@ -104,6 +115,8 @@ def test_without_flyctl_it_says_how_to_get_it(monkeypatch, tmp_path) -> None:
 @pytest.mark.parametrize(
     ("change", "said"),
     [
+        ({"name": "../other"}, "cannot call an app ../other"),
+        ({"name": "Shop"}, "cannot call an app Shop"),
         ({"region": "mars"}, "no region mars"),
         ({"size": "shared-cpu-9x"}, "no size shared-cpu-9x"),
         ({"memory_mb": 1024}, "cannot have 1024 MB"),

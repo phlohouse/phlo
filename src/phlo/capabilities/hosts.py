@@ -119,6 +119,10 @@ class ProjectHost(Protocol):
         """Delete the machine and its disk."""
         ...
 
+    def taken(self, plan: HostPlan) -> bool:
+        """Whether something has the plan's name there already, whoever made it."""
+        ...
+
     def state(self, plan: HostPlan) -> HostState:
         """How the machine is now."""
         ...

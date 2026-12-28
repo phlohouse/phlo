@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import base64
 import os
+import re
 import shutil
 import subprocess
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
+from http import HTTPStatus
 from importlib.resources import files
 from pathlib import Path
 from typing import Any
@@ -170,6 +172,11 @@ class FlyHost:
 
     def check(self, plan: HostPlan) -> None:
         """Refuse what Fly.io would refuse, before anything is made."""
+        if not re.fullmatch(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?", plan.name):
+            raise HostError(
+                f"Fly.io cannot call an app {plan.name}",
+                hint="use small letters, digits and dashes",
+            )
         if plan.region not in _REGIONS:
             raise HostError(
                 f"Fly.io has no region {plan.region} that phlo knows",
@@ -305,6 +312,15 @@ class FlyHost:
                 progress(f"Deleting {plan.name} at Fly.io")
                 app.delete()
         except FlyError as exc:
+            raise _failed(exc) from exc
+
+    def taken(self, plan: HostPlan) -> bool:
+        """Whether there is an app of that name. One of somebody else's is refused with a 403."""
+        try:
+            return self._app(plan).exists()
+        except FlyError as exc:
+            if exc.status == HTTPStatus.FORBIDDEN:
+                return True
             raise _failed(exc) from exc
 
     def state(self, plan: HostPlan) -> HostState:

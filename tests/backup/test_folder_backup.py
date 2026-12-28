@@ -150,12 +150,16 @@ def test_a_hosted_project_keeps_the_settings_of_its_live_version(
     (machine / MARK).parent.mkdir(parents=True)
     (machine / MARK).touch()
     own = (project / "phlo.yaml").read_text().replace("name: shop", "name: shop-there")
+    own += "include:\n  - config/later.yaml\n"
     (machine / "phlo.yaml").write_text(own)
+    # A settings file that this version has and the backup does not know.
+    (machine / "config").mkdir()
+    (machine / "config" / "later.yaml").write_text("description: a shop\n")
     (machine / "orders.sql").write_text("select 1")
     git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
     for command in (
         ["init", "-q"],
-        ["add", "phlo.yaml", "orders.sql"],
+        ["add", "phlo.yaml", "config", "orders.sql"],
         ["commit", "-qm", "one"],
     ):
         subprocess.run([*git, *command], cwd=machine, check=True)
@@ -165,6 +169,7 @@ def test_a_hosted_project_keeps_the_settings_of_its_live_version(
 
     assert (machine / ".phlo" / "lake" / "raw" / "orders.parquet").read_bytes() == b"first"
     assert (machine / "phlo.yaml").read_text() == own
+    assert (machine / "config" / "later.yaml").read_text() == "description: a shop\n"
     # It is still the machine, and what no backup holds stays as somebody left it.
     assert (machine / MARK).is_file()
     assert (machine / "orders.sql").read_text() == "select 2"

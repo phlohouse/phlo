@@ -5,15 +5,25 @@ from __future__ import annotations
 import asyncio
 import sys
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 
 import pytest
 
 from phlo.hosting import relay
 
 
+@pytest.fixture(autouse=True)
+def _project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    for name in ("OBSERVATORY_PORT", "PHLO_PROJECT_PATH"):
+        monkeypatch.delenv(name, raising=False)
+
+
 async def _open(port: int) -> tuple[asyncio.subprocess.Process, asyncio.Server, int]:
+    # A project may have its Observatory anywhere, and only the machine has its settings.
+    Path("phlo.yaml").write_text(f'name: shop\nenv:\n  OBSERVATORY_PORT: "{port}"\n')
     there = await asyncio.create_subprocess_exec(
-        *(sys.executable, "-m", "phlo.hosting.relay", str(port)),
+        *(sys.executable, "-m", "phlo.hosting.relay"),
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE,
     )

@@ -601,8 +601,10 @@ def schedule_disable(output_json: bool) -> None:
     """Remove the schedule from the host and from phlo.yaml. Sets are kept."""
     from phlo.backup import schedule
 
+    on_machine = load_project_model(Path.cwd()).host
+    scheduled = _backup_config().schedule is not None
     try:
-        removed = schedule.remove(Path.cwd())
+        removed = schedule.remove(Path.cwd()) or (on_machine is not None and scheduled)
         set_backup_setting("schedule", None)
     except (schedule.ScheduleError, OSError) as exc:
         raise _fail(exc) from exc
@@ -610,6 +612,11 @@ def schedule_disable(output_json: bool) -> None:
         click.echo(json_envelope(data={"removed": removed}))
         return
     click.echo("Backup schedule removed." if removed else "No backup schedule was installed.")
+    if on_machine and removed:
+        click.echo(
+            f"The machine {on_machine.name} makes them until it has this setting: commit "
+            "phlo.yaml and run phlo deploy HEAD"
+        )
 
 
 @schedule_group.command("status", cls=PhloCommand)

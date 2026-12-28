@@ -19,6 +19,7 @@ from types import SimpleNamespace
 
 import pytest
 from click.testing import CliRunner, Result
+from pyrage import x25519
 
 from phlo.capabilities.hosts import HostChoice, HostError, HostPlan, HostState
 from phlo.cli.commands import host
@@ -26,6 +27,7 @@ from phlo.cli.main import cli
 from phlo.config.project import clear_config_cache, load_project_model
 from phlo.hosting import machine
 
+MACHINE_KEY = str(x25519.Identity.generate().to_public())
 TELL_TIMES = host._tell_times
 CONFIG = """\
 format_version: 2
@@ -42,7 +44,7 @@ import os, sys
 with open({log!r}, "a") as log:
     print({name!r}, *sys.argv[1:], "by", os.environ.get("PHLO_ASKED_BY"), file=log)
 if {name!r} == "phlo" and sys.argv[1:3] == ["secrets", "key"]:
-    print("age1machine")
+    print({key!r})
 """
 
 
@@ -60,6 +62,7 @@ class LocalHost:
         self.did: list[str] = []
         self.wakes_at: datetime | None = None
         self.breaks = False
+        self.others: set[str] = set()
 
     def check(self, plan: HostPlan) -> None:
         if plan.region not in {item.name for item in self.regions}:
@@ -82,6 +85,9 @@ class LocalHost:
 
     def remove(self, _plan: HostPlan, _progress) -> None:
         self.now = "missing"
+
+    def taken(self, plan: HostPlan) -> bool:
+        return plan.name in self.others
 
     def state(self, _plan: HostPlan) -> HostState:
         return HostState(self.now, self.wakes_at)  # type: ignore[arg-type]  # reason: one of its states
@@ -108,7 +114,9 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
         folder.mkdir()
     log = tmp_path / "log"
     for name in ("uv", "phlo"):
-        (programs / name).write_text(_NOTES.format(python=sys.executable, log=str(log), name=name))
+        (programs / name).write_text(
+            _NOTES.format(python=sys.executable, log=str(log), name=name, key=MACHINE_KEY)
+        )
         (programs / name).chmod(0o755)
     monkeypatch.setenv("PATH", f"{programs}:{Path(sys.executable).parent}:{os.environ['PATH']}")
     monkeypatch.setenv("PHLO_AUTH_SUBJECT", "ana")
@@ -205,6 +213,15 @@ def test_a_machine_made_half_way_is_finished_under_the_same_name(world) -> None:
     assert load_project_model(world.root).host == before is not None
 
 
+def test_a_new_machine_never_takes_over_something_of_that_name(world) -> None:
+    world.host.others = {"shop-1"}
+    before = (world.root / "phlo.yaml").read_text()
+    result = phlo("host", "add", "test", "--name", "shop-1", "--yes")
+    assert result.exit_code != 0 and "Choose another name with --name" in result.output
+    assert "create" not in world.host.did
+    assert (world.root / "phlo.yaml").read_text() == before
+
+
 @pytest.mark.parametrize(
     ("arguments", "said"),
     [
@@ -288,6 +305,52 @@ def test_a_later_deploy_is_the_machines_own(on_host) -> None:
     assert "phlo deploy --back --wait-minutes 60 --yes by ana" in on_host.log()
     phlo("deploy", "--status")
     assert "phlo deploy --status by ana" in on_host.log()
+
+
+def test_json_and_a_dry_run_of_the_first_version(world) -> None:
+    assert phlo("host", "add", "test", "--name", "shop-1", "--yes").exit_code == 0
+    world.commit("v1")
+    said = json.loads(phlo("deploy", "v1", "--dry-run", "--json").stdout)
+    assert said["status"] == "planned" and said["data"]["first"] is True
+    assert not world.there.exists()
+    done = phlo("deploy", "v1", "--yes", "--json")
+    assert json.loads(done.stdout)["status"] == "deployed", done.output
+
+
+def test_the_machines_key_goes_only_into_the_version_that_is_asked_for(
+    on_host, monkeypatch, tmp_path
+) -> None:
+    from phlo.config.layout import SHARED_LAYOUT_MARKER
+    from phlo.config.project_secrets import (
+        encrypt_project_secrets,
+        project_recipients,
+        update_project_secrets,
+    )
+
+    monkeypatch.setenv("SOPS_AGE_KEY_FILE", str(tmp_path / "keys.txt"))
+    monkeypatch.delenv("SOPS_AGE_KEY", raising=False)
+    phlo_dir = on_host.root / ".phlo"
+    (phlo_dir / ".gitignore").write_text(SHARED_LAYOUT_MARKER + "\n*\n")
+    update_project_secrets(phlo_dir, {"SHOP_API_KEY": "from-here"})
+    where = encrypt_project_secrets(phlo_dir)
+    on_host.git("add", "--force", str(where))
+    on_host.commit("v2")
+    before = where.read_bytes()
+    looked = phlo("deploy", "v2", "--dry-run")
+    assert looked.exit_code != 0 and "Without --dry-run" in looked.output
+    assert where.read_bytes() == before
+
+    on_host.commit("v3")
+    older = phlo("deploy", "v2", "--yes")
+    assert older.exit_code != 0 and "git checkout v2" in older.output
+    assert where.read_bytes() == before
+
+    asked = phlo("deploy", "v3", "--yes")
+    assert asked.exit_code != 0 and "git commit" in asked.output
+    assert MACHINE_KEY in project_recipients(phlo_dir)
+    on_host.git("commit", "--quiet", "--message", "key", "--", str(where))
+    result = phlo("deploy", "HEAD", "--yes")
+    assert result.exit_code == 0, result.output
 
 
 def test_deploy_asks_before_it_changes_the_machine(on_host) -> None:
@@ -383,3 +446,10 @@ def test_a_backup_schedule_is_only_written_down(on_host, monkeypatch) -> None:
     assert load_project_model(on_host.root).backup.schedule == "0 3 * * *"
     said = json.loads(phlo("backup", "schedule", "status", "--json").stdout)["data"]
     assert said["scheduler"] == "the machine shop-1" and "problem" not in said
+    off = phlo("backup", "schedule", "disable")
+    assert "Backup schedule removed" in off.output and "phlo deploy HEAD" in off.output
+    monkeypatch.setattr("phlo.backup.schedule.remove", lambda _root: False)
+    phlo("backup", "schedule", "enable", "--cron", "0 3 * * *")
+    said = json.loads(phlo("backup", "schedule", "disable", "--json").stdout)["data"]
+    assert said["removed"] is True
+    assert "No backup schedule" in phlo("backup", "schedule", "disable").output

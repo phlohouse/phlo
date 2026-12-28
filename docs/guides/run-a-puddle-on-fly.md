@@ -66,7 +66,7 @@ The first time takes a few minutes, because the machine installs the project's p
 It sleeps when nothing runs, and wakes for: 0 6 * * * (Europe/London)
 ```
 
-From now on, when you run `phlo deploy v12` in this project, `v12` goes live on the machine, not in your folder. Everything in [Put a version live, and go back](put-a-version-live.md) works there too, such as `phlo deploy --back` and `phlo deploy --status`. `phlo deploy` wakes the machine if it sleeps.
+From now on, when you run `phlo deploy v12` in this project, `v12` goes live on the machine, not in your folder. Everything in [Put a version live, and go back](put-a-version-live.md) works there too, such as `phlo deploy --back` and `phlo deploy --status`. `phlo deploy` wakes the machine if it sleeps. With `--dry-run`, it also wakes the machine and copies the version, to check it there, but puts nothing live.
 
 The machine gets only committed files. A load may read files that git does not track. If so, put those files in a bucket, or create them on the machine with `phlo host run`.
 

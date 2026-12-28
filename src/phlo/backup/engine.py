@@ -949,7 +949,7 @@ def _restore_folder(
         try:
             with folder.quiet(project_dir, services, progress) as running:
                 progress("Putting tables, secrets and project state back")
-                folder.restore(project_dir, set_dir, part)
+                done = folder.restore(project_dir, set_dir, part)
                 problems = project_files.reconcile(project_dir, part)
                 # The Compose file is back by now, so this finds the tools of the backup.
                 if in_volumes and (tools := services.containers()):
@@ -962,7 +962,7 @@ def _restore_folder(
                         f"restore of {backup_id} did not match the backup:\n  "
                         + "\n  ".join(problems)
                     )
-                if on_host(project_dir) and folder.keep_version(project_dir, part):
+                if on_host(project_dir) and folder.keep_version(project_dir, done):
                     progress("The settings stay those of the version that is live here")
         except (OSError, RuntimeError) as exc:
             if isinstance(exc, BackupError):

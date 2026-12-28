@@ -254,8 +254,14 @@ class Schedules:
             self.store.set_cursor("wap_promotion", reached)
 
     def looked(self) -> bool:
-        """Whether each watched source answered, or took too long, since this worker began."""
-        return all(key in self._next_poll for key in self._watches)
+        """Whether each watched source answered, or took too long, since this worker began.
+
+        One whose watch somebody stopped is not asked.
+        """
+        return all(
+            key in self._next_poll or self.store.cursor(stopped_cursor(watch_job(key)))
+            for key in self._watches
+        )
 
     def idle(self) -> bool:
         """Whether none of phlo's own jobs is at work."""

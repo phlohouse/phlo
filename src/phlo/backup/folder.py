@@ -98,8 +98,11 @@ def quiet(
         yield running
 
 
-def restore(project_dir: Path, set_dir: Path, evidence: dict[str, Any]) -> None:
-    """Make ``.phlo`` and the settings hold what the backup holds, and nothing made after it."""
+def restore(project_dir: Path, set_dir: Path, evidence: dict[str, Any]) -> dict[str, Any]:
+    """Make ``.phlo`` and the settings hold what the backup holds, and nothing made after it.
+
+    Returns the record with what it took away, as absent.
+    """
     evidence = settings_files.with_later_files(project_dir, evidence)
     kept = {str(entry["path"]) for entry in evidence.get("paths") or []}
     since = [
@@ -107,9 +110,9 @@ def restore(project_dir: Path, set_dir: Path, evidence: dict[str, Any]) -> None:
         for path in _lake_paths(project_dir)
         if path.as_posix() not in kept
     ]
-    project_files.restore(
-        project_dir, set_dir / "project", {**evidence, "paths": [*evidence["paths"], *since]}
-    )
+    done = {**evidence, "paths": [*evidence["paths"], *since]}
+    project_files.restore(project_dir, set_dir / "project", done)
+    return done
 
 
 def keep_version(project_dir: Path, evidence: Mapping[str, Any]) -> list[str]:

@@ -305,6 +305,7 @@ Raise `LogStoreUnavailableError` if the tool cannot be reached, and `LogStoreRes
 | `check(plan)`, `ready()` | Refuse a machine that cannot be made, or a computer that is not signed in. |
 | `price(plan)` | What it costs, in sentences. Phlo shows them before it asks. |
 | `create(plan, boot, progress)` | Make what is missing. The machine starts with the files and the command in `boot`, keeps `boot.disk`, and cannot be reached from the internet. |
+| `taken(plan)` | Whether something has the plan's name there already. Phlo then refuses to make a new machine under it. |
 | `resize`, `remove`, `state`, `wake` | Change it, delete it, say how it is, start it. |
 | `command(plan, command, terminal=...)` | What to run on this computer to run `command` there. |
 | `before_sleep(plan, wake_at)` | Runs on the machine. See that it starts again at `wake_at`. |

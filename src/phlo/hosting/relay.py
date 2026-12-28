@@ -17,6 +17,7 @@ import struct
 import sys
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 
 # What the machine says first. Whatever the way there prints comes before it.
 HELLO = b"\x00phlo-relay-1\x00\n"
@@ -192,4 +193,6 @@ async def serve(port: int) -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(serve(int(sys.argv[1])))
+    from phlo.infrastructure.sign_in import observatory_port
+
+    asyncio.run(serve(observatory_port(Path.cwd())))

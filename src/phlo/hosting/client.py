@@ -26,7 +26,6 @@ _ENDS = 3
 _LAST_LINES = 25
 # The commit to send, under a name of its own: a bundle holds names, and not every commit has one.
 _SENT = "refs/phlo/sent"
-_OBSERVATORY = 3001
 
 _PROBE = (
     f"if [ -e {machine.AWAKE} ]; then echo awake; "
@@ -219,7 +218,7 @@ class HostedProject:
     async def carry(self, port: int, opened: Callable[[int], None]) -> None:
         """Pass this computer's ``port`` on to Observatory there, until the way there breaks."""
         there = await asyncio.create_subprocess_exec(
-            *self.argv(f"python -m phlo.hosting.relay {_OBSERVATORY}"),
+            *self.argv("python -m phlo.hosting.relay"),
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
         )
