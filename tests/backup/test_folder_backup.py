@@ -73,6 +73,7 @@ def project(tmp_path: Path) -> Path:
 
 
 def test_a_backup_is_the_folder_while_nothing_writes(project: Path) -> None:
+    (project / ".phlo" / "sharing.json").write_text("{}")  # About this computer.
     services = _Services(project)
 
     result = create_backup(project, services=services)
@@ -83,7 +84,7 @@ def test_a_backup_is_the_folder_while_nothing_writes(project: Path) -> None:
     with tarfile.open(result.path / "project" / "files.tar.gz") as tar:
         names = tar.getnames()
     assert ".phlo/lake/raw/orders.parquet" in names and ".phlo/runs.sqlite" in names
-    assert not [name for name in names if "engine" in name or "native" in name]
+    assert not [name for name in names if "engine" in name or "native" in name or "sharing" in name]
 
 
 def test_table_files_in_a_bucket_are_named_as_missing(

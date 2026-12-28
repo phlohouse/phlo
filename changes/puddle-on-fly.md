@@ -16,3 +16,5 @@
 ### Fixed
 - phlo: `phlo deploy` puts a version with encrypted secrets live over one whose
   secrets are readable, and back
+- phlo: a backup of a project without containers leaves out how that computer
+  shares Observatory, so restoring it on another computer locks nobody out

@@ -34,6 +34,8 @@ _LEFT_OUT = frozenset(
         "deploy",
         # That this folder is on the machine of `phlo host add`.
         "host",
+        # Under which address this computer shares Observatory. Elsewhere it would lock people out.
+        "sharing.json",
         # The helper keeps running, and holds a lock in here.
         "host-jobs",
     }
