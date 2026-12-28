@@ -28,7 +28,7 @@ jobs:
     timeout-minutes: 20
     env:
       UV_PYTHON: "3.12"
-      MINIO_IMAGE: ghcr.io/phlohouse/phlo-minio:0.17.6
+      MINIO_IMAGE: ghcr.io/phlohouse/phlo-minio:0.17.7
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -85,7 +85,7 @@ jobs:
           --health-retries 5
     env:
       UV_PYTHON: "3.12"
-      MINIO_IMAGE: ghcr.io/phlohouse/phlo-minio:0.17.6
+      MINIO_IMAGE: ghcr.io/phlohouse/phlo-minio:0.17.7
       PHLO_SERVICE_TOKEN_TEST_POSTGRES_DSN: postgresql://phlo_ci:phlo_ci_password@localhost:5432/phlo_ci
       PHLO_RUN_EVIDENCE_TEST_POSTGRES_DSN: postgresql://phlo_ci:phlo_ci_password@localhost:5432/phlo_ci
     steps:
