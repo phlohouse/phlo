@@ -172,6 +172,8 @@ def test_the_browser_for_pdfs_goes_into_every_image_that_makes_them(tmp_path) ->
         dockerfile = (packages / image / "Dockerfile").read_text(encoding="utf-8")
         rendered = render_dockerfile(dockerfile, [contributor(tmp_path)])
         assert rendered.index("chromium") < rendered.rindex("\nUSER ")
+        # Chromium's packages make a system group, which would take a fixed id that comes later.
+        assert "--gid 9" not in rendered[rendered.index("chromium") :]
 
 
 @pytest.mark.parametrize(
