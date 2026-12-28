@@ -125,6 +125,27 @@ def requested() -> bool:
         or any(name.strip() for name in os.environ.get("OBSERVE_DRAINS", "").split(","))
         or _want_pretty()
         or _journal_root() is not None
+        or _exported()
+    )
+
+
+def _exported() -> bool:
+    """Whether this process sends traces or log lines over OpenTelemetry.
+
+    Its runs and steps are only known here, so they are followed also without a run journal.
+    """
+    if any(
+        os.environ.get(name, "").strip()
+        for name in (
+            "OTEL_EXPORTER_OTLP_ENDPOINT",
+            "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
+            "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT",
+        )
+    ):
+        return True
+    return any(
+        os.environ.get(name, "").strip() == "otlp"
+        for name in ("OTEL_TRACES_EXPORTER", "OTEL_LOGS_EXPORTER")
     )
 
 
@@ -290,9 +311,8 @@ def configure(**overrides: Any) -> bool:
             # configure_phlo appends for the endpoint; duplicate stdout noise is
             # never the right default inside a production process.
             overrides.setdefault("drains", [])
-        elif journal_dir is not None and not drains_env:
-            # The run journal alone: nothing is printed and nothing leaves
-            # the project.
+        elif (journal_dir is not None or _exported()) and not drains_env:
+            # The run journal or the hook bus reads the events: nothing is printed.
             overrides.setdefault("drains", [])
         overrides.setdefault("service_name", _service_name())
         _configuring = True
@@ -335,11 +355,12 @@ def configure_run_journal() -> bool:
 
     A command that loads its project's settings itself may have logged before
     that (``PHLO_LOG_LEVEL=DEBUG``), which configured telemetry without the
-    journal the project asks for. That configuration is delivered and replaced.
+    journal or the exporter the project asks for. That configuration is delivered and replaced.
     Call it from the main thread, before any run starts.
     """
     global _configured, _configure_failed, _pretty_drain_attached, _pretty_attach_attempted
-    if _configured and _journal_drain is None and _journal_root() is not None:
+    without_journal = _journal_drain is None and _journal_root() is not None
+    if _configured and (without_journal or (requested() and not enabled())):
         _shutdown_runtime()
         _configured = _configure_failed = False
         _pretty_drain_attached = _pretty_attach_attempted = False

@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import time
 from collections.abc import Mapping
 from typing import Any
 
@@ -86,7 +85,6 @@ class RunEvents:
         self._run_id = run_id
         self._attempt = attempt
         self._asset_key = asset_key
-        self._began = time.monotonic()
         tags = {"tool": TOOL}
         self._transform = TransformEventEmitter(
             TransformEventContext(
@@ -151,7 +149,6 @@ class RunEvents:
 
     def start(self) -> None:
         """Report that the engine invocation started."""
-        self._began = time.monotonic()
         self._transform.emit_start()
 
     def finish(
@@ -170,7 +167,6 @@ class RunEvents:
             status="failure" if error else "success",
             error=error,
             metrics={
-                "elapsed_seconds": time.monotonic() - self._began,
                 "relations": self.relations(self._models),
                 "transform_run_id": report.get("run_id"),
                 "transform_plan_id": report.get("plan_id"),

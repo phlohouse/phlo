@@ -448,3 +448,27 @@ def test_telemetry_log_belongs_to_the_physical_run_of_a_retry(
     emitter.emit_log(name="ingestion.failure", level="error")
 
     assert observed[0]["correlation"] == {"run_id": "retry-run"}
+
+
+@pytest.mark.parametrize(
+    ("emitter_class", "context"),
+    [
+        (IngestionEventEmitter, IngestionEventContext("raw.users", "users", "raw")),
+        (TransformEventEmitter, TransformEventContext(tool="dbt")),
+        (PublishEventEmitter, PublishEventContext(asset_key="marts", target_system="postgres")),
+    ],
+)
+def test_ended_work_says_how_long_it_took(emitter_class, context) -> None:
+    """Every tool that loads, transforms or publishes, without measuring it itself."""
+    bus = RecordingBus()
+    emitter = emitter_class(context, hook_bus=bus)
+
+    emitter.emit_end(status="success")
+    emitter.emit_start()
+    emitter.emit_end(status="failure", error="broken")
+    emitter.emit_end(status="success", metrics={"total_elapsed_seconds": 5.0})
+
+    unknown, _, failed, measured = [event.metrics for event in bus.events]
+    assert unknown == {}
+    assert failed["elapsed_seconds"] >= 0
+    assert measured == {"total_elapsed_seconds": 5.0}

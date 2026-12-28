@@ -6,6 +6,7 @@
 - phlo: what phlo does for itself (finding services and plugins, reading settings, each part of a load) is logged at debug, so ClickStack and other log stores show what runs did and what went wrong
 - phlo: a sign-in is logged once, and not for every request. Refused requests are still logged each time
 - phlo-otel: the text of a log line has the line's own fields in it, such as the table and the error
+- phlo-otel: the `lineage.edges` span is gone, since it was a moment without a length. The lineage metrics stay
 - phlo-api: one span for each request, without three more for its parts
 
 ### Fixed

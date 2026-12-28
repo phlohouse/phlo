@@ -87,3 +87,28 @@ def test_a_run_has_the_name_of_its_job(ended: list[WorkEvent]) -> None:
 
     (run,) = ended
     assert (run.kind, run.name, run.outcome) == ("run", "nightly", "cancelled")
+
+
+def test_an_exporter_follows_runs_without_a_run_journal(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("PHLO_OBSERVE_ENABLED", "OBSERVE_DRAINS", "OBSERVE_HTTP_ENDPOINT"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("PHLO_RUN_JOURNAL", "false")
+    monkeypatch.setenv("PHLO_OBSERVE_PRETTY", "false")
+    monkeypatch.delenv("OTEL_EXPORTER_OTLP_ENDPOINT", raising=False)
+    telemetry.reset_for_tests()
+    try:
+        telemetry.configure()
+        assert not telemetry.enabled()
+
+        # A command learns the address of the store only after its first log lines.
+        monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:14317")
+        telemetry.configure_run_journal()
+        assert telemetry.enabled()
+
+        # Whoever switched it off keeps it off.
+        monkeypatch.setenv("PHLO_OBSERVE_ENABLED", "false")
+        telemetry.reset_for_tests()
+        telemetry.configure_run_journal()
+        assert not telemetry.enabled()
+    finally:
+        telemetry.reset_for_tests()
