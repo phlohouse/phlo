@@ -192,22 +192,25 @@ class DbosReadModel:
         found = await self._read(self._described)
         runnable = [entry["key"] for entry in found["assets"] if entry["runs"]]
         known = {asset.key: asset for asset in _assets(found)}
-        return [
+        jobs = [
             OrchestratorJob(
                 job_id=MATERIALIZE,
                 assets=tuple(sorted(map(asset_key, runnable))),
                 name=job_names.SELECTED_TABLES,
                 description=job_names.SELECTED_TABLES_ABOUT,
-            ),
-            *(
+            )
+        ]
+        for job in found["jobs"]:
+            name, about = _job_words(job, known)
+            jobs.append(
                 OrchestratorJob(
                     job_id=job_id(job["name"]),
                     assets=tuple(sorted(map(asset_key, job["assets"]))),
-                    **_job_words(job, known),
+                    name=name,
+                    description=about,
                 )
-                for job in found["jobs"]
-            ),
-        ]
+            )
+        return jobs
 
     async def list_schedules(self) -> list[OrchestratorSchedule]:
         """Every schedule and watch; one that is not stopped starts runs."""
@@ -564,19 +567,14 @@ def _run(
 
 def _job_words(
     job: Mapping[str, Any], known: Mapping[AssetKey, OrchestratorAsset]
-) -> dict[str, str]:
+) -> tuple[str, str]:
     """What people call a schedule or a watch, and what it does."""
     cron, builds = job["cron"], [known[asset_key(key)] for key in job["assets"]]
     if cron:
-        return {
-            "name": job_names.schedule_name(cron, builds),
-            "description": job_names.schedule_about(cron, builds, job["timezone"]),
-        }
+        name = job_names.schedule_name(cron, builds)
+        return name, job_names.schedule_about(cron, builds, job["timezone"])
     watched = known[asset_key(job["name"].removeprefix("watch "))]
-    return {
-        "name": job_names.watch_name(watched),
-        "description": job_names.watch_about(watched, builds),
-    }
+    return job_names.watch_name(watched), job_names.watch_about(watched, builds)
 
 
 def _assets(found: Mapping[str, Any]) -> list[OrchestratorAsset]:
