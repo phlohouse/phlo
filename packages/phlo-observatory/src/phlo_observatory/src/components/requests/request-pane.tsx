@@ -66,6 +66,7 @@ export function RequestPane({
       {all.map((step) => (
         <Step
           key={step.number}
+          env={env}
           step={step}
           alone={all.length === 1}
           once={request.shown_once[String(step.number)]}

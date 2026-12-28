@@ -122,6 +122,7 @@ const asked = () => [
           { label: 'order_id', before: null, after: 'The number on the bill.' },
         ],
         state: 'done',
+        result: { asset_id: 'silver/orders', saved: 2 },
       }),
     ],
     {
