@@ -22,7 +22,7 @@ import { getSavedQueries } from '@/lib/data/api/query'
 import { getPipelineList } from '@/lib/data/api/pipelines'
 import { getIncidentList } from '@/lib/data/api/incidents'
 import { useAssistant } from '@/components/ask/assistant'
-import { cn, formatJobLabel } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 import { Kbd } from '@/components/ui/separator'
 import { Said } from '@/components/ui/notice'
 import { Button } from '@/components/ui/button'
@@ -376,8 +376,7 @@ function CommandPalette({
           ...pipelines.jobs.map((job): Cmd => ({
             id: `job:${job.id}`,
             group: 'Jobs',
-            label: formatJobLabel(job.id),
-            mono: true,
+            label: job.name,
             icon: (
               <span className={cn(iconCls, 'bg-soft text-muted-foreground')}>
                 <WorkflowIcon className="size-3.5" />

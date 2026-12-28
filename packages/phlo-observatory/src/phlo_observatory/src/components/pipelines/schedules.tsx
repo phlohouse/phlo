@@ -1,5 +1,6 @@
 /** Shows what starts a job by itself: whole-job schedules and per-asset crons. */
 import { Mono } from '@/components/phlo/status'
+import { describeCron } from '@/lib/notebook'
 import { formatJobLabel } from '@/lib/utils'
 import type { JobSchedule } from '@/lib/data/api/pipelines'
 
@@ -11,6 +12,12 @@ function stateText(schedule: JobSchedule) {
   if (schedule.status === 'RUNNING') return 'On'
   if (schedule.status === 'STOPPED') return 'Paused'
   return schedule.status
+}
+
+/** The times in words where they fit, and otherwise what the schedule is called. */
+function startsWhen({ id, cron }: JobSchedule) {
+  const words = cron && describeCron(cron)
+  return words && words !== cron ? words : formatJobLabel(id)
 }
 
 /** One line per cron: an automation lists the assets it starts, a schedule itself. */
@@ -29,7 +36,7 @@ export function JobSchedules({ schedules }: { schedules: Array<JobSchedule> }) {
             ))
           : [
               <li key={schedule.id}>
-                <span title={schedule.id}>{formatJobLabel(schedule.id)}</span>:{' '}
+                <span title={schedule.id}>{startsWhen(schedule)}</span>:{' '}
                 {cronText(schedule) ?? 'custom timing'} · {stateText(schedule)}
               </li>,
             ],

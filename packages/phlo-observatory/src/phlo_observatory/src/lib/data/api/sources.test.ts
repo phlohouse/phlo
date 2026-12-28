@@ -42,6 +42,9 @@ describe('source authoring inputs', () => {
       last_run_id: null,
     }
     const base = {
+      name: 'Nightly',
+      named: false,
+      described: false,
       repository_name: 'repo',
       description: null,
       domain: null,

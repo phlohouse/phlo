@@ -1,6 +1,7 @@
 /** A load of many days: how far it is, how each day went, and stopping all of it. */
 import * as React from 'react'
 import { Link, useRouter } from '@tanstack/react-router'
+import { useJobName } from '@/components/pipelines/job-name'
 import {
   doneWords,
   leftWords,
@@ -97,6 +98,7 @@ export function BackfillView({
   const zone = useTimeZone()
   const going = isGoing(run)
   const kind = partKind(progress)
+  const title = runName(run, useJobName())
   const left = going ? null : restCommand(load)
   const days = new Map(parts.map((part) => [part.run_id, part.partition]))
   // Tables that are built once, after the days, can fail too.
@@ -107,7 +109,7 @@ export function BackfillView({
     runIds: load.retry_run_ids,
     nameOf: (id) => {
       const day = days.get(id)
-      return day ? partName(day) : runName(run)
+      return day ? partName(day) : title
     },
   })
   const current = parts.find((part) => part.run_id === run.run_id)
@@ -115,7 +117,7 @@ export function BackfillView({
     <>
       <PickHeader
         mark={<StateMark tone={stateMark[run.state]} />}
-        title={runName(run)}
+        title={title}
         code={run.table_count > 0}
         {...steps}
         actions={

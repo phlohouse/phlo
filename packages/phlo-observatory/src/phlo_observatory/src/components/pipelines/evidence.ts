@@ -44,7 +44,8 @@ export function jobRows(jobs: Array<Job>, runs: Array<ApiRun>): Array<JobRow> {
   return jobs
     .map((job) => ({ job, runs: byJob.get(job.id) ?? [] }))
     .sort(
-      (a, b) => failed(a) - failed(b) || a.job.id.localeCompare(b.job.id, 'en'),
+      (a, b) =>
+        failed(a) - failed(b) || a.job.name.localeCompare(b.job.name, 'en'),
     )
 }
 
@@ -62,7 +63,9 @@ export function pipelineMatches(
   const named = (chosen: string | undefined, names: Array<string>) =>
     !chosen || (chosen === NOT_SAID ? !names.length : names.includes(chosen))
   return (
-    job.id.toLowerCase().includes(q.trim().toLowerCase()) &&
+    [job.name, job.id].some((words) =>
+      words.toLowerCase().includes(q.trim().toLowerCase()),
+    ) &&
     (!last || lastState(runs[0]) === last) &&
     named(owner, job.owners) &&
     named(source, job.source ? [job.source] : []) &&

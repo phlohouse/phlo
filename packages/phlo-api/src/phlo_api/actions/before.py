@@ -34,6 +34,8 @@ async def differences(
         return await _models(request, given)
     if action.name == "descriptions_save":
         return await _descriptions(request, given)
+    if action.name == "job_describe":
+        return await _job(request, given)
     if action.method in {"PUT", "PATCH"} and action.runs == "route":
         return await _fields(request, action, given)
     return []
@@ -110,6 +112,16 @@ async def _descriptions(request: Request, given: Mapping[str, Any]) -> list[Diff
         for name, text in (given.get("columns") or {}).items()
     ]
     return found
+
+
+async def _job(request: Request, given: Mapping[str, Any]) -> list[Difference]:
+    now = await _read(request, "job", {"env": given["env"], "job_id": given["job_id"]})
+    now = now if isinstance(now, dict) else {}
+    return [
+        Difference(label=label, before=_said(now.get(field)), after=str(given[field]))
+        for field, label in (("name", "Name"), ("description", "What it does"))
+        if given.get(field) is not None
+    ]
 
 
 async def _fields(request: Request, action: Action, given: Mapping[str, Any]) -> list[Difference]:

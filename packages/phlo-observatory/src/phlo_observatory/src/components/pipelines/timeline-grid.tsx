@@ -3,7 +3,7 @@ import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { dayAndClock } from '@/lib/time'
 import { counted } from '@/lib/words'
-import { cn, formatJobLabel } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 import { stateLabel } from '@/components/activity/run-list'
 import { groupedBy, overlappingMaintenance } from './evidence'
 import { stateOf } from './jobs'
@@ -105,14 +105,11 @@ export function TimelineGrid({
             params={{ jobName: job.id }}
             search={{ env }}
             title={job.id}
-            className={cn(
-              names,
-              'truncate font-mono text-[12px] text-foreground',
-            )}
+            className={cn(names, 'truncate text-[12.5px] text-foreground')}
           >
-            {formatJobLabel(job.id)}
+            {job.name}
           </Link>
-          <div className={track} aria-label={`Timeline for ${job.id}`}>
+          <div className={track} aria-label={`Timeline for ${job.name}`}>
             {[
               ...groupedBy(within(runs, over), (run) =>
                 stepOf(run.created_at, over),

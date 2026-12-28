@@ -1,6 +1,8 @@
 /** What the things that happen to an incident are called. */
 import { formatJobLabel } from '@/lib/utils'
+import { quotedName } from '@/components/pipelines/job-name'
 import { listed, sentence } from '@/lib/words'
+import type { NameOfJob } from '@/components/pipelines/job-name'
 
 const names: Record<string, string> = {
   signal: 'Noticed',
@@ -31,9 +33,9 @@ const deliveries = {
   },
 }
 
-const paused = (schedules: Array<string>) =>
+const paused = (schedules: Array<string>, nameOf: NameOfJob) =>
   schedules.length
-    ? `Paused: ${listed(schedules.map(formatJobLabel))}`
+    ? `Paused: ${listed(schedules.map((id) => quotedName(nameOf(id))))}`
     : 'There was nothing to pause: no gold table with a schedule is built from it'
 
 /** How something went that phlo was asked to do. `schedules` are those that a pause is for. */
@@ -41,27 +43,27 @@ export function deliveryWords(
   kind: 'notification' | 'pause',
   status: string,
   schedules: Array<string>,
+  nameOf: NameOfJob = formatJobLabel,
 ) {
   if (status !== 'delivered' && status !== 'failed')
     return deliveries[kind].waits
   if (status === 'failed') return deliveries[kind].failed
   return kind === 'pause'
-    ? paused(schedules)
+    ? paused(schedules, nameOf)
     : deliveries.notification.delivered
 }
 
-function delivery({
-  effect,
-  status,
-  schedules,
-  error,
-}: Record<string, unknown>) {
+function delivery(
+  { effect, status, schedules, error }: Record<string, unknown>,
+  nameOf?: NameOfJob,
+) {
   if (effect !== 'notification' && effect !== 'pause') return undefined
   return {
     title: deliveryWords(
       effect,
       String(status),
       Array.isArray(schedules) ? schedules.map(String) : [],
+      nameOf,
     ),
     more: typeof error === 'string' ? error : undefined,
   }
@@ -71,8 +73,10 @@ function delivery({
 export function eventWords(
   kind: string,
   payload: Record<string, unknown>,
+  nameOf?: NameOfJob,
 ): { title: string; more?: string; told: boolean } {
-  const sent = kind === 'effect_delivery' ? delivery(payload) : undefined
+  const sent =
+    kind === 'effect_delivery' ? delivery(payload, nameOf) : undefined
   if (sent) return { ...sent, told: true }
   if (kind === 'subscription')
     return {

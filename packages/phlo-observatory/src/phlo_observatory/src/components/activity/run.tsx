@@ -16,7 +16,7 @@ import { loadsWords } from '@/lib/marks'
 import { moment, span, useTimeZone, whenWords } from '@/lib/time'
 import { useRead } from '@/lib/use-read'
 import { describeCron } from '@/lib/notebook'
-import { formatJobLabel } from '@/lib/utils'
+import { JobName, useJobName } from '@/components/pipelines/job-name'
 import {
   are,
   counted,
@@ -31,7 +31,12 @@ import { CommandLine } from '@/components/activity/command-line'
 import { FewLines } from '@/components/activity/few-lines'
 import { HeldTables } from '@/components/activity/held-tables'
 import { RetryRunButton } from '@/components/activity/retry'
-import { runName, stateLabel, stateMark } from '@/components/activity/run-list'
+import {
+  RunName,
+  runName,
+  stateLabel,
+  stateMark,
+} from '@/components/activity/run-list'
 import { RunLink } from '@/components/activity/run-link'
 import { LoadMarks } from '@/components/assets/parts'
 import { FixRowLink } from '@/components/file-tables/fix-link'
@@ -67,6 +72,7 @@ import type { Fact } from '@/components/ui/facts'
 import type { SpanBar } from '@/components/ui/marks'
 import type { RunStory } from '@/lib/data/api/activity'
 import type { Env } from '@/lib/data/types'
+import type { NameOfJob } from '@/components/pipelines/job-name'
 
 type RunTable = RunStory['tables'][number]
 type RunPage = Awaited<ReturnType<typeof getRunPage>>
@@ -104,7 +110,8 @@ const onlyTable = ({ run, tables }: RunStory) =>
 const allGone = ({ tables }: RunStory) =>
   tables.length > 0 && tables.every((table) => !table.in_project)
 
-export const runTitle = ({ run }: RunStory) => runName(run)
+export const runTitle = ({ run }: RunStory, nameOf?: NameOfJob) =>
+  runName(run, nameOf)
 
 export function RunView({
   page: { env, story, maintenance, observed_at: now },
@@ -131,7 +138,7 @@ export function RunView({
     <>
       <PickHeader
         mark={<StateMark tone={stateMark[run.state]} />}
-        title={runTitle(story)}
+        title={runTitle(story, useJobName())}
         code={run.table_count > 0}
         {...steps}
         actions={<RunActions env={env} story={story} alone={alone} />}
@@ -654,7 +661,7 @@ function Settings({ env, story }: { env: Env; story: RunStory }) {
         params={{ jobName: run.job_id }}
         search={{ env }}
       >
-        {formatJobLabel(run.job_id)}
+        <JobName id={run.job_id} />
       </Link>,
     ])
   if (run.partition) items.push(['For', run.partition])
@@ -828,7 +835,7 @@ function CancelButton({ env, story }: { env: Env; story: RunStory }) {
           </DialogHeader>
           <DialogBody className="flex flex-col gap-2 text-[13px]">
             <p className="m-0">
-              {runName(run)}{' '}
+              <RunName run={run} />{' '}
               {are(Math.max(1, run.table_count), 'stops', 'stop')}. What is
               already written stays as it is, and you can run it again later.
             </p>

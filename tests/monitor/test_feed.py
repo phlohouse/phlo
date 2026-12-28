@@ -19,6 +19,8 @@ from phlo.runs import journal
 from phlo.runs.now import Unusual
 from tests.monitor.fakes import FakeRuntime, detail
 
+NIGHTLY = {"id": "nightly", "name": "Orders, every day at 02:00"}
+
 
 class FakeApi:
     """phlo-api as the feed uses it, recording every call."""
@@ -63,7 +65,7 @@ class FakeApi:
 
     def jobs(self) -> list[dict[str, Any]]:
         return self._read(
-            "jobs", [{"id": "__ASSET_JOB", "selected_assets": [["dlt_events"]]}, {"id": "nightly"}]
+            "jobs", [{"id": "__ASSET_JOB", "selected_assets": [["dlt_events"]]}, NIGHTLY]
         )
 
     def schedules(self) -> list[dict[str, Any]]:
@@ -190,7 +192,7 @@ def test_lakehouse_message_carries_assets_and_pipelines(tmp_path: Path) -> None:
     assert {"label": "read by", "value": "daily"} in events["dlt_events"]["facts"]
     assert {"label": "table", "value": "raw.events"} in events["dlt_events"]["facts"]
     pipelines = {pipeline["id"]: pipeline for pipeline in message["pipelines"]}
-    assert pipelines["__ASSET_JOB"]["name"] == "Ad-hoc materialization"
+    assert pipelines["__ASSET_JOB"]["name"] == "Selected tables"
     assert pipelines["__ASSET_JOB"]["runs"][0]["seconds"] == 1.5
     assert pipelines["nightly"]["schedules"] == [{"id": "nightly_at_2", "status": "RUNNING"}]
 
@@ -229,7 +231,7 @@ def test_materialize_is_shown_before_it_runs(tmp_path: Path) -> None:
     confirm = reply["confirm"]
     assert reply["id"] == 7
     assert confirm["title"] == "Materialize dlt_events"
-    assert "pipeline    Ad-hoc materialization" in confirm["lines"]
+    assert "pipeline    Selected tables" in confirm["lines"]
     assert "about       1,200 rows" in confirm["lines"]
     assert not any(call[0] == "materialize" for call in api.calls)
     done = feed.answer({"id": 8, "op": "do", "token": confirm["token"]})
@@ -263,7 +265,7 @@ def test_a_pipeline_without_a_schedule_says_so(tmp_path: Path) -> None:
     feed, _ = _feed(tmp_path, api=FakeApi())
     feed.lakehouse()
     reply = feed.answer({"op": "plan", "action": "schedule", "target": "__ASSET_JOB"})
-    assert reply["toast"] == "Ad-hoc materialization has no schedule."
+    assert reply["toast"] == "Selected tables has no schedule."
 
 
 def test_pausing_a_running_schedule_is_marked_dangerous(tmp_path: Path) -> None:
@@ -271,9 +273,10 @@ def test_pausing_a_running_schedule_is_marked_dangerous(tmp_path: Path) -> None:
     feed, _ = _feed(tmp_path, api=api)
     feed.lakehouse()
     confirm = feed.answer({"op": "plan", "action": "schedule", "target": "nightly"})["confirm"]
-    assert confirm["title"] == "Pause schedule nightly_at_2"
+    assert confirm["title"] == "Pause Orders, every day at 02:00"
     assert confirm["danger"] is True
-    feed.answer({"op": "do", "token": confirm["token"]})
+    done = feed.answer({"op": "do", "token": confirm["token"]})
+    assert done["toast"] == "Orders, every day at 02:00 paused"
     assert ("set_schedule", "nightly_at_2", False) in api.calls
 
 
@@ -338,7 +341,7 @@ def test_serve_answers_requests_until_stdin_closes(tmp_path: Path) -> None:
 
 
 def test_job_label_names_the_implicit_job() -> None:
-    assert job_label("__ASSET_JOB_0") == "Ad-hoc materialization"
+    assert job_label("__ASSET_JOB_0") == "Selected tables"
     assert job_label("nightly") == "nightly"
 
 

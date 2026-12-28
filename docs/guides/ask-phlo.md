@@ -240,6 +240,28 @@ A file in `descriptions/` can also say [who owns the table](govern-a-dataset.md#
 
 You can edit these files yourself and commit them. If you [require a review](change-a-model.md#require-a-review), a new description waits for one.
 
+### Name a job
+
+Phlo names a job after what it builds and when, such as "orders and payments, every day at 06:00". You can give a job your own name:
+
+1. In Observatory, open **Runs**, then **Jobs and schedules**, and choose the job.
+2. Choose the pencil beside its name.
+3. Type a name. If you like, also say what the job does. Choose **Save**.
+
+Every page shows the new name straight away, even for runs that have already finished. The job itself runs as it did before. To go back, choose the pencil and then **Use phlo's own words**.
+
+You can also ask the chat: "Give my jobs better names". It suggests a name and a description for each job. It changes them once you approve.
+
+Phlo keeps these names and descriptions in your project. Each job has its own file in `descriptions/jobs/`:
+
+```yaml
+job: schedule_0_6_*_*_*
+name: Nightly shop load
+description: Loads yesterday's orders and builds the reports on them.
+```
+
+In this file, `job` is the job's id. You can see the id when you point at the job's name. A schedule's id comes from its times. This means that if you change the times in your code, you need to name the job again.
+
 ## What the model sees
 
 | What | Goes to the model |

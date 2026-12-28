@@ -11,13 +11,13 @@ import pytest
 from fastapi.testclient import TestClient
 from phlo.asks import AskStore
 from phlo.changes import live, records
-from phlo.descriptions import read_descriptions
+from phlo.descriptions import project_jobs, read_descriptions
 from phlo.hostjobs import store
 from phlo.semantic.definitions import load_semantic_layer
 from security_test_support import authenticated_client
 from test_v1_changes import FILE, MODEL, _helper, root  # noqa: F401  # reason: a fixture
 
-from phlo_api.api import v1_assets, v1_descriptions
+from phlo_api.api import v1_assets, v1_descriptions, v1_jobs
 
 _ASSET_NODES = v1_assets._asset_nodes
 
@@ -152,6 +152,60 @@ def test_a_description_waits_where_changes_are_reviewed(host: Path) -> None:
     assert read_descriptions(host) == {}
     refused = _say(authenticated_client("viewer"), description="Mine.")
     assert refused.status_code == 403
+
+
+JOB = "schedule_0_6_*_*_*"
+
+
+@pytest.fixture
+def job(host: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+    """The address of a job that phlo made from a schedule."""
+    repository = {
+        "name": "phlo",
+        "location": {"name": "phlo"},
+        "pipelines": [{"name": JOB, "phlo_name": "orders, every day at 06:00"}],
+    }
+
+    async def data(*_: object) -> tuple[object, list[dict[str, Any]], dict[Any, Any]]:
+        return None, [repository], {}
+
+    monkeypatch.setattr(v1_jobs, "_job_data", data)
+    return f"/api/v1/jobs/{JOB}"
+
+
+def test_a_job_gets_a_name_that_people_know(host: Path, job: str) -> None:
+    client = authenticated_client("admin")
+    where = f"{job}/description?env=dev"
+    assert client.get(f"{job}?env=dev").json()["name"] == "orders, every day at 06:00"
+
+    saved = client.post(where, json={"name": " Nightly load ", "description": "Loads it."})
+    assert (saved.status_code, saved.json()["state"]) == (200, "live"), saved.text
+    now = client.get(f"{job}?env=dev").json()
+    assert (now["id"], now["name"], now["named"]) == (JOB, "Nightly load", True)
+    assert (now["description"], now["described"]) == ("Loads it.", True)
+    change = client.get(f"/api/v1/changes/{saved.json()['change']}?env=dev").json()
+    assert (change["builds"], change["note"]) == (
+        False,
+        "Name a job: Nightly load (it was orders, every day at 06:00)",
+    )
+
+    # Taken off again, phlo's own name is back and what someone wrote stays.
+    assert client.post(where, json={"name": ""}).status_code == 200
+    now = client.get(f"{job}?env=dev").json()
+    assert (now["name"], now["description"]) == ("orders, every day at 06:00", "Loads it.")
+    assert client.post(where, json={"name": ""}).status_code == 422
+    assert client.post(where, json={}).status_code == 422
+    assert client.post(where, json={"name": "x" * 121}).status_code == 422
+
+
+def test_naming_a_job_needs_the_job_and_the_right_to_write(host: Path, job: str) -> None:
+    gone = authenticated_client("admin").post(
+        "/api/v1/jobs/gone/description?env=dev", json={"name": "Any"}
+    )
+    assert gone.status_code == 404
+    viewer = authenticated_client("viewer")
+    assert viewer.post(f"{job}/description?env=dev", json={"name": "Mine"}).status_code == 403
+    assert project_jobs(host) == {}
 
 
 def test_metrics_get_words_and_new_ones_wait(host: Path) -> None:

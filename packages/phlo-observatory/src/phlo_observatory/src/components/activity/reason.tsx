@@ -1,6 +1,7 @@
 /** Says in words why loads failed. */
 import { missingWords, standingJobs } from '@/lib/reasons'
 import { formatJobLabel } from '@/lib/utils'
+import { quotedName } from '@/components/pipelines/job-name'
 import {
   are,
   counted,
@@ -10,6 +11,7 @@ import {
   teamName,
 } from '@/lib/words'
 import type { FailureReason } from '@/lib/data/api/activity'
+import type { NameOfJob } from '@/components/pipelines/job-name'
 
 /** How many exported files a reason stops. */
 export const filesIn = ({ teams }: Pick<FailureReason, 'teams'>) =>
@@ -70,28 +72,38 @@ export function stillShown(
 }
 
 /** "The job export", or "3 jobs" with the names of a few. */
-export function namedJobs(jobs: FailureReason['jobs']) {
-  const names = jobs.map((job) => formatJobLabel(job.job_id))
+export function namedJobs(
+  jobs: FailureReason['jobs'],
+  nameOf: NameOfJob = formatJobLabel,
+) {
+  const names = jobs.map((job) => quotedName(nameOf(job.job_id)))
   return names.length === 1
     ? `The job ${names[0]}`
     : `${counted(names.length, 'job')} (${listed(names)})`
 }
 
-function jobStory(jobs: FailureReason['jobs']) {
+function jobStory(jobs: FailureReason['jobs'], nameOf?: NameOfJob) {
   const again = jobs.every((job) => job.state === 'retrying')
-  return `${namedJobs(jobs)} ${again ? `${are(jobs.length)} running again now` : 'failed'}.`
+  return `${namedJobs(jobs, nameOf)} ${again ? `${are(jobs.length)} running again now` : 'failed'}.`
 }
 
 /** What a reason stopped, and what that means for people using the tables. */
 export function reasonStory(
   reason: FailureReason,
-  stopped = reason.stopped_count,
-  jobs = standingJobs(reason),
+  {
+    stopped = reason.stopped_count,
+    jobs = standingJobs(reason),
+    nameOf,
+  }: {
+    stopped?: number
+    jobs?: FailureReason['jobs']
+    nameOf?: NameOfJob
+  } = {},
 ) {
   return [
     stopped ? tableStory(reason, stopped) : '',
     reason.missing_count ? `Still missing: ${missingWords(reason)}.` : '',
-    jobs.length ? jobStory(jobs) : '',
+    jobs.length ? jobStory(jobs, nameOf) : '',
   ]
     .filter(Boolean)
     .join(' ')

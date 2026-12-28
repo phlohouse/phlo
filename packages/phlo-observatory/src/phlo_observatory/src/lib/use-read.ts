@@ -28,8 +28,15 @@ export function useRead<T>(
   key: ReadonlyArray<unknown>,
   read: () => Promise<T>,
   enabled = true,
-  /** How often to read it again by itself, in ms, and whether also in a tab nobody looks at. */
-  { every, hidden = false }: { every?: number; hidden?: boolean } = {},
+  /**
+   * How often to read it again by itself, in ms, and whether also in a tab nobody looks at.
+   * What lies around the pages need not be read with each of them.
+   */
+  {
+    every,
+    hidden = false,
+    withPage = true,
+  }: { every?: number; hidden?: boolean; withPage?: boolean } = {},
 ): Read<T> {
   const answer = useQuery(
     {
@@ -49,8 +56,8 @@ export function useRead<T>(
   React.useEffect(() => {
     if (shown.current === page) return
     shown.current = page
-    if (enabled && !isFetching) void refetch()
-  }, [page, enabled, isFetching, refetch])
+    if (withPage && enabled && !isFetching) void refetch()
+  }, [page, withPage, enabled, isFetching, refetch])
   return {
     value: answer.data ?? null,
     error:

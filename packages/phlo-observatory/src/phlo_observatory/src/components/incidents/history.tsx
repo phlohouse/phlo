@@ -1,4 +1,5 @@
 /** What people and phlo did about an incident, in order. */
+import { useJobName } from '@/components/pipelines/job-name'
 import { dayAndClock } from '@/lib/time'
 import { Fold } from '@/components/ui/fold'
 import { Said } from '@/components/ui/notice'
@@ -19,6 +20,7 @@ export function IncidentHistory({
   timeline: Array<IncidentTimelineEvent>
   zone: string
 }) {
+  const nameOf = useJobName()
   if (!timeline.length)
     return (
       <ListPad>
@@ -28,7 +30,11 @@ export function IncidentHistory({
   return (
     <ol className="m-0 list-none p-0 text-[13px]">
       {timeline.map((event) => {
-        const { title, more, told } = eventWords(event.kind, event.payload)
+        const { title, more, told } = eventWords(
+          event.kind,
+          event.payload,
+          nameOf,
+        )
         const words = written(event) ?? more
         return (
           <li

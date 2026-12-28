@@ -120,11 +120,15 @@ def test_assets_and_jobs_come_from_the_description(published):
     assert assets[("shop", "orders")].job_ids == ("materialize", "schedule_*~5_0_*_*_*")
     assert [check.name for check in assets[("revenue",)].checks] == ["positive"]
     assert assets[("external",)].materializable is False
-    jobs = {job.job_id: job.assets for job in ask(published.list_jobs())}
-    assert jobs == {
+    jobs = {job.job_id: job for job in ask(published.list_jobs())}
+    assert {name: job.assets for name, job in jobs.items()} == {
         "materialize": (("revenue",), ("shop", "orders")),
         "schedule_*~5_0_*_*_*": (("shop", "orders"),),
     }
+    assert jobs["materialize"].name == "Selected tables"
+    every_five = jobs["schedule_*~5_0_*_*_*"]
+    assert every_five.name == "orders, */5 0 * * *"
+    assert every_five.description == "Builds orders on the schedule */5 0 * * * (UTC)."
 
 
 def test_a_launch_is_planned_without_the_projects_code(shop, published):

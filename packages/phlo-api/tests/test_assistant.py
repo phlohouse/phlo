@@ -853,6 +853,47 @@ def test_the_chat_looks_things_up_before_it_answers(ask: Callable[..., Any]) -> 
     assert "table gold.daily_sales" in answered.text
 
 
+def _job(name: str, named: bool, *tables: str) -> dict[str, Any]:
+    return {
+        "id": "schedule_0_6_*_*_*",
+        "name": name,
+        "named": named,
+        "description": None,
+        "selected_assets": [table.split("/") for table in tables],
+    }
+
+
+def test_the_chat_knows_what_jobs_are_called_and_when_they_start(ask: Callable[..., Any]) -> None:
+    starts = {"job_id": "schedule_0_6_*_*_*", "cron": "0 6 * * *", "assets": []}
+    lakehouse = Looks(
+        {
+            **_lakehouse().answers,
+            "jobs": {
+                "items": [
+                    _job("orders, every day at 06:00", False, "shop/orders"),
+                    {**_job("Everything", True, *(f"t{n}" for n in range(25))), "id": "all"},
+                ]
+            },
+            "schedules": {
+                "items": [
+                    {**starts, "status": "RUNNING"},
+                    {**starts, "job_id": "all", "status": "STOPPED"},
+                ]
+            },
+        }
+    )
+    model = Model([(ToolCall("c1", "look_at_jobs", {}),), "Yes."])
+    ask(chat.answer, model, lakehouse, text="Can they have better names?")
+    shop, everything = model.asked[1].turns[-1].text.splitlines()
+    assert "orders, every day at 06:00 (job_id schedule_0_6_*_*_*; nobody gave it" in shop
+    assert "Starts by itself: 0 6 * * *. Builds: shop/orders." in shop
+    assert "a person gave it" in everything and "0 6 * * *, paused" in everything
+    assert "t19 and 5 more." in everything
+    # Whether phlo can do something has an answer, and the way to do it is known.
+    task = model.asked[0].task
+    assert "answer yes or no" in task and "job_describe" in task and "schedules" in task
+
+
 def test_the_chat_says_its_answer_once(ask: Callable[..., Any]) -> None:
     look = (ToolCall("c1", "look_at_table", {"table": "daily_sales"}),)
     model = Model(
@@ -1440,6 +1481,8 @@ def test_the_chat_knows_what_phlo_can_do_from_the_start(ask: Callable[..., Any])
         ("phlo.nothing", "There is no phlo.nothing here: "),
         ("phlo.export.__globals__", "There is no "),
         ("phlo.helpers.connections", "phlo.helpers.connections: "),
+        ("phlo.yaml schedules", "- catch_up_days: "),
+        ("`phlo.yaml nothing`", "phlo has no setting `nothing`"),
         ("phlo.helpers.connections.os.environ", "os is not part of phlo"),
     ],
 )

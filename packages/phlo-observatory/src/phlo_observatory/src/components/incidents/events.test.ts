@@ -10,7 +10,7 @@ it('does not say that something was paused when nothing was', () => {
       status: 'delivered',
       schedules: ['schedule_0_6_*_*_*'],
     }),
-  ).toMatchObject({ title: 'Paused: Every day at 06:00', told: true })
+  ).toMatchObject({ title: 'Paused: “Every day at 06:00”', told: true })
 })
 
 it('says why nobody could be told', () => {

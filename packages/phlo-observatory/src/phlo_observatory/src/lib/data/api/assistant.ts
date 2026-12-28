@@ -562,11 +562,11 @@ export const deleteChat = createServerFn({ method: 'POST' })
     ),
   )
 
-const savedSchema = z.object({
+export const savedWordsSchema = z.object({
   change: z.string(),
   state: z.enum(['live', 'waits_for_review', 'waits_for_someone']),
 })
-export type SavedWords = z.infer<typeof savedSchema>
+export type SavedWords = z.infer<typeof savedWordsSchema>
 const words = z.string().max(2000)
 
 /** Says what a table and its columns are, and who owns it. An empty text takes the old one away. */
@@ -581,7 +581,7 @@ export const saveDescriptions = createServerFn({ method: 'POST' })
     }),
   )
   .handler(({ data: { env, ...body } }) =>
-    phloApi(`api/v1/descriptions?${query({ env })}`, savedSchema, {
+    phloApi(`api/v1/descriptions?${query({ env })}`, savedWordsSchema, {
       env,
       body,
       timeoutMs: 120_000,
@@ -604,11 +604,15 @@ export const saveMetricDescriptions = createServerFn({ method: 'POST' })
     }),
   )
   .handler(({ data: { env, items } }) =>
-    phloApi(`api/v1/semantic/descriptions?${query({ env })}`, savedSchema, {
-      env,
-      body: { items },
-      timeoutMs: 120_000,
-    }),
+    phloApi(
+      `api/v1/semantic/descriptions?${query({ env })}`,
+      savedWordsSchema,
+      {
+        env,
+        body: { items },
+        timeoutMs: 120_000,
+      },
+    ),
   )
 
 /** Keeps new metrics for a table as a change, and gives its id. */

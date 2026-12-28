@@ -3,7 +3,7 @@ import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { sourceJobIds } from '@/lib/data/api/sources'
 import { moment } from '@/lib/time'
-import { formatJobLabel } from '@/lib/utils'
+import { JobName } from '@/components/pipelines/job-name'
 import { tableName } from '@/lib/words'
 import { LateAfter } from '@/components/assets/late-after'
 import { WhatItIs } from '@/components/assets/said'
@@ -213,7 +213,7 @@ export function SourcePane({
                   search={{ env }}
                   className="font-mono text-[12.5px]"
                 >
-                  {formatJobLabel(job)}
+                  <JobName id={job} />
                 </Link>
               </Line>
             ))}

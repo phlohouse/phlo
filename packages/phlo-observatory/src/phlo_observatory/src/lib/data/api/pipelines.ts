@@ -1,6 +1,7 @@
 /** Validates and executes pipeline listing, scheduling, and run operations. */
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
+import { savedWordsSchema } from './assistant'
 import { environmentSchema, orNotFound, phloApi } from './client'
 
 export const runStatusSchema = z.enum([
@@ -16,6 +17,11 @@ export const runStatusSchema = z.enum([
 ])
 const jobSchema = z.object({
   id: z.string(),
+  /** What people call it: the project's own words, or what it builds and when. */
+  name: z.string(),
+  /** Whether the name and the description are the project's own words. */
+  named: z.boolean(),
+  described: z.boolean(),
   repository_name: z.string(),
   description: z.string().nullable(),
   domain: z.string().nullable(),
@@ -182,6 +188,32 @@ export const getPipelineList = createServerFn({ method: 'GET' })
       observed_at: new Date().toISOString(),
     }
   })
+
+/** What each job is called, by its id. */
+export const getJobNames = createServerFn({ method: 'GET' })
+  .validator(environmentSchema)
+  .handler(async ({ data: env }) => {
+    const jobs = await phloApi(`api/v1/jobs?env=${env}`, jobsSchema, { env })
+    return Object.fromEntries(jobs.items.map(({ id, name }) => [id, name]))
+  })
+
+/** Names a job, or says what it does. An empty text takes the old one away. */
+export const saveJobWords = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      env: environmentSchema,
+      job_id: z.string().min(1),
+      name: z.string().max(120).optional(),
+      description: z.string().max(2000).optional(),
+    }),
+  )
+  .handler(({ data: { env, job_id: id, ...body } }) =>
+    phloApi(
+      `api/v1/jobs/${encodeURIComponent(id)}/description?env=${env}`,
+      savedWordsSchema,
+      { env, body, timeoutMs: 120_000 },
+    ),
+  )
 
 export const getPipelineJob = createServerFn({ method: 'GET' })
   .validator(jobRequest)

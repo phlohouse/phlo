@@ -1,5 +1,4 @@
 /** The jobs of a lakehouse as a list, with how each one went lately. */
-import { formatJobLabel } from '@/lib/utils'
 import { counted, number } from '@/lib/words'
 import { moment, span } from '@/lib/time'
 import { stateLabel, stateMark } from '@/components/activity/run-list'
@@ -83,7 +82,7 @@ const columns = (
   {
     key: 'job',
     head: 'Job',
-    title: ({ job }) => job.id,
+    title: ({ job }) => `${job.name} (${job.id})`,
     className: '@max-two/page:flex-1',
     cell: ({ job, runs: [latest] }) => (
       <span className="flex min-w-0 items-center gap-2">
@@ -91,9 +90,8 @@ const columns = (
         <RowButton
           onClick={() => onPick(job.id)}
           aria-current={job.id === picked ? 'true' : undefined}
-          className="font-mono text-[12.5px]"
         >
-          {formatJobLabel(job.id)}
+          {job.name}
         </RowButton>
       </span>
     ),

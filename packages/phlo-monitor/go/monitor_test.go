@@ -60,7 +60,7 @@ func fedModel(t *testing.T, w, h int) (*model, []request) {
 	m.take(mustDecode(t, `{"type":"runs","data":{"available":true,"note":"","runs":[
 {"run_id":"abcdef0123","assets":["dlt_events"],"status":"failed","started_at":"`+started+`","ended_at":"`+started+`","reason":"ConnectionError: the API timed out"}]}}`))
 	m.take(mustDecode(t, `{"type":"lakehouse","data":{"error":"","assets":[{"id":"dlt_events","fresh":"fresh","facts":[]}],
-"pipelines":[{"id":"__ASSET_JOB","name":"Ad-hoc materialization","assets":["dlt_events"],"schedules":[],"runs":[{"run_id":"r1","status":"SUCCESS","seconds":1.5}]}]}}`))
+"pipelines":[{"id":"__ASSET_JOB","name":"Selected tables","assets":["dlt_events"],"schedules":[],"runs":[{"run_id":"r1","status":"SUCCESS","seconds":1.5}]}]}}`))
 	return m, asked
 }
 

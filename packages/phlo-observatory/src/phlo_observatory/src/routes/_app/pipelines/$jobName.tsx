@@ -3,7 +3,6 @@ import { Link, createFileRoute, redirect } from '@tanstack/react-router'
 import { z } from 'zod'
 import { getPipelineJob } from '@/lib/data/api/pipelines'
 import { useRefresh } from '@/lib/use-refresh'
-import { formatJobLabel } from '@/lib/utils'
 import { JobView } from '@/components/pipelines/job'
 import { PageHeader } from '@/components/phlo/page'
 import { Missing, PageSkeleton } from '@/components/phlo/states'
@@ -22,7 +21,9 @@ export const Route = createFileRoute('/_app/pipelines/$jobName')({
       })
     return getPipelineJob({ data: { id: params.jobName, env: deps.env } })
   },
-  head: ({ params }) => ({ meta: [{ title: `${params.jobName} · phlo` }] }),
+  head: ({ loaderData }) => ({
+    meta: [{ title: `${loaderData?.job.name ?? 'Job'} · phlo` }],
+  }),
   pendingComponent: PageSkeleton,
   notFoundComponent: () => (
     <Missing
@@ -42,7 +43,7 @@ function PipelinePage() {
     <>
       <PageHeader
         crumbs={[{ label: 'Jobs and schedules', to: '/pipelines' }]}
-        title={formatJobLabel(page.job.id)}
+        title={page.job.name}
       />
       <Pane>
         <JobView page={page} alone />

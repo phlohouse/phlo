@@ -278,6 +278,7 @@ def test_jobs_and_schedules_come_from_asset_dags(airflow: FakeAirflow) -> None:
     assert job.job_id == DAG
     assert job.assets == (("orders",),)
     assert job.owners == ("data-team",)
+    assert job.name == "orders"
     [schedule] = run(model.list_schedules())
     assert schedule.running is True
     stopped = run(model.set_schedule_running(DAG, False))

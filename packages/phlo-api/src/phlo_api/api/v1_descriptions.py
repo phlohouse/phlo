@@ -1,4 +1,4 @@
-"""Say what a table or a metric is, who looks after a table and when it is late, where that shows.
+"""Say what a table, a job or a metric is, who looks after a table and when it is late.
 
 The words go in the project's own files as a change (:mod:`phlo.changes`). When
 nobody has to review changes, and the person may put them live, that happens at
@@ -17,7 +17,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from phlo.changes import model_files
 from phlo.changes.records import ChangedFile
 from phlo.description_files import PlannedFile, WordsFor
-from phlo.descriptions import described, plan_words
+from phlo.descriptions import LONGEST_JOB_NAME, described, plan_job_words, plan_words
 from phlo.exceptions import PhloConfigError
 from phlo.semantic import edit as semantic_edit
 from phlo.semantic.definitions import Dimension, Measure, Metric
@@ -35,6 +35,7 @@ from phlo_api.api.v1_changes import (
     write_change,
 )
 from phlo_api.api.v1_host_jobs import finished_on_host
+from phlo_api.api.v1_jobs import v1_job
 from phlo_api.errors import ConflictError, PhloApiError, UnprocessableInputError
 from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, enforce_http_operation
 from phlo_api.v1_contract import Environment, WireModel
@@ -57,6 +58,17 @@ class NewDescriptions(WireModel):
     # After how many hours without a load it is late.
     freshness_hours: int | None = Field(default=None, ge=0, le=87_600, strict=True)
     columns: dict[str, Words] = Field(default_factory=dict, max_length=2000)
+
+
+class NewJobWords(WireModel):
+    """What to say about a job. An empty text takes the old one away."""
+
+    # What people call it, such as "Nightly shop load". Its id stays as it is.
+    name: (
+        Annotated[str, StringConstraints(max_length=LONGEST_JOB_NAME, strip_whitespace=True)] | None
+    ) = None
+    # What it does and what it is for, in a sentence or two.
+    description: Words | None = None
 
 
 class SemanticWords(WireModel):
@@ -104,6 +116,33 @@ async def v1_descriptions_save(
         notes.append(f"When {table.id} is late: {hours}")
     return await _save(
         request, env, table.id, ". ".join(notes), lambda root: plan_words(root, [words])
+    )
+
+
+@router.post("/jobs/{job_id}/description", response_model=SavedDescriptions)
+async def v1_job_describe(
+    request: Request, job_id: str, body: NewJobWords, env: Environment = Query()
+) -> SavedDescriptions:
+    """Give a job a name that people know, and say what it does.
+
+    It works for every job, also for one that phlo made from a schedule. The new name shows
+    everywhere at once. The job's id, its schedule and its past runs stay as they are.
+    """
+    await enforce_http_operation(request, HTTP_ROUTE_MANIFEST["v1_job"], {"job_id": job_id})
+    scoped = Request({**request.scope, "query_string": urlencode({"env": env}).encode()})
+    job = await v1_job(scoped, job_id, env)
+    if body.name:
+        note = f"Name a job: {body.name} (it was {job.name})"
+    elif body.name is not None:
+        note = f"Take the name off a job: {job.name}"
+    else:
+        note = f"Say what a job does: {job.name}"
+    return await _save(
+        request,
+        env,
+        "jobs",
+        note,
+        lambda root: plan_job_words(root, job.id, name=body.name, description=body.description),
     )
 
 

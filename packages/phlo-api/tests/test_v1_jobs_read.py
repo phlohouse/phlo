@@ -851,6 +851,41 @@ def test_job_metadata_uses_definitions_not_repository_names(api):
     assert job["domain"] is None and job["source"] is None and job["owners"] == []
 
 
+def test_a_job_goes_by_the_best_name_there_is(api, tmp_path):
+    client, _, monkeypatch = api
+    monkeypatch.setattr(v1_jobs, "project_root", lambda: tmp_path)
+    original = v1_jobs.graphql_request
+    renamed = {"name": "nightly", "tags": []}
+
+    async def jobs(url, query, variables=None):
+        result = await original(url, query, variables)
+        for repository in (result["data"].get("repositoriesOrError") or {}).get("nodes") or ():
+            for pipeline in repository.get("pipelines") or ():
+                pipeline.update(renamed)
+            for schedule in repository.get("schedules") or ():
+                schedule["pipelineName"] = renamed["name"]
+        return result
+
+    monkeypatch.setattr(v1_jobs, "graphql_request", jobs)
+
+    def read(**pipeline):
+        renamed.update(pipeline)
+        (job,) = client.get("/api/v1/jobs?env=prod").json()["items"]
+        return job["name"], job["description"], job["named"], job["described"]
+
+    assert read(description=None) == ("nightly", None, False, False)
+    tag = {"key": "phlo/name", "value": "Nightly load"}
+    assert read(tags=[tag], description="Loads.") == ("Nightly load", "Loads.", False, False)
+    about = "Builds only the tables that each run asks for."
+    made = read(name="__ASSET_JOB", tags=[], description="Implicit")
+    assert made == ("Selected tables", about, False, False)
+
+    said = tmp_path / "descriptions" / "jobs" / "any.yml"
+    said.parent.mkdir(parents=True)
+    said.write_text("job: __ASSET_JOB\nname: By hand\n")
+    assert read() == ("By hand", about, True, False)
+
+
 def test_job_owner_declared_as_none_is_no_owner(api):
     client, _, monkeypatch = api
     original = v1_jobs.graphql_request

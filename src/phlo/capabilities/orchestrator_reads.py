@@ -195,6 +195,8 @@ class OrchestratorJob:
 
     job_id: str
     assets: tuple[AssetKey, ...] = ()
+    # What people call it, where phlo made the id. None when the project named the job.
+    name: str | None = None
     description: str | None = None
     tags: Mapping[str, str] = field(default_factory=dict)
     owners: tuple[str, ...] = ()
