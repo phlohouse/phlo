@@ -109,13 +109,14 @@ class Docker:
 
     def _watch(self, fly: FlyStandIn, app: App, machine: dict[str, Any], name: str) -> None:
         done = subprocess.run(["docker", "wait", name], capture_output=True, text=True, check=False)
-        if self.now[machine["id"]] != name:
+        if self.now.get(machine["id"]) != name:
             return  # Made anew with other settings.
         with (fly.folder / f"{machine['id']}.log").open("ab") as log:
             subprocess.run(["docker", "logs", name], stdout=log, stderr=log, check=False)
         fly.ended(app, machine, int(done.stdout.strip() or 1))
 
     def stop(self, machine: dict[str, Any]) -> None:
+        self.now.pop(machine["id"], None)
         subprocess.run(
             ["docker", "stop", "--time", "300", f"fly-{machine['id']}"],
             capture_output=True,

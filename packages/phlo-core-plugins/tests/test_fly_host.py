@@ -321,3 +321,13 @@ def test_tokens_of_both_kinds() -> None:
     assert authorization("fm2_abc") == "FlyV1 fm2_abc"
     assert authorization("FlyV1 fm2_abc\n") == "FlyV1 fm2_abc"
     assert authorization("old") == "Bearer old"
+
+
+def test_waiting_goes_on_for_as_many_minutes_as_it_may(fly, host) -> None:
+    app = App(PLAN.name, TOKEN, base=fly.url)
+    machine = fly.machine(PLAN.name)["id"]
+    fly.refusals["GET", "/wait"] = (408, {"error": "deadline_exceeded"})
+    app.wait(machine, "started", minutes=2)
+    fly.refusals["GET", "/wait"] = (408, {"error": "deadline_exceeded"})
+    with pytest.raises(FlyError, match="deadline_exceeded"):
+        app.wait(machine, "started")

@@ -257,6 +257,24 @@ def test_a_backup_missed_while_it_slept_is_made_once(tried, expected) -> None:
     assert not backup_due(None, last, since, ZoneInfo("UTC"), now)
 
 
+def test_a_backup_that_gave_way_to_a_restore_is_made_after_it(world, monkeypatch) -> None:
+    now = datetime(2026, 1, 31, 6, tzinfo=UTC)
+    last = {"started_at": "2026-01-31T02:00:05+00:00", "status": "skipped"}
+    since = datetime(2026, 1, 1, tzinfo=UTC)
+    assert backup_due("0 2 * * *", last, since, ZoneInfo("UTC"), now)
+    # It waits before it tries again.
+    monkeypatch.setattr(Keeper, "_backup_due", lambda _self: world.now < 100)
+    world.keeper.keep()
+    assert 2 <= world.ran.count(("backup", "run")) <= 4
+
+
+def test_no_backup_begins_during_a_restore(world, monkeypatch) -> None:
+    monkeypatch.setattr(Keeper, "_backup_due", lambda _self: world.now < 100)
+    monkeypatch.setattr("phlo.deploy.hold.paused", lambda _root: world.now < 200)
+    world.keeper.keep()
+    assert ("backup", "run") not in world.ran
+
+
 def test_a_new_machine_does_not_begin_with_a_backup_of_nothing() -> None:
     now = datetime(2026, 1, 31, 6, tzinfo=UTC)
     assert not backup_due("0 2 * * *", None, now - timedelta(hours=1), ZoneInfo("UTC"), now)

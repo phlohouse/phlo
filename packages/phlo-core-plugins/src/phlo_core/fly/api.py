@@ -12,6 +12,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Mapping
 from datetime import UTC, datetime
+from http import HTTPStatus
 from typing import Any
 from urllib.parse import quote
 
@@ -153,13 +154,17 @@ class App:
         """Start a machine that stopped."""
         self._own("POST", f"/machines/{machine_id}/start")
 
-    def wait(self, machine_id: str, state: str, *, seconds: int = 60) -> None:
-        """Return once the machine is in this state. Fly.io lets nobody wait over a minute."""
-        self._own(
-            "GET",
-            f"/machines/{machine_id}/wait?state={state}&timeout={seconds}",
-            seconds=seconds + 15,
-        )
+    def wait(self, machine_id: str, state: str, *, minutes: int = 1) -> None:
+        """Return once the machine is in this state. Fly.io waits a minute at a time."""
+        path = f"/machines/{machine_id}/wait?state={state}&timeout=60"
+        for left in reversed(range(minutes)):
+            try:
+                self._own("GET", path, seconds=75)
+            except FlyError as exc:
+                if exc.status != HTTPStatus.REQUEST_TIMEOUT or not left:
+                    raise
+            else:
+                return
 
     def set_note(self, machine_id: str, name: str, value: str | None) -> None:
         """Write something on a machine, which goes on running; None takes it off."""

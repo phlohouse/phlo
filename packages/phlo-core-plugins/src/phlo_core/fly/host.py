@@ -48,7 +48,7 @@ _VOLUME = "data"
 # For the moments when a load needs more than the machine has.
 _SWAP_MB = 1024
 # The most that Fly.io gives a machine to stop.
-_STOP_SECONDS = "300s"
+_STOP_MINUTES = 5
 
 # What prices are multiplied by, from https://fly.io/pricing in December 2026.
 _REGIONS = {
@@ -273,7 +273,7 @@ class FlyHost:
             "init": {"exec": list(boot.command), "swap_size_mb": _SWAP_MB},
             # A clean end is a machine that sleeps.
             "restart": {"policy": "on-failure", "max_retries": 5},
-            "stop_config": {"signal": "SIGTERM", "timeout": _STOP_SECONDS},
+            "stop_config": {"signal": "SIGTERM", "timeout": f"{_STOP_MINUTES * 60}s"},
             "mounts": [{"volume": volume, "path": boot.disk}],
             "files": _encoded(boot.files),
         }
@@ -293,7 +293,7 @@ class FlyHost:
                 app.extend_volume(volume["id"], plan.disk_gb)
             progress(f"Giving it {plan.size} and {plan.memory_mb / 1024:g} GB of memory")
             app.change_machine(machine["id"], {**machine["config"], "guest": _guest(plan)})
-            app.wait(machine["id"], "started")
+            app.wait(machine["id"], "started", minutes=_STOP_MINUTES + 1)
         except FlyError as exc:
             raise _failed(exc) from exc
 
@@ -340,7 +340,7 @@ class FlyHost:
             if machine["state"] == "started":
                 return
             if machine["state"] in {"stopping", "suspending"}:
-                app.wait(machine["id"], "stopped")
+                app.wait(machine["id"], "stopped", minutes=_STOP_MINUTES)
             if machine["state"] in {"stopped", "stopping", "suspended", "suspending", "failed"}:
                 app.start(machine["id"])
             app.wait(machine["id"], "started")

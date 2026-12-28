@@ -119,7 +119,10 @@ def backup_due(
     if not schedule:
         return False
     slot = cron.parse(schedule).latest_instant(now, zone)
-    tried = datetime.fromisoformat(last["started_at"]) if last and last.get("started_at") else None
+    tried = None
+    # One that gave way to another backup or a restore still has to be made.
+    if last and last.get("started_at") and last.get("status") != "skipped":
+        tried = datetime.fromisoformat(last["started_at"])
     return slot > max(hosted_since, tried or hosted_since)
 
 
@@ -177,6 +180,8 @@ class Keeper:
             if self._backup_due():
                 self._awake_for("the backup")
                 self.run_phlo(self.root, "backup", "run")
+                if self._backup_due():
+                    self.pause(_HOLD_SECONDS)
                 continue
             if reason := self._reason(starting=self.clock() - began < STARTING_SECONDS):
                 self._awake_for(reason)
