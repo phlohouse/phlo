@@ -7,3 +7,6 @@
 
 ### Changed
 - observatory: the report page for a run has moved from `/reports` to `/runs/report`
+
+### Fixed
+- phlo: adding or removing a tool that is only a package, such as phlo-transform or phlo-reports, now reaches the images and the API of a project in containers. Before, it took `phlo services init --force`
