@@ -125,6 +125,7 @@ class Docker:
 
     def remove(self, app: App) -> None:
         for machine in app.machines:
+            self.now.pop(machine["id"], None)
             subprocess.run(
                 ["docker", "rm", "--force", f"fly-{machine['id']}"],
                 capture_output=True,

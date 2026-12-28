@@ -90,6 +90,25 @@ def test_a_deploy_changes_the_folder_between_runs_and_back(
 
 
 @pytest.mark.usefixtures("loads")
+def test_readable_secrets_make_room_for_encrypted_ones_and_come_back(
+    repository: Repository, deployment: Deployment
+) -> None:
+    readable = repository.root / ".phlo/secrets/.env"
+    repository.write(".phlo/secrets/.env", "KEY=before\n")
+    repository.write(".phlo/secrets.sops.env", "KEY=ENC[x]\n")
+    repository.git("add", "--force", ".phlo/secrets.sops.env")
+    repository.git("commit", "--quiet", "--message", "encrypted")
+    repository.git("tag", "encrypted")
+    repository.git("checkout", "--quiet", "v2")
+
+    _deploy(deployment, "encrypted")
+    assert not readable.exists()
+    _back(deployment)
+    assert readable.read_text(encoding="utf-8") == "KEY=before\n"
+    assert repository.git("status", "--porcelain", "--untracked-files=no") == ""
+
+
+@pytest.mark.usefixtures("loads")
 def test_going_back_returns_to_the_branch_it_came_from(
     repository: Repository, deployment: Deployment
 ) -> None:

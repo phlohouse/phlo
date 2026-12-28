@@ -38,6 +38,8 @@ from phlo.runs.code_version import CodeVersion, git, read_code_version, tag_of
 logger = get_logger(__name__)
 
 _VERSIONS = "versions.json"
+# The readable secrets of the versions before the project encrypted them.
+_SECRETS_ASIDE = "secrets-before.env"
 _UNDER_WAY = "under-way.json"
 _CHECK = "check"
 _LOG_KEPT = 200
@@ -456,11 +458,17 @@ def _link(target: Path, link: Path) -> None:
 
 def _share_local_files(root: Path, copy: Path) -> list[Path]:
     """Let the copy use what git leaves out of ``.phlo``: secrets, certificates, engines."""
+    from phlo.config.project_secrets import encrypted_secrets_path, plaintext_secrets_path
+
     links = []
     (copy / ".phlo").mkdir(exist_ok=True)
+    left_out = {holds.DEPLOY_DIR.name}
+    if encrypted_secrets_path(copy / ".phlo").exists():
+        # The version brings its secrets, and phlo refuses to choose between two sets.
+        left_out.add(plaintext_secrets_path(copy / ".phlo").parent.name)
     for entry in sorted((root / ".phlo").iterdir()):
         link = copy / ".phlo" / entry.name
-        if entry.name != holds.DEPLOY_DIR.name and not link.exists():
+        if entry.name not in left_out and not link.exists():
             _link(entry.resolve(), link)
             links.append(link)
     return links
@@ -827,6 +835,21 @@ def _switch(root: Path, version: LiveVersion) -> None:
     if version.branch and git(root, "rev-parse", f"refs/heads/{version.branch}") == version.commit:
         where = [version.branch]
     _git(root, "checkout", "--quiet", *where, "--", what=f"Changing to {version.label}")
+    _use_its_secrets(root)
+
+
+def _use_its_secrets(root: Path) -> None:
+    """Put the readable secrets aside for a version that has them encrypted, or back."""
+    from phlo.config.project_secrets import encrypted_secrets_path, plaintext_secrets_path
+
+    readable = plaintext_secrets_path(root / ".phlo")
+    aside = root / holds.DEPLOY_DIR / _SECRETS_ASIDE
+    if encrypted_secrets_path(root / ".phlo").exists():
+        if readable.exists():
+            readable.replace(aside)
+    elif aside.exists() and not readable.exists():
+        readable.parent.mkdir(parents=True, exist_ok=True)
+        aside.replace(readable)
 
 
 def _change(

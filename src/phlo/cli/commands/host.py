@@ -725,7 +725,14 @@ def _let_read_secrets(project: HostedProject, version: Version) -> None:
     key = _guarded(
         lambda: project.output("phlo secrets key", what="Making a key for the machine")
     ).split()[0]
-    if key in sops_dotenv.parse(sent).recipients:
+    held = sops_dotenv.parse(sent)
+    if key in held.recipients:
+        names = {item[0] for item in held.items if isinstance(item, tuple)}
+        if missing := sorted(_guarded(project.secret_names) - names):
+            project.report(
+                f"{version.name} does not have these secrets of the machine, which are not used "
+                f"from now on: {', '.join(missing)}"
+            )
         return
     add_recipient(phlo_dir, key)
     raise user_error(
