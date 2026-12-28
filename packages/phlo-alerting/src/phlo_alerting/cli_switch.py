@@ -182,7 +182,8 @@ def alerts_off(observatory: bool, address: bool, output_json: bool) -> None:
         phlo alerts off --observatory
     """
     root = _project()
-    if load_project_model(root).alerts is None:
+    current = load_project_model(root).alerts
+    if current is None:
         report("Alerts are off already.", output_json=output_json, restarted=[])
         return
     leaves = {
@@ -191,9 +192,11 @@ def alerts_off(observatory: bool, address: bool, output_json: bool) -> None:
         if chosen
     }
     places = [place for place in _places(root) if place not in leaves] if leaves else []
-    # Without an address in use, nothing that runs has to forget one.
-    forgets = ALERTS_REFERENCE not in places and read_project_secrets(root / ".phlo").get(
-        ALERTS_SECRET
+    # Only an address in use is one that something running has to forget.
+    forgets = (
+        any(ALERTS_REFERENCE in place for place in current.to)
+        and ALERTS_REFERENCE not in places
+        and read_project_secrets(root / ".phlo").get(ALERTS_SECRET)
     )
     restarted = _change(root, places, {ALERTS_SECRET: None} if forgets else {})
     report(

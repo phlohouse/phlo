@@ -11,7 +11,7 @@ from click.testing import CliRunner
 from phlo.alerts import AlertDeliveryError, inbox
 from phlo.capabilities.registry import clear_capabilities
 from phlo.config.project import clear_config_cache
-from phlo.config.project_secrets import read_project_secrets
+from phlo.config.project_secrets import read_project_secrets, update_project_secrets
 from phlo.yaml_reader import load_yaml
 
 import phlo_alerting.cli_switch as switch
@@ -186,3 +186,22 @@ def test_observatory_and_an_address_come_and_go_on_their_own(root, applied, monk
     assert _on(monkeypatch).exit_code == 0
     assert _run(switch.alerts_off, "--observatory")["restarted"] == []
     assert (applied[-1], _state(root)[1]) == ("${ALERTS_URL}", URL)
+
+
+def test_an_address_that_is_not_in_use_restarts_nothing(root, applied, monkeypatch):
+    update_project_secrets(root / ".phlo", {"ALERTS_URL": URL})
+    (root / "phlo.yaml").write_text("name: demo\nalerts: observatory\n", encoding="utf-8")
+    clear_config_cache()
+    assert _run(switch.alerts_off, "--observatory")["restarted"] == []
+    assert _state(root)[1] == URL
+
+
+def test_off_also_takes_out_what_someone_wrote_by_hand(root, applied, monkeypatch):
+    update_project_secrets(root / ".phlo", {"ALERTS_URL": URL})
+    (root / "phlo.yaml").write_text(
+        "name: demo\nalerts: {to: ['${ALERTS_URL}', 'https://b.example'], events: [run_failed]}\n",
+        encoding="utf-8",
+    )
+    clear_config_cache()
+    assert _run(switch.alerts_off)["restarted"] == ["dagster"]
+    assert (applied[-1], _state(root)[1]) == (None, None)
