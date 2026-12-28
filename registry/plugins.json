@@ -371,7 +371,7 @@
         "title": "pgweb",
         "does": "Look inside PostgreSQL, the database where phlo keeps its own records, and run SQL there. Your tables are not in it, except copies that you publish.",
         "group": "run",
-        "shows": "A website of its own. It does not ask who you are, and it can change and delete what it shows. Observatory's menu opens it.",
+        "shows": "A website of its own. It does not ask who you are, and it can change and delete what it shows, unless PGWEB_READ_ONLY is true. Observatory's menu opens it.",
         "keeps": "The database itself stays as it is.",
         "opens": "8081"
       }

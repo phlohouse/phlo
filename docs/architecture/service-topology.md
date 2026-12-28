@@ -140,13 +140,15 @@ The principal manifests are [PostgreSQL](../../packages/phlo-postgres/src/phlo_p
 | --- | --- | --- |
 | Optional target: supported; current: alpha | `hasura`, `postgrest` (`api`) | PostgreSQL; Hasura metadata and exposed schemas live there |
 | Optional target: supported; current: alpha | `oauth2-proxy`, `traefik` (`proxy`) | Identity provider and Docker socket respectively; no state of their own |
-| Preview | `alloy`, `grafana`, `loki`, `prometheus`, `clickstack`, `phlo-observer` and DB setup (`observability`) | Metrics, logs, traces, and observer databases/volumes |
-| Preview | `clickhouse` plus setup, `kafka`, `polaris`, `rustfs` plus setup and volume setup | Alternative data services with package-owned volumes |
+| Optional target: supported; current: alpha | `clickhouse` plus setup, `rustfs` plus setup and volume setup | Alternative data services with package-owned volumes |
+| Optional target: supported; current: alpha | `clickstack` | Logs, traces and metrics |
+| Optional target: supported; current: alpha | `superset` | Superset metadata and application state |
+| Optional target: supported; current: alpha | `pgweb` | Direct PostgreSQL browser, read-only with `PGWEB_READ_ONLY`; blocked in regulated mode |
+| Preview | `alloy`, `grafana`, `loki`, `prometheus`, `phlo-observer` and DB setup (`observability`) | Metrics, logs, traces, and observer databases/volumes |
+| Preview | `kafka`, `polaris` | Alternative data services with package-owned volumes |
 | Preview | `openmetadata` plus setup, MySQL, and Elasticsearch (`openmetadata`) | Metadata, search, and database volumes |
-| Preview | `superset` | Superset metadata and application state |
-| Development only | `pgweb` | Direct PostgreSQL browser; blocked in regulated mode |
 
-Some optional manifests currently say `default: true`, notably Superset and pgweb. That flag affects selection only. Their preview and development-only support tiers still apply. Select profiles explicitly and inspect `phlo services list` or the generated compose before deployment.
+Some optional manifests currently say `default: true`, notably Superset and pgweb. That flag affects selection only, not their support tier. Select profiles explicitly and inspect `phlo services list` or the generated compose before deployment.
 
 The generated reference lists optional host-port defaults and their override
 variables. Services without a host mapping, such as oauth2-proxy in its primary

@@ -16,12 +16,26 @@ phlo plugin install pgweb
 
 ## Configuration
 
-| Variable            | Default | Description       |
-| ------------------- | ------- | ----------------- |
-| `PGWEB_PORT`        | `8081`  | Web UI port       |
-| `POSTGRES_USER`     | `phlo`  | Database user     |
-| `POSTGRES_PASSWORD` | `phlo`  | Database password |
-| `POSTGRES_DB`       | `phlo`  | Database name     |
+| Variable            | Default                      | Description                                        |
+| ------------------- | ---------------------------- | -------------------------------------------------- |
+| `PGWEB_PORT`        | `8081`                       | Web UI port                                        |
+| `PGWEB_READ_ONLY`   | `false`                      | `true` lets pgweb read but not change the database |
+| `POSTGRES_USER`     | `phlo`                       | Database user                                      |
+| `POSTGRES_PASSWORD` | made by `phlo services init` | Database password                                  |
+| `POSTGRES_DB`       | `phlo`                       | Database name                                      |
+
+## Allow only reading
+
+pgweb signs in as the project's main database user, so whoever opens it can change and delete Phlo's own records. To allow only reading, set this in `phlo.yaml`:
+
+```yaml
+env:
+  PGWEB_READ_ONLY: "true"
+```
+
+Then run `phlo services init --force` and `phlo services start --service pgweb`. pgweb now signs in as `pgweb_reader`, a PostgreSQL role that may read every table and change none. The page still shows everything in the database to whoever can open it, so [turn on sign-in](../../docs/guides/secure-the-stack.md) if others can reach it.
+
+Regulated mode keeps pgweb off, also when it can only read, because it goes around Phlo's permissions.
 
 ## Auto-Configuration
 
