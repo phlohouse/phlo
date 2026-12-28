@@ -31,6 +31,7 @@ from phlo.capabilities import (
     list_capabilities,
     resolve_capability,
 )
+from phlo.descriptions import described
 from phlo.logging import get_logger
 from phlo.operations.csv_table import (
     MAX_FILE_BYTES,
@@ -379,15 +380,19 @@ def _view(request: Request, env: Environment, spec: CsvTable) -> FileTable:
     names = {file.name for file in contents.files}
     may_read = _may_read_rows(request, env) and not hidden_from(reader_of(request), spec.table)
     sample = _is_sample(contents)
+    asset_id = f"{provider}_{spec.table}"
+    said = described(project_root(), f"bronze.{spec.table}", asset_id)
+    off = said is not None and said.turned_off
     return FileTable(
         env=env,
         table=spec.table,
-        asset_id=f"{provider}_{spec.table}",
+        asset_id=asset_id,
         folder=spec.folder,
         owner=spec.owner,
         schedule=spec.schedule,
         expect_within_hours=spec.expect_within_hours,
-        files_late=files_late(project_root(), spec, datetime.now(UTC)) is not None,
+        # Nobody waits for the files of a table that someone turned off.
+        files_late=not off and files_late(project_root(), spec, datetime.now(UTC)) is not None,
         columns=[_column(column, contents, may_read=may_read) for column in spec.columns],
         left_out=spec.left_out,
         files=[

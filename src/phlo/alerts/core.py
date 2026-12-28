@@ -378,6 +378,23 @@ def approval_events(
     return events, {"waiting": waiting}
 
 
+def _loaded_from_files(table: str) -> tuple[str, bool]:
+    """The asset that loads a table made from files, and whether someone turned it off."""
+    from phlo.capabilities.registry import get_capability_registry
+    from phlo.orchestrators.turned_off import says_off
+
+    relation = f"bronze.{table}"
+    asset = next(
+        (
+            spec.key
+            for spec in get_capability_registry().list("asset")
+            if spec.metadata.get("phlo/relation") == relation
+        ),
+        table,
+    )
+    return asset, says_off(asset, relation)
+
+
 def late_file_events(
     project_root: Path, state: Mapping[str, Any]
 ) -> tuple[list[AlertEvent], dict[str, Any]]:
@@ -399,6 +416,9 @@ def late_file_events(
             continue
         if overdue is None:
             continue
+        asset, off = _loaded_from_files(spec.table)
+        if off:
+            continue
         since = overdue.since.isoformat(timespec="seconds")
         late[spec.table] = since
         if said.get(spec.table) == since:
@@ -418,7 +438,7 @@ def late_file_events(
                     f"{spec.expect_within_hours} hours. {last}"
                 ),
                 severity="warning",
-                subject=spec.table,
+                subject=asset,
             )
         )
     return events, {"late": late}

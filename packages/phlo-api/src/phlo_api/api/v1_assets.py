@@ -5037,8 +5037,11 @@ async def v1_overview(request: Request, env: Environment = Query()) -> OverviewR
     assets = await _assets_with_freshness_evidence(assets, env, target.nessie_ref)
     runs = await _runs(target.dagster_location, target.nessie_ref)
     try:
+        # The last checks of what someone turned off say nothing about how things are.
         quality_checks = await _overview_quality_checks(
-            assets, target.dagster_location, target.nessie_ref
+            [asset for asset in assets if not asset.turned_off],
+            target.dagster_location,
+            target.nessie_ref,
         )
     except (BackendUnavailableError, BadGatewayError, NotFoundError):
         quality_checks = QualityCheckEvidence(

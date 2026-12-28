@@ -351,6 +351,9 @@ def _alerts(scene: Scene | None, mine: _Mine | None, events: Sequence[AlertEvent
         if scene is not None and mine is not None:
             if _told_as_load(scene, event, asset):
                 continue
+            # Nothing is wrong with what someone turned off.
+            if asset is not None and scene.tables[asset].turned_off:
+                continue
             if asset is not None and not mine.everything:
                 table = scene.tables[asset]
                 if table.team not in mine.teams and (table.owned or mine.chosen):

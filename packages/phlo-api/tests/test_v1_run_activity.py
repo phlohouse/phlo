@@ -838,3 +838,18 @@ def test_the_days_of_one_backfill_are_listed_in_order(lakehouse) -> None:
         cursor = f"&cursor={page['next_cursor']}"
     assert seen == days
     assert page["next_cursor"] is None
+
+
+def test_a_table_turned_off_by_hand_is_no_longer_stopped(lakehouse, tmp_path) -> None:
+    http, house = lakehouse
+    house.ran("r1", "shop_0", 30, failed=DOWN.format("0"))
+    assert _get(http, "run-activity")["tables"]["stopped"] == 1
+    # The list of tables that was just read is kept, and must not outlive this file.
+    said = tmp_path / "descriptions/shop_0.yml"
+    said.parent.mkdir()
+    said.write_text("table: shop_0\nturned_off: true\n")
+    tables = _get(http, "run-activity")["tables"]
+    assert (tables["stopped"], tables["off"]) == (0, 1)
+    said.unlink()
+    tables = _get(http, "run-activity")["tables"]
+    assert (tables["stopped"], tables["off"]) == (1, 0)

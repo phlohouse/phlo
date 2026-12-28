@@ -17,6 +17,7 @@ from phlo.alerts import AlertDeliveryError, AlertEvent, AlertsConfigError
 from phlo.capabilities import AlertDestinationSpec, AlertSourceSpec
 from phlo.capabilities.alerts import AlertKind
 from phlo.capabilities.registry import clear_capabilities, register_capability
+from phlo.config.env import use_project_root
 from phlo.config.project import ProjectConfigError, clear_config_cache, load_project_model
 from phlo.failed_rows import rows_text
 
@@ -440,6 +441,14 @@ def test_late_files_alert_once_until_a_new_one_arrives(tmp_path: Path) -> None:
     [event], state = alerts.late_file_events(tmp_path, {})
     assert (event.kind, event.subject) == ("check_failed", "orders")
     assert alerts.late_file_events(tmp_path, state)[0] == []
+
+    # Nobody waits for the files of a table that someone turned off.
+    off = tmp_path / "descriptions/bronze.orders.yml"
+    off.parent.mkdir()
+    off.write_text("table: bronze.orders\nturned_off: true\n")
+    with use_project_root(tmp_path):
+        assert alerts.late_file_events(tmp_path, {})[0] == []
+    off.unlink()
 
     # A table that cannot be read does not forget what was said about it.
     text = contract.read_text()
