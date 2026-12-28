@@ -31,6 +31,7 @@ from phlo.config.project import runs_without_containers
 from phlo.config.project_file import read_project_document
 from phlo.config.project_secrets import project_env_layers
 from phlo.config.tls import tls_enabled
+from phlo.hostjobs import names
 from phlo.logging import get_logger
 from phlo.plugins.discovery._service_definition import ServicePort, ServicePortRangeError
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
@@ -402,6 +403,15 @@ def _get_service_routes(
     return service_routes
 
 
+def _named(services: dict[str, ServiceDefinition]) -> dict[str, dict[str, str]]:
+    """The addresses that the helper serves by name, by service and container port."""
+    return {
+        name: {str(page.port): address}
+        for name, address in names.addresses(Path.cwd()).items()
+        if name in services and (page := services[name].web_page)
+    }
+
+
 def _get_service_ports(
     service: ServiceDefinition,
     env: dict[str, str],
@@ -636,7 +646,7 @@ def ports_cmd(output_json: bool, show_all: bool, backend_name: str | None):
         disabled_services,
         service_overrides if isinstance(service_overrides, dict) else {},
     )
-    service_routes = _get_service_routes(available_services, traefik)
+    service_routes = _get_service_routes(available_services, traefik) | _named(available_services)
 
     port_mappings: list[PortMapping] = []
 

@@ -23,7 +23,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import IO, Any
 
-from phlo.hostjobs import store, terminals
+from phlo.hostjobs import names, store, terminals
 from phlo.hostjobs.kinds import KINDS, HostJobKind, checked, shown
 from phlo.hostjobs.lines import JSON_LINES_ENV
 from phlo.hostjobs.reach import why_others_can
@@ -39,6 +39,7 @@ JOB_ENV = "UNDER_PHLO_HOST_JOB"
 _LOOK_EVERY = 0.5
 _SAY_EVERY = 5.0
 _SIDE_BY_SIDE = 3
+_NAMES_EVERY = 5.0
 # A page asks once a second how a job goes.
 _PRIVATE_FOR = 30.0
 _KEPT_JOBS = 300
@@ -78,6 +79,9 @@ class Helper:
         self.leaving = False
         self._running: list[_Running] = []
         self._terminals: list[subprocess.Popen[bytes]] = []
+        # What serves the names of a puddle, and when that was looked at.
+        self._names: subprocess.Popen[bytes] | None = None
+        self._names_at = float("-inf")
         self._said_at = 0.0
         self._watch = Watch(root)
         # What printed a password, and when that goes.
@@ -98,15 +102,18 @@ class Helper:
             self._say()
             self._forget_private()
             self._watch.look()
+            self._keep_names()
             if not self._running and not self.leaving and _version() != self.version:
                 # An upgrade put another phlo here. Go on as that one.
                 logger.info("host_helper_new_version", before=self.version, after=_version())
                 self._say(leaving=True)
+                self._end_names()
                 os.execv(
                     sys.executable, [sys.executable, "-m", "phlo.hostjobs.helper", str(self.root)]
                 )
             time.sleep(_LOOK_EVERY)
         self._forget_private(everything=True)
+        self._end_names()
         self._say(leaving=True)
 
     def leave(self, *_: object) -> None:
@@ -206,6 +213,32 @@ class Helper:
             if process.stdin:
                 process.stdin.write(opening.model_dump_json().encode())
                 process.stdin.close()
+
+    def _keep_names(self) -> None:
+        """Have a process that serves the names, while phlo.yaml wants them."""
+        if time.monotonic() - self._names_at < _NAMES_EVERY:
+            return
+        self._names_at = time.monotonic()
+        try:
+            wanted = names.are_on(self.root)
+        except ValueError:
+            return  # Someone is at work on phlo.yaml.
+        if not wanted:
+            self._end_names()
+        elif self._names is None or self._names.poll() is not None:
+            # It ends when this side of its pipe does, also when this process is killed.
+            self._names = subprocess.Popen(
+                [sys.executable, "-m", "phlo.hostjobs.names_process", str(self.root)],
+                cwd=self.root,
+                stdin=subprocess.PIPE,
+            )
+
+    def _end_names(self) -> None:
+        if self._names is None:
+            return
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            self._names.communicate(timeout=5)
+        self._names = None
 
     def _start(self, job: store.Job, kind: HostJobKind, details: Any) -> None:
         job.state, job.started_at = "running", datetime.now(UTC)

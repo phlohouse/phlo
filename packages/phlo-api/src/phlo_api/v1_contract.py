@@ -93,6 +93,9 @@ class ServicePage(WireModel):
     scheme: Literal["http", "https"]
     # Whether other computers can reach that port too.
     open_to_others: bool
+    # The address with a name that this computer has for it, such as
+    # http://superset.phlo.localhost, on a project whose services go by name.
+    named: str | None
     # The whole address, for a project that gave the page one of its own.
     public_url: str | None
     # What to do before it is of any use, and the secret that signs someone in.

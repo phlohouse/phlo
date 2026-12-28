@@ -78,6 +78,17 @@ def test_a_port_that_is_not_published_has_no_address() -> None:
     assert web_addresses(_context({}), known) == {}
 
 
+def test_a_process_has_the_port_of_its_container_and_these_pages_are_no_other_tool() -> None:
+    known = {
+        "charts": _service(
+            tool=TOOL, compose={"ports": ["${CHARTS_PORT:-10007}:8088"]}, carries_pages=True
+        )
+    }
+    context = _context({}, env={"CHARTS_PORT": "9000"})
+    address = web_addresses(context, known, ["charts", "worker"])["charts"]
+    assert (address.port, address.open_to_others, address.own) == (9000, False, True)
+
+
 def test_others_can_open_a_port_that_listens_to_them() -> None:
     known = {"charts": _service(tool=TOOL)}
     address = web_addresses(_context({"charts": {"ports": ["10007:8088"]}}), known)["charts"]

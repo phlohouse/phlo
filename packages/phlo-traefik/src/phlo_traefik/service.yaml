@@ -14,7 +14,8 @@ tool:
     Names for Observatory, the API, Superset and the parts of a lake, such as Dagster, Trino and
     MinIO. The old addresses keep working. Nothing new in Observatory.
   no_use_without_containers: >-
-    It gives containers an address, and this lakehouse's own services are not in any.
+    Observatory and the tools of this lakehouse have names already, such as
+    http://observatory.phlo.localhost.
 
 image: traefik:v3.7.9@sha256:652929a140a32d7cafafb13c6cdfab5376cfeff800f51397b87b524501ed02a8
 

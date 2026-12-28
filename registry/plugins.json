@@ -93,7 +93,7 @@
         "does": "Open the main pages by name, such as http://observatory.phlo.localhost, in place of a port number.",
         "group": "run",
         "shows": "Names for Observatory, the API, Superset and the parts of a lake, such as Dagster, Trino and MinIO. The old addresses keep working. Nothing new in Observatory.",
-        "no_use_without_containers": "It gives containers an address, and this lakehouse's own services are not in any."
+        "no_use_without_containers": "Observatory and the tools of this lakehouse have names already, such as http://observatory.phlo.localhost."
       }
     },
     "phlo-observer": {

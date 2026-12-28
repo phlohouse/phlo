@@ -43,6 +43,7 @@ export const servicesSchema = z.object({
           path: z.string(),
           scheme: z.enum(['http', 'https']),
           open_to_others: z.boolean(),
+          named: z.string().nullable(),
           public_url: z.string().nullable(),
           first: z.string().nullable(),
           password: z.string().nullable(),

@@ -77,6 +77,7 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 _STARTUP_SECONDS = 120
+_NAME_WITHIN = 15
 _COMMAND_SECONDS = 600
 # How long a service that answers nowhere has to stay up before it counts as started.
 _WATCH_SECONDS = 5
@@ -425,6 +426,7 @@ def start(
     show = any(service.name == "observatory" for service in services)
     # Wait for the dashboard before following: following only ends with Ctrl-C.
     from phlo.cli.commands.helper import start_with_services
+    from phlo.hostjobs.usage import someone_looks
 
     try:
         if services:
@@ -445,6 +447,8 @@ def start(
         container_tools.start(root, tools, build=build, restart_processes=restart_others)
     else:
         restart_others()
+    # So that the helper knows at once where each of them is now.
+    someone_looks(root)
     if show:
         _show_observatory(root, timeout or _STARTUP_SECONDS)
     if not detach:
@@ -503,8 +507,25 @@ def _show_observatory(root: Path, timeout: float) -> None:
     web = f"http://127.0.0.1:{values.get('OBSERVATORY_PORT') or 3001}"
     if get_authentication_config(root).get("provider") != "static":
         click.echo(f"Observatory: {web}")
+    else:
+        wait_for_dashboard(root / ".phlo", get_default_environment(root), api, web, timeout=timeout)
+    _show_name(root)
+
+
+def _show_name(root: Path) -> None:
+    """Say by which name Observatory opens too, once the helper serves it."""
+    from phlo.config.project import load_project_model
+    from phlo.hostjobs import names
+
+    if not (names.are_on(root) and load_project_model(root).helper):
         return
-    wait_for_dashboard(root / ".phlo", get_default_environment(root), api, web, timeout=timeout)
+    until = monotonic() + _NAME_WITHIN
+    while monotonic() < until:
+        if address := names.addresses(root).get("observatory"):
+            click.echo(f"Or by name: {address}")
+            return
+        sleep(0.25)
+    click.echo("It has no name now: `phlo services ports` shows the names once they answer.")
 
 
 def _going(name: str) -> list[ServiceDefinition]:

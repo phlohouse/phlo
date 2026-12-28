@@ -80,6 +80,7 @@ class ServicePage(BaseModel):
     first: str | None
     password: str | None
     inside: bool
+    own: bool
 
 
 class ServiceUsage(BaseModel):
@@ -342,7 +343,9 @@ class Watch:
 
 def _add_pages(services: list[ServiceUsage], root: Path) -> None:
     """Say where the browser finds each service that has a web page."""
-    addresses = web_addresses(load_context(root), ServiceDiscovery().discover())
+    addresses = web_addresses(
+        load_context(root), ServiceDiscovery().discover(), service_processes(root)
+    )
     for service in services:
         if address := addresses.get(service.service):
             service.page = ServicePage.model_validate(address)
