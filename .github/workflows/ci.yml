@@ -245,14 +245,16 @@ jobs:
         id: browser_driver
         run: ${{ github.workspace }}/scripts/install_browser_driver.sh
       # The smoke test mostly waits for pages, so the tests lose little by running beside it.
+      # Without a bundle or a driver only the tests run, and the smoke test counts as failed.
       - name: Run tests, and smoke the built Node app against the controlled authenticated API
-        if: ${{ !cancelled() && steps.browser_driver.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.observatory_install.outcome == 'success' }}
         env:
+          BROWSER_DRIVER: ${{ steps.browser_driver.outcome }}
           SMOKE_ARTIFACT_DIR: ${{ github.workspace }}/test-results/browser
         run: >-
           ${{ github.workspace }}/scripts/run-parallel
           "Tests" "npm test"
-          "Browser smoke test" "node scripts/browser-smoke.mjs"
+          "Browser smoke test" "test '$BROWSER_DRIVER' = success && node scripts/browser-smoke.mjs"
       - name: Upload built browser smoke evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

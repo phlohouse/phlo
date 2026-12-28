@@ -54,7 +54,7 @@ def type_label(asset: Asset) -> str:
 
 def _dot(name: str) -> str:
     """A name as it stands between Graphviz's quotes."""
-    return name.replace('"', '\\"')
+    return name.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
 
 
 @dataclass

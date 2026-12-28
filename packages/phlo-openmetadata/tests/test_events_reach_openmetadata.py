@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import unquote, urlsplit
@@ -165,6 +166,13 @@ def test_a_check_goes_to_the_table_that_it_names(
     handle(plugin, checked(passed=True, **{key: "iceberg.raw.customers"}))
 
     assert list(server.cases) == ["phlo.iceberg.raw.customers.total_is_positive"]
+
+
+def test_a_check_of_a_whole_run_is_about_no_table(
+    client: OpenMetadataClient, server: Server
+) -> None:
+    client.publish_quality_result(replace(checked(passed=True), asset_key="__pipeline__"))
+    assert (server.definitions, server.cases) == (set(), {})
 
 
 def test_lineage_is_drawn_between_the_tables_behind_the_assets(

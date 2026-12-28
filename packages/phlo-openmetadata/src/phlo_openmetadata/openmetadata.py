@@ -571,8 +571,11 @@ class OpenMetadataClient:
     def publish_quality_result(self, event: QualityResultEvent) -> None:
         """Record a check of phlo's as a test of its table, with this outcome.
 
-        Raises ValueError when the event does not say which table was checked.
+        The check of a whole pipeline run is about no single table, so it is left out.
+        Raises ValueError when any other event does not say which table was checked.
         """
+        if event.asset_key == "__pipeline__":
+            return
         table = _table_of(event)
         if table is None:
             raise ValueError(f"The result of {event.check_name} names no table")

@@ -459,3 +459,6 @@ def test_a_quote_in_a_name_does_not_end_the_name_in_graphviz() -> None:
 
     assert r'"a\"b" -> "c";' in graph.to_dot()
     assert r'"a\"b" [label="a\"b"' in graph.to_dot()
+
+    graph.add_edge("ends in \\", "two\nlines")
+    assert r'"ends in \\" -> "two lines";' in graph.to_dot()
