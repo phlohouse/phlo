@@ -328,7 +328,7 @@ def test_on_a_machine_of_phlos_own_it_brings_the_network(
     assert "while the machine sleeps" in result.output
     assert happened == ["bring", "join as shop-1a2b3c", "restart phlo-api", "publish"]
 
-    monkeypatch.setattr(network, "published", _not_joined)
+    monkeypatch.setattr(network, "here", _not_joined)
     said = _run("status")
     assert "not in your private network anymore" in said.output, said.output
     monkeypatch.undo()
@@ -340,5 +340,5 @@ def test_on_a_machine_of_phlos_own_it_brings_the_network(
     assert happened == ["bring", "withdraw", "stop"] and shared(root) is None
 
 
-def _not_joined() -> dict[int, dict[str, str]]:
+def _not_joined() -> NetworkHere:
     raise NotJoinedError("gone")

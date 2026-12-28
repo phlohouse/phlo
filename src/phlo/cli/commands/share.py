@@ -290,7 +290,9 @@ def share_status(output_json: bool) -> None:
         return
     problem = None
     try:
-        served = network_of(sharing).published().get(sharing.port, {})
+        network = network_of(sharing)
+        network.here()  # What it passes on, it still says after it was signed out.
+        served = network.published().get(sharing.port, {})
         if any(served.get(path) != target for path, target in _targets(root, sharing).items()):
             problem = "The address does not lead to Observatory anymore. Run phlo share on again."
     except NotJoinedError as exc:
