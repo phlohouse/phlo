@@ -70,6 +70,8 @@ From now on, when you run `phlo deploy v12` in this project, `v12` goes live on 
 
 The machine gets only committed files. A load may read files that git does not track. If so, put those files in a bucket, or create them on the machine with `phlo host run`.
 
+If the project's secrets are [encrypted](manage-secrets.md), the machine needs a key of its own to open them. The first `phlo deploy` then stops, adds that key to the encrypted file, and shows two commands: one to commit the file, and one to deploy again.
+
 ## 3. Take your tables along
 
 The machine starts without tables. You may have tables in this folder that you want to keep. If so, copy them to the machine once:

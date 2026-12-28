@@ -13,3 +13,6 @@
 - phlo: in a project without containers, `phlo deploy` also puts a version live
   that has another release of phlo, after a backup. It does not go back over
   such a change: restore that backup instead
+### Fixed
+- phlo: `phlo deploy` puts a version with encrypted secrets live over one whose
+  secrets are readable, and back
