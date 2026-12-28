@@ -20,7 +20,7 @@ A private network such as Tailscale already knows who uses each device, gives a 
 3. **One path of the address signs people in.** The network passes `/phlo-sign-in` to a path of phlo-api that is made from the project's key, and everything else to Observatory. Phlo-api asks the network who is there and gives the browser a signed cookie for 12 hours. Observatory hands the API that token and decides nothing.
 4. **The header alone is never believed.** The Tailscale provider asks the local daemon who the device belongs to. On Linux it also checks that the connection was opened by the user that the daemon runs as.
 5. **`access/roles.yaml` decides.** Someone whose name has no role gets a page that says so, and no cookie. Roles are read with each request.
-6. **While a project is shared, nobody is the local user.** The API needs a token on loopback too. It starts to ask before the address is opened, and stops only after the address is closed. When the file that says so is missing and the network still leads here, the API answers nobody.
+6. **While a project is shared, nobody is the local user.** The API needs a token on loopback too. It starts to ask before the address is opened, and stops only after the address is closed. When the file that says so is missing and the network still leads here, the API answers nobody. It looks again every few seconds, because a network can start after the API does.
 7. **The state belongs to the computer.** `.phlo/sharing.json` holds the address and the key, outside Git, so a copy of the project on a laptop stays as it was.
 
 ## Consequences

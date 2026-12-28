@@ -14,7 +14,7 @@ from phlo.capabilities.private_networks import NetworkHere, PrivateNetworkError
 from phlo.cli.commands.services import processes
 from phlo.cli.commands.share import share_group
 from phlo.config.project import clear_config_cache
-from phlo.config.sharing import shared
+from phlo.config.sharing import RECORD, shared
 from phlo.infrastructure.sign_in import NO_AUTH_AUTHENTICATION
 from phlo.rbac.config import RBACConfigLoader
 
@@ -43,7 +43,7 @@ class Network:
         self.happened = happened
         self.owner: str | None = "ana@example.com"
         self.served: dict[int, dict[str, str]] = {}
-        self.fails = False
+        self.fails: bool | str = False
 
     def with_options(self, options: Mapping[str, str]) -> Network:
         if set(options) - {"socket"}:
@@ -60,6 +60,7 @@ class Network:
         self.happened.append("publish")
         self.served.setdefault(port, {}).update(targets)
         if self.fails:
+            self.fails = self.fails != "once"
             raise PrivateNetworkError("It said no.")
 
     def withdraw(self, port: int, paths: tuple[str, ...]) -> None:
@@ -163,6 +164,44 @@ def test_a_failure_puts_everything_back(root: Path, network: Network, happened: 
     assert (root / "access/roles.yaml").read_text("utf-8") == before
     assert shared(root) is None and network.served[443] == {}
     assert happened == ["restart phlo-api", "publish", "withdraw", "restart phlo-api"]
+
+
+@pytest.mark.parametrize("port", ["443", "8443"])
+def test_a_failed_change_leaves_the_address_as_it_was(
+    root: Path, network: Network, port: str
+) -> None:
+    _run("on", "--yes")
+    sharing, served = shared(root), dict(network.served[443])
+    network.fails = "once"
+    result = _run("on", "--yes", "--https-port", port)
+    assert result.exit_code == 1
+    assert "It said no. Observatory is still at https://shop.example.net." in result.output
+    assert shared(root) == sharing and network.served[443] == served
+    assert not network.served.get(8443)
+    # Nor does it claim that, when it could not put it back.
+    network.fails = True
+    result = _run("on", "--yes", "--https-port", port)
+    assert "Not everything could be put back" in result.output
+    assert shared(root) == sharing
+
+
+@pytest.mark.parametrize("command", [("off",), ("on", "--yes")])
+def test_a_damaged_file_can_be_repaired(
+    root: Path, network: Network, command: tuple[str, ...]
+) -> None:
+    _run("on", "--yes")
+    (root / RECORD).write_text("{", "utf-8")
+    assert "phlo share off" in _run("status").output
+    if command[0] == "on":
+        network.fails = True
+        assert _run(*command).exit_code == 1
+        # The API keeps asking people who they are.
+        assert (root / RECORD).exists()
+        (root / RECORD).write_text("{", "utf-8")
+        network.fails = False
+    assert _run(*command).exit_code == 0
+    assert (shared(root) is None) == (command[0] == "off")
+    assert bool(network.served[443]) == (command[0] == "on")
 
 
 def test_who_becomes_administrator(root: Path, network: Network) -> None:

@@ -86,8 +86,9 @@ This closes the address and signs everyone out. After that, Observatory only ans
 | `Your Tailscale network has no HTTPS yet` | Turn on **HTTPS Certificates**, as in step 2 |
 | `Tailscale does not let you change what it serves` | Run the command in step 3 |
 | `Tailscale has something else at port 443` | Add `--https-port 8443`. Your address will then end in `:8443` |
+| `.phlo/sharing.json is damaged` | Run `phlo share off`, and then `phlo share on` |
 | `Tailscale does not say who you are` | The device has a tag, so it does not belong to a person. Open the page from your own device |
-| `This project is not shared, and this computer's private address still leads to its Observatory` | The project came from a backup, or its `.phlo` folder is new. Run `phlo share on` or `phlo share off` |
+| `This project is not shared, and this computer's private address still leads to its Observatory` | The project came from a backup, its `.phlo` folder is new, or someone ran `tailscale serve` by hand. Run `phlo share on` or `phlo share off` |
 
 If you started `tailscaled` yourself and gave it a different socket, add `--set socket=/path/to/tailscaled.sock` to `phlo share on`.
 

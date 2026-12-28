@@ -14,6 +14,7 @@ from __future__ import annotations
 import ipaddress
 import json
 import shutil
+import socket
 import subprocess
 import sys
 from collections.abc import Mapping
@@ -145,11 +146,29 @@ class Tailscale:
             raise PrivateNetworkError("Tailscale gave an answer that phlo cannot read.")
         return answer
 
+    def _listens(self) -> bool:
+        """Whether Tailscale runs, where that can be seen. Its own program tries for 5 seconds."""
+        at = self._socket or (_SOCKET if _CONNECTIONS.exists() else None)
+        if at is None:
+            return True
+        with socket.socket(socket.AF_UNIX) as line:
+            line.settimeout(_SECONDS)
+            try:
+                line.connect(str(at))
+            except PermissionError:
+                return True
+            except OSError:
+                return False
+        return True
+
     def _run(self, *arguments: str) -> str:
+        program = _program()
+        if not self._listens():
+            raise PrivateNetworkError("Tailscale is not running on this computer.")
         at = (f"--socket={self._socket}",) if self._socket else ()
         try:
             done = subprocess.run(
-                [_program(), *at, *arguments],
+                [program, *at, *arguments],
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
@@ -167,7 +186,7 @@ class Tailscale:
                     "Tailscale does not let you change what it serves. Run this once, and try "
                     "again: sudo tailscale set --operator=$USER"
                 )
-            raise PrivateNetworkError(f"Tailscale did not do it: {said}")
+            raise PrivateNetworkError(f"Tailscale did not do it: {said.rstrip('.')}.")
         return done.stdout
 
 

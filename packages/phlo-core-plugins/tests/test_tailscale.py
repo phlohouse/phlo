@@ -66,6 +66,7 @@ class Fake:
 @pytest.fixture
 def program(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Fake:
     monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setattr(Tailscale, "_listens", lambda _self: True)
     return Fake(tmp_path)
 
 
@@ -105,6 +106,26 @@ def test_a_computer_that_cannot_have_an_address_says_what_to_do(
     program.says({"status": status})
     with pytest.raises(PrivateNetworkError, match=said):
         Tailscale().here()
+
+
+def test_a_tailscale_that_does_not_run_is_not_waited_for(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PATH", str(tmp_path))
+    program = Fake(tmp_path)
+    program.says({"serve": {}})
+    at = tmp_path / "s.sock"
+    tailscale = Tailscale(at)
+    with pytest.raises(PrivateNetworkError, match="not running"):
+        tailscale.published()
+    with socket.socket(socket.AF_UNIX) as daemon:
+        daemon.bind(str(at))
+        daemon.listen()
+        assert tailscale.published() == {}
+    # It has stopped, and left its socket behind.
+    with pytest.raises(PrivateNetworkError, match="not running"):
+        tailscale.published()
+    assert len(program.asked()) == 1
 
 
 def test_a_computer_without_tailscale_says_where_to_get_it(

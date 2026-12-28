@@ -15,6 +15,7 @@ from phlo.capabilities.private_networks import (
     NetworkHere,
     PrivateNetworkError,
 )
+from phlo.capabilities.registry import clear_capabilities
 from phlo.config import sharing as kept
 from phlo.config.project import clear_config_cache, get_configured_authentication_provider_name
 from phlo.config.sharing import Sharing, SharingUnreadableError
@@ -128,19 +129,40 @@ class Network:
         return NetworkHere("shop.example.net")
 
 
+DOOR = "http://127.0.0.1:4000/share/x"
+
+
 @pytest.mark.parametrize(
     ("served", "found"),
     [
-        ({443: {"/": "http://127.0.0.1:3001", "/phlo-sign-in": "x"}}, ("fake", 443)),
-        # The Observatory of another project, and something that phlo did not set up.
-        ({443: {"/": "http://127.0.0.1:3002", "/phlo-sign-in": "x"}}, None),
-        ({443: {"/": "http://127.0.0.1:3001"}}, None),
+        ({"/": "http://127.0.0.1:3001", "/phlo-sign-in": DOOR}, ("/", "/phlo-sign-in")),
+        # What is left after half of it was closed, and what someone typed by hand.
+        ({"/": "http://127.0.0.1:3001"}, ("/",)),
+        ({"/shop": "http://localhost:3001/", "/docs": "/srv/docs"}, ("/shop",)),
+        ({"/": "https+insecure://[::1]:4000/api"}, ("/",)),
+        # The Observatory of another project, another computer, and other things.
+        ({"/": "http://127.0.0.1:3002", "/phlo-sign-in": DOOR}, None),
+        ({"/": "http://192.0.2.1:3001"}, None),
+        ({"/": "hello", "/a": "http://127.0.0.1:x", "/b": "http://[", "/c": "/srv/3001"}, None),
         ({}, None),
         (None, None),
     ],
 )
 def test_an_address_that_still_leads_here_is_found(
-    monkeypatch: pytest.MonkeyPatch, served: dict | None, found: tuple[str, int] | None
+    root: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    served: dict[str, str] | None,
+    found: tuple[str, ...] | None,
 ) -> None:
-    monkeypatch.setattr(shares, "networks", lambda: {"fake": Network(served)})
-    assert shares.left_open(3001) == found
+    network = Network(None if served is None else {443: served})
+    monkeypatch.setattr(shares, "networks", lambda: {"fake": network})
+    assert [(one.port, one.paths) for one in shares.left_open(root)] == (
+        [(443, found)] if found else []
+    )
+
+
+def test_the_networks_are_known_while_the_file_is_damaged(root: Path) -> None:
+    (root / ".phlo").mkdir()
+    (root / kept.RECORD).write_text("{", "utf-8")
+    clear_capabilities("private_network")
+    assert "tailscale" in shares.networks()

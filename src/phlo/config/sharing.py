@@ -24,6 +24,8 @@ VISIT = Path(".phlo/state/shared-visit")
 #: The authentication provider that is used while a project is shared.
 PROVIDER = "shared"
 ISSUER = "phlo-share"
+#: Where the API signs people in. Nobody gets anything else there.
+DOORS = "/share/"
 SESSION_SECONDS = 12 * 3600
 _VISIT_EVERY = 60.0
 
@@ -52,7 +54,7 @@ class Sharing:
     @property
     def door(self) -> str:
         """The path of the API that signs people in. It is made from the key, which it hides."""
-        return f"/share/{self._derived('door')}"
+        return f"{DOORS}{self._derived('door')}"
 
     def _derived(self, purpose: str) -> str:
         return hmac.new(self.key.encode(), purpose.encode(), hashlib.sha256).hexdigest()

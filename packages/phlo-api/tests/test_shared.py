@@ -19,6 +19,7 @@ from phlo.config.project import clear_config_cache
 from phlo.config.sharing import RECORD, Sharing
 from phlo.infrastructure.sign_in import NO_AUTH_AUTHENTICATION
 
+from phlo_api import shared as api_shared
 from phlo_api.api.page_origin import why_not_from_here
 from phlo_api.shared import with_sharing
 
@@ -34,11 +35,16 @@ class Network:
         self.visits: Visitor | Exception = Visitor("ana@example.com", "Ana")
         self.asked: list[tuple[dict[str, str], Any]] = []
         self.served: dict[int, dict[str, str]] = {}
+        self.away = False
+        self.looked = 0
 
     def with_options(self, _options: dict[str, str]) -> Network:
         return self
 
     def published(self) -> dict[int, dict[str, str]]:
+        self.looked += 1
+        if self.away:
+            raise PrivateNetworkError("It is away.")
         return self.served
 
     def visitor(self, headers: dict[str, str], connection: Any) -> Visitor:
@@ -51,7 +57,8 @@ class Network:
 @pytest.fixture
 def network(monkeypatch: pytest.MonkeyPatch) -> Network:
     network = Network()
-    monkeypatch.setattr(shares, "networks", lambda: {"fake": network})
+    for module in (shares, api_shared):
+        monkeypatch.setattr(module, "networks", lambda: {"fake": network})
     return network
 
 
@@ -167,13 +174,35 @@ def test_an_address_that_was_left_open_leads_to_nobodys_lakehouse(
 ) -> None:
     shares.forget(root)
     network.served = {443: {"/": "http://127.0.0.1:3001", "/phlo-sign-in": "x"}}
-    refused = _browser(root).get("/open")
+    browser = _browser(root)
+    refused = browser.get("/open")
     assert refused.status_code == 503
+    assert browser.get("/health").status_code == 200
     assert "phlo share off" in refused.json()["error"]["message"]
     # A project with a sign-in of its own asks for it, wherever people come from.
     (root / "phlo.yaml").write_text("name: shop\nauthentication: {provider: jwt}\n", "utf-8")
     clear_config_cache()
     assert _browser(root).get("/open").status_code == 200
+
+
+def test_an_address_that_comes_later_is_noticed(
+    root: Path, network: Network, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shares.forget(root)
+    network.away = True
+    browser = _browser(root)
+    assert browser.get("/open").status_code == 200
+    # Tailscale starts after the API, and remembers what it served.
+    network.away = False
+    network.served = {443: {"/": "http://127.0.0.1:3001"}}
+    looked = network.looked
+    assert browser.get("/open").status_code == 200 and network.looked == looked
+    monkeypatch.setattr(api_shared, "_LOOK_EVERY", 0)
+    monkeypatch.setattr(api_shared, "_TIMES_AS_LONG", 0)
+    browser = _browser(root)
+    assert browser.get("/open").status_code == 503
+    network.served = {}
+    assert browser.get("/open").status_code == 200
 
 
 def test_no_page_of_a_shared_lakehouse_counts_as_this_computers(root: Path) -> None:

@@ -8,6 +8,8 @@ who asks. Someone without one gets a page that says so, and nothing else.
 
 from __future__ import annotations
 
+import asyncio
+import time
 from collections.abc import Callable
 from hmac import compare_digest
 from html import escape
@@ -25,7 +27,7 @@ from phlo.capabilities.private_networks import (
 from phlo.config.sharing import SESSION_SECONDS, Sharing, SharingUnreadableError, shared
 from phlo.logging import get_logger
 from phlo.rbac.config import RBACConfigLoader
-from phlo.sharing import COOKIE, SIGN_IN_PATH, left_open, network_of
+from phlo.sharing import COOKIE, SIGN_IN_PATH, left_open, network_of, networks
 from starlette.datastructures import MutableHeaders
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
@@ -35,19 +37,22 @@ logger = get_logger(__name__)
 #: Tells Observatory where someone who is not signed in has to go.
 SIGN_IN_HEADER = "phlo-sign-in"
 _OPEN_TO_ALL = {"/health"}
+_LOOK_EVERY = 5.0
+# How many times longer than the last look took its answer counts, when that is more.
+_TIMES_AS_LONG = 10
 _MOVED_ON = "How this project is shared has changed. Run phlo services restart phlo-api."
 
 
 def with_sharing(app: Any, root: Path) -> Any:
     """``app``, with the sign-in of a shared project, or closed when its address is left open."""
     sharing = shared(root)
-    closed = None if sharing else _why_closed(root)
+    watch = _LeftOpen(root) if sharing is None and _asks_nobody(root) else None
 
     async def guarded(scope: Any, receive: Any, send: Any) -> None:
         if scope["type"] != "http" or scope["path"] in _OPEN_TO_ALL:
             await app(scope, receive, send)
             return
-        if why := closed or _has_changed(root, sharing):
+        if why := _has_changed(root, sharing) or (await watch.why() if watch else None):
             said = {"code": "backend_unavailable", "message": why}
             await JSONResponse({"error": said}, status_code=503)(scope, receive, send)
             return
@@ -63,20 +68,49 @@ def with_sharing(app: Any, root: Path) -> Any:
     return guarded
 
 
-def _why_closed(root: Path) -> str | None:
-    """Why nobody may come in: a network still leads here, and nobody has to say who they are."""
-    from phlo.config.project import get_configured_authentication_provider_name
-    from phlo.infrastructure.sign_in import observatory_port
+class _LeftOpen:
+    """Whether a network still leads to a project that is not shared.
 
-    if (get_configured_authentication_provider_name(root) or "static").lower() != "static":
-        return None
-    if (found := left_open(observatory_port(root))) is None:
-        return None
-    logger.error("shared_address_left_open", network=found[0], port=found[1])
-    return (
-        "This project is not shared, and this computer's private address still leads to its "
-        "Observatory. Run phlo share off to close the address, or phlo share on to share it."
-    )
+    Its programs come and go while the API runs, and an address can be made by hand. So the
+    answer counts for a few seconds only, and a request that comes later waits for a new one.
+    """
+
+    def __init__(self, root: Path) -> None:
+        self._root = root
+        self._networks = networks()
+        self._one_at_a_time = asyncio.Lock()
+        self._why: str | None = None
+        self._until = 0.0
+
+    async def why(self) -> str | None:
+        """Why nobody may come in, or None when only this computer gets here."""
+        if not self._networks:
+            return None
+        async with self._one_at_a_time:
+            began = time.monotonic()
+            if began >= self._until:
+                self._why = await run_in_threadpool(self._look)
+                ended = time.monotonic()
+                # One that is slow to answer must not hold up every request.
+                self._until = ended + max(_LOOK_EVERY, _TIMES_AS_LONG * (ended - began))
+            return self._why
+
+    def _look(self) -> str | None:
+        found = left_open(self._root, self._networks)
+        if not found:
+            return None
+        logger.error("shared_address_left_open", network=found[0].name, port=found[0].port)
+        return (
+            "This project is not shared, and this computer's private address still leads to its "
+            "Observatory. Run phlo share off to close the address, or phlo share on to share it."
+        )
+
+
+def _asks_nobody(root: Path) -> bool:
+    """Whether everyone who gets to the API is the administrator, as in a project of one's own."""
+    from phlo.config.project import get_configured_authentication_provider_name
+
+    return (get_configured_authentication_provider_name(root) or "static").lower() == "static"
 
 
 def _has_changed(root: Path, sharing: Sharing | None) -> str | None:

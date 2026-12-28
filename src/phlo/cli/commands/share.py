@@ -96,9 +96,9 @@ def share_on(
     except PrivateNetworkError as exc:
         raise user_error(str(exc), reason_code="private_network_unavailable") from exc
     try:
-        before = shared(root)
+        before, damaged = shared(root), False
     except SharingUnreadableError:
-        before = None
+        before, damaged = None, True
     address = here.name if https_port == _HTTPS else f"{here.name}:{https_port}"
     sharing = Sharing(
         network=name,
@@ -116,10 +116,21 @@ def share_on(
     undo: list[Callable[[], object]] = []
     with progress_on_stderr(output_json):
         try:
-            if before is not None and before != sharing:
-                _close(root, before)
+            if before is not None:
+                undo.append(lambda: _open(root, before))
+                if before != sharing:
+                    _close(root, before)
             _write_access(root, access, undo)
-            undo.append(lambda: (forget(root), _restart_api(root)))
+
+            def remember_again() -> None:
+                if before is not None:
+                    keep(root, before)
+                elif not damaged:
+                    forget(root)
+                # What was damaged stays replaced, so that the API still asks who people are.
+                _restart_api(root)
+
+            undo.append(remember_again)
             keep(root, sharing)
             # First the API asks everyone who they are, and only then can they come.
             _restart_api(root)
@@ -127,10 +138,11 @@ def share_on(
             undo.append(lambda: chosen.withdraw(https_port, tuple(targets)))
             chosen.publish(https_port, targets)
         except BaseException as exc:
-            _undo(undo)
+            undone = _undo(undo)
             if isinstance(exc, PrivateNetworkError):
                 raise user_error(
-                    f"{exc} Nothing is shared.", reason_code="private_network_unavailable"
+                    f"{exc} {_what_is_left(before, whole=undone and not damaged)}",
+                    reason_code="private_network_unavailable",
                 ) from exc
             raise
     if not output_json:
@@ -159,8 +171,7 @@ def share_off(output_json: bool) -> None:
     """
     from phlo.capabilities.private_networks import PrivateNetworkError
     from phlo.config.sharing import RECORD, SharingUnreadableError, shared
-    from phlo.infrastructure.sign_in import observatory_port
-    from phlo.sharing import SIGN_IN_PATH, forget, left_open, networks
+    from phlo.sharing import forget, left_open
 
     root = Path.cwd()
     try:
@@ -171,9 +182,9 @@ def share_off(output_json: bool) -> None:
         try:
             if sharing is not None:
                 _close(root, sharing)
-            found = left_open(observatory_port(root))
-            if found is not None:
-                networks()[found[0]].withdraw(found[1], ("/", SIGN_IN_PATH))
+            found = left_open(root)
+            for address in found:
+                address.close()
         except PrivateNetworkError as exc:
             # Whoever comes by the address would be the administrator.
             raise user_error(
@@ -185,7 +196,7 @@ def share_off(output_json: bool) -> None:
                 ],
                 reason_code="private_network_unavailable",
             ) from exc
-        if sharing is not None or damaged or found is not None:
+        if sharing is not None or damaged or found:
             forget(root)
             _restart_api(root)
             said = "Observatory answers only this computer now."
@@ -204,8 +215,7 @@ def share_status(output_json: bool) -> None:
     """
     from phlo.capabilities.private_networks import PrivateNetworkError
     from phlo.config.sharing import SharingUnreadableError, last_visit, shared
-    from phlo.infrastructure.sign_in import observatory_port
-    from phlo.sharing import left_open, network_of, networks
+    from phlo.sharing import left_open, network_of
 
     root = Path.cwd()
     try:
@@ -213,9 +223,9 @@ def share_status(output_json: bool) -> None:
     except SharingUnreadableError as exc:
         raise user_error(str(exc), run="phlo share off") from exc
     if sharing is None:
-        if (found := left_open(observatory_port(root))) is not None:
+        if found := left_open(root):
             raise user_error(
-                f"Observatory is not shared, and the {networks()[found[0]].title} address of this "
+                f"Observatory is not shared, and the {found[0].network.title} address of this "
                 "computer still leads to it, so it answers nobody",
                 details=["phlo share on shares it again."],
                 run="phlo share off",
@@ -439,14 +449,31 @@ def _close(root: Path, sharing: Sharing) -> None:
     network_of(sharing).withdraw(sharing.port, tuple(_targets(root, sharing)))
 
 
-def _undo(steps: list[Callable[[], object]]) -> None:
+def _open(root: Path, sharing: Sharing) -> None:
+    from phlo.sharing import network_of
+
+    network_of(sharing).publish(sharing.port, _targets(root, sharing))
+
+
+def _what_is_left(before: Sharing | None, *, whole: bool) -> str:
+    """How things stand after a change that failed."""
+    if not whole:
+        return "Not everything could be put back. Run phlo share status to see how it stands."
+    return f"Observatory is still at {before.url}." if before else "Nothing is shared."
+
+
+def _undo(steps: list[Callable[[], object]]) -> bool:
+    """Take back what was done, last step first, and say whether all of it worked."""
     from phlo.logging import get_logger
 
+    whole = True
     for step in reversed(steps):
         try:
             step()
         except Exception as exc:  # noqa: BLE001  # reason: the other steps still have to be undone
             get_logger(__name__).warning("share_undo_failed", error=str(exc))
+            whole = False
+    return whole
 
 
 def _running(root: Path) -> set[str]:

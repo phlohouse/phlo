@@ -13,10 +13,13 @@ The file is about this computer and not about the project, so it is not in Git.
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from phlo.capabilities.private_networks import PrivateNetwork, PrivateNetworkError
-from phlo.config.sharing import RECORD, VISIT, Sharing
+from phlo.config.sharing import DOORS, RECORD, VISIT, Sharing
 
 #: Where the address passes on to the API. Every other path leads to Observatory.
 SIGN_IN_PATH = "/phlo-sign-in"
@@ -45,12 +48,18 @@ def forget(root: Path) -> None:
 
 
 def networks() -> dict[str, PrivateNetwork]:
-    """The networks of the installed packages, by name."""
-    from phlo.application.discovery import discover_capabilities
+    """The networks of the installed packages, by name.
+
+    This looks at packages only. ``phlo share off`` has to work while the file that says how
+    the project is shared is damaged, and the sign-in of the project cannot be set up then.
+    """
+    from phlo.application.discovery import discover_resources
     from phlo.capabilities.registry import get_capability_registry
 
-    discover_capabilities()
-    return {spec.name: spec.provider for spec in get_capability_registry().list("private_network")}
+    registry = get_capability_registry()
+    if not registry.list("private_network"):
+        discover_resources()
+    return {spec.name: spec.provider for spec in registry.list("private_network")}
 
 
 def network_of(sharing: Sharing) -> PrivateNetwork:
@@ -61,25 +70,62 @@ def network_of(sharing: Sharing) -> PrivateNetwork:
     return known[sharing.network].with_options(sharing.options)
 
 
-def left_open(observatory_port: int) -> tuple[str, int] | None:
-    """A network, and its port, whose address still leads here though this project does not say it is shared.
+@dataclass(frozen=True, slots=True)
+class LeftOpen:
+    """An address that leads here, though this project does not say that it is shared."""
 
-    A restored backup, a new ``.phlo`` folder or another project at the same port can do
-    that. Without this check, everyone in the network would be the administrator.
+    name: str
+    network: PrivateNetwork
+    port: int
+    paths: tuple[str, ...]
+
+    def close(self) -> None:
+        """Have the network pass nothing on to this project any more."""
+        self.network.withdraw(self.port, self.paths)
+
+
+def left_open(root: Path, among: Mapping[str, PrivateNetwork] | None = None) -> list[LeftOpen]:
+    """The addresses whose visitors get to Observatory or the API of this project.
+
+    A restored backup, a new ``.phlo`` folder, another project at the same port or a command
+    typed by hand can do that. Without this check, everyone in the network would be the
+    administrator while the project is not shared. ``among`` is what :func:`networks` said,
+    for a caller that asks often.
     """
+    from phlo.infrastructure.sign_in import api_port, observatory_port
     from phlo.logging import get_logger
 
-    for name, network in networks().items():
+    ports = {observatory_port(root), api_port(root)}
+    found = []
+    for name, network in (networks() if among is None else among).items():
         try:
             published = network.published()
         except PrivateNetworkError as exc:
-            # Not there, or not running: then it passes nothing on either.
+            # Not there, or not running: then it passes nothing on just now either.
             get_logger(__name__).debug("private_network_away", network=name, reason=str(exc))
             continue
         for port, targets in published.items():
-            if SIGN_IN_PATH in targets and targets.get("/") == target_of(observatory_port):
-                return name, port
-    return None
+            if any(_leads_to(target, ports) for target in targets.values()):
+                paths = tuple(
+                    path
+                    for path, target in targets.items()
+                    if path == SIGN_IN_PATH or _leads_to(target, ports)
+                )
+                found.append(LeftOpen(name, network, port, paths))
+    return found
+
+
+def _leads_to(target: str, ports: set[int]) -> bool:
+    """Whether this is one of these ports of this computer, however it is written."""
+    try:
+        parts = urlsplit(target)
+        port = parts.port
+    except ValueError:
+        return False
+    host = parts.hostname or ""
+    if port not in ports or parts.path.startswith(DOORS):
+        return False
+    return host in {"localhost", "::1"} or host.startswith("127.")
 
 
 def target_of(port: int, path: str = "") -> str:
