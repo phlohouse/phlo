@@ -15,7 +15,7 @@ from pyarrow import fs
 from phlo_ducklake.resource import DuckLakeResource
 from phlo_ducklake.settings import DuckLakeSettings
 
-MINIO = "ghcr.io/phlohouse/phlo-minio:0.17.6"
+MINIO = "ghcr.io/phlohouse/phlo-minio:0.17.7"
 KEY_ID = "phlotest"
 SECRET = "phlotest-secret-key"
 BUCKET = "lake"
