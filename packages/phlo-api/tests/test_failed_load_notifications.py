@@ -229,6 +229,32 @@ def test_an_alert_about_a_table_of_someone_else_is_not_for_you(inbox, raised) ->
     assert len(inbox.show()["items"]) == 4
 
 
+def test_what_someone_turned_off_is_no_news_until_it_is_on_again(
+    inbox, raised, tmp_path, monkeypatch
+) -> None:
+    inbox.house.ran("r1", "shop_0", 30, failed=DOWN.format("0"))
+    raised("check_failed", "Late: shop_1", subject="shop_1")
+    raised("load_unusual", "Unusual load: shop_2", subject="shop_2")
+    assert inbox.show()["unread"] == 3
+    files = [tmp_path / f"descriptions/shop_{number}.yml" for number in (0, 1)]
+    files[0].parent.mkdir()
+    for file in files:
+        file.write_text(f"table: {file.stem}\nturned_off: true\n")
+    [item] = inbox.show()["items"]
+    assert item["title"] == "Unusual load: shop_2"
+
+    # The project's files still say so while the orchestrator cannot be asked.
+    async def away(*_: Any) -> None:
+        raise BackendUnavailableError("The orchestrator is away.")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(notifications, "read_scene", away)
+        assert [item["title"] for item in inbox.show()["items"]] == ["Unusual load: shop_2"]
+    for file in files:
+        file.unlink()
+    assert inbox.show()["unread"] == 3
+
+
 def test_incidents_still_show_when_the_runs_cannot_be_read(inbox, raised, monkeypatch) -> None:
     async def away(*_: Any) -> None:
         raise BackendUnavailableError("The orchestrator is away.")

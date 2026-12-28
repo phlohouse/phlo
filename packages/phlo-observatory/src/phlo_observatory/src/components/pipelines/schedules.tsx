@@ -17,7 +17,9 @@ function stateText(schedule: JobSchedule) {
 /** The times in words where they fit, and otherwise what the schedule is called. */
 function startsWhen({ id, cron }: JobSchedule) {
   const words = cron && describeCron(cron)
-  return words && words !== cron ? words : formatJobLabel(id)
+  const said = words && words !== cron ? words : formatJobLabel(id)
+  // Its times follow, so a name that is only those would say them twice.
+  return said === cron ? null : <span title={id}>{said}: </span>
 }
 
 /** One line per cron: an automation lists the assets it starts, a schedule itself. */
@@ -36,7 +38,7 @@ export function JobSchedules({ schedules }: { schedules: Array<JobSchedule> }) {
             ))
           : [
               <li key={schedule.id}>
-                <span title={schedule.id}>{startsWhen(schedule)}</span>:{' '}
+                {startsWhen(schedule)}
                 {cronText(schedule) ?? 'custom timing'} · {stateText(schedule)}
               </li>,
             ],

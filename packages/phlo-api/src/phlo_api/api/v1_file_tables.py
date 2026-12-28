@@ -68,6 +68,7 @@ from phlo_api.api.operation_controls import (
 from phlo_api.api.v1 import _target, is_allowed
 from phlo_api.errors import (
     BackendUnavailableError,
+    BadGatewayError,
     ConflictError,
     NotFoundError,
     UnprocessableInputError,
@@ -496,6 +497,20 @@ async def _asset(request: Request, env: Environment, asset_id: str) -> v1_assets
     return next((asset for asset in assets if asset.id == asset_id), None)
 
 
+async def _shown(request: Request, env: Environment, spec: CsvTable) -> FileTable:
+    """The table as its page shows it. Nobody waits for files while it is turned off."""
+    view = await asyncio.to_thread(_view, request, env, spec)
+    if not view.files_late:
+        return view
+    try:
+        asset = await _asset(request, env, view.asset_id)
+    except (BackendUnavailableError, BadGatewayError, NotFoundError):
+        logger.warning("turned_off_not_known", table=spec.table, exc_info=True)
+        return view
+    off = asset is not None and asset.turned_off
+    return view.model_copy(update={"files_late": not off})
+
+
 async def _relation_taken(env: Environment, target: EnvironmentTarget, table: str) -> bool:
     try:
         known = await engine_columns.read_columns(env, target)
@@ -537,10 +552,10 @@ def v1_file_tables(request: Request, env: Environment = Query()) -> FileTables:
 
 
 @router.get("/file-tables/{table}", response_model=FileTable)
-def v1_file_table(request: Request, table: str, env: Environment = Query()) -> FileTable:
+async def v1_file_table(request: Request, table: str, env: Environment = Query()) -> FileTable:
     """One table made from files, with every row checked against its rules again."""
     _target(request, env)
-    return _view(request, env, _spec(table))
+    return await _shown(request, env, await asyncio.to_thread(_spec, table))
 
 
 @router.post("/uploads/samples/orders", response_model=uploads.CsvUploadView, status_code=201)
@@ -642,7 +657,7 @@ async def v1_file_table_create(
             if isinstance(exc, WorkflowAuthoringError):
                 raise UnprocessableInputError(str(exc)) from exc
             raise
-    view = await asyncio.to_thread(_view, request, env, spec)
+    view = await _shown(request, env, spec)
     _audited(
         auth,
         "file_table.create",
@@ -702,10 +717,10 @@ async def v1_file_table_checks(
     auth = uploads._upload_auth(request)
     if payload.try_it:
         tried = _with_checks(_spec(table), payload.checks)
-        return await asyncio.to_thread(_view, request, env, tried)
+        return await _shown(request, env, tried)
     async with _change(env, table):
         spec = _with_checks(_spec(table), payload.checks)
-        view = await asyncio.to_thread(_view, request, env, spec)
+        view = await _shown(request, env, spec)
         _save(spec)
     checks = [check.model_dump() for check in payload.checks]
     _audited(auth, "file_table.checks", table, {"checks": checks}, {"saved": True})
@@ -731,7 +746,7 @@ async def v1_file_table_schedule(
             _save(before)
             raise
     _audited(auth, "file_table.schedule", table, payload.model_dump(), {"saved": True})
-    return await asyncio.to_thread(_view, request, env, spec)
+    return await _shown(request, env, spec)
 
 
 @router.put("/file-tables/{table}/expectation", response_model=FileTable)
@@ -745,7 +760,7 @@ async def v1_file_table_expectation(
         spec = _changed(_spec(table), expect_within_hours=payload.within_hours)
         _save(spec)
     _audited(auth, "file_table.expectation", table, payload.model_dump(), {"saved": True})
-    return await asyncio.to_thread(_view, request, env, spec)
+    return await _shown(request, env, spec)
 
 
 def _require_cron(value: str) -> None:
@@ -801,7 +816,7 @@ async def _add_file(
         {"file": name, "checksum": hashlib.sha256(data).hexdigest(), "replace": replace},
         {"saved": True},
     )
-    return await asyncio.to_thread(_view, request, env, spec)
+    return await _shown(request, env, spec)
 
 
 @router.post("/file-tables/{table}/practice", response_model=FileTable, status_code=201)
@@ -813,7 +828,7 @@ async def v1_file_table_practice(
     auth = uploads._upload_auth(request)
     async with _change(env, table):
         spec = _spec(table)
-        view = await asyncio.to_thread(_view, request, env, spec)
+        view = await _shown(request, env, spec)
         if not view.can_practise:
             raise ConflictError(
                 "Only a table made from the sample orders has a file to practise on."
@@ -838,7 +853,7 @@ async def v1_file_table_set_aside(
         spec = await asyncio.to_thread(_with_aside, _spec(table), payload.rows)
         _save(spec)
     _audited(auth, "file_table.set_aside", table, payload.model_dump(), {"saved": True})
-    return await asyncio.to_thread(_view, request, env, spec)
+    return await _shown(request, env, spec)
 
 
 def _with_aside(spec: CsvTable, given: list[BadRow] | None) -> CsvTable:

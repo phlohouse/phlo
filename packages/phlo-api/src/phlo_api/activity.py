@@ -20,6 +20,7 @@ from typing import Annotated, Any, Literal
 from anyio.to_thread import run_sync
 from fastapi import Query, Request
 from phlo.capabilities.asset_roles import DESCRIPTION_TAG, GENERATED, tag_list_declares
+from phlo.descriptions import Described, described, project_descriptions
 from phlo.load_sizes import LoadSize, sizes
 from phlo.logging import get_logger
 from phlo.orchestrators.backfills import BackfillIdentity, backfill_of
@@ -470,6 +471,10 @@ class Grid:
 _INVENTORY_KEPT = 300
 _histories: dict[tuple[str, str], RunHistory[Run]] = {}
 _inventories: Kept[dict[str, Table]] = Kept(fresh=30, kept=_INVENTORY_KEPT)
+# What the kept lists of tables were read with. It is another object once a file changed.
+_descriptions: Mapping[str, Described] | None = None
+# The name in the store of each table that was ever read, which a file can call it by.
+_relations: dict[str, str | None] = {}
 # A finished run's error does not change, so each is asked for once.
 _orchestrator_reasons: dict[tuple[str, str, str], Reason] = {}
 
@@ -573,11 +578,32 @@ async def inventory(
 
     Listing hundreds of tables takes the orchestrator seconds. A list a few
     minutes old still says which team a table belongs to, so it is used while
-    a newer one is read.
+    a newer one is read. What the project's ``descriptions/`` say counts at once,
+    also when a command or an editor wrote it: a table that was turned off must
+    not be called stopped until the list is read again.
     """
-    return await _inventories.get(
+    global _descriptions  # noqa: PLW0603  # Reason: what the kept lists were read with.
+    said = await run_sync(project_descriptions, project_root())
+    if said is not _descriptions:
+        _descriptions = said
+        _inventories.forget()
+    tables = await _inventories.get(
         (target.dagster_location, target.nessie_ref), lambda: _read_inventory(request, env, allowed)
     )
+    _relations.update((asset, table.relation) for asset, table in tables.items())
+    return tables
+
+
+def turned_off_when_last_read(root: Path) -> set[str]:
+    """What the project turns off now, by the tables that were last read.
+
+    For when the orchestrator cannot be asked which table goes by which name.
+    """
+    return {
+        asset
+        for asset, relation in _relations.items()
+        if (said := described(root, relation, asset)) is not None and said.turned_off
+    }
 
 
 def is_gone(tables: Mapping[str, Table], run: Run, asset: str) -> bool:
