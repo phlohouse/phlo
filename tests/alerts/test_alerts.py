@@ -17,7 +17,7 @@ from phlo.alerts import AlertDeliveryError, AlertEvent, AlertsConfigError
 from phlo.capabilities import AlertDestinationSpec, AlertSourceSpec
 from phlo.capabilities.alerts import AlertKind
 from phlo.capabilities.registry import clear_capabilities, register_capability
-from phlo.config.env import use_project_root
+from phlo.capabilities.specs import AssetSpec
 from phlo.config.project import ProjectConfigError, clear_config_cache, load_project_model
 from phlo.failed_rows import rows_text
 
@@ -418,6 +418,8 @@ def test_project_code_services_join_the_alerts_proxy_network(tmp_path: Path) -> 
 
 
 def test_late_files_alert_once_until_a_new_one_arrives(tmp_path: Path) -> None:
+    named = {"phlo/relation": "raw.orders", "table_name": "orders", "source_name": "inbox/orders"}
+    register_capability("asset", AssetSpec("dlt_orders", "files", None, metadata=named))
     from phlo.operations.csv_table import CsvTable, contract_path, contract_text
 
     spec = CsvTable.model_validate(
@@ -439,15 +441,14 @@ def test_late_files_alert_once_until_a_new_one_arrives(tmp_path: Path) -> None:
     two_days_ago = file.stat().st_mtime - 2 * 86400
     os.utime(file, (two_days_ago, two_days_ago))
     [event], state = alerts.late_file_events(tmp_path, {})
-    assert (event.kind, event.subject) == ("check_failed", "orders")
+    assert (event.kind, event.subject) == ("check_failed", "dlt_orders")
     assert alerts.late_file_events(tmp_path, state)[0] == []
 
-    # Nobody waits for the files of a table that someone turned off.
-    off = tmp_path / "descriptions/bronze.orders.yml"
+    # Nobody waits for the files of a table that someone turned off, whatever its schema is.
+    off = tmp_path / "descriptions/raw.orders.yml"
     off.parent.mkdir()
-    off.write_text("table: bronze.orders\nturned_off: true\n")
-    with use_project_root(tmp_path):
-        assert alerts.late_file_events(tmp_path, {})[0] == []
+    off.write_text("table: raw.orders\nturned_off: true\n")
+    assert alerts.late_file_events(tmp_path, {})[0] == []
     off.unlink()
 
     # A table that cannot be read does not forget what was said about it.

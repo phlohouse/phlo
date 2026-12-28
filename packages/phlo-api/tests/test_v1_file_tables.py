@@ -215,7 +215,7 @@ def test_a_schedule_is_a_time_and_goes_back_when_the_project_cannot_be_read(lake
     assert lake.client.get(_url()).json()["schedule"] == "0 7 * * *"
 
 
-def test_a_new_file_is_expected_and_the_page_says_when_it_is_late(lake):
+def test_a_new_file_is_expected_and_the_page_says_when_it_is_late(lake, monkeypatch):
     _create(lake)
     before = lake.client.get(_url()).json()
     assert (before["expect_within_hours"], before["files_late"]) == (None, False)
@@ -226,6 +226,12 @@ def test_a_new_file_is_expected_and_the_page_says_when_it_is_late(lake):
     assert (saved["expect_within_hours"], saved["files_late"]) == (24, False)
     [file] = (lake.root / saved["folder"]).glob("*.csv")
     os.utime(file, (0, 0))
+    assert lake.client.get(_url()).json()["files_late"] is True
+    off = SimpleNamespace(id="dlt_orders", turned_off=True)
+    monkeypatch.setattr(v1_assets, "_assets", AsyncMock(return_value=[off]))
+    assert lake.client.get(_url()).json()["files_late"] is False
+    away = AsyncMock(side_effect=BackendUnavailableError("The orchestrator is away."))
+    monkeypatch.setattr(v1_assets, "_assets", away)
     assert lake.client.get(_url()).json()["files_late"] is True
     lake.client.put(_url("/expectation"), json={"within_hours": None})
     assert lake.client.get(_url()).json()["files_late"] is False

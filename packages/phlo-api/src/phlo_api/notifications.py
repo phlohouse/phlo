@@ -38,6 +38,7 @@ from phlo_api.activity import (
     Scene,
     failure_reasons,
     read_scene,
+    turned_off_when_last_read,
 )
 from phlo_api.api.operation_controls import project_root
 from phlo_api.api.v1 import _target, _targets
@@ -385,7 +386,9 @@ async def _read_news(
     except (BackendUnavailableError, BadGatewayError, NotFoundError):
         # What happened to incidents is kept elsewhere, and still counts.
         logger.warning("notifications_without_loads", env=env, exc_info=True)
-        return [*_alerts(None, None, events)], False
+        off = await run_sync(turned_off_when_last_read, project_root())
+        standing = [event for event in events if (event.subject or "").replace(".", "/") not in off]
+        return [*_alerts(None, None, standing)], False
     names = [*incidents._own_names(request), *_own_groups(request)]
     mine = _mine(scene, view, names, teams)
     return [*_failed_loads(scene, mine), *_alerts(scene, mine, events)], True

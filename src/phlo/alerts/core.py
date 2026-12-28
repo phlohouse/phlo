@@ -28,6 +28,7 @@ from phlo.logging_context import get_logger
 
 if TYPE_CHECKING:
     from phlo.config_schema import AlertsConfig
+    from phlo.operations.csv_table import CsvTable
 
 logger = get_logger(__name__)
 
@@ -378,21 +379,24 @@ def approval_events(
     return events, {"waiting": waiting}
 
 
-def _loaded_from_files(table: str) -> tuple[str, bool]:
+def _loaded_from_files(root: Path, table: CsvTable) -> tuple[str, bool]:
     """The asset that loads a table made from files, and whether someone turned it off."""
     from phlo.capabilities.registry import get_capability_registry
-    from phlo.orchestrators.turned_off import says_off
+    from phlo.descriptions import described
 
-    relation = f"bronze.{table}"
-    asset = next(
+    spec = next(
         (
-            spec.key
+            spec
             for spec in get_capability_registry().list("asset")
-            if spec.metadata.get("phlo/relation") == relation
+            if spec.metadata.get("table_name") == table.table
+            and spec.metadata.get("source_name") == table.folder
         ),
-        table,
+        None,
     )
-    return asset, says_off(asset, relation)
+    if spec is None:
+        return table.table, False
+    said = described(root, spec.metadata.get("phlo/relation"), spec.key)
+    return spec.key, said is not None and said.turned_off
 
 
 def late_file_events(
@@ -416,7 +420,7 @@ def late_file_events(
             continue
         if overdue is None:
             continue
-        asset, off = _loaded_from_files(spec.table)
+        asset, off = _loaded_from_files(project_root, spec)
         if off:
             continue
         since = overdue.since.isoformat(timespec="seconds")
