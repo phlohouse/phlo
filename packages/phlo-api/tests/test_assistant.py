@@ -1913,6 +1913,7 @@ def test_the_chat_goes_on_when_an_offer_was_done(
 
     waiting.change("a" * 32, fail)
     second = _finished(viewer, viewer.post(asks, json=after))
+    assert second["state"] == "done", second
     assert (second["goes_on"], second["text"]) == (True, "Run a command: ls: did not work")
     said = [turn.text for turn in model.asked[0].turns]
     assert "You offered: Run a command: ls. They pressed it. It is failed." in said[1]

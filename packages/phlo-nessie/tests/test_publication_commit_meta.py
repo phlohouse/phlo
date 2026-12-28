@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import itertools
 import json
+from types import SimpleNamespace
 from typing import Any
 from urllib.parse import unquote, urlparse
 
@@ -276,7 +277,7 @@ def moved(monkeypatch) -> tuple[Nessie, NessieResource]:
     server.commits["N"] = {"parents": ["T"], "meta": {}}
     server.refs["main"] = "N"
     server.install(monkeypatch)
-    monkeypatch.setattr("phlo_nessie.resource.time.sleep", lambda _seconds: None)
+    monkeypatch.setattr("phlo_nessie.resource.time", SimpleNamespace(sleep=lambda _seconds: None))
     return server, NessieResource("http://nessie")
 
 
@@ -395,7 +396,7 @@ def test_a_request_is_sent_three_times_before_it_fails(moved, monkeypatch, lost)
         return server.get(url, **given)
 
     monkeypatch.setattr(requests, "get", get)
-    monkeypatch.setattr("phlo_nessie.resource.time.sleep", waits.append)
+    monkeypatch.setattr("phlo_nessie.resource.time", SimpleNamespace(sleep=waits.append))
     if lost < 3:
         assert nessie.get_branch_hash("main") == "N"
     else:
