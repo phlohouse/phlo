@@ -240,9 +240,10 @@ def test_a_running_launch_notices_the_request(shop, published, monkeypatch):
 
     monkeypatch.setattr(engine, "CANCEL_CHECK_SECONDS", 0.0)
     published.broken["body"] = slow
-    threading.Thread(
+    asking = threading.Thread(
         target=lambda: begun.wait(20) and ask(published.cancel(launched.run_id)), daemon=True
-    ).start()
+    )
+    asking.start()
     seen: list[Any] = []
 
     class Left(BaseException):
@@ -256,6 +257,8 @@ def test_a_running_launch_notices_the_request(shop, published, monkeypatch):
     monkeypatch.setattr(engine, "_stop", stop)
     with pytest.raises(Left):
         shop.run(launch["launch_id"])
+    # It can still hold a connection, which closing the store at the end leaves open.
+    asking.join(20)
     assert seen == [(engine.signal.SIGINT, "Cancelled from the Observatory")]
 
 
