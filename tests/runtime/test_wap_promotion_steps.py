@@ -810,6 +810,7 @@ def test_cli_wap_discard_json_error_and_approved_start_new_session(
 
     # phlo approved run launches child in its own session so timeouts kill cleanly.
     seen_popen: dict[str, Any] = {}
+    killed: list[tuple[int, int]] = []
 
     class FakeProc:
         pid = 12345
@@ -823,9 +824,11 @@ def test_cli_wap_discard_json_error_and_approved_start_new_session(
 
     monkeypatch.setattr(approved_cmd, "_root", lambda: tmp_path)
     monkeypatch.setattr(subprocess, "Popen", fake_popen)
+    monkeypatch.setattr("os.killpg", lambda pgid, sig: killed.append((pgid, int(sig))))
     res = CliRunner().invoke(approved_cmd.approved_group, ["run"], input="echo ok\n")
     assert res.exit_code == 0
     assert seen_popen.get("start_new_session") is True
+    assert killed and killed[0][0] == 12345
 
 
 def test_finalize_snapshot_promotion_marks_evidence_unknown_when_reconciliation_fails(

@@ -111,12 +111,13 @@ def test_publish_marts_creates_schema_and_applies_masking_policy(monkeypatch) ->
         "info",
         lambda event, **kw: logged.append((event, kw)),
     )
+    seen_policies: list[Any] = []
     monkeypatch.setattr(publishing, "_protecting_policy", lambda policies, ref: _FakePolicy())
     monkeypatch.setattr(publishing, "_publishing_policies", lambda: [_FakePolicy()])
     monkeypatch.setattr(
         publishing,
         "_copy_table",
-        lambda **kw: (len(trino.rows), len(trino.columns)),
+        lambda **kw: seen_policies.append(kw["policy"]) or (len(trino.rows), len(trino.columns)),
     )
 
     stats = publishing.publish_marts_to_postgres(
@@ -132,6 +133,9 @@ def test_publish_marts_creates_schema_and_applies_masking_policy(monkeypatch) ->
     assert postgres.commits >= 1
     assert stats["customers"].row_count == 1
     assert stats["customers"].column_count == 2
+    assert len(seen_policies) == 1
+    assert seen_policies[0].table == "marts.customers"
+    assert seen_policies[0].column_masks == {"email": "'***'"}
     masked_events = [kw for event, kw in logged if event == "trino_publish_table_masked"]
     assert len(masked_events) == 1
     assert masked_events[0]["masked_columns"] == ["email"]

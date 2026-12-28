@@ -11,10 +11,11 @@ from phlo_dbos import wap
 
 def test_could_not_stage_records_failed_request_report(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
-    launch = {"launch_id": "abc123", "plan": {"logical_run_id": "request-abc123"}}
+    launch = {"launch_id": "abc123", "plan": {"wap_run_id": "request-abc123"}}
     lid = wap.logical_run_id(launch)
+    assert lid == "request-abc123"
     wap.could_not_stage(launch, RuntimeError("catalog offline"))
-    report = WapEvidence(tmp_path).read_report(lid)
+    report = WapEvidence(tmp_path).read_report("request-abc123")
     assert report is not None
     assert report["status"] in {"launch_rejected", "launch_failed", "failed"}
     assert "catalog offline" in str(report.get("launch_error") or "")
