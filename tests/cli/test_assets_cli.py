@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner, Result
 
+from phlo.changes import live, records
 from phlo.cli.commands import assets, exports
 from phlo.descriptions import described
 
@@ -71,6 +72,8 @@ def test_a_whole_schedule_goes_off_and_on(project: Path) -> None:
         "turned": "off",
         "assets": ["orders", "sales"],
         "changed": ["orders", "sales"],
+        "change": "assets-1",
+        "state": "live",
     }
     # The schedule is still known, though nothing is on it now.
     _run("on", "--cron", "0 6 * * *")
@@ -80,6 +83,27 @@ def test_a_whole_schedule_goes_off_and_on(project: Path) -> None:
 def test_a_selection_chooses_them(project: Path) -> None:
     _run("off", "sales+")
     assert _off(project) == ["report", "sales"]
+
+
+def test_it_can_be_undone_like_any_change(project: Path) -> None:
+    _run("off", "sales")
+    change = records.get(project, "sales-1")
+    assert (change.note, records.state_of(change, records.outcome(project, "sales-1"))) == (
+        "Turn off sales",
+        "live",
+    )
+    outcome = live.check_undo(project, records.outcome(project, "sales-1"), "sales-1")
+    live.undo(project, outcome, by="ana")
+    assert _off(project) == []
+
+
+def test_it_waits_where_changes_need_a_review(project: Path) -> None:
+    (project / "phlo.yaml").write_text("name: shop\nchanges:\n  review: required\n")
+    assert "this project needs a review first" in _run("off", "sales").output
+    assert _off(project) == []
+    assert records.outcome(project, "sales-1") is None
+    result = json.loads(_run("off", "sales", "--json").stdout)["data"]
+    assert (result["change"], result["state"]) == ("sales-2", "waits_for_review")
 
 
 def test_a_name_that_is_wrong_changes_nothing(project: Path) -> None:

@@ -197,53 +197,88 @@ def _chosen(
     return [row for row in rows if row["asset"] in chosen]
 
 
-def _turn(names: Sequence[str], cron: str | None, *, off: bool, output_json: bool) -> None:
-    from phlo.changes import live, model_files
+def _put_in_files(changed: Sequence[dict[str, Any]], word: str) -> tuple[str, bool, list[str]]:
+    """Keep it as a change, and put that live unless it needs a review first.
+
+    Gives the change's id, whether it is live, and what went wrong with its commit.
+    """
+    from phlo.changes import live, model_files, records
+    from phlo.cli._local_user import local_user
     from phlo.cli.commands.exports import reload_orchestrator
     from phlo.config.project import load_project_model
     from phlo.description_files import WordsFor
     from phlo.descriptions import plan_words
 
     root = _root()
+    words = [
+        WordsFor(table=row["table"] or row["asset"], asset=row["asset"], turned_off=word == "off")
+        for row in changed
+    ]
+    turned = [row["asset"] for row in changed]
+    about, now, who = turned[0] if len(turned) == 1 else "assets", records.now(), local_user()
+    change = records.Change(
+        id=records.new_id(root, about),
+        model=about,
+        note=f"Turn {word} {', '.join(turned)}"[:4000],
+        by=who,
+        created_at=now,
+        updated_at=now,
+        files=[
+            records.ChangedFile(
+                path=file.path, before=model_files.read(root, file.path), content=file.content
+            )
+            for file in plan_words(root, words)
+        ],
+    )
+    records.write(root, change)
+    settings = load_project_model(root).changes
+    if settings.review == "required":
+        return change.id, False, []
+    outcome = live.put_live(root, change, by=who)
+    logger.info("assets_turned", assets=turned, turned=word, change=change.id)
+    warnings = []
+    if settings.commit:
+        try:
+            outcome.live.commit = live.commit(
+                root, [file.path for file in change.files], f"{change.note}\n\nChange {change.id}"
+            )
+        except PhloConfigError as exc:
+            warnings.append(f"The files are written but not committed: {exc.message}")
+    outcome.live.build = "failed"
+    try:
+        reload_orchestrator()
+        outcome.live.build = "done"
+    except PhloConfigError as exc:
+        outcome.live.said = exc.message
+        raise
+    finally:
+        records.keep(root, outcome)
+    return change.id, True, warnings
+
+
+def _turn(names: Sequence[str], cron: str | None, *, off: bool, output_json: bool) -> None:
     chosen = _chosen(known_assets(), names, cron)
     changed = [row for row in chosen if row["turned_off"] != off]
     word = "off" if off else "on"
-    warnings: list[str] = []
-    if changed:
-        files = plan_words(
-            root,
-            [
-                WordsFor(
-                    table=row["table"] or row["asset"],
-                    asset=row["asset"],
-                    turned_off=off,
-                )
-                for row in changed
-            ],
-        )
-        model_files.prepare(root, [file.path for file in files])
-        for file in files:
-            live.replace_text(model_files.checked_path(root, file.path), file.content)
-        turned = [row["asset"] for row in changed]
-        logger.info("assets_turned", assets=turned, turned=word)
-        if load_project_model(root).changes.commit:
-            try:
-                live.commit(root, [file.path for file in files], f"Turn {word} {', '.join(turned)}")
-            except PhloConfigError as exc:
-                warnings.append(f"The files are written but not committed: {exc.message}")
-        reload_orchestrator()
+    change, live, warnings = _put_in_files(changed, word) if changed else (None, True, [])
     if output_json:
         echo_json(
             {
                 "turned": word,
                 "assets": [row["asset"] for row in chosen],
                 "changed": [row["asset"] for row in changed],
+                "change": change,
+                "state": "live" if live else "waits_for_review",
             },
             warnings=warnings,
         )
         return
     for warning in warnings:
         click.echo(f"Warning: {warning}", err=True)
+    if not live:
+        click.echo(f"Nothing is turned {word} yet: this project needs a review first.")
+        click.echo(f"Ask for one on the page of change {change} in Observatory, under Changes.")
+        return
     for row in chosen:
         already = "" if row in changed else "already "
         click.echo(f"{row['asset']} is {already}{word}")

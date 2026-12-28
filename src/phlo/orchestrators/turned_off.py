@@ -79,6 +79,12 @@ def off_now(assets: Iterable[AssetSpec]) -> set[str]:
     }
 
 
+def says_off(key: str, relation: str | None) -> bool:
+    """Whether the project's files turn this one asset off at this moment."""
+    said = described(resolve_project_root(), relation, key)
+    return said is not None and said.turned_off
+
+
 def still_on(members: Sequence[AssetSpec]) -> list[AssetSpec]:
     """The assets of one step that may still run, right before they do.
 

@@ -13,7 +13,7 @@ from __future__ import annotations
 import contextlib
 import sys
 import uuid
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -295,7 +295,12 @@ def _materialize(
         click.echo(warnings[0], err=True)
     if dry_run:
         return _show_plan(
-            selection, partitions, plan, full_refresh=full_refresh, output_json=output_json
+            selection,
+            partitions,
+            plan,
+            warnings,
+            full_refresh=full_refresh,
+            output_json=output_json,
         ), 0
     if full_refresh and not output_json:
         click.echo(f"Rebuilding from scratch: {', '.join(keys)}")
@@ -357,6 +362,7 @@ def _show_plan(
     selection: str,
     partitions: list[str],
     plan: dict[str, Any],
+    warnings: Sequence[str] = (),
     *,
     full_refresh: bool,
     output_json: bool,
@@ -376,6 +382,7 @@ def _show_plan(
                 "full_refresh": full_refresh,
                 "runs": runs,
             },
+            warnings=warnings,
             status="planned",
             reason_code="materialization_planned",
         )

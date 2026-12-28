@@ -497,6 +497,7 @@ async def next_load(
         # Not every orchestrator says when it starts what. How the tables are doing still counts.
         logger.info("next_load_not_known", tables=len(tables), exc_info=True)
         return None
+    tables = set(tables) - v1_jobs.turned_off_in(repositories)
     jobs = {
         job
         for (_, job), keys in assets.items()
@@ -536,7 +537,11 @@ async def v1_activity_upcoming(request: Request, env: Environment = Query()) -> 
             loads = (tables.get(schedule.job_id) or {schedule.id}) - off
             crons = [(name, schedule.cron, schedule.timezone) for name in loads]
         else:
-            crons = [(asset.asset_id, asset.cron, asset.timezone) for asset in schedule.assets]
+            crons = [
+                (asset.asset_id, asset.cron, asset.timezone)
+                for asset in schedule.assets
+                if asset.asset_id not in off
+            ]
         for name, cron, timezone in crons:
             if not cron:
                 continue

@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -207,7 +207,7 @@ def schedules(lakehouse, monkeypatch: pytest.MonkeyPatch) -> Callable[..., Any]:
     """Set what the orchestrator starts by itself; ``orders`` loads two tables."""
     http, _ = lakehouse
 
-    def use(*items: Any, failure: Exception | None = None) -> Any:
+    def use(*items: Any, failure: Exception | None = None, off: Collection[str] = ()) -> Any:
         async def job_data(*_args: Any) -> Any:
             if failure is not None:
                 raise failure
@@ -215,7 +215,7 @@ def schedules(lakehouse, monkeypatch: pytest.MonkeyPatch) -> Callable[..., Any]:
 
         monkeypatch.setattr(v1_jobs, "_job_data", job_data)
         monkeypatch.setattr(v1_jobs, "_schedules", list)
-        monkeypatch.setattr(v1_jobs, "turned_off_in", lambda _jobs: set())
+        monkeypatch.setattr(v1_jobs, "turned_off_in", lambda _jobs: set(off))
         return http
 
     return use
@@ -250,6 +250,15 @@ def test_what_is_off_or_never_starts_is_not_expected(schedules) -> None:
     )
     said = get(http, "run-activity/upcoming")
     assert (said["count"], said["turns"], said["paused"]) == (0, [], 1)
+
+
+def test_what_is_turned_off_is_not_expected(schedules) -> None:
+    due = "*/30 * * * *"
+    http = schedules(
+        _schedule(due), _each(("shop_2", due), ("shop_3", due)), off=("shop_0", "shop_2")
+    )
+    said = get(http, "run-activity/upcoming")
+    assert {name for turn in said["turns"] for name in turn["names"]} == {"shop_1", "shop_3"}
 
 
 def test_a_load_later_today_is_listed_and_not_counted(schedules) -> None:

@@ -799,6 +799,8 @@ def test_what_is_turned_off_is_left_out_and_refused_by_name(here, asset, turn_of
     said = "Left out, because turned off: sales"
     result = _phlo(cli.materialize, "--select", "orders+", "--dry-run")
     assert said in result.stderr
+    result = _phlo(cli.materialize, "--select", "orders+", "--dry-run", "--json")
+    assert json.loads(result.stdout)["warnings"] == [said]
     result = _phlo(cli.materialize, "--select", "orders+", "--json")
     assert json.loads(result.stdout)["warnings"] == [said]
     assert set(here.store.latest_assets()) == {"orders", "report"}
