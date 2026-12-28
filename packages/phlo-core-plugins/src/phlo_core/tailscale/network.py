@@ -60,11 +60,11 @@ class Tailscale:
         """
         if unknown := sorted(set(options) - {"socket", "server"}):
             raise PrivateNetworkError(
-                f"Tailscale has no option {unknown[0]}. It has: server, socket."
+                f"Tailscale has no option {unknown[0]}. The options are: server, socket."
             )
         socket, server = options.get("socket"), options.get("server")
         if server and not server.startswith("https://"):
-            raise PrivateNetworkError("The server is an address that starts with https://.")
+            raise PrivateNetworkError("The server address must start with https://.")
         return Tailscale(Path(socket).absolute() if socket else None, server)
 
     def bring(self, folder: Path, progress: Callable[[str], None]) -> None:
@@ -143,8 +143,8 @@ class Tailscale:
         address = headers.get(_FROM, "")
         if not login or not _is_address(address):
             raise NotRecognisedError(
-                "Tailscale does not say who you are. It knows people, and not devices with a "
-                "tag or visitors from the internet."
+                "Tailscale does not say who you are. It only identifies people, not tagged "
+                "devices or visitors from the internet."
             )
         if not self._comes_from_tailscale(connection):
             raise NotRecognisedError("This request did not come from Tailscale.")
@@ -230,7 +230,7 @@ class Tailscale:
                     "Tailscale does not let you change what it serves. Run this once, and try "
                     "again: sudo tailscale set --operator=$USER"
                 )
-            raise PrivateNetworkError(f"Tailscale did not do it: {said.rstrip('.')}.")
+            raise PrivateNetworkError(f"The Tailscale command failed: {said.rstrip('.')}.")
         return done.stdout
 
 

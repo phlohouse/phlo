@@ -22,7 +22,7 @@ def host_named(name: str) -> ProjectHost:
     hosts = known_hosts()
     if name not in hosts:
         raise HostError(
-            f"No installed package knows the host {name}",
+            f"No installed package provides the host {name}",
             hint=f"use one of these: {', '.join(sorted(hosts)) or 'none is installed'}",
         )
     return hosts[name]

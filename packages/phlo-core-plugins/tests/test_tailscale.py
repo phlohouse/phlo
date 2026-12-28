@@ -336,5 +336,5 @@ def test_a_machine_that_is_in_the_network_is_not_asked_again(
     program.says({"status": {"BackendState": "NeedsLogin"}})
     here.join("shop-1", print)
     assert asked == [("shop-1", "https://net.example.com")]
-    with pytest.raises(PrivateNetworkError, match="starts with https"):
+    with pytest.raises(PrivateNetworkError, match="must start with https"):
         Tailscale().with_options({"server": "http://net.example.com"})

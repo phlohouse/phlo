@@ -88,7 +88,7 @@ def _wakes(root: Path, seconds: float) -> dict[str, Any]:
         load_project_model(root),
     )
     if not isinstance(orchestrator, SleepingOrchestrator):
-        raise RuntimeError(f"{orchestrator.metadata.name} does not tell when its next run is due")
+        raise RuntimeError(f"{orchestrator.metadata.name} cannot say when its next run is due")
     _wait_until_known(project, orchestrator, seconds)
     zone = project_timezone(root).key
     times = [

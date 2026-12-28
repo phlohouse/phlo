@@ -175,13 +175,13 @@ def test_a_failed_change_leaves_the_address_as_it_was(
     network.fails = "once"
     result = _run("on", "--yes", "--https-port", port)
     assert result.exit_code == 1
-    assert "It said no. Observatory is still at https://shop.example.net." in result.output
+    assert "It said no. Observatory is still shared at https://shop.example.net." in result.output
     assert shared(root) == sharing and network.served[443] == served
     assert not network.served.get(8443)
     # Nor does it claim that, when it could not put it back.
     network.fails = True
     result = _run("on", "--yes", "--https-port", port)
-    assert "Not everything could be put back" in result.output
+    assert "Some changes could not be undone" in result.output
     assert shared(root) == sharing
 
 
@@ -228,7 +228,7 @@ def test_nothing_changes_without_a_yes(root: Path, happened: list[str]) -> None:
     [
         ({"infrastructure": {"container_backend": "docker"}}, "phlo services init --auth"),
         ({"services": {"enabled": []}}, "phlo services add observatory"),
-        ({"authentication": {"provider": "jwt"}}, "has a sign-in already"),
+        ({"authentication": {"provider": "jwt"}}, "already has a sign-in"),
         ({"api": {}}, "does not check what people may do"),
     ],
 )
@@ -264,7 +264,7 @@ def test_status_says_who_may_come_and_what_is_wrong(root: Path, network: Network
     said = json.loads(_run("status", "--json").stdout)["data"]
     assert said["problem"] is None and said["people"] == {"ana@example.com": ["admin"]}
     network.served[443].pop("/")
-    assert "does not lead to Observatory anymore" in _run("status").output
+    assert "no longer leads to Observatory" in _run("status").output
     network.served[443]["/"] = "http://127.0.0.1:3001"
     shares.forget(root)
     left = _run("status")
@@ -330,7 +330,7 @@ def test_on_a_machine_of_phlos_own_it_brings_the_network(
 
     monkeypatch.setattr(network, "here", _not_joined)
     said = _run("status")
-    assert "not in your private network anymore" in said.output, said.output
+    assert "no longer in your private network" in said.output, said.output
     monkeypatch.undo()
     monkeypatch.chdir(root)
     monkeypatch.setattr(shares, "networks", lambda: {"fake": network})

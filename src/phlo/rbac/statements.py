@@ -495,7 +495,7 @@ class _Reader:
             return False
         if self._take("SERVICE"):
             raise StatementInvalid(
-                "A program needs a token. Make both on the page People and access."
+                "A program needs a token. Make both on the People and access page."
             )
         raise StatementInvalid(f"Write {verb} ROLE or {verb} USER.")
 

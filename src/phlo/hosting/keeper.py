@@ -234,7 +234,7 @@ class Keeper:
             problem = str(exc)
             self._network_after = self.clock() + _TRY_AGAIN_SECONDS
         if problem and problem != self._network_problem:
-            say(f"Nobody can open the shared Observatory now: {problem}")
+            say(f"Nobody can open the shared Observatory right now: {problem}")
         self._network_problem = problem
 
     def _stop_network(self) -> None:
@@ -292,11 +292,11 @@ class Keeper:
     def _reason(self, *, starting: bool) -> str | None:
         """What keeps the machine awake now. The questions that cost little come first."""
         if commands_from_outside(self.sessions):
-            return "someone who uses it"
+            return "someone who is using it"
         if self._somebody_visits():
             return "someone who has the shared Observatory open"
         if self._open_hours():
-            return "the hours of host.awake"
+            return "the hours set in host.awake"
         if running := holds.running_commands(self.root):
             return ", ".join(running)
         if jobs := self._jobs():
@@ -342,12 +342,12 @@ class Keeper:
                 return False
             wake_at = self._next_wake()
             if wake_at is not None and wake_at - datetime.now(UTC) < SOON:
-                self._awake_for(f"what starts at {wake_at:%H:%M} UTC")
+                self._awake_for(f"work that starts at {wake_at:%H:%M} UTC")
                 return False
             try:
                 self._tell_host(wake_at)
             except HostError as exc:
-                say(f"Staying awake, since {self.host.title} was not told when to wake: {exc}")
+                say(f"Staying awake, since {self.host.title} could not be told when to wake: {exc}")
                 self._not_before = self.clock() + _TRY_AGAIN_SECONDS
                 return False
             # From here a command from outside waits for the next time awake.
@@ -443,7 +443,7 @@ def _run(root: Path) -> None:
         os.environ.update(private)
     if may_sleep:
         return
-    say("Another version is live, so its own phlo goes on from here")
+    say("Another version is live, so that version's phlo takes over from here")
     _start_again()
 
 
@@ -458,7 +458,7 @@ def main() -> int:
         traceback.print_exc()
         say("The project does not start. Staying up for a while, so that it can be repaired")
         if _leave_open(root):
-            say("Somebody was here, so trying again")
+            say("Somebody ran a command, so trying again")
             _start_again()
     return 0
 
