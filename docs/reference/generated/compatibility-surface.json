@@ -190,6 +190,36 @@
           "is_flag": true,
           "kind": "option",
           "multiple": false,
+          "name": "observatory",
+          "nargs": 1,
+          "options": [
+            "--observatory"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "address",
+          "nargs": 1,
+          "options": [
+            "--address"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
           "name": "output_json",
           "nargs": 1,
           "options": [
@@ -205,6 +235,21 @@
       "command": "phlo alerts on",
       "package": "phlo-alerting",
       "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "observatory",
+          "nargs": 1,
+          "options": [
+            "--observatory"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
         {
           "default": false,
           "envvar": null,

@@ -13,7 +13,9 @@ pytestmark = pytest.mark.usefixtures("installed_once")
 
 
 def _service(**values):
-    return SimpleNamespace(**{"orchestrator": False, "enabled_by": None, **values})
+    return SimpleNamespace(
+        **{"orchestrator": False, "enabled_by": None, "phlo_dev": False, **values}
+    )
 
 
 @pytest.fixture
@@ -25,11 +27,12 @@ def stack(monkeypatch: pytest.MonkeyPatch):
         calls=calls,
         running_services=lambda: tuple(fake.running),
         remove_orphans=lambda running: calls.append(("orphans", running)),
+        join_networks=lambda services, networks: calls.append(("join", services, networks)),
     )
     known = {
         "postgres": _service(),
-        "dagster": _service(orchestrator="dagster"),
-        "alerts-docker": _service(enabled_by="alerts"),
+        "dagster": _service(orchestrator="dagster", phlo_dev=True),
+        "alerts-docker": _service(enabled_by="alerts", project_code_networks=["alerts-net"]),
     }
     monkeypatch.setattr(
         apply_module, "ServiceDiscovery", lambda: SimpleNamespace(discover=lambda: known)
@@ -48,8 +51,8 @@ def stack(monkeypatch: pytest.MonkeyPatch):
     return fake
 
 
-def _apply() -> list[str]:
-    return apply_module.apply_setting(Path(), {}, setting="alerts")
+def _apply(**options: bool) -> list[str]:
+    return apply_module.apply_setting(Path(), {}, setting="alerts", **options)
 
 
 def test_the_service_it_adds_starts_before_the_orchestrator_restarts(stack) -> None:
@@ -57,10 +60,21 @@ def test_the_service_it_adds_starts_before_the_orchestrator_restarts(stack) -> N
     assert stack.calls == [(True, ["alerts-docker"]), (False, ["dagster"])]
 
 
+def test_without_a_restart_the_orchestrator_only_joins_what_was_added(stack) -> None:
+    assert _apply(restart=False) == []
+    assert stack.calls == [(True, ["alerts-docker"]), ("join", ["dagster"], ["alerts-net"])]
+
+    stack.calls.clear()
+    stack.running, stack.wanted = {"postgres", "dagster", "alerts-docker"}, ["postgres", "dagster"]
+    assert _apply(restart=False) == []
+    # Not by way of the orchestrator, which Compose would start anew without that network.
+    assert stack.calls == [("orphans", "postgres")]
+
+
 def test_the_service_it_added_goes_again(stack) -> None:
     stack.running, stack.wanted = {"postgres", "dagster", "alerts-docker"}, ["postgres", "dagster"]
     assert _apply() == ["dagster"]
-    assert stack.calls == [(False, ["dagster"]), ("orphans", "dagster")]
+    assert stack.calls == [(False, ["dagster"]), ("orphans", "postgres")]
 
 
 def test_a_stopped_stack_without_containers_stays_stopped(stack, monkeypatch) -> None:

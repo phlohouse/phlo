@@ -179,7 +179,7 @@ def test_alerts_say_where_they_go_without_the_secret(root):
     client = authenticated_client("admin")
     file = root / "phlo.yaml"
     file.write_text("name: demo\n")
-    off = {"on": False, "to": None, "by_hand": False}
+    off = {"on": False, "to": None, "by_hand": False, "away": False, "observatory": False}
     assert client.get("/api/v1/alerts").json() == off
     file.write_text("name: demo\nalerts: ${ALERTS_URL}\n")
     now = datetime.now(UTC)
@@ -188,13 +188,17 @@ def test_alerts_say_where_they_go_without_the_secret(root):
     )
     job.state, job.result = "done", {"label": "slack (https://hooks.slack.com)"}
     store.keep(root, job)
-    on = {"on": True, "to": "slack (https://hooks.slack.com)", "by_hand": False}
+    on = {**off, "on": True, "to": "slack (https://hooks.slack.com)", "away": True}
     assert client.get("/api/v1/alerts").json() == on
+    file.write_text("name: demo\nalerts: [observatory, '${ALERTS_URL}']\n")
+    assert client.get("/api/v1/alerts").json() == {**on, "observatory": True}
+    file.write_text("name: demo\nalerts: observatory\n")
+    assert client.get("/api/v1/alerts").json() == {**off, "on": True, "observatory": True}
     file.write_text("name: demo\nalerts: https://example.org/hook\n")
-    assert client.get("/api/v1/alerts").json() == {"on": True, "to": None, "by_hand": True}
+    assert client.get("/api/v1/alerts").json() == {**on, "to": None, "by_hand": True}
     # The address of the page, with a filter that the page does not know.
     file.write_text("name: demo\nalerts:\n  to: ${ALERTS_URL}\n  events: [run_failed]\n")
-    assert client.get("/api/v1/alerts").json() == {"on": True, "to": None, "by_hand": True}
+    assert client.get("/api/v1/alerts").json() == {**on, "to": None, "by_hand": True}
 
 
 @pytest.mark.parametrize("who", ["viewer", "operator"])

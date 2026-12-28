@@ -269,6 +269,38 @@
         {
           "default": false,
           "envvar": null,
+          "help": "Only stop showing them in Observatory.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "observatory",
+          "nargs": 1,
+          "options": [
+            "--observatory"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Only stop sending them to the address.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "address",
+          "nargs": 1,
+          "options": [
+            "--address"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
           "help": "Return a structured result.",
           "is_flag": true,
           "kind": "option",
@@ -295,6 +327,22 @@
       "kind": "command",
       "package": "phlo-alerting",
       "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Show them in Observatory. Needs no address.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "observatory",
+          "nargs": 1,
+          "options": [
+            "--observatory"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
         {
           "default": false,
           "envvar": null,

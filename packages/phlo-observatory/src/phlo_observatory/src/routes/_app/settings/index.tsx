@@ -10,6 +10,7 @@ import {
 import { z } from 'zod'
 import { SetupDialog, setupSteps } from '@/components/ask/setup'
 import { AssistantNow, KeyRow, useModelNames } from '@/components/ask/settings'
+import { AlertsSetting } from '@/components/host/alerts'
 import { AdminsOnly } from '@/components/host/admins-only'
 import { ListTop } from '@/components/host/list-top'
 import { NotSeen } from '@/components/host/not-seen'
@@ -27,7 +28,7 @@ import { Select } from '@/components/ui/select'
 import { SideList } from '@/components/ui/side'
 import { ListPad, ListStrip } from '@/components/ui/split'
 import { optionalRead } from '@/lib/data/api/client'
-import { getHostJobs } from '@/lib/data/api/host'
+import { getAlerts, getHostJobs } from '@/lib/data/api/host'
 import { getProjectSettings, groups } from '@/lib/data/api/project-settings'
 import { getReadiness } from '@/lib/data/api/readiness'
 import {
@@ -49,6 +50,7 @@ import {
   valueOf,
   withDraft,
 } from '@/lib/settings-list'
+import { useRead } from '@/lib/use-read'
 import { useRefresh } from '@/lib/use-refresh'
 import { errorWords } from '@/lib/words'
 import type { Draft, Extension, Row } from '@/lib/settings-list'
@@ -522,6 +524,7 @@ function Groups({
     .map(({ group, members }) => (
       <section key={group} aria-label={groupTitles[group]} className="shrink-0">
         <ListStrip title={groupTitles[group]} />
+        {group === 'alerts' ? <WhereAlertsGo env={env} /> : null}
         <ul className="m-0 list-none p-0">
           {members.map((row) => (
             <React.Fragment key={row.id}>
@@ -540,6 +543,27 @@ function Groups({
         </ul>
       </section>
     ))
+}
+
+/** Where phlo tells people that something went wrong. */
+function WhereAlertsGo({ env }: { env: string }) {
+  const { host } = Route.useLoaderData()
+  const { value, error, pending } = useRead(['home-alerts', env], () =>
+    getAlerts({ data: { env } }),
+  )
+  return pending ? null : (
+    <ListPad className="flex flex-col gap-2 border-b border-line-soft text-[13px]">
+      {error ? (
+        <Notice tone="bad">{error}</Notice>
+      ) : (
+        <AlertsSetting
+          env={env}
+          alerts={value}
+          helperRuns={host?.helper.running ?? false}
+        />
+      )}
+    </ListPad>
+  )
 }
 
 const elsewhere = [

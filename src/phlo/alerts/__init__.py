@@ -10,6 +10,9 @@ or, with several destinations and only some events::
       to: [${SLACK_WEBHOOK}, "smtp://${SMTP_USER}:${SMTP_PASSWORD}@mail.example.com:587?to=ops@example.com"]
       events: [run_failed, backup_failed]
 
+``observatory`` stands for the list behind the bell in Observatory, which needs no
+address (:mod:`phlo.alerts.inbox`).
+
 Each URL goes to the installed alert destination that recognises it most
 specifically (see :class:`phlo.capabilities.alerts.AlertDestination`). A URL
 no destination recognises, or a ``${NAME}`` that is not set, is a
@@ -28,6 +31,7 @@ from phlo.alerts.core import (
     ALERT_KINDS,
     ALERTS_REFERENCE,
     ALERTS_SECRET,
+    OBSERVATORY,
     AlertDeliveryError,
     AlertEvent,
     AlertsConfigError,
@@ -48,6 +52,7 @@ __all__ = [
     "ALERTS_REFERENCE",
     "ALERTS_SECRET",
     "ALERT_KINDS",
+    "OBSERVATORY",
     "AlertDeliveryError",
     "AlertEvent",
     "AlertsConfigError",

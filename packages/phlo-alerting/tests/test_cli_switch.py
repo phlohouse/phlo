@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import click
 import pytest
 from click.testing import CliRunner
-from phlo.alerts import AlertDeliveryError
+from phlo.alerts import AlertDeliveryError, inbox
+from phlo.capabilities.registry import clear_capabilities
 from phlo.config.project import clear_config_cache
 from phlo.config.project_secrets import read_project_secrets
 from phlo.yaml_reader import load_yaml
@@ -31,10 +33,10 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def applied(monkeypatch: pytest.MonkeyPatch) -> list[object]:
     seen: list[object] = []
 
-    def apply(root: Path, config: dict, *, setting: str) -> list[str]:
+    def apply(root: Path, config: dict, *, setting: str, restart: bool) -> list[str]:
         assert setting == "alerts"
         seen.append(config.get("alerts"))
-        return ["dagster"]
+        return ["dagster"] if restart else []
 
     monkeypatch.setattr(switch, "apply_setting", apply)
     return seen
@@ -87,7 +89,7 @@ def test_a_test_that_does_not_arrive_changes_nothing(root, applied, monkeypatch)
 def test_services_that_do_not_start_put_everything_back(root, applied, monkeypatch):
     before = _state(root)
 
-    def apply(root, config, *, setting):
+    def apply(root, config, *, setting, restart):
         applied.append(config.get("alerts"))
         if config.get("alerts"):
             raise click.ClickException("dagster did not become healthy")
@@ -125,7 +127,7 @@ def test_an_edit_in_the_meantime_stays_and_the_address_is_as_it_was(
         monkeypatch.setattr(switch, "read_project_files", read_then_edited)
     else:
 
-        def apply(project, config, *, setting):
+        def apply(project, config, *, setting, restart):
             (root / "phlo.yaml").write_text(edit)
             raise click.ClickException("dagster did not become healthy")
 
@@ -143,3 +145,44 @@ def test_no_address_changes_nothing(root, applied, monkeypatch):
     assert result.exit_code == 1
     assert "there is no address, so nothing changed" in result.output
     assert (_state(root), applied) == (before, [])
+
+
+def _run(command: click.Command, *options: str) -> dict:
+    result = CliRunner().invoke(command, [*options, "--json"])
+    assert result.exit_code == 0, result.output
+    return json.loads(result.stdout)["data"]
+
+
+def test_observatory_needs_no_address_and_no_restart(root, applied, monkeypatch):
+    before = _state(root)
+    clear_capabilities("alert_destination")
+    try:
+        said = _run(switch.alerts_on, "--observatory")
+    finally:
+        clear_capabilities("alert_destination")
+    assert (said["label"], said["restarted"]) == ("Observatory", [])
+    assert load_yaml(_state(root)[0])["alerts"] == "observatory"
+    assert _state(root)[1] is None
+    # The test is the first thing that it shows.
+    assert [event.kind for event in inbox.kept(root)] == ["test"]
+    assert _run(switch.alerts_on, "--observatory")["restarted"] == []
+    assert applied == ["observatory"]
+
+    assert _run(switch.alerts_off)["restarted"] == []
+    assert load_yaml(_state(root)[0]) == load_yaml(before[0])
+
+
+def test_observatory_and_an_address_come_and_go_on_their_own(root, applied, monkeypatch):
+    assert _on(monkeypatch).exit_code == 0
+    assert _run(switch.alerts_on, "--observatory")["restarted"] == []
+    assert applied[-1] == ["${ALERTS_URL}", "observatory"]
+    assert _state(root)[1] == URL
+    # Another address takes the place of the first one.
+    assert _on(monkeypatch).exit_code == 0
+    assert applied[-1] == ["${ALERTS_URL}", "observatory"]
+
+    assert _run(switch.alerts_off, "--address")["restarted"] == ["dagster"]
+    assert (applied[-1], _state(root)[1]) == ("observatory", None)
+    assert _on(monkeypatch).exit_code == 0
+    assert _run(switch.alerts_off, "--observatory")["restarted"] == []
+    assert (applied[-1], _state(root)[1]) == ("${ALERTS_URL}", URL)
