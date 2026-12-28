@@ -859,6 +859,7 @@ export function startApiFixture({
         stopped: 2,
         late: 0,
         never_loaded: 0,
+        off: 0,
         without_owner: 0,
         without_description: 0,
         teams: [
@@ -868,6 +869,7 @@ export function startApiFixture({
             stopped: 2,
             late: 0,
             never_loaded: 0,
+            off: 0,
           },
         ],
       },

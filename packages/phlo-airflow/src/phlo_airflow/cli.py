@@ -503,4 +503,8 @@ def status(output_json: bool) -> None:
         names = ", ".join(row["assets"])
         state = row.get("state") or "never run"
         when = f"  {row['finished_at']}" if row.get("finished_at") else ""
-        click.echo(f"{names.ljust(width)}  {state}{when}")
+        off = row.get("turned_off") or []
+        note = "  turned off" if off == row["assets"] else ""
+        if off and not note:
+            note = f"  turned off: {', '.join(off)}"
+        click.echo(f"{names.ljust(width)}  {state}{when}{note}")

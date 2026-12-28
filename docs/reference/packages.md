@@ -101,6 +101,7 @@ The files of a lake or a pond need an *object store*. Without one of the last th
 
 | Package | What it does | Guide |
 | --- | --- | --- |
+| [`phlo-reports`](../../packages/phlo-reports/README.md) | Pages of text, charts and tables that update after your tables load. | [Write a report](../guides/write-reports.md) |
 | [`phlo-superset`](../../packages/phlo-superset/README.md) | Superset, for charts and dashboards. | [Serve data](../guides/expose-data.md) |
 | [`phlo-postgrest`](../../packages/phlo-postgrest/README.md) | A web API for tables in PostgreSQL. | [Serve data](../guides/expose-data.md) |
 | [`phlo-hasura`](../../packages/phlo-hasura/README.md) | A GraphQL API for tables in PostgreSQL. | [Serve data](../guides/expose-data.md) |

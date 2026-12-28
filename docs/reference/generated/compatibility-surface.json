@@ -361,6 +361,185 @@
       ]
     },
     {
+      "command": "phlo assets",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "non_interactive",
+          "nargs": 1,
+          "options": [
+            "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo assets list",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "only_off",
+          "nargs": 1,
+          "options": [
+            "--off"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "local",
+          "nargs": 1,
+          "options": [
+            "--local"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo assets off",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "assets",
+          "nargs": -1,
+          "options": [],
+          "required": false,
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "cron",
+          "nargs": 1,
+          "options": [
+            "--cron"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo assets on",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "assets",
+          "nargs": -1,
+          "options": [],
+          "required": false,
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "cron",
+          "nargs": 1,
+          "options": [
+            "--cron"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
       "command": "phlo assistant",
       "package": "phlo",
       "parameters": [
@@ -15496,11 +15675,11 @@
     }
   ],
   "counts": {
-    "cli_commands": 277,
+    "cli_commands": 281,
     "entry_point_groups": 14,
     "entry_points": 70,
     "hook_event_types": 12,
-    "http_routes": 344,
+    "http_routes": 346,
     "python_api_names": 59
   },
   "entry_points": {
@@ -15896,6 +16075,7 @@
     "POST /api/v1/reports/{name}/build",
     "GET /api/v1/reports/{name}/page",
     "GET /api/v1/reports/{name}/pdf",
+    "GET /api/v1/reports/{name}/words",
     "GET /api/v1/run-activity",
     "GET /api/v1/run-activity/backfills/{backfill_id}",
     "POST /api/v1/run-activity/backfills/{backfill_id}/cancel",
@@ -15947,6 +16127,7 @@
     "GET /api/v1/transform",
     "GET /api/v1/transform/models/{model_id}/source",
     "POST /api/v1/trino/query-completed",
+    "POST /api/v1/turned-off",
     "GET /api/v1/uploads/csv",
     "POST /api/v1/uploads/csv",
     "GET /api/v1/uploads/csv/{upload_id}",

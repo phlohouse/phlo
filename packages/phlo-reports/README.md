@@ -1,7 +1,7 @@
 # phlo-reports
 
 Pages of text, charts and tables, written as Markdown and SQL files in your
-project. [QueryMD](https://github.com/phlohouse/querymd) draws them, and phlo runs
+project. [QueryMD](https://github.com/phlohouse/querymd) draws the pages, and phlo runs
 their SQL on the project's query engine.
 
 A report is `reports/<name>.md`:
@@ -25,10 +25,10 @@ charts:
 {{ table:days }}
 ````
 
-Each report is an asset, `report_<name>`. It is built again after its tables load
-and when you change it. Observatory has a page to write, preview and share them.
+Each report is an asset, `report_<name>`. Phlo rebuilds it after its tables load
+and when you change it. In Observatory, you can write, preview and share reports.
 
-`reports/<name>.yml` says who can open it, and is optional:
+The optional file `reports/<name>.yml` says who can open it:
 
 ```yaml
 readers: {users: [ana@example.com], roles: [sales]}
@@ -38,8 +38,8 @@ deliver_to: [client]     # a destination of exports.destinations in phlo.yaml
 pdf: true                # needs Chrome, Chromium or Edge where reports are built
 ```
 
-A report shows what the person who saved it may see, so sharing one never shows
-more than they could see themselves.
+A report shows only what the person who saved it may see. Sharing it never shows
+readers more than that.
 
 ## Installation
 

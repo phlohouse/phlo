@@ -16,7 +16,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 - `http://localhost:4000/docs` shows the parameters and answers of each one, and lets you try it.
 - The API is alpha: it can still change between releases. The [stability policy](stability-policy.md) has the rules.
 
-## Endpoints (344)
+## Endpoints (346)
 
 ### action-availability
 
@@ -578,6 +578,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `POST /api/v1/reports/{name}/build` | Build a report now, once the orchestrator knows about it. |
 | `GET /api/v1/reports/{name}/page` | What a build shows: the current one, or an older one by its id. |
 | `GET /api/v1/reports/{name}/pdf` | A build as a PDF: the one made with it, or else printed now. |
+| `GET /api/v1/reports/{name}/words` | What a build says as text, with the rows of its charts and tables. |
 
 ### run-activity
 
@@ -699,6 +700,12 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | Request | What it does |
 | --- | --- |
 | `POST /api/v1/trino/query-completed` | Take a report of a finished query from Trino. Only Trino calls this. |
+
+### turned-off
+
+| Request | What it does |
+| --- | --- |
+| `POST /api/v1/turned-off` | Turn assets or a whole job off, so that nothing runs them, or on again. |
 
 ### uploads
 

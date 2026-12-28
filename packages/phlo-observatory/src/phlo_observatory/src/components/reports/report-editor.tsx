@@ -279,6 +279,7 @@ export function ReportEditor({
   name,
   start: opened,
   taken = [],
+  asItIs = false,
   onSave,
   onClose,
 }: {
@@ -289,6 +290,8 @@ export function ReportEditor({
   start: string
   /** The names of the reports that are there. */
   taken?: Array<string>
+  /** Whether saving does something also when nothing was typed. */
+  asItIs?: boolean
   /** Resolves to what is wrong, or null once it is saved and the page has gone elsewhere. */
   onSave: (name: string, text: string) => Promise<string | null>
   onClose: () => void
@@ -308,7 +311,7 @@ export function ReportEditor({
   const { saving, error, save } = useSaving(text !== start, () =>
     problem ? Promise.resolve(problem) : onSave(file, text),
   )
-  const nothing = text === start && !isNew
+  const nothing = text === start && !isNew && !asItIs
   return (
     <>
       <PageHeader

@@ -1,5 +1,6 @@
 A report is Markdown that starts with a fenced `report` block. The block is YAML and
-says what the report reads and draws. The text below it shows those by name.
+says what data the report reads and what it draws. The text below the block places
+these items by name.
 
 ````markdown
 ```report
@@ -43,28 +44,29 @@ Leeds has sold nothing since {{ param:since }}.
 {{ table:days }}
 ````
 
-**Queries** are one `SELECT` each, in the SQL of the project's query engine, and name
-tables as `schema.table`. A query returns at most 100,000 rows, each column with its own
-name. There are no `sources`: phlo runs the SQL.
+**Queries** are one `SELECT` each, in the SQL of the project's query engine. Name
+tables as `schema.table`. A query returns at most 100,000 rows, and each column needs a
+different name. There are no `sources`: phlo runs the SQL.
 
-**Parameters** stand in the SQL as `$name`. A list is written `IN ($names)`. Whoever may
-query the tables can change the values on the report's page.
+**Parameters** appear in the SQL as `$name`. For a list, write `IN ($names)`. While you write
+a report, you can try other values in the preview.
 
-**Charts** have a `query`, a `type` (`line`, `bar` or `point`), an `x` and a `y`. They can
+**Charts** have a `query`, a `type` (`line`, `bar` or `point`), an `x` and a `y`. They can also
 have a `series`, `title`, `subtitle`, `x_label`, `y_label`, `y_format` such as `'.1%'`,
-`labels: true` and `highlight: last`. For anything else give `query` and a `vega_lite`
-spec, without data in it.
+`labels: true` and `highlight: last`. For any other chart, give a `query` and a `vega_lite`
+spec with no data in it.
 
-**Tables** show a query's rows with `{{ table:query }}`. `columns` gives a column a
-`label`, a `format`, a `bar`, `warn_below` or `warn_above`.
+**Tables** show a query's rows with `{{ table:query }}`. Under `columns`, a column can have a
+`label`, `format`, `bar`, `warn_below` or `warn_above`.
 
-**Values** go anywhere in the text: `{{ value:query.column | ,.0f }}`, from a query that
-returns one row. Formats are Python's, and `%d %b %Y` for dates.
+**Values** can go anywhere in the text: `{{ value:query.column | ,.0f }}`. The query must
+return one row. Formats are the same as in Python, such as `%d %b %Y` for dates.
 
-**Blocks**: `::: callout info Title`, with `good`, `warn` and `bad` too, up to `:::`.
-`:::: cards` around several `::: card` puts them side by side.
+**Blocks**: start a callout with `::: callout info Title` and end it with `:::`. In place of
+`info` you can use `good`, `warn` or `bad`. To put several `::: card` blocks side by side,
+wrap them in `:::: cards`.
 
-**Shared parts**: `include: [library/sales.yml]` takes queries, charts and tables from
+**Shared parts**: `include: [library/sales.yml]` reuses queries, charts and tables from
 another file in the `reports` folder.
 
 QueryMD draws the page, and its [format reference](https://github.com/phlohouse/querymd/blob/main/docs/report-format.md)

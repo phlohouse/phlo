@@ -54,6 +54,8 @@ function EditReport() {
       env={env}
       name={name}
       start={report.text}
+      // Then it is built with the access of whoever saves it.
+      asItIs={report.changed_elsewhere}
       onClose={() => void back()}
       onSave={async (_, text) => {
         const answer = await saveReport({

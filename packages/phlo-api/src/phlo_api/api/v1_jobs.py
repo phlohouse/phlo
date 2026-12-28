@@ -211,6 +211,8 @@ class Job(WireModel):
     source: str | None = None
     feeds_batch_release: bool = False
     selected_assets: list[list[str]]
+    # Those of them that someone turned off, by their id. A run of the job leaves them out.
+    turned_off: list[str] = Field(default_factory=list)
     assets_url: str
     runs_url: str
     incidents_url: str
@@ -781,6 +783,7 @@ async def _job_data(
                 declared = {item[key] for item in definitions if key in item}
                 if key not in metadata and len(declared) == 1:
                     metadata[key] = declared.pop()
+            pipeline["phlo_turned_off"] = sorted(v1_assets.turned_off_assets(nodes))
             pipeline["phlo_metadata"] = metadata
             pipeline["phlo_owners"] = _definition_owners(pipeline) or sorted(
                 {owner for node in nodes for owner in _definition_owners(node)}
@@ -789,6 +792,16 @@ async def _job_data(
                 _feeds_release(item) for item in definitions
             )
     return target, repositories, assets
+
+
+def turned_off_in(repositories: list[dict[str, Any]]) -> set[str]:
+    """The ids of the assets of these jobs that someone turned off."""
+    return {
+        asset
+        for repository in repositories
+        for pipeline in repository["pipelines"]
+        for asset in pipeline["phlo_turned_off"]
+    }
 
 
 async def _repository_asset_nodes(location: str, repository: str) -> list[dict[str, Any]]:
@@ -862,6 +875,7 @@ def _jobs(
                     feeds_batch_release=pipeline.get("phlo_release", False),
                     description=words.description or described,
                     selected_assets=assets.get((name, job_id), []),
+                    turned_off=pipeline.get("phlo_turned_off", []),
                     assets_url=f"/api/v1/assets?env={env}",
                     runs_url=f"/api/v1/runs?env={env}&job_id={job_id}",
                     incidents_url=f"/api/v1/incidents?env={env}",
@@ -1598,6 +1612,10 @@ async def v1_job_launch(
                     status_code=404, detail="Job was not found in the selected environment."
                 )
             await _require_partition(target.dagster_location, matches[0], payload.partition_key)
+            off = set(matches[0].turned_off)
+            runs = [key for key in matches[0].selected_assets if "/".join(key) not in off]
+            if off and not runs:
+                v1_assets.refuse_turned_off(off)
             if payload.dry_run:
                 return {"status": "skipped", "message": "Job launch validated; no run was created."}
         model = active_read_model()
@@ -1611,7 +1629,7 @@ async def v1_job_launch(
             launched = await orchestrator_call(
                 model.launch(
                     job_id,
-                    assets=[tuple(key) for key in matches[0].selected_assets],
+                    assets=[tuple(key) for key in runs],
                     partition=payload.partition_key,
                     tags={
                         "environment": env,
@@ -1631,6 +1649,7 @@ async def v1_job_launch(
                         "pipelineName": job_id,
                         "repositoryLocationName": target.dagster_location,
                         "repositoryName": repo["name"],
+                        **({"assetSelection": [{"path": key} for key in runs]} if off else {}),
                     },
                     "runConfigData": payload.run_config,
                     "mode": "default",
@@ -1870,6 +1889,9 @@ async def _act_on_run(
                 raise operation_controls.MutationDeferred(
                     status_code=409, detail=f"Run {action} is not valid for its current status."
                 )
+            if action == "retry":
+                built = {"/".join(key) for key in run.selected_assets}
+                v1_assets.refuse_turned_off(built & await v1_assets.turned_off_now(request, env))
             if payload.dry_run:
                 return {
                     "status": "skipped",

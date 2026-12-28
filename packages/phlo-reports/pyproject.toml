@@ -21,6 +21,9 @@ version = "0.1.0"
 email = "team@phlo.dev"
 name = "Phlo Team"
 
+[project.entry-points."phlo.image_builds"]
+reports = "phlo_reports.image_build:image_build"
+
 [project.entry-points."phlo.plugins.resources"]
 reports = "phlo_reports.plugin:ReportsProvider"
 

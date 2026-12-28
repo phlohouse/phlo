@@ -63,6 +63,7 @@ from phlo.orchestrators.read_model_support import (
     default_ref,
     key_string,
 )
+from phlo.orchestrators.turned_off import says_off
 
 from phlo_airflow import descriptor, naming
 from phlo_airflow.naming import phlo_run_id, split_run_id
@@ -670,8 +671,15 @@ class AirflowReadModel:
                 f"{job_id} is paused in Airflow, so a run would wait until it is resumed. "
                 "Start its schedule first."
             )
-        runs_together = (await self._dag_asset_keys()).get(job_id, ())
-        if assets and set(assets) != set(runs_together):
+        together = [item for item in await self.list_assets() if job_id in item.job_ids]
+        runs_together = sorted(item.key for item in together)
+        # The run itself leaves out what is turned off, so a launch may too.
+        needed = {
+            item.key
+            for item in together
+            if not says_off(key_string(item.key), item.metadata.get("phlo/relation"))
+        }
+        if assets and not needed <= set(assets) <= set(runs_together):
             raise OrchestratorActionRefused(
                 f"{job_id} runs {', '.join(key_string(key) for key in runs_together)} together, "
                 "and Airflow cannot run part of it. Select all of them."

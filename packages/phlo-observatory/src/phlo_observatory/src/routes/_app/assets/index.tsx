@@ -281,6 +281,7 @@ function Standing({
       label: 'Never loaded',
       count: tables.never_loaded,
     },
+    { value: 'off', label: 'Turned off', count: tables.off },
     { value: 'ready', label: 'Ready', count: null },
     { value: 'gold', label: 'Gold', count: gold?.tables ?? 0 },
     { value: 'files', label: 'Exported files', count: tables.files },

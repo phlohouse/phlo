@@ -191,3 +191,25 @@ def test_a_models_words_stay_with_it_when_its_owner_is_named(
     assert plan_words(tmp_path, [WordsFor(**model, description="Sales.")]) == [words]
     both = plan_words(tmp_path, [WordsFor(**model, description="Sales.", owner="ada")])
     assert {file.path for file in both} == {"models/sales.yml", "descriptions/gold.sales.yml"}
+
+
+def test_a_table_is_turned_off_and_on(tmp_path: Path) -> None:
+    table = {"table": "gold.sales", "asset": "sales"}
+    assert _save(tmp_path, WordsFor(**table, turned_off=True)) == (
+        "table: gold.sales\nturned_off: true\n"
+    )
+    _save(tmp_path, WordsFor(**table, owner="finance"))
+    found = described(tmp_path, "gold/sales")
+    assert found is not None
+    assert (found.owner, found.turned_off, found.has_words) == ("finance", True, False)
+    assert _save(tmp_path, WordsFor(**table, turned_off=False)) == (
+        "table: gold.sales\nowner: finance\nturned_off: false\n"
+    )
+
+
+@pytest.mark.parametrize("line", ["turned_off: 'yes'", "turned_off: 1", "off: true"])
+def test_off_is_true_or_false(tmp_path: Path, line: str) -> None:
+    (tmp_path / "descriptions").mkdir()
+    (tmp_path / "descriptions/a.yml").write_text(f"table: gold.sales\n{line}\n")
+    with pytest.raises(PhloConfigError, match="a.yml is not right"):
+        read_descriptions(tmp_path)

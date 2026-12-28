@@ -35,6 +35,7 @@
   "phlo-postgres": { "line": 80.9, "branch": 67.8 },
   "phlo-postgrest": { "line": 65.4, "branch": 51.2 },
   "phlo-prometheus": { "line": 100.0, "branch": 100.0 },
+  "phlo-reports": { "line": 90.0, "branch": 80.0 },
   "phlo-rustfs": { "line": 100.0, "branch": 100.0 },
   "phlo-seaweedfs": { "line": 100.0, "branch": 100.0 },
   "phlo-files": { "line": 93.0, "branch": 84.0 },

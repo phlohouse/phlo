@@ -8,7 +8,7 @@ import hashlib
 import json
 import math
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -35,6 +35,7 @@ from phlo.config.project import load_project_model
 from phlo.descriptions import described, project_descriptions
 from phlo.logging import get_logger
 from phlo.orchestrators.backfills import BACKFILL_TAGS, backfill_tags
+from phlo.orchestrators.turned_off import refusal
 from phlo.plugins.observatory_settings import (
     OperationalSettings,
     StorageUnavailableError,
@@ -77,6 +78,7 @@ from phlo_api.data_changes import DeclaredTable
 from phlo_api.errors import (
     BackendUnavailableError,
     BadGatewayError,
+    ConflictError,
     NotFoundError,
     UnprocessableInputError,
 )
@@ -390,6 +392,8 @@ class AssetView(WireModel):
     # It is late after this long without a load, and where that is written.
     freshness_sla_seconds: float | None = Field(default=None, gt=0)
     freshness_from: LimitPlace | None = None
+    # Someone turned it off: nothing runs it, and its table stays as it is.
+    turned_off: bool = False
     repository_name: str | None = Field(default=None, exclude=True)
     job_names: list[str] = Field(default_factory=list, exclude=True)
     is_ingestion: bool = Field(default=False, exclude=True)
@@ -1243,6 +1247,7 @@ def _asset_view(node: dict[str, Any], ref: str) -> AssetView:
         freshness_from=(
             None if freshness_sla is None else "descriptions" if node.get(_NAMED_LIMIT) else "code"
         ),
+        turned_off=bool(node.get(_TURNED_OFF)),
         is_source=not materializable,
         dependencies=[_key_path(item) for item in dependencies],
         relation=_declared_relation(node.get("metadataEntries") or []),
@@ -1506,6 +1511,7 @@ _nodes: Kept[list[dict[str, Any]]] = Kept(fresh=5, kept=60)
 # Where a definition keeps what the project's own files say about its columns.
 _COLUMN_WORDS = "_phlo_column_descriptions"
 _NAMED_LIMIT = "_phlo_freshness_hours"
+_TURNED_OFF = "_phlo_turned_off"
 
 
 def forget_assets() -> None:
@@ -1553,6 +1559,7 @@ def with_descriptions(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 ],
                 _COLUMN_WORDS: said.columns,
                 _NAMED_LIMIT: said.freshness_hours,
+                _TURNED_OFF: said.turned_off,
             }
             if said.owner:
                 node["metadataEntries"] = [
@@ -1565,6 +1572,24 @@ def with_descriptions(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 ]
         found.append(node)
     return found
+
+
+def turned_off_assets(nodes: list[dict[str, Any]]) -> set[str]:
+    """Which of the described definitions are turned off, by their id."""
+    return {"/".join(_key_path(node.get("assetKey"))) for node in nodes if node.get(_TURNED_OFF)}
+
+
+async def turned_off_now(request: Request, env: Environment) -> set[str]:
+    """The ids of the assets that are turned off."""
+    if not any(said.turned_off for said in project_descriptions(project_root()).values()):
+        return set()
+    return turned_off_assets(await _asset_nodes(request, env))
+
+
+def refuse_turned_off(asset_ids: Collection[str]) -> None:
+    """Refuse to run what someone turned off."""
+    if asset_ids:
+        raise ConflictError(refusal(asset_ids), code="turned_off")
 
 
 def _described_columns(node: dict[str, Any], columns: list[AssetColumn]) -> list[AssetColumn]:
@@ -2625,6 +2650,7 @@ async def _action_context(
     *,
     allowed_query: frozenset[str] = frozenset({"env"}),
 ) -> tuple[EnvironmentTarget, str, list[str]]:
+    """Where an asset runs, and in which jobs. One that is turned off is refused."""
     settings = get_deployment_settings()
     if (
         shared_operation_controls() is None
@@ -2640,6 +2666,7 @@ async def _action_context(
     if len(definitions) != 1:
         raise NotFoundError("Asset has no unique definition in this environment.")
     node = definitions[0]
+    refuse_turned_off(turned_off_assets([node]))
     repository = node.get("repository")
     if not isinstance(repository, dict):
         raise NotFoundError("Asset was not found.")
@@ -3150,6 +3177,7 @@ async def _materialization_nodes(
                 raise HTTPException(
                     status_code=422, detail="Downstream rebuild exceeds the 50-asset action limit."
                 )
+        selected -= {asset.id for asset in inventory if asset.turned_off}
     nodes: list[dict[str, Any]] = []
     for key in sorted(selected):
         if key != asset_id:
@@ -4906,6 +4934,8 @@ def freshness_limit(
     asset: AssetView, policies: dict[str, int], defaults: OperationalSettings | None
 ) -> tuple[float | None, LimitPlace | None]:
     """After how many seconds without a load it is late, and where that is written."""
+    if asset.turned_off:
+        return None, None
     # The file is the same in every environment, and the place where a page changes it.
     if asset.freshness_from == "descriptions":
         return asset.freshness_sla_seconds, "descriptions"

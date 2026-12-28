@@ -36,6 +36,7 @@
     "ask-phlo",
     "let-agents-ask",
     "ask-a-model-in-sql",
+    "write-reports",
     "export-files",
     "secure-the-stack",
     "manage-secrets",

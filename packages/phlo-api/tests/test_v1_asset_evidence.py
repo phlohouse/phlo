@@ -816,9 +816,13 @@ def test_how_fresh_a_table_is(age, own, policy, default, expected) -> None:
         freshness_from=None if own is None else "code",
         freshness_observed_at=None if age is None else now - timedelta(seconds=age),
         freshness_reason=None,
+        turned_off=False,
     )
     policies = {} if policy is None else {"raw/orders": policy}
     defaults: Any = default and SimpleNamespace(freshness_sla_seconds=lambda _: default)
     assert assets._freshness_state(asset, policies, defaults, now) == expected
+    asset.turned_off = True
+    assert assets._freshness_state(asset, policies, defaults, now)[0] == "unknown"
+    asset.turned_off = False
     counts = assets._count_freshness([asset, asset], policies, defaults, now)
     assert getattr(counts, expected[0]) == 2

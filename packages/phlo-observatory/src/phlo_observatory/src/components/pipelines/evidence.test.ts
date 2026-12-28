@@ -34,6 +34,7 @@ const jobs = ['one', 'two', 'unknown', 'different'].map((id) => ({
   domain: 'telemetry',
   owners: [],
   selected_assets: [],
+  turned_off: [],
   feeds_batch_release: false,
   source:
     id === 'unknown' ? null : id === 'different' ? 'other' : 'declared-source',

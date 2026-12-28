@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 
 import pytest
 from phlo.capabilities.report_renderers import QueryAnswer, ReportInvalid, ReportRenderer
@@ -153,3 +154,18 @@ def test_without_a_browser_a_print_says_what_is_missing(monkeypatch):
 
     with pytest.raises(ReportInvalid):
         RENDERER.pdf("<h1>Sales</h1>")
+
+
+def test_the_browser_for_pdfs_goes_into_every_image_that_makes_them(tmp_path) -> None:
+    from importlib.metadata import entry_points
+
+    from phlo.plugins.compose.image_build import render_dockerfile
+
+    (contributor,) = (
+        found.load() for found in entry_points(group="phlo.image_builds") if found.name == "reports"
+    )
+    packages = Path(__file__).resolve().parents[2]
+    for image in ("phlo-api/src/phlo_api", "phlo-dagster/src/phlo_dagster"):
+        dockerfile = (packages / image / "Dockerfile").read_text(encoding="utf-8")
+        rendered = render_dockerfile(dockerfile, [contributor(tmp_path)])
+        assert rendered.index("chromium") < rendered.rindex("\nUSER ")

@@ -581,6 +581,15 @@ def _bind_approvals(
     ]
 
 
+def _bind_turned_off(assets: list[AssetSpec]) -> list[AssetSpec]:
+    """Leave what someone turned off without a schedule, a watch or a limit."""
+    if not any(asset.run is not None for asset in assets):
+        return assets
+    from phlo.orchestrators.turned_off import bind_turned_off
+
+    return bind_turned_off(assets)
+
+
 def _bind_check(check: AssetCheckSpec, writers: _TableWriters) -> AssetCheckSpec:
     if check.table is None:
         return check
@@ -682,7 +691,7 @@ class CapabilityRegistry:
             writers = _TableWriters(specs)
             assets = _bind_schedules([_bind_reads(spec, writers) for spec in specs])
             assets = _bind_freshness_limits(assets, limits, writers)
-            return _bind_approvals(assets, approvals, writers)
+            return _bind_turned_off(_bind_approvals(assets, approvals, writers))
         if family == "check":
             writers = self.table_writers()
             return [_bind_check(spec, writers) for spec in specs]

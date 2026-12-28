@@ -140,3 +140,17 @@ def test_resolution_reads_the_launch_endpoint(monkeypatch):
     )
     assert resolved.keys == ("dlt_orders", "stg/orders")
     assert calls == [("http://dagster:3000/graphql", "token")]
+
+
+def test_what_is_turned_off_is_left_out_and_refused_by_name():
+    off = {"phlo/turned_off": "true"}
+    nodes = [
+        node("orders", group="shop"),
+        node("sales", deps=["orders"], group="shop", tags=off),
+        node("report", deps=["sales"], group="shop"),
+    ]
+    for selection in ("orders+", "group:shop", "+report"):
+        resolved = resolve_selection_from_nodes(nodes, selection, job_name=JOB, location="code")
+        assert (resolved.keys, resolved.left_out) == (("orders", "report"), ("sales",))
+    with pytest.raises(WapSelectionError, match="phlo assets on sales"):
+        resolve_selection_from_nodes(nodes, "orders,sales", job_name=JOB, location="code")

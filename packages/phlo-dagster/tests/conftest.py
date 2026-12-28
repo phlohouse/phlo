@@ -149,3 +149,17 @@ def turn():
         (instance.update_instigator_state if known else instance.add_instigator_state)(state)
 
     return turn
+
+
+@pytest.fixture
+def turn_off(tmp_path, monkeypatch):
+    """Turns assets off in the project's files."""
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    (tmp_path / "descriptions").mkdir()
+
+    def turn(*keys: str) -> None:
+        for key in keys:
+            text = f"table: {key}\nturned_off: true\n"
+            (tmp_path / f"descriptions/{key.replace('/', '_')}.yml").write_text(text)
+
+    return turn

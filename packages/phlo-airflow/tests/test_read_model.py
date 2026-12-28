@@ -262,6 +262,20 @@ def test_launch_sends_partition_and_tags(airflow: FakeAirflow) -> None:
     }
 
 
+def test_launch_may_leave_out_only_what_is_turned_off(airflow: FakeAirflow, turn_off) -> None:
+    more = _asset(key="refunds", metadata={"phlo/relation": "raw.refunds"}) | {
+        "id": 2,
+        "name": "refunds",
+        "uri": "phlo://asset/refunds",
+    }
+    airflow.assets.append(more)
+    model = _model(airflow)
+    with pytest.raises(OrchestratorActionRefused, match="cannot run part"):
+        run(model.launch(DAG, assets=[("orders",)]))
+    turn_off("raw.refunds")
+    assert run(model.launch(DAG, assets=[("orders",)])).status == "QUEUED"
+
+
 def test_launch_refuses_paused_dags_and_part_of_a_dag(airflow: FakeAirflow) -> None:
     model = _model(airflow)
     with pytest.raises(OrchestratorActionRefused, match="cannot run part"):

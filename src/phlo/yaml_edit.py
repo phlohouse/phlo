@@ -30,7 +30,7 @@ class Put:
     """``value`` at ``path``, whose last step is a key of a mapping."""
 
     path: Sequence[Step]
-    value: str | int | None
+    value: str | int | bool | None
 
 
 @dataclass(frozen=True)

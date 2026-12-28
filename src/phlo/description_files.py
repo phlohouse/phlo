@@ -24,6 +24,8 @@ class WordsFor:
     owner: str | None = None
     # After how many hours without a load it is late. 0 takes the limit away. As the owner.
     freshness_hours: int | None = None
+    # Whether nothing may run it. False turns it on again. As the owner.
+    turned_off: bool | None = None
     columns: Mapping[str, str] = field(default_factory=dict)
 
 

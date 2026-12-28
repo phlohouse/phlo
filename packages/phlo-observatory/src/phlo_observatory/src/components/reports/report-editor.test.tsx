@@ -63,13 +63,13 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-const show = (name: string | null, taken: Array<string> = []) =>
+const show = (name: string | null, taken: Array<string> = [], asItIs = false) =>
   render(
     <ReportEditor
       env="prod"
       start={text}
       onClose={() => {}}
-      {...{ name, taken, onSave }}
+      {...{ name, taken, asItIs, onSave }}
     />,
   )
 const type = (value: string) =>
@@ -114,6 +114,12 @@ it('saves with the keyboard, and only asks before leaving what is not saved', as
   await userEvent.click(save())
   expect(onSave).toHaveBeenLastCalledWith('sales', `${text}More`)
   await waitFor(() => expect(fakes.blocker.shouldBlockFn()).toBe(false))
+})
+
+it('saves a file that was changed outside Observatory as it is', async () => {
+  show('sales', [], true)
+  await userEvent.click(save())
+  expect(onSave).toHaveBeenCalledWith('sales', text)
 })
 
 it('draws it at once, and again with other values', async () => {

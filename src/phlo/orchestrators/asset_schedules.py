@@ -19,6 +19,7 @@ from phlo.config.project import load_schedules_config, project_timezone
 from phlo.descriptions import described, project_descriptions
 from phlo.orchestrators.asset_selection import reachable, resolve_selection
 from phlo.orchestrators.partition_windows import partition_interval, scheduled_partition_key
+from phlo.orchestrators.turned_off import TURNED_OFF_TAG
 
 # How long one look at a watched source may take. A source that does not answer
 # must not keep phlo from ever looking at it again.
@@ -83,7 +84,7 @@ def with_named_limits(assets: Iterable[AssetSpec]) -> list[AssetSpec]:
 
     It wins over the limits in the code, whether shorter or longer. Ask when a table
     is judged and do not keep the answer: then a limit counts at once, and the one in
-    the code is back once this one is taken away.
+    the code is back once this one is taken away. One that is turned off has none.
     """
     root = resolve_project_root()
 
@@ -91,6 +92,8 @@ def with_named_limits(assets: Iterable[AssetSpec]) -> list[AssetSpec]:
         if spec.run is None:
             return spec
         said = described(root, spec.metadata.get("phlo/relation"), spec.key)
+        if said is not None and said.turned_off:
+            return replace(spec, run=replace(spec.run, cron=None, freshness_hours=None))
         if said is None or said.freshness_hours is None:
             return spec
         window = (said.freshness_hours, said.freshness_hours)
@@ -135,7 +138,10 @@ def missed_partition_keys(
 
 
 def daily_readers(keys: Iterable[str], assets: Sequence[AssetSpec]) -> list[str]:
-    """The other assets loaded by the day that read ``keys``, on whichever schedule they are."""
+    """The other assets loaded by the day that read ``keys``, on whichever schedule they are.
+
+    One that is turned off keeps the days it has.
+    """
     start = set(keys)
     by_key = {spec.key: spec for spec in assets}
     upstream = {spec.key: {dep for dep in spec.deps if dep in by_key} for spec in assets}
@@ -146,6 +152,7 @@ def daily_readers(keys: Iterable[str], assets: Sequence[AssetSpec]) -> list[str]
         and spec.partitions is not None
         and spec.run is not None
         and spec.run.isolated_write is None
+        and TURNED_OFF_TAG not in spec.tags
         and reachable({spec.key}, upstream) & start
     ]
 

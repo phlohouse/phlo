@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 344,
+  "endpoint_count": 346,
   "endpoints": [
     {
       "deprecated": false,
@@ -3015,6 +3015,17 @@
     },
     {
       "deprecated": false,
+      "description": "What a build says as text, with the rows of its charts and tables.",
+      "method": "GET",
+      "operation_id": "v1_report_words_api_v1_reports__name__words_get",
+      "path": "/api/v1/reports/{name}/words",
+      "summary": "V1 Report Words",
+      "tags": [
+        "v1 reports"
+      ]
+    },
+    {
+      "deprecated": false,
       "description": "How the environment's tables and runs are doing, and what is stopping them.",
       "method": "GET",
       "operation_id": "v1_activity_api_v1_run_activity_get",
@@ -3568,6 +3579,17 @@
       "summary": "V1 Trino Query Completed",
       "tags": [
         "v1 usage"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Turn assets or a whole job off, so that nothing runs them, or on again.",
+      "method": "POST",
+      "operation_id": "v1_turned_off_save_api_v1_turned_off_post",
+      "path": "/api/v1/turned-off",
+      "summary": "V1 Turned Off Save",
+      "tags": [
+        "v1 descriptions"
       ]
     },
     {

@@ -276,3 +276,31 @@ def test_a_stopped_command_cancels_the_run_it_waits_for(monkeypatch, staged):
             cancel_when_stopped=not staged,
         )
     assert cancelled == ([] if staged else ["r1"])
+
+
+def test_what_is_turned_off_is_left_out_and_said(monkeypatch, airflow_db, turn_off):
+    from phlo.orchestrators.turned_off import bind_turned_off
+
+    turn_off("orders")
+    assets = bind_turned_off(ASSETS)
+    monkeypatch.setattr(runs, "_load", lambda: (assets, asset_dag_ids(assets)))
+    started: list = []
+    monkeypatch.setattr(runs, "_trigger", lambda run, tags: started.append(run.dag_id))
+    monkeypatch.setattr(runs, "_wait", lambda run, t, e: setattr(run, "state", "success"))
+    monkeypatch.setattr(runs, "_refresh_contracts", lambda keys, emit: None)
+    events: list = []
+    options = {"tags": {}, "keep_going": False, "timeout": 5, "emit": events.append}
+    assert runs.materialize("raw_orders+", [None], **options) == 0
+    assert started == ["phlo_raw_orders"]
+    assert events[0] == {
+        "event": "warning",
+        "message": "Left out, because turned off: orders",
+    }
+    with pytest.raises(ValueError, match="orders is turned off"):
+        runs.materialize("orders", [None], **options)
+    events.clear()
+    runs.status(events.append)
+    assert {row["dag_id"]: row["turned_off"] for row in events} == {
+        "phlo_orders": ["orders"],
+        "phlo_raw_orders": [],
+    }

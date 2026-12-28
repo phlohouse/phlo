@@ -384,3 +384,17 @@ def _measure_child_processes(tmp_path_factory: pytest.TempPathFactory) -> Iterat
         # The processes run in the test's project, and CI's path is relative.
         patch.setenv("COVERAGE_FILE", str(Path(data_file).resolve()))
         yield
+
+
+@pytest.fixture
+def turn_off(tmp_path, monkeypatch):
+    """Turns assets off in the project's files."""
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    (tmp_path / "descriptions").mkdir()
+
+    def turn(*keys: str) -> None:
+        for key in keys:
+            text = f"table: {key}\nturned_off: true\n"
+            (tmp_path / f"descriptions/{key.replace('/', '_')}.yml").write_text(text)
+
+    return turn

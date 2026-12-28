@@ -136,17 +136,33 @@ def _remote_origin(server: dict[str, Any], job_name: str) -> Any:
     )
 
 
-def _refusing_unmatched(asset_cli: Any, materialize: Any) -> Any:
-    """``materialize``, after checking that every ``--select`` term names an asset."""
+def _checking_selection(asset_cli: Any, materialize: Any) -> Any:
+    """``materialize``, once every ``--select`` term names an asset, without what is turned off."""
 
     def execute(**kwargs: Any) -> Any:
         import click
+        from dagster import AssetSelection
+        from phlo.orchestrators.asset_selection import SelectionError
+        from phlo.orchestrators.turned_off import TURNED_OFF_TAG, leave_out, left_out_words
 
         origin = asset_cli.get_repository_python_origin_from_cli_opts(kwargs["python_pointer_opts"])
         graph = asset_cli.recon_repository_from_origin(origin).get_definition().asset_graph
-        unmatched = unmatched_term(selection_terms(kwargs["select"]), graph)
+        terms = selection_terms(kwargs["select"])
+        unmatched = unmatched_term(terms, graph)
         if unmatched is not None:
             raise click.ClickException(f"{unmatched!r} selects no assets")
+        keys = {
+            key.to_user_string(): TURNED_OFF_TAG in graph.get(key).tags
+            for key in AssetSelection.from_coercible(terms).resolve(graph)
+        }
+        off = {key for key, turned_off in keys.items() if turned_off}
+        try:
+            left, out = leave_out(kwargs["select"], sorted(keys), off)
+        except SelectionError as refused:
+            raise click.ClickException(str(refused)) from refused
+        if out:
+            click.echo(left_out_words(out), err=True)
+            kwargs["select"] = ",".join(left)
         return materialize(**kwargs)
 
     return execute
@@ -551,7 +567,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         (
             asset_cli,
             "execute_materialize_command",
-            _refusing_unmatched(asset_cli, materialize),
+            _checking_selection(asset_cli, materialize),
         )
     )
     for owner, name, replacement in replacements:

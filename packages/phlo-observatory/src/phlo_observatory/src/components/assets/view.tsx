@@ -8,6 +8,7 @@ import {
   NetworkIcon,
   PencilIcon,
   PlusIcon,
+  PowerIcon,
   RotateCwIcon,
 } from 'lucide-react'
 import { tabsOf } from '@/lib/data/api/assets'
@@ -26,6 +27,11 @@ import {
   OverviewPane,
   unknownTable,
 } from '@/components/assets/overview'
+import {
+  TurnOffDialog,
+  TurnedOffNotice,
+  useMayTurnOff,
+} from '@/components/assets/turned-off'
 import { useTableParts } from '@/components/assets/parts'
 import { DataTab } from '@/components/assets/rows'
 import { WhereFromTab } from '@/components/assets/where-from'
@@ -49,7 +55,7 @@ import type { AssetKind } from '@/lib/data/api/tables'
 
 export type TableView = Awaited<ReturnType<typeof getAssetDetail>>
 export type TableTab = z.infer<typeof assetTabSchema>
-export type TableDialog = 'materialize' | 'backfill' | 'audit'
+export type TableDialog = 'materialize' | 'backfill' | 'audit' | 'off'
 
 const labels = {
   overview: 'Overview',
@@ -80,8 +86,15 @@ export function TableTabs({ tab, kind }: { tab: TableTab; kind: AssetKind }) {
 }
 
 const canCheck = ({ asset }: TableView) => asset.columns.length > 0
-const canLoad = ({ asset, jobs }: TableView) =>
-  !asset.is_source && jobs.length > 0
+/** Why it cannot be loaded now, if that is so. */
+const notLoaded = ({ asset, jobs }: TableView) =>
+  asset.turned_off
+    ? 'It’s turned off.'
+    : asset.is_source || !jobs.length
+      ? asset.exported
+        ? 'No job writes this file.'
+        : 'No job loads this table.'
+      : undefined
 
 /** The buttons of a table. Beside the list they take less room. */
 export function TableActions({
@@ -95,7 +108,9 @@ export function TableActions({
 }) {
   const { asset, env } = page
   const navigate = useNavigate()
-  const loads = canLoad(page)
+  const why = notLoaded(page)
+  const loads = !why
+  const mayTurnOff = useMayTurnOff() && !asset.is_source
   const openIt = compact ? (
     <Link
       to="/assets/$assetId"
@@ -118,9 +133,14 @@ export function TableActions({
           <NetworkIcon /> Map
         </Link>
         {openIt}
+        {mayTurnOff && !asset.turned_off ? (
+          <Button variant="outline" onClick={() => open('off')}>
+            <PowerIcon /> Turn off
+          </Button>
+        ) : null}
         <Button
           disabled={!loads}
-          title={loads ? undefined : 'No job writes this file.'}
+          title={why}
           onClick={() => open('materialize')}
         >
           <RotateCwIcon />
@@ -170,6 +190,12 @@ export function TableActions({
           >
             <NetworkIcon className="size-4" /> See it on the map
           </DropdownMenuItem>
+          {mayTurnOff ? (
+            <DropdownMenuItem onClick={() => open('off')}>
+              <PowerIcon className="size-4" />{' '}
+              {asset.turned_off ? 'Turn on' : 'Turn off'}
+            </DropdownMenuItem>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
       <ListButton env={env} asset={asset.id} compact={compact} />
@@ -177,7 +203,7 @@ export function TableActions({
       <Button
         variant="outline"
         disabled={!loads}
-        title={loads ? undefined : 'No job loads this table.'}
+        title={why}
         onClick={() => open('materialize')}
       >
         <RotateCwIcon /> Update now
@@ -220,6 +246,16 @@ export function TableDialogs({
         jobs={jobIds}
         modes={asset.load_modes}
         sendsTo={asset.exported?.goes_to.map(({ name }) => name)}
+      />
+      <TurnOffDialog
+        key={`off:${env}:${asset.id}`}
+        env={env}
+        what={{ asset_ids: [asset.id] }}
+        name={asset.id}
+        off={asset.turned_off}
+        file={asset.exported !== null}
+        open={dialog === 'off'}
+        onClose={onClose}
       />
       {asset.exported ? null : (
         <>
@@ -285,8 +321,24 @@ function Overview({
   )
 }
 
-/** The part of a table that someone opened. */
+/** The part of a table that someone opened, below what counts for all of them. */
 export function TableBody(props: BodyProps) {
+  const { asset, env } = props.page
+  return (
+    <>
+      {asset.turned_off ? (
+        <TurnedOffNotice
+          env={env}
+          table={asset.id}
+          file={asset.exported !== null}
+        />
+      ) : null}
+      <OpenPart {...props} />
+    </>
+  )
+}
+
+function OpenPart(props: BodyProps) {
   const { page, onDialog } = props
   const { asset, env } = page
   const router = useRouter()

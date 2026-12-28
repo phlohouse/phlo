@@ -197,6 +197,7 @@ A failed check keeps some of the values that it refused. Observatory and the API
 | `phlo duckdb query` | It reads the real values. |
 | The files themselves, or the Nessie catalogue | Anyone who can open them can read everything. Protect the bucket too. |
 | [Exports](../guides/export-files.md#why-use-contextselect) | A table under `exports.tables` has the masks and filters applied, even when it goes to PostgreSQL. In Python, `context.select(table, columns)` applies the rules, and a query you write yourself does not. |
+| [Reports](../guides/write-reports.md) | Everybody a report is shared with sees what the person who saved it may see. |
 | Tables copied to PostgreSQL with `phlo_trino.publishing` | The copy has the masks and filters in it, because Trino's rules cannot follow it there. Pass `apply_access_policies=False` to copy the real values. |
 | The older table preview in the API | It refuses a protected table and points to the table's page. |
 
