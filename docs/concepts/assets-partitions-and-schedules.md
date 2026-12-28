@@ -107,6 +107,42 @@ Without a schedule in `phlo.yaml`, only the assets that have a `cron` run by the
 
 To pause the scheduled runs, or start them again, open the job's page in Observatory. It lists the assets and their times.
 
+## Turn an asset off
+
+Pausing only stops the scheduled runs. To stop an asset completely, turn it off:
+
+```bash
+uv run phlo assets off dlt_orders
+```
+
+Until you turn it on again:
+
+- schedules, watches, backfills and selections such as `dlt_customers+` leave it out, and say so,
+- Phlo refuses to run it, even if you name it,
+- you get no alert that it is late,
+- its table stays, and anyone can still read it,
+- tables built from it are still built, from the data it already has.
+
+`uv run phlo assets list` shows what is off, and `uv run phlo assets on dlt_orders` turns it on again. The next scheduled run then also loads the days it missed, up to [seven days back](../reference/configuration.md#schedules).
+
+To turn off several assets at once, give their names, a group or a schedule:
+
+```bash
+uv run phlo assets off 'group:marketing'
+uv run phlo assets off --cron '0 6 * * *'
+```
+
+In Observatory, open the table and select **Turn off** in its **...** menu. On a job's page, **Turn off** turns off everything in the job. The **Jobs and schedules** page lists what is off.
+
+It works the same on DBOS, Dagster and Airflow. Phlo saves this setting in your project, in the table's file in `descriptions/`:
+
+```yaml
+table: raw.orders
+turned_off: true
+```
+
+If you [require a review](../guides/change-a-model.md#require-a-review), the change waits for a review.
+
 ## Time zone
 
 Days and schedules are in UTC until you choose a time zone in `phlo.yaml`:

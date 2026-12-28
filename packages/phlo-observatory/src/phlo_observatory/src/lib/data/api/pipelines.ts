@@ -29,6 +29,8 @@ const jobSchema = z.object({
   source: z.string().nullable(),
   feeds_batch_release: z.boolean(),
   selected_assets: z.array(z.array(z.string())),
+  /** Those of them that are turned off, by their id. */
+  turned_off: z.array(z.string()),
 })
 export const runSchema = z.object({
   run_id: z.string(),

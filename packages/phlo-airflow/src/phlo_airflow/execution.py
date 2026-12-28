@@ -17,7 +17,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import phlo.telemetry as phlo_observe
-from phlo.capabilities.refs import is_wap_ref
+from phlo.capabilities.refs import is_try_ref, is_wap_ref
 from phlo.capabilities.runtime import runtime_ref_from_tags
 from phlo.capabilities.specs import (
     AssetCheckSpec,
@@ -43,6 +43,7 @@ from phlo.orchestrators.results import (
     summarise_failed_run,
     summarise_results,
 )
+from phlo.orchestrators.turned_off import still_on
 from phlo.runs.capture import capture_user_output, describe_error
 
 from phlo_airflow import alerting, descriptor, naming
@@ -117,6 +118,11 @@ def _gate_run(spec: AssetSpec, runtime: AirflowRuntime) -> None:
             )
     elif not isolated:
         refuse_unapproved_publish(spec)
+
+
+def _may_still_run(members: list[AssetSpec], runtime: AirflowRuntime) -> list[AssetSpec]:
+    """The assets that nobody has turned off. A private copy may have them all."""
+    return members if is_try_ref(runtime_ref_from_tags(runtime.tags)) else still_on(members)
 
 
 def _report(
@@ -300,6 +306,7 @@ def run_asset(spec: AssetSpec, resources: Mapping[str, Any], **context: Any) -> 
     setup_logging(force=True)
     runtime = _runtime(spec, resources, context)
     try:
+        _may_still_run([spec], runtime)
         _gate_run(spec, runtime)
     except PhloConfigError as refused:
         raise _fail_without_retry(str(refused)) from refused
@@ -360,7 +367,7 @@ def run_group(
         group_execution=True,
     )
     try:
-        members = _requested_members(members, runtime)
+        members = _may_still_run(_requested_members(members, runtime), runtime)
         for spec in members:
             _gate_run(spec, runtime)
     except (PhloConfigError, ValueError) as refused:

@@ -1538,3 +1538,45 @@ def test_automatic_runs_can_be_paused_and_resumed(automated):
     (item,) = automated.get("/api/v1/schedules?env=prod").json()["items"]
     assert item["status"] == "STOPPED"
     assert act("resume", "STOPPED") == "RUNNING"
+
+
+def test_a_job_leaves_out_what_is_turned_off_and_is_refused_without_the_rest(
+    api, monkeypatch, tmp_path
+):
+    client, state, _ = api
+    from phlo_api.api import operation_controls
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    for name in ("SINGLE_REPLICA", "SINGLE_PROCESS", "REF_TAG_CONTRACT"):
+        monkeypatch.setenv(f"PHLO_V1_ACTIONS_{name}", "1")
+    monkeypatch.setattr(
+        operation_controls,
+        "require_scope",
+        lambda request, required_scope: {"subject": "operator", "scopes": [required_scope]},
+    )
+    read = v1_jobs._repository_asset_nodes
+
+    async def nodes(location, repository):
+        [node] = await read(location, repository)
+        return [node, {**node, "assetKey": {"path": [location, "sales"]}}]
+
+    monkeypatch.setattr(v1_jobs, "_repository_asset_nodes", nodes)
+
+    def launch(key: str):
+        body = {"idempotency_key": key, "dry_run": False, "confirmed": True}
+        body["partition_key"] = "2026-08-20"
+        return client.post("/api/v1/jobs/orders/launch?env=prod", json=body)
+
+    folder = tmp_path / "descriptions"
+    folder.mkdir()
+    (folder / "sales.yml").write_text("table: prod_loc/sales\nturned_off: true\n")
+    assert client.get("/api/v1/jobs/orders?env=prod").json()["turned_off"] == ["prod_loc/sales"]
+    assert launch("some").status_code == 200
+    selector = state.pop("launch_variables")["executionParams"]["selector"]
+    assert selector["assetSelection"] == [{"path": ["prod_loc", "orders"]}]
+
+    (folder / "orders.yml").write_text("table: prod_loc/orders\nturned_off: true\n")
+    refused = launch("none")
+    assert refused.status_code == 409, refused.text
+    assert "phlo assets on" in refused.text
+    assert "launch_variables" not in state

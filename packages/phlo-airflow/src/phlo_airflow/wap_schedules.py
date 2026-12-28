@@ -551,8 +551,9 @@ def batch_dag(
     """Add the batch's tasks to ``dag``: start, one trigger per asset DAG, finish."""
     from airflow.providers.standard.operators.python import PythonOperator
     from airflow.providers.standard.operators.trigger_dagrun import TriggerDagRunOperator
+    from phlo.orchestrators.asset_selection import resolve_selection
 
-    from phlo_airflow.runs import plan_runs, resolve_selection
+    from phlo_airflow.runs import plan_runs
 
     ordered = resolve_selection(",".join(keys), assets)
     by_key = {spec.key: spec for spec in assets}

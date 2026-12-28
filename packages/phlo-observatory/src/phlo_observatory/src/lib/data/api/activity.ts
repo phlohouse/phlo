@@ -123,6 +123,7 @@ export const activitySchema = z.object({
     stopped: count,
     late: count,
     never_loaded: count,
+    off: count,
     without_owner: count,
     without_description: count,
     teams: z.array(
@@ -132,6 +133,7 @@ export const activitySchema = z.object({
         stopped: count,
         late: count,
         never_loaded: count,
+        off: count,
       }),
     ),
   }),
@@ -592,7 +594,7 @@ const standingTablesSchema = z.object({
     z.object({
       asset_id: z.string(),
       team: z.string(),
-      state: z.enum(['stopped', 'late', 'never_loaded', 'up_to_date']),
+      state: z.enum(['off', 'stopped', 'late', 'never_loaded', 'up_to_date']),
       owned: z.boolean(),
     }),
   ),

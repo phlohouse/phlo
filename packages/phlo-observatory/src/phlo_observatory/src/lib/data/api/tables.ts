@@ -14,6 +14,8 @@ const count = z.number().int().nonnegative()
 export const layerNameSchema = z.enum(['bronze', 'silver', 'gold'])
 const layerSchema = layerNameSchema.nullable()
 const tableStateSchema = z.enum([
+  /** Someone turned it off: nothing loads it. */
+  'off',
   'stopped',
   'late',
   'never_loaded',
@@ -26,6 +28,7 @@ export const tableStandingSchema = z.enum([
   'attention',
   'ready',
   'never_loaded',
+  'off',
 ])
 
 /** A table in the lakehouse, or a file that is sent out of it. */
@@ -78,6 +81,8 @@ export const tablePageSchema = z.object({
   total: count,
   attention: count,
   never_loaded: count,
+  /** Tables and exported files that are turned off. */
+  off: count,
   /** Exported files, which none of the other numbers count. */
   files: count,
   teams: z.array(

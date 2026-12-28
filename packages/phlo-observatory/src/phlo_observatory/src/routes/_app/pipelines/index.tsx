@@ -18,6 +18,7 @@ import {
 } from '@/components/pipelines/evidence'
 import { JobPane } from '@/components/pipelines/job'
 import { JobRows } from '@/components/pipelines/jobs'
+import { TurnedOff } from '@/components/pipelines/turned-off'
 import { PageHeader } from '@/components/phlo/page'
 import { PageSkeleton } from '@/components/phlo/states'
 import { Split, usePicked } from '@/components/ui/split'
@@ -86,6 +87,7 @@ function PipelinesPage() {
                   : 'There are no jobs yet. phlo makes them from the tables in workflows/.'
               }
             />
+            <TurnedOff env={env} seen={now} />
           </>
         }
         detail={

@@ -27,6 +27,7 @@ ROOT_SECTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "materialize",
             "try",
             "backfill",
+            "assets",
             "wap",
             "test",
             "dbt",

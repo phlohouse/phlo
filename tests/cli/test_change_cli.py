@@ -10,6 +10,8 @@ import pytest
 from click.testing import CliRunner, Result
 
 from phlo.changes import records
+from phlo.changes.records import ChangedFile
+from phlo.cli.commands import assets
 from phlo.cli.commands import change as command
 from phlo.hostjobs import kinds, store
 from tests.changes.conftest import (
@@ -39,7 +41,7 @@ class _Phlo:
 def other(monkeypatch: pytest.MonkeyPatch) -> _Phlo:
     found = _Phlo()
     monkeypatch.setattr(command, "_phlo", found)
-    monkeypatch.setattr(command, "_reload", lambda: None)
+    monkeypatch.setattr(command, "reload_orchestrator", lambda: None)
     return found
 
 
@@ -120,3 +122,38 @@ def test_list_and_show(root: Path) -> None:  # noqa: F811  # reason: fixture
     assert "orders-1  being written  Count refunds too" in _change("list").stdout
     shown = _change("show", "orders-1").stdout
     assert "-select 1 as id\n+select 2 as id" in shown
+
+
+def test_a_table_that_is_turned_off_waits_with_its_build(
+    root: Path,  # noqa: F811  # reason: fixture
+    other: _Phlo,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (root / "descriptions").mkdir()
+    (root / "descriptions/daily.yml").write_text("table: daily\nturned_off: true\n")
+    known = [{"asset": "orders", "turned_off": False}, {"asset": "daily", "turned_off": True}]
+    monkeypatch.setattr(assets, "known_assets", lambda: known)
+    a_change(root)
+    result = _change("live", "orders-1", "--yes")
+    assert result.exit_code == 0, result.output
+    assert "Not built, because turned off: daily" in result.output
+    assert other.asked[-1] == ("materialize", "--select", "orders")
+    done = records.outcome(root, "orders-1")
+    assert done and done.live.left_out == ["send_orders", "daily"]
+
+
+def test_turning_a_table_off_loads_the_files_again_and_builds_nothing(
+    root: Path,  # noqa: F811  # reason: fixture
+    other: _Phlo,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    loaded = []
+    monkeypatch.setattr(command, "reload_orchestrator", lambda: loaded.append(1))
+    path = "descriptions/daily.yml"
+    for off, before in (("", None), ("turned_off: true\n", "table: daily\n")):
+        a_change(root, ChangedFile(path=path, before=before, content=f"table: daily\n{off}"))
+    for change, times in (("orders-1", 0), ("orders-2", 1)):
+        result = _change("live", change, "--yes")
+        assert result.exit_code == 0, result.output
+        assert len(loaded) == times
+    assert other.asked == []

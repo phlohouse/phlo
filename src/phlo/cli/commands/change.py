@@ -20,6 +20,7 @@ import click
 
 from phlo.cli._local_user import local_user
 from phlo.cli.authorization_wrappers import require_mutation_authorization
+from phlo.cli.commands.exports import reload_orchestrator
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import confirm_action, echo_json, json_envelope, json_option
 from phlo.exceptions import PhloConfigError
@@ -108,20 +109,20 @@ def _what_to_build(root: Path, change: Change) -> tuple[list[str], list[str]]:
     return answer["data"]["assets"], answer["data"]["left_out"]
 
 
-def _reload() -> None:
-    """Have the orchestrator use the new files for its schedules too."""
-    from phlo.capabilities.interfaces import CodeReloadOrchestrator
-    from phlo.cli.commands.exports import run_in_orchestrator
-    from phlo.orchestrators.selection import get_active_orchestrator
+def _without_turned_off(
+    root: Path, assets: list[str], left_out: list[str]
+) -> tuple[list[str], list[str]]:
+    """What is built, and what is not: a table that is turned off waits until it is on."""
+    from phlo.cli.commands.assets import known_assets
+    from phlo.descriptions import project_descriptions
 
-    orchestrator = get_active_orchestrator()
-    if isinstance(orchestrator, CodeReloadOrchestrator) and run_in_orchestrator(
-        list(orchestrator.reload_command())
-    ):
-        raise PhloConfigError(
-            message="The files are written, but the orchestrator could not load them",
-            suggestions=["Look at `phlo logs` for the reason"],
-        )
+    if not any(said.turned_off for said in project_descriptions(root).values()):
+        return assets, left_out
+    off = {row["asset"] for row in known_assets() if row["turned_off"]}
+    waits = [key for key in assets if key in off]
+    if waits:
+        click.echo(f"Not built, because turned off: {', '.join(waits)}", err=True)
+    return [key for key in assets if key not in off], [*left_out, *waits]
 
 
 def _build(root: Path, outcome: Outcome, step: PutLive, *, build: bool) -> None:
@@ -130,9 +131,14 @@ def _build(root: Path, outcome: Outcome, step: PutLive, *, build: bool) -> None:
 
     step.build, step.said = "failed", "It was cut off before the tables were built."
     try:
-        # What phlo reads itself is there at once.
-        if not all(words.only_for_phlo(file) for file in outcome.live.files):
-            _reload()
+        # What phlo reads itself is there at once, but for what schedules leave out.
+        if any(
+            not words.only_for_phlo(file) or words.turns_on_or_off(file)
+            for file in outcome.live.files
+        ):
+            reload_orchestrator()
+        if build and step.assets:
+            step.assets, step.left_out = _without_turned_off(root, step.assets, step.left_out)
         if build and step.assets:
             click.echo(f"Building {len(step.assets)} tables", err=True)
             code, answer = _phlo("materialize", "--select", ",".join(step.assets))

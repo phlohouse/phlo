@@ -50,5 +50,8 @@ describe('what a run is for', () => {
     expect(updatesWords(Array.from({ length: 14 }, () => 't'))).toContain(
       ' and 2 others.',
     )
+    expect(updatesWords(['a', 'b', 'c'], ['c'])).toBe(
+      'It updates 2 tables: a, b. It leaves out c, which is turned off.',
+    )
   })
 })

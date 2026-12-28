@@ -54,6 +54,7 @@ const job = {
   source: null,
   feeds_batch_release: false,
   selected_assets: [],
+  turned_off: [],
 }
 const show = (more: Partial<typeof job> = {}) =>
   render(

@@ -82,6 +82,7 @@ from phlo.logging import get_logger
 from phlo.orchestrators.asset_selection import SelectionError, plan_full_refresh
 from phlo.orchestrators.backfill_stops import stoppable
 from phlo.orchestrators.backfills import BACKFILL_TAG, backfill_tags
+from phlo.orchestrators.turned_off import left_out_words
 from phlo.orchestrators.wap.context import WapPartitioning
 from phlo.orchestrators.wap.launch import WapLaunchError, prepare_wap_launch
 from phlo.plugins.compose.secret_env import display_command
@@ -504,6 +505,8 @@ def _resolve_wap_target(
         )
     except WapSelectionError as exc:
         raise click.ClickException(str(exc)) from exc
+    if resolved.left_out:
+        click.echo(left_out_words(resolved.left_out), err=True)
     partition = target.partition
     if not resolved.partitioned and partition is not None:
         if not target.partition_is_default:

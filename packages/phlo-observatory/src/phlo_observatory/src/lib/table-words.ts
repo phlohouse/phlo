@@ -10,6 +10,7 @@ export function updatedWords(
   now: string,
 ) {
   const at = table.updated_at ? moment(table.updated_at, zone, now) : null
+  if (table.state === 'off') return 'Turned off'
   if (table.state === 'never_loaded')
     return table.kind === 'file' ? 'Never written' : 'Never loaded'
   if (table.state === 'stopped') return at ? `${at}, failed` : 'Failed'

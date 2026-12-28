@@ -1,12 +1,17 @@
 /** What the dialog that starts a job says about the day, or other partition, to run it for. */
-import { counted } from '@/lib/words'
+import { are, counted, listed } from '@/lib/words'
 import type { JobPartitions } from '@/lib/data/api/pipelines'
 import type { Read } from '@/lib/use-read'
 
 const mostNames = 12
 
-/** "It updates 3 tables: a, b, c." */
-export function updatesWords(names: Array<string>) {
+/** "It updates 3 tables: a, b, c." What is turned off is left out. */
+export function updatesWords(
+  names: Array<string>,
+  off: ReadonlyArray<string> = [],
+): string {
+  if (off.length)
+    return `${updatesWords(names.filter((name) => !off.includes(name)))} It leaves out ${off.length > 3 ? counted(off.length, 'table') : listed([...off])}, which ${are(off.length)} turned off.`
   const rest = names.length - mostNames
   return `It updates ${counted(names.length, 'table')}: ${names.slice(0, mostNames).join(', ')}${rest > 0 ? ` and ${counted(rest, 'other')}` : ''}.`
 }

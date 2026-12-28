@@ -1,11 +1,13 @@
 """What people say about the project's tables and jobs, in ``descriptions/*.yml``.
 
-One file says what a table and its columns are, who looks after it, and when it is late::
+One file says what a table and its columns are, who looks after it, when it is late, and
+whether it is turned off::
 
     table: gold.daily_sales
     description: Sales for each day, city and category.
     owner: finance
     freshness_hours: 26
+    turned_off: true
     columns:
       revenue: What customers paid, without the orders they sent back.
 
@@ -13,8 +15,8 @@ It works for every table, however it is made, and it wins over what the table's
 own code says. A transformation provider with a home of its own for descriptions,
 such as dbt's YAML, keeps the words there instead
 (:meth:`~phlo.plugins.base.transformation_provider.TransformationProviderPlugin.plan_descriptions`).
-The owner and the limit stay here, where phlo reads them at once and no model has to be
-built again.
+The owner, the limit and whether it is turned off stay here, where phlo reads them at once
+and no model has to be built again.
 
 A file can be about a job instead, and say what people call it. ``job`` is the id that the
 job has in its address in Observatory::
@@ -59,6 +61,8 @@ class _File(BaseModel):
     owner: str | None = None
     # It is late after this many hours without a load.
     freshness_hours: int | None = Field(default=None, ge=1, strict=True)
+    # Nothing runs it. Not called ``off``, which YAML reads as the word for false.
+    turned_off: bool = Field(default=False, strict=True)
     columns: dict[str, str | None] = Field(default_factory=dict)
 
 
@@ -88,10 +92,11 @@ class Described:
     columns: Mapping[str, str] = field(default_factory=dict)
     owner: str | None = None
     freshness_hours: int | None = None
+    turned_off: bool = False
 
     @property
     def has_words(self) -> bool:
-        """Whether it says what the table is, and not only who owns it or when it is late."""
+        """Whether it says what the table is, and not only how phlo treats it."""
         return bool(self.description or self.columns)
 
 
@@ -110,7 +115,7 @@ class _Said:
         if isinstance(said, DescribedJob):
             there = self.jobs.setdefault(about, said)
         else:
-            there = self.tables.setdefault(about.lower(), said)
+            there = self.tables.setdefault(_known_as(about), said)
         return None if there is said else there
 
 
@@ -167,7 +172,13 @@ def _said(root: Path) -> _Said:
 def described(root: Path, *names: str | None) -> Described | None:
     """What the project says about the table that goes by one of ``names``."""
     known = project_descriptions(root)
-    return next((known[name.lower()] for name in names if name and name.lower() in known), None)
+    keys = [_known_as(name) for name in names if name]
+    return next((known[key] for key in keys if key in known), None)
+
+
+def _known_as(name: str) -> str:
+    """``gold.sales`` and ``gold/sales`` are two ways to write one asset."""
+    return name.lower().replace("/", ".")
 
 
 def plan_words(root: Path, several: Sequence[WordsFor]) -> list[PlannedFile]:
@@ -195,7 +206,7 @@ def plan_words(root: Path, several: Sequence[WordsFor]) -> list[PlannedFile]:
         for words, there in now:
             if words in elsewhere and words not in left:
                 # The model's own file says what it is.
-                if words.owner is None and words.freshness_hours is None:
+                if (words.owner, words.freshness_hours, words.turned_off) == (None, None, None):
                     continue
                 words = replace(words, description=None, columns={})
             planned.append(_planned(root, words, there))
@@ -251,6 +262,7 @@ def _planned(root: Path, words: WordsFor, now: Described | None) -> PlannedFile:
             **({"description": words.description} if words.description else {}),
             **({"owner": words.owner} if words.owner else {}),
             **({"freshness_hours": words.freshness_hours} if words.freshness_hours else {}),
+            **({"turned_off": True} if words.turned_off else {}),
             "columns": {key: text for key, text in words.columns.items() if text},
         }
         if not content["columns"]:
@@ -262,6 +274,8 @@ def _planned(root: Path, words: WordsFor, now: Described | None) -> PlannedFile:
         edits.append(Put(["owner"], words.owner))
     if words.freshness_hours is not None and (words.freshness_hours or now.freshness_hours):
         edits.append(Put(["freshness_hours"], words.freshness_hours or None))
+    if words.turned_off is not None and words.turned_off != now.turned_off:
+        edits.append(Put(["turned_off"], words.turned_off))
     if words.columns:
         written = load_yaml(text).get("columns")
         if not written:
@@ -302,7 +316,12 @@ def _read(root: Path, path: Path) -> tuple[str, Described | DescribedJob]:
         return file.job, DescribedJob(shown, file.name or None, file.description or None)
     columns = {name.lower(): text for name, text in file.columns.items() if text}
     return file.table, Described(
-        shown, file.description or None, columns, file.owner or None, file.freshness_hours
+        shown,
+        file.description or None,
+        columns,
+        file.owner or None,
+        file.freshness_hours,
+        file.turned_off,
     )
 
 

@@ -26,9 +26,9 @@ from phlo.orchestrators.asset_selection import (
     SelectionError,
     partition_batches,
     plan_full_refresh,
-    resolve_selection,
 )
 from phlo.orchestrators.backfills import backfill_tags
+from phlo.orchestrators.turned_off import is_turned_off, left_out_words, resolve_launch
 
 from phlo_airflow.naming import CANCEL_NOTE_PREFIX, phlo_run_id
 
@@ -217,7 +217,9 @@ def materialize(
     the wait follows its report for up to ``timeout`` seconds after the runs.
     """
     assets, dag_ids = _load()
-    keys = resolve_selection(selection, assets)
+    keys, left_out = resolve_launch(selection, assets)
+    if left_out:
+        emit({"event": "warning", "message": left_out_words(left_out)})
     if full_refresh:
         able = {spec.key for spec in assets if supports_full_refresh(spec)}
         tags = {**tags, **plan_full_refresh(keys, able)}
@@ -412,6 +414,7 @@ def status(emit: Any) -> int:
     from airflow.utils.session import create_session
 
     assets, dag_ids = _load()
+    off = {spec.key for spec in assets if is_turned_off(spec)}
     by_dag: dict[str, list[str]] = {}
     for key, dag_id in dag_ids.items():
         by_dag.setdefault(dag_id, []).append(key)
@@ -426,6 +429,7 @@ def status(emit: Any) -> int:
             emit(
                 {
                     "event": "asset_status",
+                    "turned_off": [key for key in keys if key in off],
                     "dag_id": dag_id,
                     "assets": sorted(keys),
                     "state": str(getattr(latest.state, "value", latest.state)) if latest else None,

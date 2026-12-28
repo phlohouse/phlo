@@ -36,6 +36,7 @@ export function SayForm({
   about,
   ready,
   save,
+  verb = 'Save',
   off,
   onClose,
   children,
@@ -47,6 +48,8 @@ export function SayForm({
   ready: boolean
   /** Null when it is saved at once, with no change to look at. */
   save: () => Promise<SavedWords | null>
+  /** What the button does. */
+  verb?: string
   /** The way to take back what is there. */
   off?: { label: string; save: () => Promise<SavedWords | null> }
   onClose: () => void
@@ -114,7 +117,7 @@ export function SayForm({
             Cancel
           </Button>
           <Button type="submit" disabled={busy || !ready}>
-            {busy ? 'Saving…' : 'Save'}
+            {busy ? 'Saving…' : verb}
           </Button>
         </DialogFooter>
       )}

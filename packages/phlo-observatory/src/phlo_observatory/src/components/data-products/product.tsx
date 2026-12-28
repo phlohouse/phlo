@@ -25,6 +25,7 @@ const standing: Record<ListedTable['state'], { says: string; tone: MarkTone }> =
     late: { says: 'Behind', tone: 'warn' },
     stopped: { says: 'Failed', tone: 'bad' },
     never_loaded: { says: 'Never loaded', tone: 'none' },
+    off: { says: 'Turned off', tone: 'none' },
   }
 
 export function ProductView({

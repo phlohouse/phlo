@@ -1,13 +1,14 @@
 /** Starts a job, or pauses and resumes what starts it. Each asks to be confirmed. */
 import * as React from 'react'
 import { Link, useNavigate, useRouter } from '@tanstack/react-router'
-import { PlayIcon } from 'lucide-react'
+import { PlayIcon, PowerIcon } from 'lucide-react'
 import {
   changeSchedule,
   getJobPartitions,
   launchJob,
 } from '@/lib/data/api/pipelines'
 import { useRead } from '@/lib/use-read'
+import { TurnOffDialog, useMayTurnOff } from '@/components/assets/turned-off'
 import { ActionButton } from '@/components/phlo/action-button'
 import { ConfirmedAction } from '@/components/pipelines/controls'
 import {
@@ -15,7 +16,7 @@ import {
   scheduleActionLabel,
   scheduleConfirmation,
 } from '@/components/pipelines/schedules'
-import { buttonVariants } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Dialog,
   DialogBody,
@@ -32,7 +33,7 @@ import { partitionAsked, updatesWords } from './launch'
 import type { getPipelineJob } from '@/lib/data/api/pipelines'
 
 type JobPage = Awaited<ReturnType<typeof getPipelineJob>>
-type Asked = 'run' | 'schedule' | null
+type Asked = 'run' | 'schedule' | 'off' | null
 
 export function JobActions({
   page,
@@ -44,6 +45,11 @@ export function JobActions({
 }) {
   const [asked, setAsked] = React.useState<Asked>(null)
   const { job, schedules, env } = page
+  const navigate = useNavigate()
+  const off =
+    job.turned_off.length > 0 &&
+    job.turned_off.length === job.selected_assets.length
+  const mayTurnOff = useMayTurnOff() && job.selected_assets.length > 0
   return (
     <>
       {alone ? null : (
@@ -63,15 +69,36 @@ export function JobActions({
             : 'Pause schedule'}
         </ActionButton>
       ) : null}
+      {mayTurnOff ? (
+        <Button variant="outline" onClick={() => setAsked('off')}>
+          <PowerIcon /> {off ? 'Turn on' : 'Turn off'}
+        </Button>
+      ) : null}
       <ActionButton
         operation="v1_job_launch"
         actionContext={{ job_id: job.id }}
+        disabled={off}
+        title={off ? 'All that it updates is turned off.' : undefined}
         onClick={() => setAsked('run')}
       >
         <PlayIcon /> Run
       </ActionButton>
+      <TurnOffDialog
+        env={env}
+        what={{ job_id: job.id }}
+        updates={job.selected_assets.length}
+        name={job.name}
+        off={off}
+        open={asked === 'off'}
+        onClose={() => setAsked(null)}
+        // A schedule with nothing on it is no job any more, so its own page would be gone.
+        onDone={() => {
+          if (alone && !off)
+            void navigate({ to: '/pipelines', search: { env } })
+        }}
+      />
       <Dialog
-        open={asked !== null}
+        open={asked === 'run' || asked === 'schedule'}
         onOpenChange={(open) => {
           if (!open) setAsked(null)
         }}
@@ -116,7 +143,9 @@ function Launch({
   return (
     <>
       {names.length ? (
-        <Said className="wrap-anywhere">{updatesWords(names)}</Said>
+        <Said className="wrap-anywhere">
+          {updatesWords(names, job.turned_off)}
+        </Said>
       ) : null}
       {asked.shown ? (
         <Labelled label={asked.label}>

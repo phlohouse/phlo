@@ -80,6 +80,8 @@ const assetSchema = z.object({
   compute_kind: z.string().nullable(),
   group_name: z.string().nullable(),
   is_source: z.boolean(),
+  /** Someone turned it off: nothing loads it. */
+  turned_off: z.boolean(),
   dependencies: z.array(z.array(z.string())),
   last_materialization_at: z.string().nullable(),
   last_run_id: z.string().nullable(),

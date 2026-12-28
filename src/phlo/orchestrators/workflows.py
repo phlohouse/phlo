@@ -120,12 +120,30 @@ def load_workflow_specs(workflows_path: Path | str, *, clear: bool = True) -> Wo
     validate_watched_tables(checks, keys)
     _warn_of_checks_without_an_asset(checks, keys)
     warn_unwatched_freshness(registry)
+    _warn_of_unknown_turned_off(assets)
     check_publish_approvals(registry)
     return WorkflowSpecs(
         assets=assets,
         checks=checks,
         resources=list(registry.list("resource")),
     )
+
+
+def _warn_of_unknown_turned_off(assets: list[AssetSpec]) -> None:
+    """Say when ``turned_off`` is about nothing that runs here, such as a misspelt name."""
+    from phlo.config.env import resolve_project_root
+    from phlo.descriptions import described, project_descriptions
+
+    root = resolve_project_root(None)
+    off = {said.path for said in project_descriptions(root).values() if said.turned_off}
+    if not off:
+        return
+    for spec in assets:
+        said = described(root, spec.metadata.get("phlo/relation"), spec.key)
+        if said is not None and spec.run is not None:
+            off.discard(said.path)
+    for path in sorted(off):
+        logger.warning("Nothing is turned off by this file: no asset has its name", file=path)
 
 
 def _warn_of_checks_without_an_asset(checks: list[AssetCheckSpec], keys: set[str]) -> None:

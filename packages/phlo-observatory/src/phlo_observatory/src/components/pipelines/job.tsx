@@ -173,6 +173,9 @@ function Loads({ page: { job, env } }: { page: JobPage }) {
               className="block truncate font-mono text-[12.5px]"
             >
               {tableName(name)}
+              {job.turned_off.includes(name) ? (
+                <span className="font-sans text-text-3"> turned off</span>
+              ) : null}
             </Link>
           </li>
         ))}

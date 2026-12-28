@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -340,3 +341,53 @@ def test_drafts_wait_where_changes_are_reviewed_and_need_the_right_to_write(host
     assert offer["change"] and offer["job"] is None
     viewer = authenticated_client("viewer")
     assert viewer.post(_drafts(host), json={}).status_code in {403, 404}
+
+
+def _turn(client: TestClient, off: bool, **about: object):
+    return client.post("/api/v1/turned-off?env=dev", json={"turned_off": off, **about})
+
+
+def test_a_table_is_turned_off_and_on_where_it_shows(host: Path) -> None:
+    client = authenticated_client("admin")
+    detail = f"/api/v1/assets/{MODEL}?env=dev"
+    assert client.get(detail).json()["turned_off"] is False
+    saved = _turn(client, True, asset_ids=[MODEL])
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["state"] == "live"
+    assert client.get(detail).json()["turned_off"] is True
+    [listed] = client.get("/api/v1/assets?env=dev").json()["items"]
+    assert (listed["turned_off"], listed["freshness_sla_seconds"]) == (True, None)
+    change = client.get(f"/api/v1/changes/{saved.json()['change']}?env=dev").json()
+    assert (change["builds"], change["note"]) == (False, f"Turn off {MODEL}")
+
+    # What it says about it stays, and nothing runs it.
+    assert _say(client, owner="finance").status_code == 200
+    assert client.get(detail).json()["turned_off"] is True
+    again = _turn(client, True, asset_ids=[MODEL])
+    assert (again.status_code, "Already turned off" in again.text) == (422, True)
+
+    assert _turn(client, False, asset_ids=[MODEL]).status_code == 200
+    table = client.get(detail).json()
+    assert (table["turned_off"], table["owner"]) == (False, "finance")
+
+
+def test_a_whole_job_is_turned_off(host: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    client = authenticated_client("admin")
+
+    async def job(_request: object, job_id: str, env: str) -> SimpleNamespace:
+        assert (job_id, env) == ("daily", "dev")
+        return SimpleNamespace(selected_assets=[MODEL.split("/")])
+
+    monkeypatch.setattr(v1_descriptions, "v1_job", job)
+    assert _turn(client, True, job_id="daily").status_code == 200
+    (said,) = read_descriptions(host).values()
+    assert said.turned_off
+
+
+def test_turning_off_needs_one_kind_of_name_and_the_right_to(host: Path) -> None:
+    client = authenticated_client("admin")
+    for about in ({}, {"asset_ids": [MODEL], "job_id": "daily"}):
+        assert _turn(client, True, **about).status_code == 422
+    assert _turn(client, True, asset_ids=["gone"]).status_code == 404
+    assert _turn(authenticated_client("viewer"), True, asset_ids=[MODEL]).status_code == 403
+    assert read_descriptions(host) == {}
