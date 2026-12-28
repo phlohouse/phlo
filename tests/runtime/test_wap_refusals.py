@@ -399,6 +399,15 @@ def test_a_published_run_cannot_become_a_launch_that_was_refused(wap: Wap) -> No
     assert wap.report() == before
 
 
+def test_a_launch_that_was_refused_has_nothing_to_publish(wap: Wap) -> None:
+    assert write_wap_report("r1", status="launch_submitting")
+    assert not write_wap_report("r1", status="launch_rejected", merge_state="merged")
+    assert write_wap_report("r1", status="launch_rejected")
+    before = wap.report()
+    assert not write_wap_report("r1", merge_state="merged", source_hash="new")
+    assert wap.report() == before
+
+
 def test_a_branch_that_would_not_go_is_said_so(wap: Wap, old_branch: Any) -> None:
     old_branch.cleaned.return_value = False
     assert old_branch()

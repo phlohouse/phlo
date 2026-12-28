@@ -145,6 +145,7 @@ def _validate_report_receipts(payload: dict[str, Any], updates: dict[str, Any]) 
         for field in _MERGE_RECEIPT_FIELDS:
             if field in payload and field in updates and payload[field] != updates[field]:
                 raise ValueError(f"WAP publication receipt is immutable: {field}")
+    if updates.get("merge_state", payload.get("merge_state")) == "merged":
         if updates.get("status") in {
             WapStatus.PUBLICATION_FAILED,
             WapStatus.BLOCKED,
@@ -153,6 +154,8 @@ def _validate_report_receipts(payload: dict[str, Any], updates: dict[str, Any]) 
             WapStatus.REJECTED,
         }:
             raise ValueError("An acknowledged publication cannot become failed or blocked")
+        if "merge_state" in updates and payload.get("status") == WapStatus.REJECTED:
+            raise ValueError("A launch that was refused has nothing to publish")
     if payload.get("source_deleted") and updates.get("source_deleted") is False:
         raise ValueError("Acknowledged cleanup cannot regress")
 

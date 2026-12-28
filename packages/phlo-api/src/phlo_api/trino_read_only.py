@@ -23,7 +23,6 @@ from phlo.capabilities.read_only_query import (
 
 from phlo_api.api.v1_query_sql import validate_workspace_query
 from phlo_api.observatory_api.v1_preview import (
-    PREVIEW_BUDGET,
     execute_preview,
     preview_catalog,
     preview_preflight,
@@ -44,6 +43,9 @@ def _text(value: str) -> str:
 
 # Role tables are connector-dependent in Trino and usually refuse to be read.
 _HIDDEN_METADATA = "('roles', 'applicable_roles', 'enabled_roles')"
+
+# Another page's reads often hold every slot when someone opens a table: wait for one.
+_DESCRIBE_BUDGET = ReadOnlyQueryBudget(admission_wait=10)
 
 
 class TrinoReadOnlyQuery:
@@ -121,7 +123,7 @@ class TrinoReadOnlyQuery:
     async def _read(self, scope: str, sql: str, limit: int) -> dict[str, Any] | None:
         """One bounded metadata read; ``None`` when Trino cannot answer it."""
         try:
-            return await self.run(sql, scope=scope, limit=limit, budget=PREVIEW_BUDGET)
+            return await self.run(sql, scope=scope, limit=limit, budget=_DESCRIBE_BUDGET)
         except (ReadOnlyQueryUnavailable, ReadOnlyQueryLimitExceeded):
             return None
 
