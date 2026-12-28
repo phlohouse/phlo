@@ -29,6 +29,7 @@ import { Said } from '@/components/ui/notice'
 import { Labelled } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { quotedName } from './job-name'
+import { allOff } from './jobs'
 import { partitionAsked, updatesWords } from './launch'
 import type { getPipelineJob } from '@/lib/data/api/pipelines'
 
@@ -46,9 +47,7 @@ export function JobActions({
   const [asked, setAsked] = React.useState<Asked>(null)
   const { job, schedules, env } = page
   const navigate = useNavigate()
-  const off =
-    job.turned_off.length > 0 &&
-    job.turned_off.length === job.selected_assets.length
+  const off = allOff(job)
   const mayTurnOff = useMayTurnOff() && job.selected_assets.length > 0
   return (
     <>
@@ -62,7 +61,7 @@ export function JobActions({
           Open
         </Link>
       )}
-      {schedules.length ? (
+      {schedules.length && !off ? (
         <ActionButton variant="outline" onClick={() => setAsked('schedule')}>
           {schedules.every((schedule) => schedule.status === 'STOPPED')
             ? 'Resume schedule'

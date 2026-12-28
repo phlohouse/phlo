@@ -53,6 +53,18 @@ describe('job schedules', () => {
     ])
   })
 
+  it('says the times once when the schedule is only called after them', () => {
+    const often = {
+      ...nightly,
+      id: 'schedule_0_*~4_*_*_*',
+      cron: '0 */4 * * *',
+    }
+    render(<JobSchedules schedules={[often]} />)
+    expect(screen.getByRole('listitem').textContent).toBe(
+      '0 */4 * * * (Europe/London) · Paused',
+    )
+  })
+
   it('says so when nothing starts the job', () => {
     render(<JobSchedules schedules={[]} />)
     expect(screen.getByText('None configured')).toBeTruthy()

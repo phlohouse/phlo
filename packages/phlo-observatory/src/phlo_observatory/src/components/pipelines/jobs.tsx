@@ -13,6 +13,11 @@ export type Job = Awaited<ReturnType<typeof getPipelineList>>['jobs'][number]
 /** A job with its runs, the newest first. */
 export type JobRow = { job: Job; runs: Array<ApiRun> }
 
+/** Whether all that a job updates is turned off, so that nothing starts it. */
+export const allOff = (job: Pick<Job, 'selected_assets' | 'turned_off'>) =>
+  job.turned_off.length > 0 &&
+  job.turned_off.length === job.selected_assets.length
+
 export function stateOf({ status }: Pick<ApiRun, 'status'>): RunState {
   if (status === 'SUCCESS') return 'worked'
   if (status === 'FAILURE') return 'failed'
