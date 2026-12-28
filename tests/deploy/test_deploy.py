@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from phlo.config.layout import SHARED_LAYOUT_MARKER
 from phlo.deploy import engine
 from phlo.deploy.engine import DeployError, Deployment
 from phlo.deploy.hold import (
@@ -93,13 +94,16 @@ def test_a_deploy_changes_the_folder_between_runs_and_back(
 def test_readable_secrets_make_room_for_encrypted_ones_and_come_back(
     repository: Repository, deployment: Deployment
 ) -> None:
+    ignored = repository.root / ".phlo/.gitignore"
+    repository.write(".phlo/.gitignore", f"{SHARED_LAYOUT_MARKER}\n{ignored.read_text()}")
+    repository.version("plain")
     readable = repository.root / ".phlo/secrets/.env"
     repository.write(".phlo/secrets/.env", "KEY=before\n")
     repository.write(".phlo/secrets.sops.env", "KEY=ENC[x]\n")
     repository.git("add", "--force", ".phlo/secrets.sops.env")
     repository.git("commit", "--quiet", "--message", "encrypted")
     repository.git("tag", "encrypted")
-    repository.git("checkout", "--quiet", "v2")
+    repository.git("checkout", "--quiet", "plain")
 
     _deploy(deployment, "encrypted")
     assert not readable.exists()
