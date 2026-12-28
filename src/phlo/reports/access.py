@@ -181,7 +181,7 @@ def person_now(root: Path, person: Person) -> tuple[Reader, Principal]:
     Raises ``ValueError`` when they no longer have the role that they saved it in.
     """
     from phlo.rbac.config import RBACConfigLoader
-    from phlo.security import is_regulated
+    from phlo.security.mode import is_regulated
 
     try:
         rbac = RBACConfigLoader(root).load()

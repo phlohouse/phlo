@@ -153,7 +153,7 @@ class ReportQueries:
 
     async def _with_metrics(self, path: ReadOnlyQueryEngine, sql: str) -> str:
         """Semantic SQL as the SQL of its metrics, as on the Query page."""
-        from phlo.semantic.run import rewrite_query_sql
+        from phlo.semantic.rewrite import rewrite_query_sql
 
         return await rewrite_query_sql(sql, path, self.scope, self.root, allowed=self._require)
 

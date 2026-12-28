@@ -28,14 +28,12 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyCatalog,
     ReadOnlyQueryBudget,
     ReadOnlyQueryEngine,
-    ReadOnlyQueryInvalid,
-    ReadOnlyQueryLimitExceeded,
     ReadOnlyQueryUnavailable,
 )
 from phlo.semantic.compiler import CompiledQuery, SemanticQuery
-from phlo.semantic.definitions import SemanticLayer, project_semantic_layer
-from phlo.semantic.errors import SemanticError
-from phlo.semantic.tables import Allowed, compile_on
+from phlo.semantic.definitions import SemanticLayer
+from phlo.semantic.rewrite import rewrite_query_sql
+from phlo.semantic.tables import compile_on
 
 DEFAULT_ROW_LIMIT = 1000
 MAX_ROW_LIMIT = 10_000
@@ -86,40 +84,6 @@ async def compile_for(
     """Compile for the tables on ``engine`` and pass the SQL through its read-only validation."""
     compiled = await compile_on(layer, query, engine.engine, engine.scope)
     return compiled, engine.engine.validate(compiled.sql, engine.scope)
-
-
-async def rewrite_query_sql(
-    sql: str,
-    engine: ReadOnlyQueryEngine,
-    scope: str,
-    root: Path,
-    *,
-    allowed: Allowed | None = None,
-) -> str:
-    """Compile a semantic SELECT (``FROM semantic.metrics``) for ``engine``; other SQL is unchanged.
-
-    Every place that takes a person's SQL calls this before the engine's own
-    validation, so semantic SQL reads the same everywhere. ``allowed`` refuses SQL that
-    reads what this person may not: phlo looks at the tables before it writes the SQL.
-    """
-    from phlo.semantic.sql import parse_semantic_sql
-
-    try:
-        layer = project_semantic_layer(root)
-    except SemanticError as exc:
-        if "semantic." in sql.lower():
-            raise ReadOnlyQueryInvalid(f"The semantic layer definition is invalid: {exc}") from exc
-        return sql
-    # Without a semantic layer, a schema can be called semantic.
-    if layer is None:
-        return sql
-    try:
-        query = parse_semantic_sql(sql, layer, dialect=engine.sql_dialect)
-        if query is None:
-            return sql
-        return (await compile_on(layer, query, engine, scope, root=root, allowed=allowed)).sql
-    except (SemanticError, ReadOnlyQueryUnavailable, ReadOnlyQueryLimitExceeded) as exc:
-        raise ReadOnlyQueryInvalid(f"Semantic query: {exc}") from exc
 
 
 async def run_semantic_query(
