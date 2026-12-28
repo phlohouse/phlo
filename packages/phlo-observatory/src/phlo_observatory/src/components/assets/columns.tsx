@@ -1,19 +1,18 @@
 /** Lists a table's columns, what each holds, where it comes from, and how they have changed. */
-import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { EyeOffIcon } from 'lucide-react'
 import {
   draftedColumnsSchema,
   saveDescriptions,
 } from '@/lib/data/api/assistant'
-import { useAsk } from '@/lib/use-ask'
-import { useWording } from '@/lib/use-wording'
+import { useDraftedWords } from '@/lib/use-drafted-words'
 import {
   DraftBar,
   SaveWords,
   Words,
   useSaveWords,
 } from '@/components/ask/wording'
+import { useAssistant } from '@/components/ask/assistant'
 import { useActionPermission } from '@/components/phlo/action-availability'
 import { Heading } from '@/components/ui/heading'
 import { isBookkeeping, schemaChanges, typeWords } from '@/lib/table-facts'
@@ -22,8 +21,10 @@ import { HiddenNotice } from '@/components/assets/rows'
 import { EmptyState } from '@/components/phlo/states'
 import { DataTable } from '@/components/ui/table'
 import { SidePanel } from '@/components/ui/side'
+import type * as React from 'react'
 import type { Column as TableColumn } from '@/components/ui/table'
 import type { HiddenColumns } from '@/lib/table-facts'
+import type { Ask } from '@/lib/data/api/assistant'
 import type { ApiAssetDetail, AssetSchemaHistory } from '@/lib/data/api/assets'
 import type { Env } from '@/lib/data/types'
 
@@ -112,30 +113,42 @@ const columnTable = (
 // No column is called this, so the table itself can be among them.
 const theTable = ''
 
+function draftsIn(result: Ask['result']) {
+  const drafts = draftedColumnsSchema.safeParse(result)
+  if (!drafts.success) return {}
+  const { description, columns } = drafts.data
+  return {
+    ...(description?.text ? { [theTable]: description } : {}),
+    ...Object.fromEntries(columns.map(({ name, ...draft }) => [name, draft])),
+  }
+}
+
 /** What the table and its columns are, in words, with everything that changes them. */
 function useDescriptions(asset: ApiAssetDetail, env: Env) {
   const canWrite =
     useActionPermission('v1_descriptions_save').allowed && !asset.exported
-  const asking = useAsk(env)
-  const wording = useWording()
-  const saving = useSaveWords(wording, ({ [theTable]: table, ...columns }) =>
+  const { ready } = useAssistant()
+  const drafting = useDraftedWords({
+    env,
+    kind: 'descriptions',
+    asset: asset.id,
+    ready: ready && canWrite,
+    read: draftsIn,
+    open: (key) =>
+      key === theTable
+        ? !asset.description
+        : asset.columns.some(
+            ({ name, description }) => name === key && !description,
+          ),
+  })
+  const { wording } = drafting
+  const saving = useSaveWords(drafting, ({ [theTable]: table, ...columns }) =>
     saveDescriptions({
       data: { env, asset_id: asset.id, description: table, columns },
     }),
   )
   const own = asset.columns.filter((column) => !isBookkeeping(column))
   const missing = own.filter((column) => !column.description).length
-  const { offer } = wording
-  const result = asking.asked?.result
-  React.useEffect(() => {
-    const drafts = draftedColumnsSchema.safeParse(result)
-    if (!drafts.success) return
-    const { description, columns } = drafts.data
-    offer({
-      ...(description?.text ? { [theTable]: description } : {}),
-      ...Object.fromEntries(columns.map(({ name, ...draft }) => [name, draft])),
-    })
-  }, [result, offer])
   const shared = { wording, saving, canWrite }
   return {
     canWrite,
@@ -165,11 +178,10 @@ function useDescriptions(asset: ApiAssetDetail, env: Env) {
               ? null
               : 'The table has no description'
         }
-        asking={asking}
-        wording={wording}
+        drafting={drafting}
         saving={saving}
         onDraft={() =>
-          void asking.ask({
+          drafting.ask({
             kind: 'descriptions',
             asset_id: asset.id,
             table: !asset.description,

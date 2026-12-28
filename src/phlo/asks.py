@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Generator, Mapping
+from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
@@ -36,6 +36,9 @@ CREATE TABLE IF NOT EXISTS asks (
 );
 CREATE INDEX IF NOT EXISTS asks_by_time ON asks (asked_at);
 CREATE INDEX IF NOT EXISTS asks_by_chat ON asks (chat, asked_at);
+CREATE TABLE IF NOT EXISTS settled (
+  ask TEXT NOT NULL, item TEXT NOT NULL, change TEXT, PRIMARY KEY (ask, item)
+);
 """
 
 
@@ -249,6 +252,45 @@ class AskStore:
         )
         return took[len(took) // 2] if took else None
 
+    # -- suggestions ---------------------------------------------------------------------
+
+    def suggestions(
+        self, person: str, env: str, kind: str, asset_id: str | None, limit: int
+    ) -> list[Ask]:
+        """Someone's questions of one kind that have an answer, or part of one, the newest first."""
+        with self._open() as db:
+            rows = db.execute(
+                "SELECT * FROM asks WHERE person = ? AND env = ? AND kind = ?"
+                " AND (? IS NULL OR json_extract(given, '$.asset_id') = ?)"
+                " AND (result IS NOT NULL OR (state = 'working' AND NOT stop))"
+                " ORDER BY asked_at DESC LIMIT ?",
+                (person, env, kind, asset_id, asset_id, limit),
+            ).fetchall()
+        # Someone stopped it, and whoever works on it has not noticed yet.
+        return [
+            replace(ask, state="stopped", doing=None)
+            if row["stop"] and ask.state == "working"
+            else ask
+            for row, ask in ((row, _ask(row)) for row in rows)
+        ]
+
+    def settle(self, ask: str, items: Sequence[str], change: str | None) -> None:
+        """Write down which change these suggestions became, or that they are not wanted."""
+        with self._open() as db:
+            db.execute("BEGIN IMMEDIATE")
+            db.executemany(
+                "INSERT INTO settled (ask, item, change) VALUES (?, ?, ?)"
+                " ON CONFLICT (ask, item) DO UPDATE SET change = excluded.change",
+                [(ask, item, change) for item in items],
+            )
+            db.execute("COMMIT")
+
+    def settled(self, ask: str) -> dict[str, str | None]:
+        """What became of the suggestions of one answer: a change, or None when unwanted."""
+        with self._open() as db:
+            rows = db.execute("SELECT item, change FROM settled WHERE ask = ?", (ask,)).fetchall()
+        return {row["item"]: row["change"] for row in rows}
+
     # -- chats ---------------------------------------------------------------------------
 
     def chats(self, person: str, env: str, limit: int) -> list[Chat]:
@@ -301,6 +343,10 @@ class AskStore:
                 "UPDATE asks SET given = '{}', sent = '[]', said = '', result = NULL, chat = NULL"
                 " WHERE asked_at < ?",
                 (words,),
+            )
+            db.execute(
+                "DELETE FROM settled WHERE ask NOT IN (SELECT id FROM asks WHERE result IS NOT NULL)"
+                " AND ask NOT IN (SELECT id FROM asks WHERE state = 'working')"
             )
 
 

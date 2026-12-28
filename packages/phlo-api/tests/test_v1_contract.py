@@ -144,6 +144,8 @@ def test_documented_route_decisions_partition_the_mounted_inventory() -> None:
         "/api/v1/assistant",
         "/api/v1/assistant/asks",
         "/api/v1/assistant/asks/{ask_id}",
+        "/api/v1/assistant/asks/{ask_id}/settle",
+        "/api/v1/assistant/suggestions",
         "/api/v1/assistant/chats",
         "/api/v1/assistant/chats/{chat_id}",
         "/api/v1/assistant/models",

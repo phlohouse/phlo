@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Annotated, Any, Literal, Self
 from uuid import uuid4
 
@@ -25,6 +26,7 @@ from phlo.assistant import (
     ready_assistant,
 )
 from phlo.capabilities.model_providers import ModelUnavailable, WebReader
+from phlo.changes import records
 from phlo.config_schema import AssistantConfig
 from pydantic import AwareDatetime, Field, StringConstraints, model_validator
 
@@ -48,6 +50,7 @@ router = APIRouter(tags=["v1 assistant"])
 
 _MOST_AT_ONCE = 4
 _LISTED_CHATS = 50
+_LISTED_SUGGESTIONS = 20
 Words = Annotated[str, StringConstraints(min_length=1, max_length=8000, strip_whitespace=True)]
 Sql = Annotated[str, StringConstraints(min_length=1, max_length=100_000)]
 Name = Annotated[str, StringConstraints(min_length=1, max_length=512)]
@@ -217,6 +220,34 @@ class ChatList(WireModel):
 class ChatView(WireModel):
     id: str
     items: list[AskView]
+
+
+class Settled(WireModel):
+    """A suggestion that someone has decided about."""
+
+    # As the answer names it. A description of the table itself has no name.
+    item: str
+    # The change that it became, or None when it is not wanted.
+    change: str | None
+    # That change is live.
+    live: bool
+
+
+class Suggestions(AskView):
+    """An answer that suggested several things, with what became of each."""
+
+    asset_id: str | None
+    settled: list[Settled]
+
+
+class SuggestionList(WireModel):
+    items: list[Suggestions]
+
+
+class Settling(WireModel):
+    items: list[Annotated[str, Field(max_length=2000)]] = Field(min_length=1, max_length=5000)
+    # The change that they became. Without it, they are not wanted.
+    change: str | None = Field(default=None, max_length=200)
 
 
 class RecordedAsk(AskView):
@@ -519,6 +550,57 @@ async def v1_assistant_stop(
     await _found(ask_id, person)
     await asyncio.to_thread(_store().stop, ask_id)
     return await _found(ask_id, person)
+
+
+@router.get("/assistant/suggestions", response_model=SuggestionList)
+async def v1_assistant_suggestions(
+    request: Request,
+    kind: Literal["models", "metrics", "descriptions", "semantic_descriptions"],
+    env: Environment = Query(),
+    asset_id: str | None = Query(default=None, max_length=512),
+) -> SuggestionList:
+    """What was suggested to you before, the newest first, with what became of each suggestion."""
+    person = _person(request)
+
+    def look() -> SuggestionList:
+        store, root = _store(), project_root()
+        return SuggestionList(
+            items=[
+                Suggestions(
+                    **view_of(ask),
+                    asset_id=ask.given.get("asset_id"),
+                    settled=_settled(root, store.settled(ask.id)),
+                )
+                for ask in store.suggestions(person, env, kind, asset_id, _LISTED_SUGGESTIONS)
+            ]
+        )
+
+    return await asyncio.to_thread(look)
+
+
+def _settled(root: Path, became: dict[str, str | None]) -> list[Settled]:
+    """What is decided. A change that was thrown away or undone leaves its suggestions open."""
+    states: dict[str, records.State] = {}
+    for change_id in {change for change in became.values() if change}:
+        if change := records.find(root, change_id):
+            states[change_id] = records.state_of(change, records.outcome(root, change_id))
+    return [
+        Settled(item=item, change=change, live=change is not None and states[change] == "live")
+        for item, change in became.items()
+        if change is None or states.get(change, "undone") not in {"thrown_away", "undone"}
+    ]
+
+
+@router.post("/assistant/asks/{ask_id}/settle", status_code=204)
+async def v1_assistant_settle(
+    request: Request, ask_id: str, body: Settling, env: Environment = Query()
+) -> Response:
+    """Say which change some suggestions became, or that you do not want them."""
+    await _found(ask_id, _person(request))
+    if body.change and not await asyncio.to_thread(records.find, project_root(), body.change):
+        raise NotFoundError("There is no such change.")
+    await asyncio.to_thread(_store().settle, ask_id, body.items, body.change)
+    return Response(status_code=204)
 
 
 @router.get("/assistant/chats", response_model=ChatList)

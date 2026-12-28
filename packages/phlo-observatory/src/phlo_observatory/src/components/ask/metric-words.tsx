@@ -1,11 +1,9 @@
 /** What each metric, and each part it is counted from, is: by hand or from drafts. */
-import * as React from 'react'
 import {
   draftedMetricWordsSchema,
   saveMetricDescriptions,
 } from '@/lib/data/api/assistant'
-import { useAsk } from '@/lib/use-ask'
-import { useWording } from '@/lib/use-wording'
+import { useDraftedWords } from '@/lib/use-drafted-words'
 import { counted } from '@/lib/words'
 import {
   DraftBar,
@@ -13,11 +11,12 @@ import {
   Words,
   useSaveWords,
 } from '@/components/ask/wording'
+import { useAssistant } from '@/components/ask/assistant'
 import { useActionPermission } from '@/components/phlo/action-availability'
 import { Button } from '@/components/ui/button'
 import { ListPad, PickHeader } from '@/components/ui/split'
 import { DataTable } from '@/components/ui/table'
-import type { semanticPartSchema } from '@/lib/data/api/assistant'
+import type { Ask, semanticPartSchema } from '@/lib/data/api/assistant'
 import type { SemanticCatalog } from '@/lib/data/api/semantic'
 import type { Env } from '@/lib/data/types'
 import type { z } from 'zod'
@@ -42,6 +41,18 @@ const keyOf = ({ part, model, name }: Omit<Described, 'description'>) =>
 const ofKey = (key: string) => {
   const [part, model, name] = JSON.parse(key) as [Part, string | null, string]
   return { part, name, ...(model ? { model } : {}) }
+}
+
+function draftsIn(result: Ask['result']) {
+  const drafts = draftedMetricWordsSchema.safeParse(result)
+  return Object.fromEntries(
+    drafts.success
+      ? drafts.data.items.map(({ text, unsure, ...one }) => [
+          keyOf(one),
+          { text, unsure },
+        ])
+      : [],
+  )
 }
 
 /** Every part of the project's metrics that can have a description. */
@@ -91,9 +102,19 @@ export function MetricWords({
   onClose: () => void
 }) {
   const canWrite = useActionPermission('v1_semantic_descriptions_save').allowed
-  const asking = useAsk(env)
-  const wording = useWording()
-  const saving = useSaveWords(wording, (words) =>
+  const { ready } = useAssistant()
+  const groups = partsOf(catalog)
+  const all = groups.flatMap(({ rows }) => rows)
+  const missing = all.filter(({ description }) => !description)
+  const drafting = useDraftedWords({
+    env,
+    kind: 'semantic_descriptions',
+    ready: ready && canWrite,
+    read: draftsIn,
+    open: (key) => missing.some((one) => keyOf(one) === key),
+  })
+  const { wording } = drafting
+  const saving = useSaveWords(drafting, (words) =>
     saveMetricDescriptions({
       data: {
         env,
@@ -104,23 +125,6 @@ export function MetricWords({
       },
     }),
   )
-  const groups = partsOf(catalog)
-  const all = groups.flatMap(({ rows }) => rows)
-  const missing = all.filter(({ description }) => !description).length
-  const { offer } = wording
-  const result = asking.asked?.result
-  React.useEffect(() => {
-    const drafts = draftedMetricWordsSchema.safeParse(result)
-    if (drafts.success)
-      offer(
-        Object.fromEntries(
-          drafts.data.items.map(({ text, unsure, ...one }) => [
-            keyOf(one),
-            { text, unsure },
-          ]),
-        ),
-      )
-  }, [result, offer])
   return (
     <section
       aria-label="Descriptions"
@@ -141,14 +145,13 @@ export function MetricWords({
         <ListPad className="flex flex-col gap-2 py-2 empty:hidden">
           <DraftBar
             missing={
-              missing
-                ? `${missing} of ${counted(all.length, 'part')} ${missing === 1 ? 'has' : 'have'} no description`
+              missing.length
+                ? `${missing.length} of ${counted(all.length, 'part')} ${missing.length === 1 ? 'has' : 'have'} no description`
                 : null
             }
-            asking={asking}
-            wording={wording}
+            drafting={drafting}
             saving={saving}
-            onDraft={() => void asking.ask({ kind: 'semantic_descriptions' })}
+            onDraft={() => drafting.ask({ kind: 'semantic_descriptions' })}
           />
         </ListPad>
       ) : null}

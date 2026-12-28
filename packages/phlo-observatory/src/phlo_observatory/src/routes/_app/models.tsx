@@ -46,6 +46,8 @@ export const Route = createFileRoute('/_app/models')({
   validateSearch: z.object({
     model: z.string().max(512).optional(),
     tab: tabSchema.default('sql').catch('sql'),
+    /** What the model suggested is open, also after a reload or the way back. */
+    ideas: z.literal(true).optional().catch(undefined),
   }),
   loaderDeps: ({ search: { env, model, tab } }) => ({ env, model, tab }),
   loader: async ({ deps: { env, model, tab } }) => {
@@ -67,13 +69,20 @@ type Page = ReturnType<typeof Route.useLoaderData>
 
 function ModelsPage() {
   const page = Route.useLoaderData()
-  const { env, model } = Route.useSearch()
+  const { env, model, ideas: showsIdeas = false } = Route.useSearch()
+  const navigate = Route.useNavigate()
   const { models: listed, tables, changes, picked } = page
   const models = React.useMemo(
     () => pickModels(listed, tables),
     [listed, tables],
   )
-  const ideas = useModelIdeas()
+  const ideas = useModelIdeas(
+    showsIdeas,
+    (open) =>
+      void navigate({
+        search: (previous) => ({ ...previous, ideas: open || undefined }),
+      }),
+  )
   if (!page.available || !models.length)
     return ideas.open ? (
       <>
@@ -242,8 +251,9 @@ function Start({
       {ideas.ready ? (
         <Block title="Worth making into a model">
           <p className="m-0 mb-2 text-muted-foreground">
-            Look for questions that people keep asking, and draft a table for
-            each.
+            {ideas.left
+              ? 'These wait until you make them or say that they are not useful.'
+              : 'Look for questions that people keep asking, and draft a table for each.'}
           </p>
           <SuggestModels ideas={ideas} />
         </Block>

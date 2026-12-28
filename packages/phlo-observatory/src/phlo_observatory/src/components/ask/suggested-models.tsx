@@ -1,16 +1,16 @@
 /** New models worth having, from what people keep asking or from someone's own words. */
 import * as React from 'react'
-import { useNavigate } from '@tanstack/react-router'
-import { SparklesIcon } from 'lucide-react'
+import { Link, useNavigate } from '@tanstack/react-router'
+import { CheckIcon, SparklesIcon } from 'lucide-react'
 import { modelIdeasSchema } from '@/lib/data/api/assistant'
 import { startModel } from '@/lib/data/api/changes'
-import { useAsk } from '@/lib/use-ask'
+import { useSuggestions } from '@/lib/use-suggestions'
 import { counted, errorWords } from '@/lib/words'
 import { answersFrom, useAssistant } from '@/components/ask/assistant'
 import { SqlText } from '@/components/ask/sql-text'
 import { ActionButton } from '@/components/phlo/action-button'
 import { useActionPermission } from '@/components/phlo/action-availability'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Facts } from '@/components/ui/facts'
 import { Textarea } from '@/components/ui/input'
 import { Notice, Said } from '@/components/ui/notice'
@@ -26,47 +26,76 @@ import {
 } from '@/components/ui/split'
 import { DataTable } from '@/components/ui/table'
 import type { Steps } from '@/components/activity/cause'
+import type { Settled, Suggestions } from '@/lib/data/api/assistant'
 import type { z } from 'zod'
 
-type Idea = z.infer<typeof modelIdeasSchema>['items'][number]
+type Idea = z.infer<typeof modelIdeasSchema>['items'][number] & {
+  /** The answer that it came with. */
+  ask: string
+  days: number
+  /** The change that it became. */
+  made: Settled | null
+}
 
-/** Asks for ideas, and keeps the ones that nobody has put aside. */
-export function useModelIdeas() {
+/** Every idea once, the open ones first. Answers of which nothing is open any more are left out. */
+export function ideasOf(rounds: Array<Suggestions>): Array<Idea> {
+  const ideas = new Map<string, Idea>()
+  const gone = new Set<string>()
+  for (const { id, result, settled } of rounds) {
+    const answer = modelIdeasSchema.safeParse(result)
+    if (!answer.success) continue
+    const { items, days } = answer.data
+    const became = new Map(settled.map((one) => [one.item, one]))
+    if (items.every(({ name }) => became.has(name))) {
+      for (const { name } of items) gone.add(name)
+      continue
+    }
+    for (const item of items) {
+      const known = ideas.get(item.name)
+      const what = became.get(item.name)
+      const made = what?.change ? what : null
+      if (known) {
+        // It was suggested again after it was made.
+        if (made && !known.made) ideas.set(item.name, { ...known, made })
+      } else if (what && !made) gone.add(item.name)
+      else if (!gone.has(item.name))
+        ideas.set(item.name, { ...item, ask: id, days, made })
+    }
+  }
+  const all = [...ideas.values()]
+  return [
+    ...all.filter(({ made }) => !made),
+    ...all.filter(({ made }) => made !== null),
+  ]
+}
+
+/** Asks for ideas, and keeps them until someone has made them or put them aside. */
+export function useModelIdeas(open: boolean, setOpen: (open: boolean) => void) {
   const { env, ready } = useAssistant()
   const allowed = useActionPermission('v1_change_new_model').allowed
-  const asking = useAsk(env)
-  const [open, setOpen] = React.useState(false)
-  // Ideas from more than one question stay beside each other.
-  const [kept, setKept] = React.useState<Array<Idea>>([])
-  const [aside, setAside] = React.useState<Array<string>>([])
-  const answer = modelIdeasSchema.safeParse(asking.asked?.result)
-  const found = answer.success ? answer.data : null
-  const fresh = found?.items ?? []
-  const ideas = [
-    ...fresh,
-    ...kept.filter(({ name }) => !fresh.some((one) => one.name === name)),
-  ].filter(({ name }) => !aside.includes(name))
+  const suggesting = useSuggestions(env, 'models', ready && allowed)
+  const { rounds, settle } = suggesting
+  const ideas = React.useMemo(() => ideasOf(rounds), [rounds])
+  const answer = modelIdeasSchema.safeParse(rounds.at(0)?.result)
   return {
-    asking,
+    asking: suggesting.asking,
     ideas,
+    /** How many nobody has decided about. */
+    left: ideas.filter(({ made }) => !made).length,
     open,
     ready: ready && allowed,
     /** How many questions the ideas came from, and over how many days. */
-    from: found?.asked ? found : null,
+    from: answer.success && answer.data.asked ? answer.data : null,
     start: (text?: string) => {
-      setKept(ideas)
-      setAside([])
       setOpen(true)
-      void asking.ask({ kind: 'models', ...(text ? { text } : {}) })
+      void suggesting.ask({ kind: 'models', ...(text ? { text } : {}) })
     },
-    describe: () => setOpen(true),
-    putAside: (name: string) => setAside((all) => [...all, name]),
-    close: () => {
-      asking.stop()
-      setKept([])
-      setAside([])
-      setOpen(false)
-    },
+    stop: () => void suggesting.stop(),
+    show: () => setOpen(true),
+    putAside: ({ ask, name }: Idea) => void settle(ask, [name]),
+    becomes: ({ ask, name }: Idea, change: string) =>
+      settle(ask, [name], change),
+    close: () => setOpen(false),
   }
 }
 export type ModelIdeas = ReturnType<typeof useModelIdeas>
@@ -74,10 +103,15 @@ export type ModelIdeas = ReturnType<typeof useModelIdeas>
 export function SuggestModels({ ideas }: { ideas: ModelIdeas }) {
   return ideas.ready ? (
     <div className="flex flex-wrap items-center gap-2">
+      {ideas.left ? (
+        <Button onClick={ideas.show}>
+          See {counted(ideas.left, 'suggestion')}
+        </Button>
+      ) : null}
       <Button variant="outline" onClick={() => ideas.start()}>
-        <SparklesIcon /> Suggest models
+        <SparklesIcon /> {ideas.left ? 'Suggest others' : 'Suggest models'}
       </Button>
-      <Button variant="ghost" onClick={ideas.describe}>
+      <Button variant="ghost" onClick={ideas.show}>
         Describe one yourself
       </Button>
     </div>
@@ -98,15 +132,27 @@ export function SuggestedModels({ ideas: all }: { ideas: ModelIdeas }) {
       list={
         <>
           <ListStrip title="Worth making into a model">
-            {ideas.length || ''}
+            {all.left || ''}
           </ListStrip>
           <PickLines label="Suggested models">
             {ideas.map((one) => (
               <PickLine
                 key={one.name}
-                mark={<SparklesIcon className="size-3 text-link" aria-hidden />}
+                mark={
+                  one.made ? (
+                    <CheckIcon className="size-3 text-ok-text" aria-hidden />
+                  ) : (
+                    <SparklesIcon className="size-3 text-link" aria-hidden />
+                  )
+                }
                 title={one.name}
-                when={one.times ? counted(one.times, 'time') : undefined}
+                when={
+                  one.made
+                    ? madeWords(one.made)
+                    : one.times
+                      ? counted(one.times, 'time')
+                      : undefined
+                }
                 picked={one.name === idea?.name}
                 onPick={() => choose(one.name)}
               >
@@ -118,7 +164,7 @@ export function SuggestedModels({ ideas: all }: { ideas: ModelIdeas }) {
             {asking.busy ? (
               <div className="flex items-center gap-3">
                 <Said as="span">{asking.doing}…</Said>
-                <Button variant="link" onClick={asking.stop}>
+                <Button variant="link" onClick={all.stop}>
                   Stop
                 </Button>
               </div>
@@ -139,7 +185,7 @@ export function SuggestedModels({ ideas: all }: { ideas: ModelIdeas }) {
               {!asking.busy ? (
                 <Button variant="outline" onClick={() => all.start()}>
                   <SparklesIcon />{' '}
-                  {ideas.length ? 'Suggest others' : 'Suggest models'}
+                  {all.left ? 'Suggest others' : 'Suggest models'}
                 </Button>
               ) : null}
               <Button variant="ghost" onClick={all.close}>
@@ -154,9 +200,9 @@ export function SuggestedModels({ ideas: all }: { ideas: ModelIdeas }) {
           <IdeaPane
             key={idea.name}
             idea={idea}
-            days={all.from?.days ?? 30}
+            onMade={(change) => all.becomes(idea, change)}
             onAside={() => {
-              all.putAside(idea.name)
+              all.putAside(idea)
               choose(undefined)
             }}
             previous={picking.previous}
@@ -168,6 +214,8 @@ export function SuggestedModels({ ideas: all }: { ideas: ModelIdeas }) {
     />
   )
 }
+
+const madeWords = ({ live }: Settled) => (live ? 'Live' : 'In a change')
 
 function Describe({
   busy,
@@ -205,10 +253,14 @@ function Describe({
 
 function IdeaPane({
   idea,
-  days,
+  onMade,
   onAside,
   ...steps
-}: Steps & { idea: Idea; days: number; onAside: () => void }) {
+}: Steps & {
+  idea: Idea
+  onMade: (change: string) => Promise<void>
+  onAside: () => void
+}) {
   const { env } = useAssistant()
   const navigate = useNavigate()
   const [busy, setBusy] = React.useState(false)
@@ -229,6 +281,7 @@ function IdeaPane({
           ),
         },
       })
+      await onMade(id)
       await navigate({
         to: '/changes/$changeId',
         params: { changeId: id },
@@ -236,6 +289,8 @@ function IdeaPane({
       })
     } catch (reason) {
       setError(errorWords(reason))
+    } finally {
+      // Someone can be back before the page of the change was there.
       setBusy(false)
     }
   }
@@ -246,22 +301,33 @@ function IdeaPane({
         code
         {...steps}
         actions={
-          <>
-            <Button variant="outline" onClick={onAside}>
-              Not useful
-            </Button>
-            <ActionButton
-              operation="v1_change_new_model"
-              disabled={busy}
-              onClick={() => void change()}
+          idea.made?.change ? (
+            <Link
+              to="/changes/$changeId"
+              params={{ changeId: idea.made.change }}
+              search={{ env }}
+              className={buttonVariants({ variant: 'outline' })}
             >
-              {busy ? 'Starting…' : 'Start a change'}
-            </ActionButton>
-          </>
+              Open its change
+            </Link>
+          ) : (
+            <>
+              <Button variant="outline" onClick={onAside}>
+                Not useful
+              </Button>
+              <ActionButton
+                operation="v1_change_new_model"
+                disabled={busy}
+                onClick={() => void change()}
+              >
+                {busy ? 'Starting…' : 'Start a change'}
+              </ActionButton>
+            </>
+          )
         }
       >
         {idea.times
-          ? `${counted(idea.people, 'person', 'people')} asked this ${counted(idea.times, 'time')} in ${days} days. As a table it is worked out once.`
+          ? `${counted(idea.people, 'person', 'people')} asked this ${counted(idea.times, 'time')} in ${idea.days} days. As a table it is worked out once.`
           : idea.why}
       </PickHeader>
       {error ? (
@@ -269,7 +335,13 @@ function IdeaPane({
           {error}
         </Notice>
       ) : null}
-      {idea.problem ? (
+      {idea.made ? (
+        <Notice strip tone="ok">
+          {idea.made.live
+            ? 'You made this one, and it is live.'
+            : 'You made this one. It is kept as a change, and is not live yet.'}
+        </Notice>
+      ) : idea.problem ? (
         <Notice strip tone="warn">
           The query engine does not take it yet: {idea.problem}
         </Notice>

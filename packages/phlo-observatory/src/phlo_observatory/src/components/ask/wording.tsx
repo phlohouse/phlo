@@ -9,12 +9,12 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/input'
 import { Notice, Said } from '@/components/ui/notice'
 import type { SavedWords } from '@/lib/data/api/assistant'
-import type { Asking } from '@/lib/use-ask'
+import type { Drafting } from '@/lib/use-drafted-words'
 import type { Wording } from '@/lib/use-wording'
 
 /** Saves accepted descriptions, and says where they went. */
 export function useSaveWords(
-  wording: Wording,
+  { wording, saved: settle }: Pick<Drafting, 'wording' | 'saved'>,
   save: (words: Record<string, string>) => Promise<SavedWords>,
 ) {
   const router = useRouter()
@@ -30,8 +30,10 @@ export function useSaveWords(
       setError(null)
       setSaved(null)
       try {
-        setSaved(await save(words))
-        for (const key of Object.keys(words)) wording.discard(key)
+        const done = await save(words)
+        setSaved(done)
+        await settle(Object.keys(words), done.change)
+        for (const key of Object.keys(words)) wording.saved(key)
         await router.invalidate()
       } catch (reason) {
         setError(errorWords(reason))
@@ -206,24 +208,24 @@ export function Words({
 /** Above the list: how many have no description, and the drafts for them. */
 export function DraftBar({
   missing,
-  asking,
-  wording,
+  drafting,
   saving,
   onDraft,
 }: {
   /** Such as "9 of 12 columns have no description". Null when all have one. */
   missing: string | null
-  asking: Asking
-  wording: Wording
+  drafting: Drafting
   saving: Saving
   onDraft: () => void
 }) {
   const { ready } = useAssistant()
-  const { asked, busy, trouble } = asking
-  const drafts = wording.count > 0 && asked !== null
+  const { asking, wording, round, stop } = drafting
+  const { busy, trouble } = asking
+  const drafts = wording.count > 0 && round !== null
   const discard = () => {
-    asking.stop()
-    wording.discardAll()
+    // Those that were ready by then can still be of use.
+    if (busy) stop()
+    else wording.discardAll()
   }
   return (
     <>
@@ -240,8 +242,8 @@ export function DraftBar({
                 <span className="font-medium">
                   {counted(wording.count, 'description')} drafted
                 </span>{' '}
-                from {listed(asked?.shown ?? [], 0)}.
-                {asked?.shown.includes('a few rows')
+                from {listed(round?.shown ?? [], 0)}.
+                {round?.shown.includes('a few rows')
                   ? ''
                   : ' No rows were read.'}
               </>

@@ -125,6 +125,17 @@ Phlo reads these settings again for each question, so you do not need to restart
 
 Better descriptions give better answers, because the model reads them. So does a [metric](define-metrics.md): the model counts revenue the way your project does.
 
+### Suggestions wait for you
+
+Phlo often suggests several things at once, such as models, metrics for a table or descriptions of its columns. You do not have to decide about all of them now. When you make one of them, the others stay in the list. The one that you made then has a link to its change.
+
+- **To see your suggestions again**, go back to where you asked for them. For models, open **Models** and choose **See 2 suggestions** (the number shows how many are waiting). For metrics, open **Metrics** and choose **Suggest metrics**. For descriptions, open the table's **Columns**.
+- **To remove suggestions**, choose **Not useful** for a model, **Discard them** for metrics, or the cross beside a description.
+- **If you throw away or undo a change that came from a suggestion**, the suggestion becomes open again.
+- **You can leave the page while the model is still writing.** Phlo keeps what the model writes. To stop the model, choose **Stop**.
+
+Only you can see your suggestions. Phlo keeps them for as long as it keeps the text of [what was asked](#what-the-model-sees), which is set by `keep_days`.
+
 ### Give the chat the whole page
 
 To get more room, choose **Open as a page** at the top of the chat, or press `G` and then `A`. Your conversation carries on there, with your earlier chats beside it.

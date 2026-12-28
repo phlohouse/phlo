@@ -15,7 +15,10 @@ const drop = (words: Words, key: string) =>
 export type Wording = ReturnType<typeof useWording>
 
 /** Keeps them by a key, such as a column's name, until they are saved or discarded. */
-export function useWording() {
+export function useWording(
+  /** Someone does not want these drafts. */
+  onDropped?: (keys: Array<string>) => void,
+) {
   const [words, setWords] = React.useState<Words>({})
   // An answer comes in parts, and what was discarded from it must not come back.
   const offered = React.useRef(new Set<string>())
@@ -45,22 +48,32 @@ export function useWording() {
       ...all,
     }))
   }, [])
-  const discardAll = React.useCallback(() => {
-    offered.current.clear()
-    setWords({})
-  }, [])
-
   const all = Object.entries(words)
   const accepted = Object.fromEntries(
     all
       .filter(([, word]) => word.state === 'accepted')
       .map(([key, word]) => [key, word.text.trim()]),
   )
+  const dropped = (keys: Array<string>) => {
+    const drafts = keys.filter(
+      (key) => key in words && offered.current.has(key),
+    )
+    if (drafts.length) onDropped?.(drafts)
+  }
   return {
     of: (key: string): Word | undefined => words[key],
     offer,
-    discardAll,
-    discard: (key: string) => set(key, () => null),
+    discardAll: () => {
+      dropped(Object.keys(words))
+      offered.current.clear()
+      setWords({})
+    },
+    discard: (key: string) => {
+      dropped([key])
+      set(key, () => null)
+    },
+    /** It is saved, so there is nothing left to go over. */
+    saved: (key: string) => set(key, () => null),
     /** Opens it for changes, starting from the draft or from what it says now. */
     edit: (key: string, now: string) =>
       setWords((before) => ({

@@ -100,6 +100,7 @@ def test_what_a_reading_token_may_still_send_is_known() -> None:
         "POST /actions/{name}/look",
         "POST /assets/{asset_id:path}/row-count",
         "POST /assistant/asks",
+        "POST /assistant/asks/{ask_id}/settle",
         "POST /continuity/plan",
         "POST /me/role",
         "POST /metric-models/{model_id}/preview-sql",
