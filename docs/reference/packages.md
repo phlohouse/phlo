@@ -114,6 +114,7 @@ The files of a lake or a pond need an *object store*. Without one of the last th
 | [`phlo-otel`](../../packages/phlo-otel/README.md) | Sends traces to any tool that takes OpenTelemetry. | [Add observability](../guides/add-observability.md) |
 | [`phlo-grafana`](../../packages/phlo-grafana/README.md), [`phlo-prometheus`](../../packages/phlo-prometheus/README.md), [`phlo-loki`](../../packages/phlo-loki/README.md), [`phlo-alloy`](../../packages/phlo-alloy/README.md) | Dashboards, metrics, logs, and the program that collects them. | [Add observability](../guides/add-observability.md) |
 | [`phlo-observe-plugin`](../../packages/phlo-observe-plugin/README.md) | Collects events about runs and keeps them. | |
+| [`phlo-pgweb`](../../packages/phlo-pgweb/README.md) | A web page to look into PostgreSQL. It can be set to only read. | |
 | [`phlo-lineage`](../../packages/phlo-lineage/README.md) | Records which table was made from which. | [See what a table is built from](../guides/see-what-a-table-is-built-from.md) |
 | [`phlo-openmetadata`](../../packages/phlo-openmetadata/README.md) | Sends descriptions of tables to OpenMetadata. | [Fill a data catalogue](../guides/fill-a-data-catalogue.md) |
 | [`phlo-catalog-plugin`](../../packages/phlo-catalog-plugin/README.md) | Sends descriptions of tables to Phlo Catalog. | [Fill a data catalogue](../guides/fill-a-data-catalogue.md) |
@@ -133,7 +134,6 @@ Do not use these in production.
 | Package | What it does |
 | --- | --- |
 | [`phlo-testing`](../../packages/phlo-testing/README.md) | Helpers for the tests of Phlo's own packages. |
-| [`phlo-pgweb`](../../packages/phlo-pgweb/README.md) | A web page to look into PostgreSQL. |
 | [`phlo-observatory-example`](../../packages/phlo-observatory-example/README.md) | An example package. |
 
 ## Durable run-report support boundary

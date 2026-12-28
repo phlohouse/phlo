@@ -6642,6 +6642,18 @@
       "service": "pgweb"
     },
     {
+      "default": "false",
+      "description": "Set to true so that pgweb can only read the database",
+      "environment_names": [
+        "PGWEB_READ_ONLY"
+      ],
+      "name": "PGWEB_READ_ONLY",
+      "package": "phlo-pgweb",
+      "required": false,
+      "secret": false,
+      "service": "pgweb"
+    },
+    {
       "default": 9187,
       "description": "Postgres exporter metrics port",
       "environment_names": [

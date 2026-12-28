@@ -10,8 +10,8 @@ tool:
     tables are not in it, except copies that you publish.
   group: run
   shows: >-
-    A website of its own. It does not ask who you are, and it can change and delete what it shows.
-    Observatory's menu opens it.
+    A website of its own. It does not ask who you are, and it can change and delete what it shows,
+    unless PGWEB_READ_ONLY is true. Observatory's menu opens it.
   keeps: The database itself stays as it is.
   opens: "8081"
 
@@ -29,12 +29,42 @@ sign_in: [8081]
 
 compose:
   mem_limit: 256m
-  # The image's own entrypoint, explicit so the secret_env wrapper can run it.
-  entrypoint: ["/usr/bin/pgweb", "--bind=0.0.0.0", "--listen=8081"]
+  # With PGWEB_READ_ONLY on, pgweb signs in as a role that may only read, with a
+  # password made at each start, so PostgreSQL itself refuses the changes: pgweb's
+  # own --readonly is a session setting that anyone can switch off with SQL. If the
+  # role cannot be made, pgweb does not start.
+  entrypoint:
+    - /bin/sh
+    - -ec
+    - |
+      case "$${PGWEB_READ_ONLY:-}" in
+        ''|off|false|0|no) ;;
+        *)
+          password=$$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')
+          test "$${#password}" -eq 48
+          psql "$$DATABASE_URL" --no-psqlrc --quiet --set ON_ERROR_STOP=1 <<SQL
+      DO 'BEGIN
+        IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = ''pgweb_reader'') THEN
+          CREATE ROLE pgweb_reader;
+        END IF;
+      END';
+      ALTER ROLE pgweb_reader WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
+        NOREPLICATION NOBYPASSRLS PASSWORD '$$password';
+      GRANT pg_read_all_data TO pgweb_reader;
+      SQL
+          export DATABASE_URL="postgresql://pgweb_reader:$$password@$${DATABASE_URL##*@}"
+          set -- "$$@" --readonly ;;
+      esac
+      exec "$$@"
+    - pgweb
+    - /usr/bin/pgweb
+    - --bind=0.0.0.0
+    - --listen=8081
   restart: unless-stopped
   labels:
     phlo.metrics.enabled: "false"
   environment:
+    PGWEB_READ_ONLY: ${PGWEB_READ_ONLY:-false}
   ports:
     - "${PGWEB_PORT:-8081}:8081"
 
@@ -42,6 +72,9 @@ env_vars:
   PGWEB_PORT:
     default: 8081
     description: pgweb UI port
+  PGWEB_READ_ONLY:
+    default: "false"
+    description: Set to true so that pgweb can only read the database
 
 # Credentials reach the process from a file only its user can read, not
 # from the container configuration (docs/guides/secure-the-stack.md).

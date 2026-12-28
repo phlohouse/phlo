@@ -401,8 +401,8 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 
 ### `phlo-pgweb`
 
-- Target profile: `outside_v1`; target status: `development_only`.
-- Current maturity: `development_only`; readiness: `not gated`.
+- Target profile: `optional`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `not gated`.
 - Applicable gates: none.
 - Blockers: none.
 
@@ -760,8 +760,8 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 
 ### `pgweb`
 
-- Target profile: `outside_v1`; target status: `development_only`.
-- Current maturity: `development_only`; readiness: `not gated`.
+- Target profile: `optional`; target status: `supported`.
+- Current maturity: `alpha`; readiness: `not gated`.
 - Applicable gates: none.
 - Blockers: none.
 

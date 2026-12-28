@@ -10,9 +10,9 @@ Phlo `0.20.0` is `alpha` and production readiness is `false`, so a supported pac
 
 | Status | Packages |
 | --- | --- |
-| [Supported](#supported) | 37 |
+| [Supported](#supported) | 38 |
 | [Preview](#preview) | 16 |
-| [Development only](#development-only) | 3 |
+| [Development only](#development-only) | 2 |
 
 ## Supported
 
@@ -50,6 +50,7 @@ Phlo intends to keep these working across 1.x releases. The release gates, golde
 | `phlo-lineage` | Lineage tracking and visualization for Phlo | no | optional | 0.17.0 |
 | `phlo-mcp` | MCP server for Phlo observability and lakehouse operations | no | optional | 0.18.0 |
 | `phlo-otel` | OpenTelemetry traces and metrics for Phlo | no | optional | 0.17.0 |
+| `phlo-pgweb` | pgweb service plugin for Phlo | no | optional | 0.17.0 |
 | `phlo-postgrest` | postgrest service plugin for Phlo | no | optional | 0.17.0 |
 | `phlo-rustfs` | RustFS service plugin for Phlo | no | optional | 0.17.0 |
 | `phlo-s3` | Amazon S3 (or an S3-compatible service) as a Phlo project's object store | no | optional | 0.1.0 |
@@ -88,5 +89,4 @@ These are for local development, examples, and tests. Do not deploy them.
 | Package | What it provides | Default install | Part of | Version |
 | --- | --- | --- | --- | --- |
 | `phlo-observatory-example` | Example Observatory extension plugin | no | outside v1 | 0.17.0 |
-| `phlo-pgweb` | pgweb service plugin for Phlo | no | outside v1 | 0.17.0 |
 | `phlo-testing` | Testing utilities for Phlo | no | outside v1 | 0.18.0 |

@@ -613,10 +613,10 @@
       "applicable_gates": [],
       "blockers": [],
       "component": "package:phlo-pgweb",
-      "current_maturity": "development_only",
+      "current_maturity": "alpha",
       "readiness": "not gated",
-      "target_profile": "outside_v1",
-      "target_status": "development_only"
+      "target_profile": "optional",
+      "target_status": "supported"
     },
     {
       "applicable_gates": [],
@@ -1146,10 +1146,10 @@
       "applicable_gates": [],
       "blockers": [],
       "component": "service:pgweb",
-      "current_maturity": "development_only",
+      "current_maturity": "alpha",
       "readiness": "not gated",
-      "target_profile": "outside_v1",
-      "target_status": "development_only"
+      "target_profile": "optional",
+      "target_status": "supported"
     },
     {
       "applicable_gates": [

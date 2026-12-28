@@ -155,6 +155,7 @@
         "package:phlo-hasura",
         "package:phlo-lineage",
         "package:phlo-otel",
+        "package:phlo-pgweb",
         "package:phlo-postgrest",
         "package:phlo-sling",
         "package:phlo-traefik",
@@ -171,6 +172,7 @@
         "package:phlo-delta",
         "package:phlo-files",
         "service:hasura",
+        "service:pgweb",
         "service:postgrest",
         "service:alerts-docker",
         "service:traefik",
@@ -245,9 +247,7 @@
       "status": "local_or_test_use",
       "components": [
         "package:phlo-observatory-example",
-        "package:phlo-pgweb",
-        "package:phlo-testing",
-        "service:pgweb"
+        "package:phlo-testing"
       ],
       "reason": "These surfaces support local development or testing and do not establish a production deployment guarantee."
     }
@@ -876,13 +876,14 @@
     },
     {
       "name": "phlo-pgweb",
-      "scope": "outside_v1",
-      "target_status": "development_only",
-      "current_maturity": "development_only",
-      "reason": "Development or test utility; it is not a deployed v1 runtime guarantee.",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "A nightly live run starts it in a fresh project, reads a table through its page, and checks that PostgreSQL refuses changes once PGWEB_READ_ONLY is on. Regulated mode blocks it, as it reads the database without Phlo's permissions. The shared release gates still control readiness.",
       "evidence": [
         "packages/phlo-pgweb/pyproject.toml",
-        "packages/phlo-pgweb/tests"
+        "packages/phlo-pgweb/tests/test_live_pgweb.py",
+        ".github/workflows/live-packages.yml"
       ]
     },
     {
@@ -1405,12 +1406,13 @@
       "name": "pgweb",
       "package": "phlo-pgweb",
       "source": "packages/phlo-pgweb/src/phlo_pgweb/service.yaml",
-      "scope": "outside_v1",
-      "target_status": "development_only",
-      "current_maturity": "development_only",
-      "reason": "Local development utility, not a production support guarantee.",
+      "scope": "optional",
+      "target_status": "supported",
+      "current_maturity": "alpha",
+      "reason": "A nightly live run starts this service in a fresh project; identity and production gates still apply, and regulated mode blocks it.",
       "evidence": [
-        "packages/phlo-pgweb/src/phlo_pgweb/service.yaml"
+        "packages/phlo-pgweb/src/phlo_pgweb/service.yaml",
+        "packages/phlo-pgweb/tests/test_live_pgweb.py"
       ]
     },
     {
