@@ -274,6 +274,24 @@ function FileName({
   )
 }
 
+const SaveButton = ({
+  saving,
+  disabled,
+  onSave,
+}: {
+  saving: boolean
+  disabled: boolean
+  onSave: () => void
+}) => (
+  <ActionButton
+    operation="v1_report_save"
+    disabled={saving || disabled}
+    onClick={onSave}
+  >
+    {saving ? 'Saving…' : 'Save'}
+  </ActionButton>
+)
+
 export function ReportEditor({
   env,
   name,
@@ -335,13 +353,11 @@ export function ReportEditor({
             <Button variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <ActionButton
-              operation="v1_report_save"
-              disabled={saving || nothing || problem !== null}
-              onClick={() => void save()}
-            >
-              {saving ? 'Saving…' : 'Save'}
-            </ActionButton>
+            <SaveButton
+              saving={saving}
+              disabled={nothing || problem !== null}
+              onSave={() => void save()}
+            />
           </>
         }
       />
