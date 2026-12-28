@@ -40,6 +40,7 @@ If you have not used Phlo before, these pages are the wrong place to start. Take
 | Ask in plain words, and have descriptions and SQL drafted | [Ask phlo, with a model of your choice](ask-phlo.md) |
 | Sort reviews, tickets and other texts with SQL | [Sort and read texts with SQL](ask-a-model-in-sql.md) |
 | Explore in a notebook | [Use notebooks](use-notebooks.md) |
+| Show people a page with charts that keeps itself up to date | [Write a report](write-reports.md) |
 | Send somebody a file | [Export and send files](export-files.md) |
 
 ## Choose what it runs on

@@ -1,0 +1,50 @@
+# phlo-reports
+
+Pages of text, charts and tables, written as Markdown and SQL files in your
+project. [QueryMD](https://github.com/phlohouse/querymd) draws the pages, and phlo runs
+their SQL on the project's query engine.
+
+A report is `reports/<name>.md`:
+
+````markdown
+```report
+title: Sales
+queries:
+  days: |
+    SELECT sold_on, sum(revenue) AS revenue
+    FROM marts.daily_sales
+    GROUP BY 1 ORDER BY 1
+charts:
+  daily: {query: days, type: line, x: sold_on, y: revenue}
+```
+
+# Sales
+
+{{ chart:daily }}
+
+{{ table:days }}
+````
+
+Each report is an asset, `report_<name>`. Phlo rebuilds it after its tables load
+and when you change it. In Observatory, you can write, preview and share reports.
+
+The optional file `reports/<name>.yml` says who can open it:
+
+```yaml
+readers: {users: [ana@example.com], roles: [sales]}
+editors: {users: [bo@example.com]}
+cron: "0 7 * * 1"        # at a time, and not after each load
+deliver_to: [client]     # a destination of exports.destinations in phlo.yaml
+pdf: true                # needs Chrome, Chromium or Edge where reports are built
+```
+
+A report shows only what the person who saved it may see. Sharing it never shows
+readers more than that.
+
+## Installation
+
+```bash
+phlo services add reports
+```
+
+[Write a report](https://phlohouse.com/docs/guides/write-reports) is the guide.

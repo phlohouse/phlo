@@ -1,0 +1,53 @@
+[build-system]
+build-backend = "setuptools.build_meta"
+requires = [
+    "setuptools>=77",
+    "wheel",
+]
+
+[project]
+dependencies = [
+    "phlo>=0.20.0,<0.21",
+    "phlo-querymd>=0.3.0,<0.4",
+]
+description = "Reports for Phlo: Markdown and SQL files that become pages of charts and tables, built again after their tables load"
+name = "phlo-reports"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+version = "0.1.0"
+
+[[project.authors]]
+email = "team@phlo.dev"
+name = "Phlo Team"
+
+[project.entry-points."phlo.image_builds"]
+reports = "phlo_reports.image_build:image_build"
+
+[project.entry-points."phlo.plugins.resources"]
+reports = "phlo_reports.plugin:ReportsProvider"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "ruff>=0.1.0",
+]
+
+[project.readme]
+content-type = "text/plain"
+text = "Reports for Phlo: Markdown and SQL files that become pages of charts and tables."
+
+[tool.ruff]
+extend = "../../pyproject.toml"
+line-length = 100
+target-version = "py312"
+
+
+[tool.setuptools.package-dir]
+"" = "src"
+
+[tool.setuptools.package-data]
+phlo_reports = ["guide.md"]
+
+[tool.setuptools.packages.find]
+where = ["src"]

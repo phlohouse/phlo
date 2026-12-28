@@ -155,6 +155,7 @@ Each method returns a list. Write only those that you need.
 | Publish tables | `get_publish_targets` |
 | Run a project on a machine elsewhere | [`get_project_hosts`](#run-a-project-on-another-providers-machine) |
 | Send exported files | [`get_export_destinations`](../guides/export-files.md#add-a-destination) |
+| Draw reports | [`get_report_renderers`](#draw-reports) |
 | Send alerts | [`get_alert_destinations`](../guides/send-alerts.md#send-alerts-somewhere-else), `get_alert_sinks` |
 | Raise alerts | `get_alert_sources` |
 | Keep secrets | `get_secret_backends` |
@@ -318,6 +319,20 @@ A method that fails raises `HostError`, with a `hint` that says what to do. `phl
 
 `get_semantic_sinks` returns a `SemanticSinkSpec`. Its provider has `publish(layer, dry_run=False)`, which makes the tool match the project's metrics and returns a `SemanticPublishReport`. `phlo.semantic.compiler.build_dataset(layer, model, dialect)` writes the SQL for you. Raise `SemanticSinkUnavailable` if the tool cannot be used. `uv run phlo semantic publish` calls every installed one.
 
+### Draw reports
+
+`get_report_renderers` returns a `ReportRendererSpec`. Its provider is a `ReportRenderer` from [`phlo.capabilities.report_renderers`](../../src/phlo/capabilities/report_renderers.py), which turns the text of a [report](../guides/write-reports.md) into a page:
+
+| Member | Meaning |
+| --- | --- |
+| `guide` | How to write a report in this format, in Markdown. People and agents read it. |
+| `outline(path, text, root=...)` | The title, the queries and the parameters, without running anything. |
+| `render(path, text, ...)` | The page, as one self-contained HTML file. It must get its rows from `run` and never open the data itself, because `run` applies Phlo's rules about who sees what. |
+| `pdf(html)` | The page as a PDF. |
+| `starter(title, sql)` | The text of a new report based on one query. |
+
+When the text is wrong, raise `ReportInvalid` with a message for the author. A project uses one renderer.
+
 ### Check that the setup is secure
 
 `get_security_advisor_checks` returns a `SecurityAdvisorSpec`. Its provider has `advise(context)`, which returns `ok`, `finding` or `not_applicable` results from `phlo.security.advisor`. `uv run phlo doctor --security` calls it. It may only read `context`, and must not contact a running service.
@@ -416,7 +431,7 @@ An orchestrator can do more. Each of these is a class with a few methods, and ea
 | `InterruptedRuns` | `interrupted_runs` | Runs whose process was killed: `phlo logs` and `phlo why` then say so, with the command that carries them on |
 | `LoadHistory` | `list_loads`, `accept_loads` | [`phlo migrate history`](../guides/move-between-stacks.md) |
 
-`OrchestratorReadModel` is in [`phlo.capabilities.orchestrator_reads`](../../src/phlo/capabilities/orchestrator_reads.py), and its `features` say which parts you have. `ProjectReadTimes` is there too, and belongs on the same class. `LoadHistory` is in [`phlo.capabilities.load_history`](../../src/phlo/capabilities/load_history.py). The others are in `phlo.capabilities.interfaces`.
+`OrchestratorReadModel` is in [`phlo.capabilities.orchestrator_reads`](../../src/phlo/capabilities/orchestrator_reads.py), and its `features` say which parts you have. `ProjectReadTimes` is there too, and belongs on the same class. `LoadHistory` is in [`phlo.capabilities.load_history`](../../src/phlo/capabilities/load_history.py), and so is `NewestLoads`, for an orchestrator whose runs cannot read its whole history. The others are in `phlo.capabilities.interfaces`.
 
 To add ready-made definitions, such as a Dagster sensor, to an existing orchestrator, use `OrchestratorExtensionPlugin`. For Dagster, register it in the group `phlo.plugins.dagster`:
 

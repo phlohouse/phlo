@@ -19,6 +19,7 @@ export type NavPage = {
     | '/sources'
     | '/data-products'
     | '/metrics'
+    | '/reports'
     | '/map'
     | '/connect'
     | '/query'
@@ -81,6 +82,7 @@ const areas: Array<NavArea> = [
         feature: 'dataProducts',
       },
       { label: 'Metrics', to: '/metrics', feature: 'metrics' },
+      { label: 'Reports', to: '/reports', feature: 'reports' },
       { label: 'Map', to: '/map' },
       { label: 'Connect', to: '/connect' },
     ],
@@ -103,7 +105,7 @@ const areas: Array<NavArea> = [
     label: 'Runs',
     Icon: WorkflowIcon,
     pages: [
-      { label: 'All runs', to: '/runs', covers: ['/reports'] },
+      { label: 'All runs', to: '/runs' },
       { label: 'Incidents', to: '/incidents' },
       { label: 'Jobs and schedules', to: '/pipelines' },
       { label: 'Logs', to: '/logs' },

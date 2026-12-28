@@ -29,7 +29,13 @@ from phlo.config.secrets import MissingSecretError
 from phlo.exceptions import PhloConfigError
 from phlo.export_delivery import ExportsConfigError
 from phlo.exports import resolve_export_manifest
-from phlo.table_exports import _array, _sorted, _write_csv, register_table_exports
+from phlo.table_exports import (
+    _array,
+    _sorted,
+    _write_csv,
+    file_destinations,
+    register_table_exports,
+)
 
 ROWS = [
     (date(2025, 3, 2), "Leeds", Decimal("7.50")),
@@ -182,6 +188,17 @@ def test_only_a_database_gets_parquet(tmp_path, engine, to, suffix):
     )
 
     assert specs["sales"].metadata["phlo/export_outputs"] == {"sales": f"daily_sales.{suffix}"}
+
+
+def test_a_database_takes_no_file_as_it_is(tmp_path, engine):
+    (tmp_path / "phlo.yaml").write_text("name: shop\n", encoding="utf-8")
+    assert file_destinations(tmp_path) == []
+
+    exported(
+        tmp_path,
+        'exports:\n  destinations: {db: "db://host/x", folder: "file:///srv", away: "s3://b/in"}\n',
+    )
+    assert file_destinations(tmp_path) == ["away", "folder"]
 
 
 def test_parquet_keeps_the_column_types(tmp_path, engine):

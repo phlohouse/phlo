@@ -107,6 +107,7 @@ def test_what_a_reading_token_may_still_send_is_known() -> None:
         "POST /queries/explain",
         "POST /queries/rows",
         "POST /queries/{query_id}/cancel",
+        "POST /reports/preview",
         "POST /semantic/compile",
         "POST /semantic/query",
         "POST /table-lists",

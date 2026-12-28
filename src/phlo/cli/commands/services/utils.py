@@ -970,9 +970,31 @@ def installed_authoring_providers() -> tuple[str, ...]:
     )
 
 
+def installed_report_renderers() -> tuple[str, ...]:
+    """Return the installed plugins that draw reports, which phlo-api has an extra for."""
+    from phlo.installed_packages import entry_points
+
+    published = published_api_extras()
+    names: set[str] = set()
+    for entry_point in entry_points(group="phlo.plugins.resources"):
+        if entry_point.name not in published:
+            continue
+        try:
+            found = entry_point.load()().get_report_renderers()
+        except Exception:  # noqa: BLE001  # reason: a broken plugin must not block services init
+            continue
+        if found:
+            names.add(entry_point.name)
+    return tuple(sorted(names))
+
+
 def installed_api_extras() -> tuple[str, ...]:
-    """Return every installed query engine and authoring provider phlo-api has an extra for."""
-    return (*installed_query_engines(), *installed_authoring_providers())
+    """Return what is installed for the API's own use, where phlo-api has an extra for it."""
+    return (
+        *installed_query_engines(),
+        *installed_authoring_providers(),
+        *installed_report_renderers(),
+    )
 
 
 def selected_service_extras(

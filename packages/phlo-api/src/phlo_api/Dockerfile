@@ -108,14 +108,16 @@ RUN python -m compileall -q -j0 /usr/local/lib/python3.12/site-packages >/dev/nu
 
 COPY --from=phlo-build-context /opt/phlo-build-context/phlo-api-entrypoint.sh /usr/local/bin/phlo-api-entrypoint.sh
 
+# Fixed ids: Compose hands the service its credentials file owned by 999:999.
+# Made before the packages' steps, which can install something with a user of its own.
+RUN groupadd --system --gid 999 phlo \
+    && useradd --system --uid 999 --gid phlo --home-dir /app --no-create-home phlo
+
 # Runtime steps that installed packages contribute (as root, before the image
 # drops privileges); none in the published image.
 # phlo:image-build-runtime
 
-# Fixed ids: Compose hands the service its credentials file owned by 999:999.
-RUN groupadd --system --gid 999 phlo \
-    && useradd --system --uid 999 --gid phlo --home-dir /app --no-create-home phlo \
-    && chown -R phlo:phlo /app \
+RUN chown -R phlo:phlo /app \
     && install -d -m 0700 -o phlo -g phlo /var/lib/phlo-preview
 
 USER phlo

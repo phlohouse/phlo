@@ -204,7 +204,8 @@ def test_only_an_extended_image_changes(
     )
     config = compose["services"]["svc"]
     # An extended image is built here: the published one lacks the contribution.
-    assert ("image" in config) is not extended
+    assert (config["image"] == "ghcr.io/example/svc:1") is not extended
+    assert (config.get("pull_policy") == "never") is extended
     expected = {"KEEP": "1", **({"ENGINE_REF": "${ENGINE_REF:-abc123}"} if extended else {})}
     assert config["build"]["args"] == expected
     assert "extension_point" not in config["build"]
@@ -259,6 +260,20 @@ def test_a_phlo_from_git_builds_its_images_and_pulls_none(
     assert _generated(service, output, {**env, "KEEP": "2"})["image"] != first["image"]
     _install(monkeypatch, used=lambda root: _contribution())
     assert _generated(service, output, env)["image"] != first["image"]
+
+
+def test_an_extended_image_of_a_release_is_built_again_when_something_is_added(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    service, output = _service(tmp_path), tmp_path / "project/.phlo"
+    _install(monkeypatch, used=lambda root: _contribution())
+    one = _generated(service, output, {})
+    more = _contribution(name="more", build_args={}, runtime="RUN install more")
+    _install(monkeypatch, used=lambda root: _contribution(), more=lambda root: more)
+    two = _generated(service, output, {})
+    assert one["image"].startswith("${COMPOSE_PROJECT_NAME:-phlo}/svc:")
+    # Compose builds only an image that it does not have, so the name has to change.
+    assert one["image"] != two["image"]
 
 
 def test_an_image_without_phlo_is_pulled_whatever_phlo_is(tmp_path: Path) -> None:

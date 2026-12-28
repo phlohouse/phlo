@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 334,
+  "endpoint_count": 346,
   "endpoints": [
     {
       "deprecated": false,
@@ -2890,6 +2890,138 @@
       "summary": "V1 Readiness",
       "tags": [
         "v1 readiness"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "The reports that you may open.",
+      "method": "GET",
+      "operation_id": "v1_reports_api_v1_reports_get",
+      "path": "/api/v1/reports",
+      "summary": "V1 Reports",
+      "tags": [
+        "v1 reports"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "How a report is written: its parts, with an example. Read it before you write one.",
+      "method": "GET",
+      "operation_id": "v1_report_format_api_v1_reports_format_get",
+      "path": "/api/v1/reports/format",
+      "summary": "V1 Report Format",
+      "tags": [
+        "v1 reports"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Who a report can be shared with, by the names that the project's files have.",
+      "method": "GET",
+      "operation_id": "v1_report_people_api_v1_reports_people_get",
+      "path": "/api/v1/reports/people",
+      "summary": "V1 Report People",
+      "tags": [
+        "v1 reports"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Draw a report from what is on the screen, with your own access to its tables.",
+      "method": "POST",
+      "operation_id": "v1_report_preview_api_v1_reports_preview_post",
+      "path": "/api/v1/reports/preview",
+      "summary": "V1 Report Preview",
+      "tags": [
+        "v1 reports"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "The text of a new report that shows the rows of one query. Saves nothing.",
+      "method": "POST",
+      "operation_id": "v1_report_starter_api_v1_reports_starter_post",
+      "path": "/api/v1/reports/starter",
+      "summary": "V1 Report Starter",
+      "tags": [
+        "v1 reports"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Delete a report and everything that was built of it.",
+      "method": "DELETE",
+      "operation_id": "v1_report_delete_api_v1_reports__name__delete",
+      "path": "/api/v1/reports/{name}",
+      "summary": "V1 Report Delete",
+      "tags": [
+        "v1 reports"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "One report, with the builds of it that you may open.",
+      "method": "GET",
+      "operation_id": "v1_report_api_v1_reports__name__get",
+      "path": "/api/v1/reports/{name}",
+      "summary": "V1 Report",
+      "tags": [
+        "v1 reports"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Save a report as reports/<name>.md. It is then built with your access to its tables.",
+      "method": "PUT",
+      "operation_id": "v1_report_save_api_v1_reports__name__put",
+      "path": "/api/v1/reports/{name}",
+      "summary": "V1 Report Save",
+      "tags": [
+        "v1 reports"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Build a report now, once the orchestrator knows about it.",
+      "method": "POST",
+      "operation_id": "v1_report_build_api_v1_reports__name__build_post",
+      "path": "/api/v1/reports/{name}/build",
+      "summary": "V1 Report Build",
+      "tags": [
+        "v1 reports"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "What a build shows: the current one, or an older one by its id.",
+      "method": "GET",
+      "operation_id": "v1_report_page_api_v1_reports__name__page_get",
+      "path": "/api/v1/reports/{name}/page",
+      "summary": "V1 Report Page",
+      "tags": [
+        "v1 reports"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "A build as a PDF: the one made with it, or else printed now.",
+      "method": "GET",
+      "operation_id": "v1_report_pdf_api_v1_reports__name__pdf_get",
+      "path": "/api/v1/reports/{name}/pdf",
+      "summary": "V1 Report Pdf",
+      "tags": [
+        "v1 reports"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "What a build says as text, with the rows of its charts and tables.",
+      "method": "GET",
+      "operation_id": "v1_report_words_api_v1_reports__name__words_get",
+      "path": "/api/v1/reports/{name}/words",
+      "summary": "V1 Report Words",
+      "tags": [
+        "v1 reports"
       ]
     },
     {

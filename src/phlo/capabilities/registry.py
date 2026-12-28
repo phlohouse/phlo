@@ -73,6 +73,7 @@ from phlo.capabilities.specs import (
     QueryEngineSpec,
     ReadOnlyQuerySpec,
     RegulatedSurfaceSpec,
+    ReportRendererSpec,
     ResourceSpec,
     SchemaDiscoverySpec,
     SchemaMigrationSpec,
@@ -260,6 +261,12 @@ CAPABILITY_FAMILIES: dict[str, CapabilityFamilyDefinition[Any, Any]] = {
         spec_type=ExportDestinationSpec,
         key=lambda spec: spec.name,
         provider_method="get_export_destinations",
+    ),
+    "report_renderer": CapabilityFamilyDefinition(
+        name="report_renderer",
+        spec_type=ReportRendererSpec,
+        key=lambda spec: spec.name,
+        provider_method="get_report_renderers",
     ),
     "connection_type": CapabilityFamilyDefinition(
         name="connection_type",

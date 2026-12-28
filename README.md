@@ -129,7 +129,7 @@ The packages don't all carry the same promise. `phlo[defaults]` installs the cor
 | --- | --- |
 | **Core** (`phlo[defaults]`, the v1 target) | `phlo-api`, `phlo-core-plugins`, `phlo-dagster`, `phlo-dbt`, `phlo-transform`, `phlo-monitor`, `phlo-dlt`, `phlo-iceberg`, `phlo-minio`, `phlo-nessie`, `phlo-oauth2-proxy`, `phlo-alerting`, `phlo-openbao`, `phlo-observatory`, `phlo-observe-plugin`, `phlo-pandera`, `phlo-postgres`, `phlo-trino` |
 | **Supported optional** | `phlo-hasura`, `phlo-lineage`, `phlo-otel`, `phlo-pgweb`, `phlo-postgrest`, `phlo-sling`, `phlo-traefik`, `phlo-duckdb`, `phlo-ducklake`, `phlo-clickhouse`, `phlo-mcp`, `phlo-rustfs`, `phlo-s3`, `phlo-gcs`, `phlo-azure`, `phlo-superset`, `phlo-clickstack`, `phlo-delta`, `phlo-files` |
-| **Preview** (works, no v1 guarantee) | `phlo-airbyte`, `phlo-airflow`, `phlo-dbos`, `phlo-fivetran`, `phlo-snowflake`, `phlo-bigquery`, `phlo-databricks`, `phlo-alloy`, `phlo-grafana`, `phlo-kafka`, `phlo-loki`, `phlo-catalog-plugin`, `phlo-openmetadata`, `phlo-polaris`, `phlo-prometheus`, `phlo-seaweedfs` |
+| **Preview** (works, no v1 guarantee) | `phlo-airbyte`, `phlo-airflow`, `phlo-dbos`, `phlo-fivetran`, `phlo-snowflake`, `phlo-bigquery`, `phlo-databricks`, `phlo-alloy`, `phlo-grafana`, `phlo-kafka`, `phlo-loki`, `phlo-catalog-plugin`, `phlo-openmetadata`, `phlo-polaris`, `phlo-prometheus`, `phlo-reports`, `phlo-seaweedfs` |
 | **Development only** | `phlo-observatory-example`, `phlo-testing` |
 
 The [support matrix](docs/reference/support-matrix.md) and the machine-readable [support manifest](registry/support/v1.json) are the source of truth. `phlo support status` compares what you have installed against it.

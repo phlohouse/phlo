@@ -21,6 +21,7 @@ export const workspaceFeaturesSchema = z.object({
   dataProducts: z.boolean(),
   metrics: z.boolean(),
   query: z.boolean(),
+  reports: z.boolean(),
   transform: z.boolean(),
 })
 export type WorkspaceFeatures = z.infer<typeof workspaceFeaturesSchema>
@@ -30,6 +31,7 @@ export const defaultWorkspaceFeatures: WorkspaceFeatures = {
   dataProducts: true,
   metrics: true,
   query: true,
+  reports: true,
   transform: true,
 }
 
@@ -133,6 +135,7 @@ const keys = {
   featureDataProducts: `${prefix}features.data_products`,
   featureMetrics: `${prefix}features.metrics`,
   featureQuery: `${prefix}features.query`,
+  featureReports: `${prefix}features.reports`,
   featureTransform: `${prefix}features.transform`,
   disabledExtensions: `${prefix}extensions.disabled`,
 } as const
@@ -153,6 +156,7 @@ export function decodeWorkspaceFeatureState(
       dataProducts: defaultTrue(keys.featureDataProducts),
       metrics: defaultTrue(keys.featureMetrics),
       query: defaultTrue(keys.featureQuery),
+      reports: defaultTrue(keys.featureReports),
       transform: defaultTrue(keys.featureTransform),
     },
     disabledExtensions,
@@ -220,6 +224,7 @@ function encode(settings: Settings): Record<string, string | boolean> {
     [keys.featureDataProducts]: settings.features.dataProducts,
     [keys.featureMetrics]: settings.features.metrics,
     [keys.featureQuery]: settings.features.query,
+    [keys.featureReports]: settings.features.reports,
     [keys.featureTransform]: settings.features.transform,
     [keys.disabledExtensions]: settings.disabledExtensions.join(','),
   }

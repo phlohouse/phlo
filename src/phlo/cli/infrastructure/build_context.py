@@ -17,6 +17,7 @@ PROJECT_DATA = (
     "dbos",
     "duckdb",
     "ducklake",
+    "exports",
     "logs",
     "native-logs",
     "notebook-git",
@@ -25,6 +26,8 @@ PROJECT_DATA = (
     "observatory",
     "postgres",
     "query-preview",
+    "report-saves",
+    "reports",
     "run-evidence.sqlite*",
     "runs",
     "secrets",
@@ -33,6 +36,7 @@ PROJECT_DATA = (
     "tries",
     "uploads",
     "volumes",
+    "wap-exports",
     "wap-queue",
 )
 

@@ -28,6 +28,7 @@ Capability Types:
     - ``alert_sink``: Alert notification destinations
     - ``alert_destination`` / ``alert_source``: Where opt-in alerts go and what raises them
     - ``export_destination``: Where ``@phlo.export`` sets are delivered (buckets, SFTP, tables)
+    - ``report_renderer``: Draws the project's ``reports/`` as pages
     - ``quality_backend``: Data quality validation
     - ``schema_migrator``: Schema evolution management
     - ``maintenance_read_model``: Maintenance status tracking
@@ -312,6 +313,7 @@ from phlo.capabilities.specs import (
     QueryEngineSpec,
     ReadOnlyQuerySpec,
     RegulatedSurfaceSpec,
+    ReportRendererSpec,
     ResourceSpec,
     RunGroupResult,
     RunGroupSpec,
@@ -537,6 +539,7 @@ __all__ = [
     "SqlWriteEngine",
     "SqlWriteSpec",
     "RegulatedSurfaceSpec",
+    "ReportRendererSpec",
     "RequestContext",
     "ResourceRef",
     "ResourceSpec",

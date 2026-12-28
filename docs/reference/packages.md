@@ -101,6 +101,7 @@ The files of a lake or a pond need an *object store*. Without one of the last th
 
 | Package | What it does | Guide |
 | --- | --- | --- |
+| [`phlo-reports`](../../packages/phlo-reports/README.md) | Pages of text, charts and tables that update after your tables load. | [Write a report](../guides/write-reports.md) |
 | [`phlo-superset`](../../packages/phlo-superset/README.md) | Superset, for charts and dashboards. | [Serve data](../guides/expose-data.md) |
 | [`phlo-postgrest`](../../packages/phlo-postgrest/README.md) | A web API for tables in PostgreSQL. | [Serve data](../guides/expose-data.md) |
 | [`phlo-hasura`](../../packages/phlo-hasura/README.md) | A GraphQL API for tables in PostgreSQL. | [Serve data](../guides/expose-data.md) |
@@ -138,4 +139,4 @@ Do not use these in production.
 
 ## Durable run-report support boundary
 
-Observatory's **Run report** page (`/reports`) shows a report about one attempt of one run, which is kept after the run ends. The API serves it to people who may read it. It is at alpha maturity: its format can still change. Other pages about runs link to it, but are not the report.
+Observatory's **Run report** page (`/runs/report`) shows a report about one attempt of one run, which is kept after the run ends. The API serves it to people who may read it. It is at alpha maturity: its format can still change. Other pages about runs link to it, but are not the report.

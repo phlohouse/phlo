@@ -181,6 +181,8 @@ def _record_failed_writes(runtime: AirflowRuntime, writes: list[dict[str, Any]])
         key=naming.FAILED_WRITES_XCOM_KEY,
         value=[{"asset": write["asset"], "partition": write["partition"]} for write in writes],
     )
+    for asset in sorted({write["asset"] for write in writes}):
+        alerting.record_failed_write(asset)
 
 
 def _record_writes(runtime: AirflowRuntime, summary: Mapping[str, Any]) -> None:

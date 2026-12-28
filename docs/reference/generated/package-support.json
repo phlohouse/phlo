@@ -1,5 +1,5 @@
 {
-  "package_count": 56,
+  "package_count": 57,
   "packages": [
     {
       "current_maturity": "alpha",
@@ -423,6 +423,15 @@
       "scope": "optional",
       "status": "preview",
       "version": "0.17.0"
+    },
+    {
+      "current_maturity": "preview",
+      "default_install": false,
+      "description": "Reports for Phlo: Markdown and SQL files that become pages of charts and tables, built again after their tables load",
+      "name": "phlo-reports",
+      "scope": "outside_v1",
+      "status": "preview",
+      "version": "0.1.0"
     },
     {
       "current_maturity": "alpha",

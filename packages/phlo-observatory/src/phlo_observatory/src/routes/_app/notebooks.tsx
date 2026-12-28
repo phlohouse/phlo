@@ -61,6 +61,7 @@ import { ScheduleDialog } from '@/components/notebooks/schedule-dialog'
 import { GitDialog } from '@/components/notebooks/git-dialog'
 import { InRole } from '@/components/phlo/in-role'
 import { useActionPermission } from '@/components/phlo/action-availability'
+import { useMakeReport } from '@/components/reports/use-make-report'
 import { MakeTable } from '@/components/models/make-table'
 import {
   pythonCompletion,
@@ -706,6 +707,7 @@ function NotebookWorkspace({
   const router = useRouter()
   const path = document.path
   const access = document.access
+  const makeReport = useMakeReport(env)
   const canMakeTables = useActionPermission('v1_change_new_model').allowed
   const [initial] = React.useState(() => savedStates(outputs, document.cells))
   const notebook = useDraft(env, document, initial)
@@ -1017,6 +1019,14 @@ function NotebookWorkspace({
                       makeTable: canMakeTables
                         ? () => setKept(cell)
                         : undefined,
+                      makeReport:
+                        makeReport &&
+                        (() =>
+                          makeReport({
+                            title:
+                              cell.name ?? path.replace(/^.*\/|\.ipynb$/g, ''),
+                            sql: cell.source,
+                          })),
                     }}
                   />
                 ))}

@@ -8,6 +8,7 @@ import { getQueryWorkspace } from '@/lib/data/api/query'
 import { queryWorkspaceKey } from '@/lib/query-workspace'
 import { useActionPermission } from '@/components/phlo/action-availability'
 import { PageSkeleton, RouteError } from '@/components/phlo/states'
+import { useMakeReport } from '@/components/reports/use-make-report'
 import { AddToNotebook } from '@/components/notebooks/add-to-notebook'
 import { MakeTable } from '@/components/models/make-table'
 import { sqlCompletion } from '@/components/notebooks/completions'
@@ -338,6 +339,7 @@ function Workspace({
     },
   })
   const { tab } = queries
+  const makeReport = useMakeReport(env)
   const writer = useSqlWriter({
     of: tab.id,
     sql: tab.sql,
@@ -443,6 +445,10 @@ function Workspace({
                   workspaceFeatures?.notebooks === false
                     ? undefined
                     : () => setDialog('notebook')
+                }
+                onReport={
+                  makeReport &&
+                  (() => makeReport({ title: tab.name, sql: answered }))
                 }
                 onTable={
                   workspaceFeatures?.transform === false

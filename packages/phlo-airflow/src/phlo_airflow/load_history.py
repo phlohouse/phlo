@@ -9,7 +9,7 @@ stored this way queue no DAG run; the API's would, and would carry today's time.
 from __future__ import annotations
 
 import os
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import datetime
 from typing import Any
 
@@ -20,6 +20,8 @@ from phlo.wap_evidence import WapEvidence
 from phlo_airflow import alerting, descriptor, naming
 
 _BATCH = 500
+# A batch that waits to be published can have written an asset many times.
+_RECENT = 200
 
 
 def list_loads() -> list[AssetLoad]:
@@ -35,6 +37,31 @@ def list_loads() -> list[AssetLoad]:
     with create_session() as session:
         newest = _newest(session)
     return sorted(newest.values(), key=lambda load: (load.asset, load.partition or ""))
+
+
+def newest_loads(assets: Collection[str]) -> dict[str, datetime]:
+    """When each asset last wrote what readers can see, asked for inside a task.
+
+    Airflow keeps its database from tasks, and answers them about one asset at a time.
+    """
+    from airflow.sdk.execution_time.context import InletEventsAccessor
+
+    evidence = WapEvidence(resolve_project_root())
+    newest: dict[str, datetime] = {}
+    for asset in assets:
+        events = InletEventsAccessor(asset_name=asset, asset_uri=naming.asset_uri(asset))
+        times = [alerting.last_failed_write(asset)]
+        for event in events.ascending(False).limit(_RECENT):
+            written = descriptor.written(event.extra)
+            by_phlo = event.source_dag_id and event.source_run_id
+            if descriptor.accepted_run_id(written) is None and not by_phlo:
+                continue  # Someone reported this event by hand; phlo wrote no data for it.
+            if not evidence.is_unpublished(written.get("ref")):
+                times.append(event.timestamp)
+                break
+        if found := [moment for moment in times if moment is not None]:
+            newest[asset] = max(found)
+    return newest
 
 
 def accept_loads(loads: Sequence[AssetLoad]) -> int:

@@ -126,6 +126,7 @@ def _discovery_inputs(authentication: bool) -> tuple[Any, ...]:
     root = _default_project_root()
     stamps = []
     for path in (
+        *sorted((root / "reports").glob("*.*")),
         root / ".env",
         root / ".phlo" / ".env",
         root / ".phlo",
@@ -137,7 +138,7 @@ def _discovery_inputs(authentication: bool) -> tuple[Any, ...]:
         except OSError:
             stamps.append(None)
         else:
-            stamps.append((stat.st_mtime_ns, stat.st_size))
+            stamps.append((path.name, stat.st_mtime_ns, stat.st_size))
     environment = hashlib.sha256(
         "\0".join(f"{k}={v}" for k, v in sorted(os.environ.items())).encode()
     ).hexdigest()
@@ -229,10 +230,12 @@ def _discover_capabilities(authentication: bool) -> list[str]:
         for plugin_type in _PROVIDER_TYPES
     }
 
+    from phlo.reports.builds import register_report_assets
     from phlo.table_exports import register_table_exports
 
-    # Last: a file's format follows the destinations installed.
+    # Last: a file's format follows the destinations installed, and a report needs a renderer.
     register_table_exports(_default_project_root())
+    register_report_assets(_default_project_root())
 
     logger.debug(
         "capability_discovery_completed",

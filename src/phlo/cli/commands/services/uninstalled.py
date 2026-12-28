@@ -21,6 +21,7 @@ from phlo.cli.infrastructure.utils import get_project_name
 from phlo.installed_packages import installed_packages
 from phlo.logging import get_logger
 from phlo.plugins.compose.artifacts import host_identity_home
+from phlo.plugins.compose.image_build import extension_point
 from phlo.plugins.discovery.services import ServiceDiscovery
 from phlo.plugins.registry_client import get_plugin
 
@@ -78,7 +79,12 @@ def package_readers(phlo_dir: Path) -> list[Part]:
     return [
         Part(name, known[name].description if name in known else "")
         for name, spec in rendered_services(phlo_dir).items()
-        if name in running and host_identity_home(spec) is not None
+        if name in running
+        and (
+            host_identity_home(spec) is not None
+            # Its image has something of the project's packages in it.
+            or (name in known and extension_point(known[name].build) is not None)
+        )
     ]
 
 

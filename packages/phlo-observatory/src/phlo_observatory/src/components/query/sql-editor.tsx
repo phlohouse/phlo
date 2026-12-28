@@ -157,6 +157,11 @@ export const markNew = (before: string | undefined): Extension =>
         ),
       )
 
+const sqlLanguage: Extension = sql({
+  dialect: PostgreSQL,
+  upperCaseKeywords: true,
+})
+
 /** Marks a change that somebody did not type here, such as another query opened. */
 const fromOutside = Annotation.define<true>()
 
@@ -169,6 +174,7 @@ export function SqlEditor({
   onChange,
   onRun,
   complete,
+  language = sqlLanguage,
   before,
   readOnly = false,
   className,
@@ -179,6 +185,8 @@ export function SqlEditor({
   onRun?: () => void
   /** Finds tables and columns to complete a word with. */
   complete?: CompletionSource
+  /** For something else than SQL. Keep it outside the component, so that it stays the same. */
+  language?: Extension
   /** What it said first. Lines that differ from it are marked. */
   before?: string
   readOnly?: boolean
@@ -224,7 +232,7 @@ export function SqlEditor({
         ...completionKeymap,
         indentWithTab,
       ]),
-      sql({ dialect: PostgreSQL, upperCaseKeywords: true }),
+      language,
       syntaxHighlighting(phloHighlight),
       phloTheme,
       marks.current.of(markNew(firstBefore.current)),
@@ -253,7 +261,7 @@ export function SqlEditor({
       v.destroy()
       view.current = null
     }
-  }, [complete, label, readOnly])
+  }, [complete, label, language, readOnly])
 
   React.useEffect(() => {
     firstBefore.current = before

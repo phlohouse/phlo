@@ -206,6 +206,7 @@ def test_releasex_prepares_derived_workspace_versions_transactionally() -> None:
                 "phlo-dbt",
                 "phlo-files",
                 "phlo-fivetran",
+                "phlo-reports",
                 "phlo-snowflake",
                 "phlo-gcs",
                 "phlo-azure",

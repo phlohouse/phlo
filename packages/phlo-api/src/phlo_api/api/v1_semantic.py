@@ -31,12 +31,12 @@ from phlo.semantic.compiler import (
 )
 from phlo.semantic.definitions import Entity, SemanticLayer, project_semantic_layer
 from phlo.semantic.errors import SemanticError
+from phlo.semantic.rewrite import rewrite_query_sql as rewrite_project_sql
 from phlo.semantic.run import (
     MAX_ROW_LIMIT,
     SemanticEngine,
     run_semantic_query,
 )
-from phlo.semantic.run import rewrite_query_sql as rewrite_project_sql
 from phlo.semantic.sql import parse_semantic_sql
 from pydantic import Field
 

@@ -11,7 +11,7 @@ Phlo `0.20.0` is `alpha` and production readiness is `false`, so a supported pac
 | Status | Packages |
 | --- | --- |
 | [Supported](#supported) | 38 |
-| [Preview](#preview) | 16 |
+| [Preview](#preview) | 17 |
 | [Development only](#development-only) | 2 |
 
 ## Supported
@@ -79,6 +79,7 @@ These work and have tests, but sit outside the v1 guarantee. Their behaviour, se
 | `phlo-openmetadata` | OpenMetadata integration for Phlo | no | outside v1 | 0.17.0 |
 | `phlo-polaris` | Apache Polaris catalog service plugin for Phlo | no | outside v1 | 0.19.0 |
 | `phlo-prometheus` | prometheus service plugin for Phlo | no | optional | 0.17.0 |
+| `phlo-reports` | Reports for Phlo: Markdown and SQL files that become pages of charts and tables, built again after their tables load | no | outside v1 | 0.1.0 |
 | `phlo-seaweedfs` | SeaweedFS service plugin for Phlo | no | optional | 0.1.0 |
 | `phlo-snowflake` | Snowflake as a Phlo query engine and a warehouse pipelines read from and write to | no | outside v1 | 0.1.0 |
 

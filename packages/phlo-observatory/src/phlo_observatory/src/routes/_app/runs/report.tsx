@@ -7,12 +7,12 @@ import { Fold } from '@/components/ui/fold'
 import { Labelled } from '@/components/ui/field'
 import { Said } from '@/components/ui/notice'
 import { Heading } from '@/components/ui/heading'
-import { getRunReport } from '@/lib/data/api/reports'
+import { getRunReport } from '@/lib/data/api/run-report'
 import { PageHeader } from '@/components/phlo/page'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 
-export const Route = createFileRoute('/_app/reports')({
+export const Route = createFileRoute('/_app/runs/report')({
   validateSearch: z.object({
     project: z.string().min(1).optional().catch(undefined),
     run: z.string().min(1).optional().catch(undefined),

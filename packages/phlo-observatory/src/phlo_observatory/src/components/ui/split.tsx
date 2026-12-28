@@ -227,10 +227,17 @@ const pickedClass =
   '@two/page:bg-primary-soft @two/page:shadow-[inset_2px_0_0_var(--primary)]'
 
 /** The way back on a small screen, for a pane that has no header yet, or never gets one. */
-export function BackToList({ onBack }: { onBack?: () => void }) {
+export function BackToList({
+  onBack,
+  to = 'list',
+}: {
+  onBack?: () => void
+  /** What the small screen shows then. */
+  to?: string
+}) {
   return onBack ? (
     <Button variant="link" onClick={onBack} className="mb-1.5 @two/page:hidden">
-      <ArrowLeftIcon /> Back to the list
+      <ArrowLeftIcon /> Back to the {to}
     </Button>
   ) : null
 }
@@ -244,6 +251,7 @@ export function PickHeader({
   previous,
   next,
   onBack,
+  backTo,
   actions,
 }: {
   mark?: React.ReactNode
@@ -252,14 +260,15 @@ export function PickHeader({
   children?: React.ReactNode
   previous?: () => void
   next?: () => void
-  /** Goes back to the list on a small screen. */
+  /** Goes back to the list, or to what `backTo` names, on a small screen. */
   onBack?: () => void
+  backTo?: string
   actions?: React.ReactNode
 }) {
   return (
     <div className="flex shrink-0 flex-wrap items-start gap-x-4 gap-y-2 border-b border-line px-3 py-2">
       <div className="min-w-0 flex-1 basis-[180px]">
-        <BackToList onBack={onBack} />
+        <BackToList onBack={onBack} to={backTo} />
         <Heading level={2} code={code} className="flex items-center gap-2">
           {mark}
           <span className="min-w-0">{title}</span>

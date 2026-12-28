@@ -58,8 +58,12 @@ def running_services(phlo_dir: Path, project_name: str) -> list[str]:
     return str(listed.stdout or "").split() if listed.returncode == 0 else []
 
 
-def restart_services(phlo_dir: Path, project_name: str, services: Sequence[str]) -> None:
+def restart_services(
+    phlo_dir: Path, project_name: str, services: Sequence[str], *, always: bool = False
+) -> None:
     """Make these running services again, with the settings a change gave them.
+
+    One whose settings are as they were goes on running, unless ``always``.
 
     Only these: a new password would otherwise restart every service that reads passwords.
     """
@@ -68,7 +72,8 @@ def restart_services(phlo_dir: Path, project_name: str, services: Sequence[str])
     base = compose_base_cmd(phlo_dir=phlo_dir, project_name=project_name)
     try:
         with Asked("restart", list(services)):
-            result = run_compose([*base, "up", "-d", "--no-deps", *services], capture_output=False)
+            up = ["up", "-d", "--no-deps", *(["--force-recreate"] if always else [])]
+            result = run_compose([*base, *up, *services], capture_output=False)
         applied = result.returncode == 0
     except click.ClickException:
         applied = False

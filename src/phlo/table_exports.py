@@ -77,6 +77,15 @@ def _default_file(entry: TableExportConfig, config: ExportsConfig) -> str:
     return f"{entry.table.rpartition('.')[2]}.{suffix}"
 
 
+def file_destinations(project_root: Path) -> list[str]:
+    """The destinations that ``phlo.yaml`` has now and that keep a file as it is, unlike a database."""
+    from phlo.config_schema import ExportsConfig
+    from phlo.security.policies_now import settings_now
+
+    config = ExportsConfig.model_validate(settings_now(project_root).get("exports") or {})
+    return sorted(name for name in config.destinations if not _loads_tables(name, config))
+
+
 def _loads_tables(name: str, config: ExportsConfig) -> bool:
     if name not in config.destinations:
         return True  # the project's own database

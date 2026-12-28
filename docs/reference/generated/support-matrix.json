@@ -1,5 +1,5 @@
 {
-  "component_count": 130,
+  "component_count": 131,
   "components": [
     {
       "applicable_gates": [
@@ -658,6 +658,15 @@
       "current_maturity": "preview",
       "readiness": "not gated",
       "target_profile": "optional",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-reports",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
       "target_status": "preview"
     },
     {

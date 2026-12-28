@@ -80,6 +80,10 @@ def prepare_runtime_directories(phlo_dir: Path, service_names: Iterable[str]) ->
         (".phlo/notebook-outputs", 0o700),
         (".phlo/notebook-runs", 0o700),
         ("notebooks", 0o755),
+        # Reports: the files, who saved them, and what was built of them.
+        ("reports", 0o755),
+        (".phlo/report-saves", 0o700),
+        (".phlo/reports", 0o700),
         # The project's git directory, bound writable only for notebook commits.
         *(
             [(NO_NOTEBOOK_GIT_DIR, 0o700)]

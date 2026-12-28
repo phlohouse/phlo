@@ -620,7 +620,6 @@ class ComposeGenerator:
                     **(build_config.get("args") or {}),
                     **contributed_build_args(contributed),
                 }
-                config.pop("image", None)
             config.update(
                 built_here(
                     service.build, service.image or service.name, contributed, env_values or {}

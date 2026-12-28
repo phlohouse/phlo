@@ -29,6 +29,7 @@ const state = {
   },
 }
 vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => vi.fn(),
   createFileRoute: () => (options: { component?: React.ComponentType }) => ({
     options,
     useLoaderData: () => state.loader,

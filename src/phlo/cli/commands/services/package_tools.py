@@ -17,14 +17,16 @@ from packaging.utils import canonicalize_name
 
 from phlo.cli.commands.services.change_plan import Part, ServiceChange
 from phlo.cli.commands.services.project_before import ProjectBefore, uninstall
-from phlo.cli.commands.services.running import restart_project_runtimes
+from phlo.cli.commands.services.running import restart_services
 from phlo.cli.commands.services.tool_use import refuse_no_use, with_brought
+from phlo.cli.commands.services.utils import project_settings
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import confirm_action, user_error
 from phlo.config.project import runs_without_containers
 from phlo.installed_packages import installed_packages
 from phlo.logging import get_logger
 from phlo.plugins import project_install
+from phlo.plugins.discovery.services import ServiceDiscovery
 from phlo.plugins.registry_client import RegistryPlugin, list_registry_plugins
 
 logger = get_logger(__name__)
@@ -103,6 +105,7 @@ def add(tools: list[RegistryPlugin], *, restart: bool = True) -> dict[str, objec
         except (project_install.PluginInstallError, subprocess.CalledProcessError) as exc:
             before.put_back()
             raise click.ClickException(str(exc)) from exc
+        _set_up_again(root, before)
         if restart:
             _restart(root, change.restarts)
     click.echo(f"{', '.join(tool.tool.title for tool in tools if tool.tool)} is in the project.")
@@ -149,6 +152,7 @@ def remove(tool: RegistryPlugin, *, yes: bool, restart: bool = True) -> list[str
         before.put_back()
         raise click.ClickException(str(exc)) from exc
     uninstall([tool.package])
+    _set_up_again(root, before)
     if restart:
         _restart(root, change.restarts)
     logger.info("package_tool_removed", tool=tool.name, package=tool.package)
@@ -181,6 +185,25 @@ def _readers(root: Path) -> list[Part]:
     return package_readers(root / ".phlo")
 
 
+def _set_up_again(root: Path, before: ProjectBefore) -> None:
+    """Write the stack's files again: a package can add to the images and to what the API installs."""
+    phlo_dir = root / ".phlo"
+    if runs_without_containers(root) or not (phlo_dir / "docker-compose.yml").is_file():
+        return
+    from phlo.cli.commands.services.utils import plan_stack, write_stack
+
+    config = project_settings(root)
+    try:
+        stack = plan_stack(ServiceDiscovery(), config, phlo_dir)
+        before.keep_generated(phlo_dir, stack)
+        write_stack(stack, config, phlo_dir)
+    except (click.ClickException, ValueError) as exc:
+        before.put_back()
+        if isinstance(exc, click.ClickException):
+            raise
+        raise click.ClickException(str(exc)) from exc
+
+
 def _restart(root: Path, parts: list[Part]) -> None:
     names = [part.name for part in parts]
     if not names:
@@ -191,4 +214,6 @@ def _restart(root: Path, parts: list[Part]) -> None:
         click.echo(f"Restarting {', '.join(names)} to load the change...")
         processes.restart(names)
         return
-    restart_project_runtimes(phlo_dir=root / ".phlo", project_name=get_project_name())
+    click.echo(f"Starting {', '.join(names)} again to load the change...")
+    # Made again even when their settings are the same, since they read the packages at the start.
+    restart_services(root / ".phlo", get_project_name(), names, always=True)

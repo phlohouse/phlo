@@ -18,8 +18,9 @@ from phlo.descriptions import project_descriptions
 # What Python, dbt and phlo's own dbt set-up write while assets run. Each run reads the
 # profile anew, and the host and the container write their own address of the query engine to it.
 _WRITTEN_WHILE_RUNNING = frozenset(
-    {"target", "logs", "dbt_packages", "__pycache__", "profiles.yml", ".user.yml"}
+    {"target", "logs", "dbt_packages", "__pycache__", "profiles.yml", ".user.yml", ".lock"}
 )
+_OTHERS_WITH_CODE = ("transforms", "contracts", "reports")
 
 
 def project_files(root: Path, workflows: Path | None = None) -> dict[str, tuple[int, int]]:
@@ -33,7 +34,8 @@ def project_files(root: Path, workflows: Path | None = None) -> dict[str, tuple[
     names = [*project_file_names(root), *workspace_file_names(root)]
     candidates = [root / name for name in names]
     candidates += [*project_env_paths(state), encrypted_secrets_path(state)]
-    for folder in (workflows or root / "workflows", root / "transforms", root / "contracts"):
+    code = (workflows or root / "workflows", *(root / name for name in _OTHERS_WITH_CODE))
+    for folder in code:
         candidates += [
             path
             for path in folder.rglob("*")

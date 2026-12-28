@@ -19,6 +19,7 @@ dev = [
     "phlo-ducklake>=0.1.0",
     "phlo-openbao>=0.1.0",
     "phlo-files>=0.1.0",
+    "phlo-reports>=0.1.0",
     "phlo-fivetran>=0.1.0",
     "phlo-snowflake>=0.1.0",
     "phlo-bigquery>=0.1.0",
@@ -227,6 +228,7 @@ observe = ["phlo-observe-plugin>=0.1.0"]
 openbao = ["phlo-openbao>=0.1.0"]
 openmetadata = ["phlo-openmetadata>=0.1.0"]
 s3 = ["phlo-s3>=0.1.0"]
+reports = ["phlo-reports>=0.1.0"]
 snowflake = ["phlo-snowflake>=0.1.0"]
 bigquery = ["phlo-bigquery>=0.1.0"]
 databricks = ["phlo-databricks>=0.1.0"]
@@ -286,6 +288,7 @@ root_packages = [
     "phlo_openbao",
     "phlo_files",
     "phlo_fivetran",
+    "phlo_reports",
     "phlo_snowflake",
     "phlo_bigquery",
     "phlo_databricks",
@@ -412,6 +415,7 @@ modules = [
     "phlo_openbao",
     "phlo_files",
     "phlo_fivetran",
+    "phlo_reports",
     "phlo_snowflake",
     "phlo_bigquery",
     "phlo_databricks",
@@ -472,6 +476,7 @@ forbidden_modules = [
     "phlo_openbao",
     "phlo_files",
     "phlo_fivetran",
+    "phlo_reports",
     "phlo_snowflake",
     "phlo_bigquery",
     "phlo_databricks",
@@ -539,6 +544,7 @@ source_modules = [
     "phlo_ducklake",
     "phlo_files",
     "phlo_fivetran",
+    "phlo_reports",
     "phlo_gcs",
     "phlo_grafana",
     "phlo_hasura",
@@ -702,6 +708,7 @@ extra-paths = [
     "packages/phlo-openbao/src",
     "packages/phlo-files/src",
     "packages/phlo-fivetran/src",
+    "packages/phlo-reports/src",
     "packages/phlo-snowflake/src",
     "packages/phlo-bigquery/src",
     "packages/phlo-databricks/src",
@@ -820,6 +827,9 @@ workspace = true
 workspace = true
 
 [tool.uv.sources.phlo-fivetran]
+workspace = true
+
+[tool.uv.sources.phlo-reports]
 workspace = true
 
 [tool.uv.sources.phlo-snowflake]

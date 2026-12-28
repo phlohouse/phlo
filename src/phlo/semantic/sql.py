@@ -10,7 +10,7 @@ reads the same as ``semantic.metrics``. A clause that would mean anything else
 is refused, never left out.
 
 Places that run a person's SQL (the Query page, notebook SQL cells) call
-:func:`phlo.semantic.run.rewrite_query_sql` first, so the semantic layer answers there the
+:func:`phlo.semantic.rewrite.rewrite_query_sql` first, so the semantic layer answers there the
 same way it answers the API.
 """
 

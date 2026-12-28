@@ -9,7 +9,7 @@ another's in (``phlo migrate history``).
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol, runtime_checkable
@@ -55,5 +55,21 @@ class LoadHistory(Protocol):
         A load is skipped when this orchestrator already has one at least as new
         for the same asset and partition. ``loaded_at`` is kept, so old data does not look
         fresh, and so is ``run_id``.
+        """
+        ...
+
+
+@runtime_checkable
+class NewestLoads(Protocol):
+    """Optional part of an orchestrator adapter whose runs cannot read its whole history.
+
+    Without it, the newest loads are looked up in :meth:`LoadHistory.list_loads`.
+    """
+
+    def newest_loads(self, assets: Collection[str]) -> dict[str, datetime]:
+        """When each of these assets last wrote something that readers can see.
+
+        Asked for while a run is going on, and while the orchestrator looks for changes.
+        An asset that never wrote anything is left out.
         """
         ...

@@ -547,6 +547,36 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
     ),
+    # A report's own list says who may open it, and they need no other right.
+    *_specs(
+        ("v1_reports", "v1_report", "v1_report_page", "v1_report_words", "v1_report_pdf"),
+        action=CanonicalAction.OBJECT_READ.value,
+        resource_type="project",
+        resource_keys=("env",),
+        resource_sources=(("env", "query"),),
+        any_signed_in=True,
+    ),
+    # Beside these, each route asks what the caller may do with that report.
+    *_specs(
+        (
+            "v1_report_save",
+            "v1_report_delete",
+            "v1_report_people",
+            "v1_report_format",
+            "v1_report_starter",
+        ),
+        action=CanonicalAction.OBJECT_WRITE.value,
+        resource_type="project",
+        resource_keys=("env",),
+        resource_sources=(("env", "query"),),
+    ),
+    *_specs(
+        ("v1_report_build",),
+        action=CanonicalAction.ASSET_EXECUTE.value,
+        resource_type="project",
+        resource_keys=("env",),
+        resource_sources=(("env", "query"),),
+    ),
     # A schedule runs the notebook unattended as the person who set it.
     *_specs(
         ("v1_notebook_schedule",),
@@ -858,6 +888,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         (
             "v1_query_submit",
             "v1_query_rows",
+            "v1_report_preview",
             "v1_query_explain",
             "v1_query_cancel",
             "v1_query_catalog_sample",

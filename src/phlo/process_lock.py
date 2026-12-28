@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import time
 from collections.abc import Generator
 from pathlib import Path
 from typing import IO
@@ -35,6 +36,18 @@ def hold_lock(path: Path) -> Generator[bool]:
     """Hold the lock of ``path`` for the block; yields False when another process has it."""
     with path.open("a+", encoding="utf-8") as handle:
         yield lock_file(handle)
+
+
+@contextlib.contextmanager
+def wait_for_lock(path: Path, *, seconds: float = 30) -> Generator[None]:
+    """Hold the lock of ``path`` for the block, after whoever has it now is done."""
+    give_up = time.monotonic() + seconds
+    with path.open("a+", encoding="utf-8") as handle:
+        while not lock_file(handle):
+            if time.monotonic() > give_up:
+                raise TimeoutError(f"Another process has held {path} for {seconds:g} seconds")
+            time.sleep(0.02)
+        yield
 
 
 def lock_is_free(path: Path) -> bool:
