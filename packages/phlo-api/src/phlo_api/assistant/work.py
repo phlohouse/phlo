@@ -74,6 +74,8 @@ _JOBS: Mapping[AskKind, Callable[[Asking], Awaitable[dict[str, Any]]]] = {
     "chat": answer,
     "test": _test,
 }
+# Well within the time after which a question without a sign of life counts as cut off.
+_SIGN_OF_LIFE = 10.0
 # asyncio itself only holds a task weakly.
 _at_work: dict[str, asyncio.Task[None]] = {}
 
@@ -110,6 +112,13 @@ def start(
     task.add_done_callback(lambda _: _at_work.pop(ask, None))
 
 
+async def _stays_alive(store: AskStore, ask: str) -> None:
+    """Show that a question is worked on, also while one look-up takes long."""
+    while True:
+        await asyncio.sleep(_SIGN_OF_LIFE)
+        await asyncio.to_thread(store.tell, ask)
+
+
 async def _work(kind: AskKind, asking: Asking) -> None:
     store, ask = asking.store, asking.id
 
@@ -126,6 +135,7 @@ async def _work(kind: AskKind, asking: Asking) -> None:
             **last,
         )
 
+    alive = asyncio.create_task(_stays_alive(store, ask), name=f"assistant-alive-{ask}")
     try:
         await end("done", result=await _JOBS[kind](asking))
     except Stopped:
@@ -142,6 +152,10 @@ async def _work(kind: AskKind, asking: Asking) -> None:
         await end(
             "failed", why="Something went wrong in phlo while asking. The API’s log says what."
         )
+    finally:
+        alive.cancel()
+        # It can also have ended by itself, when the questions could not be written.
+        await asyncio.gather(alive, return_exceptions=True)
 
 
 def _remembered(earlier: list[Ask], settings: AssistantConfig) -> tuple[list[ModelTurn], list[str]]:

@@ -593,7 +593,8 @@ def test_a_stopped_command_cancels_its_run_once_that_has_started(
     monkeypatch.setattr(tagged_materialize, "CANCEL_POLL_SECONDS", 0.01)
     stop = threading.Event()
     job_def = dg.Definitions(assets=[orders]).resolve_implicit_global_asset_job_def()
-    with dg.DagsterInstance.ephemeral() as instance:
+    # In files as a project's is: threads that share one in memory lock each other out.
+    with dg.instance_for_test() as instance:
         run = instance.create_run_for_job(job_def, tags={"phlo/run_worker": "cli:me"})
         gone = tagged_materialize.cancel_with_launcher(instance, "cli:me", stop=stop)
         assert not gone.is_set()

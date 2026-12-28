@@ -1837,6 +1837,33 @@ def test_a_chat_goes_on_and_stays_with_its_person(viewer: TestClient, model: Mod
     assert viewer.get(chat_url).status_code == 404
 
 
+def test_a_long_look_up_does_not_count_as_cut_off(
+    viewer: TestClient, project: Path, model: Model, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Listing phlo's commands says nothing for as long as it takes."""
+
+    async def slow(asking: Asking) -> dict[str, Any]:
+        with asking.store._open() as db:
+            db.execute("UPDATE asks SET touched_at = '2020-01-01T00:00:00+00:00'")
+        for _ in range(500):
+            now = asking.store.find(asking.id, None)
+            if now is not None and now.state == "working":
+                return {}
+            await asyncio.sleep(0.01)
+        raise AssertionError("It gave no sign of life.")
+
+    monkeypatch.setattr(work, "_JOBS", {**work._JOBS, "chat": slow})
+    monkeypatch.setattr(work, "_SIGN_OF_LIFE", 0.01)
+    asks = "/api/v1/assistant/asks?env=dev"
+    seen = viewer.post(asks, json={"kind": "chat", "text": "Hi"})
+    for _ in range(200):
+        [ask] = AskStore(project).recent("dev", 5)
+        if ask.finished_at is not None:
+            break
+        time.sleep(0.05)
+    assert (seen.status_code, ask.state, ask.why) == (202, "done", None)
+
+
 def test_the_chat_goes_on_when_an_offer_was_done(
     viewer: TestClient, project: Path, model: Model, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1913,7 +1940,7 @@ def test_the_chat_goes_on_when_an_offer_was_done(
 
     waiting.change("a" * 32, fail)
     second = _finished(viewer, viewer.post(asks, json=after))
-    assert second["state"] == "done", second
+    assert (second["state"], second["why"]) == ("done", None)
     assert (second["goes_on"], second["text"]) == (True, "Run a command: ls: did not work")
     said = [turn.text for turn in model.asked[0].turns]
     assert "You offered: Run a command: ls. They pressed it. It is failed." in said[1]
