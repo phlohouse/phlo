@@ -10,6 +10,7 @@ import { Block } from '@/components/ui/split'
 import { argumentWords, valueWords } from '@/lib/requests'
 import { sentence } from '@/lib/words'
 import type { RequestStep } from '@/lib/data/api/requests'
+import type { Env } from '@/lib/data/types'
 
 const states = {
   waiting: { tone: 'none', says: null },
@@ -20,10 +21,12 @@ const states = {
 } as const
 
 export function Step({
+  env,
   step,
   alone,
   once,
 }: {
+  env: Env
   step: RequestStep
   /** It is the only one, so it needs no number. */
   alone: boolean
@@ -46,7 +49,7 @@ export function Step({
         </>
       }
     >
-      <StepBody step={step} once={once} />
+      <StepBody env={env} step={step} once={once} />
     </Block>
   )
 }
@@ -61,7 +64,21 @@ export const EndsBadge = ({ step }: { step: RequestStep }) =>
   ) : null
 
 /** What it is done to and what changes, without a title. */
-export function StepBody({ step, once }: { step: RequestStep; once: unknown }) {
+export function StepBody({
+  env,
+  step,
+  once,
+}: {
+  /** The environment of the page around it. */
+  env: Env
+  step: RequestStep
+  /** What it answered, which phlo shows only now. */
+  once: unknown
+}) {
+  // The target says that one already.
+  const given = Object.entries(step.arguments).filter(
+    ([, value]) => step.changes.length || valueWords(value) !== step.target,
+  )
   return (
     <div className="flex flex-col gap-2.5">
       {step.target ? (
@@ -69,23 +86,39 @@ export function StepBody({ step, once }: { step: RequestStep; once: unknown }) {
           {step.target}
         </p>
       ) : null}
-      <WhatChanges step={step} />
+      {step.changes.length ? (
+        <WhatChanges env={env} step={step} />
+      ) : given.length ? (
+        <Given given={given} />
+      ) : null}
       <Answer step={step} once={once} />
+      <Details
+        parts={[
+          ['What phlo expects', step.foretold],
+          [
+            'What it was given',
+            step.changes.length && given.length
+              ? Object.fromEntries(given)
+              : null,
+          ],
+          ['What came back', once === undefined ? step.result : null],
+        ]}
+      />
     </div>
   )
 }
 
-function WhatChanges({ step }: { step: RequestStep }) {
-  // The line above says that one already.
-  const given = Object.entries(step.arguments).filter(
-    ([, value]) => step.changes.length || valueWords(value) !== step.target,
-  )
+function WhatChanges({ env, step }: { env: Env; step: RequestStep }) {
+  const elsewhere = step.arguments.env
   const isText = ({ before, after }: RequestStep['changes'][number]) =>
     [before, after].some((text) => text?.includes('\n'))
   const texts = step.changes.filter(isText)
   const short = step.changes.filter((change) => !isText(change))
   return (
     <>
+      {typeof elsewhere === 'string' && elsewhere !== env ? (
+        <Given given={[['env', elsewhere]]} />
+      ) : null}
       {texts.map(({ label, before, after }) => (
         <TextDiff
           key={label}
@@ -102,20 +135,6 @@ function WhatChanges({ step }: { step: RequestStep }) {
             <BeforeAfter key={label} before={before} after={after} />,
           ])}
         />
-      ) : null}
-      {step.foretold !== null ? (
-        <Fold title="What phlo says it would do">
-          <Json value={step.foretold} />
-        </Fold>
-      ) : null}
-      {given.length ? (
-        step.changes.length ? (
-          <Fold title="Everything it is given">
-            <Given given={given} />
-          </Fold>
-        ) : (
-          <Given given={given} />
-        )
       ) : null}
     </>
   )
@@ -162,7 +181,24 @@ const Text = ({ children }: { children: string }) => (
   </pre>
 )
 
-const Json = ({ value }: { value: unknown }) => <Text>{valueWords(value)}</Text>
+/** The exact words between phlo and the action, for someone who looks into it. */
+function Details({ parts }: { parts: Array<[title: string, value: unknown]> }) {
+  const there = parts.filter(([, value]) => value !== null)
+  return there.length ? (
+    <Fold
+      title={<span className="text-[12px] text-muted-foreground">Details</span>}
+    >
+      <div className="flex flex-col gap-2.5">
+        {there.map(([title, value]) => (
+          <div key={title} className="flex flex-col gap-1">
+            <span className="text-[12px] text-muted-foreground">{title}</span>
+            <Text>{valueWords(value)}</Text>
+          </div>
+        ))}
+      </div>
+    </Fold>
+  ) : null
+}
 
 function Answer({ step, once }: { step: RequestStep; once: unknown }) {
   return (
@@ -179,11 +215,6 @@ function Answer({ step, once }: { step: RequestStep; once: unknown }) {
           <CommandLine command={valueWords(once)} prompt="" what="it" />
         </Notice>
       )}
-      {step.state === 'done' && step.result !== null && once === undefined ? (
-        <Fold title="What it answered">
-          <Json value={step.result} />
-        </Fold>
-      ) : null}
     </>
   )
 }

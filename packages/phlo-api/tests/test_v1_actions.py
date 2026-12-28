@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import sys
 import time
@@ -20,8 +21,8 @@ from phlo.hostjobs import store as host_store
 from phlo.hostjobs.kinds import KINDS
 from security_test_support import authenticated_client, client_that_stays
 
+from phlo_api.actions import before, kept, requests, words
 from phlo_api.actions import catalogue as listed
-from phlo_api.actions import kept, requests, words
 from phlo_api.actions.levels import may_be_auto
 from phlo_api.actions.signing import SIGNED_ACTIONS
 from phlo_api.api import operation_controls
@@ -466,6 +467,21 @@ def test_a_file_shows_what_changes_and_can_be_undone(root: Path, admin: TestClie
     assert _read(admin, request)["undone_by"] == undo["id"]
     again = admin.post(f"/api/v1/action-requests/{request['id']}/undo")
     assert again.status_code == 409
+
+
+def test_a_card_shows_what_the_page_does_not_say_now(monkeypatch: pytest.MonkeyPatch) -> None:
+    action = listed.catalogue(app)["change_edit"]
+    given = {"env": "dev", "note": "new", "take_live": True, "digest": "x"}
+    monkeypatch.setattr(before, "_read", AsyncMock(return_value={"note": "old"}))
+    request = cast(Any, SimpleNamespace(app=app))
+    shown = asyncio.run(before.differences(request, action, given))
+    assert [(one.label, one.before, one.after) for one in shown] == [
+        ("note", "old", "new"),
+        ("take live", None, "true"),
+    ]
+    # Where it says none of them, the card shows the arguments themselves.
+    monkeypatch.setattr(before, "_read", AsyncMock(return_value={"else": 1}))
+    assert asyncio.run(before.differences(request, action, given)) == []
 
 
 def test_the_next_step_knows_what_a_file_defines(

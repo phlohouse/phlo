@@ -221,7 +221,7 @@ function RequestCard({
   return (
     <Card icon={WrenchIcon} title={offer.title} why={offer.why}>
       <div className="border-t border-line [&>section:last-child]:border-b-0">
-        {request ? <Steps request={request} /> : null}
+        {request ? <Steps env={env} request={request} /> : null}
         {request && !waits(request) ? (
           <How request={undo.request ?? request} />
         ) : null}
@@ -247,17 +247,18 @@ function RequestCard({
 }
 
 /** What it does. A single step has the title of the card. */
-function Steps({ request }: { request: AgentRequest }) {
+function Steps({ env, request }: { env: Env; request: AgentRequest }) {
   const { steps, shown_once: once } = request
   return steps.length === 1 ? (
     <div className="flex flex-col items-start gap-2 border-b border-line px-3 py-2 last:border-b-0 *:max-w-full [&>:last-child]:w-full">
       <EndsBadge step={steps[0]} />
-      <StepBody step={steps[0]} once={once['1']} />
+      <StepBody env={env} step={steps[0]} once={once['1']} />
     </div>
   ) : (
     steps.map((step) => (
       <Step
         key={step.number}
+        env={env}
         step={step}
         alone={false}
         once={once[String(step.number)]}
