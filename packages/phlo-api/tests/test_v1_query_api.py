@@ -362,24 +362,24 @@ def test_the_catalog_waits_for_reads_that_another_page_started(query_api, monkey
     """The preview server takes two queries at a time, and Home and Assets use both."""
 
     async def answer(*_args, **_kwargs):
-        return {
-            "columns": [],
-            "rows": [{"table_schema": "gold", "table_name": "a"}],
-            "has_more": False,
-        }
+        return {"columns": [], "rows": [{"definition": "CREATE TABLE a"}], "has_more": False}
 
-    async def ask():
+    async def ask(read):
         slots = asyncio.Semaphore(2)
         monkeypatch.setattr(v1_preview, "_ADMISSION", slots)
         await slots.acquire()
         await slots.acquire()
         asyncio.get_running_loop().call_later(0.6, slots.release)
-        workspace = SimpleNamespace(engine=trino_read_only.TrinoReadOnlyQuery(), scope="lake")
-        return await v1_query._catalog_read(workspace, "SELECT 1", 10)
+        return await read
 
     monkeypatch.setattr(trino_read_only, "execute_preview", v1_preview.execute_preview)
     monkeypatch.setattr(v1_preview, "_run_query", answer)
-    assert asyncio.run(ask())["rows"] == [{"table_schema": "gold", "table_name": "a"}]
+    engine = trino_read_only.TrinoReadOnlyQuery()
+    workspace = SimpleNamespace(engine=engine, scope="lake")
+    listed = asyncio.run(ask(v1_query._catalog_read(workspace, "SELECT 1", 10)))
+    assert listed["rows"] == [{"definition": "CREATE TABLE a"}]
+    described = asyncio.run(ask(engine.describe_table("lake", "gold", "a", "view", [])))
+    assert described.ddl == "CREATE TABLE a"
 
 
 def test_query_rejects_writes_and_staging_catalog_qualification(query_api, tmp_path):
