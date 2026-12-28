@@ -363,6 +363,7 @@ def test_a_preview_reads_as_whoever_looks_and_saves_nothing(desk):
 
     assert mine.json() == {
         "html": "Sales [[['Bath', 'b@example.com']]]",
+        "words": None,
         "warnings": ["look here"],
         "parameters": {"city": "Leeds"},
     }
@@ -392,6 +393,20 @@ def test_a_deleted_report_takes_its_builds_with_it(desk):
     assert desk.ask("DELETE", "/sales", params={"digest": digest}).status_code == 204
     assert not list((desk.root / ".phlo").rglob("*sales*"))
     assert names(desk.ask("GET")) == []
+
+
+def test_an_agent_gets_what_a_report_says_without_its_page(desk):
+    page = "<head><style>p{}</style></head><body><p>Up <b>4%</b>.</p></body>"
+    desk.save()
+    desk.build()
+    built.current_build(desk.root, "sales").page.write_text(page)
+
+    said = desk.ask("GET", "/sales/words").json()
+    assert (said["title"], said["words"], said["cut"]) == ("Sales", "Up 4%.", False)
+    assert desk.ask("GET", "/sales/words", who="bo").status_code == 404
+
+    drawn = desk.ask("POST", "/preview", who="ann", json={"text": SALES, "as_words": True}).json()
+    assert drawn["html"] is None and "a@example.com" in drawn["words"]
 
 
 def test_a_pdf_is_the_kept_one_or_printed_now(desk):

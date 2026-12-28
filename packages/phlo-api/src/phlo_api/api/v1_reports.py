@@ -50,11 +50,14 @@ from phlo_api.errors import (
     NotFoundError,
     UnprocessableInputError,
 )
+from phlo_api.page_words import words_of
 from phlo_api.sql_access import access_of, reader_of
 from phlo_api.v1_contract import Environment, WireModel
 
 router = APIRouter(tags=["v1 reports"])
 
+# So that an agent gets it whole.
+_MOST_WORDS = 100_000
 _BUILD_QUERY = frozenset({"env", "build"})
 Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 Text = Annotated[str, Field(max_length=files.MAX_REPORT_BYTES)]
@@ -138,10 +141,24 @@ class ReportPage(WireModel):
     html: str
 
 
+class ReportWords(WireModel):
+    """What a build says, without its page."""
+
+    build: str
+    built_at: str
+    title: str
+    # Its text, and the rows of its charts and tables.
+    words: str
+    # Whether there was more than fits here.
+    cut: bool
+
+
 class ReportDrawn(WireModel):
     """A preview. Its page is opened as a built one is."""
 
-    html: str
+    html: str | None
+    # What it says, when somebody asked for that and not for the page.
+    words: str | None = None
     warnings: list[str]
     # What the report can be drawn with, and the value that each has when nobody gives one.
     parameters: dict[str, JsonValue]
@@ -162,6 +179,8 @@ class ReportPreview(BaseModel):
 
     text: Text
     values: dict[str, JsonValue] = Field(default_factory=dict, max_length=100)
+    # Give what the report says as text, without its page.
+    as_words: bool = False
 
 
 class ReportStart(WireModel):
@@ -250,7 +269,10 @@ async def v1_report_preview(
             )
         _audit(request, "report.preview", env, {"tables": sorted(queries.tables)}, "drawn")
         return ReportDrawn(
-            html=page.html, warnings=list(page.warnings), parameters=_as_json(outline)
+            html=None if payload.as_words else page.html,
+            words=words_of(page.html)[:_MOST_WORDS] if payload.as_words else None,
+            warnings=list(page.warnings),
+            parameters=_as_json(outline),
         )
 
     async with _PREVIEWS:
@@ -315,6 +337,28 @@ async def v1_report_page(
         found = _build(request, name, build)
         page = found.page.read_text(encoding="utf-8")
         return ReportPage(build=found.key, html=page)
+
+    return await _answered(read)
+
+
+@router.get("/reports/{name}/words", response_model=ReportWords)
+async def v1_report_words(
+    request: Request, name: str, env: Environment, build: str | None = Query(default=None)
+) -> ReportWords:
+    """What a build says as text, with the rows of its charts and tables."""
+    _target(request, env, allowed_query=_BUILD_QUERY)
+    require_scope(request, "lakehouse:read")
+
+    def read() -> ReportWords:
+        found = _build(request, name, build)
+        words = words_of(found.page.read_text(encoding="utf-8"))
+        return ReportWords(
+            build=found.key,
+            built_at=found.built_at,
+            title=found.title,
+            words=words[:_MOST_WORDS],
+            cut=len(words) > _MOST_WORDS,
+        )
 
     return await _answered(read)
 

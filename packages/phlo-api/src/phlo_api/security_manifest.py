@@ -549,7 +549,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
     ),
     # A report's own list says who may open it, and they need no other right.
     *_specs(
-        ("v1_reports", "v1_report", "v1_report_page", "v1_report_pdf"),
+        ("v1_reports", "v1_report", "v1_report_page", "v1_report_words", "v1_report_pdf"),
         action=CanonicalAction.OBJECT_READ.value,
         resource_type="project",
         resource_keys=("env",),

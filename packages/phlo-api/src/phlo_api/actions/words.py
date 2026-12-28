@@ -263,6 +263,8 @@ _ENDLESS = "It never ends. `run_logs` and `runs` say the same when they are aske
 _CHAT = "The chat is an agent itself, and its offers are for the person who asked it."
 _PASSWORD = "It shows a password, which stays between phlo and the person."
 
+_PAGE = "It is a page for a person. `report_words` says what is in it."
+
 #: What an agent cannot have, and why.
 NOT_OFFERED: dict[str, str] = {
     "v1_signature_create": "A signature is a person's own. They give it when they approve.",
@@ -271,7 +273,8 @@ NOT_OFFERED: dict[str, str] = {
     "v1_host_job_ask": _ITS_JOBS,
     "v1_host_look": _ITS_JOBS,
     "v1_events": _ENDLESS,
-    "v1_report_pdf": "It is a file for a person. `report_page` has the same as text.",
+    "v1_report_page": _PAGE,
+    "v1_report_pdf": _PAGE,
     "v1_stream_run_logs": _ENDLESS,
     "v1_extension_asset": "It is a part of a page.",
     "v1_terminals": _TERMINAL,
