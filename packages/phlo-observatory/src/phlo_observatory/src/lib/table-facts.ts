@@ -30,7 +30,6 @@ export function every(seconds: number) {
 /** Whether a table is up to date, and why phlo says so. */
 export function freshness(
   { table, stopped_by: stop, next_at: next }: TableAbout,
-  expected: number | null | undefined,
   zone: string,
   now: string,
 ): Fact {
@@ -38,6 +37,7 @@ export function freshness(
     ? `Loaded ${moment(table.updated_at, zone, now)}`
     : 'It has never loaded'
   const again = next ? `, loads again ${moment(next, zone, now)}` : ''
+  const expected = table.late_after_seconds
   const often = expected ? `, expected ${every(expected)}` : ''
   switch (table.state) {
     case 'stopped':

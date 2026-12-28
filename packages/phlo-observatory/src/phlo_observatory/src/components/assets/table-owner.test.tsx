@@ -61,7 +61,6 @@ it('names a team, and closes once it is live', async () => {
     env: 'prod',
     asset_id: 'dlt_orders',
     owner: 'finance',
-    columns: {},
   })
   expect(fakes.invalidate).toHaveBeenCalledOnce()
 })

@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from click.testing import CliRunner
+from phlo.config.env import use_project_root
 
 from phlo_dagster import cli_status as status_module
 from phlo_dagster.cli_status import (
@@ -105,8 +106,21 @@ class TestFreshnessIndicator:
             for label, value in _definition_metadata(spec).items()
             if label.startswith("phlo/")
         ]
-        assert LoadLimit.of({"metadataEntries": entries}) == LoadLimit((26, 48), "0 6 * * *")
-        assert LoadLimit.of({}) == LoadLimit()
+        assert LoadLimit.of({"metadataEntries": entries}, "orders") == LoadLimit(
+            (26, 48), "0 6 * * *"
+        )
+        assert LoadLimit.of({}, "orders") == LoadLimit()
+
+    def test_a_limit_in_the_projects_files_is_newer_than_the_definition(self, tmp_path):
+        folder = tmp_path / "descriptions"
+        folder.mkdir()
+        (folder / "orders.yml").write_text("table: raw.orders\nfreshness_hours: 6\n")
+        entries = [
+            {"label": "phlo/relation", "text": "raw.orders"},
+            {"label": "phlo/freshness_hours", "jsonString": "[26, 48]"},
+        ]
+        with use_project_root(tmp_path):
+            assert LoadLimit.of({"metadataEntries": entries}, "dlt_orders").hours == (6, 6)
 
 
 class TestServiceHealth:

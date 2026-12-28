@@ -13,7 +13,7 @@ from phlo.capabilities.specs import AssetSpec
 from phlo.config.project import load_schedules_config, project_timezone
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
-from phlo.orchestrators.asset_schedules import due_since, freshness
+from phlo.orchestrators.asset_schedules import due_since, freshness, with_named_limits
 
 logger = get_logger(__name__)
 
@@ -42,7 +42,8 @@ def freshness_events(
     events: list[AlertEvent] = []
     config = load_schedules_config()
     zone = project_timezone()
-    for spec in assets:
+    # Read again: someone may have named a limit since the assets were loaded.
+    for spec in with_named_limits(assets):
         if spec.run is None:
             continue
         window = spec.run.freshness_hours

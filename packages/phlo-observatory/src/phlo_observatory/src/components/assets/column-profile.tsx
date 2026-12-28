@@ -1,4 +1,5 @@
 /** What one column of a table holds: its range, how its values spread, and how they moved. */
+import { WhatItIs } from '@/components/assets/said'
 import {
   averageByDay,
   columnQuestions,
@@ -274,7 +275,12 @@ export function ColumnProfile({
       >
         {typeWords(column.type)}
         {column.type ? ` (${column.type})` : ''}.{' '}
-        {column.description ?? 'Nobody has said what it is yet.'}
+        <WhatItIs
+          env={env}
+          table={asset.id}
+          column={column.name}
+          text={column.description}
+        />
       </PickHeader>
       <Said tone="bad" className="px-3 py-2">
         {error}

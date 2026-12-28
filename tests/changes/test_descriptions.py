@@ -140,6 +140,30 @@ def test_an_owner_is_named_and_taken_off(tmp_path: Path) -> None:
     assert (found.owner, found.description) == (None, "Sales.")
 
 
+def test_a_limit_is_set_and_taken_away(tmp_path: Path) -> None:
+    table = {"table": "gold.sales", "asset": "sales"}
+    assert _save(tmp_path, WordsFor(**table, freshness_hours=26)) == (
+        "table: gold.sales\nfreshness_hours: 26\n"
+    )
+    _save(tmp_path, WordsFor(**table, owner="finance", freshness_hours=6))
+    found = described(tmp_path, "gold.sales")
+    assert found is not None
+    assert (found.owner, found.freshness_hours, found.has_words) == ("finance", 6, False)
+    _save(tmp_path, WordsFor(**table, freshness_hours=0))
+    found = described(tmp_path, "gold.sales")
+    assert found is not None
+    assert (found.owner, found.freshness_hours) == ("finance", None)
+
+
+@pytest.mark.parametrize("hours", ["0", "-1", "1.5", "'6'", "true"])
+def test_a_limit_is_a_whole_number_of_hours(tmp_path: Path, hours: str) -> None:
+    (tmp_path / "descriptions").mkdir()
+    path = tmp_path / "descriptions/a.yml"
+    path.write_text(f"table: gold.sales\nfreshness_hours: {hours}\n")
+    with pytest.raises(PhloConfigError, match="a.yml is not right"):
+        read_descriptions(tmp_path)
+
+
 def test_a_models_words_stay_with_it_when_its_owner_is_named(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

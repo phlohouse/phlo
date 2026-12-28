@@ -65,6 +65,23 @@ def test_the_table_is_late_after_the_hours_and_not_before() -> None:
     ]
 
 
+def test_a_limit_named_in_the_projects_files_wins_at_once(tmp_path) -> None:
+    writer("sales", own=(1, 12))
+    writer("costs", "gold.costs")
+    watch(24)
+    loaded = get_capability_registry().list("asset")
+    folder = tmp_path / "descriptions"
+    folder.mkdir()
+    (folder / "gold.sales.yml").write_text("table: gold.sales\nfreshness_hours: 30\n")
+    # By its table, or by the name of what writes it.
+    (folder / "costs.yml").write_text("table: costs\nfreshness_hours: 6\n")
+
+    assert windows() == {"sales": (30, 30), "costs": (6, 6)}
+    # What was loaded before the files were there goes by them too.
+    events = freshness_events(loaded, NOW, lambda _: NOW - timedelta(hours=29))
+    assert [event.subject for event in events] == ["costs"]
+
+
 @pytest.mark.parametrize(
     ("own", "window"), [((1, 12), (1, 12)), ((26, 48), (24, 24)), ((12, 48), (12, 24))]
 )

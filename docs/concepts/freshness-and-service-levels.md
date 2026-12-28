@@ -53,6 +53,15 @@ A model has no decorator to put this on. Name its table in a file under `workflo
 def daily_sales_are_recent(): ...
 ```
 
+You can also set the hours without any code. In Observatory, open the table. Beside **Is it up to date?**, select **Say when it's late**, or the pencil if it already has a limit. Phlo saves the number of hours in your project, in the table's file in `descriptions/`:
+
+```yaml
+table: gold.daily_sales
+freshness_hours: 26
+```
+
+This limit wins over all the others. It applies right away, except on Dagster's own web pages. They show the old limit until Dagster restarts. If you remove the limit, Phlo uses the one from the code again. If you [require a review](../guides/change-a-model.md#require-a-review), a new limit waits for a review.
+
 For the second, add a rule on a time in the data:
 
 ```python

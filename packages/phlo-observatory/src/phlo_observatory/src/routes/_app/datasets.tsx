@@ -8,6 +8,7 @@ import { Said } from '@/components/ui/notice'
 import { Heading } from '@/components/ui/heading'
 import { getDatasetInventory } from '@/lib/data/api/datasets'
 import { PageHeader } from '@/components/phlo/page'
+import { TableOwner } from '@/components/assets/table-owner'
 
 export const Route = createFileRoute('/_app/datasets')({
   loader: async () => {
@@ -27,6 +28,7 @@ export const Route = createFileRoute('/_app/datasets')({
 
 function DatasetsPage() {
   const result = Route.useLoaderData()
+  const { env } = Route.useSearch()
   return (
     <>
       <PageHeader
@@ -62,7 +64,19 @@ function DatasetsPage() {
                   </Heading>
                   <FactGrid
                     items={[
-                      ['Owner', dataset.owner ?? 'Not recorded'],
+                      [
+                        'Owner',
+                        dataset.asset_id ? (
+                          <TableOwner
+                            key="owner"
+                            env={env}
+                            table={dataset.asset_id}
+                            owner={dataset.owner}
+                          />
+                        ) : (
+                          (dataset.owner ?? 'Not recorded')
+                        ),
+                      ],
                       [
                         'Publication state',
                         dataset.publication_state ?? 'Not recorded',

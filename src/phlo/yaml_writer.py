@@ -13,8 +13,8 @@ import yaml
 _Dumper = getattr(yaml, "CSafeDumper", yaml.SafeDumper)
 
 
-def yaml_line(value: str, *, flow: bool = False) -> str:
-    """Render text as one line that YAML reads back as the same text.
+def yaml_line(value: str | int | None, *, flow: bool = False) -> str:
+    """Render a value as one line that YAML reads back as the same one.
 
     ``flow`` gives a line that also holds between braces, where a comma ends a value.
     """

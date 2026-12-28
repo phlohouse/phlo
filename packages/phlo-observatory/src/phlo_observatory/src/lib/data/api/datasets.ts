@@ -9,6 +9,7 @@ const datasetSchema = z
   .object({
     dataset_id: z.string(),
     table_id: z.string(),
+    asset_id: z.string().nullable(),
     candidate: z.boolean(),
     owner: z.string().nullable(),
     classifications: z.array(z.string()),

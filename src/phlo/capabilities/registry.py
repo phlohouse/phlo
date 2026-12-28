@@ -550,12 +550,14 @@ def _bind_freshness_limits(
     assets: list[AssetSpec], limits: list[FreshnessLimitSpec], writers: _TableWriters
 ) -> list[AssetSpec]:
     """Give each limit to every asset that writes its table, which is late once one of them is."""
-    if not limits:
+    if not any(asset.run is not None for asset in assets):
         return assets
-    from phlo.orchestrators.asset_schedules import bind_freshness_limits
+    from phlo.orchestrators.asset_schedules import bind_freshness_limits, with_named_limits
 
-    return bind_freshness_limits(
-        assets, [(key, limit.hours) for limit in limits for key in writers.of(limit.table)]
+    return with_named_limits(
+        bind_freshness_limits(
+            assets, [(key, limit.hours) for limit in limits for key in writers.of(limit.table)]
+        )
     )
 
 

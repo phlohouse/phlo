@@ -1,25 +1,15 @@
 /** Who looks after a table, and the way to name someone where that shows. */
 import * as React from 'react'
-import { getRouteApi, useRouter } from '@tanstack/react-router'
+import { getRouteApi } from '@tanstack/react-router'
 import { PencilIcon } from 'lucide-react'
 import { saveDescriptions } from '@/lib/data/api/assistant'
 import { getTables } from '@/lib/data/api/tables'
-import { errorWords, tableName, teamName } from '@/lib/words'
-import { SavedNote } from '@/components/ask/wording'
+import { tableName, teamName } from '@/lib/words'
+import { SayDialog, SayForm } from '@/components/assets/say-form'
 import { useActionPermission } from '@/components/phlo/action-availability'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Said } from '@/components/ui/notice'
 import type { SavedWords } from '@/lib/data/api/assistant'
 import type { TableAbout } from '@/lib/data/api/tables'
 import type { Env } from '@/lib/data/types'
@@ -46,10 +36,40 @@ export const OwnerOf = ({
   />
 )
 
-export function TableOwner(props: OwnerProps) {
-  const { table, owner } = props
+export function TableOwner({ env, table, owner }: OwnerProps) {
+  return (
+    <NamedOwner
+      env={env}
+      about={table}
+      name={tableName(table)}
+      title="Who looks after this table?"
+      note="phlo keeps it in the project’s files, in descriptions/."
+      owner={owner}
+      canName={useActionPermission('v1_descriptions_save').allowed}
+      save={(said) =>
+        saveDescriptions({ data: { env, asset_id: table, owner: said } })
+      }
+    />
+  )
+}
+
+type NamedProps = {
+  env: Env
+  /** What it is about, and its name for people who listen to the page. */
+  about: string
+  name: string
+  title: string
+  note?: string
+  owner: string | null
+  canName: boolean
+  /** Keeps a name. An empty one takes the owner off. */
+  save: (name: string) => Promise<SavedWords | null>
+}
+
+/** Who looks after something, and the way to name someone. */
+export function NamedOwner(props: NamedProps) {
+  const { name, owner, canName } = props
   const [open, setOpen] = React.useState(false)
-  const canName = useActionPermission('v1_descriptions_save').allowed
   return (
     <span className="inline-flex max-w-full flex-wrap items-center gap-x-2">
       {owner ? (
@@ -62,7 +82,7 @@ export function TableOwner(props: OwnerProps) {
           size="icon-xs"
           variant="ghost"
           className="-my-1"
-          aria-label={`Change the owner of ${tableName(table)}`}
+          aria-label={`Change the owner of ${name}`}
           onClick={() => setOpen(true)}
         >
           <PencilIcon />
@@ -76,11 +96,9 @@ export function TableOwner(props: OwnerProps) {
           Choose an owner
         </Button>
       )}
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-[460px]">
-          <OwnerForm {...props} onClose={() => setOpen(false)} />
-        </DialogContent>
-      </Dialog>
+      <SayDialog open={open} onClose={() => setOpen(false)}>
+        <OwnerForm {...props} onClose={() => setOpen(false)} />
+      </SayDialog>
     </span>
   )
 }
@@ -108,113 +126,60 @@ function useTeams(env: Env) {
 
 function OwnerForm({
   env,
-  table,
+  about,
+  title,
+  note,
   owner,
+  save,
   onClose,
-}: OwnerProps & { onClose: () => void }) {
-  const router = useRouter()
+}: NamedProps & { onClose: () => void }) {
   const { me } = getRouteApi('/_app').useLoaderData()
   const myself = me.email ?? me.subject
   const teams = useTeams(env)
   const list = React.useId()
   const [name, setName] = React.useState(owner ?? '')
-  const [busy, setBusy] = React.useState(false)
-  const [error, setError] = React.useState<string | null>(null)
-  const [saved, setSaved] = React.useState<SavedWords | null>(null)
-  async function save(wanted: string) {
-    setBusy(true)
-    setError(null)
-    try {
-      const found = await saveDescriptions({
-        data: { env, asset_id: table, owner: wanted, columns: {} },
-      })
-      await router.invalidate()
-      if (found.state === 'live') onClose()
-      else setSaved(found)
-    } catch (reason) {
-      setError(errorWords(reason))
-    } finally {
-      setBusy(false)
-    }
-  }
   const wanted = name.trim()
   return (
-    <form
-      className="flex min-h-0 flex-col"
-      onSubmit={(event) => {
-        event.preventDefault()
-        void save(wanted)
-      }}
+    <SayForm
+      title={title}
+      about={about}
+      ready={Boolean(wanted) && wanted !== owner}
+      save={() => save(wanted)}
+      off={
+        owner
+          ? { label: 'Take the owner off', save: () => save('') }
+          : undefined
+      }
+      onClose={onClose}
     >
-      <DialogHeader>
-        <DialogTitle>Who looks after this table?</DialogTitle>
-        <DialogDescription className="[overflow-wrap:anywhere]">
-          {table}
-        </DialogDescription>
-      </DialogHeader>
-      <DialogBody>
-        {saved ? (
-          <SavedNote saving={{ saved, error: null }} />
-        ) : (
-          <>
-            <Field>
-              <FieldLabel>Owner</FieldLabel>
-              <span className="flex gap-2">
-                <Input
-                  list={list}
-                  maxLength={160}
-                  value={name}
-                  placeholder="A team or a person"
-                  className="min-w-0 flex-1"
-                  onChange={(event) => setName(event.target.value)}
-                />
-                {myself && wanted !== myself ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setName(myself)}
-                  >
-                    Me
-                  </Button>
-                ) : null}
-              </span>
-              <datalist id={list}>
-                {teams.map((team) => (
-                  <option key={team} value={team} />
-                ))}
-              </datalist>
-              <FieldDescription>
-                phlo keeps it in the project’s files, in descriptions/.
-              </FieldDescription>
-            </Field>
-            {error ? <Said tone="bad">{error}</Said> : null}
-          </>
-        )}
-      </DialogBody>
-      {saved ? null : (
-        <DialogFooter>
-          {owner ? (
+      <Field>
+        <FieldLabel>Owner</FieldLabel>
+        <span className="flex gap-2">
+          <Input
+            list={list}
+            maxLength={160}
+            value={name}
+            placeholder="A team or a person"
+            className="min-w-0 flex-1"
+            onChange={(event) => setName(event.target.value)}
+          />
+          {myself && wanted !== myself ? (
             <Button
               type="button"
-              variant="ghost"
-              className="mr-auto"
-              disabled={busy}
-              onClick={() => void save('')}
+              variant="outline"
+              onClick={() => setName(myself)}
             >
-              Take the owner off
+              Me
             </Button>
           ) : null}
-          <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            disabled={busy || !wanted || wanted === (owner ?? '')}
-          >
-            {busy ? 'Saving…' : 'Save'}
-          </Button>
-        </DialogFooter>
-      )}
-    </form>
+        </span>
+        <datalist id={list}>
+          {teams.map((team) => (
+            <option key={team} value={team} />
+          ))}
+        </datalist>
+        {note ? <FieldDescription>{note}</FieldDescription> : null}
+      </Field>
+    </SayForm>
   )
 }

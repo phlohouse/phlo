@@ -20,6 +20,8 @@ export const listed = (more: Partial<ListedTable> = {}): ListedTable => ({
   layer: 'bronze',
   state: 'up_to_date',
   updated_at: '2026-12-22T09:30:00Z',
+  late_after_seconds: null,
+  late_after_from: null,
   uses: 14,
   column: null,
   loads: [],

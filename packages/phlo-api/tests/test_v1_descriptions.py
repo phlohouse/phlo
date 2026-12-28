@@ -111,6 +111,40 @@ def test_an_owner_is_named_where_the_table_shows(host: Path) -> None:
     assert _say(authenticated_client("viewer"), owner="mine").status_code == 403
 
 
+def test_when_a_table_is_late_is_set_where_it_shows(
+    host: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = authenticated_client("admin")
+
+    def limit() -> tuple[float | None, str | None]:
+        table = client.get(f"/api/v1/assets/{MODEL}?env=dev").json()
+        return table["freshness_sla_seconds"], table["freshness_from"]
+
+    assert limit() == (None, None)
+    assert "has no limit" in _say(client, freshness_hours=0).text
+    [node] = asyncio.run(v1_assets._read_asset_nodes("phlo"))
+    node["metadataEntries"].append({"label": "sla", "jsonString": '{"freshness_hours": 6}'})
+    v1_assets.forget_assets()
+    assert limit() == (6 * 3600, "code")
+    assert "not set here" in _say(client, freshness_hours=0).text
+
+    # It wins over the code, and over a limit kept for one environment.
+    monkeypatch.setattr(
+        v1_assets, "_freshness_policy_inputs", lambda *_: ({MODEL.replace(".", "/"): 60}, None)
+    )
+    saved = _say(client, freshness_hours=26)
+    assert saved.status_code == 200, saved.text
+    assert limit() == (26 * 3600, "descriptions")
+    change = client.get(f"/api/v1/changes/{saved.json()['change']}?env=dev").json()
+    assert (change["builds"], change["note"]) == (False, f"When {MODEL} is late: after 26 hours")
+
+    assert _say(client, freshness_hours=0).status_code == 200
+    assert limit()[1] != "descriptions"
+    for wrong in (-1, 1.5, "6", 100_000):
+        assert _say(client, freshness_hours=wrong).status_code == 422
+    assert _say(authenticated_client("viewer"), freshness_hours=1).status_code == 403
+
+
 def test_a_description_waits_where_changes_are_reviewed(host: Path) -> None:
     (host / "phlo.yaml").write_text("name: shop\nchanges: {review: required}\n")
     saved = _say(authenticated_client("admin"), description="One row per customer.").json()

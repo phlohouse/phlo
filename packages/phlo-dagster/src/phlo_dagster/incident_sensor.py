@@ -12,7 +12,9 @@ from urllib.parse import urlencode
 import dagster as dg
 import requests
 from dagster._core.definitions.freshness import TimeWindowFreshnessPolicy
+from phlo.config.env import resolve_project_root
 from phlo.config.process import get_process_settings as get_core_process_settings
+from phlo.descriptions import described
 from phlo.plugins.observatory_settings import (
     OperationalSettings,
     get_operational_settings,
@@ -279,6 +281,7 @@ def _detect_freshness_breaches(
         return
     for environment in sorted(set(environments.values())):
         policies = {policy["asset_id"]: policy for policy in _asset_policies(api_url, environment)}
+        root = resolve_project_root()
         # Definitions are local to this code server. Only its operator-bound
         # environment may use declaration/layer defaults; overrides stay scoped.
         if (
@@ -291,10 +294,20 @@ def _detect_freshness_breaches(
                 if node.is_partitioned:
                     continue
                 asset_id = _asset_id_for_key(key)
-                if policies.get(asset_id, {}).get("freshness_sla_seconds") is not None:
-                    continue
                 metadata = {name: _metadata_value(value) for name, value in node.metadata.items()}
-                seconds = _definition_freshness_sla(metadata, node.freshness_policy, settings)
+                # Read from the file, since it may be newer than these definitions.
+                said = described(root, metadata.get("phlo/relation"), "/".join(key.path))
+                named = said.freshness_hours if said is not None else None
+                if (
+                    named is None
+                    and policies.get(asset_id, {}).get("freshness_sla_seconds") is not None
+                ):
+                    continue
+                seconds = (
+                    named * 3600
+                    if named is not None
+                    else _definition_freshness_sla(metadata, node.freshness_policy, settings)
+                )
                 if seconds is not None:
                     policies[asset_id] = {
                         **policies.get(asset_id, {}),

@@ -62,7 +62,10 @@ def test_v1_dataset_inventory_matches_core_declarations(
     (workflows / "invoices.py").write_text(
         "import phlo\n"
         "@phlo.contract(table='gold.invoices', owner='billing')\n"
-        "def invoices_contract(): pass\n",
+        "def invoices_contract(): pass\n"
+        "from phlo.capabilities import AssetSpec, register_capability\n"
+        "register_capability('asset', AssetSpec(key='make_invoices', group=None,\n"
+        "    description=None, metadata={'phlo/relation': 'gold.invoices'}))\n",
         encoding="utf-8",
     )
     client = authenticated_client("admin")
@@ -71,7 +74,11 @@ def test_v1_dataset_inventory_matches_core_declarations(
     assert response.json() == {
         "scope": "project",
         "source": "core_dataset_authority",
-        "items": [_cli_projection(tmp_path, "gold.invoices"), expected],
+        # Beside what the core says, what makes the table, whose owner can be named.
+        "items": [
+            _cli_projection(tmp_path, "gold.invoices") | {"asset_id": "make_invoices"},
+            expected | {"asset_id": None},
+        ],
         "truncated": False,
     }
     assert client.get("/api/v1/datasets?env=staging").status_code == 400

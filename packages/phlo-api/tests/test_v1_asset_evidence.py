@@ -813,6 +813,7 @@ def test_how_fresh_a_table_is(age, own, policy, default, expected) -> None:
         id="raw/orders",
         layer="bronze",
         freshness_sla_seconds=own,
+        freshness_from=None if own is None else "code",
         freshness_observed_at=None if age is None else now - timedelta(seconds=age),
         freshness_reason=None,
     )

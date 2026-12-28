@@ -46,6 +46,7 @@ from phlo.cli.contract import PhloCommand
 from phlo.cli.output import json_envelope
 from phlo.config.env import load_project_env, resolve_project_root
 from phlo.config.tls import http_scheme, verify_arg
+from phlo.descriptions import described
 from phlo.infrastructure.sign_in import gateway_auth_headers
 from phlo.logging import get_logger
 from phlo.orchestrators.asset_schedules import freshness
@@ -326,7 +327,7 @@ def _get_asset_status(
                     evidence = latest.get(asset_name, AssetRunEvidence(available=False))
                     if evidence.available:
                         last_run = evidence.last_run
-                        limit = LoadLimit.of(asset_definition)
+                        limit = LoadLimit.of(asset_definition, asset_name)
                         is_stale: bool | None = _check_if_stale(last_run, limit)
                         status_value = (
                             last_run.get("status", "unknown") if last_run else "never_run"
@@ -505,15 +506,18 @@ class LoadLimit:
     cron: str | None = None
 
     @classmethod
-    def of(cls, definition: dict[str, Any]) -> "LoadLimit":
-        """Read it from the metadata the adapter gave the definition."""
+    def of(cls, definition: dict[str, Any], name: str) -> "LoadLimit":
+        """Read it from ``descriptions/``, else the metadata the adapter gave the definition."""
         found = {
             entry.get("label"): entry.get("jsonString") or entry.get("text")
             for entry in definition.get("metadataEntries") or []
             if isinstance(entry, dict)
         }
+        said = described(resolve_project_root(), found.get("phlo/relation"), name)
         hours = found.get(FRESHNESS_METADATA)
         warn, fail = json.loads(hours) if hours else (0, 0)
+        if said is not None and said.freshness_hours is not None:
+            warn = fail = said.freshness_hours
         return cls(hours=(warn, fail) if fail else None, cron=found.get(CRON_METADATA))
 
 

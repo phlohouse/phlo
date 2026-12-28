@@ -1,8 +1,9 @@
 /** The metrics the project defines in semantic/*.yml, and drafts of new ones. */
 import * as React from 'react'
-import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
 import { PlusIcon, SigmaIcon, SparklesIcon } from 'lucide-react'
 import { z } from 'zod'
+import { addMetrics } from '@/lib/data/api/assistant'
 import { getMetricModel, getMetricsWorkspace } from '@/lib/data/api/metrics'
 import { getSemanticCatalog } from '@/lib/data/api/semantic'
 import { useAssistant } from '@/components/ask/assistant'
@@ -30,7 +31,8 @@ import {
   usePicked,
 } from '@/components/ui/split'
 import { dayAndClock, useTimeZone } from '@/lib/time'
-import { listed, sentence } from '@/lib/words'
+import { errorWords, listed, sentence } from '@/lib/words'
+import { projectParts } from '@/lib/metric-parts'
 import { Said } from '@/components/ui/notice'
 import { CheckLine } from '@/components/ui/checkbox'
 import { SearchInput } from '@/components/ui/input'
@@ -116,6 +118,16 @@ function MetricsPage() {
         env={data.env}
         sources={data.sources}
         switcher={switcher}
+        onNew={() => {
+          setEditor('new')
+          void navigate({
+            search: (previous) => ({
+              ...previous,
+              view: 'drafts',
+              model: undefined,
+            }),
+          })
+        }}
       />
     )
   return (
@@ -241,9 +253,9 @@ function Drafts({
           <Said className="px-3 py-2">
             {models.length
               ? found.length
-                ? 'Only this page uses a draft. Metrics that everything uses are in semantic/*.yml in the project.'
+                ? 'Only this page uses a draft. Add it to the project, and everything can use it.'
                 : 'No draft has that in it.'
-              : 'There are no drafts yet. A draft lets you try a metric before you add it to semantic/*.yml in the project.'}
+              : 'There are no drafts yet. A draft lets you try a metric before you add it to the project.'}
           </Said>
         </>
       }
@@ -279,6 +291,26 @@ function DraftPane({
   onReclaimed: (id: string) => void
 }) {
   const zone = useTimeZone()
+  const navigate = useNavigate()
+  const [busy, setBusy] = React.useState(false)
+  const [error, setError] = React.useState<string | null>(null)
+  const add = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const { id } = await addMetrics({
+        data: { env, asset_id: model.asset_id, ...projectParts(model) },
+      })
+      await navigate({
+        to: '/changes/$changeId',
+        params: { changeId: id },
+        search: { env },
+      })
+    } catch (reason) {
+      setError(errorWords(reason))
+      setBusy(false)
+    }
+  }
   return (
     <>
       <PickHeader
@@ -288,13 +320,22 @@ function DraftPane({
         actions={
           <>
             {model.status === 'draft' ? (
-              <ActionButton
-                operation="v1_metric_model_update"
-                variant="outline"
-                onClick={() => onEdit(model)}
-              >
-                Edit
-              </ActionButton>
+              <>
+                <ActionButton
+                  operation="v1_metric_model_update"
+                  variant="outline"
+                  onClick={() => onEdit(model)}
+                >
+                  Edit
+                </ActionButton>
+                <ActionButton
+                  operation="v1_semantic_metrics_add"
+                  disabled={busy}
+                  onClick={() => void add()}
+                >
+                  {busy ? 'Adding…' : 'Add to the project'}
+                </ActionButton>
+              </>
             ) : null}
             <DraftLifecycleActions
               kind="metric"
@@ -310,6 +351,9 @@ function DraftPane({
       >
         {model.description}
       </PickHeader>
+      <Said tone="bad" className="px-3 py-2">
+        {error}
+      </Said>
       <FactStrip
         items={[
           [
@@ -433,11 +477,13 @@ function SemanticPage({
   env,
   sources,
   switcher,
+  onNew,
 }: {
   semantic: SemanticState
   env: string
   sources: Array<{ id: string; relation: string | null }>
   switcher: React.ReactNode
+  onNew: () => void
 }) {
   const { ready } = useAssistant()
   const suggests =
@@ -492,9 +538,14 @@ function SemanticPage({
       ) : (
         (shown ?? (
           <EmptyState title="There are no metrics yet" className="m-3">
-            Write them in <code>semantic/*.yml</code> in the project. This page,
-            the Query page, notebooks and BI tools then all count them the same
-            way.
+            <p className="m-0 mb-3">
+              Try one as a draft, and add it to the project when it is right.
+              This page, the Query page, notebooks and BI tools then all count
+              it the same way.
+            </p>
+            <ActionButton operation="v1_metric_model_create" onClick={onNew}>
+              <PlusIcon /> Make a metric
+            </ActionButton>
           </EmptyState>
         ))
       )}

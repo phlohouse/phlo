@@ -281,6 +281,7 @@ With `freshness_hours`, the table counts as late when nothing has loaded it for 
 
 - It works for every table that an asset writes, also a dbt or Phlo Transform model. If no asset writes the table, Phlo logs a warning. If several do, the table is late when one of them is.
 - If the asset has a `freshness_hours` of its own, the shorter time holds.
+- A limit that someone [set in Observatory](../concepts/freshness-and-service-levels.md#how-phlo-does-it) wins over both.
 
 With `row_count_change`, Phlo counts the rows of the table after each load and compares them with the load before. Here a table that grows or shrinks by more than 30% gets a warning, and one that changes by more than 60% fails the run. You can give `warn`, `fail` or both.
 

@@ -1,9 +1,12 @@
 /** The tables that are loaded straight from a source, and what loads each of them. */
+import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { sourceJobIds } from '@/lib/data/api/sources'
 import { moment } from '@/lib/time'
 import { formatJobLabel } from '@/lib/utils'
 import { tableName } from '@/lib/words'
+import { LateAfter } from '@/components/assets/late-after'
+import { WhatItIs } from '@/components/assets/said'
 import { TableOwner } from '@/components/assets/table-owner'
 import { StateMark } from '@/components/ui/marks'
 import { buttonVariants } from '@/components/ui/button'
@@ -11,7 +14,6 @@ import { FactStrip } from '@/components/ui/facts'
 import { Said } from '@/components/ui/notice'
 import { Block, Line, Lines, PickHeader } from '@/components/ui/split'
 import { DataTable, RowButton } from '@/components/ui/table'
-import type * as React from 'react'
 import type { Steps } from '@/components/activity/cause'
 import type { MarkTone } from '@/components/ui/marks'
 import type { Column } from '@/components/ui/table'
@@ -170,13 +172,25 @@ export function SourcePane({
           </>
         }
       >
-        {source.description ?? 'Nobody has said what this is yet.'}
+        <WhatItIs env={env} table={source.id} text={source.description} />
       </PickHeader>
       <FactStrip
         items={[
           ['Comes from', cameFrom(source)],
           ['Last loaded', loadedAt(source, zone, now)],
-          ['Is it up to date?', onTime(source)],
+          [
+            'Is it up to date?',
+            <React.Fragment key="fresh">
+              {onTime(source)}{' '}
+              <LateAfter
+                env={env}
+                table={source.id}
+                seconds={source.freshness_sla_seconds ?? null}
+                from={source.freshness_from ?? null}
+                missing={source.freshness_reason === 'missing_sla'}
+              />
+            </React.Fragment>,
+          ],
           [
             'Owner',
             <TableOwner

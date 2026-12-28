@@ -59,15 +59,15 @@ describe('the list of tables', () => {
 })
 
 describe('is it up to date', () => {
+  const limited = listed({ late_after_seconds: day })
+
   it('says yes only when something says how often it should load', () => {
-    expect(freshness(about(), day, zone, now)).toMatchObject({
+    expect(freshness(about({ table: limited }), zone, now)).toMatchObject({
       tone: 'ok',
       words: 'Yes',
       more: 'Loaded 09:30, expected every day',
     })
-    expect(freshness(about(), null, zone, now).words).toBe(
-      'Its last load worked',
-    )
+    expect(freshness(about(), zone, now).words).toBe('Its last load worked')
   })
 
   it('says when a stopped table is being tried again', () => {
@@ -79,12 +79,11 @@ describe('is it up to date', () => {
     }
     const table = listed({ state: 'stopped' })
     expect(
-      freshness(about({ table, stopped_by: stop }), day, zone, now),
+      freshness(about({ table, stopped_by: stop }), zone, now),
     ).toMatchObject({ tone: 'bad', words: 'No, the last load failed' })
     expect(
       freshness(
         about({ table, stopped_by: { ...stop, retrying: true } }),
-        day,
         zone,
         now,
       ),

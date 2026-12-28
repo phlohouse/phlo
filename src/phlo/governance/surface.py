@@ -14,7 +14,7 @@ from typing import Any
 
 from phlo.capabilities.registry import get_capability_registry
 from phlo.config.env import resolve_project_root
-from phlo.descriptions import described, project_descriptions
+from phlo.descriptions import described
 from phlo.flow import (
     AccessPolicySpec,
     ContractSpec,
@@ -250,7 +250,8 @@ def build_governance_surface() -> GovernanceSurface:
     Sources are applied in a fixed order: contracts, publish metadata,
     observe metadata, then access policies. Scalar fields keep their first
     non-empty value, so whichever source declares a field earliest wins.
-    An owner named in ``descriptions/`` wins over all of them;
+    An owner named in ``descriptions/`` wins over all of them, and the owner of
+    the table's asset counts when nothing else names one;
     list-valued fields accumulate with deduplication instead.
     """
     builders: dict[str, _TableBuilder] = {}
@@ -282,26 +283,38 @@ def build_governance_surface() -> GovernanceSurface:
             access_only_tables.add(spec.table)
         builder.apply_access(spec)
 
-    _apply_named_owners(builders)
+    _apply_names(builders)
     warnings = _validate_builders(builders, access_only_tables)
     tables = {table: builders[table].build(warnings) for table in sorted(builders)}
     return GovernanceSurface(tables=tables, warnings=tuple(warnings))
 
 
-def _apply_named_owners(builders: dict[str, _TableBuilder]) -> None:
+def _apply_names(builders: dict[str, _TableBuilder]) -> None:
+    """The owners and limits that ``descriptions/`` names, which win over the code.
+
+    A table that no declaration gives an owner has the one of its asset, such as the
+    owner that a SQL model names.
+    """
     root = resolve_project_root()
-    if not project_descriptions(root):
-        return
     # A declaration can call a table by its asset's name, and the file by its place.
-    places = {
-        asset.key: str(place)
-        for asset in get_capability_registry().list("asset")
-        if (place := asset.metadata.get("phlo/relation"))
-    }
+    places: dict[str, str] = {}
+    owners: dict[str, str] = {}
+    for asset in get_capability_registry().list("asset"):
+        place = asset.metadata.get("phlo/relation")
+        if place:
+            places[asset.key] = str(place)
+        owner = asset.metadata.get("owner")
+        if isinstance(owner, str) and owner:
+            owners[asset.key] = owner
+            if place:
+                owners.setdefault(str(place), owner)
     for table, builder in builders.items():
+        builder.owner = builder.owner or owners.get(table)
         said = described(root, table, places.get(table))
         if said is not None and said.owner:
             builder.owner = said.owner
+        if said is not None and said.freshness_hours:
+            builder.sla = {**(builder.sla or {}), "freshness_hours": said.freshness_hours}
 
 
 def _builder(builders: dict[str, _TableBuilder], table: str) -> _TableBuilder:

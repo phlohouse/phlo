@@ -1,6 +1,7 @@
 /** One data product: what it is for, and the tables that belong to it. */
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
+import { WhatItIs } from '@/components/assets/said'
 import { productQuery } from '@/lib/data/api/data-products'
 import { day, useTimeZone } from '@/lib/time'
 import { counted, number, sentence, tableName } from '@/lib/words'
@@ -185,7 +186,11 @@ function Member({
         </span>
       </span>
       <span className="pl-4 text-[12.5px] text-muted-foreground">
-        {table?.description ?? 'Nobody has said what this is yet.'}
+        {table ? (
+          <WhatItIs env={env} table={table.asset_id} text={table.description} />
+        ) : (
+          'It is not in the lakehouse now, so nobody can say here what it is.'
+        )}
       </span>
       {reason ? (
         <Said tone="warn" className="pl-4">

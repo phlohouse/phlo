@@ -37,6 +37,7 @@ from phlo_api.activity import (
 from phlo_api.api.operation_controls import audit_operation, project_root
 from phlo_api.api.v1 import _target
 from phlo_api.api.v1_activity import next_load
+from phlo_api.api.v1_assets import LimitPlace
 from phlo_api.api.v1_query import _actor
 from phlo_api.errors import NotFoundError
 from phlo_api.observatory_api.observatory_durable_state import load_collection, mutate_collection
@@ -79,6 +80,9 @@ class ListedTable(WireModel):
     layer: Layer | None
     state: TableStanding
     updated_at: AwareDatetime | None
+    # It is late after this long without a load, and where that is written.
+    late_after_seconds: float | None
+    late_after_from: LimitPlace | None
     # Times it was queried or opened in Observatory in the last seven days.
     uses: int = Field(ge=0)
     # Its latest tries in the last seven days, oldest first.
@@ -267,6 +271,8 @@ def _listed(
         layer=table.layer,
         state=scene.standing(asset),
         updated_at=scene.updated_at(asset),
+        late_after_seconds=table.late_after_seconds,
+        late_after_from=table.late_after_from,
         uses=uses[asset],
         loads=loads.get(asset, []),
         column=column,

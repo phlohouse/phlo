@@ -1,5 +1,9 @@
 /** Lists what went wrong, and shows one of them beside the list. */
 import { Link } from '@tanstack/react-router'
+import {
+  IncidentOwner,
+  WhatHappened,
+} from '@/components/incidents/what-happened'
 import { shortIncidentId } from '@/lib/incident-id'
 import { ago, dayAndClock } from '@/lib/time'
 import { sentence, tableName } from '@/lib/words'
@@ -227,13 +231,16 @@ export function IncidentPane({
           </>
         }
       >
-        {incident.description || 'Nobody has written what happened yet.'}
+        <WhatHappened env={env} incident={incident} />
       </PickHeader>
       <FactStrip
         items={[
           ['State', incidentStates[incident.status].says],
           ['Severity', incidentWords(incident.severity)],
-          ['Owner', incident.owner ?? NOBODY],
+          [
+            'Owner',
+            <IncidentOwner key="owner" env={env} incident={incident} />,
+          ],
           ['Opened', dayAndClock(incident.created_at, zone)],
         ]}
       />

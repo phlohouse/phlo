@@ -118,6 +118,17 @@ curl -X POST "http://localhost:4000/api/v1/semantic/query?env=sandbox" \
 
 Without SQL, on Observatory's **Metrics** page: choose metrics and dimensions, and run them. **Open as semantic SQL** shows the same question in the Query page.
 
+## Make a metric in Observatory
+
+You can also make a metric without writing the file:
+
+1. On the **Metrics** page, choose **Drafts**, then **New draft**.
+2. Pick a table, what to count and what to split it by. Save the draft. At this point, only the Metrics page uses it.
+3. Run the draft. Change it until the numbers are right.
+4. Choose **Add to the project**. Phlo writes the metric to `semantic/` and opens the change. If you [require a review](change-a-model.md#require-a-review), it waits for one.
+
+After that, everything can use the metric. The draft is not removed, so delete it when you no longer need it.
+
 People see only the data they are allowed to see, whichever way they ask.
 
 ## 3. Publish to BI tools

@@ -3,6 +3,7 @@ import * as React from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { PlayIcon } from 'lucide-react'
 import { z } from 'zod'
+import { WhatItIs } from '@/components/assets/said'
 import { getMapPage } from '@/lib/data/api/tables'
 import { mapColumns } from '@/lib/map-layout'
 import { updatedWords } from '@/lib/table-words'
@@ -264,9 +265,11 @@ function PickedTable({
           ) : null
         }
       >
-        {table.inside
-          ? (table.description ?? 'Nobody has said what this is yet.')
-          : 'Data from outside the lakehouse.'}
+        {table.inside ? (
+          <WhatItIs env={env} table={id} text={table.description} />
+        ) : (
+          'Data from outside the lakehouse.'
+        )}
       </PickHeader>
       {table.state || id !== centre ? (
         <Block
