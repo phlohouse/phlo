@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
@@ -9,15 +10,19 @@ from types import SimpleNamespace
 import pytest
 
 from phlo.cli.commands import helper
-from phlo.cli.commands.services import processes, start
+from phlo.cli.commands.services import preflight, processes, start
 from phlo.cli.commands.services.start import start_cmd
 from phlo.infrastructure.container_backend import (
+    ALLOW_COMPOSE_LAYERS_ENV,
     ContainerInfo,
     ContainerRuntimeUnavailable,
     ServiceStatus,
 )
+from phlo.plugins.compose import native as native_processes
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.runs import recorder
+from phlo.security import production_preflight
+from phlo.security.production_preflight import ProductionReadinessState
 
 Shown = Callable[..., str]
 
@@ -110,7 +115,7 @@ def stack(shown: Shown, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Simp
     monkeypatch.setattr(
         start,
         "_run_service_hooks",
-        lambda when, names, **_more: state.did.append(f"hooks {when} {' '.join(names)}"),
+        lambda when, names, **_more: state.did.append(f"hooks {when} {' '.join(names)}".rstrip()),
     )
     monkeypatch.setattr(start, "_readiness_monotonic", lambda: state.now)
     monkeypatch.setattr(start, "_readiness_sleep", sleep)
@@ -119,7 +124,7 @@ def stack(shown: Shown, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Simp
     monkeypatch.setattr(
         helper,
         "start_with_services",
-        lambda _root, names: state.did.append(f"helper beside {' '.join(sorted(names))}"),
+        lambda _root, names: state.did.append(f"helper beside {' '.join(sorted(names))}".rstrip()),
     )
     folder = tmp_path / ".phlo"
     (folder / "secrets").mkdir(parents=True)
@@ -578,3 +583,198 @@ def test_what_containers_need_stays_in_containers() -> None:
     assert start._needed_in_containers(services, {"db", "api", "tool"}) == {"db", "api"}
     assert start._needed_in_containers(services, {"web", "tool"}) == set()
     assert start._needed_in_containers(services, {"db", "api", "web", "tool"}) == set()
+
+
+@pytest.fixture
+def native(stack: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
+    """The pages can run as a process, which the test says how it goes."""
+    stack.followed = False
+    stack.stops = ()
+
+    def begin(services: list[ServiceDefinition], *given: object, **options: object) -> bool:
+        _project, _request, alone, detach, stop = given
+        names = " ".join(service.name for service in services)
+        stack.did.append(f"process {names} {alone=} {detach=} {options['ready_timeout']=}")
+        stop(set(stack.stops))
+        return stack.followed
+
+    monkeypatch.setattr(start, "_start_native_processes", begin)
+    monkeypatch.setattr(
+        native_processes.NativeProcessManager,
+        "can_run_dev",
+        lambda _manager, service: service.name in stack.can,
+    )
+    stack.can = {"web"}
+    return stack
+
+
+def test_start_with_processes(told: Shown, native: SimpleNamespace) -> None:
+    assert (
+        told("--native", "--ready-timeout", "5")
+        == """\
+[0]
+Starting shop infrastructure (native dev services enabled)...
+
+Phlo infrastructure started.
+Services running: db, db-setup, load
+> pre_start db db-setup load
+> docker up -d --no-deps db load db-setup
+> helper beside web
+> process web alone=False detach=True options['ready_timeout']=5.0
+> post_start db db-setup load success
+> hooks post_start db db-setup load
+> helper beside db db-setup load
+"""
+    )
+    native.followed, native.stops = True, ("load", "db")
+    assert (
+        told("--native", "--no-detach", "web")
+        == """\
+[0]
+Starting services: web...
+> pre_start db db-setup load
+> docker up --no-deps db load db-setup
+> helper beside web
+> process web alone=False detach=False options['ready_timeout']=None
+> docker stop db load
+"""
+    )
+
+
+def test_start_only_a_process(told: Shown, native: SimpleNamespace) -> None:
+    native.can = {"metrics"}
+    assert (
+        told("--native", "metrics", "--build")
+        == """\
+[0]
+Starting services: metrics...
+
+Phlo infrastructure started.
+! Warning: --build ignored when starting native-only services.
+> helper beside metrics
+> process metrics alone=True detach=True options['ready_timeout']=None
+> post_start  success
+> hooks post_start
+> helper beside
+"""
+    )
+    native.can = set()
+    assert (
+        told("--native", "metrics")
+        == """\
+[0]
+Starting services: metrics...
+
+Phlo infrastructure started.
+Services running: metrics
+! Warning: No services support native mode; starting Docker only.
+> pre_start metrics
+> docker up -d metrics
+> post_start metrics success
+> hooks post_start metrics
+> helper beside metrics
+"""
+    )
+
+
+def test_start_in_production(
+    told: Shown, stack: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def check(name: str, state: str) -> SimpleNamespace:
+        return SimpleNamespace(
+            id=SimpleNamespace(value=name),
+            state=ProductionReadinessState(state),
+            message=f"{name} is {state}",
+        )
+
+    report = SimpleNamespace(
+        passed=False,
+        environment="production",
+        stage="static_preflight",
+        services=["load"],
+        checks=[check("one", "passed"), check("two", "failed"), check("three", "unavailable")],
+    )
+    monkeypatch.setattr(preflight, "discover_readiness_capabilities", lambda: None)
+    monkeypatch.setattr(production_preflight, "run_production_readiness", lambda **_given: report)
+    monkeypatch.setenv("PHLO_ENVIRONMENT", "production")
+    assert (
+        told("load")
+        == """\
+[1]
+Starting services: load...
+Production readiness: FAIL
+Environment: production
+Stage: static preflight
+Services: load
+  [          ok] one: one is passed
+  [      failed] two: two is failed
+  [ unavailable] three: three is unavailable
+! Error: production readiness failed; checks: two, three. Pass --allow-unready-production to start anyway.
+> pre_start load
+"""
+    )
+    assert (
+        told("load", "--allow-unready-production")
+        == """\
+[0]
+Starting services: load...
+Production readiness: FAIL
+Environment: production
+Stage: static preflight
+Services: load
+  [          ok] one: one is passed
+  [      failed] two: two is failed
+  [ unavailable] three: three is unavailable
+
+Phlo infrastructure started.
+Services running: load
+! WARNING: starting production although the readiness checks failed (--allow-unready-production). Missing or unverified:
+! WARNING: two: two is failed
+! WARNING: three: three is unavailable
+> pre_start load
+> docker up -d load
+> post_start load success
+> hooks post_start load
+> helper beside load
+"""
+    )
+    monkeypatch.setenv("PHLO_ALLOW_UNREADY_PRODUCTION", " Yes ")
+    assert told("load").startswith("[0]\n")
+    monkeypatch.setenv("PHLO_ALLOW_UNREADY_PRODUCTION", "no")
+    assert told("load").startswith("[1]\n")
+    report.passed = True
+    assert "WARNING" not in told("load")
+
+
+def test_a_choice_for_compose_layers_lasts_for_the_run(
+    told: Shown, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(ALLOW_COMPOSE_LAYERS_ENV, "")
+    told("load")
+    assert os.environ[ALLOW_COMPOSE_LAYERS_ENV] == ""
+    told("load", "--allow-compose-layers")
+    assert os.environ[ALLOW_COMPOSE_LAYERS_ENV] == "true"
+
+
+def test_only_folders_in_the_project_are_made(tmp_path: Path) -> None:
+    folder = tmp_path / "shop" / ".phlo"
+    (folder / "overrides").mkdir(parents=True)
+    (folder / "docker-compose.yml").write_text(
+        "services:\n  odd: 1\n  a:\n    volumes:\n"
+        "    - named:/x\n    - ${HOME}/y:/y\n    - ../../outside:/z\n    - ./deep/er:/d:ro\n"
+        "    - {type: volume, source: ./no}\n    - {type: bind, source: ../in}\n"
+    )
+    (folder / "overrides" / "broken.yaml").write_text("[")
+    (folder / "overrides" / "mine.yaml").write_text("services: {a: {volumes: [./late:/l]}}\n")
+    start._create_bind_mount_sources(folder)
+    start._create_bind_mount_sources(folder)
+    made = {str(path.relative_to(tmp_path)) for path in tmp_path.rglob("*") if path.is_dir()}
+    assert made == {
+        "shop",
+        "shop/in",
+        "shop/.phlo",
+        "shop/.phlo/overrides",
+        "shop/.phlo/deep",
+        "shop/.phlo/deep/er",
+        "shop/.phlo/late",
+    }

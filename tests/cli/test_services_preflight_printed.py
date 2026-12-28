@@ -13,10 +13,12 @@ import pytest
 
 from phlo.cli.commands.services import preflight
 from phlo.cli.commands.services.preflight import preflight_cmd, published_service_url
+from phlo.config.project import clear_config_cache
 from phlo.security.production_preflight import (
     ProductionReadinessCheckId,
     ProductionReadinessState,
 )
+from phlo.yaml_reader import load_yaml
 
 Shown = Callable[..., str]
 
@@ -589,3 +591,152 @@ Observatory infrastructure started; authenticated usability is NOT verified. Sig
         "state": "verification_required",
         "browser_login_verified": False,
     }
+
+
+ONBOARDING = """\
+services:
+  observatory: {}
+  nessie: {}
+  extra: {}
+  late: {profiles: [watch]}
+  mine: {profiles: [watch]}
+"""
+
+
+@pytest.fixture
+def prepared(project: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., object]:
+    """What a start names and waits for, given phlo.yaml and options."""
+    optional = SimpleNamespace(enabled_by="late.on")
+    monkeypatch.setattr(
+        "phlo.plugins.discovery.services.ServiceDiscovery.discover",
+        lambda _self: {
+            "late": optional,
+            "away": optional,
+            "extra": SimpleNamespace(enabled_by=None),
+        },
+    )
+    monkeypatch.setattr(preflight, "_loopback_observatory_urls", lambda name: ("api", f"ui {name}"))
+    Path(".phlo/docker-compose.yml").write_text(ONBOARDING)
+
+    def prepare(settings: str, **options: object) -> object:
+        Path("phlo.yaml").write_text(settings)
+        clear_config_cache()
+        given = {
+            "opt_in": False,
+            "native": False,
+            "profile": (),
+            "service": (),
+            "detach": True,
+            "backend_name": None,
+        }
+        try:
+            services, urls = preflight.prepare_observatory_start(
+                project=load_yaml(settings), **{**given, **options}
+            )
+        except click.UsageError as error:
+            return error.message.split(";")[0]
+        return " ".join(services), urls
+
+    return prepare
+
+
+ON = "services: {observatory: {enabled: true}, enabled: [picked, nessie]}\n"
+NAMED = "observatory nessie extra late"
+URLS = ("sandbox", "api", "ui None")
+CONTAINERS_ONLY = "Local Observatory onboarding uses detached containers"
+
+
+@pytest.mark.parametrize(
+    ("settings", "options", "found"),
+    [
+        ("name: shop\n", {}, ("", None)),
+        ("name: shop\n", {"service": ("db",)}, ("db", None)),
+        (ON, {}, (f"{NAMED} picked", None)),
+        (ON.replace("true", "false"), {}, ("", None)),
+        (ON.replace("enabled: [", "disabled: ["), {}, (NAMED, None)),
+        (ON.replace("enabled: [picked, nessie]", "disabled: [phlo-api]"), {}, ("", None)),
+        (ON, {"native": True}, ("", None)),
+        (ON, {"service": ("db",)}, ("db", None)),
+        (SETTINGS + ON, {"native": True}, ("", None)),
+        (SETTINGS + ON, {"detach": False}, CONTAINERS_ONLY),
+        (SETTINGS, {"opt_in": True, "native": True}, CONTAINERS_ONLY),
+        (SETTINGS, {"opt_in": True, "service": ("db",)}, CONTAINERS_ONLY),
+        (SETTINGS, {"opt_in": True, "profile": ("watch",)}, CONTAINERS_ONLY),
+    ],
+)
+def test_what_a_start_names_for_observatory(
+    prepared: Callable[..., object], settings: str, options: dict[str, object], found: object
+) -> None:
+    assert prepared(settings, **options) == found
+
+
+def test_a_start_for_observatory_waits_for_it(
+    prepared: Callable[..., object], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    looked: list[object] = []
+    monkeypatch.setattr(
+        preflight, "_observatory_dev_preflight", lambda *given: looked.append(given)
+    )
+    assert prepared(SETTINGS + ON) == (f"{NAMED} picked", URLS)
+    assert prepared(SETTINGS, opt_in=True, backend_name="podman") == (
+        "observatory nessie extra",
+        ("sandbox", "api", "ui podman"),
+    )
+    assert [given[1:] for given in looked] == [(False, False, None)] * 2
+    Path(".phlo/.env").write_text("PHLO_ENVIRONMENT=staging\n")
+    assert prepared(SETTINGS + ON) == (f"{NAMED} picked", None)
+    monkeypatch.setenv("PHLO_AUTHZ_TOKEN", "abc")
+    assert prepared(SETTINGS + ON) == (f"{NAMED} picked", URLS)
+    Path(".phlo/.env").write_text("PHLO_ENVIRONMENT=production\n")
+    assert prepared(SETTINGS + ON) == (f"{NAMED} picked", None)
+
+
+@pytest.mark.parametrize(
+    ("settings", "why"),
+    [
+        (
+            SETTINGS + "  live: {dagster_location: b, nessie_ref: b, compose_project: b}\n",
+            "Local onboarding requires one actual local target",
+        ),
+        (
+            SETTINGS.replace("compose_project: shop", "compose_project: other"),
+            "The local target compose_project must match this generated project",
+        ),
+    ],
+)
+def test_observatory_needs_one_local_target(
+    prepared: Callable[..., object], monkeypatch: pytest.MonkeyPatch, settings: str, why: str
+) -> None:
+    monkeypatch.setattr(preflight, "_observatory_dev_preflight", lambda *_given: None)
+    with pytest.raises(click.ClickException, match=why):
+        prepared(settings, opt_in=True)
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1", "0.0.0.0"])
+def test_where_the_pages_are(
+    project: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    host: str,
+) -> None:
+    services = {
+        "phlo-api": {"ports": [port(4000, "4100")]},
+        "observatory": {"ports": [port(3000, "3100", host)]},
+    }
+    answer = SimpleNamespace(returncode=0, stdout=json.dumps({"services": services}))
+    asked: list[list[str]] = []
+    monkeypatch.setattr(preflight, "compose_base_cmd", lambda **given: [given["backend_name"]])
+    monkeypatch.setattr(preflight, "run_command", lambda cmd, **_more: asked.append(cmd) or answer)
+    kept = Path(".phlo/observatory-ready.json")
+    kept.touch()
+    urls = preflight._loopback_observatory_urls("podman")
+    assert urls == ("http://127.0.0.1:4100", "http://127.0.0.1:3100")
+    assert (asked, kept.exists()) == ([["podman", "config", "--format", "json"]], False)
+    warning = (
+        "Warning: observatory published beyond loopback: anyone who can reach this "
+        "host on the network is signed in as the local dev user.\n"
+    )
+    assert capsys.readouterr().err == ("" if host == "127.0.0.1" else warning)
+    answer.returncode = 1
+    with pytest.raises(click.ClickException, match="Cannot resolve generated Compose"):
+        preflight._loopback_observatory_urls("podman")

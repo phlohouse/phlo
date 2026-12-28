@@ -26,6 +26,7 @@ KNOWN = [
         description="The database",
         default=True,
         image="db:1",
+        client_of=["feeds"],
         compose={"environment": {"DB_PASSWORD": "${DB_PASSWORD}"}},
         env_vars={"DB_PASSWORD": {"secret": True, "default": "", "description": "Its password"}},
     ),
@@ -57,6 +58,12 @@ KNOWN = [
         image="door:1",
         compose={"environment": {"DOOR_ISSUER": "${DOOR_ISSUER:-}"}},
         env_vars={"DOOR_ISSUER": {"description": "Who knows the people"}},
+    ),
+    ServiceDefinition(
+        name="feed",
+        description="Tells the database where it is",
+        image="feed:1",
+        client_settings={"feeds": {"environment": {"FEED_URL": "http://feed"}}},
     ),
     ServiceDefinition(
         name="bucket", description="Files elsewhere", external=True, provides={"object_store": {}}
@@ -796,3 +803,98 @@ def test_without_a_project(told: Shown) -> None:
 ! Run: phlo services init
 """
     )
+
+
+def test_what_runs_restarts_with_its_new_settings(told: Shown, lake: SimpleNamespace) -> None:
+    assert (
+        told(add_cmd, "feed", "--check")
+        == """\
+[0]
+Starts: feed
+Restarts: db
+Changes: phlo.yaml
+Nothing was changed.
+"""
+    )
+    assert (
+        told(add_cmd, "feed")
+        == """\
+[0]
+Updated: phlo.yaml
+Updated: .phlo/docker-compose.yml
+Added services: feed
+
+Starting newly-added services...
+Services added and started.
+> compose up --quiet-pull -d --no-deps feed
+> compose up -d --no-deps db
+> ('post_start', ['feed'])
+name: shop
+
+services:
+  enabled:
+  - db
+  - feed
+  disabled: []
+"""
+    )
+    lake.up, lake.asked, lake.hooks = ["db", "feed"], [], []
+    assert (
+        told(remove_cmd, "feed", "--yes")
+        == """\
+[0]
+Updated: .phlo/docker-compose.yml
+Removed feed from phlo.yaml.
+! This removes feed from phlo.yaml and stops feed. Data volumes are kept.
+! Stopping feed...
+> compose rm --stop --force feed
+> compose up -d --no-deps db
+name: shop
+
+services:
+  enabled:
+  - db
+  disabled:
+  - feed
+"""
+    )
+
+
+def test_what_runs_gets_its_old_settings_back(told: Shown, lake: SimpleNamespace) -> None:
+    lake.failing = ("feed",)
+    assert (
+        told(add_cmd, "feed")
+        == """\
+[1]
+Updated: phlo.yaml
+Updated: .phlo/docker-compose.yml
+Added services: feed
+
+Starting newly-added services...
+Putting the project back as it was...
+! Error: feed did not start. This failed: compose up --quiet-pull -d --no-deps feed
+! The project is as it was before.
+> compose up --quiet-pull -d --no-deps feed
+> compose rm --stop --force feed
+> compose up -d --no-deps db
+"""
+    )
+
+
+def test_nothing_to_add(told: Shown) -> None:
+    assert (
+        told(add_cmd, "--service", " , ")
+        == """\
+[1]
+! Error: Specify a service name, --service, or --profile.
+"""
+    )
+
+
+def test_wap_is_offered_with_a_catalogue(
+    told: Shown, lake: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("phlo.wap_offer.offered_by", lambda _root: "metrics")
+    monkeypatch.setattr("phlo.wap_offer.WAP_OFFER", "Check first, then publish.")
+    assert "\n\nCheck first, then publish.\n" in told(add_cmd, "metrics", "--no-start")
+    assert "Check first" not in told(add_cmd, "charts", "--no-start")
