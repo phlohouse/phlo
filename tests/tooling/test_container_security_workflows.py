@@ -84,7 +84,7 @@ def test_container_security_lanes_reference_real_subcommands_and_registry() -> N
     security_commands = _referenced_subcommands(_run_scripts(security))
     assert security_commands <= subcommands
     assert {"validate-waivers", "render-waivers", "affected-images"} <= security_commands
-    assert _referenced_subcommands(_run_scripts(rescan)) == {"apply-policy"}
+    assert _referenced_subcommands(_run_scripts(rescan)) == {"apply-policy", "validate-waivers"}
 
     registries = {
         step["with"]["registry"]
@@ -153,6 +153,17 @@ def test_rescan_scans_and_judges_the_selected_image_even_when_its_signature_fail
     for step in (signature, scan):
         assert step["env"]["IMAGE"] == "${{ steps.image.outputs.reference }}"
         assert '"$IMAGE"' in step["run"]
+
+
+def test_rescan_fails_on_an_expired_waiver_whatever_the_scan_says() -> None:
+    step = next(
+        step
+        for step in _steps(_load_workflow("container-rescan.yml"))
+        if step.get("name") == "Fail on expired waivers"
+    )
+    assert step["if"] == "${{ !cancelled() }}"
+    assert "validate-waivers" in step["run"]
+    assert "--structural-only" not in step["run"]
 
 
 def test_upstream_updates_compare_only_renovate_candidates() -> None:

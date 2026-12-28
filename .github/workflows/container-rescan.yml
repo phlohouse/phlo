@@ -75,6 +75,9 @@ jobs:
             image --format json --output /work/reports/minio.json --scanners vuln "$IMAGE"
           uv run --no-project --with pyyaml==6.0.3 python scripts/container_security.py \
             apply-policy --image "$IMAGE" --report reports/minio.json
+      - name: Fail on expired waivers
+        if: ${{ !cancelled() }}
+        run: uv run --no-project --with pyyaml==6.0.3 python scripts/container_security.py validate-waivers
       - name: Upload rescan reports
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
