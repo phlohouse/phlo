@@ -600,24 +600,27 @@ def test_a_stopped_command_cancels_its_run_once_that_has_started(
         assert not gone.is_set()
         command_ended = threading.Thread(target=stopped[0], daemon=True)
         command_ended.start()
-        assert gone.wait(5)
+        try:
+            assert gone.wait(5)
 
-        def status() -> DagsterRunStatus:
-            found = instance.get_run_by_id(run.run_id)
-            assert found is not None
-            return found.status
+            def status() -> DagsterRunStatus:
+                found = instance.get_run_by_id(run.run_id)
+                assert found is not None
+                return found.status
 
-        time.sleep(0.05)
-        assert status() == DagsterRunStatus.NOT_STARTED
-        instance.report_dagster_event(
-            dg.DagsterEvent(
-                event_type_value=dg.DagsterEventType.PIPELINE_START.value, job_name=run.job_name
-            ),
-            run.run_id,
-        )
-        until = time.monotonic() + 5
-        while status() != DagsterRunStatus.CANCELING and time.monotonic() < until:
-            time.sleep(0.01)
-        stop.set()
-        command_ended.join(5)
+            time.sleep(0.05)  # reason: time for a cancel that comes too early to show
+            assert status() == DagsterRunStatus.NOT_STARTED
+            instance.report_dagster_event(
+                dg.DagsterEvent(
+                    event_type_value=dg.DagsterEventType.PIPELINE_START.value, job_name=run.job_name
+                ),
+                run.run_id,
+            )
+            until = time.monotonic() + 5
+            while status() != DagsterRunStatus.CANCELING and time.monotonic() < until:
+                time.sleep(0.01)  # reason: polls the instance, as the command does
+        finally:
+            # Left running, it prints into the tests after this one.
+            stop.set()
+            command_ended.join(5)
         assert status() == DagsterRunStatus.CANCELING

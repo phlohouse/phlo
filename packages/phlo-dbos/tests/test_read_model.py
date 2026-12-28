@@ -259,6 +259,7 @@ def test_a_running_launch_notices_the_request(shop, published, monkeypatch):
         shop.run(launch["launch_id"])
     # It can still hold a connection, which closing the store at the end leaves open.
     asking.join(20)
+    assert not asking.is_alive()
     assert seen == [(engine.signal.SIGINT, "Cancelled from the Observatory")]
 
 

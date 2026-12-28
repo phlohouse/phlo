@@ -1849,7 +1849,7 @@ def test_a_long_look_up_does_not_count_as_cut_off(
             now = asking.store.find(asking.id, None)
             if now is not None and now.state == "working":
                 return {}
-            await asyncio.sleep(0.01)
+            await asyncio.sleep(0.01)  # reason: polls the store, which has no event
         raise AssertionError("It gave no sign of life.")
 
     monkeypatch.setattr(work, "_JOBS", {**work._JOBS, "chat": slow})
@@ -1860,7 +1860,7 @@ def test_a_long_look_up_does_not_count_as_cut_off(
         [ask] = AskStore(project).recent("dev", 5)
         if ask.finished_at is not None:
             break
-        time.sleep(0.05)
+        time.sleep(0.05)  # reason: polls the store, as the page does
     assert (seen.status_code, ask.state, ask.why) == (202, "done", None)
 
 
