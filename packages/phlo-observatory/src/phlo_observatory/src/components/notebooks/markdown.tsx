@@ -65,10 +65,11 @@ export function markdownBlocks(source: string): Array<Block> {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
     const trimmed = line.trim()
-    if (trimmed.startsWith('```')) {
+    const fence = /^`{3,}/.exec(trimmed)?.[0]
+    if (fence) {
       flush()
       const code: Array<string> = []
-      for (i++; i < lines.length && !lines[i].trim().startsWith('```'); i++)
+      for (i++; i < lines.length && !lines[i].trim().startsWith(fence); i++)
         code.push(lines[i])
       blocks.push({ kind: 'code', text: code.join('\n') })
       continue

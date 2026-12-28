@@ -7,6 +7,7 @@ from datetime import timedelta
 
 import pytest
 
+from phlo.application.discovery import _discovery_inputs
 from phlo.capabilities import AuthorizationPolicyBackendSpec
 from phlo.capabilities.interfaces import AuthorizationDecision, AuthPrincipal
 from phlo.capabilities.registry import clear_capabilities, register_capability
@@ -98,6 +99,13 @@ def test_settings_give_it_a_time_a_print_and_places_to_go(project):
     assert spec.run.cron == "0 7 * * *" and spec.run.watch is None
     printed = built.current_build(project.root, "sales").printed
     assert printed.read_bytes().startswith(b"%PDF Sales")
+
+
+def test_looking_for_what_the_project_has_sees_a_new_report(project):
+    before = _discovery_inputs(authentication=False)
+    project.report("sales", SALES)
+
+    assert _discovery_inputs(authentication=False) != before
 
 
 def test_a_broken_report_fails_its_own_run_and_nothing_else(project):

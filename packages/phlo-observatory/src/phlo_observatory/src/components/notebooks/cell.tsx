@@ -4,6 +4,7 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   EllipsisIcon,
+  FileTextIcon,
   Loader2Icon,
   PencilIcon,
   PlayIcon,
@@ -230,6 +231,8 @@ export type CellActions = {
   select: () => void
   /** Keep this SQL cell's answer as a table of the project */
   makeTable?: () => void
+  /** Leave it out where reports are turned off, or for someone who may not write one. */
+  makeReport?: () => void
 }
 
 type CellProps = {
@@ -272,8 +275,11 @@ function CellMenu({
   onEdit?: () => void
 }) {
   // Pipeline models run on the selected engine, so only its cells can become one.
-  const keepable = useRunsOnSelected(cell) && !!actions.makeTable
-  if (!editable && !keepable) return null
+  // The queries of a report do too.
+  const onSelected = useRunsOnSelected(cell)
+  const keepable = onSelected && !!actions.makeTable
+  const reportable = onSelected && !!actions.makeReport
+  if (!editable && !keepable && !reportable) return null
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -286,6 +292,11 @@ function CellMenu({
         {keepable ? (
           <DropdownMenuItem onClick={actions.makeTable}>
             <TableIcon /> Make it a table
+          </DropdownMenuItem>
+        ) : null}
+        {reportable ? (
+          <DropdownMenuItem onClick={actions.makeReport}>
+            <FileTextIcon /> Make a report
           </DropdownMenuItem>
         ) : null}
         {editable ? <EditItems {...{ index, count, actions, onEdit }} /> : null}

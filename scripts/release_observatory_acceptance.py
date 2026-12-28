@@ -732,7 +732,7 @@ with DagsterInstance.get() as instance, WorkspaceProcessContext(instance,
     }
 
 
-#: The durable run the /reports page is asked to project. The release golden
+#: The durable run the /runs/report page is asked to project. The release golden
 #: path proves a real launch writes this evidence and the API serves it; this
 #: journey proves the packaged UI shows exactly what the API returns for it.
 REPORT_RUN = "acceptance-report"
@@ -997,13 +997,13 @@ def browser_journey(config: golden.RunConfig, binding: dict, artifacts: Path) ->
                 )
         if len(visible_hashes) < SEED_COMMITS:
             raise golden.CandidateError("Packaged history did not traverse the seeded commits")
-        # The /reports page needs an exact durable run identity, so it is
+        # The /runs/report page needs an exact durable run identity, so it is
         # visited with one that exists and one that does not.
         report = seed_run_report(config)
         query = urllib.parse.urlencode(
             {"project": report["project"], "run": report["run"], "attempt": 1}
         )
-        _browser(session, "open", f"{base}/reports?env={env}&{query}")
+        _browser(session, "open", f"{base}/runs/report?env={env}&{query}")
         _browser(session, "wait", _check("report-outcome"))
         shown = _browser(
             session,
@@ -1017,11 +1017,11 @@ def browser_journey(config: golden.RunConfig, binding: dict, artifacts: Path) ->
             or report["project"] not in (shown.get("name") or "")
             or report["run"] not in (shown.get("name") or "")
         ):
-            raise golden.CandidateError("Packaged Observatory /reports did not show the run report")
+            raise golden.CandidateError("Packaged Observatory /runs/report did not show the run report")
         missing = urllib.parse.urlencode(
             {"project": report["project"], "run": report["run"] + "-missing", "attempt": 1}
         )
-        _browser(session, "open", f"{base}/reports?env={env}&{missing}")
+        _browser(session, "open", f"{base}/runs/report?env={env}&{missing}")
         _browser(session, "wait", _check("report-unavailable"))
         _browser(session, "screenshot", str(artifacts / "reports-unavailable.png"))
         visited.append("reports")

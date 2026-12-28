@@ -170,6 +170,11 @@ const app: Array<AppSetting> = [
   page('notebooks', 'Notebooks', 'SQL and Python in one document.'),
   page('transform', 'Models', 'Change the SQL behind a table.'),
   page('metrics', 'Metrics', 'Numbers with one agreed meaning.'),
+  page(
+    'reports',
+    'Reports',
+    'Pages with text, charts and tables, for people you choose.',
+  ),
   page('dataProducts', 'Data products', 'Tables that belong together.'),
 ]
 

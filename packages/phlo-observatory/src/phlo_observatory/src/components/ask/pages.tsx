@@ -22,6 +22,7 @@ const whole = {
   sources: '/sources',
   data_products: '/data-products',
   metrics: '/metrics',
+  reports: '/reports',
   map: '/map',
   connect: '/connect',
   query: '/query',
@@ -60,6 +61,8 @@ const at = {
     linkOptions({ to: '/map', search: { ...search, table: of } }),
   notebooks: (of: string, search: Look) =>
     linkOptions({ to: '/notebooks', search: { ...search, path: of } }),
+  reports: (of: string, search: Look) =>
+    linkOptions({ to: '/reports/$name', params: { name: of }, search }),
   runs: (of: string, search: Look) =>
     linkOptions({ to: '/runs/$runId', params: { runId: of }, search }),
   changes: (of: string, search: Look) =>

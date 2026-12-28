@@ -238,6 +238,7 @@ class OperationalSettings(BaseModel):
     show_data_products: bool = Field(True, alias="features.data_products", strict=True)
     show_metrics: bool = Field(True, alias="features.metrics", strict=True)
     show_query: bool = Field(True, alias="features.query", strict=True)
+    show_reports: bool = Field(True, alias="features.reports", strict=True)
     show_transform: bool = Field(True, alias="features.transform", strict=True)
     disabled_extensions: str = Field("", alias="extensions.disabled", max_length=4000)
 

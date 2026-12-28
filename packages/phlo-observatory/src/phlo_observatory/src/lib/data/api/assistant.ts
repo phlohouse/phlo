@@ -269,6 +269,7 @@ const pageSchema = z.object({
     'sources',
     'data_products',
     'metrics',
+    'reports',
     'map',
     'connect',
     'query',

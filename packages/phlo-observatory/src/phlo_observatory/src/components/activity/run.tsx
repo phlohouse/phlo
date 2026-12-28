@@ -8,7 +8,7 @@ import {
 } from '@/components/ask/explained'
 import { getActivityRuns, getReason, getRunPage } from '@/lib/data/api/activity'
 import { cancelRun, cancellableStatus } from '@/lib/data/api/pipelines'
-import { runReportIdentity } from '@/lib/data/api/reports'
+import { runReportIdentity } from '@/lib/data/api/run-report'
 import { getTableAbout } from '@/lib/data/api/tables'
 import { partsWords } from '@/lib/backfills'
 import { fixesFor } from '@/lib/fixes'
@@ -215,7 +215,7 @@ function RunActions({
         </Link>
       ) : null}
       {report ? (
-        <Link to="/reports" search={{ env, ...report }} className={quiet}>
+        <Link to="/runs/report" search={{ env, ...report }} className={quiet}>
           Open the report
         </Link>
       ) : null}

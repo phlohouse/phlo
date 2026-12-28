@@ -27,7 +27,6 @@ import { Route as AppPasswordsRouteImport } from './routes/_app/passwords'
 import { Route as AppPeopleRouteImport } from './routes/_app/people'
 import { Route as AppPersonalDataRouteImport } from './routes/_app/personal-data'
 import { Route as AppQueryRouteImport } from './routes/_app/query'
-import { Route as AppReportsRouteImport } from './routes/_app/reports'
 import { Route as AppRequestsRouteImport } from './routes/_app/requests'
 import { Route as AppServicesRouteImport } from './routes/_app/services'
 import { Route as AppSourcesRouteImport } from './routes/_app/sources'
@@ -51,8 +50,11 @@ import { Route as AppOpenServiceRouteImport } from './routes/_app/open.$service'
 import { Route as AppPipelinesIndexRouteImport } from './routes/_app/pipelines/index'
 import { Route as AppPipelinesJobNameRouteImport } from './routes/_app/pipelines/$jobName'
 import { Route as AppPipelinesTimelineRouteImport } from './routes/_app/pipelines/timeline'
+import { Route as AppReportsIndexRouteImport } from './routes/_app/reports/index'
+import { Route as AppReportsNewRouteImport } from './routes/_app/reports/new'
 import { Route as AppRunsIndexRouteImport } from './routes/_app/runs/index'
 import { Route as AppRunsRunIdRouteImport } from './routes/_app/runs/$runId'
+import { Route as AppRunsReportRouteImport } from './routes/_app/runs/report'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
 import { Route as AppSettingsAskedRouteImport } from './routes/_app/settings/asked'
 import { Route as AppSettingsAuditLogRouteImport } from './routes/_app/settings/audit-log'
@@ -64,8 +66,11 @@ import { Route as AppFileTablesTableAskRouteImport } from './routes/_app/file-ta
 import { Route as AppFileTablesTableChecksRouteImport } from './routes/_app/file-tables/$table.checks'
 import { Route as AppFileTablesTableFixRouteImport } from './routes/_app/file-tables/$table.fix'
 import { Route as AppFileTablesTableKeepRouteImport } from './routes/_app/file-tables/$table.keep'
+import { Route as AppReportsNameIndexRouteImport } from './routes/_app/reports/$name.index'
+import { Route as AppReportsNameEditRouteImport } from './routes/_app/reports/$name.edit'
 import { Route as AppRunsCausesCauseIdRouteImport } from './routes/_app/runs/causes.$causeId'
 import { Route as AppRunsLoadsLoadIdRouteImport } from './routes/_app/runs/loads.$loadId'
+import { Route as IoReportsNamePdfRouteImport } from './routes/io.reports.$name.pdf'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -154,11 +159,6 @@ const AppPersonalDataRoute = AppPersonalDataRouteImport.update({
 const AppQueryRoute = AppQueryRouteImport.update({
   id: '/query',
   path: '/query',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppReportsRoute = AppReportsRouteImport.update({
-  id: '/reports',
-  path: '/reports',
   getParentRoute: () => AppRoute,
 } as any)
 const AppRequestsRoute = AppRequestsRouteImport.update({
@@ -277,6 +277,16 @@ const AppPipelinesTimelineRoute = AppPipelinesTimelineRouteImport.update({
   path: '/pipelines/timeline',
   getParentRoute: () => AppRoute,
 } as any)
+const AppReportsIndexRoute = AppReportsIndexRouteImport.update({
+  id: '/reports/',
+  path: '/reports/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReportsNewRoute = AppReportsNewRouteImport.update({
+  id: '/reports/new',
+  path: '/reports/new',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppRunsIndexRoute = AppRunsIndexRouteImport.update({
   id: '/runs/',
   path: '/runs/',
@@ -285,6 +295,11 @@ const AppRunsIndexRoute = AppRunsIndexRouteImport.update({
 const AppRunsRunIdRoute = AppRunsRunIdRouteImport.update({
   id: '/runs/$runId',
   path: '/runs/$runId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRunsReportRoute = AppRunsReportRouteImport.update({
+  id: '/runs/report',
+  path: '/runs/report',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
@@ -343,6 +358,16 @@ const AppFileTablesTableKeepRoute = AppFileTablesTableKeepRouteImport.update({
   path: '/file-tables/$table/keep',
   getParentRoute: () => AppRoute,
 } as any)
+const AppReportsNameIndexRoute = AppReportsNameIndexRouteImport.update({
+  id: '/reports/$name/',
+  path: '/reports/$name/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReportsNameEditRoute = AppReportsNameEditRouteImport.update({
+  id: '/reports/$name/edit',
+  path: '/reports/$name/edit',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppRunsCausesCauseIdRoute = AppRunsCausesCauseIdRouteImport.update({
   id: '/runs/causes/$causeId',
   path: '/runs/causes/$causeId',
@@ -352,6 +377,11 @@ const AppRunsLoadsLoadIdRoute = AppRunsLoadsLoadIdRouteImport.update({
   id: '/runs/loads/$loadId',
   path: '/runs/loads/$loadId',
   getParentRoute: () => AppRoute,
+} as any)
+const IoReportsNamePdfRoute = IoReportsNamePdfRouteImport.update({
+  id: '/io/reports/$name/pdf',
+  path: '/io/reports/$name/pdf',
+  getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -372,7 +402,6 @@ export interface FileRoutesByFullPath {
   '/people': typeof AppPeopleRoute
   '/personal-data': typeof AppPersonalDataRoute
   '/query': typeof AppQueryRoute
-  '/reports': typeof AppReportsRoute
   '/requests': typeof AppRequestsRoute
   '/services': typeof AppServicesRoute
   '/sources': typeof AppSourcesRoute
@@ -391,7 +420,9 @@ export interface FileRoutesByFullPath {
   '/open/$service': typeof AppOpenServiceRoute
   '/pipelines/$jobName': typeof AppPipelinesJobNameRoute
   '/pipelines/timeline': typeof AppPipelinesTimelineRoute
+  '/reports/new': typeof AppReportsNewRoute
   '/runs/$runId': typeof AppRunsRunIdRoute
+  '/runs/report': typeof AppRunsReportRoute
   '/settings/asked': typeof AppSettingsAskedRoute
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/upgrades/move': typeof AppUpgradesMoveRoute
@@ -401,6 +432,7 @@ export interface FileRoutesByFullPath {
   '/data-products/': typeof AppDataProductsIndexRoute
   '/incidents/': typeof AppIncidentsIndexRoute
   '/pipelines/': typeof AppPipelinesIndexRoute
+  '/reports/': typeof AppReportsIndexRoute
   '/runs/': typeof AppRunsIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
   '/upgrades/': typeof AppUpgradesIndexRoute
@@ -408,9 +440,12 @@ export interface FileRoutesByFullPath {
   '/file-tables/$table/checks': typeof AppFileTablesTableChecksRoute
   '/file-tables/$table/fix': typeof AppFileTablesTableFixRoute
   '/file-tables/$table/keep': typeof AppFileTablesTableKeepRoute
+  '/reports/$name/edit': typeof AppReportsNameEditRoute
   '/runs/causes/$causeId': typeof AppRunsCausesCauseIdRoute
   '/runs/loads/$loadId': typeof AppRunsLoadsLoadIdRoute
+  '/io/reports/$name/pdf': typeof IoReportsNamePdfRoute
   '/file-tables/$table/': typeof AppFileTablesTableIndexRoute
+  '/reports/$name/': typeof AppReportsNameIndexRoute
 }
 export interface FileRoutesByTo {
   '/healthz': typeof HealthzRoute
@@ -429,7 +464,6 @@ export interface FileRoutesByTo {
   '/people': typeof AppPeopleRoute
   '/personal-data': typeof AppPersonalDataRoute
   '/query': typeof AppQueryRoute
-  '/reports': typeof AppReportsRoute
   '/requests': typeof AppRequestsRoute
   '/services': typeof AppServicesRoute
   '/sources': typeof AppSourcesRoute
@@ -449,7 +483,9 @@ export interface FileRoutesByTo {
   '/open/$service': typeof AppOpenServiceRoute
   '/pipelines/$jobName': typeof AppPipelinesJobNameRoute
   '/pipelines/timeline': typeof AppPipelinesTimelineRoute
+  '/reports/new': typeof AppReportsNewRoute
   '/runs/$runId': typeof AppRunsRunIdRoute
+  '/runs/report': typeof AppRunsReportRoute
   '/settings/asked': typeof AppSettingsAskedRoute
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/upgrades/move': typeof AppUpgradesMoveRoute
@@ -459,6 +495,7 @@ export interface FileRoutesByTo {
   '/data-products': typeof AppDataProductsIndexRoute
   '/incidents': typeof AppIncidentsIndexRoute
   '/pipelines': typeof AppPipelinesIndexRoute
+  '/reports': typeof AppReportsIndexRoute
   '/runs': typeof AppRunsIndexRoute
   '/settings': typeof AppSettingsIndexRoute
   '/upgrades': typeof AppUpgradesIndexRoute
@@ -466,9 +503,12 @@ export interface FileRoutesByTo {
   '/file-tables/$table/checks': typeof AppFileTablesTableChecksRoute
   '/file-tables/$table/fix': typeof AppFileTablesTableFixRoute
   '/file-tables/$table/keep': typeof AppFileTablesTableKeepRoute
+  '/reports/$name/edit': typeof AppReportsNameEditRoute
   '/runs/causes/$causeId': typeof AppRunsCausesCauseIdRoute
   '/runs/loads/$loadId': typeof AppRunsLoadsLoadIdRoute
+  '/io/reports/$name/pdf': typeof IoReportsNamePdfRoute
   '/file-tables/$table': typeof AppFileTablesTableIndexRoute
+  '/reports/$name': typeof AppReportsNameIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -489,7 +529,6 @@ export interface FileRoutesById {
   '/_app/people': typeof AppPeopleRoute
   '/_app/personal-data': typeof AppPersonalDataRoute
   '/_app/query': typeof AppQueryRoute
-  '/_app/reports': typeof AppReportsRoute
   '/_app/requests': typeof AppRequestsRoute
   '/_app/services': typeof AppServicesRoute
   '/_app/sources': typeof AppSourcesRoute
@@ -509,7 +548,9 @@ export interface FileRoutesById {
   '/_app/open/$service': typeof AppOpenServiceRoute
   '/_app/pipelines/$jobName': typeof AppPipelinesJobNameRoute
   '/_app/pipelines/timeline': typeof AppPipelinesTimelineRoute
+  '/_app/reports/new': typeof AppReportsNewRoute
   '/_app/runs/$runId': typeof AppRunsRunIdRoute
+  '/_app/runs/report': typeof AppRunsReportRoute
   '/_app/settings/asked': typeof AppSettingsAskedRoute
   '/_app/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/_app/upgrades/move': typeof AppUpgradesMoveRoute
@@ -519,6 +560,7 @@ export interface FileRoutesById {
   '/_app/data-products/': typeof AppDataProductsIndexRoute
   '/_app/incidents/': typeof AppIncidentsIndexRoute
   '/_app/pipelines/': typeof AppPipelinesIndexRoute
+  '/_app/reports/': typeof AppReportsIndexRoute
   '/_app/runs/': typeof AppRunsIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
   '/_app/upgrades/': typeof AppUpgradesIndexRoute
@@ -526,9 +568,12 @@ export interface FileRoutesById {
   '/_app/file-tables/$table/checks': typeof AppFileTablesTableChecksRoute
   '/_app/file-tables/$table/fix': typeof AppFileTablesTableFixRoute
   '/_app/file-tables/$table/keep': typeof AppFileTablesTableKeepRoute
+  '/_app/reports/$name/edit': typeof AppReportsNameEditRoute
   '/_app/runs/causes/$causeId': typeof AppRunsCausesCauseIdRoute
   '/_app/runs/loads/$loadId': typeof AppRunsLoadsLoadIdRoute
+  '/io/reports/$name/pdf': typeof IoReportsNamePdfRoute
   '/_app/file-tables/$table/': typeof AppFileTablesTableIndexRoute
+  '/_app/reports/$name/': typeof AppReportsNameIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -550,7 +595,6 @@ export interface FileRouteTypes {
     | '/people'
     | '/personal-data'
     | '/query'
-    | '/reports'
     | '/requests'
     | '/services'
     | '/sources'
@@ -569,7 +613,9 @@ export interface FileRouteTypes {
     | '/open/$service'
     | '/pipelines/$jobName'
     | '/pipelines/timeline'
+    | '/reports/new'
     | '/runs/$runId'
+    | '/runs/report'
     | '/settings/asked'
     | '/settings/audit-log'
     | '/upgrades/move'
@@ -579,6 +625,7 @@ export interface FileRouteTypes {
     | '/data-products/'
     | '/incidents/'
     | '/pipelines/'
+    | '/reports/'
     | '/runs/'
     | '/settings/'
     | '/upgrades/'
@@ -586,9 +633,12 @@ export interface FileRouteTypes {
     | '/file-tables/$table/checks'
     | '/file-tables/$table/fix'
     | '/file-tables/$table/keep'
+    | '/reports/$name/edit'
     | '/runs/causes/$causeId'
     | '/runs/loads/$loadId'
+    | '/io/reports/$name/pdf'
     | '/file-tables/$table/'
+    | '/reports/$name/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/healthz'
@@ -607,7 +657,6 @@ export interface FileRouteTypes {
     | '/people'
     | '/personal-data'
     | '/query'
-    | '/reports'
     | '/requests'
     | '/services'
     | '/sources'
@@ -627,7 +676,9 @@ export interface FileRouteTypes {
     | '/open/$service'
     | '/pipelines/$jobName'
     | '/pipelines/timeline'
+    | '/reports/new'
     | '/runs/$runId'
+    | '/runs/report'
     | '/settings/asked'
     | '/settings/audit-log'
     | '/upgrades/move'
@@ -637,6 +688,7 @@ export interface FileRouteTypes {
     | '/data-products'
     | '/incidents'
     | '/pipelines'
+    | '/reports'
     | '/runs'
     | '/settings'
     | '/upgrades'
@@ -644,9 +696,12 @@ export interface FileRouteTypes {
     | '/file-tables/$table/checks'
     | '/file-tables/$table/fix'
     | '/file-tables/$table/keep'
+    | '/reports/$name/edit'
     | '/runs/causes/$causeId'
     | '/runs/loads/$loadId'
+    | '/io/reports/$name/pdf'
     | '/file-tables/$table'
+    | '/reports/$name'
   id:
     | '__root__'
     | '/_app'
@@ -666,7 +721,6 @@ export interface FileRouteTypes {
     | '/_app/people'
     | '/_app/personal-data'
     | '/_app/query'
-    | '/_app/reports'
     | '/_app/requests'
     | '/_app/services'
     | '/_app/sources'
@@ -686,7 +740,9 @@ export interface FileRouteTypes {
     | '/_app/open/$service'
     | '/_app/pipelines/$jobName'
     | '/_app/pipelines/timeline'
+    | '/_app/reports/new'
     | '/_app/runs/$runId'
+    | '/_app/runs/report'
     | '/_app/settings/asked'
     | '/_app/settings/audit-log'
     | '/_app/upgrades/move'
@@ -696,6 +752,7 @@ export interface FileRouteTypes {
     | '/_app/data-products/'
     | '/_app/incidents/'
     | '/_app/pipelines/'
+    | '/_app/reports/'
     | '/_app/runs/'
     | '/_app/settings/'
     | '/_app/upgrades/'
@@ -703,15 +760,19 @@ export interface FileRouteTypes {
     | '/_app/file-tables/$table/checks'
     | '/_app/file-tables/$table/fix'
     | '/_app/file-tables/$table/keep'
+    | '/_app/reports/$name/edit'
     | '/_app/runs/causes/$causeId'
     | '/_app/runs/loads/$loadId'
+    | '/io/reports/$name/pdf'
     | '/_app/file-tables/$table/'
+    | '/_app/reports/$name/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   HealthzRoute: typeof HealthzRoute
   IoTerminalsRoute: typeof IoTerminalsRouteWithChildren
+  IoReportsNamePdfRoute: typeof IoReportsNamePdfRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -840,13 +901,6 @@ declare module '@tanstack/react-router' {
       path: '/query'
       fullPath: '/query'
       preLoaderRoute: typeof AppQueryRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/reports': {
-      id: '/_app/reports'
-      path: '/reports'
-      fullPath: '/reports'
-      preLoaderRoute: typeof AppReportsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/requests': {
@@ -1010,6 +1064,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPipelinesTimelineRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/reports/': {
+      id: '/_app/reports/'
+      path: '/reports'
+      fullPath: '/reports/'
+      preLoaderRoute: typeof AppReportsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/reports/new': {
+      id: '/_app/reports/new'
+      path: '/reports/new'
+      fullPath: '/reports/new'
+      preLoaderRoute: typeof AppReportsNewRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/runs/': {
       id: '/_app/runs/'
       path: '/runs'
@@ -1022,6 +1090,13 @@ declare module '@tanstack/react-router' {
       path: '/runs/$runId'
       fullPath: '/runs/$runId'
       preLoaderRoute: typeof AppRunsRunIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/runs/report': {
+      id: '/_app/runs/report'
+      path: '/runs/report'
+      fullPath: '/runs/report'
+      preLoaderRoute: typeof AppRunsReportRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/settings/': {
@@ -1101,6 +1176,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppFileTablesTableKeepRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/reports/$name/': {
+      id: '/_app/reports/$name/'
+      path: '/reports/$name'
+      fullPath: '/reports/$name/'
+      preLoaderRoute: typeof AppReportsNameIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/reports/$name/edit': {
+      id: '/_app/reports/$name/edit'
+      path: '/reports/$name/edit'
+      fullPath: '/reports/$name/edit'
+      preLoaderRoute: typeof AppReportsNameEditRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/runs/causes/$causeId': {
       id: '/_app/runs/causes/$causeId'
       path: '/runs/causes/$causeId'
@@ -1114,6 +1203,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/runs/loads/$loadId'
       preLoaderRoute: typeof AppRunsLoadsLoadIdRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/io/reports/$name/pdf': {
+      id: '/io/reports/$name/pdf'
+      path: '/io/reports/$name/pdf'
+      fullPath: '/io/reports/$name/pdf'
+      preLoaderRoute: typeof IoReportsNamePdfRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -1134,7 +1230,6 @@ interface AppRouteChildren {
   AppPeopleRoute: typeof AppPeopleRoute
   AppPersonalDataRoute: typeof AppPersonalDataRoute
   AppQueryRoute: typeof AppQueryRoute
-  AppReportsRoute: typeof AppReportsRoute
   AppRequestsRoute: typeof AppRequestsRoute
   AppServicesRoute: typeof AppServicesRoute
   AppSourcesRoute: typeof AppSourcesRoute
@@ -1153,7 +1248,9 @@ interface AppRouteChildren {
   AppOpenServiceRoute: typeof AppOpenServiceRoute
   AppPipelinesJobNameRoute: typeof AppPipelinesJobNameRoute
   AppPipelinesTimelineRoute: typeof AppPipelinesTimelineRoute
+  AppReportsNewRoute: typeof AppReportsNewRoute
   AppRunsRunIdRoute: typeof AppRunsRunIdRoute
+  AppRunsReportRoute: typeof AppRunsReportRoute
   AppSettingsAskedRoute: typeof AppSettingsAskedRoute
   AppSettingsAuditLogRoute: typeof AppSettingsAuditLogRoute
   AppUpgradesMoveRoute: typeof AppUpgradesMoveRoute
@@ -1162,6 +1259,7 @@ interface AppRouteChildren {
   AppDataProductsIndexRoute: typeof AppDataProductsIndexRoute
   AppIncidentsIndexRoute: typeof AppIncidentsIndexRoute
   AppPipelinesIndexRoute: typeof AppPipelinesIndexRoute
+  AppReportsIndexRoute: typeof AppReportsIndexRoute
   AppRunsIndexRoute: typeof AppRunsIndexRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
   AppUpgradesIndexRoute: typeof AppUpgradesIndexRoute
@@ -1169,9 +1267,11 @@ interface AppRouteChildren {
   AppFileTablesTableChecksRoute: typeof AppFileTablesTableChecksRoute
   AppFileTablesTableFixRoute: typeof AppFileTablesTableFixRoute
   AppFileTablesTableKeepRoute: typeof AppFileTablesTableKeepRoute
+  AppReportsNameEditRoute: typeof AppReportsNameEditRoute
   AppRunsCausesCauseIdRoute: typeof AppRunsCausesCauseIdRoute
   AppRunsLoadsLoadIdRoute: typeof AppRunsLoadsLoadIdRoute
   AppFileTablesTableIndexRoute: typeof AppFileTablesTableIndexRoute
+  AppReportsNameIndexRoute: typeof AppReportsNameIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -1190,7 +1290,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppPeopleRoute: AppPeopleRoute,
   AppPersonalDataRoute: AppPersonalDataRoute,
   AppQueryRoute: AppQueryRoute,
-  AppReportsRoute: AppReportsRoute,
   AppRequestsRoute: AppRequestsRoute,
   AppServicesRoute: AppServicesRoute,
   AppSourcesRoute: AppSourcesRoute,
@@ -1209,7 +1308,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppOpenServiceRoute: AppOpenServiceRoute,
   AppPipelinesJobNameRoute: AppPipelinesJobNameRoute,
   AppPipelinesTimelineRoute: AppPipelinesTimelineRoute,
+  AppReportsNewRoute: AppReportsNewRoute,
   AppRunsRunIdRoute: AppRunsRunIdRoute,
+  AppRunsReportRoute: AppRunsReportRoute,
   AppSettingsAskedRoute: AppSettingsAskedRoute,
   AppSettingsAuditLogRoute: AppSettingsAuditLogRoute,
   AppUpgradesMoveRoute: AppUpgradesMoveRoute,
@@ -1218,6 +1319,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppDataProductsIndexRoute: AppDataProductsIndexRoute,
   AppIncidentsIndexRoute: AppIncidentsIndexRoute,
   AppPipelinesIndexRoute: AppPipelinesIndexRoute,
+  AppReportsIndexRoute: AppReportsIndexRoute,
   AppRunsIndexRoute: AppRunsIndexRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,
   AppUpgradesIndexRoute: AppUpgradesIndexRoute,
@@ -1225,9 +1327,11 @@ const AppRouteChildren: AppRouteChildren = {
   AppFileTablesTableChecksRoute: AppFileTablesTableChecksRoute,
   AppFileTablesTableFixRoute: AppFileTablesTableFixRoute,
   AppFileTablesTableKeepRoute: AppFileTablesTableKeepRoute,
+  AppReportsNameEditRoute: AppReportsNameEditRoute,
   AppRunsCausesCauseIdRoute: AppRunsCausesCauseIdRoute,
   AppRunsLoadsLoadIdRoute: AppRunsLoadsLoadIdRoute,
   AppFileTablesTableIndexRoute: AppFileTablesTableIndexRoute,
+  AppReportsNameIndexRoute: AppReportsNameIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
@@ -1248,6 +1352,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   HealthzRoute: HealthzRoute,
   IoTerminalsRoute: IoTerminalsRouteWithChildren,
+  IoReportsNamePdfRoute: IoReportsNamePdfRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

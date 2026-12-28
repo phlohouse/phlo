@@ -126,6 +126,7 @@ def _discovery_inputs(authentication: bool) -> tuple[Any, ...]:
     root = _default_project_root()
     stamps = []
     for path in (
+        *sorted((root / "reports").glob("*.*")),
         root / ".env",
         root / ".phlo" / ".env",
         root / ".phlo",
@@ -137,7 +138,7 @@ def _discovery_inputs(authentication: bool) -> tuple[Any, ...]:
         except OSError:
             stamps.append(None)
         else:
-            stamps.append((stat.st_mtime_ns, stat.st_size))
+            stamps.append((path.name, stat.st_mtime_ns, stat.st_size))
     environment = hashlib.sha256(
         "\0".join(f"{k}={v}" for k, v in sorted(os.environ.items())).encode()
     ).hexdigest()

@@ -72,6 +72,7 @@ _BRANCHES = {
 }
 _WAP = {"v1_wap_approval"}
 _STAGING = {"v1_staging_checks", "v1_staging_resync", "v1_staging_promote"}
+_REPORTS = {"v1_report_save", "v1_report_delete", "v1_report_build"}
 _CHANGES = {
     "v1_change_create",
     "v1_change_new_model",
@@ -93,6 +94,7 @@ _OPERATIONS = (
     | _WAP
     | _STAGING
     | _CHANGES
+    | _REPORTS
     | _ASSISTANT
     | _WORDS
     | {

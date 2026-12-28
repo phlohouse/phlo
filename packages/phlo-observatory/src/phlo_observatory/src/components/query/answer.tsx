@@ -452,17 +452,41 @@ function Downloads({
   )
 }
 
+type Keep = {
+  /** Leave it out where notebooks are turned off. */
+  onNotebook?: () => void
+  /** Leave it out where reports are turned off, or for someone who may not write one. */
+  onReport?: () => void
+  /** Leave it out where the project has no models. */
+  onTable?: () => void
+}
+
+const KeepIn = ({ onNotebook, onReport, onTable }: Keep) => (
+  <>
+    {onNotebook ? (
+      <Button variant="outline" onClick={onNotebook}>
+        Add to a notebook
+      </Button>
+    ) : null}
+    {onReport ? (
+      <Button variant="outline" onClick={onReport}>
+        Make a report
+      </Button>
+    ) : null}
+    {onTable ? (
+      <Button variant="outline" onClick={onTable}>
+        <TableIcon /> Make it a table
+      </Button>
+    ) : null}
+  </>
+)
+
 export function KeepBar({
   queries: { tab, csv },
   onNotebook,
+  onReport,
   onTable,
-}: {
-  queries: Queries
-  /** Leave it out where notebooks are turned off. */
-  onNotebook?: () => void
-  /** Leave it out where the project has no models. */
-  onTable?: () => void
-}) {
+}: Keep & { queries: Queries }) {
   if (tab.error || tab.session?.status !== 'completed') return null
   if (tab.session.change?.query && onTable)
     return (
@@ -486,16 +510,7 @@ export function KeepBar({
       <span className="mr-auto text-[12.5px] text-muted-foreground">
         Want to keep this answer?
       </span>
-      {onNotebook && !onlyLooks ? (
-        <Button variant="outline" onClick={onNotebook}>
-          Add to a notebook
-        </Button>
-      ) : null}
-      {onTable && !onlyLooks ? (
-        <Button variant="outline" onClick={onTable}>
-          <TableIcon /> Make it a table
-        </Button>
-      ) : null}
+      {onlyLooks ? null : <KeepIn {...{ onNotebook, onReport, onTable }} />}
       <Downloads tab={tab} result={result} csv={csv} />
     </div>
   )

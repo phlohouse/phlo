@@ -71,6 +71,7 @@ def test_availability_distinguishes_read_query_and_write_policy(
     assert actions["v1_saved_query_create"]["allowed"] is can_write
     assert actions["v1_metric_model_create"]["allowed"] is can_write
     assert actions["v1_data_product_create"]["allowed"] is can_write
+    assert actions["v1_report_save"]["allowed"] is can_write
     for kind in ("metric_model", "data_product"):
         assert actions[f"v1_{kind}_export"]["allowed"] is True
         assert actions[f"v1_{kind}_archive"]["allowed"] is can_write

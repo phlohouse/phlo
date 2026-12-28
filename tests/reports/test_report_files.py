@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import threading
+from pathlib import Path
 
 import pytest
 
+from phlo.config.source_files import project_files
 from phlo.reports.files import (
     Editors,
     People,
@@ -119,6 +121,14 @@ def test_only_one_of_many_saves_at_once_counts(tmp_path):
         thread.join()
 
     assert saved == [read_report(tmp_path, "weekly").text]
+
+
+def test_a_worker_notices_a_saved_report(tmp_path):
+    before = project_files(tmp_path)
+    write_report(tmp_path, "weekly", "# A", ReportSettings(pdf=True), expected=None)
+
+    new = {Path(path).name for path in project_files(tmp_path).keys() - before.keys()}
+    assert new == {"weekly.md", "weekly.yml"}
 
 
 def test_a_deleted_report_is_gone_with_its_settings(tmp_path):

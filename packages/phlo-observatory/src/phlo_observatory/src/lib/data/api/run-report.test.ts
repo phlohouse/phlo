@@ -1,6 +1,6 @@
 /** Report links require the complete producer-recorded identity, never a provider ID fallback. */
 import { expect, it } from 'vitest'
-import { runReportIdentity } from './reports'
+import { runReportIdentity } from './run-report'
 
 it('links the exact logical run and attempt recorded by the producer', () => {
   expect(

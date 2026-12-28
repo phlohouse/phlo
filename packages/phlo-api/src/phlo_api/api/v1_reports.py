@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from pathlib import Path
 from typing import Annotated, Any
 from uuid import uuid4
 
@@ -33,6 +34,7 @@ from phlo.reports.access import (
 )
 from phlo.reports.queries import ReportQueries, queries_for, tables_named
 from phlo.security.reader import reading_as
+from phlo.table_exports import file_destinations
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError
 
 from phlo_api.api import v1_assets
@@ -132,9 +134,17 @@ class ReportView(WireModel):
 class ReportPage(WireModel):
     """A page that holds everything it shows. Open it where it can do nothing else."""
 
-    build: str | None
+    build: str
     html: str
-    warnings: list[str] = Field(default_factory=list)
+
+
+class ReportDrawn(WireModel):
+    """A preview. Its page is opened as a built one is."""
+
+    html: str
+    warnings: list[str]
+    # What the report can be drawn with, and the value that each has when nobody gives one.
+    parameters: dict[str, JsonValue]
 
 
 class ReportWrite(WireModel):
@@ -215,30 +225,33 @@ async def v1_report_starter(
     return ReportStarter(text=_renderer().starter(payload.title.strip(), payload.sql))
 
 
-@router.post("/reports/preview", response_model=ReportPage)
+@router.post("/reports/preview", response_model=ReportDrawn)
 async def v1_report_preview(
     request: Request, env: Environment, payload: ReportPreview
-) -> ReportPage:
+) -> ReportDrawn:
     """Draw a report from what is on the screen, with your own access to its tables."""
     target = _target(request, env)
     drawer = _renderer()
     root = project_root()
     loop = asyncio.get_running_loop()
-    path = files.reports_folder(root) / "preview.md"
+    folder = _folder(root)
 
-    def draw() -> ReportPage:
+    def draw() -> ReportDrawn:
+        outline = drawer.outline(folder / "preview.md", payload.text, root=folder)
         queries = _queries(env, target.nessie_ref, access_of(request, env).require_read, loop)
         with reading_as(lambda: reader_of(request)):
             page = drawer.render(
-                path,
+                folder / "preview.md",
                 payload.text,
-                root=files.reports_folder(root),
+                root=folder,
                 values=payload.values,
                 run=queries.run,
                 sources=queries.sources,
             )
         _audit(request, "report.preview", env, {"tables": sorted(queries.tables)}, "drawn")
-        return ReportPage(build=None, html=page.html, warnings=list(page.warnings))
+        return ReportDrawn(
+            html=page.html, warnings=list(page.warnings), parameters=_as_json(outline)
+        )
 
     async with _PREVIEWS:
         return await _answered(draw)
@@ -301,7 +314,7 @@ async def v1_report_page(
     def read() -> ReportPage:
         found = _build(request, name, build)
         page = found.page.read_text(encoding="utf-8")
-        return ReportPage(build=found.key, html=page, warnings=[])
+        return ReportPage(build=found.key, html=page)
 
     return await _answered(read)
 
@@ -483,6 +496,7 @@ def _view(request: Request, env: Environment, name: str) -> ReportView:
     seen = _seen(name, access, file, outline)
     current = next((one for one in seen if one.current), None)
     root = project_root()
+    names = {one.subject: _called(one) for one in ((save.author, save.saved_by) if save else ())}
     view = ReportView(
         env=env,
         summary=_summary(name, file, access, save, outline, seen),
@@ -495,7 +509,7 @@ def _view(request: Request, env: Environment, name: str) -> ReportView:
                 id=one.key,
                 run_id=one.run_id,
                 built_at=one.built_at,
-                built_as=one.built_as,
+                built_as=names.get(one.built_as, one.built_as) if one.built_as else None,
                 current=one.current,
                 pdf=one.printed is not None,
             )
@@ -579,6 +593,7 @@ def _save(
                 "Giving a report a time or a destination takes the right to manage runs."
             )
         _check_destinations(settings.deliver_to)
+    _folder(root)
     draft = files.ReportFile(name, path, payload.text, settings, "")
     outline = built.outline_of(root, draft)
     tables = _check_tables(_queries(env, ref, access_of(request, env).require_read, loop), outline)
@@ -593,6 +608,13 @@ def _save(
         "saved",
     )
     return not isinstance(before, files.ReportFile) or before.digest != saved.digest
+
+
+def _folder(root: Path) -> Path:
+    """Where reports are, which a renderer wants to be there also before the first one is."""
+    folder = files.reports_folder(root)
+    folder.mkdir(exist_ok=True)
+    return folder
 
 
 def _check_tables(queries: ReportQueries, outline: ReportOutline) -> set[str]:
@@ -621,30 +643,24 @@ def _queries(
 
 
 def _check_destinations(names: tuple[str, ...]) -> None:
-    unknown = sorted(set(names) - set(_destinations()))
+    unknown = sorted(set(names) - set(file_destinations(project_root())))
     if unknown:
         raise UnprocessableInputError(
-            f"phlo.yaml has no destination called {', '.join(unknown)} under exports.destinations."
+            f"phlo.yaml has no destination for files called {', '.join(unknown)} under "
+            "exports.destinations."
         )
 
 
-def _destinations() -> list[str]:
-    from phlo.security.policies_now import settings_now
-
-    exports = settings_now(project_root()).get("exports")
-    places = exports.get("destinations") if isinstance(exports, dict) else None
-    return sorted(str(name) for name in places) if isinstance(places, dict) else []
-
-
 def _people() -> ReportPeople:
+    destinations = file_destinations(project_root())
     try:
         rbac = RBACConfigLoader(project_root()).load()
     except FileNotFoundError:
-        return ReportPeople(users=[], roles=[], destinations=_destinations())
+        return ReportPeople(users=[], roles=[], destinations=destinations)
     return ReportPeople(
         users=sorted(rbac.roles.subjects.users),
         roles=sorted(rbac.roles.roles),
-        destinations=_destinations(),
+        destinations=destinations,
     )
 
 

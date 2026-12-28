@@ -362,12 +362,12 @@ def test_a_preview_reads_as_whoever_looks_and_saves_nothing(desk):
     theirs = desk.ask("POST", "/preview", who="bo", json=payload)
 
     assert mine.json() == {
-        "build": None,
         "html": "Sales [[['Bath', 'b@example.com']]]",
         "warnings": ["look here"],
+        "parameters": {"city": "Leeds"},
     }
     assert "'Bath', '***'" in theirs.json()["html"]
-    assert not (desk.root / "reports").exists()
+    assert list((desk.root / "reports").iterdir()) == []
     desk.closed["bo"] = "marts.sales"
     assert desk.ask("POST", "/preview", who="bo", json=payload).status_code == 403
 
