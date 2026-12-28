@@ -62,6 +62,8 @@ RETENTION_CRON = "17 3 * * *"
 # Launches publish themselves; this catches approvals and launches whose process died.
 PUBLISH_SECONDS = 15.0
 WAP_CLEANUP_CRON = "7 * * * *"
+# When a worker had looked at every schedule and watch once, in seconds since 1970.
+LOOKED_CURSOR = "looked_at_everything"
 # A source that did not answer is looked at again after longer and longer, up to this.
 _LONGEST_WATCH_PAUSE_SECONDS = 3600
 
@@ -234,6 +236,10 @@ class Schedules:
         reached = wap.publish(self.store, self.locks, self.project, cursor=cursor, wait=60.0)
         if reached and reached != cursor:
             self.store.set_cursor("wap_promotion", reached)
+
+    def looked(self) -> bool:
+        """Whether each watched source answered, or took too long, since this worker began."""
+        return all(key in self._next_poll for key in self._watches)
 
     def idle(self) -> bool:
         """Whether none of phlo's own jobs is at work."""

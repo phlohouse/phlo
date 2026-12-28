@@ -219,6 +219,32 @@ def test_a_version_of_another_orchestrator_or_phlo_is_refused(
 
 
 @pytest.mark.usefixtures("loads")
+def test_without_containers_a_deploy_may_change_the_release_but_not_go_back_to_it(
+    repository: Repository, deployment: Deployment, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("phlo.config.project.runs_without_containers", lambda _root: True)
+    lock = '[[package]]\nname = "phlo"\nversion = "{}"\n'
+    for tag, release in (("v3", "1.0"), ("v4", "1.1")):
+        repository.write("uv.lock", lock.format(release))
+        repository.version(tag)
+    repository.git("checkout", "--quiet", "v3")
+    monkeypatch.setattr(engine, "_wanted_packages", lambda _root, _commit: ())
+    plan = engine.plan_deploy(deployment, "v4")
+    assert plan is not None and plan.release == ("phlo", "1.0", "1.1")
+    assert plan.to_dict()["changes_phlo"] == {"package": "phlo", "from": "1.0", "to": "1.1"}
+    engine.put_live(deployment, plan)
+    with pytest.raises(DeployError, match="may not read what the newer one wrote"):
+        engine.plan_back(deployment)
+
+
+def test_the_first_version_is_recorded_as_live(repository: Repository) -> None:
+    live = engine.record_first(repository.root, by="ana")
+    versions = engine.read_versions(repository.root)
+    assert versions.live == live and (live.name, live.by) == ("v2", "ana")
+    assert versions.before == [] and engine.version_before(repository.root, versions) is None
+
+
+@pytest.mark.usefixtures("loads")
 def test_only_a_change_of_dependencies_installs_packages(
     repository: Repository, deployment: Deployment
 ) -> None:

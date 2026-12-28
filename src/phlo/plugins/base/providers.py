@@ -35,6 +35,7 @@ from phlo.capabilities.specs import (
     MonitoringSourceSpec,
     ObjectStoreSpec,
     ObservabilityBackendSpec,
+    ProjectHostSpec,
     PublishTargetSpec,
     QualityBackendSpec,
     QueryEngineSpec,
@@ -180,6 +181,10 @@ class ResourceProviderPlugin(Plugin, ABC):
 
     def get_model_servers(self) -> Iterable[ModelServerSpec]:
         """Return model server capability specs (``phlo assistant use here``) of this plugin."""
+        return []
+
+    def get_project_hosts(self) -> Iterable[ProjectHostSpec]:
+        """Return project host capability specs (``phlo host add``) of this plugin."""
         return []
 
     def get_alert_sources(self) -> Iterable[AlertSourceSpec]:

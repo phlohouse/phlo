@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 import tarfile
 from collections.abc import Sequence
 from pathlib import Path
@@ -22,6 +23,7 @@ from phlo.backup.stack import StackError
 from phlo.cache_folders import mark_cache
 from phlo.capabilities.interfaces import FilesHome
 from phlo.deploy.hold import DeployUnderWay, starting_runs
+from phlo.hosting.machine import MARK
 
 
 class _Services:
@@ -137,6 +139,34 @@ def test_a_backup_restores_into_a_fresh_copy_of_the_project(project: Path, tmp_p
 
     assert (clone / ".phlo" / "lake" / "raw" / "orders.parquet").read_bytes() == b"first"
     assert services.calls == []
+
+
+def test_a_hosted_project_keeps_the_settings_of_its_live_version(
+    project: Path, tmp_path: Path
+) -> None:
+    backup = create_backup(project, services=_Services(project))
+    machine = tmp_path / "machine"
+    (machine / MARK).parent.mkdir(parents=True)
+    (machine / MARK).touch()
+    own = (project / "phlo.yaml").read_text().replace("name: shop", "name: shop-there")
+    (machine / "phlo.yaml").write_text(own)
+    (machine / "orders.sql").write_text("select 1")
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    for command in (
+        ["init", "-q"],
+        ["add", "phlo.yaml", "orders.sql"],
+        ["commit", "-qm", "one"],
+    ):
+        subprocess.run([*git, *command], cwd=machine, check=True)
+    (machine / "orders.sql").write_text("select 2")
+
+    restore_backup(machine, backup.path, confirm=backup.backup_id, services=_Services(machine))
+
+    assert (machine / ".phlo" / "lake" / "raw" / "orders.parquet").read_bytes() == b"first"
+    assert (machine / "phlo.yaml").read_text() == own
+    # It is still the machine, and what no backup holds stays as somebody left it.
+    assert (machine / MARK).is_file()
+    assert (machine / "orders.sql").read_text() == "select 2"
 
 
 def test_services_that_do_not_start_again_do_not_lose_the_backup(project: Path) -> None:

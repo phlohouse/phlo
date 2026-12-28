@@ -1245,6 +1245,50 @@ class CodeDeployOrchestrator(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
+class WakeTime:
+    """Something that starts at set times."""
+
+    # Five fields, on the clock of ``timezone``.
+    cron: str
+    timezone: str
+
+
+@dataclass(frozen=True, slots=True)
+class Activity:
+    """What an orchestrator is doing, by name."""
+
+    # Runs that are going, and those that are about to start.
+    runs: tuple[str, ...] = ()
+    # What has to become ready before it can say what is due, such as a process that starts.
+    starting: tuple[str, ...] = ()
+
+
+@runtime_checkable
+class SleepingOrchestrator(Protocol):
+    """Optional orchestrator capability: run on a machine that sleeps between loads.
+
+    The machine wakes for :meth:`wake_times` and sleeps once :meth:`activity` is empty. It then
+    holds the runs as a deploy does, so the orchestrator also needs
+    :class:`CodeDeployOrchestrator`. What was missed has to start when it is awake again.
+    """
+
+    def wake_times(self, project: HeldProject) -> Sequence[WakeTime]:
+        """When the project's schedules start something, without those that were stopped."""
+        ...
+
+    def watches(self, project: HeldProject) -> Sequence[str]:
+        """What it only sees while it is awake, such as a source it watches."""
+        ...
+
+    def activity(self, project: HeldProject, *, since: float) -> Activity:
+        """What goes on now. ``since`` is when the machine woke, in seconds since 1970.
+
+        Something is starting until every schedule and watched source was looked at after that.
+        """
+        ...
+
+
+@dataclass(frozen=True, slots=True)
 class CandidateSnapshot:
     """One run-scoped candidate result awaiting release promotion.
 

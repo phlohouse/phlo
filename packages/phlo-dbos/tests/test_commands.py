@@ -27,10 +27,11 @@ from phlo.capabilities.specs import (
 from phlo.deploy.hold import lift_hold, place_hold
 from phlo.exceptions import PhloConfigError, PhloInfrastructureError, RetryableError
 
-from phlo_dbos import calls, cli, code_deploy, engine, reporting, runner, worker
+from phlo_dbos import calls, cli, code_deploy, engine, reporting, runner, sleep, worker
 from phlo_dbos.adapter import DbosOrchestratorAdapter
 from phlo_dbos.engine import launch_lock
 from phlo_dbos.project import Project
+from phlo_dbos.schedules import LOOKED_CURSOR
 from phlo_dbos.settings import get_settings
 
 
@@ -520,7 +521,7 @@ def test_the_worker_starts_nothing_during_a_deploy_and_then_loads_again(
     assert lines == [
         "Worker ready",
         "v2 is being put live: running jobs finish, new ones wait",
-        "The deploy is over, loading the workflows again",
+        "Jobs may start again, loading the workflows",
     ]
 
 
@@ -528,13 +529,13 @@ def test_a_worker_that_starts_during_a_deploy_waits_for_it(here, working, tmp_pa
     place_hold(tmp_path, "v2")
 
     def on(line: str) -> None:
-        if "waiting for it" in line:
+        if "waiting until" in line:
             lift_hold(tmp_path)
         else:
             signal.raise_signal(signal.SIGTERM)
 
     code, lines = working(on)
-    assert code == 0 and lines[0] == "A deploy is under way; waiting for it"
+    assert code == 0 and lines[0] == "No job may start now; waiting until they may"
 
 
 def test_a_deploy_waits_for_the_worker_and_for_each_launch_with_a_runner(here, asset, tmp_path):
@@ -549,6 +550,48 @@ def test_a_deploy_waits_for_the_worker_and_for_each_launch_with_a_runner(here, a
         assert here.locks.acquire(lock)
         assert code_deploy._running(hold.id) == {"running": [named]}
         here.locks.release(lock)
+
+
+def test_a_machine_may_sleep_once_a_worker_looked_and_no_run_is_left(
+    here, asset, working, monkeypatch
+):
+    """The keeper of a hosted project asks this before it lets the machine sleep."""
+    monkeypatch.setattr(worker.Launcher, "_spawn", lambda _launcher, _found: None)
+    here.add(asset("hourly", cron="0 * * * *"))
+    woke = time.time()
+    assert "not started yet" in sleep._activity(woke)["starting"][0]
+
+    def on(line: str) -> None:
+        if line == "Worker ready":
+            threading.Thread(target=look).start()
+
+    found = []
+
+    def look() -> None:
+        while (store := engine.open_store()).cursor(LOOKED_CURSOR) is None:
+            store.close()
+            time.sleep(0.05)
+        store.close()
+        found.append(sleep._times())
+        signal.raise_signal(signal.SIGTERM)
+
+    code, _lines = working(on)
+    assert code == 0
+    assert found[0]["times"] == [["0 * * * *", "UTC"]] and found[0]["watches"] == []
+
+    # One that a person stopped waits for that person, and one of a schedule for the worker.
+    launch = here.plan("hourly")
+    assert here.locks.acquire(worker.WORKER_LOCK)
+    assert sleep._activity(woke) == {"runs": [], "starting": []}
+    [stopped] = here.store.unfinished()
+    runs = [{**run, "run_id": "of-the-schedule"} for run in stopped["plan"]["runs"]]
+    here.store.add_launch("due", {**stopped["plan"], "runs": runs}, origin="schedule")
+    assert sleep._activity(woke) == {"runs": ["hourly (materialize)"], "starting": []}
+    here.store.finish_launch("due", "success")
+    assert here.locks.acquire(engine.launch_lock(launch))
+    assert sleep._activity(woke)["runs"] == ["hourly (materialize)"]
+    # A worker of the next time awake has not looked yet.
+    assert "not looked at every schedule" in sleep._activity(time.time() + 60)["starting"][0]
 
 
 def test_a_project_has_one_worker(here, working, monkeypatch, capsys):

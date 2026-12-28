@@ -9,7 +9,8 @@ describes one instant.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Generator, Sequence
+import subprocess
+from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Protocol
@@ -31,6 +32,8 @@ _LEFT_OUT = frozenset(
         "native-processes.json",
         "native-stopped.json",
         "deploy",
+        # That this folder is on the machine of `phlo host add`.
+        "host",
         # The helper keeps running, and holds a lock in here.
         "host-jobs",
     }
@@ -105,3 +108,27 @@ def restore(project_dir: Path, set_dir: Path, evidence: dict[str, Any]) -> None:
     project_files.restore(
         project_dir, set_dir / "project", {**evidence, "paths": [*evidence["paths"], *since]}
     )
+
+
+def keep_version(project_dir: Path, evidence: Mapping[str, Any]) -> list[str]:
+    """Undo what a restore did to files of the git version, and name them.
+
+    A machine that gets its settings with each version must not end up with those of a
+    backup: they can name another machine, and the next deploy would refuse the change.
+    """
+    paths = [str(entry["path"]) for entry in evidence.get("paths") or []]
+    # Leaves alone what somebody changed in the project and no backup holds, such as a model.
+    changed = _git(project_dir, "diff", "--name-only", "-z", "HEAD", "--", *paths)
+    names = [name for name in changed.split("\0") if name]
+    if names:
+        _git(project_dir, "checkout", "--quiet", "HEAD", "--", *names)
+    return names
+
+
+def _git(project_dir: Path, *arguments: str) -> str:
+    done = subprocess.run(
+        ["git", *arguments], cwd=project_dir, capture_output=True, text=True, check=False
+    )
+    if done.returncode != 0:
+        raise RuntimeError(f"git: {done.stderr.strip()}")
+    return done.stdout

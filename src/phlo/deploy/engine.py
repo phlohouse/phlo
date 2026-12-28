@@ -132,6 +132,8 @@ class Plan:
     back: bool = False
     # phlo.yaml and the files it includes, before and after.
     settings_files: frozenset[str] = frozenset(("phlo.yaml",))
+    # The phlo package that gets another release, with the release before and after.
+    release: tuple[str, str, str] | None = None
 
     @property
     def settings(self) -> bool:
@@ -151,6 +153,13 @@ class Plan:
             "assets": self.assets,
             "changed_files": [{"change": kind, "path": path} for kind, path in self.changed],
             "installs_packages": self.packages,
+            "changes_phlo": {
+                "package": self.release[0],
+                "from": self.release[1],
+                "to": self.release[2],
+            }
+            if self.release
+            else None,
             "changes_services": self.settings,
         }
 
@@ -215,6 +224,17 @@ def _write_versions(root: Path, versions: Versions) -> None:
     holds.write_file(
         holds.deploy_dir(root) / _VERSIONS, json.dumps(asdict(versions), indent=2) + "\n"
     )
+
+
+def record_first(root: Path, *, by: str | None) -> LiveVersion:
+    """Note that the folder's version is live: the first one, which replaces nothing."""
+    folder = _folder_version(root)
+    live = LiveVersion(folder.commit, folder.name, _now(), by, branch=folder.branch)
+    entry = {"version": live.name or live.commit, "commit": live.commit, "replaced": None}
+    _write_versions(
+        root, Versions(live=live, log=[{**entry, "at": live.at, "by": by, "back": False}])
+    )
+    return live
 
 
 @dataclass(frozen=True, slots=True)
@@ -391,21 +411,38 @@ def _installed(names: Iterable[str]) -> dict[str, str]:
     return found
 
 
-def _require_same_phlo(root: Path, target: LiveVersion, current: LiveVersion) -> None:
+def _another_release(
+    root: Path, target: LiveVersion, current: LiveVersion, *, back: bool
+) -> tuple[str, str, str] | None:
+    """The first phlo package that ``target`` has in another release, or refuse the change.
+
+    Services in containers and their data have a release of their own, which only an upgrade
+    changes. Without containers a release is packages and no more, as for any other package.
+    """
+    from phlo.config.project import runs_without_containers
+
     wanted, locked = (_phlo_packages(root, item.commit) for item in (target, current))
     # Without a lock file, what is installed here is what the project runs.
     installed = {**_installed(wanted), **locked}
     changed = sorted(
         name for name in wanted.keys() & installed.keys() if wanted[name] != installed[name]
     )
-    if changed:
-        name = changed[0]
+    if not changed:
+        return None
+    name = changed[0]
+    differs = f"{target.label} uses {name} {wanted[name]} and this project runs {installed[name]}"
+    if not runs_without_containers(root):
         raise DeployError(
-            f"{target.label} uses {name} {wanted[name]} and this project runs "
-            f"{installed[name]}. Changing the phlo release also changes the services and "
+            f"{differs}. Changing the phlo release also changes the services and "
             "their data, which a deploy does not do",
             hint="change it with phlo upgrade, commit the result, and deploy that",
         )
+    if back:
+        raise DeployError(
+            f"{differs}. The older release may not read what the newer one wrote",
+            hint="restore the backup that was made before the change: phlo backup list",
+        )
+    return name, installed[name], wanted[name]
 
 
 def _link(target: Path, link: Path) -> None:
@@ -642,7 +679,7 @@ def _plan(deployment: Deployment, target: LiveVersion, *, back: bool) -> Plan | 
     else:
         old = current
     changed = _changed_files(root, old.commit, target.commit)
-    _require_same_phlo(root, target, old)
+    release = _another_release(root, target, old, back=back)
     deployment.report(f"Checking {target.label} in a separate copy")
     packages = _wanted_packages(root, old.commit) != _wanted_packages(root, target.commit)
     assets = _check(deployment, target, packages=packages)
@@ -653,6 +690,7 @@ def _plan(deployment: Deployment, target: LiveVersion, *, back: bool) -> Plan | 
         changed=changed,
         packages=packages,
         back=back,
+        release=release,
         settings_files=frozenset(
             name for version in (old, target) for name in committed_file_names(root, version.commit)
         ),

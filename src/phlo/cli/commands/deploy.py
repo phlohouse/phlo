@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from collections.abc import Iterable, Mapping
@@ -238,16 +239,20 @@ def _deployment(root: Path, *, wait_minutes: float) -> Deployment:
         orchestrator=orchestrator,
         # Not part of a --json answer, which has standard output to itself.
         report=lambda message: click.echo(message, err=True),
-        by=_person(),
+        by=person_here(),
         wait_seconds=wait_minutes * 60,
     )
 
 
-def _person() -> str | None:
+def person_here() -> str | None:
     """Who runs this command: the configured principal, else the user of this machine."""
     import getpass
 
     from phlo.cli.authorization import CliPrincipalResolver
+    from phlo.hosting.machine import ASKED_BY
+
+    if asked := os.environ.get(ASKED_BY):
+        return asked  # Here, on the machine, everyone is root.
 
     subject = CliPrincipalResolver.resolve().subject
     if subject and subject != "anonymous":
@@ -277,6 +282,9 @@ def _show_plan(plan: Plan) -> None:
             f"  and {count - _FILES_SHOWN} more: "
             f"git diff --stat {plan.current.commit[:10]} {plan.target.commit[:10]}"
         )
+    if plan.release:
+        name, old, new = plan.release
+        click.echo(f"It changes {name} from {old} to {new}, after a backup.")
     if plan.packages:
         click.echo("It installs other Python packages, which can take a few minutes.")
     click.echo("Running jobs finish first. New ones wait until the version is live.\n")
@@ -325,6 +333,8 @@ def _status(root: Path, output_json: bool) -> None:
             f"The deploy of {left.target.label} stopped half-way, and no run starts.\n"
             f"Return to {left.current.label} with: phlo deploy --back"
         )
+    elif hold is not None and not hold.version:
+        click.echo("The machine is going to sleep.")
     elif hold is not None:
         click.echo(
             f"The deploy of {hold.version} stopped before it changed anything, and no run starts.\n"
@@ -358,7 +368,9 @@ def _status_data(
 ) -> dict[str, Any]:
     from dataclasses import asdict
 
-    stopped = left.target.label if left else hold.version if hold and not at_work else None
+    stopped = (
+        left.target.label if left else (hold.version or None) if hold and not at_work else None
+    )
     return {
         "live": asdict(versions.live) if versions.live else None,
         "before": [asdict(item) for item in reversed(versions.before)],
@@ -408,6 +420,9 @@ def deploy_cmd(
 
     Going back changes the code only. Tables keep their rows and columns.
 
+    With a machine of `phlo host add`, all of this happens on that machine. Its
+    first version is copied and installed there.
+
     \b
     Examples:
       phlo deploy v12
@@ -419,6 +434,26 @@ def deploy_cmd(
     root = Path.cwd()
     if not (root / "phlo.yaml").is_file():
         raise user_error("This folder has no phlo.yaml", details=["Run this in the project"])
+    from phlo.cli.commands.host import deploy_there, hosted
+
+    if there := hosted(root):
+        given = [
+            *(["--back"] if back else []),
+            *(["--status"] if status else []),
+            *(["--dry-run"] if dry_run else []),
+            *(["--json"] if output_json else []),
+            *([] if status else ["--wait-minutes", f"{wait_minutes:g}"]),
+        ]
+        raise SystemExit(
+            deploy_there(
+                there,
+                version,
+                options=given,
+                yes=yes,
+                output_json=output_json,
+                looks=status or dry_run,
+            )
+        )
     if status:
         _status(root, output_json)
         return
@@ -480,6 +515,9 @@ def _deploy(
             click.echo(json_envelope(data=result, status="planned"))
         return
     confirm_action(f"Put {plan.target.label} live?", yes=yes, abort=True)
+    if plan.release:
+        deployment.report("Making a backup")
+        _quiet(["backup", "create", "--reason", f"before {plan.target.label}"], root, "The backup")
     live = engine.put_live(deployment, plan)
     if output_json:
         click.echo(json_envelope(data={**result, "live_since": live.at}, status="deployed"))

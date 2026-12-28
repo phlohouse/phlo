@@ -105,7 +105,9 @@ Phlo can send each backup to an S3 bucket: storage at Amazon or a service that w
 uv run phlo backup remote on --endpoint https://s3.eu-west-1.amazonaws.com --bucket my-lakehouse-backups
 ```
 
-It asks for the bucket's access key, and tries the bucket before it changes anything. Add `--lock-days 30` to stop anyone from deleting a backup for 30 days. `uv run phlo backup remote off` stops the uploads and leaves the copies in the bucket alone.
+For a project on [a machine that sleeps](run-a-puddle-on-fly.md), that machine makes the backups and needs the key too.
+
+The command asks for the bucket's access key, and tries the bucket before it changes anything. Add `--lock-days 30` to stop anyone from deleting a backup for 30 days. `uv run phlo backup remote off` stops the uploads and leaves the copies in the bucket alone.
 
 The command writes this to `phlo.yaml`, and the key to the project's secrets. You can also write it yourself, and store the key with `uv run phlo secrets set BACKUP_REMOTE_ACCESS_KEY` and `uv run phlo secrets set BACKUP_REMOTE_SECRET_KEY`:
 

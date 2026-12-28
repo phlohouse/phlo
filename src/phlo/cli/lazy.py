@@ -68,6 +68,7 @@ ROOT_SECTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "restore",
             "storage",
             "deploy",
+            "host",
             "upgrade",
             "migrate",
             "operations",

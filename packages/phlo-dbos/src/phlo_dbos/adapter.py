@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
-from phlo.capabilities.interfaces import HeldProject, PrivateRunResult
+from phlo.capabilities.interfaces import Activity, HeldProject, PrivateRunResult, WakeTime
 from phlo.capabilities.load_history import AssetLoad
 from phlo.capabilities.orchestrator_reads import OrchestratorReadModelSpec
 from phlo.capabilities.specs import (
@@ -25,6 +25,7 @@ from phlo.plugins.base import OrchestratorAdapterPlugin, PluginMetadata
 
 # Answers a deploy's questions where runs execute; never imported on this side.
 _CODE_DEPLOY = "phlo_dbos.code_deploy"
+_SLEEP = "phlo_dbos.sleep"
 
 
 class DbosOrchestratorAdapter(OrchestratorAdapterPlugin):
@@ -92,6 +93,19 @@ class DbosOrchestratorAdapter(OrchestratorAdapterPlugin):
     def loaded_assets(self, project: HeldProject) -> int:
         """Load the project as the worker does (``CodeDeployOrchestrator``)."""
         return project.ask(_CODE_DEPLOY, "load")["assets"]
+
+    def wake_times(self, project: HeldProject) -> Sequence[WakeTime]:
+        """The crons the worker last read from the project (``SleepingOrchestrator``)."""
+        return [WakeTime(cron, zone) for cron, zone in project.ask(_SLEEP, "times")["times"]]
+
+    def watches(self, project: HeldProject) -> Sequence[str]:
+        """The assets whose source the worker watches (``SleepingOrchestrator``)."""
+        return project.ask(_SLEEP, "times")["watches"]
+
+    def activity(self, project: HeldProject, *, since: float) -> Activity:
+        """Launches that did not end, or a worker still starting (``SleepingOrchestrator``)."""
+        said = project.ask(_SLEEP, "activity", str(since))
+        return Activity(runs=tuple(said["runs"]), starting=tuple(said["starting"]))
 
     def run_ref_tag_services(self) -> frozenset[str]:
         """Launches keep the ``phlo/ref`` tag they were made with in their plan."""

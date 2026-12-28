@@ -29,7 +29,7 @@ def _running(hold_id: str) -> dict[str, Any]:
         # Asked before the launches: once the worker holds, no new one gets a runner.
         holding = store.cursor(HELD_CURSOR) == hold_id or is_free(locks, WORKER_LOCK)
         running = [
-            _name(launch["plan"])
+            name_of(launch["plan"])
             for launch in store.unfinished()
             if not is_free(locks, engine.launch_lock(launch["launch_id"]))
         ]
@@ -41,7 +41,8 @@ def _running(hold_id: str) -> dict[str, Any]:
     return {"running": running}
 
 
-def _name(plan: dict[str, Any]) -> str:
+def name_of(plan: dict[str, Any]) -> str:
+    """What a launch builds, for someone who waits for it."""
     assets = sorted(
         {key for run in plan["runs"] for unit in run["units"] for key in unit["assets"]}
     )
