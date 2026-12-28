@@ -77,6 +77,12 @@ mutation Reload($name: String!) {
 """
 
 
+def _inside(answer: Any, key: str) -> dict[str, Any]:
+    """The object under ``key``, or an empty one when the answer holds anything else there."""
+    found = answer.get(key) if isinstance(answer, dict) else None
+    return found if isinstance(found, dict) else {}
+
+
 async def reload_location(location: str) -> None:
     """Load the project's workflow files again; what was written stays if that fails."""
     try:
@@ -87,8 +93,8 @@ async def reload_location(location: str) -> None:
         raise BackendUnavailableError(
             "The files were written, but Dagster did not answer when asked to load them."
         ) from exc
-    entry = (value.get("data") or {}).get("reloadRepositoryLocation") or {}
-    loaded = entry.get("locationOrLoadError") or {}
+    entry = _inside(_inside(value, "data"), "reloadRepositoryLocation")
+    loaded = _inside(entry, "locationOrLoadError")
     if entry.get("loadStatus") != "LOADED" or loaded.get("name") != location:
         reason = str(loaded.get("message") or "").strip().splitlines()
         raise BackendUnavailableError(

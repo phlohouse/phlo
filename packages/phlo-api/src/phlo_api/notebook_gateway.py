@@ -480,6 +480,8 @@ class Kernel:
     last_used: float = field(default_factory=time.time)
     # Held while the kernel's process starts or is stopped, so that never both happen.
     changing: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
+    # Counts starts and restarts: an earlier start says and stops nothing once a later one began.
+    starts: int = 0
 
     def view(self) -> dict[str, Any]:
         alive = self.process is not None and self.process.poll() is None
@@ -548,26 +550,33 @@ class KernelHost:
         task.add_done_callback(self._tasks.discard)
 
     async def _bring_up(self, kernel: Kernel) -> None:
+        start = kernel.starts
+
+        def overtaken() -> bool:
+            return self._stopped(kernel) or kernel.starts != start
+
         try:
             if kernel.packages:
                 await self._ensure_environment(kernel.packages)
-                kernel.state = "starting"
             async with kernel.changing:
-                if self._stopped(kernel):
+                if overtaken():
                     return
+                kernel.state = "starting"
                 await asyncio.to_thread(self._launch, kernel)
             await self._wait_ready(kernel)
         except Exception as exc:  # reason: any start failure is reported on the kernel
-            logger.warning("kernel_start_failed", extra={"kernel": kernel.id})
-            kernel.state = "failed"
-            kernel.message = str(exc)[-2000:] or "The kernel did not start."
             async with kernel.changing:
-                # Once stopped, its user may already belong to another kernel.
-                if not self._stopped(kernel):
-                    await asyncio.to_thread(self.launcher.reap, kernel)
+                # Its user may already belong to another kernel, or its process to a restart.
+                if overtaken():
+                    return
+                logger.warning("kernel_start_failed", extra={"kernel": kernel.id})
+                kernel.state = "failed"
+                kernel.message = str(exc)[-2000:] or "The kernel did not start."
+                await asyncio.to_thread(self.launcher.reap, kernel)
             return
-        kernel.state = "ready"
-        kernel.message = None
+        if not overtaken():
+            kernel.state = "ready"
+            kernel.message = None
 
     def _stopped(self, kernel: Kernel) -> bool:
         return self.kernels.get(kernel.id) is not kernel
@@ -634,6 +643,7 @@ class KernelHost:
         async with kernel.changing:
             if self._stopped(kernel):
                 raise HostError(404, "kernel_not_found", "No such kernel.")
+            kernel.starts += 1
             await asyncio.to_thread(self.launcher.reap, kernel)
             kernel.process = None
             kernel.connection = None

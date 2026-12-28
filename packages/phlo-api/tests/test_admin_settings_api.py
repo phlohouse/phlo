@@ -297,7 +297,8 @@ def test_the_same_key_for_another_account_and_an_old_version_conflict(access, mo
         return access.post(where, json={"name": name, "roles": ["viewer"]}, headers=headers)
 
     assert make(" ").status_code == 422
-    account = make("report").json()["account"]
+    assert make("\x1c").status_code == 422
+    account = make(" report ").json()["account"]
     assert make("other").status_code == 409
     old = access.delete(f"{where}/{account['subject']}", headers={"Expected-Version": "2"})
     assert old.status_code == 409

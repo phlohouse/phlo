@@ -302,6 +302,54 @@ def test_a_restart_is_a_new_process_and_a_stopped_kernel_has_none(launcher) -> N
     assert launcher.running() == []
 
 
+@pytest.mark.parametrize("fails", [True, False])
+def test_a_start_that_a_restart_overtook_leaves_the_new_process_alone(
+    launcher, monkeypatch, fails: bool
+) -> None:
+    host = KernelHost(launcher)
+
+    async def scenario() -> None:
+        ends = [asyncio.Event(), asyncio.Event()]
+        waiting = iter(ends)
+
+        async def wait(self: KernelHost, kernel: gateway.Kernel) -> None:
+            mine = next(waiting)
+            await mine.wait()
+            if fails and mine is ends[0]:
+                raise RuntimeError("Kernel died before replying to kernel_info")
+
+        monkeypatch.setattr(KernelHost, "_wait_ready", wait)
+        kernel = await host.start(ID, [])
+        while kernel.process is None:
+            await asyncio.sleep(0)
+        restarting = asyncio.ensure_future(host.restart(kernel))
+        while len(launcher.spawned) < 2:
+            await asyncio.sleep(0)
+        ends[0].set()
+        await _settled(host)
+        assert (kernel.view()["state"], kernel.message) == ("starting", None)
+        ends[1].set()
+        await restarting
+        assert kernel.view()["state"] == "ready"
+
+    asyncio.run(scenario())
+    assert launcher.reaped == [ID]
+    assert launcher.running() == [ID]
+
+
+def test_two_restarts_at_once_leave_one_process(launcher) -> None:
+    host = KernelHost(launcher)
+
+    async def scenario() -> None:
+        kernel = await _started(host)
+        await asyncio.gather(host.restart(kernel), host.restart(kernel))
+        assert kernel.view()["state"] == "ready"
+        assert kernel.process is launcher.spawned[-1][2]
+
+    asyncio.run(scenario())
+    assert launcher.running() == [ID]
+
+
 def test_only_kernels_left_idle_are_stopped(launcher, monkeypatch) -> None:
     now = [1_000_000.0]
     monkeypatch.setattr(gateway, "time", SimpleNamespace(**vars(time) | {"time": lambda: now[0]}))
