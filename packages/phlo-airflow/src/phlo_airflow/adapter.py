@@ -7,7 +7,8 @@ DAG file Airflow parses puts them in its globals (see :mod:`phlo_airflow.loader`
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
+from datetime import datetime
 from typing import Any
 
 from phlo.capabilities.interfaces import HeldProject
@@ -50,6 +51,12 @@ class AirflowOrchestratorAdapter(OrchestratorAdapterPlugin):
         from phlo_airflow.load_history import list_loads
 
         return list_loads()
+
+    def newest_loads(self, assets: Collection[str]) -> dict[str, datetime]:
+        """When each asset last wrote something, for a task (``NewestLoads``)."""
+        from phlo_airflow.load_history import newest_loads
+
+        return newest_loads(assets)
 
     def accept_loads(self, loads: Sequence[AssetLoad]) -> int:
         """Record another orchestrator's loads without running anything (``LoadHistory``)."""

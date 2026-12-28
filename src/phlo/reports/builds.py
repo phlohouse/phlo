@@ -11,12 +11,13 @@ from __future__ import annotations
 import json
 import shutil
 import time
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from phlo.capabilities.load_history import NewestLoads
 from phlo.capabilities.registry import assets_read_through, get_capability_registry
 from phlo.capabilities.report_renderers import ReportInvalid, ReportOutline, ReportRenderer
 from phlo.capabilities.runtime import routing_from_context
@@ -279,15 +280,19 @@ _history: tuple[float, dict[str, datetime]] = (0.0, {})
 def _loads(tables: Iterable[str]) -> dict[str, datetime]:
     """When each asset that writes ``tables`` last wrote something that readers can see."""
     keys = {key for table in tables for key in assets_read_through(table)}
-    newest = _newest_loads() if keys else {}
+    newest = _newest_loads(keys) if keys else {}
     return {key: newest[key] for key in sorted(keys) if key in newest}
 
 
-def _newest_loads() -> dict[str, datetime]:
-    """Every asset's newest load. Kept for a moment, since each report asks for them."""
+def _newest_loads(assets: Collection[str]) -> dict[str, datetime]:
+    """The newest load of at least these assets. A list of all is kept for a moment."""
     global _history
     from phlo.operations.run_history import load_history_of
+    from phlo.orchestrators.selection import get_active_orchestrator
 
+    adapter = get_active_orchestrator()
+    if isinstance(adapter, NewestLoads):
+        return adapter.newest_loads(assets)
     read, found = _history
     if time.monotonic() - read < _LOOK_EVERY / 2 and read:
         return found

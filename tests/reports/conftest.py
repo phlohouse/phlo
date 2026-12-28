@@ -156,7 +156,7 @@ def project(tmp_path, monkeypatch):
     register_capability("report_renderer", ReportRendererSpec(name="lines", provider=Renderer()))
     project = Project(tmp_path, connection)
     project.settings("")
-    monkeypatch.setattr(built, "_newest_loads", lambda: project.loads)
+    monkeypatch.setattr(built, "_newest_loads", lambda _assets: project.loads)
     yield project
     connection.close()
     for family, specs in previous.items():

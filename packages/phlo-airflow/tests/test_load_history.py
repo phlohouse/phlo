@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
-from phlo.capabilities.load_history import AssetLoad, LoadHistory, NoLoadHistory
+from phlo.capabilities.load_history import AssetLoad, LoadHistory, NewestLoads, NoLoadHistory
 from phlo.capabilities.specs import (
     AssetCheckSpec,
     AssetSpec,
@@ -181,3 +181,76 @@ def test_a_machine_without_airflow_has_no_history(monkeypatch: pytest.MonkeyPatc
     monkeypatch.delenv("AIRFLOW__DATABASE__SQL_ALCHEMY_CONN", raising=False)
     with pytest.raises(NoLoadHistory, match="not set up on this machine"):
         load_history.list_loads()
+
+
+@pytest.fixture
+def inside_a_task(airflow_db, monkeypatch):
+    """What a task has: no database, and a supervisor that answers from the tables."""
+    from airflow.models.asset import AssetEvent, AssetModel
+    from airflow.sdk.api.datamodels._generated import AssetEventResponse, AssetResponse
+    from airflow.sdk.execution_time import comms, task_runner
+    from sqlalchemy import select
+
+    class Supervisor:
+        def send(self, asked):
+            if isinstance(asked, comms.PutVariable):
+                kept[asked.key] = asked.value
+                return None
+            if isinstance(asked, comms.GetVariable):
+                if asked.key in kept:
+                    return comms.VariableResult(key=asked.key, value=kept[asked.key])
+                return comms.ErrorResponse(error=ErrorType.VARIABLE_NOT_FOUND)
+            assert isinstance(asked, comms.GetAssetEventByAsset) and asked.limit
+            rows = airflow_db.scalars(
+                select(AssetEvent)
+                .join(AssetModel, AssetModel.id == AssetEvent.asset_id)
+                .where(AssetModel.uri == asked.uri)
+                .order_by(
+                    AssetEvent.timestamp.asc() if asked.ascending else AssetEvent.timestamp.desc()
+                )
+                .limit(asked.limit)
+            )
+            return comms.AssetEventsResult(
+                asset_events=[
+                    AssetEventResponse(
+                        id=row.id,
+                        timestamp=row.timestamp.replace(tzinfo=UTC),
+                        extra=row.extra,
+                        asset=AssetResponse(name=asked.name, uri=asked.uri, group="phlo"),
+                        created_dagruns=[],
+                        source_dag_id=row.source_dag_id,
+                        source_run_id=row.source_run_id,
+                    )
+                    for row in rows
+                ]
+            )
+
+    from airflow.sdk.exceptions import ErrorType
+
+    kept: dict[str, str] = {}
+    monkeypatch.setattr(task_runner, "SUPERVISOR_COMMS", Supervisor(), raising=False)
+
+
+def test_a_task_learns_when_assets_last_wrote_what_readers_see(
+    airflow_db, inside_a_task, monkeypatch
+):
+    ours = {"source_dag_id": "phlo_orders", "source_run_id": "a"}
+    _event(airflow_db, "orders", FIRST, extra=_own_write("2026-01-01"), **ours)
+    waiting = descriptor.write_extra(metadata={}, partition="2026-01-02", ref="batch")
+    _event(airflow_db, "orders", LATER, extra=waiting, **ours)
+    _event(airflow_db, "revenue", FIRST, extra={}, source_dag_id=None, source_run_id=None)
+    monkeypatch.setattr(load_history.WapEvidence, "is_unpublished", lambda _self, ref: bool(ref))
+
+    adapter = AirflowOrchestratorAdapter()
+    assert isinstance(adapter, NewestLoads)
+    assert adapter.newest_loads(["orders", "revenue", "never"]) == {"orders": FIRST}
+    # Once the batch is published, its write is the newest.
+    monkeypatch.setattr(load_history.WapEvidence, "is_unpublished", lambda _self, _ref: False)
+    assert adapter.newest_loads(["orders"]) == {"orders": LATER}
+
+
+def test_a_task_learns_of_a_write_whose_check_failed(inside_a_task):
+    before = datetime.now(UTC)
+    write = {"asset": "orders", "partition": None}
+    execution._record_failed_writes(_runtime("main", {}), [write])
+    assert before <= load_history.newest_loads(["orders"])["orders"] <= datetime.now(UTC)

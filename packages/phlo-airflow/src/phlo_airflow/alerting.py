@@ -25,6 +25,7 @@ logger = get_logger(__name__)
 _CANCELLED = "phlo_cancelled"
 _ERROR_LIMIT = 1500
 _MATERIALIZED_PREFIX = "phlo_materialized__"
+_FAILED_WRITE_PREFIX = "phlo_failed_write__"
 _WATCH_PREFIX = "phlo_watch_cursor__"
 _UNANSWERED_PREFIX = "phlo_watch_unanswered__"
 
@@ -118,11 +119,20 @@ def check_failed(asset_key: str, check_name: str, run_id: str | None, message: s
 
 def record_materialized(asset_key: str, at: datetime | None = None) -> None:
     """Remember when ``asset_key`` last materialized, for the freshness check."""
+    _record(_MATERIALIZED_PREFIX, asset_key, at)
+
+
+def record_failed_write(asset_key: str) -> None:
+    """Remember that a task which failed did write ``asset_key``; Airflow has no event for it."""
+    _record(_FAILED_WRITE_PREFIX, asset_key)
+
+
+def _record(prefix: str, asset_key: str, at: datetime | None = None) -> None:
     from airflow.sdk import Variable
 
     moment = (at or datetime.now(UTC)).astimezone(UTC).isoformat()
     try:
-        Variable.set(_variable_key(_MATERIALIZED_PREFIX, asset_key), moment)
+        Variable.set(_variable_key(prefix, asset_key), moment)
     except Exception as exc:  # noqa: BLE001  # reason: bookkeeping must not fail a successful run
         logger.warning("airflow_materialized_record_failed", asset_key=asset_key, error=str(exc))
 
@@ -140,9 +150,18 @@ def store_materialized(session: Any, asset_key: str, at: datetime) -> None:
 
 def last_materialized(asset_key: str) -> datetime | None:
     """When ``asset_key`` last materialized on Airflow, if it has."""
+    return _recorded(_MATERIALIZED_PREFIX, asset_key)
+
+
+def last_failed_write(asset_key: str) -> datetime | None:
+    """When a task that then failed last wrote ``asset_key``, if one has."""
+    return _recorded(_FAILED_WRITE_PREFIX, asset_key)
+
+
+def _recorded(prefix: str, asset_key: str) -> datetime | None:
     from airflow.sdk import Variable
 
-    value = Variable.get(_variable_key(_MATERIALIZED_PREFIX, asset_key), default=None)
+    value = Variable.get(_variable_key(prefix, asset_key), default=None)
     if not value:
         return None
     try:

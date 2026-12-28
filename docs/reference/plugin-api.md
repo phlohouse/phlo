@@ -431,7 +431,7 @@ An orchestrator can do more. Each of these is a class with a few methods, and ea
 | `InterruptedRuns` | `interrupted_runs` | Runs whose process was killed: `phlo logs` and `phlo why` then say so, with the command that carries them on |
 | `LoadHistory` | `list_loads`, `accept_loads` | [`phlo migrate history`](../guides/move-between-stacks.md) |
 
-`OrchestratorReadModel` is in [`phlo.capabilities.orchestrator_reads`](../../src/phlo/capabilities/orchestrator_reads.py), and its `features` say which parts you have. `ProjectReadTimes` is there too, and belongs on the same class. `LoadHistory` is in [`phlo.capabilities.load_history`](../../src/phlo/capabilities/load_history.py). The others are in `phlo.capabilities.interfaces`.
+`OrchestratorReadModel` is in [`phlo.capabilities.orchestrator_reads`](../../src/phlo/capabilities/orchestrator_reads.py), and its `features` say which parts you have. `ProjectReadTimes` is there too, and belongs on the same class. `LoadHistory` is in [`phlo.capabilities.load_history`](../../src/phlo/capabilities/load_history.py), and so is `NewestLoads`, for an orchestrator whose runs cannot read its whole history. The others are in `phlo.capabilities.interfaces`.
 
 To add ready-made definitions, such as a Dagster sensor, to an existing orchestrator, use `OrchestratorExtensionPlugin`. For Dagster, register it in the group `phlo.plugins.dagster`:
 
