@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from phlo.capabilities.asset_roles import FULL_REFRESH_TAG, SUPPORTED, tag_list_declares
+from phlo.orchestrators.asset_selection import SelectionError
+from phlo.orchestrators.turned_off import TURNED_OFF_TAG, leave_out
 
 from phlo_dagster.operations import _graphql
 from phlo_dagster.selection import selection_terms, unmatched_term
@@ -56,12 +58,14 @@ class WapSelection:
     share one partitioning, so one partition key applies to all of them. The
     other selected assets are unpartitioned and are rebuilt whole in the same
     run, as Dagster does without WAP. ``refreshable_keys`` declare that they can
-    rebuild their whole table on request.
+    rebuild their whole table on request. ``left_out`` are those that the selection
+    names in passing and that are turned off.
     """
 
     keys: tuple[str, ...]
     partitioned_keys: tuple[str, ...] = ()
     refreshable_keys: tuple[str, ...] = ()
+    left_out: tuple[str, ...] = ()
 
     @property
     def partitioned(self) -> bool:
@@ -150,6 +154,14 @@ def resolve_selection_from_nodes(
     keys = tuple(sorted(key.to_user_string() for key in resolved))
     if unmatched is not None:
         raise WapSelectionError(f"{unmatched!r} selects no assets")
+    off = {
+        key for key in keys if tag_list_declares(by_key[key].get("tags"), TURNED_OFF_TAG, "true")
+    }
+    try:
+        left, left_out = leave_out(selection, keys, off)
+    except SelectionError as refused:
+        raise WapSelectionError(str(refused)) from refused
+    keys = tuple(left)
     partitioned = {
         key: str((by_key[key].get("partitionDefinition") or {}).get("description") or "")
         for key in keys
@@ -172,6 +184,7 @@ def resolve_selection_from_nodes(
             for key in keys
             if tag_list_declares(by_key[key].get("tags"), FULL_REFRESH_TAG, SUPPORTED)
         ),
+        left_out=tuple(left_out),
     )
 
 

@@ -117,6 +117,10 @@ cli.add_command(doctor_cmd)
 cli.add_command(support_group)
 
 _BUILTIN_COMMANDS = {
+    "assets": (
+        "phlo.cli.commands.assets:assets_group",
+        "List the project's assets, and turn them off and on.",
+    ),
     "approved": (
         "phlo.cli.commands.approved:approved_group",
         "Do what someone approved on a page of Observatory.",

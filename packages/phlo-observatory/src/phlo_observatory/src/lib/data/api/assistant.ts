@@ -588,6 +588,23 @@ export const saveDescriptions = createServerFn({ method: 'POST' })
     }),
   )
 
+/** Turns tables, or everything that a job updates, off or on again. */
+export const saveTurnedOff = createServerFn({ method: 'POST' })
+  .validator(
+    inEnv.extend({
+      asset_ids: z.array(name).max(500).optional(),
+      job_id: name.optional(),
+      turned_off: z.boolean(),
+    }),
+  )
+  .handler(({ data: { env, ...body } }) =>
+    phloApi(`api/v1/turned-off?${query({ env })}`, savedWordsSchema, {
+      env,
+      body,
+      timeoutMs: 120_000,
+    }),
+  )
+
 export const saveMetricDescriptions = createServerFn({ method: 'POST' })
   .validator(
     inEnv.extend({

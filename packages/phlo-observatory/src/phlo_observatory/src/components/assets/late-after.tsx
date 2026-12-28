@@ -27,16 +27,18 @@ export const LateAfterOf = ({
 }: {
   env: Env
   about: TableAbout
-}) => (
-  <LateAfter
-    env={env}
-    table={table.asset_id}
-    seconds={table.late_after_seconds}
-    from={table.late_after_from}
-    // Without a schedule either, nothing says when it is late.
-    missing={!table.late_after_seconds && !next}
-  />
-)
+}) =>
+  // Nobody waits for one that is off.
+  table.state === 'off' ? null : (
+    <LateAfter
+      env={env}
+      table={table.asset_id}
+      seconds={table.late_after_seconds}
+      from={table.late_after_from}
+      // Without a schedule either, nothing says when it is late.
+      missing={!table.late_after_seconds && !next}
+    />
+  )
 
 /** The button for it. The page says beside it how the table is doing. */
 export function LateAfter({

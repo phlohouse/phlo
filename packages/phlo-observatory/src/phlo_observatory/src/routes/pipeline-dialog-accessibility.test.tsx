@@ -25,6 +25,7 @@ const pipelineData = {
     source: null,
     feeds_batch_release: false,
     selected_assets: [],
+    turned_off: [],
   },
   runs: [],
   schedules: [],

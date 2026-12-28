@@ -236,7 +236,7 @@ columns:
   revenue: What customers paid, without the orders they sent back.
 ```
 
-A file in `descriptions/` can also say [who owns the table](govern-a-dataset.md#name-an-owner-in-observatory), as `owner`. It can also say [when the table counts as late](../concepts/freshness-and-service-levels.md#how-phlo-does-it), as `freshness_hours`.
+A file in `descriptions/` can also say [who owns the table](govern-a-dataset.md#name-an-owner-in-observatory), as `owner`. It can also say [when the table counts as late](../concepts/freshness-and-service-levels.md#how-phlo-does-it), as `freshness_hours`, and that an asset [is turned off](../concepts/assets-partitions-and-schedules.md#turn-an-asset-off), as `turned_off`.
 
 You can edit these files yourself and commit them. If you [require a review](change-a-model.md#require-a-review), a new description waits for one.
 

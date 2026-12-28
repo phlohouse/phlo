@@ -504,6 +504,7 @@ class LoadLimit:
 
     hours: tuple[int, int] | None = None
     cron: str | None = None
+    turned_off: bool = False
 
     @classmethod
     def of(cls, definition: dict[str, Any], name: str) -> "LoadLimit":
@@ -514,6 +515,8 @@ class LoadLimit:
             if isinstance(entry, dict)
         }
         said = described(resolve_project_root(), found.get("phlo/relation"), name)
+        if said is not None and said.turned_off:
+            return cls(turned_off=True)
         hours = found.get(FRESHNESS_METADATA)
         warn, fail = json.loads(hours) if hours else (0, 0)
         if said is not None and said.freshness_hours is not None:
@@ -523,7 +526,12 @@ class LoadLimit:
 
 def _check_if_stale(last_run: dict[str, Any] | None, limit: LoadLimit) -> bool:
     """Whether the asset needs a look: it failed, never loaded, or is past its own limit."""
-    return _get_freshness_indicator(last_run, limit) not in {"fresh", "warning", "no_limit"}
+    return _get_freshness_indicator(last_run, limit) not in {
+        "fresh",
+        "warning",
+        "no_limit",
+        "turned_off",
+    }
 
 
 def _written_at(last_run: dict[str, Any]) -> datetime | None:
@@ -535,6 +543,8 @@ def _written_at(last_run: dict[str, Any]) -> datetime | None:
 
 def _get_freshness_indicator(last_run: dict[str, Any] | None, limit: LoadLimit) -> str:
     """``fresh``, ``warning``, ``stale`` or ``no_limit``, or why there is nothing to judge."""
+    if limit.turned_off:
+        return "turned_off"
     if not last_run:
         return "never_run"
 
@@ -730,6 +740,7 @@ _FRESHNESS_CELLS = {
     "fresh": "[green]Fresh[/green]",
     "warning": "[yellow]Getting old[/yellow]",
     "no_limit": "[dim]—[/dim]",
+    "turned_off": "[dim]Turned off[/dim]",
     "stale": "[red]Stale[/red]",
     "failed": "[red]Failed[/red]",
     "unknown": "[dim]— unknown[/dim]",

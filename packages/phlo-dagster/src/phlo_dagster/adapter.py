@@ -58,7 +58,7 @@ from phlo._correlation import resolve_project_identity
 from phlo.capabilities.full_refresh import is_full_refresh
 from phlo.capabilities.interfaces import HeldProject, PrivateRunResult
 from phlo.capabilities.load_history import AssetLoad
-from phlo.capabilities.refs import is_wap_ref
+from phlo.capabilities.refs import is_try_ref, is_wap_ref
 from phlo.capabilities.runtime import (
     DataInterval,
     RuntimeContext,
@@ -95,6 +95,7 @@ from phlo.orchestrators.execution import (
     verify_private_run,
 )
 from phlo.orchestrators.partition_keys import DAILY_START_DATE, partition_timezone
+from phlo.orchestrators.turned_off import still_on
 from phlo.orchestrators.wap.launch import bind_wap_audit
 from phlo.plugins.base import OrchestratorAdapterPlugin, PluginMetadata
 from phlo.runs.capture import capture_user_output, describe_error
@@ -586,6 +587,7 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
         )
         def _asset_fn(context) -> Iterable[Any]:
             # No docstring: Dagster would show it as the description of a table that has none.
+            _may_still_run(context, [spec])
             yield from _execute_asset(context, spec)
 
         return _asset_fn
@@ -950,6 +952,7 @@ def _build_group(group: RunGroupSpec, members: list[AssetSpec]) -> dg.AssetsDefi
             for spec in members
             if asset_key_from_string(spec.key) in context.selected_asset_keys
         }
+        selected = {spec.key: spec for spec in _may_still_run(context, list(selected.values()))}
         runtimes = {key: _asset_runtime(context, spec) for key, spec in selected.items()}
         runtime = replace(next(iter(runtimes.values())), group_execution=True)
         graph = {key: set(spec.deps) & selected.keys() for key, spec in selected.items()}
@@ -991,6 +994,16 @@ def _build_group(group: RunGroupSpec, members: list[AssetSpec]) -> dg.AssetsDefi
 def _verify_isolated_write(runtime: DagsterRuntime, spec: AssetSpec) -> bool:
     """Validate the source-owned contract before bypassing promotion-only WAP checks."""
     return verify_isolated_write(spec, runtime.tags)
+
+
+def _may_still_run(context: Any, members: list[AssetSpec]) -> list[AssetSpec]:
+    """The assets that nobody has turned off. A private copy may have them all."""
+    if is_try_ref(runtime_ref_from_tags(context.run.tags)):
+        return members
+    try:
+        return still_on(members)
+    except PhloConfigError as refused:
+        raise dg.Failure(description=str(refused), allow_retries=False) from refused
 
 
 def _asset_runtime(context: dg.AssetExecutionContext, spec: AssetSpec) -> DagsterRuntime:

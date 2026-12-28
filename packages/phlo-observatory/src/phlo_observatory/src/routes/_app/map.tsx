@@ -248,19 +248,21 @@ function PickedTable({
               >
                 Open
               </Link>
-              <Link
-                to="/assets/$assetId"
-                params={{ assetId: id }}
-                search={{ env, dialog: 'materialize' }}
-                title={
-                  table.kind === 'file'
-                    ? 'Write it again'
-                    : 'Run it and what it feeds'
-                }
-                className={buttonVariants({ variant: 'outline' })}
-              >
-                <PlayIcon /> Run
-              </Link>
+              {table.state === 'off' ? null : (
+                <Link
+                  to="/assets/$assetId"
+                  params={{ assetId: id }}
+                  search={{ env, dialog: 'materialize' }}
+                  title={
+                    table.kind === 'file'
+                      ? 'Write it again'
+                      : 'Run it and what it feeds'
+                  }
+                  className={buttonVariants({ variant: 'outline' })}
+                >
+                  <PlayIcon /> Run
+                </Link>
+              )}
             </>
           ) : null
         }

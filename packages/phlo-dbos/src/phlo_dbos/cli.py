@@ -265,8 +265,8 @@ def _materialize(
     from phlo.orchestrators.asset_selection import (
         SelectionError,
         plan_full_refresh,
-        resolve_selection,
     )
+    from phlo.orchestrators.turned_off import left_out_words, resolve_launch
 
     from phlo_dbos import engine
     from phlo_dbos.project import load_project, plan_launch
@@ -275,7 +275,7 @@ def _materialize(
         project = load_project()
     launch_id = uuid.uuid4().hex
     try:
-        keys = resolve_selection(selection, list(project.assets.values()))
+        keys, left_out = resolve_launch(selection, list(project.assets.values()))
         if full_refresh:
             able = {key for key, spec in project.assets.items() if supports_full_refresh(spec)}
             tags = {**tags, **plan_full_refresh(keys, able)}
@@ -290,13 +290,15 @@ def _materialize(
         )
     except SelectionError as exc:
         raise click.UsageError(str(exc)) from exc
+    warnings = [left_out_words(left_out)] if left_out else []
+    if warnings and not output_json:
+        click.echo(warnings[0], err=True)
     if dry_run:
         return _show_plan(
             selection, partitions, plan, full_refresh=full_refresh, output_json=output_json
         ), 0
     if full_refresh and not output_json:
         click.echo(f"Rebuilding from scratch: {', '.join(keys)}")
-    warnings: list[str] = []
     if refresh:
         with engine.interrupt_kept():
             _refresh_contracts(keys, warnings, quiet=output_json)
@@ -389,13 +391,20 @@ _FRESHNESS_WORDS = {
     "fresh": "fresh",
     "warning": "getting old",
     "stale": "stale",
+    "turned_off": "turned off",
 }
+
+
+_NOTHING_WRONG = frozenset({"fresh", "warning", "no_limit", "turned_off"})
 
 
 def _freshness(spec: Any, state: str | None, loaded: float | None) -> str:
     """How the table stands by its own limit, or why there is nothing to judge."""
     from phlo.orchestrators.asset_schedules import freshness, with_named_limits
+    from phlo.orchestrators.turned_off import is_turned_off
 
+    if spec is not None and is_turned_off(spec):
+        return "turned_off"
     if state == "failed":
         return "failed"
     if loaded is None:
@@ -642,7 +651,7 @@ def status(ctx: click.Context, stale: bool, output_json: bool) -> None:
             }
         )
     if stale:
-        rows = [row for row in rows if row["freshness"] not in {"fresh", "warning", "no_limit"}]
+        rows = [row for row in rows if row["freshness"] not in _NOTHING_WRONG]
     if output_json:
         click.echo(
             json_envelope(

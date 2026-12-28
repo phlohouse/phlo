@@ -92,6 +92,12 @@ export function arrival(
   const never = `It was never ${words.doing}`
   const at = table.updated_at ? moment(table.updated_at, zone, now) : null
   const next = next_at ? moment(next_at, zone, now) : null
+  if (table.state === 'off')
+    return {
+      tone: 'neutral',
+      words: 'It’s turned off',
+      more: at ? `${words.did} ${at}` : never,
+    }
   if (table.state === 'stopped') {
     const more = at ? `${words.did} ${at}` : never
     return stop?.retrying

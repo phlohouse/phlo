@@ -1,0 +1,88 @@
+"""``phlo assets`` turns assets off and on in the project's files."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from click.testing import CliRunner, Result
+
+from phlo.cli.commands import assets, exports
+from phlo.descriptions import described
+
+ASSETS = """\
+from phlo.capabilities import AssetSpec, RunSpec, register_capability
+
+for key, deps, cron in (
+    ("orders", [], "0 6 * * *"),
+    ("sales", ["orders"], "0 6 * * *"),
+    ("report", ["sales"], None),
+):
+    run = RunSpec(fn=lambda _runtime: [], cron=cron)
+    register_capability("asset", AssetSpec(key, None, None, deps=deps, run=run))
+"""
+
+
+@pytest.fixture
+def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    (tmp_path / "phlo.yaml").write_text("name: shop\n")
+    (tmp_path / "workflows").mkdir()
+    (tmp_path / "workflows/shop.py").write_text(ASSETS)
+    # Reads the assets here, not in a process of its own.
+    monkeypatch.setattr(assets, "known_assets", assets._described)
+    monkeypatch.setattr(exports, "reload_orchestrator", lambda: None)
+    return tmp_path
+
+
+def _run(*arguments: str, code: int = 0) -> Result:
+    result = CliRunner().invoke(assets.assets_group, list(arguments))
+    assert result.exit_code == code, result.output
+    return result
+
+
+def _off(project: Path) -> list[str]:
+    return [
+        key
+        for key in ("orders", "report", "sales")
+        if (found := described(project, key)) and found.turned_off
+    ]
+
+
+def test_an_asset_goes_off_and_on(project: Path) -> None:
+    said = _run("off", "sales").output
+    assert said == "sales is off\nTo turn it on: phlo assets on sales\n"
+    assert (project / "descriptions/sales.yml").read_text() == "table: sales\nturned_off: true\n"
+    listed = json.loads(_run("list", "--off", "--local", "--json").stdout)["data"]["assets"]
+    assert [(row["asset"], row["cron"]) for row in listed] == [("sales", "0 6 * * *")]
+    assert "sales   off    0 6 * * *" in _run("list", "--local").output
+
+    assert "sales is already off" in _run("off", "sales").output
+    assert _run("on", "sales").output == "sales is on\n"
+    assert _off(project) == []
+    assert _run("list", "--off", "--local").output == "Nothing is turned off.\n"
+
+
+def test_a_whole_schedule_goes_off_and_on(project: Path) -> None:
+    result = json.loads(_run("off", "--cron", "0  6 * * *", "--json").stdout)["data"]
+    assert result == {
+        "turned": "off",
+        "assets": ["orders", "sales"],
+        "changed": ["orders", "sales"],
+    }
+    # The schedule is still known, though nothing is on it now.
+    _run("on", "--cron", "0 6 * * *")
+    assert _off(project) == []
+
+
+def test_a_selection_chooses_them(project: Path) -> None:
+    _run("off", "sales+")
+    assert _off(project) == ["report", "sales"]
+
+
+def test_a_name_that_is_wrong_changes_nothing(project: Path) -> None:
+    for arguments in (("slaes",), (), ("sales", "--cron", "0 6 * * *"), ("--cron", "0 7 * * *")):
+        _run("off", *arguments, code=1)
+    assert not (project / "descriptions").exists()

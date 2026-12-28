@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 333,
+  "endpoint_count": 334,
   "endpoints": [
     {
       "deprecated": false,
@@ -3447,6 +3447,17 @@
       "summary": "V1 Trino Query Completed",
       "tags": [
         "v1 usage"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Turn assets or a whole job off, so that nothing runs them, or on again.",
+      "method": "POST",
+      "operation_id": "v1_turned_off_save_api_v1_turned_off_post",
+      "path": "/api/v1/turned-off",
+      "summary": "V1 Turned Off Save",
+      "tags": [
+        "v1 descriptions"
       ]
     },
     {

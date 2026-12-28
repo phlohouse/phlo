@@ -69,7 +69,9 @@ def execution(monkeypatch):
 def _execute(fn, **kwargs):
     spec = AssetSpec(key="raw.orders", group=None, description=None, run=RunSpec(fn=fn), **kwargs)
     execute = adapter.DagsterOrchestratorAdapter()._build_asset(spec)
-    context = SimpleNamespace(run=SimpleNamespace(run_id="physical-run"), has_partition_key=False)
+    context = SimpleNamespace(
+        run=SimpleNamespace(run_id="physical-run", tags={}), has_partition_key=False
+    )
     return execute(context)
 
 
@@ -1026,3 +1028,31 @@ def test_a_schedule_waits_for_what_the_same_schedule_loads() -> None:
         cursor = result.cursor
         requested.append(result.get_num_requested(dg.AssetKey("model")))
     assert requested == [0, 0, 0, 1]
+
+
+def test_an_asset_turned_off_after_the_launch_is_not_written(turn_off):
+    seen: list[object] = []
+
+    def run(_runtime, selected):
+        seen.append(selected)
+        return RunGroupResult({key: [MaterializeResult(status="success")] for key in selected})
+
+    group = RunGroupSpec(name="tool", fn=run)
+    assets = [
+        AssetSpec("alone", None, None, run=RunSpec(fn=lambda _: seen.append("alone") or [])),
+        *(
+            AssetSpec(key, None, None, run=RunSpec(fn=lambda _: [], group=group))
+            for key in ("first", "second")
+        ),
+    ]
+    definitions = adapter.DagsterOrchestratorAdapter().build_definitions(
+        assets=assets, checks=[], resources=[]
+    )
+    job = definitions.resolve_implicit_global_asset_job_def()
+    turn_off("alone", "second")
+    result = job.execute_in_process(raise_on_error=False)
+    assert seen == [frozenset({"first"})]
+    built = {e.asset_key.to_user_string() for e in result.get_asset_materialization_events()}
+    assert built == {"first"}
+    (failure,) = [e for e in result.all_events if e.event_type_value == "STEP_FAILURE"]
+    assert "alone is turned off, so nothing runs it" in str(failure.step_failure_data)

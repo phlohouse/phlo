@@ -51,6 +51,7 @@ describe('source authoring inputs', () => {
       owners: [],
       source: null,
       feeds_batch_release: false,
+      turned_off: [],
     }
     expect(
       sourceJobIds(source, [

@@ -61,11 +61,12 @@ _SHOWN_TEAMS = 7
 _NAMED = 200
 
 Sort = Literal["used", "name", "updated"]
-Standing = Literal["attention", "ready", "never_loaded"]
+Standing = Literal["attention", "ready", "never_loaded", "off"]
 STANDINGS: Mapping[Standing, frozenset[TableStanding]] = {
     "attention": frozenset({"stopped", "late"}),
     "ready": frozenset({"up_to_date"}),
     "never_loaded": frozenset({"never_loaded"}),
+    "off": frozenset({"off"}),
 }
 
 
@@ -143,6 +144,8 @@ class TablePage(WireModel):
     total: int = Field(ge=0)
     attention: int = Field(ge=0)
     never_loaded: int = Field(ge=0)
+    # Tables and exports that someone turned off.
+    off: int = Field(ge=0)
     # How many exports there are, which none of the other numbers count.
     files: int = Field(ge=0)
     teams: list[TeamOfTables]
@@ -377,6 +380,7 @@ async def v1_tables(
         total=len(only_tables),
         attention=sum(row.attention for row in teams),
         never_loaded=sum(scene.standing(asset) == "never_loaded" for asset in only_tables),
+        off=sum(table.turned_off for table in scene.tables.values()),
         files=len(scene.tables) - len(only_tables),
         teams=teams,
         layers=[
@@ -454,7 +458,7 @@ async def v1_table_about(
         if stop is not None and stop.state not in activity.OVER
         else None,
         runs=[_table_run(seen, table) for seen in tried[:_LATEST_RUNS]],
-        next_at=next_at,
+        next_at=None if scene.tables[table].turned_off else next_at,
     )
 
 

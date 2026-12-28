@@ -215,6 +215,7 @@ def schedules(lakehouse, monkeypatch: pytest.MonkeyPatch) -> Callable[..., Any]:
 
         monkeypatch.setattr(v1_jobs, "_job_data", job_data)
         monkeypatch.setattr(v1_jobs, "_schedules", list)
+        monkeypatch.setattr(v1_jobs, "turned_off_in", lambda _jobs: set())
         return http
 
     return use

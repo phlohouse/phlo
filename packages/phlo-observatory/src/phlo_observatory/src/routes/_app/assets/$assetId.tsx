@@ -19,7 +19,7 @@ import { Tabs, TabsContent } from '@/components/ui/tabs'
 const searchSchema = z.object({
   tab: assetTabSchema.default('overview').catch('overview'),
   dialog: z
-    .enum(['materialize', 'backfill', 'audit'])
+    .enum(['materialize', 'backfill', 'audit', 'off'])
     .optional()
     .catch(undefined),
   /** The column that is open beside the others. */

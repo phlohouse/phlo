@@ -80,15 +80,17 @@ class TeamTables(WireModel):
     stopped: int = Field(ge=0)
     late: int = Field(ge=0)
     never_loaded: int = Field(ge=0)
+    off: int = Field(ge=0)
 
 
 class TableCounts(WireModel):
-    """Every table is counted once: stopped, late, never loaded, or up to date."""
+    """Every table is counted once: turned off, stopped, late, never loaded, or up to date."""
 
     total: int = Field(ge=0)
     stopped: int = Field(ge=0)
     late: int = Field(ge=0)
     never_loaded: int = Field(ge=0)
+    off: int = Field(ge=0)
     without_owner: int = Field(ge=0)
     without_description: int = Field(ge=0)
     teams: list[TeamTables]
@@ -197,6 +199,7 @@ def _table_counts(scene: Scene) -> TableCounts:
             stopped=states["stopped"],
             late=states["late"],
             never_loaded=states["never_loaded"],
+            off=states["off"],
         )
         for team, states in teams.items()
     ]
@@ -205,6 +208,7 @@ def _table_counts(scene: Scene) -> TableCounts:
         stopped=sum(row.stopped for row in rows),
         late=sum(row.late for row in rows),
         never_loaded=sum(row.never_loaded for row in rows),
+        off=sum(row.off for row in rows),
         without_owner=sum(not table.owned for table in tables.values()),
         without_description=sum(not table.described for table in tables.values()),
         teams=sorted(rows, key=lambda row: (-row.stopped, -row.late, row.team)),
@@ -520,6 +524,7 @@ async def v1_activity_upcoming(request: Request, env: Environment = Query()) -> 
     tables: dict[str, set[str]] = defaultdict(set)
     for (_, job), keys in assets.items():
         tables[job].update("/".join(parts) for parts in keys)
+    off = v1_jobs.turned_off_in(repositories)
     schedules = v1_jobs._schedules(repositories)
     now = datetime.now(UTC)
     turns: dict[datetime, set[str]] = defaultdict(set)
@@ -528,7 +533,7 @@ async def v1_activity_upcoming(request: Request, env: Environment = Query()) -> 
             continue
         if schedule.kind == "schedule":
             # A job that loads no tables goes by its own name.
-            loads = tables.get(schedule.job_id) or {schedule.id}
+            loads = (tables.get(schedule.job_id) or {schedule.id}) - off
             crons = [(name, schedule.cron, schedule.timezone) for name in loads]
         else:
             crons = [(asset.asset_id, asset.cron, asset.timezone) for asset in schedule.assets]

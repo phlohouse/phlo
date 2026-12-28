@@ -121,6 +121,10 @@ class TestFreshnessIndicator:
         ]
         with use_project_root(tmp_path):
             assert LoadLimit.of({"metadataEntries": entries}, "dlt_orders").hours == (6, 6)
+            (folder / "orders.yml").write_text("table: raw.orders\nturned_off: true\n")
+            off = LoadLimit.of({"metadataEntries": entries}, "dlt_orders")
+        assert _get_freshness_indicator(_loaded("failure", days=9), off) == "turned_off"
+        assert not _check_if_stale(None, off)
 
 
 class TestServiceHealth:

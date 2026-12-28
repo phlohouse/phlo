@@ -28,6 +28,7 @@ import { HiddenNotice, SampleRows } from '@/components/assets/rows'
 import { LateAfterOf } from '@/components/assets/late-after'
 import { WhatItIs } from '@/components/assets/said'
 import { OwnerOf } from '@/components/assets/table-owner'
+import { OldInputs } from '@/components/assets/turned-off'
 import { Mono, toneText } from '@/components/phlo/status'
 import { Button } from '@/components/ui/button'
 import { FactStrip, Facts } from '@/components/ui/facts'
@@ -178,6 +179,7 @@ export function OverviewPane(
           </Link>
         </Said>
       ) : null}
+      <OldInputs from={map?.built_from[0]?.tables} />
       <BlockPair>
         <Block title={rowsTitle(table.loads)}>
           <RowsByLoad table={table} zone={zone} now={now} />
@@ -312,6 +314,7 @@ export function OverviewPage({
             )}
           </Padded>
           <ListStrip title="Built from">{count(map?.built_from[0])}</ListStrip>
+          <OldInputs from={map?.built_from[0]?.tables} />
           <Padded read={parts.map}>
             {(near) => (
               <NearLines

@@ -396,3 +396,23 @@ def test_a_cancelled_run_is_told_with_a_severity_that_events_have():
 
     for outcome, severity in run_end._SEVERITY.items():
         assert Outcome(outcome) and Severity(severity)
+
+
+def test_what_is_turned_off_is_not_written(turn_off):
+    wrote: list[int] = []
+    spec = _spec(lambda ctx: wrote.append(1) or [MaterializeResult()])
+    seen: list[frozenset[str]] = []
+    group, members = _group_members(seen)
+    turn_off("orders", "stg_events")
+
+    with pytest.raises(AirflowFailException, match="orders is turned off"):
+        execution.run_asset(spec, {}, **_context())
+    assert wrote == []
+    execution.run_group(group, members, {}, **_context())
+    assert seen == [frozenset({"region_names", "events_incremental"})]
+
+    # A private copy may have it, but a tag alone does not make one.
+    private = {"tags": {"phlo/ref": "try-orders-1"}}
+    with pytest.raises(AirflowFailException, match="only through `phlo try run`"):
+        execution.run_asset(spec, {}, **_context(private))
+    assert wrote == []

@@ -50,6 +50,7 @@ function tableList(url, env) {
     total: all.length,
     attention: behind(all),
     never_loaded: 0,
+    off: 0,
     files: 0,
     teams: teams.map((name) => {
       const tables = all.filter((table) => table.team === name)
@@ -118,6 +119,7 @@ const assetOf = (name) => ({
   exported: null,
   history_scoped: true,
   load_modes: ['latest', 'backfill'],
+  turned_off: false,
   row_count: 1,
 })
 

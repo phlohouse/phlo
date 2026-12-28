@@ -58,7 +58,7 @@ _OF_ALL: Mapping[str, Mapping[str, tuple[str, ...]]] = {
     "tables": {
         "q": (),
         "team": (),
-        "state": ("attention", "ready", "never_loaded"),
+        "state": ("attention", "ready", "never_loaded", "off"),
         "layer": ("bronze", "silver", "gold"),
         "sort": ("used", "name", "updated"),
     },

@@ -17,12 +17,13 @@ export type Problem = {
 export function homeView(activity: Activity, teams: Array<string> | null) {
   const mine = (team: string) => !teams || teams.includes(team)
   const rows = activity.tables.teams.filter((row) => mine(row.team))
-  const sum = (key: 'tables' | 'stopped' | 'late' | 'never_loaded') =>
+  const sum = (key: 'tables' | 'stopped' | 'late' | 'never_loaded' | 'off') =>
     rows.reduce((total, row) => total + row[key], 0)
   const total = sum('tables')
   const stopped = sum('stopped')
   const late = sum('late')
   const neverLoaded = sum('never_loaded')
+  const off = sum('off')
   const problems: Array<Problem> = standingReasons(activity)
     .map((reason) => {
       const ours = reason.teams.filter((row) => mine(row.team))
@@ -43,7 +44,8 @@ export function homeView(activity: Activity, teams: Array<string> | null) {
     stopped,
     late,
     neverLoaded,
-    fresh: total - stopped - late - neverLoaded,
+    off,
+    fresh: total - stopped - late - neverLoaded - off,
     problems,
   }
 }
@@ -82,17 +84,30 @@ export function homeTitle(
   return 'Everything is working'
 }
 
-/** The tables that are not held up, in a sentence. */
-export function homeRest(view: HomeView) {
-  const { problems, stopped, total, fresh, late, neverLoaded } = view
-  if (!total) return 'Add a source, and its tables show up here.'
-  const parts = [
+/** How the tables that are not held up are doing, in a few words for each state. */
+function restWords({
+  problems,
+  total,
+  fresh,
+  late,
+  neverLoaded,
+  off,
+}: HomeView) {
+  return [
     fresh ? `${number(fresh)} ${are(fresh)} up to date` : '',
     late && problems.length ? `${number(late)} ${are(late)} late` : '',
     neverLoaded && neverLoaded < total
       ? `${number(neverLoaded)} ${are(neverLoaded, 'has', 'have')} never been loaded`
       : '',
+    off ? `${number(off)} ${are(off)} turned off` : '',
   ].filter(Boolean)
+}
+
+/** The tables that are not held up, in a sentence. */
+export function homeRest(view: HomeView) {
+  const { problems, stopped, total, fresh, neverLoaded } = view
+  if (!total) return 'Add a source, and its tables show up here.'
+  const parts = restWords(view)
   const them = are(total, 'it', 'them')
   if (!parts.length)
     return neverLoaded === total ? `Run ${them} once to load ${them}.` : ''

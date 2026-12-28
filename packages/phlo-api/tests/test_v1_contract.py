@@ -155,6 +155,7 @@ def test_documented_route_decisions_partition_the_mounted_inventory() -> None:
         "/api/v1/project-files/text",
         "/api/v1/assistant/test",
         "/api/v1/descriptions",
+        "/api/v1/turned-off",
         "/api/v1/semantic",
         "/api/v1/semantic/by-day",
         "/api/v1/semantic/descriptions",

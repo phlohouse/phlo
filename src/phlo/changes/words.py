@@ -30,6 +30,22 @@ def only_for_phlo(file: ChangedFile) -> bool:
     return PurePosixPath(file.path).parts[0] in (FOLDER, SEMANTIC_DIRECTORY)
 
 
+def turns_on_or_off(file: ChangedFile) -> bool:
+    """Whether the file starts or stops saying that something is turned off."""
+    if PurePosixPath(file.path).parts[0] != FOLDER:
+        return False
+    before, after = (_turned_off(text) for text in (file.before, file.content))
+    return before != after
+
+
+def _turned_off(text: str | None) -> bool:
+    try:
+        said = load_yaml(text or "")
+    except yaml.YAMLError:
+        return False
+    return isinstance(said, dict) and said.get("turned_off") is True
+
+
 def check(root: Path, change: Change) -> None:
     """Refuse a change that would leave descriptions or metrics that cannot be read."""
     if not any(only_for_phlo(file) for file in change.files):
@@ -72,4 +88,4 @@ def _meaning(data: Any) -> Any:
     return data
 
 
-__all__ = ["builds", "check", "only_for_phlo"]
+__all__ = ["builds", "check", "only_for_phlo", "turns_on_or_off"]

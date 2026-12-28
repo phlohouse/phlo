@@ -72,6 +72,7 @@ from phlo.infrastructure import load_wap_config
 from phlo.logging import get_logger
 from phlo.orchestrators.backfill_stops import stoppable
 from phlo.orchestrators.backfills import BACKFILL_TAG, backfill_tags
+from phlo.orchestrators.turned_off import left_out_words
 from phlo.orchestrators.wap.context import WapPartitioning
 from phlo.orchestrators.wap.launch import (
     WapLaunch,
@@ -727,6 +728,8 @@ def _resolve_backfill_selection(
         )
     except WapSelectionError as exc:
         raise WapLifecycleTerminalError(str(exc)) from exc
+    if resolved.left_out:
+        click.echo(left_out_words(resolved.left_out), err=True)
     if not resolved.partitioned:
         raise WapLifecycleTerminalError(
             f"{selection} is not partitioned; materialize it with phlo materialize."

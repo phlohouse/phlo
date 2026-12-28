@@ -12,6 +12,7 @@ from __future__ import annotations
 from graphlib import CycleError, TopologicalSorter
 
 from phlo.capabilities.specs import AssetSpec
+from phlo.orchestrators.turned_off import starts_by_itself
 
 
 def _compatible(left: AssetSpec, right: AssetSpec) -> bool:
@@ -30,15 +31,15 @@ def _eligible(spec: AssetSpec) -> bool:
     return (
         run is not None
         and run.group is not None
+        # Also one that is turned off, or it would move to a group, away from its runs.
+        and not starts_by_itself(spec)
         and all(
             value is None
             for value in (
                 run.max_runtime_seconds,
                 run.max_retries,
                 run.retry_delay_seconds,
-                run.cron,
                 run.isolated_write,
-                run.watch,
             )
         )
     )

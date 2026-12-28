@@ -71,6 +71,14 @@ class NewJobWords(WireModel):
     description: Words | None = None
 
 
+class TurnedOff(WireModel):
+    """Which assets to turn off or on: some by their id, or all of a job's."""
+
+    asset_ids: list[str] = Field(default_factory=list, max_length=500)
+    job_id: str | None = Field(default=None, min_length=1, max_length=512)
+    turned_off: bool = Field(strict=True)
+
+
 class SemanticWords(WireModel):
     part: semantic_edit.SemanticPart
     name: str = Field(min_length=1, max_length=64)
@@ -143,6 +151,47 @@ async def v1_job_describe(
         "jobs",
         note,
         lambda root: plan_job_words(root, job.id, name=body.name, description=body.description),
+    )
+
+
+@router.post("/turned-off", response_model=SavedDescriptions)
+async def v1_turned_off_save(
+    request: Request, body: TurnedOff, env: Environment = Query()
+) -> SavedDescriptions:
+    """Turn assets or a whole job off, so that nothing runs them, or on again."""
+    asset_ids = list(dict.fromkeys(body.asset_ids))
+    about = body.job_id or (asset_ids[0] if len(asset_ids) == 1 else "assets")
+    if bool(asset_ids) == bool(body.job_id):
+        raise UnprocessableInputError("Name the assets, or one job.")
+    if body.job_id:
+        await enforce_http_operation(
+            request, HTTP_ROUTE_MANIFEST["v1_job"], {"job_id": body.job_id}
+        )
+        scoped = Request({**request.scope, "query_string": urlencode({"env": env}).encode()})
+        job = await v1_job(scoped, body.job_id, env)
+        asset_ids = ["/".join(key) for key in job.selected_assets]
+        if not asset_ids:
+            raise UnprocessableInputError("This job builds nothing that can be turned off.")
+    v1_assets.forget_assets()
+    reading = Request({**request.scope, "method": "GET"})
+    tables = await asyncio.gather(*(_table(reading, env, asset_id) for asset_id in asset_ids))
+    if sources := [table.id for table in tables if table.is_source]:
+        raise UnprocessableInputError(f"phlo does not run {sources[0]}, so it is never on.")
+    word = "off" if body.turned_off else "on"
+    left = [table for table in tables if table.turned_off != body.turned_off]
+    if not left:
+        raise UnprocessableInputError(f"Already turned {word}.")
+    words = [
+        WordsFor(table=table.relation or table.id, asset=table.id, turned_off=body.turned_off)
+        for table in left
+    ]
+    names = ", ".join(table.id for table in left)
+    return await _save(
+        request,
+        env,
+        about,
+        f"Turn {word} {names}"[:4000],
+        lambda root: plan_words(root, words),
     )
 
 

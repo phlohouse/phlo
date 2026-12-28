@@ -58,7 +58,8 @@ ReasonKind = Literal[
 # "replaced" is what failed again since, for another reason.
 TableState = Literal["failed", "held", "retrying", "replaced", "recovered"]
 OVER: frozenset[TableState] = frozenset({"replaced", "recovered"})
-TableStanding = Literal["stopped", "late", "never_loaded", "up_to_date"]
+# "off" is what someone turned off: nothing loads it, so nothing is wrong with it either.
+TableStanding = Literal["off", "stopped", "late", "never_loaded", "up_to_date"]
 Layer = Literal["bronze", "silver", "gold"]
 # A table in the lakehouse, or files that an export writes and sends out of it.
 AssetKind = Literal["table", "file"]
@@ -285,6 +286,7 @@ class Table:
     # It is late after this long without a load, and where that is written.
     late_after_seconds: float | None = None
     late_after_from: v1_assets.LimitPlace | None = None
+    turned_off: bool = False
 
 
 # A run's partition, by the names that orchestrators tag it with.
@@ -410,6 +412,8 @@ class Scene:
 
     def standing(self, asset: str) -> TableStanding:
         """How a table is doing now."""
+        if self.tables[asset].turned_off:
+            return "off"
         stop = self.stops.get(asset)
         if stop is not None and stop.state not in OVER:
             return "stopped"
@@ -555,6 +559,7 @@ async def _read_inventory(
             partitioned=node.get("isPartitioned") is True,
             late_after_seconds=limits[asset.id][0],
             late_after_from=limits[asset.id][1],
+            turned_off=asset.turned_off,
         )
         for asset, node in sorted(zip(assets, nodes, strict=True), key=lambda found: found[0].id)
         if not asset.is_source
@@ -772,7 +777,11 @@ def _retry(scene: Scene, seen: SeenRun, current: Current) -> None:
 
 
 def _sum_up(scene: Scene) -> None:
-    """Say how each table is, holding nothing against what is no longer in the project."""
+    """Say how each table is.
+
+    Nothing is held against what is no longer in the project, or what someone turned off.
+    """
+    off = {asset for asset, table in scene.tables.items() if table.turned_off}
     stops: dict[str, list[Stop]] = defaultdict(list)
     for reason_id, parts in scene.parts.items():
         gone = {
@@ -782,7 +791,7 @@ def _sum_up(scene: Scene) -> None:
         }
         scene.gone[reason_id] += len(gone)
         for part, stop in list(parts.items()):
-            if part[0] in gone:
+            if part[0] in gone or part[0] in off:
                 del parts[part]
             else:
                 stops[part[0]].append(stop)

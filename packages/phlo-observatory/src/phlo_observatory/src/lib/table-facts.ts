@@ -40,6 +40,8 @@ export function freshness(
   const expected = table.late_after_seconds
   const often = expected ? `, expected ${every(expected)}` : ''
   switch (table.state) {
+    case 'off':
+      return { tone: 'neutral', words: 'It’s turned off', more: loaded }
     case 'stopped':
       return stop?.retrying
         ? { tone: 'warn', words: 'It’s being loaded again', more: loaded }

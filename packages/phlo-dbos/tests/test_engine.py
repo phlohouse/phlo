@@ -417,3 +417,31 @@ def test_a_retry_waits_as_long_as_the_asset_says(shop, asset):
         "unsaid": 30,
     }
     assert waits["two_hours"]["max_interval_seconds"] == 7200
+
+
+def test_an_asset_turned_off_after_the_launch_is_not_written(shop, asset, turn_off):
+    wrote: list[str] = []
+    asked = []
+
+    def build(_runtime, keys):
+        asked.append(set(keys))
+        return RunGroupResult({key: [MaterializeResult()] for key in keys})
+
+    group = RunGroupSpec(name="tool", fn=build)
+    shop.add(
+        asset("orders", body=lambda _: wrote.append("orders")),
+        asset("sales", ("orders",), body=lambda _: wrote.append("sales")),
+        asset("a", group=group),
+        asset("b", group=group),
+    )
+    launch = shop.plan("orders", "sales", "a", "b")
+    turn_off("sales", "b")
+    assert shop.run(launch) == "failed"
+    assert (wrote, asked) == (["orders"], [{"a"}])
+    assert shop.states(launch) == {
+        "orders": "success",
+        "sales": "failed",
+        "a": "success",
+        "b": "skipped",
+    }
+    assert "sales is turned off, so nothing runs it" in shop.errors(launch)["sales"]

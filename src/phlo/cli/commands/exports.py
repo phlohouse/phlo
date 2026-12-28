@@ -23,6 +23,7 @@ import click
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import echo_forwarded_json, json_envelope
+from phlo.exceptions import PhloConfigError
 
 
 @click.group("exports", cls=PhloGroup)
@@ -80,6 +81,21 @@ def run_in_orchestrator(child: list[str], *, orchestrator: str | None = None) ->
     elif completed.stdout:
         click.echo(completed.stdout, nl=False)
     return completed.returncode
+
+
+def reload_orchestrator() -> None:
+    """Have the orchestrator use the new files for its schedules too."""
+    from phlo.capabilities.interfaces import CodeReloadOrchestrator
+    from phlo.orchestrators.selection import get_active_orchestrator
+
+    orchestrator = get_active_orchestrator()
+    if isinstance(orchestrator, CodeReloadOrchestrator) and run_in_orchestrator(
+        list(orchestrator.reload_command())
+    ):
+        raise PhloConfigError(
+            message="The files are written, but the orchestrator could not load them",
+            suggestions=["Look at `phlo logs` for the reason"],
+        )
 
 
 def _own_databases_in_use() -> set[str]:

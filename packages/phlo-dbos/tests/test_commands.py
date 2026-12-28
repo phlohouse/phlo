@@ -783,3 +783,30 @@ def test_materialize_refuses_options_that_do_not_go_together(here, asset, argume
     assert result.exit_code == 2
     assert reason in result.output
     assert here.store.latest_assets() == {}
+
+
+def _bound(project: Project) -> Project:
+    """The project as it is loaded now, with what the files say about its assets."""
+    from phlo.orchestrators.turned_off import bind_turned_off
+
+    return Project.from_specs(bind_turned_off(list(project.assets.values())), [], [])
+
+
+def test_what_is_turned_off_is_left_out_and_refused_by_name(here, asset, turn_off):
+    here.add(asset("orders"), asset("sales", ("orders",)), asset("report", ("sales",)))
+    turn_off("sales")
+    here.project = _bound(here.project)
+    said = "Left out, because turned off: sales"
+    result = _phlo(cli.materialize, "--select", "orders+", "--dry-run")
+    assert said in result.stderr
+    result = _phlo(cli.materialize, "--select", "orders+", "--json")
+    assert json.loads(result.stdout)["warnings"] == [said]
+    assert set(here.store.latest_assets()) == {"orders", "report"}
+
+    refused = _phlo(cli.materialize, "sales")
+    assert refused.exit_code == 2
+    assert "sales is turned off, so nothing runs it" in refused.output
+    assert "phlo assets on sales" in refused.output
+
+    rows = json.loads(_phlo(cli.status, "--json").stdout)["data"]["assets"]
+    assert {row["asset"]: row["freshness"] for row in rows}["sales"] == "turned_off"

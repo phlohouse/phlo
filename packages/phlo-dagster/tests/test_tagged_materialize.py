@@ -624,3 +624,42 @@ def test_a_stopped_command_cancels_its_run_once_that_has_started(
             stop.set()
             command_ended.join(5)
         assert status() == DagsterRunStatus.CANCELING
+
+
+@pytest.mark.filterwarnings(_DAGSTER_CLI_SUPERSEDED)
+def test_entry_point_leaves_out_what_is_turned_off(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    built = _ordered_defs(tmp_path, monkeypatch, failing="never")
+    module = tmp_path / "phlo_ordered_defs.py"
+    module.write_text(
+        module.read_text().replace(
+            "defs = dg.Definitions(assets=[daily_orders])",
+            "@dg.asset(partitions_def=daily, deps=[daily_orders], tags={'phlo/turned_off': 'true'})\n"
+            "def daily_sales() -> None:\n"
+            f"    Path({str(built)!r}).write_text('wrong')\n"
+            "defs = dg.Definitions(assets=[daily_orders, daily_sales])",
+        )
+    )
+    argv = ["--partitions", "2026-02-02", "--", "-m", "phlo_ordered_defs", "-d", str(tmp_path)]
+    with pytest.raises(SystemExit) as exit_info:
+        tagged_materialize.main([*argv, "--select", "daily_orders+"])
+    assert exit_info.value.code in (0, None)
+    assert "Left out, because turned off: daily_sales" in capsys.readouterr().err
+    assert built.read_text().split() == ["2026-02-02"]
+
+
+@pytest.mark.filterwarnings(_DAGSTER_CLI_SUPERSEDED)
+def test_entry_point_refuses_the_name_of_what_is_turned_off(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    built = _ordered_defs(tmp_path, monkeypatch, failing="never")
+    module = tmp_path / "phlo_ordered_defs.py"
+    tagged = "@dg.asset(partitions_def=daily, tags={'phlo/turned_off': 'true'})"
+    module.write_text(module.read_text().replace("@dg.asset(partitions_def=daily)", tagged))
+    argv = ["--partitions", "2026-02-02", "--", "-m", "phlo_ordered_defs", "-d", str(tmp_path)]
+    with pytest.raises(SystemExit) as exit_info:
+        tagged_materialize.main([*argv, "--select", "daily_orders"])
+    assert exit_info.value.code not in (0, None)
+    assert "phlo assets on daily_orders" in capsys.readouterr().err
+    assert not built.exists()

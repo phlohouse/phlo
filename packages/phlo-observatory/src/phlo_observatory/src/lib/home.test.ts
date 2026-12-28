@@ -19,11 +19,13 @@ const quiet = {
     stopped: 0,
     late: 0,
     never_loaded: 0,
+    off: 0,
     teams: activity().tables.teams.map((row) => ({
       ...row,
       stopped: 0,
       late: 0,
       never_loaded: 0,
+      off: 0,
     })),
   },
 }
@@ -68,6 +70,14 @@ describe('home', () => {
     )
   })
 
+  it('counts the tables that are turned off apart from the rest', () => {
+    const [shop, ...others] = quiet.tables.teams
+    const tables = { ...quiet.tables, teams: [{ ...shop, off: 2 }, ...others] }
+    const view = homeView(activity({ ...quiet, tables }), null)
+    expect(homeTitle(view, 0)).toBe('Everything is working')
+    expect(homeRest(view)).toBe('638 are up to date and 2 are turned off.')
+  })
+
   it('names exported files apart from tables', () => {
     const late = reason({
       stopped_count: 2,
@@ -88,7 +98,14 @@ describe('home', () => {
         tables: {
           ...base.tables,
           teams: [
-            { team: 'shop', tables: 9, stopped: 1, late: 0, never_loaded: 0 },
+            {
+              team: 'shop',
+              tables: 9,
+              stopped: 1,
+              late: 0,
+              never_loaded: 0,
+              off: 0,
+            },
           ],
         },
       }),

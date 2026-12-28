@@ -34,6 +34,7 @@ export const page = (more: Partial<TablePage> = {}): TablePage => ({
   total: 402,
   attention: 26,
   never_loaded: 200,
+  off: 0,
   files: 0,
   teams: [
     { team: 'finance', tables: 60, attention: 26 },
@@ -120,6 +121,7 @@ export const detail = (more: Partial<ApiAssetDetail> = {}): ApiAssetDetail => ({
   compute_kind: 'dlt',
   group_name: 'sales',
   is_source: false,
+  turned_off: false,
   dependencies: [],
   last_materialization_at: '2026-12-22T09:30:00Z',
   last_run_id: 'run-1',

@@ -12,7 +12,7 @@ from contextlib import suppress
 from typing import Any
 
 import phlo.telemetry as phlo_observe
-from phlo.capabilities.refs import is_wap_ref
+from phlo.capabilities.refs import is_try_ref, is_wap_ref
 from phlo.capabilities.runtime import runtime_ref_from_tags
 from phlo.capabilities.specs import AssetSpec
 from phlo.exceptions import PhloConfigError
@@ -34,6 +34,7 @@ from phlo.orchestrators.results import (
     summarise_failed_run,
     summarise_results,
 )
+from phlo.orchestrators.turned_off import still_on
 from phlo.runs.capture import capture_user_output, describe_error
 
 from phlo_dbos import wap
@@ -197,11 +198,12 @@ def materialize(
 
     def work() -> list[dict[str, Any]]:
         staged = is_staged(runtime.tags)
-        for spec in specs:
+        may_run = specs if is_try_ref(runtime_ref_from_tags(runtime.tags)) else still_on(specs)
+        for spec in may_run:
             _may_write(launch_id, plan, spec, staged)
         if unit["group"]:
             group = project.group_of(unit["assets"])
-            selected = frozenset(unit["assets"])
+            selected = frozenset(spec.key for spec in may_run)
             built = run_group_function(group, runtime, selected)
             unexpected = set(built.outcomes) - selected
             if unexpected:
