@@ -72,7 +72,18 @@ class Browser:
     exported_file: str | None = None
 
     def do(self, *arguments: str) -> dict:
-        """One action in the window."""
+        """One action in the window, tried again while its background program is not up."""
+        for _ in range(3):
+            try:
+                return self._do(*arguments)
+            except RuntimeError as exc:
+                # It never reached the browser, so asking again does nothing twice.
+                if "Failed to connect" not in str(exc):
+                    raise
+                time.sleep(2)
+        return self._do(*arguments)
+
+    def _do(self, *arguments: str) -> dict:
         done = subprocess.run(
             ["agent-browser", "--session", f"course-{os.getpid()}", *arguments, "--json"],
             stdout=subprocess.PIPE,

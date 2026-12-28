@@ -1018,14 +1018,15 @@ def _saved_name(value: str) -> str:
     return name
 
 
-_DISCONNECTED_BUDGET = ReadOnlyQueryBudget(rows=_MAX_CATALOG_TABLES)
+# Another page's read is often still running when someone opens Query: wait for it.
+_CATALOG_BUDGET = ReadOnlyQueryBudget(rows=_MAX_CATALOG_TABLES, admission_wait=10)
 
 
 async def _catalog_read(workspace: Workspace, sql: str, limit: int) -> dict[str, Any]:
     """One bounded metadata read through the engine's own read-only path."""
     try:
         return await workspace.engine.run(
-            sql, scope=workspace.scope, limit=limit, budget=_DISCONNECTED_BUDGET
+            sql, scope=workspace.scope, limit=limit, budget=_CATALOG_BUDGET
         )
     except ReadOnlyQueryRejected as exc:
         raise BackendUnavailableError("The engine refused to list this catalog level.") from exc
@@ -1241,7 +1242,7 @@ async def v1_query_catalog_sample(
         )
         _require_tables(request, env, workspace, sql)
         result = await workspace.engine.run(
-            sql, scope=workspace.scope, limit=_SAMPLE_ROWS, budget=_DISCONNECTED_BUDGET
+            sql, scope=workspace.scope, limit=_SAMPLE_ROWS, budget=_CATALOG_BUDGET
         )
     except (ReadOnlyQueryRejected, ReadOnlyQueryInvalid) as exc:
         raise UnprocessableInputError(str(exc)) from exc

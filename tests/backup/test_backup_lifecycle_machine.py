@@ -64,7 +64,7 @@ class BackupLifecycleMachine(RuleBasedStateMachine):
 
     @rule(label=st.text(alphabet="abcdefghijklmnopqrstuvwxyz0123456789_-", min_size=1, max_size=16))
     def update_project_yaml(self, label: str) -> None:
-        content = f"name: shop\ndescription: {label}\n"
+        content = f"name: shop\ndescription: '{label}'\n"
         (self.project_dir / "phlo.yaml").write_text(content, encoding="utf-8")
         self.live_files["phlo.yaml"] = content
 

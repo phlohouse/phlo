@@ -71,7 +71,8 @@ class App:
             with urllib.request.urlopen(request, timeout=seconds) as answer:  # noqa: S310  # reason: as above
                 said = answer.read()
         except urllib.error.HTTPError as exc:
-            raise FlyError(exc.code, _reason(exc)) from exc
+            with exc:
+                raise FlyError(exc.code, _reason(exc)) from exc
         except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
             raise FlyError(0, f"no answer from Fly.io: {getattr(exc, 'reason', exc)}") from exc
         return json.loads(said) if said.strip() else None

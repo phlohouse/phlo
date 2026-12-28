@@ -115,3 +115,22 @@ def test_a_browser_that_answers_nonsense_is_an_error_the_course_reports(
     )
     with pytest.raises(RuntimeError, match="Killed"):
         browser.do("open", "/")
+
+
+def test_a_browser_that_is_not_up_yet_is_asked_again(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    down = '{"success": false, "error": "Failed to connect: No such file or directory"}'
+    broken = '{"success": false, "error": "net::ERR_ABORTED"}'
+    answers = [down, down, '{"success": true, "data": {"result": 1}}', broken]
+    monkeypatch.setattr(
+        course_browser.subprocess, "run", lambda *_a, **_k: SimpleNamespace(stdout=answers.pop(0))
+    )
+    monkeypatch.setattr(course_browser, "time", SimpleNamespace(sleep=lambda _seconds: None))
+    browser = course_browser.Browser("http://localhost:3001", tmp_path)
+    assert browser.do("open", "/") == {"result": 1}
+    with pytest.raises(RuntimeError, match="ERR_ABORTED"):
+        browser.do("open", "/")
+    answers.extend([down] * 4)
+    with pytest.raises(RuntimeError, match="Failed to connect"):
+        browser.do("open", "/")

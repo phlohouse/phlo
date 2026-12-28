@@ -150,6 +150,7 @@ def _validate_report_receipts(payload: dict[str, Any], updates: dict[str, Any]) 
             WapStatus.BLOCKED,
             WapStatus.FAILED,
             WapStatus.CANCELLED,
+            WapStatus.REJECTED,
         }:
             raise ValueError("An acknowledged publication cannot become failed or blocked")
     if payload.get("source_deleted") and updates.get("source_deleted") is False:

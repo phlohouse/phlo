@@ -350,13 +350,15 @@ def secrets_from_openbao(config: golden.RunConfig) -> dict[str, object]:
     }
 
 
-def _sensor_ticks(config: golden.RunConfig, token: str, location: str, repository: str) -> int:
+def _sensor_ticks(
+    config: golden.RunConfig, token: str, location: str, repository: str, since: float
+) -> int:
     payload = golden.graphql(
         golden.service_url(config, "dagster", 3000, "/graphql"),
         """query Sensor($selector: SensorSelector!) {
   sensorOrError(sensorSelector: $selector) {
     __typename
-    ... on Sensor { sensorState { status ticks(limit: 5) { status } } }
+    ... on Sensor { sensorState { status ticks(limit: 5) { status timestamp } } }
   }
 }""",
         {
@@ -377,15 +379,18 @@ def _sensor_ticks(config: golden.RunConfig, token: str, location: str, repositor
     return sum(
         1
         for tick in ticks
-        if isinstance(tick, dict) and tick.get("status") in {"SUCCESS", "SKIPPED"}
+        if isinstance(tick, dict)
+        and tick.get("status") in {"SUCCESS", "SKIPPED"}
+        and float(tick.get("timestamp") or 0) >= since
     )
 
 
-def wait_for_alerts_sensor(config: golden.RunConfig) -> None:
-    """Wait until the daemon's alerts sensor has evaluated once without failing.
+def wait_for_alerts_sensor(config: golden.RunConfig, since: float) -> None:
+    """Wait until the daemon's alerts sensor has evaluated once after ``since``.
 
-    Its first tick marks what already happened as seen, so a failure before it
-    would never be sent.
+    Its first tick with alerts on marks what already happened as seen, so a
+    failure before it would never be sent. The sensor ticks with alerts off too,
+    and such a tick says nothing about them.
     """
     token = golden.service_token("phlo-api", golden.wap_service_secret(config))
     deadline = time.monotonic() + SENSOR_TICK_TIMEOUT_SECONDS
@@ -393,7 +398,7 @@ def wait_for_alerts_sensor(config: golden.RunConfig) -> None:
     while time.monotonic() < deadline:
         try:
             location, repository = golden.discover_dagster_selector(config, token)
-            ticks = _sensor_ticks(config, token, location, repository)
+            ticks = _sensor_ticks(config, token, location, repository, since)
         except (OSError, RuntimeError, ValueError):
             ticks = -1
         if ticks > 0:
@@ -432,10 +437,11 @@ def alert_delivery(config: golden.RunConfig) -> dict[str, object]:
     if not dagster_services:
         raise golden.CandidateError("no Dagster service is running to load the alerts sensor")
     recreate(config, dagster_services)
+    alerts_on = time.time()
 
     test_event = send_test_alert(config, receiver)
 
-    wait_for_alerts_sensor(config)
+    wait_for_alerts_sensor(config, alerts_on)
     directive = config.project_dir / ".phlo" / "quality_gate.json"
     directive.write_text('{"reject_next_run": true}\n', encoding="utf-8")
     # The check reads the directive when the run executes, after the launch

@@ -98,10 +98,11 @@ jobs:
       - name: Run the package in a fresh lakehouse
         env:
           PHLO_LIVE_ROOT: ${{ runner.temp }}/phlo-live
-        # A live run that skips or selects nothing proves nothing.
+        # A live run that skips or selects nothing proves nothing. A test that hangs ends
+        # well before the job does, and shows where it was.
         run: >-
           uv run --locked python -m pytest -p scripts.ci_required -o addopts=
-          -m live --tb=short "packages/$PACKAGE/tests"
+          -m live --tb=short --verbose --timeout=1200 "packages/$PACKAGE/tests"
 
       - name: Show container state and logs
         if: failure()

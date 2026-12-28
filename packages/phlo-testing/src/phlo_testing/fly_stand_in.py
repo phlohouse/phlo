@@ -190,10 +190,14 @@ class FlyStandIn:
         self.url = f"http://127.0.0.1:{self._server.server_port}"
         self.inside = f"http://172.17.0.1:{self._server.server_port}"
         threading.Thread(target=self._server.serve_forever, args=(0.05,), daemon=True).start()
-        threading.Thread(target=self._start_scheduled, daemon=True).start()
+        self._closed = threading.Event()
+        self._scheduler = threading.Thread(target=self._start_scheduled, daemon=True)
+        self._scheduler.start()
 
     def close(self) -> None:
         """Stop, and leave nothing running."""
+        self._closed.set()
+        self._scheduler.join()
         for app in list(self.apps.values()):
             self.runner.remove(app)
         self._server.shutdown()
@@ -240,8 +244,7 @@ class FlyStandIn:
         self.runner.start(self, app, machine)
 
     def _start_scheduled(self) -> None:
-        while True:
-            time.sleep(min(1.0, self.hour))
+        while not self._closed.wait(min(1.0, self.hour)):
             for app in list(self.apps.values()):
                 for machine in list(app.machines):
                     if (

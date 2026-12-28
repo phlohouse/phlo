@@ -50,6 +50,26 @@ def test_receiver_names_what_arrived_when_the_alert_never_does(integrations):
         receiver.wait_for(lambda item: False, 0.1, "check_failed")
 
 
+def test_only_a_tick_with_alerts_on_counts(integrations, monkeypatch, tmp_path):
+    """The sensor also ticks while alerts are off, and then it marks nothing as seen."""
+    ticks = [
+        {"status": "FAILURE", "timestamp": 101.0},
+        {"status": "SKIPPED", "timestamp": 99.0},
+    ]
+    monkeypatch.setattr(integrations.golden, "service_url", lambda *_args: "http://dagster")
+    monkeypatch.setattr(
+        integrations.golden,
+        "graphql",
+        lambda *_args: {
+            "data": {"sensorOrError": {"__typename": "Sensor", "sensorState": {"ticks": ticks}}}
+        },
+    )
+    config = _config(integrations.golden, tmp_path)
+    assert integrations._sensor_ticks(config, "token", "code", "repository", 100.0) == 0
+    ticks.insert(0, {"status": "SKIPPED", "timestamp": 102.0})
+    assert integrations._sensor_ticks(config, "token", "code", "repository", 100.0) == 1
+
+
 def test_alerts_setting_reads_its_url_from_a_secret(integrations, tmp_path):
     golden = integrations.golden
     config = _config(golden, tmp_path)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -18,6 +19,7 @@ from phlo_api import security_manifest, trino_read_only
 from phlo_api.api import v1_query
 from phlo_api.errors import PhloApiError, error_envelope
 from phlo_api.main import app as full_app
+from phlo_api.observatory_api import v1_preview
 from phlo_api.observatory_api.v1_preview import PreviewQueryRejected, PreviewUnavailable
 
 
@@ -354,6 +356,30 @@ def test_catalog_outage_is_not_reported_as_an_empty_catalog(query_api, monkeypat
 
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "backend_unavailable"
+
+
+def test_the_catalog_waits_for_reads_that_another_page_started(query_api, monkeypatch):
+    """The preview server takes two queries at a time, and Home and Assets use both."""
+
+    async def answer(*_args, **_kwargs):
+        return {
+            "columns": [],
+            "rows": [{"table_schema": "gold", "table_name": "a"}],
+            "has_more": False,
+        }
+
+    async def ask():
+        slots = asyncio.Semaphore(2)
+        monkeypatch.setattr(v1_preview, "_ADMISSION", slots)
+        await slots.acquire()
+        await slots.acquire()
+        asyncio.get_running_loop().call_later(0.6, slots.release)
+        workspace = SimpleNamespace(engine=trino_read_only.TrinoReadOnlyQuery(), scope="lake")
+        return await v1_query._catalog_read(workspace, "SELECT 1", 10)
+
+    monkeypatch.setattr(trino_read_only, "execute_preview", v1_preview.execute_preview)
+    monkeypatch.setattr(v1_preview, "_run_query", answer)
+    assert asyncio.run(ask())["rows"] == [{"table_schema": "gold", "table_name": "a"}]
 
 
 def test_query_rejects_writes_and_staging_catalog_qualification(query_api, tmp_path):
