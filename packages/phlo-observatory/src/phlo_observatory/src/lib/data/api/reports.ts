@@ -83,9 +83,6 @@ const inEnv = z.object({ env: environmentSchema })
 const ofReport = inEnv.extend({ name: z.string().min(1).max(64) })
 const text = z.string().max(1_000_000)
 
-const address = (name: string, rest = '') =>
-  `api/v1/reports/${encodeURIComponent(name)}${rest}`
-
 /** What was refused is something to put right on the page. Other errors are thrown. */
 export type Answer<T> =
   { state: 'ok'; data: T } | { state: 'refused'; message: string }
@@ -113,7 +110,11 @@ export const getReport = createServerFn({ method: 'GET' })
   .validator(ofReport)
   .handler(({ data: { env, name } }) =>
     orNotFound(
-      phloApi(`${address(name)}?${query({ env })}`, reportSchema, { env }),
+      phloApi(
+        `api/v1/reports/${encodeURIComponent(name)}?${query({ env })}`,
+        reportSchema,
+        { env },
+      ),
     ),
   )
 
@@ -122,7 +123,7 @@ export const getReportPage = createServerFn({ method: 'GET' })
   .validator(ofReport.extend({ build: z.string().min(1) }))
   .handler(async ({ data: { env, name, build } }) => {
     const page = await phloApi(
-      `${address(name, '/page')}?${query({ env, build })}`,
+      `api/v1/reports/${encodeURIComponent(name)}/page?${query({ env, build })}`,
       z.object({ html: z.string() }),
       { timeoutMs: 60_000 },
     )
@@ -154,12 +155,16 @@ export const saveReport = createServerFn({ method: 'POST' })
   )
   .handler(({ data: { env, name, digest, ...body } }) =>
     answered(
-      phloApi(`${address(name)}?${query({ env })}`, reportSchema, {
-        env,
-        method: 'PUT',
-        body: { ...body, expected_digest: digest },
-        timeoutMs: 60_000,
-      }),
+      phloApi(
+        `api/v1/reports/${encodeURIComponent(name)}?${query({ env })}`,
+        reportSchema,
+        {
+          env,
+          method: 'PUT',
+          body: { ...body, expected_digest: digest },
+          timeoutMs: 60_000,
+        },
+      ),
     ),
   )
 
@@ -167,11 +172,15 @@ export const deleteReport = createServerFn({ method: 'POST' })
   .validator(ofReport.extend({ digest: z.string().min(1) }))
   .handler(({ data: { env, name, digest } }) =>
     answered(
-      phloApi(`${address(name)}?${query({ env, digest })}`, z.string(), {
-        method: 'DELETE',
-        responseType: 'text',
-        timeoutMs: 60_000,
-      }),
+      phloApi(
+        `api/v1/reports/${encodeURIComponent(name)}?${query({ env, digest })}`,
+        z.string(),
+        {
+          method: 'DELETE',
+          responseType: 'text',
+          timeoutMs: 60_000,
+        },
+      ),
     ),
   )
 
@@ -180,7 +189,7 @@ export const buildReport = createServerFn({ method: 'POST' })
   .handler(({ data: { env, name } }) =>
     answered(
       phloApi(
-        `${address(name, '/build')}?${query({ env })}`,
+        `api/v1/reports/${encodeURIComponent(name)}/build?${query({ env })}`,
         z.object({
           state: z.enum(['started', 'getting_ready']),
           run_id: z.string().nullable(),

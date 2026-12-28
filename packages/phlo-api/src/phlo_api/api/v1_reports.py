@@ -156,8 +156,8 @@ class ReportWords(WireModel):
 class ReportDrawn(WireModel):
     """A preview. Its page is opened as a built one is."""
 
-    html: str | None
-    # What it says, when somebody asked for that and not for the page.
+    html: str
+    # What it says, when somebody asked for that. Then there is no page.
     words: str | None = None
     warnings: list[str]
     # What the report can be drawn with, and the value that each has when nobody gives one.
@@ -269,7 +269,7 @@ async def v1_report_preview(
             )
         _audit(request, "report.preview", env, {"tables": sorted(queries.tables)}, "drawn")
         return ReportDrawn(
-            html=None if payload.as_words else page.html,
+            html="" if payload.as_words else page.html,
             words=words_of(page.html)[:_MOST_WORDS] if payload.as_words else None,
             warnings=list(page.warnings),
             parameters=_as_json(outline),

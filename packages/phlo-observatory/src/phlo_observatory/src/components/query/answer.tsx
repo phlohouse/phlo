@@ -461,7 +461,7 @@ type Keep = {
   onTable?: () => void
 }
 
-const KeepIn = ({ onNotebook, onReport, onTable }: Keep) => (
+const KeepingPlaces = ({ onNotebook, onReport, onTable }: Keep) => (
   <>
     {onNotebook ? (
       <Button variant="outline" onClick={onNotebook}>
@@ -510,7 +510,9 @@ export function KeepBar({
       <span className="mr-auto text-[12.5px] text-muted-foreground">
         Want to keep this answer?
       </span>
-      {onlyLooks ? null : <KeepIn {...{ onNotebook, onReport, onTable }} />}
+      {onlyLooks ? null : (
+        <KeepingPlaces {...{ onNotebook, onReport, onTable }} />
+      )}
       <Downloads tab={tab} result={result} csv={csv} />
     </div>
   )

@@ -406,7 +406,7 @@ def test_an_agent_gets_what_a_report_says_without_its_page(desk):
     assert desk.ask("GET", "/sales/words", who="bo").status_code == 404
 
     drawn = desk.ask("POST", "/preview", who="ann", json={"text": SALES, "as_words": True}).json()
-    assert drawn["html"] is None and "a@example.com" in drawn["words"]
+    assert drawn["html"] == "" and "a@example.com" in drawn["words"]
 
 
 def test_a_pdf_is_the_kept_one_or_printed_now(desk):

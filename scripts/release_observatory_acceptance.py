@@ -1017,7 +1017,9 @@ def browser_journey(config: golden.RunConfig, binding: dict, artifacts: Path) ->
             or report["project"] not in (shown.get("name") or "")
             or report["run"] not in (shown.get("name") or "")
         ):
-            raise golden.CandidateError("Packaged Observatory /runs/report did not show the run report")
+            raise golden.CandidateError(
+                "Packaged Observatory /runs/report did not show the run report"
+            )
         missing = urllib.parse.urlencode(
             {"project": report["project"], "run": report["run"] + "-missing", "attempt": 1}
         )
