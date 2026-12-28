@@ -556,6 +556,8 @@ def _without(names: list[str]) -> dict:
     for item in names:
         if isinstance(services.get(item), dict):
             services[item].pop("enabled", None)
+            if not services[item]:
+                services.pop(item)
     for key in ("enabled", "disabled"):
         if not services[key]:
             services.pop(key)
