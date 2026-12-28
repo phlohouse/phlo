@@ -10,6 +10,7 @@ import socket
 import sys
 import tarfile
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -230,6 +231,39 @@ def test_only_a_connection_of_tailscales_own_user_counts(
             Tailscale(tmp_path / "gone").visitor(_headers(), mine)
 
 
+MINE, OTHER = "0100007F:9C40", "0100007F:9C41"
+
+
+def _listed(*rows: tuple[str, str, int]) -> str:
+    lines = [
+        f"{number}: {address} 0100007F:1F90 {state} 00000000:00000000 00:00000000 00000000 {user} 0"
+        for number, (address, state, user) in enumerate(rows)
+    ]
+    return "\n".join(["sl local_address rem_address st", *lines])
+
+
+@pytest.mark.skipif(sys.byteorder != "little", reason="the addresses are written for one order")
+@pytest.mark.parametrize(
+    ("looks", "user"),
+    [
+        # The kernel left it out at first, because others opened and closed meanwhile.
+        ([_listed(), _listed((MINE, "01", 7))], 7),
+        # The port was used before, for a connection that is closed.
+        ([_listed((MINE, "06", 0), (MINE, "01", 7))], 7),
+        # Somebody else has a connection from the same port to another place.
+        ([_listed((MINE, "01", 7), (MINE, "01", 8))], None),
+        ([_listed((OTHER, "01", 7))] * 3, None),
+    ],
+)
+def test_the_kernels_list_says_whose_a_connection_is(
+    looks: list[str], user: int | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    left = iter(looks)
+    listing = SimpleNamespace(read_text=lambda _encoding: next(left))
+    monkeypatch.setattr(network, "_CONNECTIONS", listing)
+    assert network._user_of(("127.0.0.1", 40000)) == user
+
+
 # -- on a machine of phlo's own
 
 DAEMON = f"""#!{sys.executable}
@@ -300,6 +334,19 @@ def test_phlo_brings_it_to_a_machine_of_its_own(home: Path) -> None:
     with pytest.raises(PrivateNetworkError, match="no interface today"):
         machine.start(folder, at, said.append)
     assert len(said) == 2
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="phlo's machines run Linux")
+def test_one_that_was_only_just_started_is_waited_for(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder, at = home / "state", home / "run" / "t.sock"
+    with monkeypatch.context() as early:
+        # The kernel shows no command line until the program is loaded.
+        early.setattr(machine, "_running", lambda _folder: None)
+        machine.start(folder, at, lambda _said: None)
+    machine.stop(folder)
+    assert not (folder / "tailscaled.pid").exists()
 
 
 def test_another_file_than_expected_is_not_installed(

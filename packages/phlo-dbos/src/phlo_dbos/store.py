@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import sqlalchemy as sa
+from sqlalchemy import event
 from sqlalchemy.dialects import postgresql, sqlite
 
 UNFINISHED = ("waiting", "running")
@@ -144,6 +145,8 @@ class Store:
             self.engine = sa.create_engine(url, pool_pre_ping=True)
             options = {"schema_translate_map": {SCHEMA: self.schema}}
         self._db = self.engine.execution_options(**options)
+        self._closed = False
+        event.listen(self.engine, "checkin", self._close_late_one)
 
     def create(self) -> None:
         """Create the tables that are missing."""
@@ -170,7 +173,13 @@ class Store:
 
     def close(self) -> None:
         """Close the store's connections."""
+        self._closed = True
         self.engine.dispose()
+
+    def _close_late_one(self, _connection: Any, record: Any) -> None:
+        """Close what a thread still used when the store closed, or it would stay open."""
+        if self._closed:
+            record.invalidate()
 
     # Launches
 

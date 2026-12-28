@@ -383,7 +383,8 @@ def test_a_plan_that_runs_ends_after_the_step_it_is_at(root: Path, admin: TestCl
     command = _step("command_run", command="ls")
     request = _ask(admin, command, _step("table_list_create", **LIST)).json()
     _decide(admin, request, run_all=True)
-    assert _until(admin, request, "running")["steps"][0]["state"] in {"waiting", "running"}
+    # Turned down before its first step began, it would end without doing anything.
+    _until_true(lambda: _read(admin, request)["steps"][0]["state"] == "running")
     assert _decide(admin, request, "reject").status_code == 202
     _finish(root, "commands.run")
     stopped = _until(admin, request, "stopped", "done", "failed")

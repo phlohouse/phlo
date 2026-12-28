@@ -191,7 +191,9 @@ def _answers(socket: Path, folder: Path, started: subprocess.Popen[bytes] | None
         with sockets.socket(sockets.AF_UNIX) as line, contextlib.suppress(OSError):
             line.connect(str(socket))
             return True
-        if (started is not None and started.poll() is not None) or _running(folder) is None:
+        # One that was only just started has no command line yet, by which it is known later.
+        ended = _running(folder) is None if started is None else started.poll() is not None
+        if ended:
             return False
         time.sleep(0.1)
     return False
