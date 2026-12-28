@@ -15679,7 +15679,7 @@
     "entry_point_groups": 14,
     "entry_points": 70,
     "hook_event_types": 12,
-    "http_routes": 346,
+    "http_routes": 348,
     "python_api_names": 59
   },
   "entry_points": {
@@ -15950,6 +15950,7 @@
     "GET /api/v1/host-jobs",
     "POST /api/v1/host-jobs",
     "GET /api/v1/host-jobs/{job_id}",
+    "POST /api/v1/host-jobs/{job_id}/stop",
     "GET /api/v1/host-looks/{kind}",
     "GET /api/v1/host-services",
     "GET /api/v1/host-terminals",
@@ -16145,6 +16146,7 @@
     "POST /api/v1/uploads/samples/orders",
     "GET /api/v1/wap/runs",
     "POST /api/v1/wap/runs/{logical_run_id}/approval",
+    "GET /api/v1/work",
     "GET /health"
   ],
   "packages": [

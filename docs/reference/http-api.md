@@ -16,7 +16,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 - `http://localhost:4000/docs` shows the parameters and answers of each one, and lets you try it.
 - The API is alpha: it can still change between releases. The [stability policy](stability-policy.md) has the rules.
 
-## Endpoints (346)
+## Endpoints (348)
 
 ### action-availability
 
@@ -318,6 +318,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `GET /api/v1/host-jobs` | Whether the host takes requests, and what it did lately. |
 | `POST /api/v1/host-jobs` | Ask the host for something on the list. It starts within a second or so. |
 | `GET /api/v1/host-jobs/{job_id}` | One request: how it is going, and what the command says. |
+| `POST /api/v1/host-jobs/{job_id}/stop` | Stop a request that waits, or one that can put right what it began. |
 
 ### host-looks
 
@@ -733,6 +734,12 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | --- | --- |
 | `GET /api/v1/wap/runs` | List the runs that check rows on a branch before they are published. |
 | `POST /api/v1/wap/runs/{logical_run_id}/approval` | Approve or reject the candidate a held WAP run is waiting on. |
+
+### work
+
+| Request | What it does |
+| --- | --- |
+| `GET /api/v1/work` | What people started in the last day: what is going on, and how the rest ended. |
 
 ## Legacy route replacements
 

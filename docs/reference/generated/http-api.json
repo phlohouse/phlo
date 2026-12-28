@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 346,
+  "endpoint_count": 348,
   "endpoints": [
     {
       "deprecated": false,
@@ -1642,6 +1642,17 @@
       "operation_id": "v1_host_job_api_v1_host_jobs__job_id__get",
       "path": "/api/v1/host-jobs/{job_id}",
       "summary": "V1 Host Job",
+      "tags": [
+        "v1 host jobs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Stop a request that waits, or one that can put right what it began.",
+      "method": "POST",
+      "operation_id": "v1_host_job_stop_api_v1_host_jobs__job_id__stop_post",
+      "path": "/api/v1/host-jobs/{job_id}/stop",
+      "summary": "V1 Host Job Stop",
       "tags": [
         "v1 host jobs"
       ]
@@ -3777,6 +3788,17 @@
       "summary": "V1 Wap Approval",
       "tags": [
         "v1 WAP"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "What people started in the last day: what is going on, and how the rest ended.",
+      "method": "GET",
+      "operation_id": "v1_work_api_v1_work_get",
+      "path": "/api/v1/work",
+      "summary": "V1 Work",
+      "tags": [
+        "v1 activity"
       ]
     },
     {
