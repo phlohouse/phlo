@@ -866,6 +866,8 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_assistant_ask",
             "v1_assistant_answer",
             "v1_assistant_stop",
+            "v1_assistant_suggestions",
+            "v1_assistant_settle",
             "v1_assistant_chats",
             "v1_assistant_chat",
             "v1_assistant_chat_delete",

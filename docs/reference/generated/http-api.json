@@ -613,6 +613,17 @@
     },
     {
       "deprecated": false,
+      "description": "Say which change some suggestions became, or that you do not want them.",
+      "method": "POST",
+      "operation_id": "v1_assistant_settle_api_v1_assistant_asks__ask_id__settle_post",
+      "path": "/api/v1/assistant/asks/{ask_id}/settle",
+      "summary": "V1 Assistant Settle",
+      "tags": [
+        "v1 assistant"
+      ]
+    },
+    {
+      "deprecated": false,
       "description": "Your own chats, the one you last wrote in first.",
       "method": "GET",
       "operation_id": "v1_assistant_chats_api_v1_assistant_chats_get",
@@ -662,6 +673,17 @@
       "operation_id": "v1_assistant_record_api_v1_assistant_record_get",
       "path": "/api/v1/assistant/record",
       "summary": "V1 Assistant Record",
+      "tags": [
+        "v1 assistant"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "What was suggested to you before, the newest first, with what became of each suggestion.",
+      "method": "GET",
+      "operation_id": "v1_assistant_suggestions_api_v1_assistant_suggestions_get",
+      "path": "/api/v1/assistant/suggestions",
+      "summary": "V1 Assistant Suggestions",
       "tags": [
         "v1 assistant"
       ]

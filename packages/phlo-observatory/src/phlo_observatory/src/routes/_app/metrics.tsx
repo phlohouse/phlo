@@ -46,6 +46,10 @@ export const Route = createFileRoute('/_app/metrics')({
     model: z.string().optional().catch(undefined),
     archived: z.boolean().default(false).catch(false),
     view: z.enum(['semantic', 'drafts']).optional().catch(undefined),
+    /** What is open beside the metrics, also after a reload or the way back. */
+    beside: z.enum(['suggested', 'words']).optional().catch(undefined),
+    /** The answer with suggestions that is open there. */
+    answer: z.string().max(64).optional().catch(undefined),
   }),
   loaderDeps: ({ search }) => ({
     env: search.env,
@@ -488,12 +492,22 @@ function SemanticPage({
   const { ready } = useAssistant()
   const suggests =
     useActionPermission('v1_semantic_metrics_add').allowed && ready
-  const [beside, setBeside] = React.useState<'metrics' | 'words' | null>(null)
+  const { beside, answer } = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const show = (what?: 'suggested' | 'words', id?: string) =>
+    void navigate({
+      search: (previous) => ({ ...previous, beside: what, answer: id }),
+    })
   const { catalog } = semantic
-  const close = () => setBeside(null)
+  const close = () => show()
   const shown =
-    beside === 'metrics' ? (
-      <SuggestedMetrics sources={sources} onClose={close} />
+    beside === 'suggested' && suggests ? (
+      <SuggestedMetrics
+        sources={sources}
+        shown={answer}
+        onShow={(id) => show('suggested', id)}
+        onClose={close}
+      />
     ) : beside === 'words' && catalog ? (
       <MetricWords env={env} catalog={catalog} onClose={close} />
     ) : null
@@ -509,7 +523,7 @@ function SemanticPage({
                 <Button
                   variant="outline"
                   aria-pressed={beside === 'words'}
-                  onClick={() => setBeside('words')}
+                  onClick={() => show('words')}
                 >
                   Descriptions
                 </Button>
@@ -517,8 +531,8 @@ function SemanticPage({
               {suggests ? (
                 <Button
                   variant="outline"
-                  aria-pressed={beside === 'metrics'}
-                  onClick={() => setBeside('metrics')}
+                  aria-pressed={beside === 'suggested'}
+                  onClick={() => show('suggested')}
                 >
                   <SparklesIcon /> Suggest metrics
                 </Button>

@@ -22,8 +22,8 @@ from phlo_api.errors import UnprocessableInputError
 
 # Long enough for a file of the project.
 _LONGEST = 128 * 1024
-# Arguments that say which version somebody read, and nothing about the change.
-_NOT_SHOWN = frozenset({"digest", "expected_digest", "expected_version", "version"})
+# Arguments that say where, or which version somebody read, and nothing about the change.
+_NOT_SHOWN = frozenset({"digest", "env", "expected_digest", "expected_version", "version"})
 
 
 async def differences(
@@ -125,7 +125,7 @@ async def _job(request: Request, given: Mapping[str, Any]) -> list[Difference]:
 
 
 async def _fields(request: Request, action: Action, given: Mapping[str, Any]) -> list[Difference]:
-    """The fields that differ from what the same address says now."""
+    """The fields that differ from what the same address says now, or that it does not say."""
     beside = next(
         (
             one
@@ -140,15 +140,20 @@ async def _fields(request: Request, action: Action, given: Mapping[str, Any]) ->
     now = await _read(request, beside.name, asks)
     if not isinstance(now, dict):
         return []
+    asked = {
+        name: value
+        for name, value in given.items()
+        if name in action.body_fields and name not in _NOT_SHOWN
+    }
+    if not any(_has(now, name) for name in asked):
+        return []
+    # What the address does not say now is shown too, because a person has to see all they allow.
     return [
         Difference(
             label=name.replace("_", " "), before=_said(_field(now, name)), after=_said(value)
         )
-        for name, value in given.items()
-        if name in action.body_fields
-        and name not in _NOT_SHOWN
-        and _has(now, name)
-        and _field(now, name) != value
+        for name, value in asked.items()
+        if not _has(now, name) or _field(now, name) != value
     ]
 
 

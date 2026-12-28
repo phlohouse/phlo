@@ -15,7 +15,11 @@ const longestAway = 120_000
 
 export type Asking = ReturnType<typeof useAsk>
 
-export function useAsk(env: Env) {
+export function useAsk(
+  env: Env,
+  /** phlo keeps the answer for later, so it goes on when someone leaves the page. */
+  { goesOn = false }: { goesOn?: boolean } = {},
+) {
   const [asked, setAsked] = React.useState<Ask | null>(null)
   const [starting, setStarting] = React.useState(false)
   const [trouble, setTrouble] = React.useState<string | null>(null)
@@ -30,14 +34,17 @@ export function useAsk(env: Env) {
     return id
   }, [])
 
-  React.useEffect(
-    () => () => {
+  const left = React.useRef(false)
+  React.useEffect(() => {
+    left.current = false
+    return () => {
+      left.current = true
       const id = letGo()
       // Nobody will see the answer, so the model need not go on.
-      if (id) void stopAsk({ data: { env, id } }).catch(() => undefined)
-    },
-    [env, letGo],
-  )
+      if (id && !goesOn)
+        void stopAsk({ data: { env, id } }).catch(() => undefined)
+    }
+  }, [env, goesOn, letGo])
 
   const follow = async (first: Ask, mine: number) => {
     let now = first
@@ -81,7 +88,8 @@ export function useAsk(env: Env) {
       const first = await begin()
       if (turn.current !== mine) {
         // It was let go before there was anything to stop.
-        void stopAsk({ data: { env, id: first.id } }).catch(() => undefined)
+        if (!(goesOn && left.current))
+          void stopAsk({ data: { env, id: first.id } }).catch(() => undefined)
         return null
       }
       setStarting(false)
@@ -117,9 +125,9 @@ export function useAsk(env: Env) {
     ask: (ask: NewAsk) => run(() => askAssistant({ data: { env, ask } })),
     run,
     clear,
-    stop: () => {
+    stop: async () => {
       const id = clear()
-      if (id) void stopAsk({ data: { env, id } }).catch(() => undefined)
+      if (id) await stopAsk({ data: { env, id } }).catch(() => undefined)
     },
   }
 }

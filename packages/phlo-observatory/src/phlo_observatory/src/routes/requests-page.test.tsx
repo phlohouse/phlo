@@ -197,6 +197,33 @@ describe('Agent requests', () => {
     expect(screen.getByText('30')).toBeTruthy()
   })
 
+  it('keeps the exact words behind one line, and says where it happens', async () => {
+    const { container } = await asked(
+      request({
+        state: 'failed',
+        steps: [
+          step({
+            arguments: { env: 'prod', job_id: 'daily' },
+            changes: [{ label: 'Name', before: null, after: 'Every morning' }],
+            foretold: { runs: 2 },
+            state: 'failed',
+            said: 'The job is gone.',
+            result: 'no such job',
+          }),
+        ],
+      }),
+    )
+    expect(screen.getByText('Every morning')).toBeTruthy()
+    expect(screen.getByText('The job is gone.')).toBeTruthy()
+    // The page is about dev.
+    expect(screen.getByText('prod').closest('details')).toBeNull()
+    const folds = container.querySelectorAll('details')
+    expect(folds).toHaveLength(1)
+    expect(folds[0].open).toBe(false)
+    for (const text of [/"job_id": "daily"/, /"runs": 2/, 'no such job'])
+      expect(within(folds[0]).getByText(text)).toBeTruthy()
+  })
+
   it('waits for the secret, and sends it with the yes', async () => {
     await asked(request({ steps: [step({ secrets: ['value'] })] }))
     const go = button('Load a table') as HTMLButtonElement

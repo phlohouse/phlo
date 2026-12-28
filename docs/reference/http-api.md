@@ -117,11 +117,13 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `GET /api/v1/assistant/asks/{ask_id}` | How far one of your questions is, with the answer so far. |
 | `POST /api/v1/assistant/asks/{ask_id}/offers/{number}/dismiss` | Say no to something that an answer in the chat offered, so that it is out of the way. |
 | `POST /api/v1/assistant/asks/{ask_id}/offers/{number}/do` | Do one of the things that an answer in the chat offered. |
+| `POST /api/v1/assistant/asks/{ask_id}/settle` | Say which change some suggestions became, or that you do not want them. |
 | `GET /api/v1/assistant/chats` | Your own chats, the one you last wrote in first. |
 | `DELETE /api/v1/assistant/chats/{chat_id}` | Take a chat out of your list. What was asked stays in the project's record. |
 | `GET /api/v1/assistant/chats/{chat_id}` | One of your own chats. |
 | `GET /api/v1/assistant/models` | The models of the provider that writes SQL and drafts, or of the one that chats. |
 | `GET /api/v1/assistant/record` | Who asked what, which model answered, and exactly what it was sent. |
+| `GET /api/v1/assistant/suggestions` | What was suggested to you before, the newest first, with what became of each suggestion. |
 | `POST /api/v1/assistant/test` | Ask one short question of the model that writes SQL and drafts, or of the one that chats. |
 
 ### authoring
