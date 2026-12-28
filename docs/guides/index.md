@@ -48,6 +48,7 @@ If you have not used Phlo before, these pages are the wrong place to start. Take
 | --- | --- |
 | Decide between a puddle, a pond and a lake | [Choose your stack](choose-your-stack.md) |
 | Start a puddle or a pond | [Run a puddle or a pond](run-a-puddle-or-pond.md) |
+| Let colleagues open a puddle's Observatory | [Share a puddle through Tailscale](share-a-puddle.md) |
 | Move to a larger or smaller one | [Move between stacks](move-between-stacks.md) |
 | Open the web interface | [Set up Observatory](set-up-observatory-locally.md) |
 | Keep my tables in S3, Google Cloud or Azure | [Keep tables in your own bucket](keep-tables-in-your-bucket.md) |

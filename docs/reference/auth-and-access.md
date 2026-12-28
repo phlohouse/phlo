@@ -52,6 +52,8 @@ Run `uv run phlo services init --force` after a change. Each setting also has a 
 
 `uv run phlo services init` sets up a new project without sign-in: `provider: static` with `dev_mode: true`, which makes everyone the administrator `dev_user`. Replace the whole `authentication:` block to change that.
 
+A project that runs without containers can use [`phlo share on`](../guides/share-a-puddle.md) instead. People are then signed in under the name that they have in a private network such as Tailscale, and you do not need to change `authentication:`.
+
 Phlo keeps three kinds of caller apart, so that the log says which it was:
 
 | Kind | Example | When |

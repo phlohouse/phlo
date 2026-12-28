@@ -2,7 +2,14 @@
 import { createServer } from 'node:http'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { aboutThePage, phloApi, servicesSchema } from './client'
+import {
+  aboutThePage,
+  bearerOf,
+  orSignIn,
+  parseApiResponse,
+  phloApi,
+  servicesSchema,
+} from './client'
 
 const requestHeaders = vi.hoisted(() => new Map<string, string>())
 vi.mock('@tanstack/react-start', () => ({
@@ -27,6 +34,47 @@ describe('where the page is open', () => {
       'phlo-page-host': 'localhost:3001',
       'phlo-page-origin': 'http://localhost:3001',
       'phlo-page-passed-on': 'x-forwarded-for',
+    })
+  })
+})
+
+describe('a lakehouse that is shared through a private network', () => {
+  const asks = (headers: Record<string, string>) =>
+    bearerOf((name) => headers[name])
+
+  it('shows the API who asks by the cookie of its sign-in', () => {
+    const cookie =
+      'theme=dark; __Host-phlo-session=aa.b-b.c_c; phlo-role=viewer'
+    expect(asks({ cookie })).toBe('Bearer aa.b-b.c_c')
+    expect(asks({ cookie, authorization: 'Bearer own' })).toBe('Bearer own')
+    for (const other of [
+      'x__Host-phlo-session=aa.bb.cc',
+      '__Host-phlo-session=aa.bb.cc\u0020dd',
+      '__Host-phlo-session=not-a-token',
+    ])
+      expect(asks({ cookie: other })).toBeUndefined()
+  })
+
+  it('says where someone who is not signed in has to go', async () => {
+    const refused = (status: number, headers: Record<string, string>) =>
+      orSignIn(
+        parseApiResponse({
+          response: new Response('{}', { status, headers }),
+          schema: z.unknown(),
+        }),
+      )
+    const at = 'https://shop.example.ts.net/phlo-sign-in'
+    expect(await refused(401, { 'phlo-sign-in': at })).toEqual({
+      signInAt: at,
+      answers: null,
+    })
+    await expect(refused(401, {})).rejects.toThrow('Sign in to access Phlo')
+    await expect(refused(403, { 'phlo-sign-in': at })).rejects.toThrow(
+      'permission',
+    )
+    expect(await orSignIn(Promise.resolve(7))).toEqual({
+      signInAt: null,
+      answers: 7,
     })
   })
 })

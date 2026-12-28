@@ -53,6 +53,7 @@ from phlo.capabilities.interfaces import (
 )
 from phlo.capabilities.model_providers import ModelProvider
 from phlo.capabilities.model_servers import ModelServer
+from phlo.capabilities.private_networks import PrivateNetwork
 from phlo.capabilities.read_only_query import ReadOnlyQueryEngine
 from phlo.capabilities.refs import is_owned_ref
 from phlo.capabilities.runtime import RuntimeContext
@@ -609,6 +610,16 @@ class ModelServerSpec:
 
     name: str
     provider: ModelServer
+    metadata: dict[str, Any] = field(default_factory=dict)
+    support: CapabilitySupport = field(default_factory=CapabilitySupport)
+
+
+@dataclass(frozen=True, slots=True)
+class PrivateNetworkSpec:
+    """Private network capability: gives Observatory an address and says who opens it (``phlo share``)."""
+
+    name: str
+    provider: PrivateNetwork
     metadata: dict[str, Any] = field(default_factory=dict)
     support: CapabilitySupport = field(default_factory=CapabilitySupport)
 
