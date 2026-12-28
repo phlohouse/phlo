@@ -151,6 +151,9 @@ CHANGES: dict[str, About] = {
     "v1_notebook_kernel_restart": About("Restart a notebook's kernel", ends=True),
     # Python of an agent, on the lakehouse's computer.
     "v1_notebook_kernel_run": About("Run a notebook's cell", always_asks=True),
+    "v1_report_save": About("Save a report"),
+    "v1_report_build": About("Build a report"),
+    "v1_report_delete": About("Delete a report", ends=True),
     # The lakehouse's computer
     "v1_host_helper_start": About("Start phlo's helper", always_asks=True),
 }
@@ -168,6 +171,8 @@ ONLY_LOOKS: frozenset[str] = frozenset(
         "v1_post_continuity_plan",
         "v1_query_explain",
         "v1_query_rows",
+        "v1_report_preview",
+        "v1_report_starter",
         "v1_semantic_compile",
         "v1_semantic_query",
         "v1_validate_schema",
@@ -266,6 +271,7 @@ NOT_OFFERED: dict[str, str] = {
     "v1_host_job_ask": _ITS_JOBS,
     "v1_host_look": _ITS_JOBS,
     "v1_events": _ENDLESS,
+    "v1_report_pdf": "It is a file for a person. `report_page` has the same as text.",
     "v1_stream_run_logs": _ENDLESS,
     "v1_extension_asset": "It is a part of a page.",
     "v1_terminals": _TERMINAL,
@@ -335,6 +341,7 @@ AREAS: dict[str, str] = {
     "v1 project files": "Files and sources",
     "v1 query workspace": "Queries",
     "v1 readiness": "Services",
+    "v1 reports": "Reports",
     "v1 search": "Tables",
     "v1 semantic layer": "Metrics",
     "v1 staging": "Branches",

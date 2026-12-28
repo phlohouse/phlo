@@ -16,7 +16,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 - `http://localhost:4000/docs` shows the parameters and answers of each one, and lets you try it.
 - The API is alpha: it can still change between releases. The [stability policy](stability-policy.md) has the rules.
 
-## Endpoints (333)
+## Endpoints (344)
 
 ### action-availability
 
@@ -562,6 +562,22 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | Request | What it does |
 | --- | --- |
 | `GET /api/v1/readiness` | Say whether an environment is ready, and what to fix if it is not. |
+
+### reports
+
+| Request | What it does |
+| --- | --- |
+| `GET /api/v1/reports` | The reports that you may open. |
+| `GET /api/v1/reports/format` | How a report is written: its parts, with an example. Read it before you write one. |
+| `GET /api/v1/reports/people` | Who a report can be shared with, by the names that the project's files have. |
+| `POST /api/v1/reports/preview` | Draw a report from what is on the screen, with your own access to its tables. |
+| `POST /api/v1/reports/starter` | The text of a new report that shows the rows of one query. Saves nothing. |
+| `DELETE /api/v1/reports/{name}` | Delete a report and everything that was built of it. |
+| `GET /api/v1/reports/{name}` | One report, with the builds of it that you may open. |
+| `PUT /api/v1/reports/{name}` | Save a report as reports/<name>.md. It is then built with your access to its tables. |
+| `POST /api/v1/reports/{name}/build` | Build a report now, once the orchestrator knows about it. |
+| `GET /api/v1/reports/{name}/page` | What a build shows: the current one, or an older one by its id. |
+| `GET /api/v1/reports/{name}/pdf` | A build as a PDF: the one made with it, or else printed now. |
 
 ### run-activity
 

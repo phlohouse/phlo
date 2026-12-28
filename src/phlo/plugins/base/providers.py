@@ -41,6 +41,7 @@ from phlo.capabilities.specs import (
     QualityBackendSpec,
     QueryEngineSpec,
     ReadOnlyQuerySpec,
+    ReportRendererSpec,
     ResourceSpec,
     SchemaMigrationSpec,
     SecretBackendSpec,
@@ -170,6 +171,10 @@ class ResourceProviderPlugin(Plugin, ABC):
 
     def get_export_destinations(self) -> Iterable[ExportDestinationSpec]:
         """Return export destination capability specs exposed by this plugin."""
+        return []
+
+    def get_report_renderers(self) -> Iterable[ReportRendererSpec]:
+        """Return report renderer capability specs (the format of ``reports/``) of this plugin."""
         return []
 
     def get_connection_types(self) -> Iterable[ConnectionTypeSpec]:

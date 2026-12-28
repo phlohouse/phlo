@@ -229,10 +229,12 @@ def _discover_capabilities(authentication: bool) -> list[str]:
         for plugin_type in _PROVIDER_TYPES
     }
 
+    from phlo.reports.builds import register_report_assets
     from phlo.table_exports import register_table_exports
 
-    # Last: a file's format follows the destinations installed.
+    # Last: a file's format follows the destinations installed, and a report needs a renderer.
     register_table_exports(_default_project_root())
+    register_report_assets(_default_project_root())
 
     logger.debug(
         "capability_discovery_completed",

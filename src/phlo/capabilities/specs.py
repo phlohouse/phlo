@@ -57,6 +57,7 @@ from phlo.capabilities.model_servers import ModelServer
 from phlo.capabilities.private_networks import PrivateNetwork
 from phlo.capabilities.read_only_query import ReadOnlyQueryEngine
 from phlo.capabilities.refs import is_owned_ref
+from phlo.capabilities.report_renderers import ReportRenderer
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.capabilities.secrets import SecretBackend
 from phlo.capabilities.sql_write import SqlWriteEngine
@@ -574,6 +575,16 @@ class ExportDestinationSpec:
 
     name: str
     provider: ExportDestination
+    metadata: dict[str, Any] = field(default_factory=dict)
+    support: CapabilitySupport = field(default_factory=CapabilitySupport)
+
+
+@dataclass(frozen=True, slots=True)
+class ReportRendererSpec:
+    """Report renderer capability: draws the project's ``reports/`` as pages."""
+
+    name: str
+    provider: ReportRenderer
     metadata: dict[str, Any] = field(default_factory=dict)
     support: CapabilitySupport = field(default_factory=CapabilitySupport)
 

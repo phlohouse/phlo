@@ -18,7 +18,6 @@ from phlo.capabilities import (
     AuthPrincipal,
     DecisionContext,
     Principal,
-    ResourceRef,
 )
 from phlo.capabilities.authorization import DefaultAuthorizationPolicyBackend
 from phlo.identity.bridge import RoleNotHeldError, checked_email
@@ -28,6 +27,7 @@ from phlo.security.access_policy import policies_for_table
 from phlo.security.enforcement import EnforcementContext
 from phlo.security.policies_now import project_policies
 from phlo.security.reader import Reader
+from phlo.security.table_rules import RulesUnavailable, allows, allows_on_table
 
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.authorization import (
@@ -83,19 +83,17 @@ class DataAccess:
 
     def _allows(self, action: str, *resource_ids: str, resource_type: str = "dataset") -> bool:
         """Whether a rule allows ``action`` on one of the names, and no rule denies any."""
-        decisions = [
-            self.backend.explain_decision(
+        try:
+            return allows(
+                self.backend,
                 self.principal,
                 action,
-                ResourceRef(resource_type=resource_type, resource_id=resource_id),
                 self.context,
+                *resource_ids,
+                resource_type=resource_type,
             )
-            for resource_id in resource_ids
-        ]
-        reasons = {decision.reason_code for decision in decisions}
-        if "backend_unavailable" in reasons:
-            raise BackendUnavailableError("Authorization is unavailable.")
-        return "explicit_deny" not in reasons and any(item.allowed for item in decisions)
+        except RulesUnavailable as exc:
+            raise BackendUnavailableError(str(exc)) from exc
 
     def may_in_project(self, action: str) -> bool:
         """Whether the caller may take ``action`` in this environment as a whole."""
@@ -111,8 +109,12 @@ class DataAccess:
 
     def may(self, action: str, table: str) -> bool:
         """Whether the caller may take ``action`` on ``table`` (``schema.name``)."""
-        name = table.lower()
-        return self._allows(action, f"env={self.env}|table_name={name}", name)
+        try:
+            return allows_on_table(
+                self.backend, self.principal, action, self.context, env=self.env, table=table
+            )
+        except RulesUnavailable as exc:
+            raise BackendUnavailableError(str(exc)) from exc
 
     def may_write(self, table: str) -> bool:
         """Whether the caller may change ``table``, with the token that they use too."""

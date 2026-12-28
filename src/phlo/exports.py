@@ -30,7 +30,7 @@ from typing import Any
 
 from phlo.capabilities.registry import register_capability
 from phlo.capabilities.runtime import RuntimeContext, routing_from_context
-from phlo.capabilities.specs import AssetSpec, MaterializeResult, RunSpec
+from phlo.capabilities.specs import AssetSpec, MaterializeResult, RunSpec, WatchSpec
 from phlo.helpers.artifacts import (
     ArtifactEntry,
     ArtifactManifest,
@@ -51,12 +51,14 @@ class ExportContext:
     returning. Record available version/snapshot references in
     ``upstream_versions`` when selecting the data, not by looking up a later
     latest version. ``runtime`` exposes resources, routing, and logging.
+    ``details`` is kept in the set's manifest: plain data about what was written.
     """
 
     staging_dir: Path
     run_id: str
     runtime: RuntimeContext
     upstream_versions: dict[str, str] = field(default_factory=dict)
+    details: dict[str, Any] = field(default_factory=dict)
 
     def select(self, table: str, columns: Sequence[str]) -> str:
         """SQL that reads ``columns`` of ``table`` with the project's access policies applied.
@@ -160,6 +162,7 @@ def _publish(
             "partition_key": routing.partition_key,
             "ref": routing.ref,
             "upstream_versions": dict(context.upstream_versions),
+            **({"details": dict(context.details)} if context.details else {}),
         },
     )
     (candidate / "manifest.json").write_text(
@@ -197,7 +200,7 @@ _WAP_EXPORTS = Path(".phlo") / "wap-exports"
 _WAP_BINDING_TAG = "phlo/wap_binding"
 
 
-def _wap_run_id(runtime: RuntimeContext) -> str | None:
+def waits_for_run(runtime: RuntimeContext) -> str | None:
     """The logical WAP run this export runs in, or None outside write-audit-publish."""
     tags = getattr(runtime, "tags", None) or {}
     if not tags.get(_WAP_BINDING_TAG):
@@ -253,6 +256,13 @@ def held_export(record: str, project_root: Path) -> dict[str, Any] | None:
     except (OSError, ValueError):
         return None
     return found if isinstance(found, dict) else None
+
+
+def was_released(logical_run_id: str, name: str, project_root: Path) -> bool:
+    """Whether the write-audit-publish run that wrote a set was published."""
+    folder = hashlib.sha256(logical_run_id.encode()).hexdigest()
+    record = held_export(f"{_WAP_EXPORTS}/{folder}/{name}.json", project_root)
+    return bool(record and record.get("released"))
 
 
 def release_wap_exports(logical_run_id: str, project_root: Path | None = None) -> dict[str, Any]:
@@ -358,6 +368,7 @@ def export(
     retry_delay_seconds: int = 30,
     deliver_to: Sequence[str] = (),
     cron: str | None = None,
+    watch: WatchSpec | None = None,
     metadata: Mapping[str, Any] | None = None,
 ) -> Callable[[Callable[[ExportContext], None]], Callable[[ExportContext], None]]:
     """Register one executable asset for a complete named file export set.
@@ -378,8 +389,11 @@ def export(
     whose table phlo cannot tell.
 
     ``cron`` writes the set on a schedule, as five fields (``"0 7 * * *"``).
+    ``watch`` writes it whenever its ``fn`` names something new, instead.
     ``metadata`` is kept with the asset, for tools that read it.
     """
+    if cron is not None and watch is not None:
+        raise ValueError(f"Export {name!r}: give it a cron or a watch, not both")
     if cron is not None and (problems := cron_problems(cron)):
         raise ValueError(f"Export {name!r}: {' '.join(problems)}")
     root = _export_root(destination, name)
@@ -410,7 +424,7 @@ def export(
                 unknown = context.upstream_versions.keys() - set(dependencies)
                 if unknown:
                     raise ValueError(f"Undeclared export upstream versions: {sorted(unknown)}")
-                wap_run_id = _wap_run_id(runtime)
+                wap_run_id = waits_for_run(runtime)
                 manifest, manifest_path = _publish(
                     root, context, paths, Path(attempt) / "set", make_current=wap_run_id is None
                 )
@@ -453,6 +467,7 @@ def export(
                     max_retries=max_retries,
                     retry_delay_seconds=retry_delay_seconds,
                     cron=cron,
+                    watch=watch,
                 ),
             ),
         )

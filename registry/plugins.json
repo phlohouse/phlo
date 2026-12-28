@@ -757,6 +757,26 @@
         "guide": "https://phlohouse.com/docs/guides/load-files"
       }
     },
+    "reports": {
+      "type": "report_renderer",
+      "package": "phlo-reports",
+      "description": "Reports: Markdown and SQL files that become pages of charts and tables, built again after their tables load",
+      "author": "Phlo Team",
+      "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-reports",
+      "tags": ["reports", "charts", "markdown", "querymd"],
+      "verified": true,
+      "core": false,
+      "tool": {
+        "title": "Reports",
+        "does": "Write pages of text, charts and tables from your data. They are built again when their tables load, and you choose who can open each one.",
+        "group": "look",
+        "shows": "Reports is a page under Data. Each report you write there is a file in the reports folder of your project.",
+        "first": "Write the first report on that page, or start one from a query.",
+        "only_package": true,
+        "opens": "/reports",
+        "guide": "https://phlohouse.com/docs/guides/write-reports"
+      }
+    },
     "sling": {
       "type": "ingestion_provider",
       "package": "phlo-sling",

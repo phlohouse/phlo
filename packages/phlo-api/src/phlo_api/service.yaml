@@ -230,6 +230,22 @@ compose:
           target: /app/.phlo/notebook-runs
           bind:
               create_host_path: false
+        # Reports: the files, who saved each, and their builds, which go when a report is deleted.
+        - type: bind
+          source: ../reports
+          target: /app/reports
+          bind:
+              create_host_path: false
+        - type: bind
+          source: ../.phlo/report-saves
+          target: /app/.phlo/report-saves
+          bind:
+              create_host_path: false
+        - type: bind
+          source: ../.phlo/reports
+          target: /app/.phlo/reports
+          bind:
+              create_host_path: false
         # The project's .git, writable, only with PHLO_NOTEBOOK_GIT_COMMIT=1 in
         # phlo.yaml env (`phlo services init` records it; a placeholder otherwise).
         - type: bind

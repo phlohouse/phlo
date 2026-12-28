@@ -21,6 +21,7 @@ PAGES: Mapping[str, str] = {
     "sources": "Sources",
     "data_products": "Data products",
     "metrics": "Metrics",
+    "reports": "Reports",
     "map": "Map",
     "connect": "Connect",
     "query": "Query",
@@ -107,7 +108,7 @@ OPEN_PAGE = ModelTool(
         of={
             "type": "string",
             "description": "The one thing to open there: schema.table for tables, models and map, "
-            "a file's path for notebooks, and an id for runs, changes, incidents and jobs. "
+            "a file's path for notebooks, a name for reports, and an id for runs, changes, incidents and jobs. "
             "Otherwise empty.",
         },
         now={
@@ -191,6 +192,8 @@ class Pages:
             return found["id"], found["title"]
         if page == "jobs":
             return (await self._lookups.get(f"jobs/{plain}"))["id"], f"the job {of}"
+        if page == "reports":
+            return of, (await self._lookups.get(f"reports/{plain}"))["summary"]["title"]
         if page == "notebooks":
             await self._lookups.get("notebooks/content", path=of)
             return of, of.rsplit("/", 1)[-1]

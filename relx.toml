@@ -46,6 +46,7 @@ packages = [
     "phlo-openbao",
     "phlo-files",
     "phlo-fivetran",
+    "phlo-reports",
     "phlo-snowflake",
     "phlo-bigquery",
     "phlo-databricks",
@@ -426,6 +427,12 @@ range = ">={version},<{next_minor}"
 
 [[workspace.dependencies.rules]]
 dependency = "phlo-fivetran"
+dependents = ["packages/phlo-api"]
+when = "dependency_selected"
+range = ">={version},<{next_minor}"
+
+[[workspace.dependencies.rules]]
+dependency = "phlo-reports"
 dependents = ["packages/phlo-api"]
 when = "dependency_selected"
 range = ">={version},<{next_minor}"

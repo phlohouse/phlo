@@ -30,6 +30,7 @@
       {"name": "phlo-ducklake", "version": "0.2.0"},
       {"name": "phlo-files", "version": "0.2.0"},
       {"name": "phlo-fivetran", "version": "0.2.0"},
+      {"name": "phlo-reports", "version": "0.1.0"},
       {"name": "phlo-snowflake", "version": "0.1.0"},
       {"name": "phlo-bigquery", "version": "0.1.0"},
       {"name": "phlo-databricks", "version": "0.1.0"},
@@ -201,6 +202,7 @@
         "package:phlo-dbos",
         "service:dbos-worker",
         "package:phlo-fivetran",
+        "package:phlo-reports",
         "package:phlo-snowflake",
         "package:phlo-bigquery",
         "package:phlo-databricks",
@@ -508,6 +510,17 @@
       "evidence": [
         "packages/phlo-fivetran/pyproject.toml",
         "packages/phlo-fivetran/tests"
+      ]
+    },
+    {
+      "name": "phlo-reports",
+      "scope": "outside_v1",
+      "target_status": "preview",
+      "current_maturity": "preview",
+      "reason": "Reports in QueryMD's Markdown and SQL format, drawn from rows that phlo reads under the author's access rules, rebuilt after their tables load and opened by the people the author chose.",
+      "evidence": [
+        "packages/phlo-reports/pyproject.toml",
+        "packages/phlo-reports/tests"
       ]
     },
     {
