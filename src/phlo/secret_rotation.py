@@ -430,6 +430,25 @@ class RotationStack(ComposeStack):
         if result.returncode != 0:
             raise RotationError(f"could not start {', '.join(services)}:\n{result.tail()}")
 
+    def join_networks(self, services: Sequence[str], networks: Sequence[str]) -> None:
+        """Let running ``services`` reach ``networks`` of the stack without a restart."""
+        engine, project = self._backend().name, self._project_name()
+        containers = [
+            item.name
+            for item in self._backend().list_project_containers(project)
+            if item.service in services and item.state == "running"
+        ]
+        for network in networks:
+            for container in containers:
+                result = self.run(
+                    [engine, "network", "connect", f"{project}_{network}", container],
+                    cwd=self.root,
+                )
+                if result.returncode != 0 and "already" not in result.stderr:
+                    raise RotationError(
+                        f"could not join {container} to {network}:\n{result.tail()}"
+                    )
+
     def remove_orphans(self, running: str) -> None:
         """Remove the containers of services the stack no longer has.
 

@@ -8,13 +8,14 @@ that does not run is left alone; its next start reads the setting anyway.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 import click
 
 from phlo.config.project import runs_without_containers
-from phlo.plugins.discovery.services import ServiceDiscovery
+from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 
 
 def regenerate(config: dict[str, Any]) -> bool:
@@ -54,15 +55,21 @@ def bring_up(services: list[str], *, output_json: bool, new: bool = False) -> No
         raise click.ClickException(f"{', '.join(unhealthy)} did not become healthy")
 
 
-def apply_setting(root: Path, config: dict[str, Any], *, setting: str) -> list[str]:
-    """Apply ``setting`` to the running services. Returns the ones that restarted."""
+def apply_setting(
+    root: Path, config: dict[str, Any], *, setting: str, restart: bool = True
+) -> list[str]:
+    """Apply ``setting`` to the running services. Returns the ones that restarted.
+
+    Without ``restart`` the orchestrator goes on with what it is doing, for a setting that it
+    looks at while it runs. A service that the setting adds is still put within its reach.
+    """
     known = ServiceDiscovery().discover()
     if runs_without_containers(root):
         from phlo.cli.commands.services.containerless import ProcessStack, has_services
         from phlo.cli.commands.services.init import set_up
         from phlo.secret_rotation import RotationError
 
-        if not has_services(root):
+        if not restart or not has_services(root):
             return []
         set_up()
         processes = ProcessStack(root)
@@ -92,8 +99,28 @@ def apply_setting(root: Path, config: dict[str, Any], *, setting: str) -> list[s
     if added:
         bring_up(added, output_json=True, new=True)
     # On their own: a new secret would otherwise restart every service that reads secrets.
-    if orchestrator:
+    if orchestrator and restart:
         bring_up(orchestrator, output_json=True)
+    elif orchestrator and added:
+        _put_within_reach(orchestrator, [known[name] for name in added])
     if running - wanted:
-        stack().remove_orphans(sorted(running & wanted)[0])
-    return orchestrator
+        # Compose starts the one it is given anew when its settings changed, and only
+        # services that run project code join networks that come and go.
+        steady = sorted(running & wanted, key=lambda name: (_runs_project_code(known, name), name))
+        stack().remove_orphans(steady[0])
+    return orchestrator if restart else []
+
+
+def _runs_project_code(known: Mapping[str, ServiceDefinition], name: str) -> bool:
+    return name in known and known[name].phlo_dev
+
+
+def _put_within_reach(services: list[str], added: list[ServiceDefinition]) -> None:
+    """Join running containers to the networks that new services offer to project code."""
+    from phlo.secret_rotation import RotationError
+
+    networks = [network for service in added for network in service.project_code_networks]
+    try:
+        stack().join_networks(services, networks)
+    except RotationError as exc:
+        raise click.ClickException(str(exc)) from exc

@@ -11,8 +11,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from yaml import YAMLError
+
 from phlo.capabilities.alerts import (
     ALERT_KINDS,
+    RECOVERIES,
     AlertDeliveryError,
     AlertDestination,
     AlertEvent,
@@ -32,6 +35,7 @@ __all__ = [
     "ALERTS_REFERENCE",
     "ALERTS_SECRET",
     "ALERT_KINDS",
+    "OBSERVATORY",
     "AlertDeliveryError",
     "AlertEvent",
     "AlertsConfigError",
@@ -47,13 +51,11 @@ __all__ = [
     "send_test",
 ]
 
-# Recovery follows the kind it recovers from; a test always goes out.
-_FOLLOWS = {"service_recovered": "service_unhealthy", "computer_recovered": "computer_low"}
-
-
 # The project secret that `phlo alerts on` keeps the address in.
 ALERTS_SECRET = "ALERTS_URL"
 ALERTS_REFERENCE = f"${{{ALERTS_SECRET}}}"
+# What stands in ``alerts:`` for the list behind the bell in Observatory.
+OBSERVATORY = "observatory"
 
 
 class AlertsConfigError(ValueError):
@@ -96,9 +98,14 @@ def project_root_or_default(project_root: Path | None) -> Path:
 
 
 def _config(project_root: Path | None):
-    from phlo.config.project import load_project_model
-
-    return load_project_model(project_root_or_default(project_root)).alerts
+    # As it is now: alerts can be turned on and off while an orchestrator runs.
+    root = project_root_or_default(project_root)
+    if not (root / "phlo.yaml").is_file():
+        return None
+    try:
+        return alerts_setting(root)
+    except YAMLError as exc:
+        raise AlertsConfigError(f"alerts: phlo.yaml cannot be read: {exc}") from exc
 
 
 def alerts_setting(project_root: Path):
@@ -112,7 +119,10 @@ def alerts_setting(project_root: Path):
 
 def alerts_by_hand(setting: AlertsConfig) -> bool:
     """Whether someone wrote more than ``phlo alerts on`` writes, which it must not replace."""
-    return setting.model_dump() != type(setting).model_validate(ALERTS_REFERENCE).model_dump()
+    own = type(setting).model_validate(ALERTS_REFERENCE).model_dump(exclude={"to"})
+    return setting.model_dump(exclude={"to"}) != own or not (
+        set(setting.to) <= {OBSERVATORY, ALERTS_REFERENCE}
+    )
 
 
 def alerts_enabled(project_root: Path | None = None) -> bool:
@@ -245,9 +255,10 @@ def send_test(url: str, project_root: Path | None = None) -> ResolvedDestination
 
 
 def _wanted(event: AlertEvent, kinds: Iterable[str]) -> bool:
+    # Recovery follows the kind it recovers from; a test always goes out.
     if event.kind == "test":
         return True
-    return _FOLLOWS.get(event.kind, event.kind) in set(kinds)
+    return RECOVERIES.get(event.kind, event.kind) in set(kinds)
 
 
 def _project_name(root: Path) -> str | None:

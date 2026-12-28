@@ -102,7 +102,6 @@ _PROJECT = (
             default=True,
             choices=SWITCH,
             needs="alerts",
-            read_by=(ORCHESTRATOR,),
         )
         for event in get_args(AlertEventKind)
     ),

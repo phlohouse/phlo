@@ -385,7 +385,7 @@ export function Sidebar({
         <div className="flex items-center gap-2">
           <QuickActionsButton />
           <BesideButton />
-          <NotificationsButton key={env} env={env} />
+          <NotificationsButton key={env} env={env} tells />
         </div>
         <AskButton />
       </div>

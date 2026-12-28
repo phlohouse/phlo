@@ -271,15 +271,15 @@ What happens to a model that someone edits in Observatory.
 
 ### `alerts`
 
-One address, or a list of them, is enough:
+One place, or a list of them, is enough:
 
 ```yaml
-alerts: ${SLACK_WEBHOOK_URL}
+alerts: [observatory, "${SLACK_WEBHOOK_URL}"]
 ```
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `to` | required | Where to send alerts: one URL or a list. |
+| `to` | required | Where alerts go: one place or a list. `observatory` shows them [behind the bell](../guides/send-alerts.md#in-observatory) in Observatory. Anything else is a URL. |
 | `events` | all | Which events to send: `run_failed`, `check_failed`, `load_unusual`, `approval_waiting`, `backup_failed`, `service_unhealthy` and `computer_low`. The last two also tell you when all is well again. |
 | `ignore_unusual_loads` | none | Assets whose loads may have [any size](../guides/send-alerts.md#loads-of-an-unusual-size). `*` stands for any text. |
 

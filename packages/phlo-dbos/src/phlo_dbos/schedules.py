@@ -105,7 +105,6 @@ class Schedules:
     _next_poll: dict[str, float] = field(default_factory=dict)
     _jobs: dict[str, threading.Thread] = field(default_factory=dict)
     _next_alerts: float = 0.0
-    _alerts: bool = False
     _retention: bool = False
     _wap: bool = False
     _next_publish: float = 0.0
@@ -118,7 +117,6 @@ class Schedules:
     _zone: ZoneInfo = field(default_factory=project_timezone)
 
     def __post_init__(self) -> None:
-        from phlo.alerts import alerts_enabled
         from phlo.retention import collect_policies
 
         assets = list(self.project.assets.values())
@@ -143,7 +141,6 @@ class Schedules:
                         "asset phlo can run in this project."
                     )
                 self._watches[spec.key] = resolve_selection(",".join(selected), assets)
-        self._alerts = alerts_enabled()
         self._retention = bool(collect_policies())
         self._wap = wap.enabled()
         self._heartbeat = heartbeat_enabled()
@@ -162,6 +159,8 @@ class Schedules:
 
     def describe(self) -> list[str]:
         """What will run, one line each, for the worker's log."""
+        from phlo.alerts import alerts_enabled
+
         now = datetime.now(UTC)
         lines = [
             f"schedule {text} ({self._zone.key}), next "
@@ -170,7 +169,7 @@ class Schedules:
             for text, (schedule, keys) in sorted(self._crons.items())
         ]
         lines += [f"watch {key}: {', '.join(keys)}" for key, keys in sorted(self._watches.items())]
-        if self._alerts:
+        if alerts_enabled():
             lines.append("alerts: every minute")
         if self._retention:
             lines.append(f"retention: {RETENTION_CRON} ({self._zone.key})")
@@ -199,9 +198,9 @@ class Schedules:
             self._tick_cron(text, schedule, keys, moment)
         for key, keys in self._watches.items():
             self._tick_watch(key, keys, moment)
-        if self._alerts and time.monotonic() >= self._next_alerts:
+        if time.monotonic() >= self._next_alerts:
             self._next_alerts = time.monotonic() + ALERTS_SECONDS
-            self._start_job("alerts", self._send_alerts)
+            self._tick_alerts()
         if self._retention:
             slot = self._due_slot("retention", cron.parse(RETENTION_CRON), moment)
             if slot is not None and self._start_job("retention", enforce_retention):
@@ -215,6 +214,23 @@ class Schedules:
             self._start_job("heartbeat", send_heartbeat)
         if self._wap:
             self._tick_wap(moment)
+
+    def _tick_alerts(self) -> None:
+        """Look each time whether alerts are on, so that turning them on needs no restart."""
+        from phlo.alerts import alerts_enabled
+
+        try:
+            on = alerts_enabled()
+        except (OSError, ValueError) as exc:
+            # Someone may be editing the settings right now.
+            logger.warning("dbos_alerts_setting_unreadable", error=str(exc))
+            return
+        if on:
+            self._start_job("alerts", self._send_alerts)
+        elif self.store.cursor("alert_sources") is not None:
+            # So that turning them on later brings news and not history.
+            self.store.drop_cursor("alert_sources")
+            self.store.drop_cursor("alert_stale")
 
     def _tick_wap(self, now: datetime) -> None:
         self._start_job(

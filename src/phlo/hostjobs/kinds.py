@@ -688,6 +688,24 @@ KINDS: dict[str, HostJobKind] = {
             command=lambda _details: Command(["alerts", "off", "--json"]),
         ),
         HostJobKind(
+            name="alerts.address.off",
+            title="Stop sending alerts to the address",
+            details=Nothing,
+            command=lambda _details: Command(["alerts", "off", "--address", "--json"]),
+        ),
+        HostJobKind(
+            name="alerts.observatory.on",
+            title="Show alerts in Observatory",
+            details=Nothing,
+            command=lambda _details: Command(["alerts", "on", "--observatory", "--json"]),
+        ),
+        HostJobKind(
+            name="alerts.observatory.off",
+            title="Stop showing alerts in Observatory",
+            details=Nothing,
+            command=lambda _details: Command(["alerts", "off", "--observatory", "--json"]),
+        ),
+        HostJobKind(
             name="alerts.test",
             title="Send a test alert",
             details=Nothing,
