@@ -2079,6 +2079,9 @@ afterwards, it returns to the version it had.
 
 Going back changes the code only. Tables keep their rows and columns.
 
+Roles that people were given in Observatory since the last version stay. When VERSION
+changes the same file in access/, phlo asks you to bring the two together first.
+
 With a machine of `phlo host add`, all of this happens on that machine. Its
 first version is copied and installed there. `--dry-run` wakes it and copies the
 version, to load it there, and puts nothing live.
@@ -2102,6 +2105,7 @@ Supports `--json`.
 | `--status` | Show what is live, since when, and what came before. |  |
 | `--dry-run` | Check the version and show what changes, no more. |  |
 | `--wait-minutes` `FLOAT RANGE` | How long to wait for running jobs before giving up without a change. | `60` |
+| `--replace-roles` | Use the version's files in access/, also where the project's were changed since. |  |
 | `-y`, `--yes` | Put it live without asking. |  |
 | `--json` | Emit a structured command result. |  |
 
@@ -2799,7 +2803,8 @@ Supports `--json`.
 Open the machine's Observatory on this computer, until you press Ctrl-C.
 
 Nobody else can: it goes through your own sign-in at the provider. The machine stays
-awake for as long as this runs.
+awake for as long as this runs. After `phlo share on` you open it by the shared
+address, as everyone else does, and this keeps the machine awake for all of you.
 
 Examples:
     phlo host open
@@ -5751,6 +5756,9 @@ Give Observatory a private HTTPS address, and sign people in by their own names.
 
 NETWORK is the private network, such as tailscale. It can be left out when only one is
 installed. Someone whose name has no role gets nothing.
+
+With a machine of `phlo host add`, this shares the Observatory of that machine. phlo
+installs the network there, and shows the link by which you add the machine to it.
 
 Examples:
     phlo share on

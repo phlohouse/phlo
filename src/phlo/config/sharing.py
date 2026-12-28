@@ -26,6 +26,9 @@ PROVIDER = "shared"
 ISSUER = "phlo-share"
 #: Where the API signs people in. Nobody gets anything else there.
 DOORS = "/share/"
+#: Observatory says this of what a page out of sight asks by itself, such as whether there is
+#: news. A tab that someone forgot is no visit, and must not keep a machine awake.
+NOBODY_LOOKS = "phlo-nobody-looks"
 SESSION_SECONDS = 12 * 3600
 _VISIT_EVERY = 60.0
 

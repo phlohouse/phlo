@@ -22,7 +22,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 from phlo.backup import cron
@@ -33,12 +33,17 @@ from phlo.capabilities.interfaces import (
     SleepingOrchestrator,
     WakeTime,
 )
+from phlo.capabilities.private_networks import PrivateNetworkError
 from phlo.config.project import clear_config_cache, load_project_model, project_timezone
+from phlo.config.sharing import SharingUnreadableError, last_visit, shared
 from phlo.deploy import hold as holds
 from phlo.deploy.answers import last_json
 from phlo.deploy.engine import read_versions
 from phlo.hosting import machine
 from phlo.logging import get_logger
+
+if TYPE_CHECKING:
+    from phlo.sharing import BroughtNetwork
 
 logger = get_logger(__name__)
 
@@ -53,6 +58,8 @@ SOON = timedelta(minutes=5)
 STARTING_SECONDS = 900.0
 _HOLD_SECONDS = 30.0
 _TRY_AGAIN_SECONDS = 300.0
+# How long after somebody used the shared Observatory it stays awake for their next click.
+VISIT_SECONDS = 600.0
 
 
 def say(line: str) -> None:
@@ -152,6 +159,8 @@ class Keeper:
     _asked_at: float | None = None
     _said: str | None = None
     _not_before: float = 0.0
+    _network_problem: str | None = None
+    _network_after: float = 0.0
 
     def keep(self) -> bool:
         """Run the project until nothing is left to do, and return when the machine may sleep.
@@ -164,6 +173,7 @@ class Keeper:
         if hold is not None and not hold.version:
             holds.lift_hold(self.root)  # Of the last sleep, cut short.
         self._start_services()
+        self._keep_network()
         self.awake_mark.parent.mkdir(parents=True, exist_ok=True)
         self.awake_mark.touch()
         while True:
@@ -177,6 +187,7 @@ class Keeper:
             clear_config_cache()  # A command may have changed the settings.
             if self._version() != version:
                 return False
+            self._keep_network()
             if self._backup_due():
                 self._awake_for("the backup")
                 self.run_phlo(self.root, "backup", "run")
@@ -194,10 +205,55 @@ class Keeper:
     def stop(self) -> None:
         """Stop the services, whatever they do. A load goes on where it stopped next time."""
         self.awake_mark.unlink(missing_ok=True)
+        # First, so that nobody finds an address with nothing behind it.
+        self._stop_network()
         self.run_phlo(self.root, "services", "stop")
         hold = holds.current_hold(self.root)
         if hold is not None and not hold.version:
             holds.lift_hold(self.root)
+
+    def _network(self) -> BroughtNetwork | None:
+        """The private network that the project is shared through, which runs on this machine."""
+        from phlo.sharing import brought, network_of
+
+        try:
+            sharing = shared(self.root)
+        except SharingUnreadableError:
+            return None  # The API answers nobody then, and says why.
+        return brought(self.root, sharing.network, network_of(sharing)) if sharing else None
+
+    def _keep_network(self) -> None:
+        """Have it running while the project is shared."""
+        if self.clock() < self._network_after:
+            return
+        problem = None
+        try:
+            if network := self._network():
+                network.bring(say)
+        except PrivateNetworkError as exc:
+            problem = str(exc)
+            self._network_after = self.clock() + _TRY_AGAIN_SECONDS
+        if problem and problem != self._network_problem:
+            say(f"Nobody can open the shared Observatory now: {problem}")
+        self._network_problem = problem
+
+    def _stop_network(self) -> None:
+        try:
+            if network := self._network():
+                network.stop()
+        except PrivateNetworkError as exc:
+            say(f"The private network was not stopped: {exc}")
+
+    def _somebody_visits(self) -> bool:
+        """Whether a person used the shared address lately, while this machine was awake."""
+        came = last_visit(self.root)
+        return came is not None and time.time() - came.timestamp() < VISIT_SECONDS
+
+    def _open_hours(self) -> bool:
+        """Whether this is a minute of ``host.awake``."""
+        host = load_project_model(self.root).host
+        there = datetime.now(project_timezone(self.root)).replace(tzinfo=None)
+        return any(cron.parse(text).matches(there) for text in (host.awake if host else ()))
 
     def _version(self) -> str | None:
         """The commit that is live."""
@@ -237,6 +293,10 @@ class Keeper:
         """What keeps the machine awake now. The questions that cost little come first."""
         if commands_from_outside(self.sessions):
             return "someone who uses it"
+        if self._somebody_visits():
+            return "someone who has the shared Observatory open"
+        if self._open_hours():
+            return "the hours of host.awake"
         if running := holds.running_commands(self.root):
             return ", ".join(running)
         if jobs := self._jobs():
@@ -268,7 +328,7 @@ class Keeper:
         return next_wake(
             self.orchestrator.wake_times(Project(self.root)),
             config.backup.schedule,
-            config.host.wake if config.host else (),
+            (*config.host.wake, *config.host.awake) if config.host else (),
             project_timezone(self.root),
             datetime.now(UTC),
         )

@@ -453,3 +453,97 @@ def test_a_backup_schedule_is_only_written_down(on_host, monkeypatch) -> None:
     said = json.loads(phlo("backup", "schedule", "disable", "--json").stdout)["data"]
     assert said["removed"] is True
     assert "No backup schedule" in phlo("backup", "schedule", "disable").output
+
+
+# -- sharing it
+
+
+def test_share_is_about_the_machines_observatory(on_host) -> None:
+    result = phlo("share", "on", "fake", "--admin", "ana@example.com", "--set", "a=b", "--yes")
+    assert result.exit_code == 0, result.output
+    assert on_host.log()[-1] == (
+        "phlo share on fake --admin ana@example.com --https-port 443 --set a=b --yes by ana"
+    )
+    phlo("share", "status", "--json")
+    assert on_host.log()[-1] == "phlo share status --json by ana"
+    phlo("share", "off")
+    assert on_host.log()[-1] == "phlo share off by ana"
+    # What this folder shares itself is closed first.
+    (on_host.root / ".phlo/sharing.json").write_text("{")
+    closed = phlo("share", "off")
+    assert "Run it again" in closed.output, closed.output
+    assert on_host.log()[-1] == "phlo share off by ana" and len(on_host.log()) == 4
+
+
+def test_open_gives_the_shared_address(on_host, monkeypatch) -> None:
+    from phlo.config.sharing import Sharing
+    from phlo.hosting.client import HostedProject
+    from phlo.sharing import keep
+
+    monkeypatch.setattr(
+        "phlo.cli.commands.services.containerless.process_services", lambda _root: ["observatory"]
+    )
+    ports = []
+
+    async def carry(_self, port, opened) -> None:
+        ports.append(port)
+        opened(port)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(HostedProject, "carry", carry)
+    assert "http://localhost:3100" in phlo("host", "open", "--port", "3100").output
+    keep(on_host.there, Sharing("fake", "shop-1.example.net", 443, "k" * 40))
+    assert "https://shop-1.example.net" in phlo("host", "open").output
+    assert ports == [3100, None]
+
+
+def test_roles_given_on_the_machine_come_here_when_a_version_changes_them_too(on_host) -> None:
+    here, there = (root / "access/roles.yaml" for root in (on_host.root, on_host.there))
+    here.parent.mkdir()
+    users = [f"user{number}: viewer" for number in range(9)]
+    here.write_text("\n".join(users) + "\n")
+    on_host.commit("v2")
+    subprocess.run(["git", "fetch", "-q", on_host.root, "main"], cwd=on_host.there, check=True)
+    subprocess.run(["git", "checkout", "-q", "FETCH_HEAD"], cwd=on_host.there, check=True)
+
+    # Only the machine has changed them: they stay there.
+    there.write_text("\n".join([*users, "zoe: viewer"]) + "\n")
+    on_host.commit("v3")
+    assert phlo("deploy", "v3", "--yes").exit_code == 0
+    here.write_text("\n".join(["ana: admin", *users]) + "\n")
+    on_host.commit("v4")
+    mine = here.read_text()
+    looked = phlo("deploy", "v4", "--dry-run")
+    assert looked.exit_code != 0 and "Without --dry-run" in looked.output
+    assert here.read_text() == mine
+    asked = phlo("deploy", "v4", "--yes")
+    assert asked.exit_code != 0 and "git add access/roles.yaml" in asked.output, asked.output
+    assert here.read_text() == "\n".join(["ana: admin", *users, "zoe: viewer"]) + "\n"
+    # Another version than the one here is not brought together with it, nor put live.
+    older = phlo("deploy", "v2", "--yes")
+    assert older.exit_code == 0, older.output  # It has the file as the machine's version does.
+    here.write_text(mine)
+    on_host.commit("v4b")
+    here.write_text("# Later.\n" + mine)
+    on_host.commit("v4c")
+    before = here.read_text()
+    older = phlo("deploy", "v4b", "--yes")
+    assert older.exit_code != 0 and "git checkout v4b" in older.output, older.output
+    assert "--replace-roles" in older.output and here.read_text() == before
+    on_host.git("reset", "--quiet", "--hard", "v4")
+    here.write_text("\n".join(["ana: admin", *users, "zoe: viewer"]) + "\n")
+    # They have to be in the version, and then they go live.
+    assert "git add access/roles.yaml" in phlo("deploy", "v4", "--yes").output
+    # Somebody decided against one of them, which counts.
+    here.write_text("\n".join(["ana: admin", *users]) + "\n# Not Zoe.\n")
+    on_host.commit("v5")
+    result = phlo("deploy", "v5", "--yes")
+    assert result.exit_code == 0, result.output
+    assert "phlo deploy v5 --wait-minutes 60 --replace-roles --yes by ana" in on_host.log()
+
+    # The same line, changed on both sides, is marked.
+    there.write_text("\n".join(["user0: editor", *users[1:]]) + "\n")
+    here.write_text("\n".join(["user0: admin", *users[1:]]) + "\n")
+    on_host.commit("v6")
+    asked = phlo("deploy", "v6", "--yes")
+    assert "marked with <<<<<<<" in asked.output and "<<<<<<<" in here.read_text()

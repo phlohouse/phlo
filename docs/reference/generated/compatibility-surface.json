@@ -4301,6 +4301,21 @@
           "is_flag": true,
           "kind": "option",
           "multiple": false,
+          "name": "replace_roles",
+          "nargs": 1,
+          "options": [
+            "--replace-roles"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
           "name": "yes",
           "nargs": 1,
           "options": [

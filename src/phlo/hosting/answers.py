@@ -43,6 +43,27 @@ def _secret_names(root: Path) -> dict[str, Any]:
     }
 
 
+def _shared(root: Path) -> dict[str, Any]:
+    """The address that others open Observatory by, if there is one."""
+    from phlo.config.sharing import shared
+
+    sharing = shared(root)
+    return {"url": sharing.url if sharing else None}
+
+
+def _roles(root: Path, commit: str) -> dict[str, Any]:
+    """The files about people that were changed here, and that ``commit`` changes too."""
+    from phlo.deploy.roles import in_the_way
+
+    return {
+        "files": {
+            path: {"base": file.base or "", "now": file.now}
+            for path, file in in_the_way(root, commit).items()
+            if file.now is not None
+        }
+    }
+
+
 def _wait_until_known(project: Any, orchestrator: Any, seconds: float) -> None:
     """Give a worker that just started the time to read the schedules of its version."""
     from phlo.deploy.engine import read_versions
@@ -76,9 +97,12 @@ def _wakes(root: Path, seconds: float) -> dict[str, Any]:
     ]
     if config.backup.schedule:
         times.append({"cron": config.backup.schedule, "timezone": zone, "for": "backup"})
-    extra = config.host.wake if config.host else []
-    times += [{"cron": text, "timezone": zone, "for": "host.wake"} for text in extra]
-    return {"times": times, "watches": list(orchestrator.watches(project))}
+    host = config.host
+    times += [
+        {"cron": text, "timezone": zone, "for": "host.wake"} for text in (host.wake if host else [])
+    ]
+    hours = [{"cron": text, "timezone": zone} for text in (host.awake if host else [])]
+    return {"times": times, "hours": hours, "watches": list(orchestrator.watches(project))}
 
 
 def main(arguments: Sequence[str]) -> int:
@@ -91,6 +115,10 @@ def main(arguments: Sequence[str]) -> int:
             return answer(lambda: _take_secrets(root, json.load(sys.stdin)))
         case "secret-names":
             return answer(lambda: _secret_names(root))
+        case "shared":
+            return answer(lambda: _shared(root))
+        case "roles":
+            return answer(lambda: _roles(root, arguments[1]))
         case _:
             return answer(lambda: _wakes(root, float(arguments[1])))
 

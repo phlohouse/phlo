@@ -6,7 +6,7 @@ only when the connection itself comes from Tailscale, where the system can tell,
 Tailscale says that the device it came from belongs to that person.
 
 It uses the ``tailscale`` program that is installed here, and installs, starts and stops
-nothing.
+nothing. Only a machine that phlo itself made gets one: :mod:`phlo_core.tailscale.machine`.
 """
 
 from __future__ import annotations
@@ -17,7 +17,8 @@ import shutil
 import socket
 import subprocess
 import sys
-from collections.abc import Mapping
+import time
+from collections.abc import Callable, Mapping
 from email.errors import HeaderParseError
 from email.header import decode_header, make_header
 from pathlib import Path
@@ -25,6 +26,7 @@ from typing import Any
 
 from phlo.capabilities.private_networks import (
     NetworkHere,
+    NotJoinedError,
     NotRecognisedError,
     PrivateNetworkError,
     Visitor,
@@ -45,16 +47,58 @@ class Tailscale:
 
     title = "Tailscale"
 
-    def __init__(self, socket: Path | None = None) -> None:
+    def __init__(self, socket: Path | None = None, server: str | None = None) -> None:
         """Use the usual Tailscale, or the one that listens at ``socket``."""
         self._socket = socket
+        self._server = server
 
     def with_options(self, options: Mapping[str, str]) -> Tailscale:
-        """``socket`` is where a ``tailscaled`` listens that was started by hand."""
-        if unknown := sorted(set(options) - {"socket"}):
-            raise PrivateNetworkError(f"Tailscale has no option {unknown[0]}. It has: socket.")
-        socket = options.get("socket")
-        return Tailscale(Path(socket).absolute() if socket else None)
+        """``socket`` is where a ``tailscaled`` listens that was started by hand.
+
+        ``server`` is who runs the network that a machine of phlo's joins, when that is not
+        Tailscale itself.
+        """
+        if unknown := sorted(set(options) - {"socket", "server"}):
+            raise PrivateNetworkError(
+                f"Tailscale has no option {unknown[0]}. It has: server, socket."
+            )
+        socket, server = options.get("socket"), options.get("server")
+        if server and not server.startswith("https://"):
+            raise PrivateNetworkError("The server is an address that starts with https://.")
+        return Tailscale(Path(socket).absolute() if socket else None, server)
+
+    def bring(self, folder: Path, progress: Callable[[str], None]) -> None:
+        """Have Tailscale here and running, unless somebody started one by hand."""
+        from phlo_core.tailscale import machine
+
+        if self._socket is None and not (_program_or_none() and self._listens()):
+            machine.start(folder, _SOCKET, progress)
+            self._until_settled()
+
+    def join(self, name: str, show: Callable[[str], None]) -> None:
+        """Sign this computer in, once somebody opened the link and agreed."""
+        from phlo_core.tailscale import machine
+
+        if self._until_settled() == "Running":
+            return
+        at = (f"--socket={self._socket}",) if self._socket else ()
+        machine.sign_in([_program(), *at], name, self._server, show)
+        self._until_settled()
+
+    def stop(self, folder: Path) -> None:
+        """Stop the one that :meth:`bring` started."""
+        from phlo_core.tailscale import machine
+
+        machine.stop(folder)
+
+    def _until_settled(self) -> str:
+        """How it is, once it has looked whether it is signed in."""
+        deadline = time.monotonic() + _SECONDS
+        while True:
+            state = str(self._json("status", "--json").get("BackendState"))
+            if state not in {"NoState", "Starting"} or time.monotonic() > deadline:
+                return state
+            time.sleep(0.5)
 
     def here(self) -> NetworkHere:
         """This computer's name in the network, and whose it is."""
@@ -129,12 +173,12 @@ class Tailscale:
     def _status(self) -> dict[str, Any]:
         status = self._json("status", "--json")
         state = status.get("BackendState")
-        if state != "Running":
-            raise PrivateNetworkError(
+        if state in {"NeedsLogin", "NoState", "Stopped"}:
+            raise NotJoinedError(
                 "This computer is not signed in to Tailscale. Run tailscale up first."
-                if state in {"NeedsLogin", "NoState", "Stopped"}
-                else f"Tailscale is not ready on this computer ({state})."
             )
+        if state != "Running":
+            raise PrivateNetworkError(f"Tailscale is not ready on this computer ({state}).")
         return status
 
     def _json(self, *arguments: str) -> dict[str, Any]:
@@ -190,11 +234,15 @@ class Tailscale:
         return done.stdout
 
 
-def _program() -> str:
+def _program_or_none() -> str | None:
     if found := shutil.which("tailscale"):
         return found
-    if _ON_A_MAC.exists():
-        return str(_ON_A_MAC)
+    return str(_ON_A_MAC) if _ON_A_MAC.exists() else None
+
+
+def _program() -> str:
+    if found := _program_or_none():
+        return found
     raise PrivateNetworkError(
         "Tailscale is not installed on this computer. Get it at https://tailscale.com/download."
     )

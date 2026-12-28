@@ -13,12 +13,16 @@ The file is about this computer and not about the project, so it is not in Git.
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from phlo.capabilities.private_networks import PrivateNetwork, PrivateNetworkError
+from phlo.capabilities.private_networks import (
+    InstallsItself,
+    PrivateNetwork,
+    PrivateNetworkError,
+)
 from phlo.config.sharing import DOORS, RECORD, VISIT, Sharing
 
 #: Where the address passes on to the API. Every other path leads to Observatory.
@@ -68,6 +72,32 @@ def network_of(sharing: Sharing) -> PrivateNetwork:
     if sharing.network not in known:
         raise PrivateNetworkError(f"No installed package knows the network {sharing.network}.")
     return known[sharing.network].with_options(sharing.options)
+
+
+@dataclass(frozen=True, slots=True)
+class BroughtNetwork:
+    """A network whose program phlo runs itself, on a machine that phlo made."""
+
+    network: InstallsItself
+    # On the disk that stays, beside the project.
+    folder: Path
+
+    def bring(self, progress: Callable[[str], None]) -> None:
+        """Have it running."""
+        self.network.bring(self.folder, progress)
+
+    def stop(self) -> None:
+        """Stop its program. The machine stays a member."""
+        self.network.stop(self.folder)
+
+
+def brought(root: Path, name: str, network: PrivateNetwork) -> BroughtNetwork | None:
+    """The network as phlo runs it here; None where its owner does, as on their own computer."""
+    from phlo.hosting.machine import on_host
+
+    if not on_host(root) or not isinstance(network, InstallsItself):
+        return None
+    return BroughtNetwork(network, root.resolve().parent / "network" / name)
 
 
 @dataclass(frozen=True, slots=True)

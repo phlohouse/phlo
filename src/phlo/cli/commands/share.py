@@ -3,11 +3,15 @@
 Without it, whoever can reach Observatory is its administrator, so it answers this computer
 only. ``on`` gives it an address in a private network such as Tailscale. The network says
 who opens it, and ``access/roles.yaml`` says what they may do.
+
+A project with a machine of ``phlo host add`` is shared from that machine, so there the same
+commands act on it. phlo brings the network's program to it and signs it in.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Generator, Mapping
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -18,6 +22,7 @@ from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import (
     confirm_action,
+    has_terminal,
     json_option,
     progress_on_stderr,
     report,
@@ -28,6 +33,7 @@ if TYPE_CHECKING:
     from phlo.capabilities.private_networks import NetworkHere, PrivateNetwork
     from phlo.config.sharing import Sharing
     from phlo.rbac.files import AccessPlan
+    from phlo.sharing import BroughtNetwork
 
 _API = "phlo-api"
 _OBSERVATORY = "observatory"
@@ -77,24 +83,55 @@ def share_on(
     NETWORK is the private network, such as tailscale. It can be left out when only one is
     installed. Someone whose name has no role gets nothing.
 
+    With a machine of `phlo host add`, this shares the Observatory of that machine. phlo
+    installs the network there, and shows the link by which you add the machine to it.
+
     Examples:
         phlo share on
         phlo share on tailscale --admin ana@example.com
     """
     from phlo.capabilities.private_networks import PrivateNetworkError
-    from phlo.config.sharing import Sharing, SharingUnreadableError, new_key, shared
-    from phlo.sharing import forget, keep
 
     root = Path.cwd()
+    _on_the_machine(
+        root,
+        "on",
+        *([network] if network else []),
+        *(["--admin", admin] if admin else []),
+        *("--https-port", str(https_port)),
+        *(part for option in options for part in ("--set", option)),
+        *(["--yes"] if yes else []),
+        *(["--json"] if output_json else []),
+    )
     _check_project(root)
     name, chosen = _network(network)
     given = _options(options)
     try:
         chosen = chosen.with_options(given)
-        here = chosen.here()
-        _check_port(chosen, https_port, root)
+        with _running_here(root, name, chosen):
+            _share(root, name, chosen, given, admin, https_port, yes=yes, output_json=output_json)
     except PrivateNetworkError as exc:
         raise user_error(str(exc), reason_code="private_network_unavailable") from exc
+
+
+def _share(
+    root: Path,
+    name: str,
+    chosen: PrivateNetwork,
+    given: dict[str, str],
+    admin: str | None,
+    https_port: int,
+    *,
+    yes: bool,
+    output_json: bool,
+) -> None:
+    from phlo.capabilities.private_networks import PrivateNetworkError
+    from phlo.config.sharing import Sharing, SharingUnreadableError, new_key, shared
+    from phlo.hosting.machine import on_host
+    from phlo.sharing import forget, keep
+
+    here = chosen.here()
+    _check_port(chosen, https_port, root)
     try:
         before, damaged = shared(root), False
     except SharingUnreadableError:
@@ -110,7 +147,7 @@ def share_on(
     )
     access, admins = _administrators(root, admin, here, chosen)
     if not output_json:
-        _say_plan(sharing, chosen, admins, access)
+        _say_plan(sharing, chosen, admins, access, away=on_host(root))
     confirm_action("Share it?", yes=yes, abort=True)
 
     undo: list[Callable[[], object]] = []
@@ -149,8 +186,9 @@ def share_on(
         click.echo("")
     report(
         f"Observatory: {sharing.url}\n"
-        "Give someone else a role with: "
-        """phlo authz sql 'GRANT ROLE viewer TO USER "name@example.com"'""",
+        "Give someone else a role on its page People and access, or with: "
+        + ("phlo host run -- " if on_host(root) else "")
+        + """phlo authz sql 'GRANT ROLE viewer TO USER "name@example.com"'""",
         output_json=output_json,
         url=sharing.url,
         network=name,
@@ -174,12 +212,19 @@ def share_off(output_json: bool) -> None:
     from phlo.sharing import forget, left_open
 
     root = Path.cwd()
+    # One that this folder itself shares comes first: its services may still run.
+    if not (root / RECORD).exists():
+        _on_the_machine(root, "off", *(["--json"] if output_json else []))
     try:
         sharing, damaged = shared(root), False
     except SharingUnreadableError:
         sharing, damaged = None, True
     with progress_on_stderr(output_json):
+        machines = _brought_before(root)
         try:
+            if sharing is not None or damaged:
+                for machine in machines:
+                    machine.bring(click.echo)
             if sharing is not None:
                 _close(root, sharing)
             found = left_open(root)
@@ -202,6 +247,10 @@ def share_off(output_json: bool) -> None:
             said = "Observatory answers only this computer now."
         else:
             said = "Observatory was not shared."
+        for machine in machines:
+            machine.stop()
+    if _hosted(root):
+        said += " This was about this folder. Run it again for the Observatory on the machine."
     report(said, output_json=output_json, shared=False)
 
 
@@ -213,11 +262,13 @@ def share_status(output_json: bool) -> None:
     Examples:
         phlo share status
     """
-    from phlo.capabilities.private_networks import PrivateNetworkError
+    from phlo.capabilities.private_networks import NotJoinedError, PrivateNetworkError
     from phlo.config.sharing import SharingUnreadableError, last_visit, shared
+    from phlo.hosting.machine import on_host
     from phlo.sharing import left_open, network_of
 
     root = Path.cwd()
+    _on_the_machine(root, "status", *(["--json"] if output_json else []))
     try:
         sharing = shared(root)
     except SharingUnreadableError as exc:
@@ -239,9 +290,17 @@ def share_status(output_json: bool) -> None:
         return
     problem = None
     try:
-        served = network_of(sharing).published().get(sharing.port, {})
+        network = network_of(sharing)
+        network.here()  # What it passes on, it still says after it was signed out.
+        served = network.published().get(sharing.port, {})
         if any(served.get(path) != target for path, target in _targets(root, sharing).items()):
             problem = "The address does not lead to Observatory anymore. Run phlo share on again."
+    except NotJoinedError as exc:
+        problem = (
+            "The machine is not in your private network anymore. Run phlo share on again."
+            if on_host(root)
+            else str(exc)
+        )
     except PrivateNetworkError as exc:
         problem = str(exc)
     if problem is None and not {_API, _OBSERVATORY} <= _running(root):
@@ -263,6 +322,65 @@ def share_status(output_json: bool) -> None:
         people=people,
         last_used=visit.isoformat() if visit else None,
     )
+
+
+def _hosted(root: Path) -> bool:
+    from phlo.cli.commands.host import hosted
+
+    return hosted(root) is not None
+
+
+def _on_the_machine(root: Path, *command: str) -> None:
+    """Do it on the project's machine and end as it does there. Nothing without a machine."""
+    from phlo.cli.commands.host import awake
+    from phlo.config.sharing import RECORD
+
+    if not _hosted(root):
+        return
+    if (root / RECORD).exists():
+        click.echo(
+            "This folder shares its own Observatory too. phlo share off closes that one first.",
+            err=True,
+        )
+    asks = has_terminal() and not {"--yes", "--json"} & set(command)
+    raise SystemExit(awake().run(["phlo", "share", *command], terminal=asks))
+
+
+@contextmanager
+def _running_here(root: Path, name: str, network: PrivateNetwork) -> Generator[None]:
+    """On a machine of phlo's, have the network there, and stay only when something is shared."""
+    from phlo.config.project import load_project_model
+    from phlo.config.sharing import RECORD
+    from phlo.sharing import brought
+
+    machine = brought(root, name, network)
+    if machine is None:
+        yield
+        return
+
+    def show(link: str) -> None:
+        click.echo(
+            f"Open this link to add the machine to your {network.title} network:\n\n  {link}\n\n"
+            "Waiting until you have.",
+            err=True,
+        )
+
+    host = load_project_model(root).host
+    try:
+        machine.bring(lambda step: click.echo(step, err=True))
+        machine.network.join(host.name if host else root.name, show)
+        yield
+    finally:
+        if not (root / RECORD).exists():
+            machine.stop()
+
+
+def _brought_before(root: Path) -> list[BroughtNetwork]:
+    """The networks that phlo runs on this machine."""
+    from phlo.sharing import brought, networks
+
+    found = (brought(root, name, network) for name, network in networks().items())
+    return [machine for machine in found if machine is not None and machine.folder.is_dir()]
 
 
 def _check_project(root: Path) -> None:
@@ -410,7 +528,12 @@ def _administrators(
 
 
 def _say_plan(
-    sharing: Sharing, network: PrivateNetwork, admins: list[str], access: AccessPlan | None
+    sharing: Sharing,
+    network: PrivateNetwork,
+    admins: list[str],
+    access: AccessPlan | None,
+    *,
+    away: bool,
 ) -> None:
     lines = [
         f"This gives Observatory the address {sharing.url}",
@@ -420,7 +543,14 @@ def _say_plan(
         f"- Administrator: {', '.join(admins)}"
         + (" (written to access/roles.yaml)." if access is not None else "."),
         "- Someone without a role in access/roles.yaml gets nothing.",
-        "- On this computer you use the same address, since localhost asks for sign-in too.",
+        "- You use the same address, also while phlo host open keeps the machine awake."
+        if away
+        else "- On this computer you use the same address, since localhost asks for sign-in too.",
+        *(
+            ["- Nobody can open it, or wake it by trying, while the machine sleeps."]
+            if away
+            else []
+        ),
         "- Terminals and passwords in Observatory are off while it is shared.",
         f"- The name {sharing.address.partition(':')[0]} appears in the public list of HTTPS "
         "certificates.",

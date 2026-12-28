@@ -39,6 +39,7 @@ export function DesktopNotices({
           env,
           limit: 20,
           unread_only: true,
+          hidden: document.hidden,
           ...(teams.length ? { teams: teams.slice(0, 100) } : {}),
         },
       }),

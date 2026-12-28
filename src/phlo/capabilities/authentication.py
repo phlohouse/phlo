@@ -41,7 +41,7 @@ from phlo.config.process import JwtTimingSettings, get_process_settings
 from phlo.config.project import (
     get_authentication_config,
 )
-from phlo.config.sharing import ISSUER, PROVIDER, Sharing, shared, someone_came
+from phlo.config.sharing import ISSUER, NOBODY_LOOKS, PROVIDER, Sharing, shared, someone_came
 from phlo.logging_context import get_logger
 from phlo.security.oidc_identity import OIDCIdentityValidator
 
@@ -1138,9 +1138,13 @@ class SharedAuthenticationProvider(JWTAuthenticationProvider):
         self._root = root
 
     def authenticate(self, request_context: RequestContext) -> AuthResult:
-        """Authenticate by the token, and remember that a person was there."""
+        """Authenticate by the token, and remember that a person was there, if one was."""
         result = super().authenticate(request_context)
-        if result.principal is not None and result.principal.subject != NO_AUTH_USER:
+        if (
+            result.principal is not None
+            and result.principal.subject != NO_AUTH_USER
+            and NOBODY_LOOKS not in request_context.headers
+        ):
             someone_came(self._root)
         return result
 

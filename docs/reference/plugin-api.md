@@ -200,6 +200,8 @@ A package that keeps descriptions of tables in files of its own, as dbt does, ca
 
 `get_private_networks` adds a network through which people open Observatory with [`phlo share on`](../guides/share-a-puddle.md). Return a `PrivateNetworkSpec` with a provider. It says what this computer is called in the network and whose it is, passes paths of that address on to local ports, and says who sent a request. Any program on the computer can send headers, so the provider has to check them with the network itself, and raise `NotRecognisedError` when it cannot. The methods are in [`phlo.capabilities.private_networks`](../../src/phlo/capabilities/private_networks.py), and Tailscale in `phlo-core-plugins` is an example.
 
+A provider that also has the methods of `InstallsItself` works on a machine of [`phlo host add`](../guides/run-a-puddle-on-fly.md), which starts with nothing. `bring` installs the network's program there and runs it, `join` adds the machine to somebody's network by a link that they open, and `stop` ends the program. Phlo never calls them on a person's own computer.
+
 ### Which package is used
 
 If two installed packages can do the same job, Phlo chooses like this:

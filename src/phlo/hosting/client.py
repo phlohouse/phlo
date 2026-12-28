@@ -161,8 +161,10 @@ class HostedProject:
         ).split()
         known = there[-1:] if there and git(self.root, "cat-file", "-e", there[-1]) == "" else []
         tags = (git(self.root, "tag", "--merged", version.commit) or "").split()
-        if known == [version.commit]:
-            known = []  # A bundle with nothing in it is refused, and there may be a new tag.
+        # A bundle with nothing in it is refused, and there may be a new tag. An older version
+        # than the last one that was sent is there already too.
+        if known and git(self.root, "merge-base", "--is-ancestor", version.commit, *known) == "":
+            known = []
         git(self.root, "update-ref", _SENT, version.commit)
         with tempfile.TemporaryFile() as bundle:
             made = subprocess.run(
@@ -213,10 +215,21 @@ class HostedProject:
         """The secrets that have a value there."""
         return set(self.ask("secret-names", what="Reading the names of the secrets")["names"])
 
+    def changed_roles(self, version: Version) -> dict[str, dict[str, str]]:
+        """The files about people that were changed there, and that ``version`` changes too."""
+        return dict(self.ask("roles", version.commit, what="Asking who was given a role")["files"])
+
     # -- Observatory
 
-    async def carry(self, port: int, opened: Callable[[int], None]) -> None:
-        """Pass this computer's ``port`` on to Observatory there, until the way there breaks."""
+    def shared_at(self) -> str | None:
+        """The address that others open it by, when it is shared."""
+        return self.ask("shared", what="Asking whether it is shared")["url"]
+
+    async def carry(self, port: int | None, opened: Callable[[int | None], None]) -> None:
+        """Pass this computer's ``port`` on to Observatory there, until the way there breaks.
+
+        Without a port nothing listens here, and this only keeps the machine awake.
+        """
         there = await asyncio.create_subprocess_exec(
             *self.argv("python -m phlo.hosting.relay"),
             stdin=asyncio.subprocess.PIPE,
@@ -227,6 +240,10 @@ class HostedProject:
             async with asyncio.timeout(60):
                 await relay.wait_for_hello(there.stdout)
             here = relay.Relay(there.stdout, there.stdin)
+            if port is None:
+                opened(None)
+                await here.run()
+                return
             server = await asyncio.start_server(here.accept, "127.0.0.1", port)
             async with server:
                 opened(server.sockets[0].getsockname()[1])

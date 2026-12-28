@@ -15,11 +15,14 @@ import pytest
 
 from phlo.capabilities.hosts import HostError, HostPlan
 from phlo.capabilities.interfaces import Activity, WakeTime
+from phlo.capabilities.private_networks import PrivateNetworkError
+from phlo.config.sharing import RECORD, VISIT, Sharing
 from phlo.deploy import hold as holds
 from phlo.deploy.engine import record_first
 from phlo.hosting import keeper as keeping
 from phlo.hosting import machine
 from phlo.hosting.keeper import Keeper, backup_due, commands_from_outside, next_wake
+from phlo.sharing import keep
 
 LONDON = ZoneInfo("Europe/London")
 PLAN = HostPlan("shop", "lhr", "small", 2048, 5)
@@ -314,3 +317,74 @@ def test_a_broken_project_is_tried_again_after_somebody_was_there(
     assert keeping.main() == 0
     assert bool(again) is somebody
     assert len(looks) == (1 if somebody else keeping.QUIET_SECONDS / keeping.LOOK_SECONDS)
+
+
+class Network:
+    """A private network that phlo runs on the machine."""
+
+    title = "Fake"
+
+    def __init__(self) -> None:
+        self.did: list[str] = []
+        self.fails = False
+
+    def with_options(self, _options: Any) -> Network:
+        return self
+
+    here = published = publish = withdraw = visitor = join = lambda *_: None
+
+    def bring(self, folder: Path, _progress: Any) -> None:
+        self.did.append(f"bring {folder.name}")
+        if self.fails:
+            raise PrivateNetworkError("no way out")
+
+    def stop(self, folder: Path) -> None:
+        self.did.append(f"stop {folder.name}")
+
+
+@pytest.fixture
+def network(world, monkeypatch: pytest.MonkeyPatch) -> Network:
+    network = Network()
+    monkeypatch.setattr("phlo.sharing.networks", lambda: {"fake": network})
+    keep(world.root, Sharing("fake", "shop.example.net", 443, "k" * 40))
+    return network
+
+
+def test_the_network_of_a_shared_project_runs_while_the_machine_is_awake(
+    world, network, capsys
+) -> None:
+    network.fails = True
+    world.at[100.0] = lambda: setattr(network, "fails", False)
+    world.keeper.keep()
+    world.keeper.stop()
+    # One that does not start is tried again now and then, and keeps nothing else waiting.
+    assert network.did == ["bring fake", "stop fake"]
+    assert capsys.readouterr().out.count("no way out") == 1
+    network.did.clear()
+    (world.root / RECORD).write_text("{")
+    world.keeper._network_after = 0.0
+    world.keeper.keep()
+    assert network.did == []
+
+
+def test_somebody_who_looks_at_the_shared_observatory_keeps_it_awake(world, network) -> None:
+    (world.root / VISIT).parent.mkdir(parents=True)
+    world.at[60.0] = (world.root / VISIT).touch
+    world.at[1500.0] = (world.root / VISIT).unlink  # Its time is a real one, which stands still.
+    world.keeper.keep()
+    assert world.now >= 1500
+
+
+def test_it_stays_awake_in_its_open_hours_and_wakes_for_them(world) -> None:
+    now = datetime.now(UTC)
+    yaml = world.root / "phlo.yaml"
+    yaml.write_text(CONFIG.replace("small}", "small, awake: ['* * * * *']}"))
+    other = (now + timedelta(hours=12)).hour
+    world.orchestrator.times = []
+    world.at[900.0] = lambda: yaml.write_text(
+        CONFIG.replace("small}", f"small, awake: ['* {other} * * *']}}")
+    )
+    world.keeper.keep()
+    assert world.now >= 900
+    [(wake_at, _token)] = world.host.told
+    assert wake_at is not None and (wake_at.hour, wake_at.minute) == (other, 0)

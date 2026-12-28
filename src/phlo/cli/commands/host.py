@@ -12,6 +12,7 @@ import re
 import secrets
 import subprocess
 import sys
+import tempfile
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -29,6 +30,8 @@ if TYPE_CHECKING:
 
 # A worker has read the schedules of its version by then, or something is wrong with it.
 _KNOWN_SECONDS = 60
+# What the machine's roles were when this folder got them, so that they are brought only once.
+_ROLES_BROUGHT = Path(".phlo") / "host" / "roles-brought.json"
 
 
 def _guarded[T](work: Callable[[], T]) -> T:
@@ -77,7 +80,7 @@ def _required() -> HostedProject:
     return project
 
 
-def _awake() -> HostedProject:
+def awake() -> HostedProject:
     """The project on its machine, awake and with a version on it."""
     project = _required()
     if not _guarded(project.wake):
@@ -458,7 +461,8 @@ def open_command(port: int | None) -> None:
     """Open the machine's Observatory on this computer, until you press Ctrl-C.
 
     Nobody else can: it goes through your own sign-in at the provider. The machine stays
-    awake for as long as this runs.
+    awake for as long as this runs. After `phlo share on` you open it by the shared
+    address, as everyone else does, and this keeps the machine awake for all of you.
 
     Examples:
         phlo host open
@@ -473,12 +477,14 @@ def open_command(port: int | None) -> None:
     if not _guarded(project.wake):
         raise user_error("The machine has no version of the project yet", run="phlo deploy VERSION")
 
-    def opened(there: int) -> None:
-        click.echo(f"Observatory of {project.plan.name}: http://localhost:{there}")
+    address = _guarded(project.shared_at)
+
+    def opened(there: int | None) -> None:
+        click.echo(f"Observatory of {project.plan.name}: {address or f'http://localhost:{there}'}")
         click.echo("The machine stays awake until you press Ctrl-C.")
 
     try:
-        asyncio.run(project.carry(port, opened))
+        asyncio.run(project.carry(None if address else port, opened))
     except KeyboardInterrupt:
         click.echo("\nClosed. The machine goes to sleep in a few minutes.")
         return
@@ -507,7 +513,7 @@ def run_command(command: tuple[str, ...]) -> None:
       phlo host run -- phlo materialize dlt_orders --partition 2026-01-31
       phlo host run -- bash
     """
-    project = _awake()
+    project = awake()
     raise SystemExit(project.run(command, terminal=has_terminal()))
 
 
@@ -551,7 +557,7 @@ def secrets_command(names: tuple[str, ...], yes: bool, output_json: bool) -> Non
       phlo host secrets
       phlo host secrets SHOP_API_KEY
     """
-    project = _awake()
+    project = awake()
     _refuse_kept_elsewhere(project.root)
     mine = _own_secrets(project.root)
     if unknown := [name for name in names if name not in mine]:
@@ -589,7 +595,7 @@ def bring_tables(yes: bool) -> None:
     Examples:
         phlo host bring-tables
     """
-    project = _awake()
+    project = awake()
     name = project.plan.name
     confirm_action(
         f"Replace the tables and runs on {name} with those of this folder?", yes=yes, abort=True
@@ -657,6 +663,8 @@ def deploy_there(
         project.report(f"Sending {chosen.name} to {project.plan.name}")
         _guarded(lambda: project.send(chosen))
         _let_read_secrets(project, chosen, looks=looks)
+        if "--replace-roles" not in options and _roles_are_here(project, chosen, looks=looks):
+            options = [*options, "--replace-roles"]
     command = ["phlo", "deploy", *([chosen.name] if chosen else []), *options]
     asks = has_terminal() and not (yes or output_json or looks)
     if not asks and not looks:
@@ -784,6 +792,89 @@ def _let_read_secrets(project: HostedProject, version: Version, *, looks: bool =
     )
 
 
+def _roles_are_here(project: HostedProject, version: Version, *, looks: bool) -> bool:
+    """Whether the version may replace the roles there, since they were brought here before.
+
+    People get roles in the machine's Observatory. When the version changes those files too,
+    the first deploy brings what the machine has to this folder, for a person to look at.
+    """
+    from phlo.deploy.hold import write_file
+    from phlo.runs.code_version import git
+
+    there = _guarded(lambda: project.changed_roles(version))
+    if not there:
+        return False
+    root, name = project.root, project.plan.name
+    problem = f"Somebody changed who may do what on {name}, and {version.name} changes that too"
+    if looks:
+        raise user_error(
+            problem,
+            details=["Without --dry-run, phlo deploy brings what the machine has to this folder"],
+        )
+    # What this folder has is brought together with the machine's, so it must be that version.
+    if git(root, "rev-parse", "HEAD") != version.commit:
+        raise user_error(
+            problem,
+            details=[
+                f"The two can only be brought together where {version.name} is checked out. "
+                "Do that, and deploy again:",
+                f"  git checkout {version.name}",
+                "  phlo deploy HEAD",
+                f"Or use only what {version.name} says: phlo deploy {version.name} --replace-roles",
+            ],
+        )
+    note = root / _ROLES_BROUGHT
+    known = json.loads(note.read_text("utf-8")) if note.is_file() else {}
+    files = " ".join(sorted(there))
+    then = [
+        "Look at them, commit them, and deploy again:",
+        f'  git add {files} && git commit -m "Bring the roles of {name}"',
+        "  phlo deploy HEAD",
+    ]
+    if all(known.get(path) == file["now"] for path, file in there.items()):
+        if git(root, "status", "--porcelain", "--", *there):
+            raise user_error(
+                problem, details=[f"The changes are here in {files}. {then[0]}", *then[1:]]
+            )
+        return True
+    conflicts = [
+        path for path, file in sorted(there.items()) if not _bring_together(root / path, file)
+    ]
+    note.parent.mkdir(parents=True, exist_ok=True)
+    write_file(note, json.dumps({path: file["now"] for path, file in there.items()}) + "\n")
+    raise user_error(
+        problem,
+        details=[
+            f"This folder has the changes of both now, in {files}.",
+            *(
+                f"In {path} they are about the same lines, which are marked with <<<<<<<. "
+                "Choose what is right."
+                for path in conflicts
+            ),
+            *then,
+        ],
+    )
+
+
+def _bring_together(mine: Path, there: dict[str, str]) -> bool:
+    """Give a file of this folder the machine's changes too. False when both change a line."""
+    text = mine.read_bytes().decode("utf-8") if mine.is_file() else there["base"]
+    with tempfile.TemporaryDirectory() as folder:
+        for name, content in {"here": text, "before": there["base"], "there": there["now"]}.items():
+            (Path(folder) / name).write_bytes(content.encode())
+        merged = subprocess.run(
+            ["git", "merge-file", "-p", "here", "before", "there"],
+            cwd=folder,
+            capture_output=True,
+            check=False,
+        )
+    if not 0 <= merged.returncode < 128:
+        raise user_error(f"git could not bring {mine.name} together: {merged.stderr.decode()}")
+    mine.parent.mkdir(exist_ok=True)
+    mine.write_bytes(merged.stdout)
+    return merged.returncode == 0
+
+
 def _tell_times(project: HostedProject) -> None:
     """When it wakes by itself, and what is not taken care of yet."""
     from phlo.config.project import load_backup_config
@@ -800,6 +891,9 @@ def _tell_times(project: HostedProject) -> None:
         click.echo(f"It sleeps when nothing runs, and wakes for: {times}")
     else:
         click.echo("It sleeps when nothing runs. No schedule wakes it: phlo host open does.")
+    if hours := said["hours"]:
+        crons = ", ".join(item["cron"] for item in hours)
+        click.echo(f"It stays awake in the hours of host.awake: {crons} ({hours[0]['timezone']})")
     if said["watches"]:
         click.echo(
             f"The source of {', '.join(said['watches'])} is only looked at while it is awake. "
@@ -819,4 +913,4 @@ def _tell_times(project: HostedProject) -> None:
             )
 
 
-__all__ = ["deploy_there", "host_error", "host_group", "hosted"]
+__all__ = ["awake", "deploy_there", "host_error", "host_group", "hosted"]

@@ -361,3 +361,64 @@ def test_a_copy_finds_the_packages_beside_the_project(tmp_path: Path) -> None:
         f'source = {{ editable = "{(tmp_path / "shared").as_posix()}" }}\n'
         'source = { directory = "vendor/x" }\n'
     )
+
+
+ROLES = "access/roles.yaml"
+
+
+def _with_roles(repository: Repository) -> None:
+    repository.write(ROLES, "ana: admin\n")
+    repository.version("v3", workflows__orders="THREE = 3\n")
+    repository.version("v4", workflows__orders="FOUR = 4\n")
+    repository.write(ROLES, "ana: admin\n")
+    repository.write("access/policies.yaml", "p: 1\n")
+    repository.version("v5", workflows__orders="FIVE = 5\n")
+    repository.write(ROLES, "ana: admin\nbob: viewer\n")
+    repository.version("v6", workflows__orders="SIX = 6\n")
+    repository.git("checkout", "--quiet", "--detach", "v3")
+
+
+@pytest.mark.usefixtures("loads")
+def test_roles_that_people_were_given_stay_when_another_version_goes_live(
+    repository: Repository, orchestrator: Orchestrator, deployment: Deployment
+) -> None:
+    _with_roles(repository)
+    roles = repository.root / ROLES
+    given = "ana: admin\nzoë: viewer\n"
+    repository.write(ROLES, given)
+    _deploy(deployment, "v4")
+    assert repository.here == "v4" and roles.read_text("utf-8") == given
+    # Also when the version fails after the folder has changed, or adds the other file.
+    orchestrator.broken = {"v5"}
+    with pytest.raises(DeployError, match="v4 is live again"):
+        _deploy(deployment, "v5")
+    assert repository.here == "v4" and roles.read_text("utf-8") == given
+    assert not (repository.root / "access/policies.yaml").exists()
+    orchestrator.broken = set()
+    _deploy(deployment, "v5")
+    assert repository.here == "v5" and roles.read_text("utf-8") == given
+    assert (repository.root / "access/policies.yaml").read_text("utf-8") == "p: 1\n"
+    assert not (repository.root / ".phlo/deploy/roles-kept.json").exists()
+
+
+@pytest.mark.usefixtures("loads")
+def test_a_version_with_other_roles_waits_for_a_person(
+    repository: Repository, deployment: Deployment
+) -> None:
+    _with_roles(repository)
+    roles = repository.root / ROLES
+    # The same as the version has: nothing is lost.
+    repository.write(ROLES, "ana: admin\nbob: viewer\n")
+    _deploy(deployment, "v6")
+    assert repository.git("status", "--porcelain") == ""
+
+    repository.write(ROLES, "ana: admin\nzoe: viewer\n")
+    with pytest.raises(DeployError, match=r"access/roles.yaml changed .* v3 too"):
+        engine.plan_deploy(deployment, "v3")
+    deployment.replace_roles = True
+    _deploy(deployment, "v3")
+    assert roles.read_text("utf-8") == "ana: admin\n"
+    # Anything else that is not in git is still refused.
+    repository.write("access/notes.txt", "x")
+    with pytest.raises(DeployError, match="uncommitted changes"):
+        engine.plan_deploy(deployment, "v4")

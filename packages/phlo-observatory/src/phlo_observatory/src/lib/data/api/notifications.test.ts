@@ -1,7 +1,11 @@
 /** Notification server adapters preserve environment and never accept a caller-selected subject. */
 import { beforeEach, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { getIncidentSubscription, markNotificationsRead } from './notifications'
+import {
+  getIncidentSubscription,
+  getNotifications,
+  markNotificationsRead,
+} from './notifications'
 import { phloApi } from './client'
 
 vi.mock('@tanstack/react-start', () => ({
@@ -49,4 +53,12 @@ it('loads current-actor subscription state through the incident-scoped GET', asy
     expect.anything(),
     { env: 'sandbox' },
   )
+})
+it('says of a page out of sight that nobody looks', async () => {
+  vi.mocked(phloApi).mockResolvedValue({ items: [] })
+  for (const hidden of [true, false])
+    await getNotifications({ data: { env: 'sandbox', hidden } })
+  const [away, there] = vi.mocked(phloApi).mock.calls.map((call) => call[2])
+  expect(away?.headers).toEqual({ 'phlo-nobody-looks': '1' })
+  expect(there?.headers).toBeUndefined()
 })
