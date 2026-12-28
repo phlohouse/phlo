@@ -1,4 +1,4 @@
-"""Say what a table, a column or a metric is, from the page that shows it.
+"""Say what a table, a column or a metric is, and who looks after a table, where a page shows it.
 
 The words go in the project's own files as a change (:mod:`phlo.changes`). When
 nobody has to review changes, and the person may put them live, that happens at
@@ -17,7 +17,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from phlo.changes import model_files
 from phlo.changes.records import ChangedFile
 from phlo.description_files import PlannedFile, WordsFor
-from phlo.descriptions import plan_words
+from phlo.descriptions import described, plan_words
 from phlo.exceptions import PhloConfigError
 from phlo.semantic import edit as semantic_edit
 from phlo.semantic.definitions import Dimension, Measure, Metric
@@ -43,13 +43,17 @@ router = APIRouter(tags=["v1 descriptions"])
 
 # One line: it stands in a table's row, and in a file with one line for each column.
 Words = Annotated[str, StringConstraints(max_length=2000, strip_whitespace=True)]
+# As long as an owner can be elsewhere, such as a data product's.
+Owner = Annotated[str, StringConstraints(max_length=160, strip_whitespace=True)]
 
 
 class NewDescriptions(WireModel):
-    """What to say about one table. An empty text takes the old one away."""
+    """What to say about one table, and who owns it. An empty text takes the old one away."""
 
     asset_id: str = Field(min_length=1, max_length=512)
     description: Words | None = None
+    # A team, or a person by the name or email that they sign in with.
+    owner: Owner | None = None
     columns: dict[str, Words] = Field(default_factory=dict, max_length=2000)
 
 
@@ -84,11 +88,14 @@ class SavedDescriptions(WireModel):
 async def v1_descriptions_save(
     request: Request, body: NewDescriptions, env: Environment = Query()
 ) -> SavedDescriptions:
-    """Say what a table and its columns are."""
+    """Say what a table and its columns are, and who owns it."""
     table = await _table(request, env, body.asset_id)
     words = _words_for(table, body)
     count = len(body.columns) + (body.description is not None)
     note = f"Describe {table.id}" if count == 1 else f"Describe {table.id}: {count} descriptions"
+    if body.owner is not None:
+        whose = f"Owner of {table.id}: {body.owner or 'nobody'}"
+        note = f"{note}. {whose}" if count else whose
     return await _save(request, env, table.id, note, lambda root: plan_words(root, [words]))
 
 
@@ -144,15 +151,26 @@ def _words_for(table: AssetDetail, said: NewDescriptions) -> WordsFor:
         {name.lower() for name in said.columns} - {column.name.lower() for column in table.columns}
     ):
         raise UnprocessableInputError(f"{table.id} has no column called {unknown[0]}.")
-    if said.description is None and not said.columns:
+    if said.owner == "" and table.owner and not _owned_here(table):
+        raise UnprocessableInputError(
+            f"{table.id} has its owner, {table.owner}, where the table is defined. "
+            "Name another here, or take it out there."
+        )
+    if said.description is None and said.owner is None and not said.columns:
         raise UnprocessableInputError("Nothing is different yet.")
     return WordsFor(
         table=table.relation or table.id,
         asset=table.id,
         model_file=_model_file(table),
         description=said.description,
+        owner=said.owner,
         columns=said.columns,
     )
+
+
+def _owned_here(table: AssetDetail) -> bool:
+    said = described(project_root(), table.relation, table.id)
+    return said is not None and said.owner is not None
 
 
 async def keep_descriptions(

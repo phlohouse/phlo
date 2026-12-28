@@ -88,6 +88,29 @@ def test_a_description_is_live_at_once(host: Path) -> None:
     assert _say(client, description="Two\nlines are \u0000 fine").status_code in (200, 422)
 
 
+def test_an_owner_is_named_where_the_table_shows(host: Path) -> None:
+    client = authenticated_client("admin")
+    detail = f"/api/v1/assets/{MODEL}?env=dev"
+    [node] = asyncio.run(v1_assets._read_asset_nodes("phlo"))
+    node["metadataEntries"].append({"label": "owner", "text": "sales"})
+    v1_assets.forget_assets()
+    in_code = _say(client, owner="")
+    assert in_code.status_code == 422
+    assert "where the table is defined" in in_code.text
+
+    saved = _say(client, owner=" finance ")
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["state"] == "live"
+    assert client.get(detail).json()["owner"] == "finance"
+    change = client.get(f"/api/v1/changes/{saved.json()['change']}?env=dev").json()
+    assert (change["builds"], change["note"]) == (False, f"Owner of {MODEL}: finance")
+
+    # Taken off again, the code says who it is.
+    assert _say(client, owner="").status_code == 200
+    assert client.get(detail).json()["owner"] == "sales"
+    assert _say(authenticated_client("viewer"), owner="mine").status_code == 403
+
+
 def test_a_description_waits_where_changes_are_reviewed(host: Path) -> None:
     (host / "phlo.yaml").write_text("name: shop\nchanges: {review: required}\n")
     saved = _say(authenticated_client("admin"), description="One row per customer.").json()
@@ -203,10 +226,10 @@ def test_what_a_person_says_replaces_what_phlo_made_up(host: Path) -> None:
     node["tags"] = [{"key": "phlo/description", "value": "generated"}]
     client = authenticated_client("admin")
     assert _say(client, columns={"id": "Its number."}).status_code == 200
-    [still] = v1_assets._with_descriptions([node])
+    [still] = v1_assets.with_descriptions([node])
     assert still["tags"] == node["tags"]
     assert _say(client, description="One row per customer.").status_code == 200
-    [now] = v1_assets._with_descriptions([node])
+    [now] = v1_assets.with_descriptions([node])
     assert now["tags"] == []
 
 

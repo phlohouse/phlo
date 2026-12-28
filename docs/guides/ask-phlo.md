@@ -236,6 +236,8 @@ columns:
   revenue: What customers paid, without the orders they sent back.
 ```
 
+A file in `descriptions/` can also say [who owns the table](govern-a-dataset.md#name-an-owner-in-observatory), as `owner`.
+
 You can edit these files yourself and commit them. If you [require a review](change-a-model.md#require-a-review), a new description waits for one.
 
 ## What the model sees

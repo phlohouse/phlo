@@ -92,6 +92,10 @@ async def _descriptions(request: Request, given: Mapping[str, Any]) -> list[Diff
                 after=str(given["description"]),
             )
         )
+    if given.get("owner") is not None:
+        found.append(
+            Difference(label="Owner", before=_said(now.get("owner")), after=str(given["owner"]))
+        )
     found += [
         Difference(label=name, before=_said(columns.get(name)), after=str(text))
         for name, text in (given.get("columns") or {}).items()

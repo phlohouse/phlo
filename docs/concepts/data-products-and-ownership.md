@@ -67,6 +67,8 @@ Observatory shows the owner on the table's page, next to whether the table is up
 
 ![A table's page in Observatory: its last load worked, all 4 checks pass, and Finance looks after it. Below are its columns and its checks.](../images/observatory-table.png)
 
+You can also [name the owner there](../guides/govern-a-dataset.md#name-an-owner-in-observatory), without opening the code.
+
 This finds products without an owner:
 
 ```bash

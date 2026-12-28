@@ -15,7 +15,6 @@ import {
   checksOf,
   freshness,
   isNumber,
-  keeper,
   rightness,
   typeWords,
 } from '@/lib/table-facts'
@@ -23,6 +22,7 @@ import { useTimeZone } from '@/lib/time'
 import { useRead } from '@/lib/use-read'
 import { cn } from '@/lib/utils'
 import { counted, number } from '@/lib/words'
+import { OwnerOf } from '@/components/assets/table-owner'
 import { toneText } from '@/components/phlo/status'
 import { Facts } from '@/components/ui/facts'
 import { ColumnBars } from '@/components/ui/marks'
@@ -271,7 +271,7 @@ function About({
                     'Not known'
                   ),
                 ],
-                ['Owner', <FactWords key="owner" fact={keeper(value)} />],
+                ['Owner', <OwnerOf key="owner" env={env} about={value} />],
                 ['Used, 7 d', counted(value.table.uses, 'time')],
               ]}
             />

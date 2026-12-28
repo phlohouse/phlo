@@ -1384,7 +1384,7 @@
     },
     {
       "deprecated": false,
-      "description": "Say what a table and its columns are.",
+      "description": "Say what a table and its columns are, and who owns it.",
       "method": "POST",
       "operation_id": "v1_descriptions_save_api_v1_descriptions_post",
       "path": "/api/v1/descriptions",

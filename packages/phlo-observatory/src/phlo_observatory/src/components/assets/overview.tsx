@@ -6,7 +6,6 @@ import {
   hiddenHere,
   inSql,
   isBookkeeping,
-  keeper,
   rightness,
   size,
 } from '@/lib/table-facts'
@@ -25,6 +24,7 @@ import {
   nearCount,
 } from '@/components/assets/parts'
 import { HiddenNotice, SampleRows } from '@/components/assets/rows'
+import { OwnerOf } from '@/components/assets/table-owner'
 import { Mono, toneText } from '@/components/phlo/status'
 import { useActionPermission } from '@/components/phlo/action-availability'
 import { Button } from '@/components/ui/button'
@@ -83,7 +83,6 @@ function useAnswers({ asset, about, parts }: OverviewProps, zone: string) {
       : checks.pending
         ? { ...unread, words: '…' }
         : unread,
-    keeps: keeper(about),
   }
 }
 
@@ -148,7 +147,7 @@ export function OverviewPane(
 ) {
   const { asset, about, parts, env, onTab, onAddCheck, onOpen } = props
   const zone = useTimeZone()
-  const { fresh, right, keeps } = useAnswers(props, zone)
+  const { fresh, right } = useAnswers(props, zone)
   const { table, stopped_by: stop, observed_at: now } = about
   const map = parts.map.value
   return (
@@ -157,7 +156,7 @@ export function OverviewPane(
         items={[
           ['Is it up to date?', <FactWords key="fresh" fact={fresh} />],
           ['Is it right?', <FactWords key="right" fact={right} />],
-          ['Owner', <FactWords key="keeps" fact={keeps} />],
+          ['Owner', <OwnerOf key="owner" env={env} about={about} />],
           ['Rows and size', amounts(asset) || 'Not known'],
         ]}
       />
@@ -403,7 +402,7 @@ function State(props: OverviewProps & { jobs: Array<string> }) {
   const { asset, about, parts, env, onTab } = props
   const zone = useTimeZone()
   const now = about.observed_at
-  const { fresh, right, keeps } = useAnswers(props, zone)
+  const { fresh, right } = useAnswers(props, zone)
   const { stopped_by: stop, next_at: next } = about
   const items: Array<NamedFact | null> = [
     [
@@ -433,17 +432,7 @@ function State(props: OverviewProps & { jobs: Array<string> }) {
       </span>,
     ],
     ['Right?', <FactWords key="right" fact={right} />],
-    [
-      'Owner',
-      <span key="keeps" className={says(keeps.tone)}>
-        {keeps.words}
-        {about.table.owned ? null : (
-          <span className="text-text-3">
-            . Add <Mono>owner</Mono> where the table is defined
-          </span>
-        )}
-      </span>,
-    ],
+    ['Owner', <OwnerOf key="owner" env={env} about={about} />],
     next ? ['Next load', moment(next, zone, now)] : null,
     ...details(asset, about.table.state !== 'never_loaded', env, props.jobs),
     parts.files.value

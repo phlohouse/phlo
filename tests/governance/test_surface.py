@@ -10,10 +10,13 @@ the check result.
 from __future__ import annotations
 
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 
 import phlo
+from phlo.capabilities import AssetSpec, get_capability_registry
+from phlo.config.env import use_project_root
 from phlo.governance import build_governance_surface
 
 pytestmark = pytest.mark.core_regression
@@ -178,3 +181,35 @@ def test_surface_read_model_is_deterministic() -> None:
         "a.table",
         "z.table",
     ]
+
+
+def test_an_owner_named_in_the_projects_files_counts(tmp_path: Path) -> None:
+    @phlo.publish(table="gold.sales", audience=["cs"])
+    def publish_sales() -> None:
+        return None
+
+    @phlo.contract(table="dlt_orders", owner="data-platform")
+    def orders_contract() -> None:
+        return None
+
+    get_capability_registry().register(
+        "asset",
+        AssetSpec(
+            key="dlt_orders",
+            group=None,
+            description=None,
+            metadata={"phlo/relation": "raw.orders"},
+        ),
+    )
+    folder = tmp_path / "descriptions"
+    folder.mkdir()
+    (folder / "gold.sales.yml").write_text("table: gold.sales\nowner: finance\n")
+    (folder / "raw.orders.yml").write_text("table: raw.orders\nowner: sales\n")
+
+    with use_project_root(tmp_path):
+        surface = build_governance_surface()
+
+    assert surface.table("gold.sales").owner == "finance"
+    # The declaration names the asset, and the file its table.
+    assert surface.table("dlt_orders").owner == "sales"
+    assert "missing_owner" not in {warning.code for warning in surface.warnings}

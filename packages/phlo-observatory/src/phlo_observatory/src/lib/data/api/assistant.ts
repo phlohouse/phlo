@@ -569,12 +569,13 @@ const savedSchema = z.object({
 export type SavedWords = z.infer<typeof savedSchema>
 const words = z.string().max(2000)
 
-/** Says what a table and its columns are. An empty text takes the old one away. */
+/** Says what a table and its columns are, and who owns it. An empty text takes the old one away. */
 export const saveDescriptions = createServerFn({ method: 'POST' })
   .validator(
     inEnv.extend({
       asset_id: name,
       description: words.optional(),
+      owner: z.string().max(160).optional(),
       columns: z.record(z.string(), words),
     }),
   )

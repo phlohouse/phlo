@@ -1513,10 +1513,10 @@ async def _asset_nodes(
         nodes = await _read_asset_nodes(location)
     else:
         nodes = await _nodes.get(location, lambda: _read_asset_nodes(location))
-    return await asyncio.to_thread(_with_descriptions, nodes)
+    return await asyncio.to_thread(with_descriptions, nodes)
 
 
-def _with_descriptions(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def with_descriptions(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The definitions with what the project's ``descriptions/`` say about them."""
     root = project_root()
     if not project_descriptions(root):
@@ -1540,6 +1540,15 @@ def _with_descriptions(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 ],
                 _COLUMN_WORDS: said.columns,
             }
+            if said.owner:
+                node["metadataEntries"] = [
+                    *(
+                        entry
+                        for entry in node.get("metadataEntries") or []
+                        if entry.get("label") != "owner"
+                    ),
+                    {"__typename": "TextMetadataEntry", "label": "owner", "text": said.owner},
+                ]
         found.append(node)
     return found
 

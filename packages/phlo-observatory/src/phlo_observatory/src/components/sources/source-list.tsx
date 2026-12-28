@@ -4,6 +4,7 @@ import { sourceJobIds } from '@/lib/data/api/sources'
 import { moment } from '@/lib/time'
 import { formatJobLabel } from '@/lib/utils'
 import { tableName } from '@/lib/words'
+import { TableOwner } from '@/components/assets/table-owner'
 import { StateMark } from '@/components/ui/marks'
 import { buttonVariants } from '@/components/ui/button'
 import { FactStrip } from '@/components/ui/facts'
@@ -176,7 +177,15 @@ export function SourcePane({
           ['Comes from', cameFrom(source)],
           ['Last loaded', loadedAt(source, zone, now)],
           ['Is it up to date?', onTime(source)],
-          ['Owner', source.owner ?? 'Nobody named'],
+          [
+            'Owner',
+            <TableOwner
+              key="owner"
+              env={env}
+              table={source.id}
+              owner={source.owner ?? null}
+            />,
+          ],
         ]}
       />
       <Block title="Jobs that load it" flush={loadedBy.length > 0}>
