@@ -81,8 +81,9 @@ def bind_freshness_limits(
 def with_named_limits(assets: Iterable[AssetSpec]) -> list[AssetSpec]:
     """Give each asset the limit that ``descriptions/`` names for its table.
 
-    It wins over the limits in the code, whether shorter or longer. The files are
-    read again when they change, so a limit counts at once, without a restart.
+    It wins over the limits in the code, whether shorter or longer. Ask when a table
+    is judged and do not keep the answer: then a limit counts at once, and the one in
+    the code is back once this one is taken away.
     """
     root = resolve_project_root()
 

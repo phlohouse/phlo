@@ -60,7 +60,7 @@ table: gold.daily_sales
 freshness_hours: 26
 ```
 
-This limit wins over all the others. It applies right away, except on Dagster's own web pages. They show the old limit until Dagster restarts. If you remove the limit, Phlo uses the one from the code again. If you [require a review](../guides/change-a-model.md#require-a-review), a new limit waits for a review.
+This limit wins over all the others. It applies right away. Only Dagster's own web pages don't know it. They show the limit from the code. If you remove the limit, Phlo uses the one from the code again. If you [require a review](../guides/change-a-model.md#require-a-review), a new limit waits for a review.
 
 For the second, add a rule on a time in the data:
 

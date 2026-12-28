@@ -394,13 +394,13 @@ _FRESHNESS_WORDS = {
 
 def _freshness(spec: Any, state: str | None, loaded: float | None) -> str:
     """How the table stands by its own limit, or why there is nothing to judge."""
-    from phlo.orchestrators.asset_schedules import freshness
+    from phlo.orchestrators.asset_schedules import freshness, with_named_limits
 
     if state == "failed":
         return "failed"
     if loaded is None:
         return "never_run"
-    run = spec.run if spec is not None else None
+    run = with_named_limits([spec])[0].run if spec is not None else None
     if run is None:
         return "no_limit"
     cron = run.cron if run.isolated_write is None else None

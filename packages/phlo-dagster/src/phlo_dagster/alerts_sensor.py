@@ -33,6 +33,7 @@ from phlo.alerts import (
 from phlo.capabilities.registry import get_capability_registry
 from phlo.exceptions import redact_sensitive_text
 from phlo.logging import get_logger
+from phlo.orchestrators.asset_schedules import with_named_limits
 from phlo.orchestrators.platform_jobs import freshness_events
 
 logger = get_logger(__name__)
@@ -156,7 +157,7 @@ def _late_assets(instance: Any, now: datetime, awake_since: datetime) -> list[Al
 
     assets = [
         spec
-        for spec in get_capability_registry().list("asset")
+        for spec in with_named_limits(get_capability_registry().list("asset"))
         if spec.run is not None and (spec.run.freshness_hours or spec.run.cron)
     ]
     written = newest_visible_writes(instance, [asset_key_from_string(spec.key) for spec in assets])
