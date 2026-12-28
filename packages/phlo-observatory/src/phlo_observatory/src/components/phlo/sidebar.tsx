@@ -56,7 +56,10 @@ export function BrandMark({ className }: { className?: string }) {
 
 export function EnvPill({ env }: { env: Env }) {
   return (
-    <span className="rounded-[5px] border border-border-strong px-1.5 py-px text-xs text-muted-foreground">
+    <span
+      title={env}
+      className="min-w-0 truncate rounded-[5px] border border-border-strong px-1.5 py-px text-xs text-muted-foreground"
+    >
       {env}
     </span>
   )
@@ -91,7 +94,7 @@ export function EnvSwitcher({
         {env ? <EnvPill env={env} /> : null}
         <ChevronDownIcon
           className={cn(
-            'size-3.5 text-muted-foreground',
+            'size-3.5 shrink-0 text-muted-foreground',
             !compact && 'ml-auto',
           )}
         />
@@ -134,11 +137,15 @@ export function QuickActionsButton() {
       variant="outline"
       size="lg"
       onClick={() => setOpen(true)}
+      title="Search or do (⌘ / Ctrl K)"
       className="min-w-0 flex-1 shrink justify-start gap-2.5 px-2.5"
     >
       <SearchIcon className="size-4" />
-      <span>Search or do</span>
-      <Kbd className="ml-auto @max-[215px]/menu:hidden">⌘K</Kbd>
+      {/* One line high: what has no room goes to the next line, out of sight. */}
+      <span className="flex h-5 min-w-0 flex-1 flex-wrap gap-x-1 overflow-hidden leading-5">
+        <span>Search</span> <span>or do</span>{' '}
+        <Kbd className="ml-auto h-5 leading-4">⌘K</Kbd>
+      </span>
     </Button>
   )
 }
@@ -383,7 +390,7 @@ export function Sidebar({
     <nav
       aria-label="Primary navigation"
       data-check="menu"
-      className="@container/menu relative flex h-full w-(--menu-width) shrink-0 flex-col gap-3 px-2.5 py-3"
+      className="relative flex h-full w-(--menu-width) shrink-0 flex-col gap-3 px-2.5 py-3"
     >
       <EnvSwitcher env={env} />
       <div className="flex flex-col gap-2">
