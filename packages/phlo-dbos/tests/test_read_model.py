@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import sqlite3
 import threading
 import time
 from datetime import UTC, datetime
@@ -259,7 +260,20 @@ def test_a_running_launch_notices_the_request(shop, published, monkeypatch):
         shop.run(launch["launch_id"])
     # It can still hold a connection, which closing the store at the end leaves open.
     asking.join(20)
+    assert not asking.is_alive()
     assert seen == [(engine.signal.SIGINT, "Cancelled from the Observatory")]
+
+
+def test_a_closed_store_leaves_nothing_open(tmp_path):
+    from phlo_dbos.store import Store
+
+    store = Store(f"sqlite:///{tmp_path / 'runs.sqlite'}")
+    store.create()
+    with store.engine.connect() as used_by_a_thread:
+        connection = used_by_a_thread.connection.dbapi_connection
+        store.close()
+    with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
+        connection.execute("select 1")
 
 
 def test_a_launch_cancelled_before_it_started_runs_nothing(shop, published):

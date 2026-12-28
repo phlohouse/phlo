@@ -34,6 +34,9 @@ from phlo.capabilities.private_networks import (
 
 _SOCKET = Path("/var/run/tailscale/tailscaled.sock")
 _CONNECTIONS = Path("/proc/net/tcp")
+_LOOKS = 3
+# Closed already (listed as root's, whoever had it), and waiting for connections.
+_NOBODYS = frozenset({"06", "0A"})
 # Where the app for macOS keeps the program, which is on nobody's PATH.
 _ON_A_MAC = Path("/Applications/Tailscale.app/Contents/MacOS/Tailscale")
 _SECONDS = 30
@@ -282,8 +285,11 @@ def _user_of(connection: tuple[str, int]) -> int | None:
         return None
     # The kernel writes an address as one number in the machine's own order.
     written = f"{int.from_bytes(address.packed, sys.byteorder):08X}:{port:04X}"
-    for line in _CONNECTIONS.read_text("ascii").splitlines()[1:]:
-        columns = line.split()
-        if columns[1] == written:
-            return int(columns[7])
+    # It can leave a connection out of the list when others open and close meanwhile.
+    for _ in range(_LOOKS):
+        rows = [line.split() for line in _CONNECTIONS.read_text("ascii").splitlines()[1:]]
+        users = {int(row[7]) for row in rows if row[1] == written and row[3] not in _NOBODYS}
+        if users:
+            # One port can lead to two places, and which of them asks is not known here.
+            return users.pop() if len(users) == 1 else None
     return None

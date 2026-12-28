@@ -108,17 +108,21 @@ class ReadModelCache:
             return None
         path.parent.mkdir(parents=True, exist_ok=True)
         connection = sqlite3.connect(path)
-        connection.execute(
-            """
-            create table if not exists read_models (
-              project_key text not null,
-              name text not null,
-              expires_at real not null,
-              payload blob not null,
-              primary key (project_key, name)
+        try:
+            connection.execute(
+                """
+                create table if not exists read_models (
+                  project_key text not null,
+                  name text not null,
+                  expires_at real not null,
+                  payload blob not null,
+                  primary key (project_key, name)
+                )
+                """
             )
-            """
-        )
+        except sqlite3.Error:
+            connection.close()
+            raise
         return connection
 
     def _load_stored(self, project: str, name: str, now: float) -> tuple[float, Any] | None:

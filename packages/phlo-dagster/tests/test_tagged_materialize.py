@@ -593,30 +593,34 @@ def test_a_stopped_command_cancels_its_run_once_that_has_started(
     monkeypatch.setattr(tagged_materialize, "CANCEL_POLL_SECONDS", 0.01)
     stop = threading.Event()
     job_def = dg.Definitions(assets=[orders]).resolve_implicit_global_asset_job_def()
-    with dg.DagsterInstance.ephemeral() as instance:
+    # In files as a project's is: threads that share one in memory lock each other out.
+    with dg.instance_for_test() as instance:
         run = instance.create_run_for_job(job_def, tags={"phlo/run_worker": "cli:me"})
         gone = tagged_materialize.cancel_with_launcher(instance, "cli:me", stop=stop)
         assert not gone.is_set()
         command_ended = threading.Thread(target=stopped[0], daemon=True)
         command_ended.start()
-        assert gone.wait(5)
+        try:
+            assert gone.wait(5)
 
-        def status() -> DagsterRunStatus:
-            found = instance.get_run_by_id(run.run_id)
-            assert found is not None
-            return found.status
+            def status() -> DagsterRunStatus:
+                found = instance.get_run_by_id(run.run_id)
+                assert found is not None
+                return found.status
 
-        time.sleep(0.05)
-        assert status() == DagsterRunStatus.NOT_STARTED
-        instance.report_dagster_event(
-            dg.DagsterEvent(
-                event_type_value=dg.DagsterEventType.PIPELINE_START.value, job_name=run.job_name
-            ),
-            run.run_id,
-        )
-        until = time.monotonic() + 5
-        while status() != DagsterRunStatus.CANCELING and time.monotonic() < until:
-            time.sleep(0.01)
-        stop.set()
-        command_ended.join(5)
+            time.sleep(0.05)  # reason: time for a cancel that comes too early to show
+            assert status() == DagsterRunStatus.NOT_STARTED
+            instance.report_dagster_event(
+                dg.DagsterEvent(
+                    event_type_value=dg.DagsterEventType.PIPELINE_START.value, job_name=run.job_name
+                ),
+                run.run_id,
+            )
+            until = time.monotonic() + 5
+            while status() != DagsterRunStatus.CANCELING and time.monotonic() < until:
+                time.sleep(0.01)  # reason: polls the instance, as the command does
+        finally:
+            # Left running, it prints into the tests after this one.
+            stop.set()
+            command_ended.join(5)
         assert status() == DagsterRunStatus.CANCELING
