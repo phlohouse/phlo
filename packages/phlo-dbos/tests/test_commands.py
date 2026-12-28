@@ -570,7 +570,7 @@ def test_a_machine_may_sleep_once_a_worker_looked_and_no_run_is_left(
     def look() -> None:
         while (store := engine.open_store()).cursor(LOOKED_CURSOR) is None:
             store.close()
-            time.sleep(0.05)
+            time.sleep(0.05)  # reason: the worker beside this thread tells nobody
         store.close()
         found.append(sleep._times())
         signal.raise_signal(signal.SIGTERM)

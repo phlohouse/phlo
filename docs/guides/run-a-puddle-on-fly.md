@@ -13,10 +13,10 @@ A puddle runs on your own computer, and its schedules stop when you close the li
 | Part | Price |
 | --- | --- |
 | Each hour that it is awake | about $0.03 |
-| The disk of 5 GB, and waking it, each month | about $1.25 |
+| The disk of 5 GB and the small machine that wakes the project, each month | about $1.25 |
 | Together, awake 2 hours a day | about $2.90 a month |
 
-Fly.io's Free plan covers the first $5 of each month, once your account has a card. It includes a disk of up to 5 GB. If you go over that, Fly.io moves you to a paid plan. [Fly.io's price list](https://fly.io/pricing) has the current numbers.
+Fly.io's Free plan covers the first $5 of each month, once your account has a card. It includes a disk of up to 5 GB. If a month costs more, Fly.io moves you to a paid plan. [Fly.io's price list](https://fly.io/pricing) has the current numbers.
 
 The default machine has 2 GB of memory. A small shop with Observatory used 0.9 GB at rest and 1.3 GB during a load.
 

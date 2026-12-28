@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import subprocess
 import sys
 from collections.abc import Iterable, Mapping
@@ -223,6 +222,7 @@ class _Containers:
 
 
 def _deployment(root: Path, *, wait_minutes: float) -> Deployment:
+    from phlo.cli.authorization import person_here
     from phlo.config.project import runs_without_containers
     from phlo.deploy.engine import Deployment
     from phlo.orchestrators.selection import get_active_orchestrator
@@ -242,25 +242,6 @@ def _deployment(root: Path, *, wait_minutes: float) -> Deployment:
         by=person_here(),
         wait_seconds=wait_minutes * 60,
     )
-
-
-def person_here() -> str | None:
-    """Who runs this command: the configured principal, else the user of this machine."""
-    import getpass
-
-    from phlo.cli.authorization import CliPrincipalResolver
-    from phlo.hosting.machine import ASKED_BY
-
-    if asked := os.environ.get(ASKED_BY):
-        return asked  # Here, on the machine, everyone is root.
-
-    subject = CliPrincipalResolver.resolve().subject
-    if subject and subject != "anonymous":
-        return subject
-    try:
-        return getpass.getuser()
-    except (OSError, KeyError, ImportError):
-        return None
 
 
 def _when(moment: str) -> str:

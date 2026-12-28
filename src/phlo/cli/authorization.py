@@ -28,6 +28,7 @@ Read commands (no authorization):
 
 from __future__ import annotations
 
+import os
 import threading
 from typing import TYPE_CHECKING, Any
 
@@ -595,3 +596,21 @@ def cli_surface_adapter_class(
             "_instance": None,
         },
     )
+
+
+def person_here() -> str | None:
+    """Who runs this command: the configured principal, else the user of this machine."""
+    import getpass
+
+    from phlo.hosting.machine import ASKED_BY
+
+    if asked := os.environ.get(ASKED_BY):
+        return asked  # Here, on the machine, everyone is root.
+
+    subject = CliPrincipalResolver.resolve().subject
+    if subject and subject != "anonymous":
+        return subject
+    try:
+        return getpass.getuser()
+    except (OSError, KeyError, ImportError):
+        return None

@@ -54,7 +54,7 @@ def _say(message: str) -> None:
 
 def hosted(root: Path) -> HostedProject | None:
     """The project on its machine; None without one, and on the machine itself."""
-    from phlo.cli.commands.deploy import person_here
+    from phlo.cli.authorization import person_here
     from phlo.hosting.client import HostedProject
     from phlo.hosting.machine import on_host
     from phlo.hosting.settings import planned
