@@ -182,7 +182,7 @@ class FlyStandIn:
 
             do_GET = do_POST = do_PUT = do_DELETE = _answer
 
-            def log_message(self, *_arguments: Any) -> None:
+            def log_message(self, format: str, *args: Any) -> None:
                 """Say nothing."""
 
         self._server = ThreadingHTTPServer(("0.0.0.0", port), Handler)  # noqa: S104  # reason: the machines are containers, which reach this one by its address
