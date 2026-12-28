@@ -14,7 +14,7 @@ from phlo_delta import helpers, resource, tables, transfer
 
 def test_delta_helpers_handles_missing_or_zero_file_count() -> None:
     recs = helpers.maintenance_recommendations({"file_count": 0, "total_size_mb": 100.0})
-    assert isinstance(recs, list)
+    assert recs == []
     recs_none = helpers.maintenance_recommendations({"file_count": None, "total_size_mb": None})
     assert recs_none == []
 
@@ -109,11 +109,12 @@ def test_delta_resource_refuses_non_main_ref_and_settings_s3_endpoint(
             override_ref="feature-branch",
         )
 
+    monkeypatch.chdir(tmp_path)
     cfg = delta_settings.DeltaSettings(
-        delta_s3_endpoint="https://s3.example.com:9000",
+        delta_s3_endpoint="http://localhost:9000",
         delta_s3_access_key="ak",
         delta_s3_secret_key="sk",
     )
     opts = cfg.get_storage_options()
-    assert opts.get("AWS_ENDPOINT_URL") == "https://localhost:9000"
+    assert opts.get("AWS_ENDPOINT_URL") == "http://localhost:9000"
     assert opts.get("AWS_ACCESS_KEY_ID") == "ak"

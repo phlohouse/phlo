@@ -156,11 +156,9 @@ def test_ducklake_dropped_transform_kept_rows_connection_options_and_project_sta
 ) -> None:
     from phlo_ducklake import kept_rows, project_state, schema
 
-    # dropped._transformed handles identity vs bucket/other.
+    # dropped._transformed handles identity vs bucket.
     assert dropped._transformed("identity", '"ts"') == '"ts"'
-    assert "bucket" in dropped._transformed(
-        "bucket(8)", '"id"'
-    ).lower() or '"id"' in dropped._transformed("bucket(8)", '"id"')
+    assert dropped._transformed("bucket(8)", '"id"') == 'bucket(8, "id")'
 
     # kept_rows._read distinguishes VARCHAR from INTEGER.
     assert "ELSE CAST" in kept_rows._read("col", "VARCHAR", "VARCHAR")

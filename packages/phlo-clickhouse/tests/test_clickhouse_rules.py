@@ -46,9 +46,9 @@ def test_clickhouse_schema_conversion_rejects_dict_and_unsupported_types() -> No
 
 
 def test_clickhouse_settings_populates_native_port(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("CLICKHOUSE_NATIVE_PORT", "19000")
+    monkeypatch.setenv("CLICKHOUSE_NATIVE_PORT", "19999")
     cfg = settings.ClickHouseSettings()
-    assert cfg.clickhouse_native_port == 19000
+    assert cfg.clickhouse_native_port == 19999
 
 
 def test_clickhouse_transfer_strips_low_cardinality_and_inserts_rows(
@@ -141,9 +141,15 @@ def test_clickhouse_resource_refuses_non_main_ref_and_dropped_delay_zero(
     with pytest.raises(PhloConfigError):
         res.describe_table(table_name="raw.orders", override_ref="feature")
 
-    # dropped table with delay=0 computes at == kept_until (not kept_until - 1s).
+    # dropped_tables with delay=0 computes dropped_at == kept_until (not kept_until - 1s).
     ts = 1_700_000_000
-    rows = [("raw", "orders", "uuid-1", ts, 0)]
-    found = dropped._parse_dropped_rows(rows) if hasattr(dropped, "_parse_dropped_rows") else None
-    if found is not None:
-        assert found[0].dropped_at == datetime.fromtimestamp(ts, UTC)
+
+    class FakeStore:
+        def execute(self, sql: str) -> list[tuple[Any, ...]]:
+            if "system.dropped_tables" in sql:
+                return [("raw", "orders", "uuid-1", ts, 0)]
+            return []
+
+    found = list(dropped.dropped_tables(FakeStore(), since=None, table_name=None, ignored=None))
+    assert len(found) == 1
+    assert found[0].dropped_at == datetime.fromtimestamp(ts, UTC)

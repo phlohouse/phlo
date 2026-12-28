@@ -183,7 +183,7 @@ def test_iceberg_helpers_handles_missing_file_count() -> None:
     recs = helpers.maintenance_recommendations(
         {"file_count": None, "snapshot_count": 0, "total_size_mb": 0}
     )
-    assert isinstance(recs, list)
+    assert recs == []
 
 
 def test_iceberg_helpers_partition_transform_and_recommendations() -> None:
@@ -193,12 +193,12 @@ def test_iceberg_helpers_partition_transform_and_recommendations() -> None:
     small_many = helpers.maintenance_recommendations(
         {"file_count": 200, "snapshot_count": 1, "total_size_mb": 200.0}
     )
-    assert any("compact" in r.lower() or "small" in r.lower() for r in small_many)
+    assert small_many == ["consider_compaction"]
 
     large_many = helpers.maintenance_recommendations(
         {"file_count": 200, "snapshot_count": 1, "total_size_mb": 200 * 128.0}
     )
-    assert not any("small" in r.lower() for r in large_many)
+    assert large_many == []
 
 
 def test_iceberg_schema_alignment_duplicate_columns_and_utc_timezone_aliases() -> None:
@@ -221,7 +221,7 @@ def test_iceberg_schema_alignment_duplicate_columns_and_utc_timezone_aliases() -
     )
 
 
-def test_iceberg_history_adoption_refuses_non_main_ref_and_retention_zero_default(
+def test_iceberg_history_adoption_protects_main_and_retention_zero_default(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from phlo.capabilities.history import HistoryPolicy
@@ -229,13 +229,10 @@ def test_iceberg_history_adoption_refuses_non_main_ref_and_retention_zero_defaul
     from phlo_iceberg import retention
 
     monkeypatch.setattr(
-        history_adoption,
-        "_require_direct_write",
-        lambda ref: (
-            (_ for _ in ()).throw(ValueError("direct write required")) if ref != "main" else None
-        ),
+        "phlo_iceberg.tables.get_operational_settings",
+        lambda: SimpleNamespace(protect_main=True),
     )
-    with pytest.raises(ValueError, match="direct write required"):
+    with pytest.raises(PermissionError, match="Direct writes to main are protected"):
         history_adoption.adopt_history_table(
             "raw.orders",
             HistoryPolicy(entity_key="id", version_key="ver", payload_hash_column="h"),
@@ -243,7 +240,7 @@ def test_iceberg_history_adoption_refuses_non_main_ref_and_retention_zero_defaul
             operation_id="op-1",
             operator="alice",
             reason="test",
-            ref="feature-branch",
+            ref="main",
         )
 
     bounds = retention._limits_of({"affected_objects": None, "affected_bytes": None})
@@ -280,7 +277,7 @@ def test_iceberg_tables_list_snapshots_handles_present_and_missing_summary(
     assert by_id[2]["summary"] == {}
 
 
-def test_iceberg_helpers_boundary_history_unhashable_expire_zero_and_additive_policy() -> None:
+def test_iceberg_helpers_boundary_history_unhashable_expire_zero_and_retention_threshold() -> None:
     # Exact boundary: file_count == 1 does not trigger compaction; 2 does.
     at_1 = helpers.maintenance_recommendations(
         {"file_count": 1, "snapshot_count": 1, "total_size_mb": 1.0}
@@ -288,8 +285,8 @@ def test_iceberg_helpers_boundary_history_unhashable_expire_zero_and_additive_po
     at_2 = helpers.maintenance_recommendations(
         {"file_count": 2, "snapshot_count": 1, "total_size_mb": 2.0}
     )
-    assert "consider_compaction" not in at_1
-    assert "consider_compaction" in at_2
+    assert at_1 == []
+    assert at_2 == ["consider_compaction"]
 
     # Unhashable key value (list) is rejected by hash(value).
     with pytest.raises(ValueError, match="scalar values"):
@@ -301,7 +298,5 @@ def test_iceberg_helpers_boundary_history_unhashable_expire_zero_and_additive_po
     with pytest.raises(ValueError):
         tables.expire_snapshots("raw.orders", older_than_hours=0)
 
-    # _format_duration_hours returns "1d" for 24h and "12h" for 12h.
-    if hasattr(resource, "_format_duration_hours"):
-        assert resource._format_duration_hours(24) == "1d"
-        assert resource._format_duration_hours(12) == "12h"
+    assert resource._retention_threshold(24) == "1d"
+    assert resource._retention_threshold(12) == "12h"

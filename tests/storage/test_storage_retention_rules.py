@@ -202,9 +202,7 @@ services:
 """
     )
     found = storage_places.volume_users(phlo_dir)
-    assert "minio-data" in found
-    assert "./local" not in found
-    assert "/abs" not in found
+    assert found == {"minio-data": ["minio"]}
 
 
 def test_lake_all_bytes_handles_none_old_bytes() -> None:
