@@ -146,7 +146,7 @@ class Store:
             options = {"schema_translate_map": {SCHEMA: self.schema}}
         self._db = self.engine.execution_options(**options)
         self._closed = False
-        event.listen(self.engine, "checkin", self._close_late_one)
+        event.listen(self.engine, "checkin", self._close_late_one)  # codespell:ignore checkin
 
     def create(self) -> None:
         """Create the tables that are missing."""
