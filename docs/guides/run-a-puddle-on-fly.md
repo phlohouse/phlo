@@ -165,6 +165,8 @@ Two things work only while the machine is awake:
 
 - **The heartbeat.** Do not use [`heartbeat:`](send-alerts.md) for a machine that sleeps. The heartbeat service would get no signal while the machine sleeps, and would report a problem. [Alerts](send-alerts.md) for failed loads do work.
 
+Other people cannot open this Observatory: there is no sign-in on the machine, so only your own Fly.io account reaches it.
+
 ## If something is wrong
 
 | You see | Do this |
