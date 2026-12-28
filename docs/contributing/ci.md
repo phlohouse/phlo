@@ -262,40 +262,23 @@ explains how build concurrency differs from merge limits.
 
 All tracked Python and npm consumer locks, including examples, use one
 revision-bound OSV inventory. Both PRs and merge groups block newly introduced
-risk in delta mode (`mode='delta'`), while existing findings are triaged by the
-daily Security workflow. Releases
+risk in delta mode (`mode='delta'`). Nothing scans existing findings on a
+timer: Renovate opens a pull request for them once a fix exists. Releases
 read only the shipped lockfiles and block fixable critical, high or unrated
 findings without an active waiver. Scanner failure is unavailable evidence, not
 a clean scan.
 See the [dependency policy](../../security/dependency-policy.md).
 
-The independent daily Security run hands authenticated JSON findings to one
-security issue per vulnerable package (`security(deps): <ecosystem>/<name>`),
-listing every affected version, advisory and consumer lock, or comments on an
-open PR explicitly addressing one of that package's advisories. Ordinary
-version updates do not suppress intake. Each run rewrites the issue to the
-current findings, keeping any maintainer notes above the scan marker, and does
-not repeat unchanged comments. When a complete assessment no longer finds a
-package, its issue is closed; older per-advisory issues are closed as
-superseded. Missing or unavailable assessments create a maintainer-owned
-escalation and close nothing. The weekly agent maintenance run
-([agent automation](agent-automation.md)) reconciles these findings and
-outstanding issues with current main before routine work.
-For mechanical fixes, the agent resolves and verifies every affected consumer
-and opens or updates one draft PR. Existing advisory issues do not suppress
-fixes. Existing remediation PRs are reused rather than duplicated. Unavailable
-fixes, compatibility decisions, and failed checks remain issue-only escalations.
-Neither Phlo agent nor Renovate owns the scanner verdict or approves its own
-risk exception.
-
-Issues created with `github.token` start no workflow. To have the agent triage
-security issues as soon as they open (`agent-review.yml`), configure a
-human-owned, least-privilege `PHLO_DEPENDENCY_TRIAGE_TOKEN` with repository
-Issues write, Pull requests write, Actions read and Contents read. Without it,
-scheduled maintenance still reads the issues directly, so remediation does not
-depend on immediate triage. Maintainers own escalation if the agent is
-unavailable. The agent workflows run only once `OPENCODE_CLIENT_ID` is set as
-a repository variable or secret.
+Renovate reads OSV itself (`osvVulnerabilityAlerts` in `renovate.json`) and opens
+a pull request, outside its weekly schedule, when a dependency has a fixed
+version. For npm this covers direct dependencies only; the weekly lock file
+maintenance pull request picks up the others. An advisory without a fix opens
+nothing. The weekly agent maintenance run
+([agent automation](agent-automation.md)) assesses current main before routine
+work. It resolves and verifies the fixes that no open pull request covers, and
+opens one draft pull request. Neither Phlo agent nor Renovate owns the scanner
+verdict or approves its own risk exception. The agent workflows run only once
+`OPENCODE_CLIENT_ID` is set as a repository variable or secret.
 
 ## Artifact readiness and publication
 
@@ -361,7 +344,7 @@ select image scans. Missing Git revisions or failed selection fail the PR scan.
 The selected image must pass the complete current policy, not a CVE delta.
 Merge queues, main-branch fallback validation, and manual CI still scan every
 built first-party image. Main can reuse authenticated full merge-queue evidence.
-Scheduled scans handle new findings in unchanged images. Publication continues
+The nightly release rehearsal scans freshly built images. Publication continues
 to enforce policy against every immutable architecture digest.
 
 MinIO is an independently published provider dependency. **Publish MinIO Image**
@@ -371,9 +354,8 @@ publication or release golden path. Both publishers reuse
 assembly. The MinIO publisher also tests health and an object roundtrip on each
 architecture, and refuses to overwrite a published tag. The release build
 records the existing MinIO digest in its BOM without rebuilding or retagging the
-image. ReleaseX does not bump MinIO image tags. The weekly Container Rescan
-includes the latest independently published MinIO image as well as the released
-Phlo fleet.
+image. ReleaseX does not bump MinIO image tags. The weekly MinIO
+Image Rescan checks the latest published MinIO image and its signature.
 See [MinIO image publication](../../packages/phlo-minio/README.md#publish-an-image-only-fix).
 
 **Publish MinIO Plugin** independently publishes `phlo-minio` from protected

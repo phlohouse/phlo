@@ -6,7 +6,7 @@ All newly introduced vulnerable versions block, regardless of severity. A
 changed version that replaces one version in the same lockfile and carries no
 advisory that version lacked adds no known risk and counts as existing.
 
-Queue mode (merge queue and the daily scan) also blocks existing findings
+Queue mode (runs by hand and the weekly maintenance) also blocks existing findings
 that have a fixed version and no active waiver; existing findings with no fix
 yet are reported under ``unfixed`` as notices.
 
@@ -387,9 +387,8 @@ def split_unfixed(
 ) -> tuple[list[dict], list[dict]]:
     """Separate advisories that have a fixed version from those that do not.
 
-    The queue and daily scans block an existing advisory only once a fix exists
-    to move to; until then it is reported as a notice (like unfixed container
-    findings) and still tracked by the triage issue.
+    Queue mode blocks an existing advisory only once a fix exists to move to;
+    until then it is reported as a notice (like unfixed container findings).
     """
     detail = detail or advisory_detail
     details: dict[str, dict] = {}

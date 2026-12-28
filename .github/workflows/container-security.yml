@@ -3,8 +3,6 @@ name: Container Security
 on:
   workflow_call:
   workflow_dispatch:
-  schedule:
-    - cron: "10 2 * * *"
 
 permissions:
   contents: read

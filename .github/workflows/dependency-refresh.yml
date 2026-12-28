@@ -23,13 +23,9 @@ permissions:
 jobs:
   assessment:
     uses: ./.github/workflows/security.yml
-    # security.yml nests dependency-triage; GitHub validates its permissions
-    # at startup even though the job only runs on the scheduled Security run.
     permissions:
       contents: read
-      actions: read
-      issues: write
-      pull-requests: write
+      pull-requests: read
     with:
       mode: queue
 

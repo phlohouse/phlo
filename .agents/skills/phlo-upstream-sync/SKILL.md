@@ -18,11 +18,12 @@ after it.
 1. Record `git rev-parse HEAD`. Read `AGENTS.md`,
    `security/dependency-policy.md`, and
    `docs/contributing/verification-matrix.md`.
-2. Read the latest scheduled main-branch Security workflow run and its
-   dependency assessment, and all open `security` and `dependencies` issues and
-   open pull requests, through the public GitHub API. Follow pagination. If the
-   assessment predates `HEAD`, run a fresh one with the repository's scripts
-   before choosing a fix. Missing evidence means an issue, not a guessed patch.
+2. Assess every tracked lock at `HEAD` with
+   `python3 scripts/dependency_delta.py --base <HEAD> --head <HEAD> --mode queue
+   --output .artifacts/agent/assessment.json`. `unaccepted` lists findings that
+   have a fix; ignore `unfixed`. Read all open `security` and `dependencies`
+   issues and open pull requests through the public GitHub API. Follow
+   pagination. Missing evidence means an issue, not a guessed patch.
 3. Reconcile findings with every tracked lockfile. Confirm affected versions,
    severity, and a published patched version from OSV or the upstream advisory.
    Group every lock affected by one advisory and package into one fix.
@@ -46,8 +47,8 @@ after it.
    its outcome. Use `Fixes #<n>` only when the change covers that issue's whole
    inventory.
 
-For findings with no published fix, incompatible constraints, needed code
-changes, unclear impact, or failed checks, write one focused `issue` result
+Findings with no published fix need nothing: Renovate opens a pull request once
+there is one. For a fix with incompatible constraints, needed code changes, unclear impact, or failed checks, write one focused `issue` result
 only if no open issue already tracks it. Otherwise continue to the next finding.
 
 ## Routine upstream maintenance

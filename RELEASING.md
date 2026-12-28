@@ -190,5 +190,6 @@ provenance for every uploaded file afterwards.
 MinIO images are versioned independently in `publish-minio.yml` and signed
 with that workflow's identity on `refs/heads/main`.
 
-**Container Rescan** runs weekly. It rescans the latest published fleet with
-fresh vulnerability data and verifies every first-party signature.
+**MinIO Image Rescan** runs weekly. It rescans the latest published MinIO image
+with fresh vulnerability data and verifies its signature. The other published
+images change only with a release, which scans them while it builds them.

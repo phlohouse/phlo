@@ -1,52 +1,29 @@
-name: Container Rescan
+name: MinIO Image Rescan
 
 on:
   workflow_dispatch:
-  # Weekly: published digests are immutable, so only fresh CVE data changes
-  # the result. Release publishing already verifies bytes and signatures.
+  # Weekly: a published digest never changes, so only fresh vulnerability data
+  # changes the result. MinIO is the one image that is rebuilt and published
+  # without a Phlo release; the others are scanned while a release builds them.
   schedule:
     - cron: "25 4 * * 1"
 
 permissions:
-  actions: read
   contents: read
   packages: read
 
 jobs:
   rescan:
-    name: containers / published digest rescan
+    name: containers / published MinIO rescan
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
-      - name: Select latest published release
-        id: release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          tag="$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" |
-            jq -er '[.[][] | select(.draft == false and .prerelease == false) |
-              select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))] |
-              if length == 0 then error("no published stable Phlo release found")
-              else max_by(.published_at).tag_name end')"
-          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-      - name: Check out published fleet definitions
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        with:
-          ref: ${{ steps.release.outputs.tag }}
-          path: released
-          persist-credentials: false
       - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
         with:
           version: "0.14.0"
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
       - uses: sigstore/cosign-installer@ba7bc0a3fef59531c69a25acd34668d6d3fe6f22
         with:
           cosign-release: v3.1.7
@@ -56,116 +33,52 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Validate waiver expiry
-        run: uv run --no-project --with pyyaml==6.0.3 python scripts/container_security.py validate-waivers
-      - name: Resolve the complete latest released fleet
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p published resolved
-          uv run --no-project --with pyyaml==6.0.3 python released/scripts/container_security.py \
-            published-fleet --root released > "$RUNNER_TEMP/expected-fleet.json"
-          jq -c '.[]' "$RUNNER_TEMP/expected-fleet.json" | while read -r target; do
-            image="$(jq -r .image <<< "$target")"
-            services="$(jq -c .services <<< "$target")"
-            digest="$(
-              docker buildx imagetools inspect \
-                --format '{{json .Manifest.Digest}}' "$image" | jq -r .
-            )"
-            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
-            safe="$(tr -d '\n' <<< "$image" | tr '/:@' '___')"
-            jq -n --arg image "$image" --arg digest "$digest" --argjson services "$services" \
-              '{image: $image, digest: $digest, services: $services}' > "resolved/${safe}.json"
-          done
-          jq -s '.' resolved/*.json > "$RUNNER_TEMP/resolved-fleet.json"
-          uv run --no-project --with pyyaml==6.0.3 python released/scripts/container_security.py \
-            assemble-rescan-manifest --root released --records "$RUNNER_TEMP/resolved-fleet.json" \
-            --output published/generated-service-images.json
-      - name: Include the latest independently published MinIO image
-        id: fleet
+      - name: Select the latest published MinIO image
+        id: image
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
         shell: bash
         run: |
           set -euo pipefail
-          run="$(gh api "repos/$GH_REPO/actions/workflows/publish-minio.yml/runs?branch=main&event=workflow_dispatch&status=success&per_page=1" --jq '.workflow_runs[0].id // empty')"
-          if [[ -z "$run" ]]; then
-            echo 'MinIO has no successful independent publication yet.'
-            exit 0
-          fi
-          gh api --paginate --slurp 'orgs/phlohouse/packages/container/phlo-minio/versions?per_page=100' |
-            jq -e '[.[][] | . as $version | .metadata.container.tags[] |
-              select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$")) |
-              {image: ("ghcr.io/phlohouse/phlo-minio:" + .), digest: $version.name,
-               services: ["minio", "minio-setup"], created: $version.created_at}] |
-              if length == 0 then error("published MinIO package has no versioned images")
-              else max_by(.created) | del(.created) end |
-              if .digest | test("^sha256:[0-9a-f]{64}$") then .
-              else error("invalid published MinIO digest") end' > "$RUNNER_TEMP/minio-image.json"
-          jq --slurpfile minio "$RUNNER_TEMP/minio-image.json" \
-            '. + $minio | unique_by(.image)' published/generated-service-images.json \
-            > "$RUNNER_TEMP/rescan-images.json"
-          mv "$RUNNER_TEMP/rescan-images.json" published/generated-service-images.json
-      - name: Verify signatures for every first-party rescan subject
-        if: ${{ !cancelled() && steps.fleet.outcome == 'success' }}
+          reference="$(
+            gh api --paginate --slurp 'orgs/phlohouse/packages/container/phlo-minio/versions?per_page=100' |
+              jq -er '[.[][] | . as $version | .metadata.container.tags[] |
+                select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$")) |
+                {tag: ., digest: $version.name, created: $version.created_at}] |
+                if length == 0 then error("published MinIO package has no versioned images")
+                else max_by(.created) end |
+                if .digest | test("^sha256:[0-9a-f]{64}$")
+                then "ghcr.io/phlohouse/phlo-minio:\(.tag)@\(.digest)"
+                else error("invalid published MinIO digest") end'
+          )"
+          echo "reference=$reference" >> "$GITHUB_OUTPUT"
+      - name: Verify the image signature
+        env:
+          IMAGE: ${{ steps.image.outputs.reference }}
         run: |
           set -euo pipefail
           mkdir -p reports
-          failed=0
-          jq -ce '.[] | select(.image | startswith("ghcr.io/phlohouse/"))' \
-            published/generated-service-images.json > "$RUNNER_TEMP/signature-targets.jsonl"
-          while read -r target; do
-            image="$(jq -r .image <<< "$target")"
-            digest="$(jq -r .digest <<< "$target")"
-            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
-            workflow=release-promotion.yml
-            if [[ "${image%:*}" = ghcr.io/phlohouse/phlo-minio ]]; then
-              workflow=publish-minio.yml
-            fi
-            safe="$(tr -d '\n' <<< "$image" | tr '/:@' '___')"
-            if ! cosign verify --certificate-identity \
-              "https://github.com/phlohouse/phlo/.github/workflows/$workflow@refs/heads/main" \
-              --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
-              "${image%:*}@$digest" > "reports/${safe}-signatures.json"; then
-              echo "::error::Signature verification failed for $image@$digest"
-              failed=1
-            fi
-          done < "$RUNNER_TEMP/signature-targets.jsonl"
-          exit "$failed"
-      - name: Rescan immutable images with fresh Trivy data
-        if: ${{ !cancelled() && steps.fleet.outcome == 'success' }}
+          cosign verify --certificate-identity \
+            'https://github.com/phlohouse/phlo/.github/workflows/publish-minio.yml@refs/heads/main' \
+            --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
+            "$IMAGE" > reports/signatures.json
+      - name: Rescan the image with fresh Trivy data
+        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
         env:
+          IMAGE: ${{ steps.image.outputs.reference }}
           TRIVY_USERNAME: ${{ github.actor }}
           TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
         run: |
           set -euo pipefail
           mkdir -p reports
-          failed=0
-          jq -ce 'if type == "array" and length > 0 then .[] else error("empty fleet") end' \
-            published/generated-service-images.json > "$RUNNER_TEMP/rescan-targets.jsonl"
-          while read -r target; do
-            image="$(jq -r .image <<< "$target")"
-            digest="$(jq -r .digest <<< "$target")"
-            safe="$(tr -d '\n' <<< "$image" | tr '/:@' '___')"
-            report="reports/${safe}.json"
-            if ! scripts/retry.sh docker run --rm -e TRIVY_USERNAME -e TRIVY_PASSWORD -v "$PWD:/work" -w /work ghcr.io/aquasecurity/trivy@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c \
-              image --format json --output "/work/$report" --scanners vuln "$image@$digest"; then
-              echo "::error::Scanner failed for $image@$digest"
-              failed=1
-              continue
-            fi
-            uv run --no-project --with pyyaml==6.0.3 python scripts/container_security.py \
-              apply-policy --image "$image@$digest" --report "$report" || failed=1
-          done < "$RUNNER_TEMP/rescan-targets.jsonl"
-          exit "$failed"
+          scripts/retry.sh docker run --rm -e TRIVY_USERNAME -e TRIVY_PASSWORD -v "$PWD:/work" -w /work ghcr.io/aquasecurity/trivy@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c \
+            image --format json --output /work/reports/minio.json --scanners vuln "$IMAGE"
+          uv run --no-project --with pyyaml==6.0.3 python scripts/container_security.py \
+            apply-policy --image "$IMAGE" --report reports/minio.json
       - name: Upload rescan reports
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: container-rescan-${{ github.run_id }}
-          path: |
-            published/generated-service-images.json
-            reports
+          path: reports
           if-no-files-found: warn

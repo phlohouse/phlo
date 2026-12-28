@@ -29,6 +29,7 @@
       "autoReplaceStringTemplate": "image:{{{spacing}}}{{{wrapperPrefix}}}{{{depName}}}:{{{newValue}}}@{{{newDigest}}}{{{wrapperSuffix}}}"
     }
   ],
+  "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
     "enabled": true,
     "addLabels": ["security"],
