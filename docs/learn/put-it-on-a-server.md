@@ -180,7 +180,7 @@ ssh -N -L 3001:localhost:3001 you@your-server
 
 While this runs, [localhost:3001](http://localhost:3001) on your computer shows the server's Observatory. If you have your own running there too, stop it first with `uv run phlo services stop`, since both use the same number.
 
-This is fine for you and one or two colleagues with an account on the server. If more people need the page, give them a sign-in. That needs a pond or a lake, which are described at the end of this chapter.
+This is fine for you and one or two colleagues with an account on the server. If more people need the page, [share it through Tailscale](../guides/share-a-puddle.md): everyone then opens the same private address, and you decide by name who may do what.
 
 ## 6. Make a backup every night
 
@@ -308,7 +308,7 @@ A puddle on one server goes a long way. These are the signs that you have outgro
 
 | You notice | Move to |
 | --- | --- |
-| Several people query and load at the same time, or need to sign in | A **pond**: the list of tables moves to PostgreSQL, and everything runs in Docker |
+| Several people query and load at the same time | A **pond**: the list of tables moves to PostgreSQL, and everything runs in Docker |
 | Other tools must read the tables directly, or new data must be approved before anyone sees it | A **lake**: Iceberg tables, with Trino for queries |
 
 You do not start again. `phlo migrate stack` moves the project with its tables and its history, and your loads stay as they are. [Choose your stack](../guides/choose-your-stack.md) compares the three, and [Move between stacks](../guides/move-between-stacks.md) has the steps.

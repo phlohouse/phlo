@@ -65,6 +65,7 @@ from phlo.capabilities.specs import (
     OperationControlStoreSpec,
     OrchestratorLauncherSpec,
     OrchestratorOperationsSpec,
+    PrivateNetworkSpec,
     ProjectHostSpec,
     PublishApprovalSpec,
     PublishTargetSpec,
@@ -283,6 +284,12 @@ CAPABILITY_FAMILIES: dict[str, CapabilityFamilyDefinition[Any, Any]] = {
         spec_type=ProjectHostSpec,
         key=lambda spec: spec.name,
         provider_method="get_project_hosts",
+    ),
+    "private_network": CapabilityFamilyDefinition(
+        name="private_network",
+        spec_type=PrivateNetworkSpec,
+        key=lambda spec: spec.name,
+        provider_method="get_private_networks",
     ),
     "alert_source": CapabilityFamilyDefinition(
         name="alert_source",

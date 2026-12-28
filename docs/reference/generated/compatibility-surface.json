@@ -12195,6 +12195,176 @@
       ]
     },
     {
+      "command": "phlo share",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "non_interactive",
+          "nargs": 1,
+          "options": [
+            "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo share off",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo share on",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "network",
+          "nargs": 1,
+          "options": [],
+          "required": false,
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "admin",
+          "nargs": 1,
+          "options": [
+            "--admin"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": 443,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "https_port",
+          "nargs": 1,
+          "options": [
+            "--https-port"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "integer range"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": true,
+          "name": "options",
+          "nargs": 1,
+          "options": [
+            "--set"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "yes",
+          "nargs": 1,
+          "options": [
+            "--yes",
+            "-y"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo share status",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
       "command": "phlo status",
       "package": "phlo-dagster",
       "parameters": [
@@ -15311,9 +15481,9 @@
     }
   ],
   "counts": {
-    "cli_commands": 273,
+    "cli_commands": 277,
     "entry_point_groups": 14,
-    "entry_points": 69,
+    "entry_points": 70,
     "hook_event_types": 12,
     "http_routes": 332,
     "python_api_names": 59
@@ -15372,6 +15542,7 @@
       "phlo-core-plugins: export_destinations = phlo_core.exports.provider:ExportDestinationsProvider",
       "phlo-core-plugins: fly = phlo_core.fly.plugin:FlyResourceProvider",
       "phlo-core-plugins: ollama = phlo_core.ollama.plugin:OllamaResourceProvider",
+      "phlo-core-plugins: tailscale = phlo_core.tailscale.plugin:TailscaleResourceProvider",
       "phlo-dagster: dagster-events = phlo_dagster.event_source:DagsterEventSourceProvider",
       "phlo-iceberg: iceberg = phlo_iceberg.plugin:IcebergResourceProvider",
       "phlo-minio: minio = phlo_minio.plugin:MinioResourceProvider",

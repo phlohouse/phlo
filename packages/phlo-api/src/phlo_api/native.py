@@ -5,6 +5,8 @@ on loopback, and on a socket in ``.phlo/api-socket``, by which a tool in a conta
 it. Loopback takes whoever is at this computer for its user, and a container is not at this
 computer: what comes in by the socket needs a token that Phlo gave out, such as that of a tool that reads
 tables (``PHLO_API_READER_<TOOL>``) or of a service account. It can do what that token may.
+While ``phlo share`` gives the project an address, loopback takes nobody for its user either:
+see :mod:`phlo_api.shared`.
 """
 
 from __future__ import annotations
@@ -20,6 +22,8 @@ from fastapi.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 
 from phlo_api.api.authentication import authenticate_own_token
+from phlo_api.api.operation_controls import project_root
+from phlo_api.shared import with_sharing
 
 # Relative, since a socket's path is limited to about 100 characters.
 SOCKET = Path(".phlo/api-socket/api.sock")
@@ -68,7 +72,12 @@ def main() -> None:
     from phlo_api.main import app
 
     config = uvicorn.Config(
-        tokens_only_by_socket(app), host="127.0.0.1", port=int(sys.argv[1]), lifespan="on"
+        tokens_only_by_socket(with_sharing(app, project_root())),
+        host="127.0.0.1",
+        port=int(sys.argv[1]),
+        lifespan="on",
+        # The sign-in of a shared project goes by which program is at the other end.
+        proxy_headers=False,
     )
     listening = [config.bind_socket()]
     if hasattr(socket, "AF_UNIX"):

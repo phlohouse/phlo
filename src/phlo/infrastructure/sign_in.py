@@ -154,7 +154,7 @@ def gateway_auth_headers(url: str, project_root: Path | None = None) -> dict[str
     """Return headers that get a CLI request to ``url`` through the gateway.
 
     Empty unless ``url`` is on this machine and the project uses the bundled
-    local sign-in, so requests elsewhere are unchanged. A failed sign-in also
+    local sign-in or is shared, so requests elsewhere are unchanged. A failed sign-in also
     returns no headers: the gateway then refuses the request, as it should.
     """
     import ipaddress
@@ -174,6 +174,8 @@ def gateway_auth_headers(url: str, project_root: Path | None = None) -> dict[str
         return {}
     try:
         root = resolve_project_root(project_root)
+        if (token := _token_while_shared(url, root)) is not None:
+            return {"Authorization": f"Bearer {token}"}
         compose = load_yaml((root / ".phlo" / "docker-compose.yml").read_text("utf-8"))
         services = compose.get("services") or {}
     except (OSError, ValueError, AttributeError, yaml.YAMLError):
@@ -190,6 +192,30 @@ def gateway_auth_headers(url: str, project_root: Path | None = None) -> dict[str
         # Tokens live an hour; sign in again well before that.
         cached = _TOKENS[key] = (token, time.monotonic() + 600)
     return {"Authorization": f"Bearer {cached[0]}"}
+
+
+def _token_while_shared(url: str, root: Path) -> str | None:
+    """How a command here signs in to the API of a project that ``phlo share`` shares."""
+    from urllib.parse import urlparse
+
+    from phlo.capabilities.authentication import NO_AUTH_EMAIL, NO_AUTH_USER
+    from phlo.config.sharing import shared
+
+    sharing = shared(root)
+    if sharing is None or urlparse(url).port != api_port(root):
+        return None
+    # Whoever can read the key is the project's owner.
+    return sharing.token_for(NO_AUTH_USER, email=NO_AUTH_EMAIL, seconds=300)
+
+
+def api_port(root: Path) -> int:
+    """Where the project's API listens on this computer."""
+    return int(project_env_values(root).get("PHLO_API_PORT") or 4000)
+
+
+def observatory_port(root: Path) -> int:
+    """Where the project's Observatory listens on this computer."""
+    return int(project_env_values(root).get("OBSERVATORY_PORT") or 3001)
 
 
 _TOKENS: dict[str, tuple[str, float]] = {}

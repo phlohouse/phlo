@@ -46,7 +46,7 @@ Observatory is Phlo's web page. It shows your tables and runs, starts loads, and
 uv run phlo services add observatory
 ```
 
-After about half a minute, open [localhost:3001](http://localhost:3001). Only this machine can open the page, and there is no sign-in.
+After about half a minute, open [localhost:3001](http://localhost:3001). Only this machine can open the page, and there is no sign-in. To let colleagues in, [share it through Tailscale](share-a-puddle.md).
 
 The command starts four programs: the web page, the API behind it, a PostgreSQL database and `phlo worker`. The worker runs your schedules, so you do not have to start it yourself any more. The programs stop when you restart the machine. These commands stop them, start them, and show whether they run:
 

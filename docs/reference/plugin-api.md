@@ -167,6 +167,7 @@ Each method returns a list. Write only those that you need.
 | Serve tables through an API | `get_api_backends` |
 | Answer questions with a language model | [`get_model_providers`](#a-language-model) |
 | Run a language model on this computer | [`get_model_servers`](#a-model-server) |
+| Open Observatory to a private network | [`get_private_networks`](#a-private-network) |
 | Explain how to connect a tool | `get_connect_endpoints`, `get_connect_clients` |
 | Check that the setup is secure | `get_security_advisor_checks` |
 
@@ -194,6 +195,10 @@ A package that keeps descriptions of tables in files of its own, as dbt does, ca
 ### A model server
 
 `get_model_servers` adds a program that runs language models on the project's own computer. `phlo assistant use here` and the guided setup in Observatory use it to find a server that runs already, or else to add one as a service, get the model that suits the query engine, and make it read enough at a time. Return a `ModelServerSpec` with a provider. It names its service and the models that it recommends, and it can find, start and ask the server. The methods are in [`phlo.capabilities.model_servers`](../../src/phlo/capabilities/model_servers.py), and Ollama in `phlo-core-plugins` is an example.
+
+### A private network
+
+`get_private_networks` adds a network through which people open Observatory with [`phlo share on`](../guides/share-a-puddle.md). Return a `PrivateNetworkSpec` with a provider. It says what this computer is called in the network and whose it is, passes paths of that address on to local ports, and says who sent a request. Any program on the computer can send headers, so the provider has to check them with the network itself, and raise `NotRecognisedError` when it cannot. The methods are in [`phlo.capabilities.private_networks`](../../src/phlo/capabilities/private_networks.py), and Tailscale in `phlo-core-plugins` is an example.
 
 ### Which package is used
 
