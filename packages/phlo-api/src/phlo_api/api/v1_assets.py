@@ -345,6 +345,10 @@ class TransformWorkspaceView(WireModel):
     models: list[TransformModelView] = Field(default_factory=list)
 
 
+# Where a table's limit is written. The first that has one counts.
+LimitPlace = Literal["descriptions", "incident_policy", "code", "settings"]
+
+
 class AssetView(WireModel):
     id: str
     key: list[str]
@@ -383,7 +387,9 @@ class AssetView(WireModel):
     materializations: list[AssetWriteCount] = Field(default_factory=list)
     materialization_history_truncated: bool = False
     layer: Literal["bronze", "silver", "gold"] | None = None
+    # It is late after this long without a load, and where that is written.
     freshness_sla_seconds: float | None = Field(default=None, gt=0)
+    freshness_from: LimitPlace | None = None
     repository_name: str | None = Field(default=None, exclude=True)
     job_names: list[str] = Field(default_factory=list, exclude=True)
     is_ingestion: bool = Field(default=False, exclude=True)
@@ -965,6 +971,9 @@ def _declared_asset_policy(
         seconds = policy.get("failWindowSeconds")
         if type(seconds) not in {int, float} or not math.isfinite(seconds) or seconds <= 0:
             raise BadGatewayError("Asset has invalid freshness policy.")
+    if hours := node.get(_NAMED_LIMIT):
+        # A person says when it is late now, whatever the code has.
+        seconds = hours * 3600
     return layer, float(seconds) if seconds is not None else None
 
 
@@ -1231,6 +1240,9 @@ def _asset_view(node: dict[str, Any], ref: str) -> AssetView:
         group_name=node.get("groupName"),
         layer=layer,
         freshness_sla_seconds=freshness_sla,
+        freshness_from=(
+            None if freshness_sla is None else "descriptions" if node.get(_NAMED_LIMIT) else "code"
+        ),
         is_source=not materializable,
         dependencies=[_key_path(item) for item in dependencies],
         relation=_declared_relation(node.get("metadataEntries") or []),
@@ -1493,6 +1505,7 @@ _nodes: Kept[list[dict[str, Any]]] = Kept(fresh=5, kept=60)
 
 # Where a definition keeps what the project's own files say about its columns.
 _COLUMN_WORDS = "_phlo_column_descriptions"
+_NAMED_LIMIT = "_phlo_freshness_hours"
 
 
 def forget_assets() -> None:
@@ -1539,6 +1552,7 @@ def with_descriptions(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     if not (said.description and tag.get("key") == DESCRIPTION_TAG)
                 ],
                 _COLUMN_WORDS: said.columns,
+                _NAMED_LIMIT: said.freshness_hours,
             }
             if said.owner:
                 node["metadataEntries"] = [
@@ -4888,15 +4902,28 @@ def _count_freshness(
     return FreshnessCounts(**counts)
 
 
+def freshness_limit(
+    asset: AssetView, policies: dict[str, int], defaults: OperationalSettings | None
+) -> tuple[float | None, LimitPlace | None]:
+    """After how many seconds without a load it is late, and where that is written."""
+    # The file is the same in every environment, and the place where a page changes it.
+    if asset.freshness_from == "descriptions":
+        return asset.freshness_sla_seconds, "descriptions"
+    if asset.id in policies:
+        return policies[asset.id], "incident_policy"
+    if asset.freshness_sla_seconds is not None:
+        return asset.freshness_sla_seconds, "code"
+    default = None if defaults is None else defaults.freshness_sla_seconds(asset.layer)
+    return default, None if default is None else "settings"
+
+
 def _freshness_state(
     asset: AssetView,
     policies: dict[str, int],
     defaults: OperationalSettings | None,
     now: datetime,
 ) -> tuple[Literal["fresh", "stale", "unknown"], str | None]:
-    sla = policies.get(asset.id, asset.freshness_sla_seconds)
-    if sla is None and defaults is not None:
-        sla = defaults.freshness_sla_seconds(asset.layer)
+    sla, _ = freshness_limit(asset, policies, defaults)
     if sla is None:
         return "unknown", "missing_sla"
     observed = asset.freshness_observed_at
@@ -4916,7 +4943,15 @@ def _apply_asset_freshness(
     now: datetime,
 ) -> AssetView:
     status, reason = _freshness_state(asset, policies, defaults, now)
-    return asset.model_copy(update={"freshness_status": status, "freshness_reason": reason})
+    limit, place = freshness_limit(asset, policies, defaults)
+    return asset.model_copy(
+        update={
+            "freshness_status": status,
+            "freshness_reason": reason,
+            "freshness_sla_seconds": limit,
+            "freshness_from": place,
+        }
+    )
 
 
 @router.get("/layers", response_model=LayerPage)

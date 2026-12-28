@@ -30,7 +30,7 @@ class Put:
     """``value`` at ``path``, whose last step is a key of a mapping."""
 
     path: Sequence[Step]
-    value: str
+    value: str | int | None
 
 
 @dataclass(frozen=True)
@@ -50,7 +50,7 @@ class _Splice:
     lines: bool = False
 
 
-def put(text: str, path: Sequence[Step], value: str) -> str:
+def put(text: str, path: Sequence[Step], value: str | int | None) -> str:
     """``text`` with ``value`` at ``path``, whose last step is a key of a mapping."""
     return edit(text, [Put(path, value)])
 

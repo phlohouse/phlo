@@ -1,6 +1,7 @@
 /** A table or view's details: columns with comments, a data preview, its definition and size. */
 import * as React from 'react'
 import { CopyIcon, EyeIcon, Loader2Icon, TableIcon } from 'lucide-react'
+import { WhatItIs } from '@/components/assets/said'
 import { getCatalogDetails, getCatalogSample } from '@/lib/data/api/catalog'
 import { ResultsGrid } from '@/components/query/result-views'
 import { Button } from '@/components/ui/button'
@@ -195,9 +196,17 @@ export function TableDetailsDialog({
             <span className="truncate font-mono text-[14px]">{table?.sql}</span>
           </DialogTitle>
           <DialogDescription>
-            {details.state === 'ok' && details.data.comment
-              ? details.data.comment
-              : (table?.description ?? 'Nobody has described it yet.')}
+            {details.state === 'ok' && details.data.comment ? (
+              details.data.comment
+            ) : table?.asset ? (
+              <WhatItIs
+                env={env}
+                table={table.asset}
+                text={table.description}
+              />
+            ) : (
+              (table?.description ?? 'Nobody has described it yet.')
+            )}
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-0 p-0">

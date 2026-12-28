@@ -22,6 +22,7 @@ import { useTimeZone } from '@/lib/time'
 import { useRead } from '@/lib/use-read'
 import { cn } from '@/lib/utils'
 import { counted, number } from '@/lib/words'
+import { LateAfterOf } from '@/components/assets/late-after'
 import { OwnerOf } from '@/components/assets/table-owner'
 import { toneText } from '@/components/phlo/status'
 import { Facts } from '@/components/ui/facts'
@@ -253,10 +254,10 @@ function About({
               items={[
                 [
                   'Up to date?',
-                  <FactWords
-                    key="fresh"
-                    fact={freshness(value, null, zone, now)}
-                  />,
+                  <React.Fragment key="fresh">
+                    <FactWords fact={freshness(value, zone, now)} />{' '}
+                    <LateAfterOf env={env} about={value} />
+                  </React.Fragment>,
                 ],
                 [
                   'Right?',

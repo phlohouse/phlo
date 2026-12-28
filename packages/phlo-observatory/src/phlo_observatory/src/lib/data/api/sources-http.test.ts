@@ -12,7 +12,10 @@ vi.mock('@tanstack/react-start', () => ({
     handler: (fn: unknown) => fn,
   }),
 }))
-vi.mock('./tables', () => ({ readAllTables: tables }))
+vi.mock('./tables', async (original) => ({
+  ...(await original()),
+  readAllTables: tables,
+}))
 vi.mock('./client', async () => {
   const { z } = await import('zod')
   return {

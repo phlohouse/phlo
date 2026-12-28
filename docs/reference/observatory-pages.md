@@ -26,10 +26,10 @@ When memory or a disk runs short, that is a line under what needs someone.
 
 | Page | What you do there |
 | --- | --- |
-| **Tables** | Find a table, look at its rows, columns, checks and history, [say what it is](../guides/ask-phlo.md#descriptions-without-a-model), [name its owner](../guides/govern-a-dataset.md#name-an-owner-in-observatory), and see [who can see it](access-policies.md). [More](../guides/set-up-observatory-locally.md#find-a-table) |
+| **Tables** | Find a table, look at its rows, columns, checks and history, [say what it is](../guides/ask-phlo.md#descriptions-without-a-model), [name its owner](../guides/govern-a-dataset.md#name-an-owner-in-observatory), [set when it is late](../concepts/freshness-and-service-levels.md#how-phlo-does-it), and see [who can see it](access-policies.md). [More](../guides/set-up-observatory-locally.md#find-a-table) |
 | **Sources** | See where data comes from. Add a source, or [turn a CSV file into a table](../guides/set-up-observatory-locally.md#turn-a-file-into-a-table) |
 | **Data products** | [Group tables](../guides/govern-a-dataset.md#group-tables-into-a-data-product) that belong together, with an owner and a purpose |
-| **Metrics** | Pick a number such as revenue, and what to split it by. [Define metrics](../guides/define-metrics.md) |
+| **Metrics** | Pick a number such as revenue, and what to split it by. [Make a metric](../guides/define-metrics.md#make-a-metric-in-observatory) there, or [in a file](../guides/define-metrics.md) |
 | **Map** | See what a table is built from and what is built from it |
 | **Connect** | Get the steps for Power BI, Tableau, DBeaver and [other tools](../guides/connect-tools.md) |
 | **Catalogue** | Search what is known about every table, and write descriptions, owners and terms. It is there once you [add Phlo Catalog](../guides/fill-a-data-catalogue.md) |

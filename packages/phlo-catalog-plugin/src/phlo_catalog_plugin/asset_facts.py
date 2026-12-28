@@ -120,10 +120,14 @@ def registered_asset_facts() -> dict[str, AssetFacts]:
         found = facts_from_specs(get_capability_registry().list("asset"))
         root = resolve_project_root()
         for facts in found.values():
-            # Who a person named in Observatory wins over the code, there and here.
+            # What a person named in Observatory wins over the code, there and here.
             said = described(root, facts.relation, facts.asset_key)
             if said is not None and said.owner:
                 facts.metadata["owner"] = said.owner
+            if said is not None and said.freshness_hours:
+                facts.metadata["freshness_hours"] = said.freshness_hours
+                if isinstance(sla := facts.metadata.get("sla"), Mapping):
+                    facts.metadata["sla"] = {**sla, "freshness_hours": said.freshness_hours}
         return found
     except Exception:
         return {}

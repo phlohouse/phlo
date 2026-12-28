@@ -1,6 +1,7 @@
 /** One incident: what phlo knows about it, what people did, and what is left to do. */
 import * as React from 'react'
 import { Link, useRouter } from '@tanstack/react-router'
+import { WhatHappened } from '@/components/incidents/what-happened'
 import { dayAndClock, useTimeZone } from '@/lib/time'
 import { counted, tableName } from '@/lib/words'
 import { deliveryWords } from '@/components/incidents/events'
@@ -275,7 +276,7 @@ function About({
   return (
     <>
       <Said>
-        {incident.description || 'Nobody has written what happened yet.'}
+        <WhatHappened env={env} incident={incident} />
       </Said>
       <Facts
         keyWidth={84}

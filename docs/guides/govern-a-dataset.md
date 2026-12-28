@@ -108,6 +108,8 @@ owner: data-platform
 
 This owner wins over one set in the code, and `phlo governance check` uses it too. If you remove it, Phlo uses the owner from the code again. If you [require a review](change-a-model.md#require-a-review), a new owner waits for one.
 
+In the same way, you can [set when a table counts as late](../concepts/freshness-and-service-levels.md#how-phlo-does-it). You can also [say what it is](ask-phlo.md#descriptions-without-a-model).
+
 ## Group tables into a data product
 
 A data product puts tables that belong together under one name, with an owner and a purpose. You make one in Observatory:

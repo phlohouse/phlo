@@ -248,7 +248,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 
 | Request | What it does |
 | --- | --- |
-| `POST /api/v1/descriptions` | Say what a table and its columns are, and who owns it. |
+| `POST /api/v1/descriptions` | Say what a table and its columns are, who owns it and when it is late. |
 
 ### dropped-tables
 

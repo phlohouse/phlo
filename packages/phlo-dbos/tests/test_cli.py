@@ -354,6 +354,11 @@ def test_status_judges_each_table_by_its_own_limit(project):
     _code, out, _err = _phlo(project, "status", "--stale")
     assert "never run" in out and "old" not in out.split("Worker")[0]
 
+    named = project / "descriptions" / "first.yml"
+    named.parent.mkdir()
+    named.write_text("table: first\nfreshness_hours: 48\n", encoding="utf-8")
+    assert freshness()["first"] == "fresh"
+
 
 def test_backfill_refuses_a_timeout_that_would_limit_nothing(project):
     days = ("--start-date", "2026-01-01", "--end-date", "2026-01-01")

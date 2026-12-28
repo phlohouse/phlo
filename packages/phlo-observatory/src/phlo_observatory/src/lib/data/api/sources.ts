@@ -3,7 +3,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { environmentSchema, optionalRead, phloApi } from './client'
 import { jobsSchema } from './pipelines'
-import { readAllTables } from './tables'
+import { limitPlaceSchema, readAllTables } from './tables'
 
 const sourceSchema = z.object({
   id: z.string(),
@@ -19,6 +19,8 @@ const sourceSchema = z.object({
   freshness_observed_at: z.string().nullable().optional(),
   materializations: z.array(z.object({ run_id: z.string() })).optional(),
   freshness_status: z.enum(['fresh', 'stale', 'unknown']).optional(),
+  freshness_sla_seconds: z.number().nullable().optional(),
+  freshness_from: limitPlaceSchema.nullable().optional(),
 })
 const sourcePageSchema = z.object({
   env: environmentSchema,

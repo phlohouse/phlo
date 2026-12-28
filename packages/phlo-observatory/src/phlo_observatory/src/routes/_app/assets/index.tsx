@@ -3,6 +3,7 @@ import * as React from 'react'
 import { Link, createFileRoute, redirect } from '@tanstack/react-router'
 import { NetworkIcon, PlusIcon, Undo2Icon } from 'lucide-react'
 import { z } from 'zod'
+import { WhatItIs } from '@/components/assets/said'
 import { assetTabSchema, getAssetDetail, tabOf } from '@/lib/data/api/assets'
 import { getDroppedTables } from '@/lib/data/api/dropped-tables'
 import {
@@ -513,6 +514,8 @@ function TableRows({
 
 /** What the page says it is, or the list while that is being read. */
 function known(
+  env: Env,
+  id: string,
   page: TableView | undefined | null,
   row: ListedTable | undefined,
   filed: TablesSearch['kind'],
@@ -524,7 +527,7 @@ function known(
     layer: said?.layer ?? null,
     about: exported
       ? exportWords(exported)
-      : said && (said.description ?? 'Nobody has said what this is yet.'),
+      : said && <WhatItIs env={env} table={id} text={said.description} />,
   } as const
 }
 
@@ -549,7 +552,7 @@ function TablePane({
     getAssetDetail({ data: { id, env, tab: asked } }),
   )
   const page = read.value
-  const { kind, layer, about } = known(page, row, filed)
+  const { kind, layer, about } = known(env, id, page, row, filed)
   const tab = tabOf(kind, asked)
   const set = (change: TablesSearch) =>
     void navigate({

@@ -41,10 +41,16 @@ class DatasetProjection(WireModel):
     allowed_transitions: list[str]
 
 
+class ListedDataset(DatasetProjection):
+    """A dataset, and what builds its table, when something in the project does."""
+
+    asset_id: str | None
+
+
 class DatasetInventory(WireModel):
     scope: Literal["project"] = "project"
     source: Literal["core_dataset_authority"] = "core_dataset_authority"
-    items: list[DatasetProjection]
+    items: list[ListedDataset]
     truncated: bool
 
 
@@ -57,14 +63,21 @@ def v1_datasets(
         raise BadInputError(
             "Dataset authority is project-scoped; environment filters are unsupported."
         )
-    if observatory._load_capability_registry() is None:
+    registry = observatory._load_capability_registry()
+    if registry is None:
         raise BackendUnavailableError("Project declaration registry is unavailable.")
     try:
         authority = build_dataset_authority(str(project_root()))
         tables = sorted(authority.surface.tables)
+        writers = registry.table_writers()
         return DatasetInventory(
             items=[
-                DatasetProjection.model_validate(authority.projection(table))
+                ListedDataset.model_validate(
+                    {
+                        **authority.projection(table),
+                        "asset_id": next(iter(writers.named(table)), None),
+                    }
+                )
                 for table in tables[:limit]
             ],
             truncated=len(tables) > limit,

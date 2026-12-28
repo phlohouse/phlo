@@ -96,6 +96,15 @@ async def _descriptions(request: Request, given: Mapping[str, Any]) -> list[Diff
         found.append(
             Difference(label="Owner", before=_said(now.get("owner")), after=str(given["owner"]))
         )
+    if given.get("freshness_hours") is not None:
+        seconds = now.get("freshness_sla_seconds")
+        found.append(
+            Difference(
+                label="Late after",
+                before=_said(_hours(seconds / 3600) if seconds else None),
+                after=_hours(given["freshness_hours"]) if given["freshness_hours"] else "",
+            )
+        )
     found += [
         Difference(label=name, before=_said(columns.get(name)), after=str(text))
         for name, text in (given.get("columns") or {}).items()
@@ -141,6 +150,10 @@ def _has(now: Mapping[str, Any], name: str) -> bool:
 
 def _field(now: Mapping[str, Any], name: str) -> Any:
     return next((part[name] for part in _parts(now) if name in part), None)
+
+
+def _hours(count: float) -> str:
+    return f"{count:g} {'hour' if count == 1 else 'hours'} without a load"
 
 
 def _said(value: Any) -> str | None:

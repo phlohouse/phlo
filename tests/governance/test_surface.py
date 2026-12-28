@@ -183,7 +183,7 @@ def test_surface_read_model_is_deterministic() -> None:
     ]
 
 
-def test_an_owner_named_in_the_projects_files_counts(tmp_path: Path) -> None:
+def test_an_owner_and_a_limit_named_in_the_projects_files_count(tmp_path: Path) -> None:
     @phlo.publish(table="gold.sales", audience=["cs"])
     def publish_sales() -> None:
         return None
@@ -204,7 +204,7 @@ def test_an_owner_named_in_the_projects_files_counts(tmp_path: Path) -> None:
     folder = tmp_path / "descriptions"
     folder.mkdir()
     (folder / "gold.sales.yml").write_text("table: gold.sales\nowner: finance\n")
-    (folder / "raw.orders.yml").write_text("table: raw.orders\nowner: sales\n")
+    (folder / "raw.orders.yml").write_text("table: raw.orders\nowner: sales\nfreshness_hours: 26\n")
 
     with use_project_root(tmp_path):
         surface = build_governance_surface()
@@ -212,4 +212,33 @@ def test_an_owner_named_in_the_projects_files_counts(tmp_path: Path) -> None:
     assert surface.table("gold.sales").owner == "finance"
     # The declaration names the asset, and the file its table.
     assert surface.table("dlt_orders").owner == "sales"
+    assert surface.table("dlt_orders").sla == {"freshness_hours": 26}
+    assert "missing_owner" not in {warning.code for warning in surface.warnings}
+
+
+def test_the_owner_of_the_asset_counts_when_no_declaration_names_one(tmp_path: Path) -> None:
+    @phlo.publish(table="gold.sales", audience=["cs"])
+    def publish_sales() -> None:
+        return None
+
+    @phlo.contract(table="gold.orders", owner="data-platform")
+    def orders_contract() -> None:
+        return None
+
+    for name in ("sales", "orders"):
+        get_capability_registry().register(
+            "asset",
+            AssetSpec(
+                key=name,
+                group=None,
+                description=None,
+                metadata={"phlo/relation": f"gold.{name}", "owner": "finance"},
+            ),
+        )
+
+    with use_project_root(tmp_path):
+        surface = build_governance_surface()
+
+    assert surface.table("gold.sales").owner == "finance"
+    assert surface.table("gold.orders").owner == "data-platform"
     assert "missing_owner" not in {warning.code for warning in surface.warnings}

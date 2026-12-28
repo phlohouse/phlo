@@ -32,6 +32,14 @@ export const tableStandingSchema = z.enum([
 const assetKindSchema = z.enum(['table', 'file'])
 export type AssetKind = z.infer<typeof assetKindSchema>
 
+/** Where it is written when a table is late. */
+export const limitPlaceSchema = z.enum([
+  'descriptions',
+  'incident_policy',
+  'code',
+  'settings',
+])
+
 const listedTableSchema = z.object({
   asset_id: z.string(),
   kind: assetKindSchema,
@@ -42,6 +50,8 @@ const listedTableSchema = z.object({
   layer: layerSchema,
   state: tableStateSchema,
   updated_at: z.string().nullable(),
+  late_after_seconds: z.number().positive().nullable(),
+  late_after_from: limitPlaceSchema.nullable(),
   uses: count,
   column: z.string().nullable(),
   /** The latest tries at loading it, oldest first. */

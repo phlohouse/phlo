@@ -49,6 +49,11 @@ def late(hours_ago: float) -> list[str]:
     return [event.message for event in events]
 
 
+def late_subjects(assets: list[AssetSpec], hours_ago: float) -> list[str]:
+    events = freshness_events(assets, NOW, lambda _: NOW - timedelta(hours=hours_ago))
+    return [event.subject for event in events]
+
+
 def windows() -> dict[str, tuple[int, int] | None]:
     return {spec.key: spec.run.freshness_hours for spec in get_capability_registry().list("asset")}
 
@@ -63,6 +68,27 @@ def test_the_table_is_late_after_the_hours_and_not_before() -> None:
         "sales should materialize at least every 24 hours; "
         "it last materialized 2026-12-24T11:00+00:00."
     ]
+
+
+def test_a_limit_named_in_the_projects_files_wins_at_once(tmp_path) -> None:
+    writer("sales", own=(1, 12))
+    writer("costs", "gold.costs")
+    watch(24)
+    loaded = get_capability_registry().list("asset")
+    folder = tmp_path / "descriptions"
+    folder.mkdir()
+    (folder / "gold.sales.yml").write_text("table: gold.sales\nfreshness_hours: 30\n")
+    # By its table, or by the name of what writes it.
+    (folder / "costs.yml").write_text("table: costs\nfreshness_hours: 6\n")
+
+    # What was loaded before the files were there goes by them too.
+    assert late_subjects(loaded, 29) == ["costs"]
+
+    # Loaded while the limits were there, it goes by the code again once they are gone.
+    loaded = get_capability_registry().list("asset")
+    for file in folder.iterdir():
+        file.unlink()
+    assert late_subjects(loaded, 29) == ["sales"]
 
 
 @pytest.mark.parametrize(

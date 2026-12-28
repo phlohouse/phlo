@@ -6,6 +6,7 @@ import { useRead } from '@/lib/use-read'
 import { moment, span, useTimeZone } from '@/lib/time'
 import { formatJobLabel } from '@/lib/utils'
 import { counted, number, tableName } from '@/lib/words'
+import { TableOwner } from '@/components/assets/table-owner'
 import { FewLines } from '@/components/activity/few-lines'
 import { stateLabel, stateMark } from '@/components/activity/run-list'
 import { Button } from '@/components/ui/button'
@@ -92,7 +93,7 @@ export function JobView({
           ],
           ['Usually takes', takes === null ? 'Not known' : span(takes)],
           ['Starts by itself', starts(page)],
-          ['Owner', job.owners.join(', ') || 'Nobody named'],
+          ['Owner', <JobOwner key="owner" page={page} />],
         ]}
       />
       <BlockPair>
@@ -132,6 +133,17 @@ export function JobView({
       <Loads page={page} />
       <Runs page={page} runs={runs} zone={zone} />
     </>
+  )
+}
+
+/** A job's owners are those of the tables it updates, so they are named there. */
+function JobOwner({ page: { job, env } }: { page: JobPage }) {
+  const [only, ...others] = job.selected_assets.map((path) => path.join('/'))
+  if (job.owners.length) return <>{job.owners.join(', ')}</>
+  return only && !others.length ? (
+    <TableOwner env={env} table={only} owner={null} />
+  ) : (
+    <>Nobody yet. Name one on the tables it updates.</>
   )
 }
 

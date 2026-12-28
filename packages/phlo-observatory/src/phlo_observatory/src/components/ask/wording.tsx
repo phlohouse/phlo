@@ -4,6 +4,7 @@ import { Link, useRouter } from '@tanstack/react-router'
 import { CheckIcon, PencilIcon, SparklesIcon, XIcon } from 'lucide-react'
 import { counted, errorWords, listed } from '@/lib/words'
 import { useAssistant } from '@/components/ask/assistant'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/input'
 import { Notice, Said } from '@/components/ui/notice'
@@ -80,7 +81,12 @@ export function Words({
             size="icon-xs"
             variant="ghost"
             aria-label={`${now ? 'Change' : 'Write'} the description of ${name}`}
-            className="lg:-my-0.5 lg:opacity-0 lg:group-focus-within/words:opacity-100 lg:group-hover/words:opacity-100 lg:[tr:hover_&]:opacity-100"
+            // Where nobody has said it yet, how to say it is always in sight.
+            className={cn(
+              'lg:-my-0.5',
+              now &&
+                'lg:opacity-0 lg:group-focus-within/words:opacity-100 lg:group-hover/words:opacity-100 lg:[tr:hover_&]:opacity-100',
+            )}
             onClick={() => wording.edit(id, now ?? '')}
           >
             <PencilIcon />

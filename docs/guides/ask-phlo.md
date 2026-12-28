@@ -225,7 +225,7 @@ The chat drafts up to 50 tables at a time. After you save, it offers to do the r
 
 ## Descriptions without a model
 
-You can write a description by hand, also when Ask phlo is off. Choose the pencil beside a table's or a column's description.
+You can write a description by hand, also when Ask phlo is off. Choose the pencil beside a table's or a column's description. If there is no description yet, choose **Say what it is**.
 
 Phlo keeps it in your project's files: in the YAML file of a dbt model, and otherwise in `descriptions/`:
 
@@ -236,7 +236,7 @@ columns:
   revenue: What customers paid, without the orders they sent back.
 ```
 
-A file in `descriptions/` can also say [who owns the table](govern-a-dataset.md#name-an-owner-in-observatory), as `owner`.
+A file in `descriptions/` can also say [who owns the table](govern-a-dataset.md#name-an-owner-in-observatory), as `owner`. It can also say [when the table counts as late](../concepts/freshness-and-service-levels.md#how-phlo-does-it), as `freshness_hours`.
 
 You can edit these files yourself and commit them. If you [require a review](change-a-model.md#require-a-review), a new description waits for one.
 

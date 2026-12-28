@@ -282,6 +282,9 @@ class Table:
     kind: AssetKind = "table"
     # It loads one day, or another partition, at a time.
     partitioned: bool = False
+    # It is late after this long without a load, and where that is written.
+    late_after_seconds: float | None = None
+    late_after_from: v1_assets.LimitPlace | None = None
 
 
 # A run's partition, by the names that orchestrators tag it with.
@@ -529,6 +532,7 @@ async def _read_inventory(
     for asset in assets:
         for parent in asset.dependencies:
             feeds["/".join(parent)].append(asset.id)
+    limits = {asset.id: v1_assets.freshness_limit(asset, policies, defaults) for asset in assets}
     return {
         asset.id: Table(
             team=asset.owner or asset.group_name or NO_TEAM,
@@ -549,6 +553,8 @@ async def _read_inventory(
             reports=tuple(asset.reports),
             kind="file" if asset.exported is not None else "table",
             partitioned=node.get("isPartitioned") is True,
+            late_after_seconds=limits[asset.id][0],
+            late_after_from=limits[asset.id][1],
         )
         for asset, node in sorted(zip(assets, nodes, strict=True), key=lambda found: found[0].id)
         if not asset.is_source

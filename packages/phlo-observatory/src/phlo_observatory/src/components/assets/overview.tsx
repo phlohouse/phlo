@@ -1,4 +1,5 @@
 /** How a table is doing and what is in it: beside the list of tables, and on its own page. */
+import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import {
   checksOf,
@@ -24,9 +25,10 @@ import {
   nearCount,
 } from '@/components/assets/parts'
 import { HiddenNotice, SampleRows } from '@/components/assets/rows'
+import { LateAfterOf } from '@/components/assets/late-after'
+import { WhatItIs } from '@/components/assets/said'
 import { OwnerOf } from '@/components/assets/table-owner'
 import { Mono, toneText } from '@/components/phlo/status'
-import { useActionPermission } from '@/components/phlo/action-availability'
 import { Button } from '@/components/ui/button'
 import { FactStrip, Facts } from '@/components/ui/facts'
 import { Said } from '@/components/ui/notice'
@@ -40,7 +42,6 @@ import {
   Split,
   usePicked,
 } from '@/components/ui/split'
-import type * as React from 'react'
 import type { TableParts } from '@/components/assets/parts'
 import type { Fact as NamedFact } from '@/components/ui/facts'
 import type { Fact } from '@/lib/table-facts'
@@ -73,11 +74,11 @@ const unread: Fact = {
   more: 'Its checks could not be read',
 }
 
-function useAnswers({ asset, about, parts }: OverviewProps, zone: string) {
+function useAnswers({ about, parts }: OverviewProps, zone: string) {
   const now = about.observed_at
   const { checks } = parts
   return {
-    fresh: freshness(about, asset.freshness_sla_seconds, zone, now),
+    fresh: freshness(about, zone, now),
     right: checks.value
       ? rightness(checksOf(checks.value), zone, now)
       : checks.pending
@@ -154,7 +155,12 @@ export function OverviewPane(
     <>
       <FactStrip
         items={[
-          ['Is it up to date?', <FactWords key="fresh" fact={fresh} />],
+          [
+            'Is it up to date?',
+            <React.Fragment key="fresh">
+              <FactWords fact={fresh} /> <LateAfterOf env={env} about={about} />
+            </React.Fragment>,
+          ],
           ['Is it right?', <FactWords key="right" fact={right} />],
           ['Owner', <OwnerOf key="owner" env={env} about={about} />],
           ['Rows and size', amounts(asset) || 'Not known'],
@@ -269,7 +275,6 @@ export function OverviewPage({
 }) {
   const { asset, about, parts, env, onTab, onAddCheck } = props
   const zone = useTimeZone()
-  const canDescribe = useActionPermission('v1_descriptions_save').allowed
   const map = parts.map.value
   const own = asset.columns.filter((column) => !isBookkeeping(column))
   const picking = usePicked(own, ({ name }) => name, chosen, onColumn)
@@ -284,20 +289,7 @@ export function OverviewPage({
       list={
         <>
           <PickHeader title="How it is doing">
-            {asset.description ?? (
-              <>
-                Nobody has said what this is yet.{' '}
-                {canDescribe ? (
-                  <Button
-                    variant="link"
-                    className="text-[length:inherit]"
-                    onClick={() => onTab('columns')}
-                  >
-                    Say what it is
-                  </Button>
-                ) : null}
-              </>
-            )}
+            <WhatItIs env={env} table={asset.id} text={asset.description} />
           </PickHeader>
           <State {...props} jobs={jobs} />
           <ListStrip title="Columns">{number(own.length)}</ListStrip>
@@ -409,7 +401,8 @@ function State(props: OverviewProps & { jobs: Array<string> }) {
       'Up to date?',
       <span key="fresh" className={says(fresh.tone)}>
         {fresh.words}
-        <span className="text-text-3">. {fresh.more}</span>
+        <span className="text-text-3">. {fresh.more}</span>{' '}
+        <LateAfterOf env={env} about={about} />
       </span>,
     ],
     stop

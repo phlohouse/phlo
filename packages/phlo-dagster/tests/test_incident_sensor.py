@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import dagster as dg
 import pytest
 import requests
+from phlo.config.env import use_project_root
 from phlo.plugins import observatory_settings as storage
 
 from phlo_dagster import incident_sensor
@@ -311,7 +312,9 @@ def test_partitioned_asset_policy_is_not_used_for_freshness(
     assert incident_sensor._asset_key_for_policy(context, "partitioned_orders") is None
 
 
-def test_durable_freshness_defaults_precedence_and_hold_request(operational_settings, monkeypatch):
+def test_durable_freshness_defaults_precedence_and_hold_request(
+    operational_settings, monkeypatch, tmp_path
+):
     monkeypatch.setenv("PHLO_OBSERVATORY_ENVIRONMENT", "prod")
     operational_settings(
         **{
@@ -391,6 +394,15 @@ def test_durable_freshness_defaults_precedence_and_hold_request(operational_sett
     calls.clear()
     incident_sensor._detect_freshness_breaches(context, "http://controlled", mapping)
     assert calls == []
+
+    # A limit in the project's files wins over the one kept for the environment.
+    operational_settings(**{"freshness.open_incident_on_breach": True})
+    (tmp_path / "descriptions").mkdir()
+    for name in ("overridden", "native_policy"):
+        (tmp_path / f"descriptions/{name}.yml").write_text(f"table: {name}\nfreshness_hours: 1\n")
+    with use_project_root(tmp_path):
+        incident_sensor._detect_freshness_breaches(context, "http://controlled", mapping)
+    assert {"overridden", "native_policy"} <= {call[3]["asset_id"] for call in calls}
 
 
 def test_requested_hold_surfaces_api_authorization_failure(monkeypatch):

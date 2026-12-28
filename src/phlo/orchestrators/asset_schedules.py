@@ -14,7 +14,9 @@ from typing import Literal
 
 from phlo.backup import cron
 from phlo.capabilities.specs import NO_SCHEDULE, AssetSpec, PartitionSpec
+from phlo.config.env import resolve_project_root
 from phlo.config.project import load_schedules_config, project_timezone
+from phlo.descriptions import described, project_descriptions
 from phlo.orchestrators.asset_selection import reachable, resolve_selection
 from phlo.orchestrators.partition_windows import partition_interval, scheduled_partition_key
 
@@ -74,6 +76,27 @@ def bind_freshness_limits(
         return replace(spec, run=replace(spec.run, freshness_hours=window))
 
     return [bound(spec) for spec in assets]
+
+
+def with_named_limits(assets: Iterable[AssetSpec]) -> list[AssetSpec]:
+    """Give each asset the limit that ``descriptions/`` names for its table.
+
+    It wins over the limits in the code, whether shorter or longer. Ask when a table
+    is judged and do not keep the answer: then a limit counts at once, and the one in
+    the code is back once this one is taken away.
+    """
+    root = resolve_project_root()
+
+    def bound(spec: AssetSpec) -> AssetSpec:
+        if spec.run is None:
+            return spec
+        said = described(root, spec.metadata.get("phlo/relation"), spec.key)
+        if said is None or said.freshness_hours is None:
+            return spec
+        window = (said.freshness_hours, said.freshness_hours)
+        return replace(spec, run=replace(spec.run, freshness_hours=window))
+
+    return [bound(spec) for spec in assets] if project_descriptions(root) else list(assets)
 
 
 def missed_partition_keys(

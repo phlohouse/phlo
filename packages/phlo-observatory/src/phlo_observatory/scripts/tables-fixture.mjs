@@ -15,6 +15,8 @@ const listed = (name) => {
     layer: 'bronze',
     state: index < 26 && index !== 7 ? 'stopped' : 'up_to_date',
     updated_at: at,
+    late_after_seconds: null,
+    late_after_from: null,
     uses: 402 - index,
     column: null,
     loads: Array.from({ length: 6 }, (_, load) => ({
@@ -66,6 +68,8 @@ const onMap = (name) => {
   const {
     relation: _relation,
     owned: _owned,
+    late_after_seconds: _late,
+    late_after_from: _from,
     column: _column,
     loads: _loads,
     ...rest

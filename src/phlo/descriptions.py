@@ -1,10 +1,11 @@
 """What people say about the project's tables, in ``descriptions/*.yml``.
 
-One file says what a table and its columns are, and who looks after it::
+One file says what a table and its columns are, who looks after it, and when it is late::
 
     table: gold.daily_sales
     description: Sales for each day, city and category.
     owner: finance
+    freshness_hours: 26
     columns:
       revenue: What customers paid, without the orders they sent back.
 
@@ -12,7 +13,8 @@ It works for every table, however it is made, and it wins over what the table's
 own code says. A transformation provider with a home of its own for descriptions,
 such as dbt's YAML, keeps the words there instead
 (:meth:`~phlo.plugins.base.transformation_provider.TransformationProviderPlugin.plan_descriptions`).
-The owner stays here, where phlo reads it at once and no model has to be built again.
+The owner and the limit stay here, where phlo reads them at once and no model has to be
+built again.
 """
 
 from __future__ import annotations
@@ -27,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from phlo.description_files import PlannedFile, WordsFor
 from phlo.exceptions import PhloConfigError
-from phlo.logging import get_logger
+from phlo.logging_context import get_logger
 from phlo.yaml_edit import Put, YamlNotEditable, edit
 from phlo.yaml_reader import load_yaml
 from phlo.yaml_writer import dump_yaml
@@ -45,6 +47,8 @@ class _File(BaseModel):
     table: str = Field(min_length=1)
     description: str | None = None
     owner: str | None = None
+    # It is late after this many hours without a load.
+    freshness_hours: int | None = Field(default=None, ge=1, strict=True)
     columns: dict[str, str | None] = Field(default_factory=dict)
 
 
@@ -56,10 +60,11 @@ class Described:
     description: str | None = None
     columns: Mapping[str, str] = field(default_factory=dict)
     owner: str | None = None
+    freshness_hours: int | None = None
 
     @property
     def has_words(self) -> bool:
-        """Whether it says what the table is, and not only who owns it."""
+        """Whether it says what the table is, and not only who owns it or when it is late."""
         return bool(self.description or self.columns)
 
 
@@ -138,7 +143,7 @@ def plan_words(root: Path, several: Sequence[WordsFor]) -> list[PlannedFile]:
         for words, there in now:
             if words in elsewhere and words not in left:
                 # The model's own file says what it is.
-                if words.owner is None:
+                if words.owner is None and words.freshness_hours is None:
                     continue
                 words = replace(words, description=None, columns={})
             planned.append(_planned(root, words, there))
@@ -158,6 +163,7 @@ def _planned(root: Path, words: WordsFor, now: Described | None) -> PlannedFile:
             "table": words.table,
             **({"description": words.description} if words.description else {}),
             **({"owner": words.owner} if words.owner else {}),
+            **({"freshness_hours": words.freshness_hours} if words.freshness_hours else {}),
             "columns": {key: text for key, text in words.columns.items() if text},
         }
         if not content["columns"]:
@@ -167,6 +173,8 @@ def _planned(root: Path, words: WordsFor, now: Described | None) -> PlannedFile:
     edits = [] if words.description is None else [Put(["description"], words.description)]
     if words.owner is not None:
         edits.append(Put(["owner"], words.owner))
+    if words.freshness_hours is not None and (words.freshness_hours or now.freshness_hours):
+        edits.append(Put(["freshness_hours"], words.freshness_hours or None))
     if words.columns:
         written = load_yaml(text).get("columns")
         if not written:
@@ -202,7 +210,9 @@ def _read(root: Path, path: Path) -> tuple[str, Described]:
             message=f"{shown} is not right", suggestions=[f"{where}: {first['msg']}"]
         ) from exc
     columns = {name.lower(): text for name, text in file.columns.items() if text}
-    return file.table, Described(shown, file.description or None, columns, file.owner or None)
+    return file.table, Described(
+        shown, file.description or None, columns, file.owner or None, file.freshness_hours
+    )
 
 
 __all__ = [

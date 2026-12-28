@@ -576,7 +576,8 @@ export const saveDescriptions = createServerFn({ method: 'POST' })
       asset_id: name,
       description: words.optional(),
       owner: z.string().max(160).optional(),
-      columns: z.record(z.string(), words),
+      freshness_hours: z.number().int().min(0).max(87_600).optional(),
+      columns: z.record(z.string(), words).optional(),
     }),
   )
   .handler(({ data: { env, ...body } }) =>

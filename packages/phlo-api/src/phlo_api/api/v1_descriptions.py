@@ -1,4 +1,4 @@
-"""Say what a table, a column or a metric is, and who looks after a table, where a page shows it.
+"""Say what a table or a metric is, who looks after a table and when it is late, where that shows.
 
 The words go in the project's own files as a change (:mod:`phlo.changes`). When
 nobody has to review changes, and the person may put them live, that happens at
@@ -48,12 +48,14 @@ Owner = Annotated[str, StringConstraints(max_length=160, strip_whitespace=True)]
 
 
 class NewDescriptions(WireModel):
-    """What to say about one table, and who owns it. An empty text takes the old one away."""
+    """What to say about one table. An empty text takes the old one away, and so does 0."""
 
     asset_id: str = Field(min_length=1, max_length=512)
     description: Words | None = None
     # A team, or a person by the name or email that they sign in with.
     owner: Owner | None = None
+    # After how many hours without a load it is late.
+    freshness_hours: int | None = Field(default=None, ge=0, le=87_600, strict=True)
     columns: dict[str, Words] = Field(default_factory=dict, max_length=2000)
 
 
@@ -88,15 +90,21 @@ class SavedDescriptions(WireModel):
 async def v1_descriptions_save(
     request: Request, body: NewDescriptions, env: Environment = Query()
 ) -> SavedDescriptions:
-    """Say what a table and its columns are, and who owns it."""
+    """Say what a table and its columns are, who owns it and when it is late."""
     table = await _table(request, env, body.asset_id)
     words = _words_for(table, body)
     count = len(body.columns) + (body.description is not None)
-    note = f"Describe {table.id}" if count == 1 else f"Describe {table.id}: {count} descriptions"
+    notes = []
+    if count:
+        notes.append(f"Describe {table.id}" + (f": {count} descriptions" if count > 1 else ""))
     if body.owner is not None:
-        whose = f"Owner of {table.id}: {body.owner or 'nobody'}"
-        note = f"{note}. {whose}" if count else whose
-    return await _save(request, env, table.id, note, lambda root: plan_words(root, [words]))
+        notes.append(f"Owner of {table.id}: {body.owner or 'nobody'}")
+    if body.freshness_hours is not None:
+        hours = f"after {body.freshness_hours} hours" if body.freshness_hours else "no limit"
+        notes.append(f"When {table.id} is late: {hours}")
+    return await _save(
+        request, env, table.id, ". ".join(notes), lambda root: plan_words(root, [words])
+    )
 
 
 @router.post("/semantic/descriptions", response_model=SavedDescriptions)
@@ -151,12 +159,24 @@ def _words_for(table: AssetDetail, said: NewDescriptions) -> WordsFor:
         {name.lower() for name in said.columns} - {column.name.lower() for column in table.columns}
     ):
         raise UnprocessableInputError(f"{table.id} has no column called {unknown[0]}.")
-    if said.owner == "" and table.owner and not _owned_here(table):
+    here = described(project_root(), table.relation, table.id)
+    if said.owner == "" and table.owner and not (here and here.owner):
         raise UnprocessableInputError(
             f"{table.id} has its owner, {table.owner}, where the table is defined. "
             "Name another here, or take it out there."
         )
-    if said.description is None and said.owner is None and not said.columns:
+    if said.freshness_hours == 0 and not (here and here.freshness_hours):
+        raise UnprocessableInputError(
+            f"The limit of {table.id} is not set here. Set another one, which then counts."
+            if table.freshness_sla_seconds
+            else f"{table.id} has no limit."
+        )
+    if (
+        said.description is None
+        and said.owner is None
+        and said.freshness_hours is None
+        and not said.columns
+    ):
         raise UnprocessableInputError("Nothing is different yet.")
     return WordsFor(
         table=table.relation or table.id,
@@ -164,13 +184,9 @@ def _words_for(table: AssetDetail, said: NewDescriptions) -> WordsFor:
         model_file=_model_file(table),
         description=said.description,
         owner=said.owner,
+        freshness_hours=said.freshness_hours,
         columns=said.columns,
     )
-
-
-def _owned_here(table: AssetDetail) -> bool:
-    said = described(project_root(), table.relation, table.id)
-    return said is not None and said.owner is not None
 
 
 async def keep_descriptions(
