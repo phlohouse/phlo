@@ -404,6 +404,14 @@ def test_durable_freshness_defaults_precedence_and_hold_request(
         incident_sensor._detect_freshness_breaches(context, "http://controlled", mapping)
     assert {"overridden", "native_policy"} <= {call[3]["asset_id"] for call in calls}
 
+    # What someone turned off is not late, whichever place its limit comes from.
+    calls.clear()
+    for name in ("overridden", "declared", "defaulted"):
+        (tmp_path / f"descriptions/{name}.yml").write_text(f"table: {name}\nturned_off: true\n")
+    with use_project_root(tmp_path):
+        incident_sensor._detect_freshness_breaches(context, "http://controlled", mapping)
+    assert {call[3]["asset_id"] for call in calls} == {"native_policy"}
+
 
 def test_requested_hold_surfaces_api_authorization_failure(monkeypatch):
     monkeypatch.setattr(

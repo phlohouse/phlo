@@ -3226,7 +3226,9 @@ def test_overview_uses_incident_and_explicit_sla_evidence(client, monkeypatch):
     }
 
 
-def test_overview_check_counts_are_location_scoped_and_exclude_runless(client, monkeypatch):
+def test_overview_check_counts_are_location_scoped_and_exclude_runless(
+    client, monkeypatch, tmp_path
+):
     from types import SimpleNamespace
 
     http, *_ = client
@@ -3355,6 +3357,15 @@ def test_overview_check_counts_are_location_scoped_and_exclude_runless(client, m
         "failing_assets": None,
         "reason": "check_history_scope_unverified",
     }
+
+    # What someone turned off is not among what fails.
+    described = tmp_path / "descriptions/orders.yml"
+    described.parent.mkdir()
+    described.write_text("table: warehouse.orders\nturned_off: true\n")
+    monkeypatch.setattr(v1_assets, "project_root", lambda: tmp_path)
+    v1_assets.forget_assets()
+    off = http.get("/api/v1/overview?env=prod")
+    assert off.json()["quality_checks"]["reason"] == "no_checks_defined"
 
 
 def test_audit_proposal_generator_emits_only_validated_declarative_checks():

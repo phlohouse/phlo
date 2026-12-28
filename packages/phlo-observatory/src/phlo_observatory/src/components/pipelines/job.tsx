@@ -23,7 +23,14 @@ import {
   PickHeader,
 } from '@/components/ui/split'
 import { JobActions } from './job-actions'
-import { newestFirst, runsWords, stateOf, tookBars, usually } from './jobs'
+import {
+  allOff,
+  newestFirst,
+  runsWords,
+  stateOf,
+  tookBars,
+  usually,
+} from './jobs'
 import { JobWords } from './job-words'
 import { JobSchedules } from './schedules'
 import type { Steps } from '@/components/activity/cause'
@@ -52,7 +59,8 @@ export function JobPane({
   )
 }
 
-const starts = ({ schedules }: JobPage) => {
+const starts = ({ job, schedules }: JobPage) => {
+  if (allOff(job)) return 'No, it’s turned off'
   if (!schedules.length) return 'No'
   const on = schedules.filter(({ status }) => status === 'RUNNING').length
   return on ? 'Yes' : 'Paused'
@@ -121,7 +129,11 @@ export function JobView({
           )}
         </Block>
         <Block title="What starts it">
-          <JobSchedules schedules={schedules} />
+          {allOff(job) ? (
+            <Said>Nothing, while all that it updates is turned off.</Said>
+          ) : (
+            <JobSchedules schedules={schedules} />
+          )}
         </Block>
       </BlockPair>
       {failed ? (

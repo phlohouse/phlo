@@ -15,6 +15,7 @@ from dagster._core.definitions.freshness import TimeWindowFreshnessPolicy
 from phlo.config.env import resolve_project_root
 from phlo.config.process import get_process_settings as get_core_process_settings
 from phlo.descriptions import described
+from phlo.orchestrators.turned_off import says_off
 from phlo.plugins.observatory_settings import (
     OperationalSettings,
     get_operational_settings,
@@ -184,6 +185,13 @@ def _asset_key_for_policy(context: dg.SensorEvaluationContext, asset_id: str) ->
     return key
 
 
+def _is_turned_off(context: dg.SensorEvaluationContext, asset_key: dg.AssetKey) -> bool:
+    """Whether someone turned the asset off, so that it is not late however old it gets."""
+    assert context.repository_def is not None
+    metadata = context.repository_def.asset_graph.get(asset_key).metadata
+    return says_off("/".join(asset_key.path), _metadata_value(metadata.get("phlo/relation")))
+
+
 def _latest_successful_materialization(
     context: dg.SensorEvaluationContext,
     asset_key: dg.AssetKey,
@@ -326,7 +334,7 @@ def _detect_freshness_breaches(
             ):
                 continue
             asset_key = _asset_key_for_policy(context, asset_id)
-            if asset_key is None:
+            if asset_key is None or _is_turned_off(context, asset_key):
                 continue
             evidence = _latest_successful_materialization(
                 context, asset_key, environment, environments

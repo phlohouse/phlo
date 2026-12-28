@@ -7,6 +7,7 @@ import { axe } from 'vitest-axe'
 import { about, detail, listed, onMap, page } from '@/lib/table.fixture'
 import { freshness } from '@/lib/table-facts'
 import { TurnedOff } from '@/components/pipelines/turned-off'
+import { JobView } from '@/components/pipelines/job'
 import { JobActions } from '@/components/pipelines/job-actions'
 import { LateAfterOf } from './late-after'
 import { OldInputs } from './turned-off'
@@ -177,6 +178,21 @@ it('does not run a job with nothing left in it', () => {
     true,
   )
   expect(screen.getByRole('button', { name: 'Turn on' })).toBeTruthy()
+})
+
+it('does not say that a schedule still starts a job that is off', () => {
+  const off = job(['orders', 'sales'])
+  const started = {
+    ...off,
+    schedules: [{ id: 'daily', kind: 'schedule', status: 'RUNNING' }],
+    job: { ...off.job, name: 'Daily', owners: ['Sales'] },
+  } as unknown as typeof off
+  render(<JobView page={started} alone />)
+  expect(screen.getByText('No, it’s turned off')).toBeTruthy()
+  expect(
+    screen.getByText('Nothing, while all that it updates is turned off.'),
+  ).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /schedule/ })).toBeNull()
 })
 
 it('lists what is off below the jobs, to turn on together', async () => {
