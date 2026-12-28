@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import Any
 
 import pytest
 
@@ -62,3 +63,71 @@ def test_an_observation_names_one_attempt_of_one_run(
 ) -> None:
     with pytest.raises(ValueError, match=problem):
         RunObservation(project, run, attempt, status="running")
+
+
+KINDS = {
+    models.PipelineRun: (),
+    models.RunEvent: ("event", "started", "phlo", {}),
+    models.RunStage: ("stage",),
+    models.RunResource: ("resource",),
+    models.RunLineageEdge: ("a", "b", "edge"),
+    models.RunQualityResult: ("result", "check"),
+    models.RunCatalogChange: ("change", "merge"),
+    models.RunArtifact: ("artifact", "report"),
+}
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("attempt", [0, -1, True, "1", 1.0])
+def test_every_piece_of_evidence_belongs_to_a_numbered_attempt(kind: Any, attempt: Any) -> None:
+    kind("shop", "run", *KINDS[kind], attempt=2)
+    with pytest.raises(ValueError, match="attempt must be a positive integer"):
+        kind("shop", "run", *KINDS[kind], attempt=attempt)
+
+
+@pytest.mark.parametrize(
+    ("kind", "field"),
+    [
+        (kind, name)
+        for kind in KINDS
+        for name in kind.__dataclass_fields__
+        if name.endswith("resource_ref")
+    ],
+)
+def test_no_evidence_names_a_thing_of_another_project(kind: Any, field: str) -> None:
+    kind("shop", "run", *KINDS[kind], **{field: ResourceRef("table", "a", "shop")})
+    with pytest.raises(ValueError, match="tenant must match"):
+        kind("shop", "run", *KINDS[kind], **{field: ResourceRef("table", "a", "other")})
+
+
+@pytest.mark.parametrize("kind", [models.PipelineRun, models.RunStage])
+def test_a_status_is_read_as_phlo_names_it(kind: Any) -> None:
+    said = {"Succeeded ": "success", "failure": "failed", "canceled": "cancelled"}
+    for status, name in said.items():
+        assert kind("shop", "run", *KINDS[kind], status=status).status == name
+    for status in ("odd", 3):
+        with pytest.raises(ValueError):
+            kind("shop", "run", *KINDS[kind], status=status)
+
+
+@pytest.mark.parametrize(
+    ("said", "outcome"),
+    [
+        (None, None),
+        (" Promoted", "merged"),
+        ("canceled", "cancelled"),
+        ("conflict", "conflict"),
+        ("rejected_quality", "skipped"),
+        ("skipped_no_evidence", "skipped"),
+        ("deleted", None),
+    ],
+)
+def test_a_merge_outcome_is_read_for_what_it_was(said: str | None, outcome: str | None) -> None:
+    assert models.canonical_merge_outcome(said) == outcome
+
+
+@pytest.mark.parametrize("item", [{}, {"identity": 3}, 3])
+def test_a_staged_object_says_which_it_is(item: Any) -> None:
+    models.RunResource("shop", "run", "a", staged_objects=["b", {"identity": "c"}])
+    with pytest.raises(ValueError, match="stable identity"):
+        models.RunResource("shop", "run", "a", staged_objects=[item])

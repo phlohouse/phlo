@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import time
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from phlo.runs import now, why
+from phlo.runs.diff import Change, RunDiff
+from phlo.runs.journal import RunSummary
 from phlo.runs.services import ServiceEvent, ServiceReport
 from phlo.runs.tree import Attempt, Cause, Node, RunTree, Step
 
@@ -115,3 +119,94 @@ def test_a_stop_is_expected_when_it_was_asked_for(event: ServiceEvent, expected:
         (_moment(50), _moment(55), []),  # A command that stopped everything.
     ]
     assert now._expected(event, asked) is expected
+
+
+NOTHING = (
+    "nothing this run measured differs from the last good run, which points outside "
+    "the run: the source, a service, or the code"
+)
+
+
+def test_guesses_start_with_services_and_leave_out_the_outcome() -> None:
+    changed = [
+        Change("a", "outcome", "failed", "was ok", 1e9),
+        Change("a", "attempts", "3", "was 1", 3),
+        *(Change("a", f"m{number}", "2", "was 1", number) for number in range(1, 9)),
+    ]
+    diff = RunDiff("a", "b", "", None, 1, changed=changed, code=("v1", "v2"))
+    diff.new_warnings = [f"w{number}" for number in range(9)]
+    once = Cause("a", None, None, "x")
+
+    assert why._guesses(diff, once, ["trino stopped"]) == [
+        "trino stopped",
+        "the code is v2, and the last good run was on v1",
+        *(f"a: m{8 - number} 2, was 1" for number in range(why.MAX_GUESSES)),
+        *(f'warned for the first time: "w{number}"' for number in range(why.MAX_GUESSES)),
+    ]
+    assert why._guesses(None, once, ["trino stopped"]) == ["trino stopped"]
+
+
+@pytest.mark.parametrize(
+    ("attempts", "same", "lasting"), [(1, 1, False), (2, 2, True), (3, 2, False)]
+)
+def test_a_retry_that_failed_the_same_way_is_no_passing_fault(attempts, same, lasting) -> None:
+    cause = Cause("a", None, None, "x", attempts=attempts, same_error_attempts=same)
+    said = ["not a passing fault: retrying did not help"] if lasting else []
+    assert why._guesses(RunDiff("a", "b", "", None, 1), cause, []) == [NOTHING, *said]
+
+
+def test_services_that_went_down_are_guesses_or_ruled_out(monkeypatch) -> None:
+    monkeypatch.setattr(why, "_clock", lambda moment: moment[-3:-1])
+    events = [
+        ServiceEvent("trino", "died", _moment(1), exit_code=1),
+        ServiceEvent("nessie", "died", _moment(2), exit_code=1),
+        ServiceEvent("minio", "not_running", _moment(3)),
+        ServiceEvent("dagster", "out_of_memory", _moment(4), ran_the_run=True),
+    ]
+    tree = RunTree(run_id="a", services=ServiceReport(events=events))
+    earlier = ServiceEvent("trino", "died", _moment(1), exit_code=1)
+    good = RunTree(run_id="b", services=ServiceReport(events=[earlier]))
+
+    assert why._service_guesses(tree, [good], None) == (
+        ["nessie exited with code 1 at 02", "minio was not running since 03"],
+        ["trino exited with code 1 in the last good run too"],
+    )
+    about = Cause("a", None, None, "minio did not answer")
+    assert why._service_guesses(tree, [], about) == (
+        ["minio was not running since 03"],
+        [
+            "trino exited with code 1 meanwhile, but the error is not about it",
+            "nessie exited with code 1 meanwhile, but the error is not about it",
+        ],
+    )
+
+
+def test_a_streak_of_failures_ends_at_the_last_other_run(monkeypatch) -> None:
+    def summary(name: str, second: int, **more: Any) -> RunSummary:
+        kept = {"finished": True, "failed": True, "has_verdict": True, "assets": ["orders"]}
+        return RunSummary(name, _moment(second), **(kept | more))
+
+    runs = [
+        summary("later", 9),
+        summary("now", 8),
+        summary("same time", 8),
+        summary("other", 7, assets=["sales"], failed=False),
+        summary("before", 6),
+        summary("good", 5, failed=False),
+        summary("long ago", 4),
+    ]
+    monkeypatch.setattr(why.journal, "list_runs", lambda _root: runs)
+    tree = RunTree(run_id="now", started_at=_moment(8))
+    assert why._failing_since(Path(), tree, "orders") == (_moment(6), 2)
+    assert why._failing_since(Path(), tree, None) == (_moment(8), 1)
+
+
+def test_a_time_that_cannot_be_read_is_shown_as_it_is(monkeypatch) -> None:
+    monkeypatch.setenv("TZ", "UTC")
+    time.tzset()
+    assert why._local(_moment(5)) == "2026-01-02 03:04"
+    assert why._clock(_moment(5)) == "03:04:05"
+    monkeypatch.undo()
+    time.tzset()
+    assert (why._local("soon"), why._local("")) == ("soon", "an unknown time")
+    assert why._clock("soon") == "soon"
