@@ -1157,6 +1157,7 @@ export function startApiFixture({
                   path: '/',
                   scheme: 'http',
                   open_to_others: false,
+                  named: null,
                   public_url: null,
                   first: 'Sign in as ada.',
                   password: null,

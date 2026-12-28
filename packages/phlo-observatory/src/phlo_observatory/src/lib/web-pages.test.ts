@@ -19,6 +19,7 @@ const service = (page: Partial<Page> = {}, rest: Partial<Service> = {}) =>
       path: '/ui/',
       scheme: 'http',
       open_to_others: false,
+      named: 'http://charts.phlo.localhost',
       public_url: null,
       first: null,
       password: null,
@@ -31,7 +32,7 @@ const service = (page: Partial<Page> = {}, rest: Partial<Service> = {}) =>
 const here = { hostname: 'localhost', protocol: 'http:' }
 const open = (one: Service, at = here) => webPages([one], at)[0]
 
-it.each(['localhost', '127.0.0.1', '[::1]', 'shop.localhost'])(
+it.each(['localhost', '127.0.0.1', '[::1]'])(
   'opens on the computer itself, as %s',
   (hostname) => {
     expect(open(service(), { ...here, hostname })).toMatchObject({
@@ -41,6 +42,16 @@ it.each(['localhost', '127.0.0.1', '[::1]', 'shop.localhost'])(
     })
   },
 )
+
+it('opens by name for someone who came by name', () => {
+  const byName = { ...here, hostname: 'observatory.phlo.localhost' }
+  expect(open(service(), byName).address).toBe(
+    'http://charts.phlo.localhost/ui/',
+  )
+  expect(open(service({ named: null }), byName).address).toBe(
+    'http://localhost:10007/ui/',
+  )
+})
 
 it('opens elsewhere only when others can reach its port', () => {
   const there = { hostname: 'shop.example', protocol: 'http:' }

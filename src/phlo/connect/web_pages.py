@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Collection, Mapping
+from dataclasses import dataclass, replace
+from typing import Any
 
 from phlo.connect.context import ConnectContext, PublishedPort
 from phlo.plugins.compose.gateway import GATEWAY_SERVICE, entrypoint_port
@@ -26,12 +27,20 @@ class WebAddress:
     first: str | None
     password: str | None
     inside: bool
+    # Whether it brings Observatory's own pages to people, and so is no other tool.
+    own: bool
 
 
 def web_addresses(
-    context: ConnectContext, known: Mapping[str, ServiceDefinition]
+    context: ConnectContext,
+    known: Mapping[str, ServiceDefinition],
+    processes: Collection[str] = (),
 ) -> dict[str, WebAddress]:
-    """The page of each service of the project whose port is published, by service."""
+    """The page of each service of the project whose port is published, by service.
+
+    ``processes`` are the services that run on this computer without a container.
+    """
+    context = replace(context, services={**context.services, **_as_processes(known, processes)})
     found = {}
     for name in context.services:
         service = known.get(name)
@@ -53,8 +62,20 @@ def web_addresses(
             first=page.first,
             password=page.password,
             inside=page.inside,
+            own=service.carries_pages,
         )
     return found
+
+
+def _as_processes(
+    known: Mapping[str, ServiceDefinition], processes: Collection[str]
+) -> dict[str, dict[str, Any]]:
+    """They have the ports that their containers would publish, for this computer only."""
+    return {
+        name: {"ports": [f"127.0.0.1:{port}" for port in known[name].compose.get("ports", [])]}
+        for name in processes
+        if name in known
+    }
 
 
 def _through_sign_in(context: ConnectContext, name: str, port: int) -> PublishedPort | None:

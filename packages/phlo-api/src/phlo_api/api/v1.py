@@ -32,7 +32,7 @@ from phlo.config.project import (
     project_timezone,
     runs_without_containers,
 )
-from phlo.hostjobs import usage
+from phlo.hostjobs import names, usage
 from phlo.hostjobs.processes import service_processes
 from phlo.identity.bridge import ROLE_IN_USE, RoleNotHeldError
 from phlo.infrastructure.service_states import State
@@ -566,10 +566,13 @@ def _web_pages(
     if running - {service.service for service in seen.services}:
         # Someone added one since, and the host looks again only when it is asked.
         usage.someone_looks(project_root())
+    named = names.addresses(project_root())
     return {
-        service.service: ServicePage.model_validate(service.page.model_dump())
+        service.service: ServicePage.model_validate(
+            service.page.model_dump(exclude={"own"}) | {"named": named.get(service.service)}
+        )
         for service in seen.services
-        if service.page
+        if service.page and not service.page.own
     }
 
 

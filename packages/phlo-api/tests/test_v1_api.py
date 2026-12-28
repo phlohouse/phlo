@@ -20,7 +20,7 @@ from phlo.capabilities import (
     EventSourceUnavailable,
     Principal,
 )
-from phlo.hostjobs import usage
+from phlo.hostjobs import names, usage
 from phlo_dagster import event_source as dagster_events
 from phlo_nessie import event_source as nessie_events
 
@@ -3758,11 +3758,17 @@ def test_a_service_says_where_people_open_it(monkeypatch, tmp_path):
         "password": None,
         "inside": True,
     }
-    services = [{"service": "trino", "running": True, "mark": "ok", "page": page}]
+    services = [
+        {"service": "trino", "running": True, "mark": "ok", "page": page | {"own": False}},
+        # These very pages, so no other tool to open from them.
+        {"service": "observatory", "running": True, "mark": "ok", "page": page | {"own": True}},
+    ]
     seen = usage.Usage.model_validate(
         {"seen_at": datetime.now(UTC), "services": services, "project": "shop"}
     )
     asked: list[object] = []
+    named = "http://trino.phlo.localhost"
+    monkeypatch.setattr(names, "addresses", lambda _root: {"trino": named})
     monkeypatch.setattr(v1, "project_root", lambda: tmp_path)
     monkeypatch.setattr(usage, "last_seen", lambda _root: seen)
     monkeypatch.setattr(usage, "someone_looks", asked.append)
@@ -3782,7 +3788,7 @@ def test_a_service_says_where_people_open_it(monkeypatch, tmp_path):
         )
 
     found = v1._web_pages(target("shop"), [running("trino")])
-    assert {name: found[name].model_dump() for name in found} == {"trino": page}
+    assert {name: found[name].model_dump() for name in found} == {"trino": page | {"named": named}}
     assert asked == []
     # One that the host has not seen yet was added just now, so it looks again.
     v1._web_pages(target("shop"), [running("trino"), running("pgweb")])

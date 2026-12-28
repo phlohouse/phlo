@@ -238,6 +238,7 @@ def test_the_services_are_read_once_someone_looks(root):
             first=None,
             password=None,
             inside=True,
+            own=False,
         ),
     )
     seen = usage.Usage(seen_at=now, services=[service])

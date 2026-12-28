@@ -121,9 +121,10 @@ Look at a failed run next to its table, or keep a map open while you write a que
 
 ## Open a tool
 
-Below the pages, the menu lists the tools of your lakehouse that have a web page of their own, such as ClickStack, Superset or Dagster. Click one to open it in a new tab. **Search or do** has them too, as **Open ClickStack** and so on.
+Below the pages, the menu lists the tools of your lakehouse that have a web page of their own, such as ClickStack, Superset or Dagster. Click one to open it in a new tab. You can also find them in **Search or do**, under names such as **Open ClickStack**.
 
-- Some tools also open beside the page that you are on. Point at the tool and choose the button on the right, or hold Alt (Option on a Mac) while you click. ClickStack, Grafana, MinIO and Superset do not allow it, so they only open in a tab.
+- Some tools also open beside the page that you are on. To do this, point at the tool and choose the button on the right, or hold Alt (Option on a Mac) while you click. ClickStack, Grafana, MinIO and Superset do not allow this, so they open only in a tab.
 - A tool that is stopped or not working has a mark. Click it to see why, and to start it again.
 - A tool may ask you to sign in. Under **Services**, or beside your page, Observatory says what to do first and links to the password that Phlo made.
-- Most tools answer only on the lakehouse's own computer. From another computer the menu says so. [Open it to other machines](../guides/secure-the-stack.md#open-it-to-other-machines) says how to change that.
+- On a puddle you can [open them by name](../guides/run-a-puddle-or-pond.md#open-it-by-name). If you opened Observatory by name, its links use the names too.
+- Most tools work only on the computer that runs the lakehouse. If you use another computer, the menu tells you this. [Open it to other machines](../guides/secure-the-stack.md#open-it-to-other-machines) says how to change that.

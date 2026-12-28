@@ -26,6 +26,9 @@ const isThisComputer = (hostname: string) =>
 
 function addressOf(page: ServicePage, { hostname }: Here) {
   if (page.public_url) return page.public_url
+  // Not every browser knows such names, so only one that came by a name gets them.
+  if (page.named && hostname.endsWith('.localhost'))
+    return `${page.named}${page.path}`
   if (isThisComputer(hostname))
     return `${page.scheme}://localhost:${page.port}${page.path}`
   return page.open_to_others

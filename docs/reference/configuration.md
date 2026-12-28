@@ -108,6 +108,7 @@ Files in `access/tables/` need no `include`. They hold only the rules about [who
 | `format_version` | `1` | The format of this file. `uv run phlo migrate config --write` moves an older file to the current format. |
 | `regulated` | `false` | Turns on regulated mode, which records more and refuses more. See [Sign-in and permissions](auth-and-access.md#regulated-mode). |
 | `helper` | `true` | Runs a small helper on this computer that lets Observatory restart and change services. With `false`, Observatory shows you the command instead. |
+| `names` | `true` | Lets you open Observatory and the tools of a puddle by name, such as `http://observatory.phlo.localhost`. With `false`, only the ports work. It needs the helper, and does nothing on a pond or lake. |
 
 ### `env`
 
