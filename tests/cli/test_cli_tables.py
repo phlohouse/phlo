@@ -193,6 +193,7 @@ def shown(*arguments: str) -> str:
 
 
 def test_a_table_is_printed_whole(monkeypatch) -> None:
+    monkeypatch.setenv("COLUMNS", "80")
     _project(monkeypatch, DetailedStore(), None, refs=False)
     assert (
         shown("inspect", "raw.orders")
@@ -231,6 +232,7 @@ Properties:
 def test_the_history_is_printed_whole(monkeypatch) -> None:
     monkeypatch.setenv("TZ", "UTC")
     time.tzset()
+    monkeypatch.setenv("COLUMNS", "80")
     _project(monkeypatch, DetailedStore(), Catalog(), refs=True)
     assert (
         shown("history", "raw.orders", "--limit", "2")
