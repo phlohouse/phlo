@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 import pytest
 from click.testing import CliRunner, Result
 
 from phlo import sharing as shares
-from phlo.capabilities.private_networks import NetworkHere, PrivateNetworkError
+from phlo.capabilities.private_networks import NetworkHere, NotJoinedError, PrivateNetworkError
 from phlo.cli.commands.services import processes
 from phlo.cli.commands.share import share_group
 from phlo.config.project import clear_config_cache
@@ -270,3 +270,75 @@ def test_status_says_who_may_come_and_what_is_wrong(root: Path, network: Network
     left = _run("status")
     assert left.exit_code == 1 and "phlo share off" in left.output
     assert _run("off").exit_code == 0 and network.served[443] == {}
+
+
+class OnAMachine(Network):
+    """A network whose program phlo runs."""
+
+    def __init__(self, happened: list[str]) -> None:
+        super().__init__(happened)
+        self.refuses = False
+
+    def bring(self, folder: Path, _progress: Callable[[str], None]) -> None:
+        folder.mkdir(parents=True, exist_ok=True)
+        self.happened.append("bring")
+
+    def join(self, name: str, show: Callable[[str], None]) -> None:
+        self.happened.append(f"join as {name}")
+        show("https://login.example.net/1")
+        if self.refuses:
+            raise PrivateNetworkError("Nobody agreed.")
+
+    def stop(self, _folder: Path) -> None:
+        self.happened.append("stop")
+
+
+def test_on_a_machine_of_phlos_own_it_brings_the_network(
+    tmp_path: Path, happened: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from phlo.hosting import machine
+
+    root = tmp_path / "project"
+    root.mkdir()
+    monkeypatch.chdir(root)
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(root))
+    plan = {"provider": "fly", "name": "shop-1a2b3c", "region": "lhr", "size": "small"}
+    _settings(root, {"host": plan})
+    (root / machine.MARK).parent.mkdir(parents=True)
+    (root / machine.MARK).touch()
+    (root / "access").mkdir()
+    (root / "access/policies.yaml").write_text(json.dumps({"policies": [MANAGE]}), "utf-8")
+    (root / "access/roles.yaml").write_text("subjects: {users: {}}\n", "utf-8")
+    network = OnAMachine(happened)
+    monkeypatch.setattr(shares, "networks", lambda: {"fake": network})
+
+    network.refuses = True
+    result = _run("on", "--yes")
+    assert result.exit_code != 0 and "Nobody agreed" in result.output
+    # What is not shared needs no network.
+    assert happened == ["bring", "join as shop-1a2b3c", "stop"]
+    assert _run("off").exit_code == 0
+    assert happened == ["bring", "join as shop-1a2b3c", "stop", "stop"]
+
+    network.refuses = False
+    happened.clear()
+    result = _run("on", "--yes")
+    assert result.exit_code == 0, result.output
+    assert "https://login.example.net/1" in result.output
+    assert "while the machine sleeps" in result.output
+    assert happened == ["bring", "join as shop-1a2b3c", "restart phlo-api", "publish"]
+
+    monkeypatch.setattr(network, "published", _not_joined)
+    said = _run("status")
+    assert "not in your private network anymore" in said.output, said.output
+    monkeypatch.undo()
+    monkeypatch.chdir(root)
+    monkeypatch.setattr(shares, "networks", lambda: {"fake": network})
+    monkeypatch.setattr(processes, "running", lambda _root: [])
+    happened.clear()
+    assert _run("off").exit_code == 0
+    assert happened == ["bring", "withdraw", "stop"] and shared(root) is None
+
+
+def _not_joined() -> dict[int, dict[str, str]]:
+    raise NotJoinedError("gone")

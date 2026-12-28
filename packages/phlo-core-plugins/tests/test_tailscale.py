@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import shutil
 import socket
 import sys
+import tarfile
 from pathlib import Path
 from typing import Any
 
 import pytest
 from phlo.capabilities.private_networks import (
+    InstallsItself,
     NetworkHere,
     NotRecognisedError,
     PrivateNetwork,
@@ -18,7 +22,7 @@ from phlo.capabilities.private_networks import (
     Visitor,
 )
 
-from phlo_core.tailscale import network
+from phlo_core.tailscale import machine, network
 from phlo_core.tailscale.network import Tailscale
 from phlo_core.tailscale.plugin import TailscaleResourceProvider
 
@@ -82,6 +86,7 @@ def _headers(login: str = "ana@example.com", address: str = "100.64.0.2") -> dic
 def test_the_package_brings_it() -> None:
     (spec,) = TailscaleResourceProvider().get_private_networks()
     assert spec.name == "tailscale" and isinstance(spec.provider, PrivateNetwork)
+    assert isinstance(spec.provider, InstallsItself)
 
 
 def test_this_computer_has_a_name_and_an_owner(program: Fake) -> None:
@@ -223,3 +228,107 @@ def test_only_a_connection_of_tailscales_own_user_counts(
                 here.visitor(_headers(), unknown)
         with pytest.raises(NotRecognisedError, match="did not come from Tailscale"):
             Tailscale(tmp_path / "gone").visitor(_headers(), mine)
+
+
+# -- on a machine of phlo's own
+
+DAEMON = f"""#!{sys.executable}
+import pathlib, socket, sys, time
+given = dict(word.split("=", 1) for word in sys.argv[1:])
+folder = pathlib.Path(given["--statedir"])
+with (folder / "starts").open("a") as starts:
+    starts.write("x")
+if (folder / "broken").exists():
+    sys.exit("no interface today")
+with socket.socket(socket.AF_UNIX) as line:
+    line.bind(given["--socket"])
+    line.listen()
+    time.sleep(600)
+"""
+UP = f"""#!{sys.executable}
+import sys
+print(*sys.argv[1:], file=sys.stderr)
+print("To authenticate, visit:")
+print("  https://login.example.com/a/1")
+print("  https://login.example.com/a/1")
+sys.exit("expired" if "late" in " ".join(sys.argv) else 0)
+"""
+
+
+@pytest.fixture
+def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A machine that can run it, with a download that holds stand-ins."""
+    content = tmp_path / f"tailscale_{machine.VERSION}_amd64"
+    content.mkdir()
+    (content / "tailscale").write_text(UP, "utf-8")
+    (content / "tailscaled").write_text(DAEMON, "utf-8")
+    packed = tmp_path / "tailscale.tgz"
+    with tarfile.open(packed, "w:gz") as archive:
+        archive.add(content, content.name)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(machine, "_INTERFACE", tmp_path)
+    monkeypatch.setattr(machine.platform, "machine", lambda: "x86_64")
+    digest = hashlib.sha256(packed.read_bytes()).hexdigest()
+    monkeypatch.setattr(machine, "_DOWNLOADS", {"x86_64": ("amd64", digest)})
+    monkeypatch.setattr(machine, "_download", lambda _address, to: shutil.copy(packed, to))
+    return tmp_path
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="phlo's machines run Linux")
+def test_phlo_brings_it_to_a_machine_of_its_own(home: Path) -> None:
+    folder, at, said = home / "state", home / "run" / "t.sock", []
+    machine.start(folder, at, said.append)
+    machine.start(folder, at, said.append)
+    assert said == [f"Installing Tailscale {machine.VERSION} on the machine"]
+    assert (folder / "starts").read_text() == "x"
+    # Its state holds the machine's own key.
+    assert folder.stat().st_mode & 0o077 == 0
+    machine.stop(folder)
+    assert not (folder / "tailscaled.pid").exists()
+    # After a sleep the same number can be another program, which nobody stops.
+    (folder / "tailscaled.pid").write_text(str(os.getpid()))
+    machine.stop(folder)
+    machine.start(folder, at, said.append)
+    machine.stop(folder)
+    (folder / "broken").touch()
+    with pytest.raises(PrivateNetworkError, match="no interface today"):
+        machine.start(folder, at, said.append)
+    assert len(said) == 1
+
+
+def test_another_file_than_expected_is_not_installed(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(machine, "_DOWNLOADS", {"x86_64": ("amd64", "0" * 64)})
+    with pytest.raises(PrivateNetworkError, match="not the file that phlo expects"):
+        machine.start(home / "state", home / "t.sock", print)
+    assert not any(machine.programs().iterdir())
+    monkeypatch.setattr(machine, "_INTERFACE", home / "none")
+    with pytest.raises(PrivateNetworkError, match="cannot run on this machine"):
+        machine.start(home / "state", home / "t.sock", print)
+
+
+def test_the_link_to_sign_in_is_shown_once(home: Path) -> None:
+    program = home / "up"
+    program.write_text(UP, "utf-8")
+    program.chmod(0o755)
+    shown: list[str] = []
+    machine.sign_in([str(program)], "shop-1", None, shown.append)
+    assert shown == ["https://login.example.com/a/1"]
+    with pytest.raises(PrivateNetworkError, match="expired"):
+        machine.sign_in([str(program)], "late", "https://net.example.com", shown.append)
+
+
+def test_a_machine_that_is_in_the_network_is_not_asked_again(
+    program: Fake, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[Any] = []
+    monkeypatch.setattr(machine, "sign_in", lambda *given: asked.append(given[1:3]))
+    here = Tailscale().with_options({"server": "https://net.example.com"})
+    here.join("shop-1", print)
+    assert asked == []
+    program.says({"status": {"BackendState": "NeedsLogin"}})
+    here.join("shop-1", print)
+    assert asked == [("shop-1", "https://net.example.com")]
+    with pytest.raises(PrivateNetworkError, match="starts with https"):
+        Tailscale().with_options({"server": "http://net.example.com"})

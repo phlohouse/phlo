@@ -6,6 +6,8 @@ Tailscale is a private network between the computers and phones that you add to 
 
 This guide is for a project that runs without containers and has [Observatory](run-a-puddle-or-pond.md#add-observatory-to-a-puddle). If your stack runs in Docker, use [its own sign-in](secure-the-stack.md#sign-in-for-the-web-pages).
 
+If the project runs [on a machine at Fly.io](run-a-puddle-on-fly.md#let-other-people-open-observatory), `phlo share on` shares the Observatory of that machine. Phlo installs Tailscale there, so you only need step 2 and step 4 below.
+
 ## Get ready
 
 1. [Install Tailscale](https://tailscale.com/download) on the computer that runs the puddle, and sign in with `tailscale up`.

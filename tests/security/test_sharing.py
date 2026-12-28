@@ -88,6 +88,12 @@ def test_the_last_visit_is_that_of_a_person(root: Path) -> None:
     sharing = _sharing()
     assert _who(sharing, root, sharing.token_for("dev_user")) == "dev_user"
     assert kept.last_visit(root) is None
+    ana = {"authorization": f"Bearer {sharing.token_for('ana@example.com', 'Ana')}"}
+    away = RequestContext(headers=ana | {kept.NOBODY_LOOKS: "1"})
+    # A tab that nobody looks at asks whether there is news.
+    provider = SharedAuthenticationProvider(sharing, root)
+    assert provider.authenticate(away).principal is not None
+    assert kept.last_visit(root) is None
     _who(sharing, root, sharing.token_for("ana@example.com", "Ana"))
     assert kept.last_visit(root) is not None
 

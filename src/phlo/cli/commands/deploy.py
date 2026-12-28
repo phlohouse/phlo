@@ -377,6 +377,11 @@ def _status_data(
     show_default=True,
     help="How long to wait for running jobs before giving up without a change.",
 )
+@click.option(
+    "--replace-roles",
+    is_flag=True,
+    help="Use the version's files in access/, also where the project's were changed since.",
+)
 @click.option("-y", "--yes", is_flag=True, help="Put it live without asking.")
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
 @require_mutation_authorization(
@@ -388,6 +393,7 @@ def deploy_cmd(
     status: bool,
     dry_run: bool,
     wait_minutes: float,
+    replace_roles: bool,
     yes: bool,
     output_json: bool = False,
 ) -> None:
@@ -400,6 +406,9 @@ def deploy_cmd(
     afterwards, it returns to the version it had.
 
     Going back changes the code only. Tables keep their rows and columns.
+
+    Roles that people were given in Observatory since the last version stay. When VERSION
+    changes the same file in access/, phlo asks you to bring the two together first.
 
     With a machine of `phlo host add`, all of this happens on that machine. Its
     first version is copied and installed there. `--dry-run` wakes it and copies the
@@ -424,6 +433,7 @@ def deploy_cmd(
             *(["--status"] if status else []),
             *(["--dry-run"] if dry_run else []),
             *(["--json"] if output_json else []),
+            *(["--replace-roles"] if replace_roles else []),
             *([] if status else ["--wait-minutes", f"{wait_minutes:g}"]),
         ]
         raise SystemExit(
@@ -442,6 +452,7 @@ def deploy_cmd(
     from phlo.deploy.engine import DeployError
 
     deployment = _deployment(root, wait_minutes=wait_minutes)
+    deployment.replace_roles = replace_roles
     try:
         _deploy(deployment, version, dry_run=dry_run, yes=yes, output_json=output_json)
     except DeployError as exc:

@@ -31,6 +31,7 @@ from phlo.capabilities.interfaces import CodeDeployOrchestrator
 from phlo.config.committed_project import committed_file_names
 from phlo.config.layout import ACCESS
 from phlo.deploy import hold as holds
+from phlo.deploy import roles
 from phlo.deploy.answers import last_json
 from phlo.logging import get_logger
 from phlo.runs.code_version import CodeVersion, git, read_code_version, tag_of
@@ -187,6 +188,8 @@ class Deployment:
     wait_seconds: float = 3600.0
     poll_seconds: float = _POLL_SECONDS
     python: str = sys.executable
+    # Use the version's roles where the folder's were changed as well.
+    replace_roles: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -318,11 +321,22 @@ def _require_repository(root: Path) -> None:
 
 
 def _uncommitted(root: Path) -> list[str]:
-    listed = _git(root, "status", "--porcelain", "--untracked-files=normal", what="git status")
+    """What is not in git, besides the roles that people were given, which a deploy keeps."""
+    listed = _git(
+        root,
+        "status",
+        "--porcelain",
+        "--untracked-files=normal",
+        "--",
+        ".",
+        *(f":(exclude){path}" for path in roles.FILES),
+        what="git status",
+    )
     return listed.splitlines()
 
 
-def _require_clean(root: Path) -> None:
+def _require_clean(deployment: Deployment, target: LiveVersion) -> None:
+    root = deployment.root
     lines = _uncommitted(root)
     if lines:
         shown = "\n".join(f"  {line}" for line in lines[:10])
@@ -330,6 +344,13 @@ def _require_clean(root: Path) -> None:
         raise DeployError(
             f"The project has uncommitted changes, which a deploy would lose:\n{shown}{more}",
             hint="commit them or put them away with git stash, then run this again",
+        )
+    if not deployment.replace_roles and (both := roles.in_the_way(root, target.commit)):
+        raise DeployError(
+            f"{' and '.join(both)} changed in this folder and in {target.label} too, so a "
+            "deploy would take back who was given or refused something here",
+            hint="bring the two together and commit that, or use what the version says with "
+            "--replace-roles",
         )
 
 
@@ -676,7 +697,7 @@ def plan_back(deployment: Deployment) -> Plan:
 
 def _plan(deployment: Deployment, target: LiveVersion, *, back: bool) -> Plan | None:
     root = deployment.root
-    _require_clean(root)
+    _require_clean(deployment, target)
     current = _folder_version(root)
     versions = read_versions(root)
     if target.commit == current.commit:
@@ -716,8 +737,9 @@ def put_live(deployment: Deployment, plan: Plan) -> LiveVersion:
         if not alone:
             raise _under_way()
         _require_no_unfinished(root)
-        _require_clean(root)
+        _require_clean(deployment, plan.target)
         before = _folder_version(root)
+        roles.forget(root)  # Of a deploy whose process was killed at its very end.
         hold = holds.place_hold(root, plan.target.label)
         held = _Held(root, hold.id, deployment.services)
         running = deployment.services.running()
@@ -747,6 +769,7 @@ def put_live(deployment: Deployment, plan: Plan) -> LiveVersion:
                 f"{plan.target.label} did not go live, and {before.label} is live again:\n"
                 f"{exc or type(exc).__name__}"
             ) from exc
+        roles.forget(root)
         (root / holds.DEPLOY_DIR / _UNDER_WAY).unlink()
         live = _record(deployment, plan, before)
         _release(deployment, orchestrator, held, starters)
@@ -878,9 +901,12 @@ def _change(
     if ending:
         deployment.report(f"Stopping {', '.join(sorted(ending))}")
         services.stop(ending)
+    roles.set_aside(root)
     if git(root, "rev-parse", "HEAD") != target.commit:
         deployment.report(f"Changing the project's folder to {target.label}")
+        roles.clear(root)
         _switch(root, target)
+    roles.put_back(root, going.current.commit, target.commit)
     if going.packages:
         deployment.report("Installing its Python packages")
         _run([_uv(root), "sync", "--frozen"], cwd=root, what="Installing the packages")
@@ -921,6 +947,7 @@ def _undo(
     """Return to the version before; the hold stays when that fails too."""
     root = deployment.root
     try:
+        roles.set_aside(root)
         # Files the failed version's services wrote over tracked ones are its own.
         _git(root, "reset", "--hard", "--quiet", what="Undoing the change")
         _change(deployment, orchestrator, held, going.current, going, starters)
@@ -931,6 +958,7 @@ def _undo(
             f"{exc}",
             hint="fix what it names, then run phlo deploy --back",
         ) from exc
+    roles.forget(root)
     (root / holds.DEPLOY_DIR / _UNDER_WAY).unlink(missing_ok=True)
     _release(deployment, orchestrator, held, starters)
 

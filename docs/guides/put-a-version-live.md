@@ -97,7 +97,8 @@ Return to v11 with: phlo deploy --back
 
 | It says | Do this |
 |---|---|
-| The project has uncommitted changes | Commit them, or put them away with `git stash`. A deploy would lose them. |
+| The project has uncommitted changes | Commit them, or put them away with `git stash`. A deploy would lose them. A deploy does keep the roles that people got in Observatory since the last version. |
+| `access/roles.yaml` changed in the folder and in the version too | Make one file that has both changes. Commit it and deploy again. To use only the roles in the version, add `--replace-roles`. |
 | The version does not load | Fix the error it shows and make a new version. Nothing was changed. |
 | The version uses another Phlo release | Change it with [`phlo upgrade`](upgrade-phlo.md), which also takes care of the services and their data. A project without containers, such as a puddle, does not have this limit: Phlo makes a backup and changes the release. |
 | Going back would bring back an older Phlo release | Restore the backup that was made before the change. The older release may not be able to read what the newer one wrote. |

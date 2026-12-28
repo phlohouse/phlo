@@ -7,13 +7,18 @@ owns each network, so the command, the API and the pages name none of them.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol, runtime_checkable
 
 
 class PrivateNetworkError(RuntimeError):
     """It did not work. The message says why and what to do, and is safe to show."""
+
+
+class NotJoinedError(PrivateNetworkError):
+    """This computer is not in the network, or not any more."""
 
 
 class NotRecognisedError(PrivateNetworkError):
@@ -81,8 +86,39 @@ class PrivateNetwork(Protocol):
         ...
 
 
+@runtime_checkable
+class InstallsItself(Protocol):
+    """A private network that phlo can bring to a machine that phlo made (``phlo host add``).
+
+    Such a machine starts with nothing, and only one folder of it stays when it sleeps. On
+    somebody's own computer phlo installs, starts and stops no network.
+    """
+
+    def bring(self, folder: Path, progress: Callable[[str], None]) -> None:
+        """Have the network's program here and running, with what it has to remember in ``folder``.
+
+        It is asked again and again while the machine is awake, so it costs little when there
+        is nothing to do. What it downloads is one fixed version, and is checked.
+        """
+        ...
+
+    def join(self, name: str, show: Callable[[str], None]) -> None:
+        """See that this computer is in the network, as ``name``.
+
+        When a person has to agree to that, ``show`` gets the link that they open, and this
+        waits until they have.
+        """
+        ...
+
+    def stop(self, folder: Path) -> None:
+        """Stop its program. The computer stays a member, for the next time."""
+        ...
+
+
 __all__ = [
+    "InstallsItself",
     "NetworkHere",
+    "NotJoinedError",
     "NotRecognisedError",
     "PrivateNetwork",
     "PrivateNetworkError",

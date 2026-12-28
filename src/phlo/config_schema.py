@@ -1312,7 +1312,14 @@ class HostConfig(BaseModel):
         "five fields such as `0 */4 * * *`. A watched source is only looked at while it is awake.",
     )
 
-    @field_validator("wake")
+    awake: list[str] = Field(
+        default_factory=list,
+        description="Hours to stay awake for the people it is shared with, whose visit cannot wake "
+        "it. Each names every minute of them, as five fields: `* 9-17 * * 1-5` is from 9:00 until "
+        "18:00 on weekdays.",
+    )
+
+    @field_validator("wake", "awake")
     @classmethod
     def valid_times(cls, value: list[str]) -> list[str]:
         """Refuse a time that never comes."""

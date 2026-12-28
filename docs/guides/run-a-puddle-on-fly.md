@@ -2,7 +2,7 @@
 
 A puddle runs on your own computer, and its schedules stop when you close the lid. `phlo host add fly` gives the project a small machine at [Fly.io](https://fly.io). The machine sleeps when nothing runs. It wakes for each load, and then sleeps again. You pay for the time it is awake, and a little for its disk.
 
-`phlo deploy` then puts versions live on that machine. The machine has no address on the internet. Only you can reach it, with your own Fly.io sign-in.
+`phlo deploy` then puts versions live on that machine. The machine has no address on the internet. Only you can reach it, with your own Fly.io sign-in, until you [let other people in](#let-other-people-open-observatory) through Tailscale.
 
 > Phlo 0.20 does not have this yet. Until the next release, [install the newest version](../getting-started/install.md#use-the-newest-version-before-it-is-released).
 
@@ -118,9 +118,62 @@ uv run phlo host run -- phlo backup schedule status
 uv run phlo host open
 ```
 
-This wakes the machine and opens its Observatory at [localhost:3001](http://localhost:3001) on your computer. It stays open while the command runs. Press Ctrl-C to close it. The machine goes to sleep a few minutes later.
+This wakes the machine and opens its Observatory at [localhost:3001](http://localhost:3001) on your computer. Nobody else can open it there. It stays open while the command runs. Press Ctrl-C to close it. The machine goes to sleep a few minutes later.
 
 If your own Observatory uses that port, stop it with `uv run phlo services stop`, or choose another one with `--port 3002`.
+
+## Let other people open Observatory
+
+Other people can open the machine's Observatory through [Tailscale](https://tailscale.com), a private network between devices. Everyone has their own name and role. Nothing is open to the internet.
+
+First, [turn on HTTPS in your Tailscale network](share-a-puddle.md#get-ready), which is step 2 in that guide. You do not need to install Tailscale on the machine, because Phlo does that for you. Then run this in the project's folder on your own computer:
+
+```bash
+uv run phlo share on
+```
+
+The command wakes the machine and shows a link. Open the link in your browser and add the machine to your network:
+
+```text
+Installing Tailscale 1.106.6 on the machine
+Open this link to add the machine to your Tailscale network:
+
+  https://login.tailscale.com/a/1a2b3c4d
+
+Waiting until you have.
+```
+
+After that, the command shows the address, such as `https://shop-fe1c37.tail1234.ts.net`, and asks you to confirm. [Share a puddle through Tailscale](share-a-puddle.md#let-someone-in) explains how to give people roles. `phlo share status` and `phlo share off` also work on the machine.
+
+### When people can open it
+
+The address works while the machine is awake. Opening it cannot wake the machine. The machine stays awake while someone uses Observatory, and for ten minutes after that. A tab that stays visible on a screen counts as use. A tab in the background does not.
+
+To make sure that the machine is awake for other people, choose one of these:
+
+- Run `uv run phlo host open`. It wakes the machine, shows the shared address, and keeps the machine awake until you press Ctrl-C.
+- Set the hours in which the machine stays awake, in the block that `phlo host add` wrote:
+
+  ```yaml
+  host:
+    # what `phlo host add` wrote stays here
+    awake:
+      - "* 9-17 * * 1-5"
+  ```
+
+  The five fields say in which minutes the machine stays awake. In this example, it stays awake from 9:00 until 18:00 on weekdays, in the project's time zone. Commit this change and deploy it. On the default machine, these hours cost about $6 a month.
+
+### Roles and new versions
+
+When you give someone a role in Observatory, the file `access/roles.yaml` changes on the machine, not in your folder. `phlo deploy` keeps that change.
+
+If your new version changes the same file, `phlo deploy` stops and brings the machine's changes to your folder. Look at them, commit them, and deploy again. The command shows how.
+
+### After about six months
+
+Tailscale asks you to sign a device in again after 180 days. People then cannot open the address, and `phlo share status` says that the machine is not in your network. Run `phlo share on` again and open the new link. To prevent this, choose **Disable key expiry** for the machine in [Tailscale's list of machines](https://login.tailscale.com/admin/machines).
+
+If you delete the machine with `phlo host remove`, also remove it from that list.
 
 ## Run a command there
 
@@ -148,7 +201,7 @@ After a resize, commit `phlo.yaml`, so that it shows the new size of the machine
 
 ## When the machine wakes, and when it stays awake
 
-The machine wakes for each `cron=` of a load, for the times under `schedules:`, for the backup, and when you run a command. It sleeps when nothing has run for two minutes. It never goes to sleep during a load, a backup, a deploy or a command that you run.
+The machine wakes for each `cron=` of a load, for the times under `schedules:`, for the backup, and when you run a command. It also wakes at the start of the hours under `host.awake`. It sleeps when nothing has run for two minutes. It never goes to sleep during a load, a backup, a deploy or a command that you run.
 
 Fly.io cannot start a machine at an exact time. So a second, very small machine starts every hour. If the next load is due in the next 90 minutes, this small machine waits until that time. Then it wakes the project's machine. A load usually starts within a minute of its time.
 
@@ -165,8 +218,6 @@ Two things work only while the machine is awake:
 
 - **The heartbeat.** Do not use [`heartbeat:`](send-alerts.md) for a machine that sleeps. The heartbeat service would get no signal while the machine sleeps, and would report a problem. [Alerts](send-alerts.md) for failed loads do work.
 
-Other people cannot open this Observatory: there is no sign-in on the machine, so only your own Fly.io account reaches it.
-
 ## If something is wrong
 
 | You see | Do this |
@@ -179,5 +230,6 @@ Other people cannot open this Observatory: there is no sign-in on the machine, s
 ## Related
 
 - [Put a version live, and go back](put-a-version-live.md)
+- [Share a puddle through Tailscale](share-a-puddle.md)
 - [Back up and restore](back-up-and-restore.md)
 - [Put it on a server](../learn/put-it-on-a-server.md), if you want a server that is always on

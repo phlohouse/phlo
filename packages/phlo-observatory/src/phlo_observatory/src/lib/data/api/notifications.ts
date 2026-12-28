@@ -75,6 +75,8 @@ export const getNotifications = createServerFn({ method: 'GET' })
       /** The teams that someone chose as theirs. */
       teams: z.array(z.string()).max(100).optional(),
       limit: z.number().int().min(1).max(100).default(100),
+      /** The page is out of sight, so this is not a visit. */
+      hidden: z.boolean().optional(),
     }),
   )
   .handler(({ data }) => {
@@ -88,6 +90,7 @@ export const getNotifications = createServerFn({ method: 'GET' })
     for (const team of data.teams ?? []) params.append('team', team)
     return phloApi(`/api/v1/notifications?${params}`, pageSchema, {
       env: data.env,
+      ...(data.hidden ? { headers: { 'phlo-nobody-looks': '1' } } : {}),
       // The first look at a week of runs can take a while.
       timeoutMs: 30_000,
     })

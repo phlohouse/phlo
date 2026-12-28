@@ -5661,6 +5661,22 @@
         {
           "default": false,
           "envvar": null,
+          "help": "Use the version's files in access/, also where the project's were changed since.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "replace_roles",
+          "nargs": 1,
+          "options": [
+            "--replace-roles"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
           "help": "Put it live without asking.",
           "is_flag": true,
           "kind": "option",
