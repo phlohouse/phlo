@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import APIRouter, Query, Request
-from phlo.alerts import alerts_by_hand, alerts_setting
+from phlo.alerts import OBSERVATORY, alerts_by_hand, alerts_setting
 from phlo.config.env import load_project_env
 from phlo.hostjobs import health, store, usage
 from phlo.hostjobs.helper import JOB_ENV
@@ -187,6 +187,10 @@ class Alerts(WireModel):
     on: bool
     # Where they go, without what is secret in it. Known when they were turned on from here.
     to: str | None
+    # Whether an address of someone's own is among the places.
+    away: bool
+    # Whether the list behind the bell in Observatory is.
+    observatory: bool
     # phlo.yaml has a setting of its own, which these pages leave alone.
     by_hand: bool
 
@@ -279,13 +283,17 @@ async def v1_alerts(request: Request) -> dict[str, Any]:
     root = project_root()
     setting = await asyncio.to_thread(alerts_setting, root)
     by_hand = setting is not None and alerts_by_hand(setting)
+    places = setting.to if setting is not None else []
+    away = any(place != OBSERVATORY for place in places)
     done = await asyncio.to_thread(store.latest, root, "alerts.on", "done")
     result = done.result if done and isinstance(done.result, dict) else {}
     label = result.get("label")
     return {
         "on": setting is not None,
         "by_hand": by_hand,
-        "to": label if setting is not None and not by_hand and isinstance(label, str) else None,
+        "to": label if away and not by_hand and isinstance(label, str) else None,
+        "away": away,
+        "observatory": OBSERVATORY in places,
     }
 
 

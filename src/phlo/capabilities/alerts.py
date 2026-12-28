@@ -47,6 +47,13 @@ ALERT_KINDS: tuple[str, ...] = (
 )
 
 
+# Kinds that say that what another kind told of is well again.
+RECOVERIES: Mapping[str, str] = {
+    "service_recovered": "service_unhealthy",
+    "computer_recovered": "computer_low",
+}
+
+
 @dataclass(frozen=True, slots=True)
 class AlertEvent:
     """One thing an operator should hear about.

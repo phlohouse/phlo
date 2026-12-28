@@ -1,7 +1,7 @@
 """Send the alerts ``phlo.yaml`` asks for from the always-on Dagster daemon.
 
-Present only when ``phlo.yaml`` has an ``alerts:`` key, and running from the
-moment it loads. Each tick it reads what changed since the last one:
+Each tick it looks whether ``phlo.yaml`` has an ``alerts:`` key, so alerts can be turned
+on and off while Dagster runs. Without the key it does nothing. With it, it reads what changed since the last one:
 
 * failed runs (Dagster ``RUN_FAILURE`` events),
 * failed asset checks (``ASSET_CHECK_EVALUATION`` events that did not pass),
@@ -23,7 +23,13 @@ from typing import Any
 import dagster as dg
 from dagster._core.definitions.asset_checks.asset_check_evaluation import AssetCheckEvaluation
 from dagster._core.event_api import RunShardedEventsCursor
-from phlo.alerts import AlertEvent, collect_source_events, deliver, deliver_waiting
+from phlo.alerts import (
+    AlertEvent,
+    alerts_enabled,
+    collect_source_events,
+    deliver,
+    deliver_waiting,
+)
 from phlo.capabilities.registry import get_capability_registry
 from phlo.exceptions import redact_sensitive_text
 from phlo.logging import get_logger
@@ -171,6 +177,9 @@ def _late_assets(instance: Any, now: datetime, awake_since: datetime) -> list[Al
 )
 def phlo_alerts_sensor(context: dg.SensorEvaluationContext) -> dg.SensorResult:
     """Collect what changed since the last tick and deliver it before moving on."""
+    if not alerts_enabled():
+        # Without a cursor, so that turning them on later brings news and not history.
+        return dg.SensorResult(skip_reason=dg.SkipReason("Alerts are off."), cursor="")
     instance = context.instance
     try:
         cursor: dict[str, Any] = json.loads(context.cursor) if context.cursor else {}

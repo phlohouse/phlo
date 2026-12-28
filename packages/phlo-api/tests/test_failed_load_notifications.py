@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 import test_v1_run_activity as activity_api
+from phlo.capabilities.alerts import AlertEvent
 
 from phlo_api import activity, incidents, notifications
 from phlo_api.errors import BackendUnavailableError
@@ -30,6 +32,7 @@ def inbox(lakehouse, monkeypatch):
     monkeypatch.setattr(incidents, "get_request_principal", lambda _: someone)
     monkeypatch.setattr(notifications, "_notification_candidates", lambda *_: [])
     monkeypatch.setattr(notifications, "_read_until", lambda *_: read)
+    monkeypatch.setattr(notifications.inbox, "kept", lambda _root: [])
 
     def show(more: str = "", view: str = "all") -> dict[str, Any]:
         activity.forget()
@@ -41,7 +44,7 @@ def inbox(lakehouse, monkeypatch):
 def _mark(inbox) -> None:
     """Read everything that is listed now."""
     for item in inbox.show()["items"]:
-        found = notifications._LOAD_ID.fullmatch(item["id"])
+        found = notifications._NEWS_ID.fullmatch(item["id"])
         assert found is not None
         inbox.read[found[1]] = notifications._EPOCH + notifications.timedelta(
             microseconds=int(found[2])
@@ -135,13 +138,106 @@ def test_for_you_is_what_you_own_what_nobody_owns_or_your_teams(inbox) -> None:
     assert len(inbox.show(view="for_you")["items"]) == 4
 
 
-def test_incidents_still_show_when_the_runs_cannot_be_read(inbox, monkeypatch) -> None:
+@pytest.fixture
+def raised(inbox, monkeypatch):
+    """Raise alerts, each a minute after the one before."""
+    events: list[AlertEvent] = []
+    monkeypatch.setattr(notifications.inbox, "kept", lambda _root: events)
+
+    def alert(kind: Any, title: str, **more: Any) -> None:
+        at = datetime.now(UTC) - timedelta(minutes=60 - len(events))
+        event = AlertEvent(
+            kind=kind, key=title, title=title, occurred_at=at, **{"message": "", **more}
+        )
+        events.append(event)
+
+    return alert
+
+
+def test_the_same_alert_again_is_one_item_and_news_again(inbox, raised) -> None:
+    raised("load_unusual", "Unusual load: shop_0", subject="shop_0")
+    raised("backup_failed", "Backup failed")
+    raised("load_unusual", "Unusual load: shop_0", subject="shop_0")
+    page = inbox.show()
+    assert [(item["kind"], item["times"], item["asset_id"]) for item in page["items"]] == [
+        ("load_unusual", 2, "shop_0"),
+        ("backup_failed", 1, None),
+    ]
+    _mark(inbox)
+    assert inbox.show()["unread"] == 0
+    raised("backup_failed", "Backup failed")
+    assert [item["read"] for item in inbox.show()["items"]] == [False, True]
+
+
+def test_the_run_of_an_alert_is_a_link_and_not_a_line(inbox, raised) -> None:
+    inbox.house.ran("abc", "shop_0", 30)
+    message = "It loaded 1 row. It usually loads 20.\nRun id: abc. See it with: phlo logs --run abc"
+    raised("load_unusual", "Unusual load: shop_0", subject="shop_0", run_id="abc", message=message)
+    (item,) = inbox.show()["items"]
+    assert item["message"] == "It loaded 1 row. It usually loads 20."
+    assert item["run_id"] == "abc"
+
+
+def test_an_alert_is_over_once_phlo_says_that_all_is_well(inbox, raised) -> None:
+    about = {"details": {"incident_key": "service:trino"}}
+    raised("service_recovered", "Service recovered: trino", **about)
+    assert inbox.show()["items"] == []
+    raised("service_unhealthy", "Service unhealthy: trino", **about)
+    [item] = inbox.show()["items"]
+    assert (item["read"], item["over_at"]) == (False, None)
+    raised("service_recovered", "Service recovered: trino", **about)
+    [item] = inbox.show()["items"]
+    assert item["title"] == "Service unhealthy: trino"
+    assert item["read"] and item["over_at"] > item["occurred_at"]
+    raised("service_unhealthy", "Service unhealthy: trino", **about)
+    [item] = inbox.show()["items"]
+    assert (item["read"], item["over_at"], item["times"]) == (False, None, 2)
+
+
+def test_a_failed_run_is_told_of_once(inbox, raised, monkeypatch) -> None:
+    inbox.house.ran("r1", "shop_0", 30, failed=DOWN.format("0"))
+    raised("run_failed", "Run failed: shop_0", run_id="r1")
+    # It did not pass in the same run, and is something else to look at.
+    raised("check_failed", "Quality check failed: shop_1 / rows", run_id="r1", subject="shop_1")
+    raised("run_failed", "Source did not answer: shop_2", subject="shop_2")
+    assert [item["type"] for item in inbox.show()["items"]].count("alert") == 2
+    # Of a run that is nowhere to be found, only another environment can know more.
+    monkeypatch.setattr(notifications, "_targets", lambda: {"prod": 1})
+    raised("run_failed", "Run failed: elsewhere", run_id="other")
+    assert len(inbox.show()["items"]) == 4
+    monkeypatch.setattr(notifications, "_targets", lambda: {"prod": 1, "staging": 2})
+    assert len(inbox.show()["items"]) == 3
+
+
+def test_an_alert_about_a_table_of_someone_else_is_not_for_you(inbox, raised) -> None:
+    listed = inbox.house.list_assets
+
+    async def owned() -> list[Any]:
+        owners = {"shop_0": "ana@example.com", "shop_1": "bo@example.com"}
+        return [
+            replace(asset, metadata={**asset.metadata, "owner": owners[asset.key[0]]})
+            if asset.key[0] in owners
+            else asset
+            for asset in await listed()
+        ]
+
+    inbox.house.model.list_assets = owned
+    for subject in ("shop_0", "shop_1", "finance_0", None):
+        raised("check_failed", f"About {subject}", subject=subject)
+    for_you = inbox.show(view="for_you")["items"]
+    assert {item["title"] for item in for_you} == {"About shop_0", "About finance_0", "About None"}
+    assert len(inbox.show()["items"]) == 4
+
+
+def test_incidents_still_show_when_the_runs_cannot_be_read(inbox, raised, monkeypatch) -> None:
     async def away(*_: Any) -> None:
         raise BackendUnavailableError("The orchestrator is away.")
 
     monkeypatch.setattr(notifications, "read_scene", away)
     page = inbox.show()
     assert (page["items"], page["loads_known"]) == ([], False)
+    raised("run_failed", "Run failed: shop_0", run_id="r1")
+    assert [item["type"] for item in inbox.show()["items"]] == ["alert"]
 
 
 def test_nothing_is_read_for_someone_who_is_not_signed_in(inbox, monkeypatch) -> None:

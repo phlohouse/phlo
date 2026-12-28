@@ -28,8 +28,19 @@ export function useRead<T>(
   key: ReadonlyArray<unknown>,
   read: () => Promise<T>,
   enabled = true,
+  /** How often to read it again by itself, in ms, and whether also in a tab nobody looks at. */
+  { every, hidden = false }: { every?: number; hidden?: boolean } = {},
 ): Read<T> {
-  const answer = useQuery({ queryKey: key, queryFn: read, enabled }, kept)
+  const answer = useQuery(
+    {
+      queryKey: key,
+      queryFn: read,
+      enabled,
+      refetchInterval: every ?? false,
+      refetchIntervalInBackground: hidden,
+    },
+    kept,
+  )
   const page = useRouterState({
     select: (state) => state.matches.at(-1)?.updatedAt,
   })

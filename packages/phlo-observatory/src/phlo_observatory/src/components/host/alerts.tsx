@@ -1,6 +1,7 @@
 /** Who hears about it when something goes wrong, and turning that on or off. */
 import * as React from 'react'
 import { useRouter } from '@tanstack/react-router'
+import { DesktopChoice } from '@/components/notifications/desktop'
 import { HostChangeDialog } from '@/components/host/change-dialog'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
@@ -8,28 +9,47 @@ import { Input } from '@/components/ui/input'
 import { Said } from '@/components/ui/notice'
 import { Select } from '@/components/ui/select'
 import { alertAddress, emptyAlertForm } from '@/lib/alert-address'
+import { readAgain } from '@/lib/use-read'
 import type { HostChange } from '@/components/host/change-dialog'
 import type { AlertForm, AlertPlace } from '@/lib/alert-address'
 import type { Alerts } from '@/lib/data/api/host'
 import type { Env } from '@/lib/data/types'
 
 const places: Array<{ value: AlertPlace; label: string }> = [
+  { value: 'observatory', label: 'Here in Observatory' },
   { value: 'slack', label: 'A Slack channel' },
   { value: 'email', label: 'Email' },
   { value: 'web', label: 'Another web address' },
 ]
 
-const watched =
+const restarts =
   'The services that run your loads restart, which takes about half a minute. A load that is going on right now is cut off and shows as failed.'
+const nothingRestarts =
+  'Your tables, and when they load. Nothing restarts, so a load that is going on goes on.'
 
-const turnOn = (url: string | null): HostChange => ({
+const showHere: HostChange = {
+  kind: 'alerts.observatory.on',
+  details: {},
+  title: 'Tell me when something goes wrong',
+  changes: [
+    'Alerts show behind the bell in the menu, for everyone who uses this lakehouse. The first one is a test.',
+    'You hear about broken checks, loads of an unusual size, files that do not come, failed backups and services that are down. Failed runs are there already.',
+  ],
+  stays: [nothingRestarts],
+  command: 'phlo alerts on --observatory',
+  action: 'Turn it on',
+  doing: 'Turning alerts on',
+  done: 'Alerts are on. The first one, a test, is behind the bell.',
+}
+
+const sendThem = (url: string | null): HostChange => ({
   kind: 'alerts.on',
   details: { url: url ?? '' },
   title: 'Tell me when something goes wrong',
   changes: [
     'phlo sends a test there first. If it does not arrive, nothing changes.',
     'You hear about failed runs, broken checks, loads of an unusual size, files that do not come, failed backups and services that are down.',
-    watched,
+    restarts,
   ],
   stays: ['Your tables, and when they load.'],
   command: 'phlo alerts on',
@@ -38,26 +58,42 @@ const turnOn = (url: string | null): HostChange => ({
   done: 'Alerts are on. The test is in the place you chose.',
 })
 
-const turnOff: HostChange = {
-  kind: 'alerts.off',
+const stopHere: HostChange = {
+  kind: 'alerts.observatory.off',
   details: {},
-  title: 'Turn alerts off',
-  changes: [
-    'phlo tells nobody when something goes wrong, for any table, and forgets the address.',
-    watched,
+  title: 'Stop showing alerts in Observatory',
+  changes: ['New alerts no longer show behind the bell, for anyone.'],
+  stays: [
+    'Failed loads still show there.',
+    'Alerts that go somewhere else still do.',
+    nothingRestarts,
   ],
-  stays: ['You still see what went wrong here, on Home and beside Runs.'],
-  command: 'phlo alerts off',
-  action: 'Turn alerts off',
-  doing: 'Turning alerts off',
-  done: 'Alerts are off.',
+  command: 'phlo alerts off --observatory',
+  action: 'Stop showing them',
+  doing: 'Turning them off here',
+  done: 'Alerts no longer show here.',
+}
+
+const stopSending: HostChange = {
+  kind: 'alerts.address.off',
+  details: {},
+  title: 'Stop sending alerts',
+  changes: [
+    'phlo sends nothing there any more and forgets the address.',
+    restarts,
+  ],
+  stays: ['You still see what went wrong here, on Home and behind the bell.'],
+  command: 'phlo alerts off --address',
+  action: 'Stop sending them',
+  doing: 'Turning them off there',
+  done: 'Alerts no longer go there.',
 }
 
 const sendTest: HostChange = {
   kind: 'alerts.test',
   details: {},
   title: 'Send a test',
-  changes: ['One message goes to the place alerts go to.'],
+  changes: ['One message goes to each place that alerts go to.'],
   stays: ['Everything else.'],
   command: 'phlo alerts test',
   action: 'Send it',
@@ -65,7 +101,29 @@ const sendTest: HostChange = {
   done: 'It was accepted there. Have a look.',
 }
 
-type Does = 'on' | 'off' | 'test'
+const others = {
+  'stop-here': stopHere,
+  'stop-sending': stopSending,
+  test: sendTest,
+}
+type Does = 'on' | keyof typeof others
+
+function WhereTheyGo({ alerts }: { alerts: Alerts }) {
+  return (
+    <>
+      {alerts.observatory ? (
+        <Said tone="ok">Alerts show here, behind the bell in the menu.</Said>
+      ) : null}
+      {alerts.away ? (
+        <Said tone="ok">
+          {alerts.to
+            ? `Alerts go to ${alerts.to}.`
+            : 'Alerts go to the address in phlo.yaml.'}
+        </Said>
+      ) : null}
+    </>
+  )
+}
 
 export function AlertsSetting({
   env,
@@ -81,40 +139,44 @@ export function AlertsSetting({
   if (!alerts)
     return (
       <p className="m-0 text-text-2">
-        An admin can have phlo tell people by email or in a chat too.
+        An admin can have phlo tell people here, by email or in a chat too.
       </p>
     )
+  const own = !alerts.by_hand
   return (
     <>
-      {alerts.on ? (
-        <Said tone="ok">
-          {alerts.to
-            ? `phlo tells you too: ${alerts.to}.`
-            : 'phlo tells you too, at the address in phlo.yaml.'}
-        </Said>
-      ) : null}
+      <WhereTheyGo alerts={alerts} />
       <div className="flex flex-wrap gap-2">
-        {alerts.on ? (
-          <>
-            <Button variant="outline" onClick={() => setOpen('test')}>
-              Send a test
-            </Button>
-            {alerts.by_hand ? null : (
-              <Button variant="outline" onClick={() => setOpen('off')}>
-                Turn alerts off
-              </Button>
-            )}
-          </>
-        ) : (
+        {own && !(alerts.observatory && alerts.away) ? (
           <Button variant="outline" onClick={() => setOpen('on')}>
-            Tell me by email or in a chat
+            {alerts.observatory
+              ? 'Tell me by email or in a chat'
+              : alerts.away
+                ? 'Tell me here too'
+                : 'Tell me when something goes wrong'}
           </Button>
-        )}
+        ) : null}
+        {alerts.on ? (
+          <Button variant="outline" onClick={() => setOpen('test')}>
+            Send a test
+          </Button>
+        ) : null}
+        {own && alerts.observatory ? (
+          <Button variant="outline" onClick={() => setOpen('stop-here')}>
+            Stop showing them here
+          </Button>
+        ) : null}
+        {own && alerts.away ? (
+          <Button variant="outline" onClick={() => setOpen('stop-sending')}>
+            Stop sending them
+          </Button>
+        ) : null}
       </div>
       {open ? (
         <AlertsDialog
           env={env}
           does={open}
+          alerts={alerts}
           helperRuns={helperRuns}
           onClose={() => setOpen(null)}
         />
@@ -123,39 +185,60 @@ export function AlertsSetting({
   )
 }
 
-/** Turns alerts on or off, or tries them. */
+/** Turns alerts on or off in one place, or tries them. */
 export function AlertsDialog({
   env,
   does,
+  alerts = null,
   helperRuns,
   onClose,
 }: {
   env: Env
   does: Does
+  /** Where they go already, which is then no choice. */
+  alerts?: Alerts | null
   helperRuns: boolean
   onClose: () => void
 }) {
   const router = useRouter()
-  const [form, setForm] = React.useState<AlertForm>(emptyAlertForm)
+  const offered = places.filter(({ value }) =>
+    value === 'observatory' ? !alerts?.observatory : !alerts?.away,
+  )
+  const [form, setForm] = React.useState<AlertForm>({
+    ...emptyAlertForm,
+    place: offered[0]?.value ?? emptyAlertForm.place,
+  })
+  const here = form.place === 'observatory'
   const url = alertAddress(form)
+  const change = does !== 'on' ? others[does] : here ? showHere : sendThem(url)
   return (
     <HostChangeDialog
       env={env}
-      change={does === 'on' ? turnOn(url) : does === 'off' ? turnOff : sendTest}
+      change={change}
       helperRuns={helperRuns}
-      ready={does !== 'on' || url !== null}
+      ready={does !== 'on' || here || url !== null}
       onClose={onClose}
-      onDone={() => void router.invalidate()}
+      onDone={() => {
+        void readAgain('home-alerts', env)
+        void readAgain('unread', env)
+        void router.invalidate()
+      }}
     >
-      {does === 'on' ? <Where form={form} onChange={setForm} /> : null}
+      {does === 'on' ? (
+        <Where env={env} offered={offered} form={form} onChange={setForm} />
+      ) : null}
     </HostChangeDialog>
   )
 }
 
 function Where({
+  env,
+  offered,
   form,
   onChange,
 }: {
+  env: Env
+  offered: typeof places
   form: AlertForm
   onChange: (form: AlertForm) => void
 }) {
@@ -172,10 +255,12 @@ function Where({
           aria-label="Where"
           value={form.place}
           onValueChange={(place) => onChange({ ...form, place })}
-          options={places}
+          options={offered}
         />
       </Field>
-      {form.place === 'email' ? (
+      {form.place === 'observatory' ? (
+        <DesktopChoice env={env} />
+      ) : form.place === 'email' ? (
         <>
           <Field>
             <FieldLabel>Send to</FieldLabel>

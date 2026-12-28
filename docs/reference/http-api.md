@@ -464,8 +464,8 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 
 | Request | What it does |
 | --- | --- |
-| `GET /api/v1/notifications` | List failed loads and what happened to incidents, and count what you have not read. |
-| `PUT /api/v1/notifications/read-state` | Mark notifications as read, of both kinds. |
+| `GET /api/v1/notifications` | List failed loads, alerts and what happened to incidents, and count what you have not read. |
+| `PUT /api/v1/notifications/read-state` | Mark notifications as read, of every kind. |
 
 ### observability
 

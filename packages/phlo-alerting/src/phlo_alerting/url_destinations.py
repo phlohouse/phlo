@@ -7,6 +7,7 @@ destinations the same way; the most specific match for a URL wins.
 
 URL forms:
 
+* ``observatory``: the list behind the bell in Observatory, which needs no address.
 * ``https://hooks.slack.com/services/...``: a Slack incoming webhook.
 * ``pagerduty://<routing key>``: PagerDuty Events API v2.
 * ``smtp://user:password@host:587?to=a@example.com,b@example.com``: email over
@@ -28,6 +29,8 @@ from typing import Any
 from urllib.parse import parse_qs, unquote, urlsplit
 
 import requests
+from phlo.alerts import OBSERVATORY
+from phlo.alerts.inbox import keep
 from phlo.capabilities.alerts import AlertDeliveryError, AlertEvent
 
 _TIMEOUT_SECONDS = 15
@@ -61,6 +64,25 @@ def _post(url: str, payload: dict[str, Any], accepted: set[int] | None = None) -
 def _slack_text(text: str) -> str:
     """Text that Slack shows as it is, not as a mention or a link."""
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+class ObservatoryDestination:
+    """Keep the alert in the project, where Observatory reads it."""
+
+    def match(self, url: str) -> int:
+        return 10 if url == OBSERVATORY else 0
+
+    def check(self, url: str) -> None:
+        return None
+
+    def label(self, _url: str) -> str:
+        return "Observatory"
+
+    def send(self, url: str, event: AlertEvent) -> None:
+        try:
+            keep(event)
+        except OSError as exc:
+            raise AlertDeliveryError(f"it could not be kept ({exc.strerror})") from exc
 
 
 class WebhookDestination:
