@@ -14,6 +14,7 @@ import { LogLines, plainLines } from '@/components/activity/run-lines'
 import { Button } from '@/components/ui/button'
 import { FactStrip, Facts } from '@/components/ui/facts'
 import { DayTrend } from '@/components/host/day-trend'
+import { FirstStep, OpenWebPage } from '@/components/host/open-tool'
 import { Marks, StateMark } from '@/components/ui/marks'
 import { Notice, Said } from '@/components/ui/notice'
 import { Ready } from '@/components/ui/ready'
@@ -77,9 +78,12 @@ export function ServicePane({
         title={id}
         {...steps}
         actions={
-          ours && onChange ? (
-            <ChangeIt service={service} onChange={onChange} />
-          ) : null
+          <>
+            {ours && onChange ? (
+              <ChangeIt service={service} onChange={onChange} />
+            ) : null}
+            <OpenWebPage service={id} quiet />
+          </>
         }
       >
         {service.about ?? 'A service of this lakehouse.'}
@@ -92,6 +96,7 @@ export function ServicePane({
           {service.detail}
         </Notice>
       ) : null}
+      <FirstStep service={id} env={env} />
       <HowItIs service={service} now={now} />
       {host ? <Day host={host} zone={zone} now={now} /> : null}
       {host ? <Around service={id} all={all} onPick={onPick} /> : null}

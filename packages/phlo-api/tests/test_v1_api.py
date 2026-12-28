@@ -20,6 +20,7 @@ from phlo.capabilities import (
     EventSourceUnavailable,
     Principal,
 )
+from phlo.hostjobs import names, usage
 from phlo_dagster import event_source as dagster_events
 from phlo_nessie import event_source as nessie_events
 
@@ -29,6 +30,7 @@ from phlo_api.api.v1_audit_proposals import AssetAuditProposalRequest, generate_
 from phlo_api.api.v1_git_review import AssetAuditDraftPullRequest
 from phlo_api.incidents import IncidentStatsResponse
 from phlo_api.main import app
+from phlo_api.v1_contract import EnvironmentTarget, ServiceSnapshot
 
 
 def _asset_inventory_response(
@@ -230,6 +232,7 @@ def test_identity_and_environment_scoped_services(client):
             "detail": None,
             "health_origin": None,
             "about": None,
+            "page": None,
         }
         assert urls[-1] == f"http://nessie:19120/api/v2/trees/{ref}"
         assert ("service.read", f"env={env}", env) in decisions
@@ -3741,3 +3744,54 @@ def test_table_access_describes_the_policy_from_the_shared_layer(client, monkeyp
     assert seen == [({"access_policies": []}, "warehouse", "orders")]
     assert http.get("/api/v1/tables/warehouse.orders;x/access?env=prod").status_code == 400
     assert http.get("/api/v1/tables/warehouse.orders/access?env=prod&x=1").status_code == 400
+
+
+def test_a_service_says_where_people_open_it(monkeypatch, tmp_path):
+    page = {
+        "title": "Trino",
+        "port": 10005,
+        "path": "/ui/",
+        "scheme": "http",
+        "open_to_others": False,
+        "public_url": None,
+        "first": None,
+        "password": None,
+        "inside": True,
+    }
+    services = [
+        {"service": "trino", "running": True, "mark": "ok", "page": page | {"own": False}},
+        # These very pages, so no other tool to open from them.
+        {"service": "observatory", "running": True, "mark": "ok", "page": page | {"own": True}},
+    ]
+    seen = usage.Usage.model_validate(
+        {"seen_at": datetime.now(UTC), "services": services, "project": "shop"}
+    )
+    asked: list[object] = []
+    named = "http://trino.phlo.localhost"
+    monkeypatch.setattr(names, "addresses", lambda _root: {"trino": named})
+    monkeypatch.setattr(v1, "project_root", lambda: tmp_path)
+    monkeypatch.setattr(usage, "last_seen", lambda _root: seen)
+    monkeypatch.setattr(usage, "someone_looks", asked.append)
+
+    def running(service: str) -> ServiceSnapshot:
+        return ServiceSnapshot(
+            id=service,
+            status="unknown",
+            observed_at=None,
+            response_time_seconds=None,
+            runtime_state="running",
+        )
+
+    def target(project: str | None) -> EnvironmentTarget:
+        return EnvironmentTarget(
+            dagster_location="jobs", nessie_ref="main", compose_project=project
+        )
+
+    found = v1._web_pages(target("shop"), [running("trino")])
+    assert {name: found[name].model_dump() for name in found} == {"trino": page | {"named": named}}
+    assert asked == []
+    # One that the host has not seen yet was added just now, so it looks again.
+    v1._web_pages(target("shop"), [running("trino"), running("pgweb")])
+    assert asked == [tmp_path]
+    # An environment on another stack has other pages, which this host does not know.
+    assert v1._web_pages(target("elsewhere"), [running("trino")]) == {}

@@ -1,37 +1,73 @@
 /** Where people use a tool that is in: its own web page, or a page of Observatory. */
-import * as React from 'react'
-import { Link } from '@tanstack/react-router'
+import { Link, getRouteApi } from '@tanstack/react-router'
 import { ExternalLinkIcon } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
-import { Notice } from '@/components/ui/notice'
+import { Notice, Said } from '@/components/ui/notice'
+import { shutWords, useWebPages } from '@/lib/web-pages'
 import type { Tool } from '@/lib/data/api/tools'
 import type { Env } from '@/lib/data/types'
 
-/** The tool answers on the computer these pages come from, on a port of its own. */
-export function useAddress({ port }: Tool) {
-  const [address, setAddress] = React.useState<string | null>(null)
-  React.useEffect(() => {
-    const { protocol, hostname } = window.location
-    setAddress(port ? `${protocol}//${hostname}:${port}` : null)
-  }, [port])
-  return address
+/** The web page of a service, once it has one that this browser can find. */
+export function useWebPage(service: string) {
+  const { services } = getRouteApi('/_app').useLoaderData()
+  return useWebPages(services).find((page) => page.service === service)
+}
+
+/** Opens the web page of a service. Nothing for one that has none, or that is down. */
+export function OpenWebPage({
+  service,
+  quiet = false,
+}: {
+  service: string
+  /** Something else beside it matters more. */
+  quiet?: boolean
+}) {
+  const page = useWebPage(service)
+  if (page?.shut === 'elsewhere') return <Said>{shutWords(page)}</Said>
+  if (!page?.address || page.shut) return null
+  return (
+    <a
+      href={page.address}
+      target="_blank"
+      rel="noreferrer"
+      className={buttonVariants({ variant: quiet ? 'outline' : 'default' })}
+    >
+      Open {page.title}
+      <ExternalLinkIcon aria-hidden />
+    </a>
+  )
+}
+
+/** What to do in it first, and the password that it asks for. */
+export function FirstStep({ service, env }: { service: string; env: Env }) {
+  const page = useWebPage(service)
+  if (!page || page.shut || !(page.first || page.password)) return null
+  return (
+    <p className="m-0 flex shrink-0 flex-wrap gap-x-3 border-b border-line px-3 py-1.5 text-[13px] text-muted-foreground">
+      {page.first}
+      {page.password ? (
+        <Link
+          to="/passwords"
+          search={{ env, pick: page.password }}
+          className="underline"
+        >
+          See its password
+        </Link>
+      ) : null}
+    </p>
+  )
 }
 
 /** Nothing for a tool that is down, or that only works in the background. */
 export function OpenTool({ tool, env }: { tool: Tool; env: Env }) {
-  const address = useAddress(tool)
-  const to = tool.page
-    ? `${tool.page}${tool.page.includes('?') ? '&' : '?'}env=${env}`
-    : address
-  if (!to || !tool.running || tool.failing) return null
+  if (!tool.running || tool.failing) return null
+  if (!tool.page) return <OpenWebPage service={tool.service} />
   return (
     <a
-      href={to}
-      {...(tool.page ? {} : { target: '_blank', rel: 'noreferrer' })}
+      href={`${tool.page}${tool.page.includes('?') ? '&' : '?'}env=${env}`}
       className={buttonVariants()}
     >
       {tool.only_package ? 'Add a source' : `Open ${tool.title}`}
-      {tool.page ? null : <ExternalLinkIcon aria-hidden />}
     </a>
   )
 }

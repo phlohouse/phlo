@@ -109,7 +109,7 @@ class AlertingHookPlugin(HookPlugin):
             run_id=event.correlation.run_id,
             event_id=event.event_id,
         )
-        logger.info(
+        logger.debug(
             "alerting_quality_alert_send",
             event_type=event.event_type,
             asset_key=event.asset_key,
@@ -138,7 +138,7 @@ class AlertingHookPlugin(HookPlugin):
             run_id=event.correlation.run_id,
             event_id=event.event_id,
         )
-        logger.info(
+        logger.debug(
             "alerting_telemetry_alert_send",
             event_type=event.event_type,
             event_name=event.name,

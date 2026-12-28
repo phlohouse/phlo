@@ -17,9 +17,11 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from phlo.config.project import runs_without_containers
+from phlo.connect.context import load_context
+from phlo.connect.web_pages import web_addresses
 from phlo.hostjobs import health, pages, store
 from phlo.hostjobs.processes import Process, list_processes, service_processes
 from phlo.hostjobs.reach import UNKNOWN, why_others_can
@@ -64,6 +66,23 @@ _MARKS: Mapping[State, ServiceMark] = {
 }
 
 
+class ServicePage(BaseModel):
+    """The web page of a service, as :class:`phlo.connect.web_pages.WebAddress` has it."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    title: str
+    port: int
+    path: str
+    scheme: Literal["http", "https"]
+    open_to_others: bool
+    public_url: str | None
+    first: str | None
+    password: str | None
+    inside: bool
+    own: bool
+
+
 class ServiceUsage(BaseModel):
     """One service as the host sees it."""
 
@@ -85,6 +104,8 @@ class ServiceUsage(BaseModel):
     can_stop: bool = False
     # These pages need it, so a page does not stop it.
     carries_pages: bool = False
+    # Its web page, for one that has one.
+    page: ServicePage | None = None
 
     @property
     def close_to_limit(self) -> bool:
@@ -101,6 +122,8 @@ class Usage(BaseModel):
 
     seen_at: datetime
     services: list[ServiceUsage]
+    # The name of the stack that they are in.
+    project: str | None = None
     # Why someone at another computer may be able to open it, or None when nobody can.
     others_can: str | None = UNKNOWN
 
@@ -270,9 +293,11 @@ class Watch:
         self._reader = self._reader or _reader(self._root)
         services = self._reader()
         _describe(services, pages.needs_in_containers(self._root))
+        _add_pages(services, self._root)
         usage = Usage(
             seen_at=datetime.now(UTC),
             services=services,
+            project=get_project_name(),
             others_can=why_others_can(self._root),
         )
         store.write_private(self._root / store.RECORDS / _FILE, usage.model_dump_json())
@@ -314,6 +339,16 @@ class Watch:
             return
         lines = [item.model_dump_json() for item in (*_kept(self._root), reading)]
         store.write_private(self._root / store.RECORDS / _HISTORY, "\n".join(lines) + "\n")
+
+
+def _add_pages(services: list[ServiceUsage], root: Path) -> None:
+    """Say where the browser finds each service that has a web page."""
+    addresses = web_addresses(
+        load_context(root), ServiceDiscovery().discover(), service_processes(root)
+    )
+    for service in services:
+        if address := addresses.get(service.service):
+            service.page = ServicePage.model_validate(address)
 
 
 def _describe(services: list[ServiceUsage], in_containers: Mapping[str, set[str]]) -> None:

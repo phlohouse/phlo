@@ -77,6 +77,25 @@ def load_environment() -> Path:
     return root
 
 
+def _send_telemetry(root: Path) -> bool:
+    """Send what this command does where the project's services send theirs.
+
+    The worker got these settings when it started. A command that runs assets itself did not, so
+    its runs were missing there.
+    """
+    from phlo.cli.commands.services.tool_containers import telemetry_environment
+    from phlo.config.settings import reload_settings
+
+    if "OTEL_EXPORTER_OTLP_ENDPOINT" in os.environ:
+        return False
+    if not (settings := telemetry_environment(root)):
+        return False
+    for name, value in settings.items():
+        os.environ.setdefault(name, value)
+    reload_settings()
+    return True
+
+
 def load_project() -> Project:
     """Import the project's workflows in this process, with the project's environment."""
     from phlo import telemetry
@@ -90,7 +109,8 @@ def load_project() -> Project:
     if folder.is_dir():
         # Git ignores this folder, and a fresh clone would keep no record of its first run.
         (root / ".phlo").mkdir(exist_ok=True)
-    setup_logging()
+    # A second setup, since the command may have logged before the telemetry settings were here.
+    setup_logging(force=_send_telemetry(root))
     # Steps run on threads, and only the main thread may set telemetry up.
     telemetry.configure_run_journal()
     specs = load_workflow_specs(folder)

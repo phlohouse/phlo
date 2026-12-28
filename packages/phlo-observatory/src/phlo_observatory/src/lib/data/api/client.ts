@@ -36,6 +36,20 @@ export const servicesSchema = z.object({
       detail: z.string().nullable().optional(),
       health_origin: z.string().nullable().optional(),
       about: z.string().nullable().optional(),
+      page: z
+        .object({
+          title: z.string(),
+          port: z.number(),
+          path: z.string(),
+          scheme: z.enum(['http', 'https']),
+          open_to_others: z.boolean(),
+          named: z.string().nullable(),
+          public_url: z.string().nullable(),
+          first: z.string().nullable(),
+          password: z.string().nullable(),
+          inside: z.boolean(),
+        })
+        .nullish(),
     }),
   ),
   next_cursor: z.string().nullable(),

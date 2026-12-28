@@ -1273,7 +1273,7 @@ class IcebergResource:
         """
         branch = override_ref or self.ref
         before = _safe_table_state(self, branch, table_name, phase="before")
-        logger.info(
+        logger.debug(
             "iceberg_resource_append_requested",
             table_name=table_name,
             ref=branch,
@@ -1315,7 +1315,7 @@ class IcebergResource:
             after=after,
             metrics=result,
         )
-        logger.info(
+        logger.debug(
             "iceberg_resource_append_completed",
             table_name=table_name,
             ref=branch,
@@ -1422,7 +1422,7 @@ class IcebergResource:
         """
         branch = override_ref or self.ref
         before = _safe_table_state(self, branch, table_name, phase="before")
-        logger.info(
+        logger.debug(
             "iceberg_resource_merge_requested",
             table_name=table_name,
             ref=branch,
@@ -1472,7 +1472,7 @@ class IcebergResource:
             after=after,
             metrics=result,
         )
-        logger.info(
+        logger.debug(
             "iceberg_resource_merge_completed",
             table_name=table_name,
             ref=branch,
@@ -1510,7 +1510,7 @@ class IcebergResource:
         """
         branch = override_ref or self.ref
         before = _safe_table_state(self, branch, table_name, phase="before")
-        logger.info(
+        logger.debug(
             "iceberg_resource_overwrite_requested",
             table_name=table_name,
             ref=branch,
@@ -1552,7 +1552,7 @@ class IcebergResource:
             after=after,
             metrics=result,
         )
-        logger.info(
+        logger.debug(
             "iceberg_resource_overwrite_completed",
             table_name=table_name,
             ref=branch,
@@ -1597,7 +1597,7 @@ class IcebergResource:
         """
         branch = override_ref or self.ref
         before = _safe_table_state(self, branch, table_name, phase="before")
-        logger.info(
+        logger.debug(
             "iceberg_resource_delete_rows_requested",
             table_name=table_name,
             ref=branch,
@@ -3026,7 +3026,7 @@ class IcebergResource:
             ancestors of the table's current state.
 
         """
-        logger.info(
+        logger.debug(
             "iceberg_resource_rollback_requested",
             table_name=table_name,
             snapshot_id=snapshot_id,

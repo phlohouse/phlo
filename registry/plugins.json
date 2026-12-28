@@ -64,7 +64,7 @@
         "title": "ClickStack",
         "does": "Store the logs, timings and measurements of your runs and of phlo's own API, and search them in one place.",
         "group": "run",
-        "shows": "A website of its own, where you search them. Nothing new in Observatory.",
+        "shows": "A website of its own, where you search them. Observatory's menu opens it.",
         "first": "Create an account when its website asks for one, then run something. It has nothing from before you added it.",
         "keeps": "What it collected is kept, and is back when you add it again.",
         "opens": "8080",
@@ -93,7 +93,7 @@
         "does": "Open the main pages by name, such as http://observatory.phlo.localhost, in place of a port number.",
         "group": "run",
         "shows": "Names for Observatory, the API, Superset and the parts of a lake, such as Dagster, Trino and MinIO. The old addresses keep working. Nothing new in Observatory.",
-        "no_use_without_containers": "It gives containers an address, and this lakehouse's own services are not in any."
+        "no_use_without_containers": "Observatory and the tools of this lakehouse have names already, such as http://observatory.phlo.localhost."
       }
     },
     "phlo-observer": {
@@ -371,7 +371,7 @@
         "title": "pgweb",
         "does": "Look inside PostgreSQL, the database where phlo keeps its own records, and run SQL there. Your tables are not in it, except copies that you publish.",
         "group": "run",
-        "shows": "A website of its own. It does not ask who you are, and it can change and delete what it shows. Nothing new in Observatory.",
+        "shows": "A website of its own. It does not ask who you are, and it can change and delete what it shows. Observatory's menu opens it.",
         "keeps": "The database itself stays as it is.",
         "opens": "8081"
       }
@@ -409,7 +409,7 @@
         "title": "Superset",
         "does": "Make charts from your tables, and put them together as dashboards.",
         "group": "look",
-        "shows": "A website of its own, already connected to your tables. There are no dashboards in it yet. Nothing new in Observatory.",
+        "shows": "A website of its own, already connected to your tables. There are no dashboards in it yet. Observatory's menu opens it.",
         "first": "Sign in as admin. The password is SUPERSET_ADMIN_PASSWORD, under Passwords and keys. Then make a chart.",
         "keeps": "Your dashboards are kept, and are back when you add it again.",
         "opens": "8088"
@@ -493,7 +493,7 @@
         "title": "Grafana",
         "does": "See charts of how the lakehouse's services are doing, and search their logs. It is not for charts of your tables.",
         "group": "run",
-        "shows": "A website of its own, with two dashboards in the folder Phlo Lakehouse. They are made for a lake: Trino, Nessie, MinIO, PostgreSQL and Dagster. Nothing new in Observatory.",
+        "shows": "A website of its own, with two dashboards in the folder Phlo Lakehouse. They are made for a lake: Trino, Nessie, MinIO, PostgreSQL and Dagster. Observatory's menu opens it.",
         "first": "Sign in as admin. The password is GRAFANA_ADMIN_PASSWORD, under Passwords and keys.",
         "keeps": "Its dashboards are kept, and are back when you add it again.",
         "brings": ["prometheus", "loki", "alloy"],
@@ -514,7 +514,7 @@
         "title": "Prometheus",
         "does": "Measure how busy the services are, such as their memory and requests, and keep that for 30 days.",
         "group": "run",
-        "shows": "A page of its own, where you type a query to draw a line. Nothing new in Observatory.",
+        "shows": "A page of its own, where you type a query to draw a line. Observatory's menu opens it.",
         "first": "Add Grafana for charts that are ready to look at. Not every service has measurements to give.",
         "keeps": "What it measured is kept, and is back when you add it again.",
         "opens": "9090",
@@ -598,7 +598,7 @@
         "title": "OpenMetadata",
         "does": "Look tables up in a large, separate catalogue with glossaries and ownership. It needs about 3 GB of memory. phlo-catalog is the light choice.",
         "group": "find",
-        "shows": "A website of its own. Its first start takes several minutes. Nothing new in Observatory.",
+        "shows": "A website of its own. Its first start takes several minutes. Observatory's menu opens it.",
         "first": "Sign in as admin@open-metadata.org, with the password OPENMETADATA_PASSWORD from Passwords and keys. Then send it your tables, and again when there are new ones:",
         "first_command": "phlo openmetadata sync",
         "keeps": "What people wrote in it is kept, and is back when you add it again.",

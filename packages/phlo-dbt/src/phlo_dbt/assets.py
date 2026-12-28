@@ -569,7 +569,7 @@ def _build_project_asset_specs(
             )
         )
 
-    logger.info(
+    logger.debug(
         "dbt_asset_specs_built",
         spec_count=len(specs),
         dbt_project_path=str(project_path),
@@ -658,7 +658,7 @@ def build_dbt_asset_specs() -> list[AssetSpec]:
     """
     active_provider = active_transformation_provider()
     if active_provider not in (None, "dbt"):
-        logger.info("dbt_asset_specs_skipped_inactive_provider", active_provider=active_provider)
+        logger.debug("dbt_asset_specs_skipped_inactive_provider", active_provider=active_provider)
         return []
 
     settings = get_settings()
@@ -744,7 +744,7 @@ def build_dbt_asset_specs() -> list[AssetSpec]:
         if external_deps:
             spec.metadata[EXTERNAL_DEPS_METADATA_KEY] = sorted(external_deps)
 
-    logger.info(
+    logger.debug(
         "dbt_asset_specs_built",
         spec_count=len(all_specs),
         project_count=len(project_paths),

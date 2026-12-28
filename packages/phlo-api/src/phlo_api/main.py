@@ -141,6 +141,8 @@ app = FastAPI(
     description="Backend API for Phlo Observatory",
     version="0.1.0",
     lifespan=_lifespan,
+    # One span per request. Its dependencies, endpoint and serialization would be three more.
+    telemetry={"operation_spans": False},
 )
 
 # Allow CORS for Observatory
@@ -400,7 +402,7 @@ def load_phlo_config() -> dict[str, Any]:
     when the file exists but cannot be read or is not a mapping.
     """
     config_path = get_project_path() / "phlo.yaml"
-    logger.info("phlo_config_load_started", config_path=str(config_path))
+    logger.debug("phlo_config_load_started", config_path=str(config_path))
     if not config_path.exists():
         fallback_config = {"name": "unknown", "description": ""}
         logger.warning(
@@ -417,7 +419,7 @@ def load_phlo_config() -> dict[str, Any]:
         logger.error("phlo_config_load_failed", config_path=str(config_path), error=str(exc))
         raise HTTPException(status_code=500, detail="Failed to read phlo.yaml") from exc
 
-    logger.info(
+    logger.debug(
         "phlo_config_load_succeeded",
         config_path=str(config_path),
         key_count=len(config),
@@ -699,7 +701,7 @@ def health() -> dict[str, str]:
 @app.get("/api/config")
 def get_config() -> dict[str, Any]:
     """Read phlo.yaml. Secrets that are written out in it are hidden."""
-    logger.info("api_config_get_started")
+    logger.debug("api_config_get_started")
     return public_config(load_phlo_config())
 
 
@@ -710,12 +712,12 @@ def get_plugins() -> dict[str, list[str]]:
     Falls back to an empty per-type mapping when the plugin system cannot be
     imported.
     """
-    logger.info("api_plugins_list_started")
+    logger.debug("api_plugins_list_started")
     try:
         from phlo.plugins.discovery import list_plugins
 
         plugins = list_plugins()
-        logger.info(
+        logger.debug(
             "api_plugins_list_succeeded",
             plugin_type_count=len(plugins),
             plugin_count=sum(len(items) for items in plugins.values()),
@@ -740,7 +742,7 @@ def get_plugins() -> dict[str, list[str]]:
 @app.get("/api/plugins/{plugin_type}")
 def get_plugins_by_type(plugin_type: str) -> list[str]:
     """List plugins of a specific type."""
-    logger.info("api_plugins_type_list_started", plugin_type=plugin_type)
+    logger.debug("api_plugins_type_list_started", plugin_type=plugin_type)
     try:
         from phlo.plugins.discovery import list_plugins
 
@@ -753,7 +755,7 @@ def get_plugins_by_type(plugin_type: str) -> list[str]:
             )
             raise HTTPException(status_code=404, detail=f"Unknown plugin type: {plugin_type}")
         plugins = all_plugins[plugin_type]
-        logger.info(
+        logger.debug(
             "api_plugins_type_list_succeeded",
             plugin_type=plugin_type,
             plugin_count=len(plugins),
@@ -772,7 +774,7 @@ def get_plugins_by_type(plugin_type: str) -> list[str]:
 @app.get("/api/plugins/{plugin_type}/{name}")
 def get_plugin_info(plugin_type: str, name: str) -> dict[str, Any]:
     """Describe one plugin."""
-    logger.info("api_plugin_get_started", plugin_type=plugin_type, plugin_name=name)
+    logger.debug("api_plugin_get_started", plugin_type=plugin_type, plugin_name=name)
     try:
         from phlo.plugins.discovery import get_plugin_info as _get_plugin_info
 
@@ -785,7 +787,7 @@ def get_plugin_info(plugin_type: str, name: str) -> dict[str, Any]:
                 reason="not_found",
             )
             raise HTTPException(status_code=404, detail=f"Plugin not found: {name}")
-        logger.info(
+        logger.debug(
             "api_plugin_get_succeeded",
             plugin_type=plugin_type,
             plugin_name=name,
@@ -810,7 +812,7 @@ def get_services() -> list[dict[str, Any]]:
 
     Returns an empty list when service discovery is unavailable.
     """
-    logger.info("api_services_list_started")
+    logger.debug("api_services_list_started")
     try:
         from phlo.plugins.discovery import ServiceDiscovery
 
@@ -827,7 +829,7 @@ def get_services() -> list[dict[str, Any]]:
             }
             for s in services.values()
         ]
-        logger.info("api_services_list_succeeded", service_count=len(service_list))
+        logger.debug("api_services_list_succeeded", service_count=len(service_list))
         return service_list
     except ImportError as exc:
         logger.warning("api_services_list_failed", error=str(exc))
@@ -838,7 +840,7 @@ def get_services() -> list[dict[str, Any]]:
 @app.get("/api/services/{name}")
 def get_service_info(name: str) -> dict[str, Any]:
     """Describe one service that a package can add."""
-    logger.info("api_service_get_started", service_name=name)
+    logger.debug("api_service_get_started", service_name=name)
     try:
         from phlo.plugins.discovery import ServiceDiscovery
 
@@ -859,7 +861,7 @@ def get_service_info(name: str) -> dict[str, Any]:
         }
         depends_on = service_payload["depends_on"]
         env_vars = service_payload["env_vars"]
-        logger.info(
+        logger.debug(
             "api_service_get_succeeded",
             service_name=name,
             depends_on_count=len(depends_on) if isinstance(depends_on, list) else 0,
@@ -885,30 +887,30 @@ def get_registry() -> dict[str, Any]:
 @app.get("/api/backends")
 def get_api_backends() -> list[dict[str, Any]]:
     """List the installed packages that offer data through an API."""
-    logger.info("api_backends_list_started")
+    logger.debug("api_backends_list_started")
     backends = _list_api_backends()
-    logger.info("api_backends_list_succeeded", backend_count=len(backends))
+    logger.debug("api_backends_list_succeeded", backend_count=len(backends))
     return backends
 
 
 @app.get("/api/backends/{name}")
 def get_api_backend_info(name: str) -> dict[str, Any]:
     """Describe one package that offers data through an API."""
-    logger.info("api_backend_get_started", backend_name=name)
+    logger.debug("api_backend_get_started", backend_name=name)
     backend = _get_api_backend(name)
     if backend is None:
         logger.warning("api_backend_get_failed", backend_name=name, reason="not_found")
         raise HTTPException(status_code=404, detail=f"API backend not found: {name}")
-    logger.info("api_backend_get_succeeded", backend_name=name)
+    logger.debug("api_backend_get_succeeded", backend_name=name)
     return backend
 
 
 @app.get("/api/contracts")
 def get_contracts() -> list[dict[str, Any]]:
     """List the contracts of the tables, and those that SQL models carry themselves."""
-    logger.info("api_contracts_list_started")
+    logger.debug("api_contracts_list_started")
     contracts = _list_contracts()
-    logger.info("api_contracts_list_succeeded", contract_count=len(contracts))
+    logger.debug("api_contracts_list_succeeded", contract_count=len(contracts))
     return contracts
 
 
@@ -919,12 +921,12 @@ def get_contract(table_name: str) -> dict[str, Any]:
     Raises:
         HTTPException: 404 if the contract is not found.
     """
-    logger.info("api_contract_get_started", table_name=table_name)
+    logger.debug("api_contract_get_started", table_name=table_name)
     contract = _get_contract_by_table(table_name)
     if contract is None:
         logger.warning("api_contract_get_failed", table_name=table_name, reason="not_found")
         raise HTTPException(status_code=404, detail=f"Contract not found: {table_name}")
-    logger.info("api_contract_get_succeeded", table_name=table_name)
+    logger.debug("api_contract_get_succeeded", table_name=table_name)
     return contract
 
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 from time import monotonic
@@ -31,6 +32,7 @@ from phlo.config.project import (
     project_timezone,
     runs_without_containers,
 )
+from phlo.hostjobs import names, usage
 from phlo.hostjobs.processes import service_processes
 from phlo.identity.bridge import ROLE_IN_USE, RoleNotHeldError
 from phlo.infrastructure.service_states import State
@@ -78,6 +80,7 @@ from phlo_api.v1_contract import (
     RoleChange,
     RoleChoice,
     RunStatusEvent,
+    ServicePage,
     ServiceSnapshot,
     ServicesResponse,
 )
@@ -549,6 +552,30 @@ async def _service_snapshots(target: EnvironmentTarget) -> list[ServiceSnapshot]
     ]
 
 
+def _web_pages(
+    target: EnvironmentTarget, items: Iterable[ServiceSnapshot]
+) -> dict[str, ServicePage]:
+    """Where people open each service that has a web page, as the host said last.
+
+    The API's container has neither the packages of every service nor their ports.
+    """
+    seen = usage.last_seen(project_root())
+    if seen is None or seen.project != target.compose_project:
+        return {}
+    running = {item.id for item in items if item.runtime_state == "running"}
+    if running - {service.service for service in seen.services}:
+        # Someone added one since, and the host looks again only when it is asked.
+        usage.someone_looks(project_root())
+    named = names.addresses(project_root())
+    return {
+        service.service: ServicePage.model_validate(
+            service.page.model_dump(exclude={"own"}) | {"named": named.get(service.service)}
+        )
+        for service in seen.services
+        if service.page and not service.page.own
+    }
+
+
 def _canonical(request: Request, principal: AuthPrincipal) -> Principal:
     if is_regulated():
         try:
@@ -707,11 +734,13 @@ async def v1_environments(request: Request) -> EnvironmentsResponse:
 async def v1_services(request: Request, env: Annotated[Environment, Query()]) -> ServicesResponse:
     """List the services of an environment, and whether each one is healthy."""
     target = _target(request, env)
+    items = await _service_snapshots(target)
+    web_pages = await run_sync(_web_pages, target, items)
     return ServicesResponse(
         env=env,
         dagster_location=target.dagster_location,
         nessie_ref=target.nessie_ref,
-        items=await _service_snapshots(target),
+        items=[item.model_copy(update={"page": web_pages.get(item.id)}) for item in items],
         next_cursor=None,
     )
 

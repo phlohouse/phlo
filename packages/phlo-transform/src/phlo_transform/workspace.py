@@ -572,7 +572,7 @@ def load_workspace(
         contracts=load_contracts(root, models),
     )
     _warn_of_what_does_not_run(workspace)
-    logger.info(
+    logger.debug(
         "phlo_transform_workspace_loaded",
         workspace_root=str(root),
         model_count=len(workspace.models),

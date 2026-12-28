@@ -215,6 +215,15 @@ def _singular(text: str) -> str:
     return text[:-1] if text.endswith("s") else text
 
 
+class NoQualitySchema(click.ClickException):
+    """No quality schema of the project fits the table."""
+
+    def __init__(self, table_name: str) -> None:
+        super().__init__(
+            f"No quality schema found for table: {table_name}. Name one with --schema-class."
+        )
+
+
 def _resolve_desired_schema(
     table_name: str, schema_class: str | None
 ) -> tuple[SchemaMigrationSpec, Any, Any]:
@@ -229,9 +238,7 @@ def _resolve_desired_schema(
 
     native_schema = _find_native_schema(table_name, schema_class)
     if native_schema is None:
-        raise click.ClickException(
-            f"No quality schema found for table: {table_name}. Name one with --schema-class."
-        )
+        raise NoQualitySchema(table_name)
 
     try:
         desired = extractor.extract(native_schema)
@@ -507,6 +514,10 @@ def _refresh_contracts(*, selection: str | None, force: bool) -> int:
                 export_contract_for_table(table_name=candidate, force=force)
             except SystemExit:
                 raise
+            except NoQualitySchema:
+                # Nothing failed: a load may have no schema, or keep it beside the load.
+                logger.debug("schema_contract_refresh_skipped_no_schema", table_name=candidate)
+                continue
             except Exception as exc:
                 if _is_missing_table_error(exc):
                     logger.debug(

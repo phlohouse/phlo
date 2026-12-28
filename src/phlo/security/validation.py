@@ -646,7 +646,7 @@ def run_regulated_validation(
     )
 
     if not regulated:
-        logger.info("regulated_not_enabled", skipping_validation=True)
+        logger.debug("regulated_not_enabled", skipping_validation=True)
         report.add_check(
             ValidationResult(
                 name="regulated_enabled",

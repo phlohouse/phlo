@@ -314,7 +314,7 @@ class AirbyteClient:
         job_id = str(job.get("jobId") or "")
         if not job_id:
             raise AmbiguousJobStateError("Airbyte started a sync but returned no job id")
-        logger.info(
+        logger.debug(
             "airbyte_sync_started",
             connection_id=connection_id,
             job_id=job_id,

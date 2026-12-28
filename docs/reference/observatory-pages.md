@@ -1,6 +1,6 @@
 # Pages of Observatory
 
-What each page of Observatory is for, in the order of the menu. **Search or do**, at the top, finds a page, a table, a saved query or a notebook. To open Observatory for the first time, see [Set up Observatory](../guides/set-up-observatory-locally.md).
+What each page of Observatory is for, in the order of the menu. **Search or do**, at the top, finds a page, a table, a saved query or a notebook, and opens [other tools](#open-a-tool). To open Observatory for the first time, see [Set up Observatory](../guides/set-up-observatory-locally.md).
 
 Your role decides what you can do on a page. [The roles to start with](auth-and-access.md#the-roles-to-start-with) lists them. A page whose part is not installed says what is missing.
 
@@ -118,3 +118,13 @@ Look at a failed run next to its table, or keep a map open while you write a que
 - Your name, at the bottom of the menu, has your role. If you have several, [work in one of them](auth-and-access.md#work-in-one-role) there.
 - **Drag the line** beside the menu, Ask phlo, a list or a side panel to give it more or less room, or the line above the terminal. Double-click it for the usual size. With the keyboard, go to the line with `Tab`, move it with the arrow keys or all the way with `Home` and `End`, and press `Enter` for the usual size. Each page keeps its own sizes, in your browser.
 - The menu at the top changes the [environment](../guides/set-up-observatory-locally.md#show-more-than-one-environment), if your project has more than one.
+
+## Open a tool
+
+Below the pages, the menu lists the tools of your lakehouse that have a web page of their own, such as ClickStack, Superset or Dagster. Click one to open it in a new tab. You can also find them in **Search or do**, under names such as **Open ClickStack**.
+
+- Some tools also open beside the page that you are on. To do this, point at the tool and choose the button on the right, or hold Alt (Option on a Mac) while you click. ClickStack, Grafana, MinIO and Superset do not allow this, so they open only in a tab.
+- A tool that is stopped or not working has a mark. Click it to see why, and to start it again.
+- A tool may ask you to sign in. Under **Services**, or beside your page, Observatory says what to do first and links to the password that Phlo made.
+- On a puddle you can [open them by name](../guides/run-a-puddle-or-pond.md#open-it-by-name). If you opened Observatory by name, its links use the names too.
+- Most tools work only on the computer that runs the lakehouse. If you use another computer, the menu tells you this. [Open it to other machines](../guides/secure-the-stack.md#open-it-to-other-machines) says how to change that.

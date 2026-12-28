@@ -130,7 +130,7 @@ def list_tables(namespace: str | None = None, ref: str = "main") -> list[str]:
             print(f"Total tables: {len(all_tables)}")
 
     """
-    logger.info(
+    logger.debug(
         "iceberg_catalog_list_tables_requested",
         namespace=namespace,
         ref=ref,
@@ -140,7 +140,7 @@ def list_tables(namespace: str | None = None, ref: str = "main") -> list[str]:
     try:
         if namespace:
             tables = [".".join(table) for table in catalog.list_tables(namespace)]
-            logger.info(
+            logger.debug(
                 "iceberg_catalog_list_tables_succeeded",
                 namespace=namespace,
                 ref=ref,
@@ -152,7 +152,7 @@ def list_tables(namespace: str | None = None, ref: str = "main") -> list[str]:
         for ns in catalog.list_namespaces():
             ns_name = ".".join(ns)
             all_tables.extend(".".join(table) for table in catalog.list_tables(ns_name))
-        logger.info(
+        logger.debug(
             "iceberg_catalog_list_tables_succeeded",
             namespace=namespace,
             ref=ref,
@@ -182,7 +182,7 @@ def create_namespace(namespace: str, ref: str = "main") -> None:
             create_namespace("staging_temp", ref="dev")
 
     """
-    logger.info(
+    logger.debug(
         "iceberg_catalog_create_namespace_requested",
         namespace=namespace,
         ref=ref,
@@ -190,14 +190,14 @@ def create_namespace(namespace: str, ref: str = "main") -> None:
     catalog = get_catalog(ref=ref)
     try:
         catalog.create_namespace(namespace)
-        logger.info(
+        logger.debug(
             "iceberg_catalog_create_namespace_succeeded",
             namespace=namespace,
             ref=ref,
         )
     except Exception as exc:
         if _is_namespace_already_exists_error(exc):
-            logger.info(
+            logger.debug(
                 "iceberg_catalog_create_namespace_exists",
                 namespace=namespace,
                 ref=ref,

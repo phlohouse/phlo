@@ -304,6 +304,13 @@ async function lookAfter() {
   await browser('wait', '--text', 'Superset is in.')
   await browser('wait', '--text', '1 added, 2 more you can add')
   await capture('01u-tool-added')
+  assert.match(
+    (await browser('get', 'text', '[aria-labelledby=tools-heading]')).text,
+    /Reports/,
+  )
+  await browser('open', `${base}/open/reports?env=staging`)
+  await browser('wait', '--text', 'Reports only opens in a tab of its own')
+  await capture('01v-another-tool')
   await browser('open', `${base}/services?env=staging&pick=warehouse`)
   await browser('wait', '--text', '2 of 2 working')
   await press('Stop')

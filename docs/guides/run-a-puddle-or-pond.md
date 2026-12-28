@@ -58,6 +58,24 @@ uv run phlo services status
 
 If you want only the API, for example to [connect a coding agent](../getting-started/coding-agents.md), add `phlo-api` instead of `observatory`.
 
+### Open it by name
+
+You can also open Observatory at [observatory.phlo.localhost](http://observatory.phlo.localhost). Each tool with a web page has such a name, for example `http://clickstack.phlo.localhost`. You do not have to set anything up. This command lists the names and ports:
+
+```bash
+uv run phlo services ports
+```
+
+- Type the `http://` the first time, or your browser may search for the name.
+- Chrome, Edge and Firefox know these names. On some versions of macOS, Safari does not. If a name does not open, use the port number instead.
+- Web addresses use port 80 unless they say otherwise. If another program on your computer uses port 80, or you are not allowed to use it, the names include a port too: `http://observatory.phlo.localhost:8880`.
+- If you run several projects, the one that started first has the short names. The names for the other projects include the project name, such as `http://observatory.shop.phlo.localhost`.
+- The names work only on this computer.
+
+To turn the names off, set `names: false` in `phlo.yaml`.
+
+### Take it out
+
 To take Observatory out again, run `uv run phlo services remove observatory`. Your tables and runs stay.
 
 | If | Then |
@@ -66,7 +84,7 @@ To take Observatory out again, run `uv run phlo services remove observatory`. Yo
 | Something does not start | Read its log: `uv run phlo services logs phlo-api` |
 | You made the puddle with Phlo 0.20 or older | First put `container_backend: none` under `infrastructure:` in `phlo.yaml` |
 
-Observatory keeps its own records, such as incidents and settings, in `.phlo/postgres/`. The states of your [datasets](govern-a-dataset.md) and the snapshots of `phlo contracts` are in `.phlo/state/records.sqlite`, with or without Observatory. They stay in this project: moving to another stack does not take them along.
+Observatory keeps its own records, such as incidents and settings, in `.phlo/postgres/`. The states of your [datasets](govern-a-dataset.md) and the snapshots of `phlo contracts` are in `.phlo/state/records.sqlite`, with or without Observatory. They stay in this project. If you move to another stack, they do not move with you.
 
 ## Add notebooks or another tool to a puddle
 

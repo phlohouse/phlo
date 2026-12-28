@@ -22,6 +22,9 @@ Example:
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Generator, Mapping
+from contextlib import contextmanager
+from dataclasses import replace
 from datetime import datetime
 from typing import Any
 
@@ -41,6 +44,7 @@ from opentelemetry.trace import (
 from phlo.hooks.events import (
     DataMigrationEvent,
     HookCorrelation,
+    HookEvent,
     IngestionEvent,
     LineageEvent,
     LogEvent,
@@ -50,11 +54,31 @@ from phlo.hooks.events import (
     ServiceLifecycleEvent,
     TelemetryEvent,
     TransformEvent,
+    WorkEvent,
 )
 from phlo.plugins.base import PluginMetadata
 from phlo.plugins.hooks import HookPlugin, HookRegistration
 
-from phlo_otel.provider import get_log_emitter, get_meter, get_tracer
+from phlo_otel.provider import get_log_emitter, get_meter, get_tracer, span_ids
+
+# Where a log line comes from, and what its record already says elsewhere: attributes, not text.
+_NOT_IN_BODY = {
+    "environment",
+    "exception",
+    "function",
+    "line",
+    "module",
+    "pathname",
+    "process",
+    "request_id",
+    "service",
+    "span_id",
+    "thread",
+    "trace_flags",
+    "trace_id",
+}
+_LONGEST_VALUE = 200
+_LONGEST_BODY = 1_000
 
 
 class OtelHookPlugin(HookPlugin):
@@ -137,7 +161,87 @@ class OtelHookPlugin(HookPlugin):
                 handler=self._handle_log_record,
                 private_runs=True,
             ),
+            HookRegistration(
+                hook_name="otel_work",
+                handler=self._handle_work,
+                private_runs=True,
+            ),
         ]
+
+    def _handle_work(self, event: Any) -> None:
+        """Handle WorkEvent: a span for each run, step and stage, and a log line for the first two.
+
+        A run is one trace: its span has the ids that everything in the run derives from the run
+        id, its steps are the run's children, and stages are children of their step.
+        """
+        if not isinstance(event, WorkEvent):
+            return
+
+        correlation = event.correlation
+        run_trace, run_span = self._derive_trace_context_identifiers(correlation)
+        own_span = self._parse_trace_identifier(correlation.span_id)
+        if event.kind == "run":
+            parent, own_span = Context(), run_span
+        else:
+            above = replace(correlation, span_id=event.parent_span_id)
+            parent = self._build_parent_context(above) or Context()
+        title = f"run {event.name}" if event.kind == "run" else event.name
+        failed = event.outcome == "failure"
+        with span_ids(run_trace, own_span):
+            span = get_tracer().start_span(
+                title,
+                context=parent,
+                start_time=self._datetime_to_unix_nanos(event.started_at),
+                attributes={
+                    "phlo.event_type": event.event_type,
+                    "phlo.stage": event.kind,
+                    "phlo.status": event.outcome,
+                },
+            )
+        self._set_correlation_attributes(span, correlation)
+        for key, value in event.attributes.items():
+            if isinstance(value, (bool, int, float, str)):
+                span.set_attribute(f"phlo.{event.kind}.{key}", value)
+        if failed:
+            span.set_status(Status(status_code=StatusCode.ERROR, description=event.error))
+        span.end(end_time=self._datetime_to_unix_nanos(event.timestamp))
+
+        if event.kind == "stage":
+            return
+        self._handle_log_record(
+            LogEvent(
+                event_type=event.event_type,
+                timestamp=event.timestamp,
+                logger="phlo.work",
+                level="error" if failed else "info",
+                message=_work_message(title, event),
+                metadata={},
+                correlation=correlation,
+            )
+        )
+
+    @contextmanager
+    def _span(
+        self,
+        name: str,
+        *,
+        event: HookEvent,
+        correlation: HookCorrelation,
+        attributes: dict[str, Any],
+    ) -> Generator[Span]:
+        """A span for work that has already ended, as long as the event says it took."""
+        ended = self._datetime_to_unix_nanos(event.timestamp)
+        took = self._extract_duration_seconds(getattr(event, "metrics", None) or {}) or 0.0
+        span = get_tracer().start_span(
+            name,
+            attributes=attributes,
+            context=self._build_parent_context(correlation),
+            start_time=ended - int(took * 1_000_000_000),
+        )
+        try:
+            yield span
+        finally:
+            span.end(end_time=ended)
 
     def _handle_ingestion(self, event: Any) -> None:
         """Handle IngestionEvent: emit an ingestion span plus run/rows/duration metrics.
@@ -145,7 +249,7 @@ class OtelHookPlugin(HookPlugin):
         Prefers rows_loaded over rows_processed when counting ingested rows;
         increments phlo.errors when the event reports failure.
         """
-        if not isinstance(event, IngestionEvent):
+        if not isinstance(event, IngestionEvent) or _only_begins(event):
             return
 
         correlation = self._merge_correlation(
@@ -154,8 +258,7 @@ class OtelHookPlugin(HookPlugin):
             asset_key=event.asset_key,
             partition_key=event.partition_key,
         )
-        tracer = get_tracer()
-        with tracer.start_as_current_span(
+        with self._span(
             f"ingestion.{event.table_name}",
             attributes={
                 "phlo.asset_key": event.asset_key,
@@ -164,7 +267,8 @@ class OtelHookPlugin(HookPlugin):
                 "phlo.group_name": event.group_name,
                 "phlo.event_type": event.event_type,
             },
-            context=self._build_parent_context(correlation),
+            event=event,
+            correlation=correlation,
         ) as span:
             self._set_correlation_attributes(span, correlation)
             self._set_attribute_if_present(span, "phlo.system", event.tags.get("source"))
@@ -204,7 +308,7 @@ class OtelHookPlugin(HookPlugin):
 
     def _handle_transform(self, event: Any) -> None:
         """Handle TransformEvent: emit a transform span plus runs counter and duration histogram."""
-        if not isinstance(event, TransformEvent):
+        if not isinstance(event, TransformEvent) or _only_begins(event):
             return
 
         correlation = self._merge_correlation(
@@ -213,12 +317,11 @@ class OtelHookPlugin(HookPlugin):
             asset_key=event.asset_key,
             partition_key=event.partition_key,
         )
-        tracer = get_tracer()
         span_name = f"transform.{event.tool}"
         if event.target:
             span_name = f"transform.{event.tool}.{event.target}"
 
-        with tracer.start_as_current_span(
+        with self._span(
             span_name,
             attributes={
                 "phlo.stage": "transform",
@@ -226,7 +329,8 @@ class OtelHookPlugin(HookPlugin):
                 "phlo.tool": event.tool,
                 "phlo.event_type": event.event_type,
             },
-            context=self._build_parent_context(correlation),
+            event=event,
+            correlation=correlation,
         ) as span:
             self._set_correlation_attributes(span, correlation)
             if event.target:
@@ -269,8 +373,7 @@ class OtelHookPlugin(HookPlugin):
             partition_key=event.partition_key,
             check_name=event.check_name,
         )
-        tracer = get_tracer()
-        with tracer.start_as_current_span(
+        with self._span(
             f"quality.{event.check_name}",
             attributes={
                 "phlo.asset_key": event.asset_key,
@@ -279,7 +382,8 @@ class OtelHookPlugin(HookPlugin):
                 "phlo.passed": event.passed,
                 "phlo.event_type": event.event_type,
             },
-            context=self._build_parent_context(correlation),
+            event=event,
+            correlation=correlation,
         ) as span:
             self._set_correlation_attributes(span, correlation)
             self._set_attribute_if_present(span, "phlo.system", event.tags.get("backend"))
@@ -309,30 +413,9 @@ class OtelHookPlugin(HookPlugin):
         counter.add(1, {"check_name": event.check_name, "result": result})
 
     def _handle_lineage(self, event: Any) -> None:
-        """Handle LineageEvent: emit an edge-count span plus lineage event/edge counters."""
+        """Handle LineageEvent: count the event and its edges."""
         if not isinstance(event, LineageEvent):
             return
-
-        correlation = self._merge_correlation(event.correlation)
-        tracer = get_tracer()
-        with tracer.start_as_current_span(
-            "lineage.edges",
-            attributes={
-                "phlo.event_type": event.event_type,
-                "phlo.stage": "lineage",
-                "phlo.operation": "edges",
-                "phlo.edge_count": len(event.edges),
-                "phlo.asset_count": len(event.asset_keys),
-            },
-            context=self._build_parent_context(correlation),
-        ) as span:
-            self._set_correlation_attributes(span, correlation)
-            if event.asset_keys:
-                span.set_attribute("phlo.asset_keys", sorted(event.asset_keys))
-            self._set_event_tags(span, event.tags)
-            for key, value in event.metadata.items():
-                if isinstance(value, (bool, int, float, str)):
-                    span.set_attribute(f"phlo.metadata.{key}", value)
 
         event_counter = self._get_counter(
             "phlo.lineage.events",
@@ -348,7 +431,7 @@ class OtelHookPlugin(HookPlugin):
 
     def _handle_publish(self, event: Any) -> None:
         """Handle PublishEvent: emit a publish span plus run/table counters and duration."""
-        if not isinstance(event, PublishEvent):
+        if not isinstance(event, PublishEvent) or _only_begins(event):
             return
 
         correlation = self._merge_correlation(
@@ -358,8 +441,7 @@ class OtelHookPlugin(HookPlugin):
             partition_key=getattr(event, "partition_key", None),
         )
         target_system = event.target_system or "unknown"
-        tracer = get_tracer()
-        with tracer.start_as_current_span(
+        with self._span(
             f"publish.{target_system}",
             attributes={
                 "phlo.event_type": event.event_type,
@@ -368,7 +450,8 @@ class OtelHookPlugin(HookPlugin):
                 "phlo.operation": "publish",
                 "phlo.target_system": target_system,
             },
-            context=self._build_parent_context(correlation),
+            event=event,
+            correlation=correlation,
         ) as span:
             self._set_correlation_attributes(span, correlation)
             if event.status:
@@ -412,8 +495,7 @@ class OtelHookPlugin(HookPlugin):
 
         correlation = self._merge_correlation(event.correlation)
         phase = event.phase or "unknown"
-        tracer = get_tracer()
-        with tracer.start_as_current_span(
+        with self._span(
             f"service.{event.service_name}.{phase}",
             attributes={
                 "phlo.event_type": event.event_type,
@@ -423,7 +505,8 @@ class OtelHookPlugin(HookPlugin):
                 "phlo.service_name": event.service_name,
                 "phlo.phase": phase,
             },
-            context=self._build_parent_context(correlation),
+            event=event,
+            correlation=correlation,
         ) as span:
             self._set_correlation_attributes(span, correlation)
             if event.project_name:
@@ -466,8 +549,7 @@ class OtelHookPlugin(HookPlugin):
             return
 
         correlation = self._merge_correlation(event.correlation)
-        tracer = get_tracer()
-        with tracer.start_as_current_span(
+        with self._span(
             f"schema_migration.{event.table_name}",
             attributes={
                 "phlo.event_type": event.event_type,
@@ -479,7 +561,8 @@ class OtelHookPlugin(HookPlugin):
                 "phlo.change_count": event.change_count,
                 "phlo.status": event.status,
             },
-            context=self._build_parent_context(correlation),
+            event=event,
+            correlation=correlation,
         ) as span:
             self._set_correlation_attributes(span, correlation)
             if event.changes:
@@ -519,8 +602,7 @@ class OtelHookPlugin(HookPlugin):
             event.correlation,
             run_id=getattr(event, "run_id", None),
         )
-        tracer = get_tracer()
-        with tracer.start_as_current_span(
+        with self._span(
             f"data_migration.{event.migration_name}",
             attributes={
                 "phlo.event_type": event.event_type,
@@ -534,7 +616,8 @@ class OtelHookPlugin(HookPlugin):
                 "phlo.rows_written": event.rows_written,
                 "phlo.status": event.status,
             },
-            context=self._build_parent_context(correlation),
+            event=event,
+            correlation=correlation,
         ) as span:
             self._set_correlation_attributes(span, correlation)
             if event.chunk_index is not None:
@@ -689,6 +772,12 @@ class OtelHookPlugin(HookPlugin):
         """
         if not isinstance(event, LogEvent):
             return
+        # A line about sending failed would go where nothing arrives, or arrive once it is over.
+        if event.logger.split(".", 1)[0] == "opentelemetry":
+            return
+        # How the project is set up, said again by every process and command: not news.
+        if event.metadata.get("standing"):
+            return
 
         attributes = self._build_log_attributes(event)
         trace_id, span_id, trace_flags = self._resolve_log_context(event)
@@ -698,7 +787,7 @@ class OtelHookPlugin(HookPlugin):
             context=self._log_context(trace_id, span_id, trace_flags),
             severity_text=event.level.upper(),
             severity_number=self._map_severity(event.level),
-            body=event.message,
+            body=_readable(event.message, event.metadata),
             attributes=attributes,
         )
         emitter = get_log_emitter()
@@ -998,9 +1087,9 @@ class OtelHookPlugin(HookPlugin):
     def _resolve_log_context(self, event: LogEvent) -> tuple[int | None, int | None, Any | None]:
         """Resolve (trace_id, span_id, trace_flags) for a log event.
 
-        Prefers explicit correlation/metadata context, then the active span,
-        then stable identifiers derived from run_id/request_id. Values may be
-        None when no context can be determined.
+        A line of a run belongs to the run's trace. Otherwise prefers explicit
+        correlation/metadata context, then the active span, then stable identifiers
+        derived from request_id. Values may be None when no context can be determined.
         """
         correlation = self._merge_correlation(
             event.correlation,
@@ -1013,6 +1102,9 @@ class OtelHookPlugin(HookPlugin):
             partition_key=event.partition_key,
             check_name=event.check_name,
         )
+        if correlation.run_id:
+            trace_id, span_id = self._trace_ids(correlation)
+            return trace_id, span_id, TraceFlags(0x01)
         span_context = get_current_span().get_span_context()
         trace_id = span_id = trace_flags = None
         if span_context.is_valid:
@@ -1052,20 +1144,9 @@ class OtelHookPlugin(HookPlugin):
     def _build_parent_context(self, correlation: HookCorrelation) -> Context | None:
         """Build a remote-parent OTel context from correlation trace ids.
 
-        Falls back to stable synthetic ids derived from run_id/request_id so
-        traces remain continuous without explicit propagation; returns None
-        when no context can be constructed.
+        Returns None when no context can be constructed.
         """
-        trace_id = self._parse_trace_identifier(correlation.trace_id)
-        span_id = self._parse_trace_identifier(correlation.span_id)
-        if trace_id is None or span_id is None:
-            synthetic_trace_id, synthetic_span_id = self._derive_trace_context_identifiers(
-                correlation
-            )
-            if trace_id is None:
-                trace_id = synthetic_trace_id
-            if span_id is None:
-                span_id = synthetic_span_id
+        trace_id, span_id = self._trace_ids(correlation)
         if trace_id is None or span_id is None:
             return None
 
@@ -1078,6 +1159,23 @@ class OtelHookPlugin(HookPlugin):
             trace_state=TraceState(),
         )
         return set_span_in_context(NonRecordingSpan(span_context))
+
+    def _trace_ids(self, correlation: HookCorrelation) -> tuple[int | None, int | None]:
+        """The (trace_id, span_id) that work with this correlation is part of.
+
+        Everything in a run shares the trace derived from the run id: each of its steps starts
+        a trace of its own, possibly in another process. Without a run, explicit ids win over
+        those derived from the request.
+        """
+        derived_trace, derived_span = self._derive_trace_context_identifiers(correlation)
+        trace_id = None
+        if not correlation.run_id:
+            trace_id = self._parse_trace_identifier(correlation.trace_id)
+        span_id = self._parse_trace_identifier(correlation.span_id)
+        return (
+            derived_trace if trace_id is None else trace_id,
+            derived_span if span_id is None else span_id,
+        )
 
     def _derive_trace_context_identifiers(
         self,
@@ -1134,3 +1232,39 @@ class OtelHookPlugin(HookPlugin):
         if trace_flags is None:
             return None
         return TraceFlags(trace_flags & 0xFF)
+
+
+def _only_begins(event: HookEvent) -> bool:
+    """Whether an event says that work began; the one that says it ended has everything."""
+    return event.event_type.endswith(".start")
+
+
+def _work_message(title: str, event: WorkEvent) -> str:
+    """One readable line about an ended run or step."""
+    partition = event.correlation.partition_key
+    subject = f"{title} ({partition})" if partition else title
+    took = f"{(event.timestamp - event.started_at).total_seconds():.1f} s"
+    if event.outcome == "failure":
+        return f"{subject} failed after {took}" + (f": {event.error}" if event.error else "")
+    if event.outcome == "success":
+        rows = event.attributes.get("rows")
+        return f"{subject} finished in {took}" + ("" if rows is None else f", {rows} rows")
+    return f"{subject} ended after {took}: {event.outcome}"
+
+
+def _readable(message: str, metadata: Mapping[str, Any]) -> str:
+    """A log line with what it is about, as the terminal shows it.
+
+    Attributes hold the same values, but a list of lines shows only the text.
+    """
+    parts = [message]
+    for key, value in metadata.items():
+        if key in _NOT_IN_BODY or value is None or value == "":
+            continue
+        text = str(value)
+        if text not in message:
+            short = text if len(text) <= _LONGEST_VALUE else f"{text[:_LONGEST_VALUE]}..."
+            parts.append(f"{key}={short}")
+    body = " ".join(parts)
+    # The message itself is never cut.
+    return body if len(body) <= _LONGEST_BODY else body[: max(len(message), _LONGEST_BODY)]

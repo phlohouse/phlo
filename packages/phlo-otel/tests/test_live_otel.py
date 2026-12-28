@@ -44,6 +44,15 @@ def test_run_traces_reach_clickstack(project: LiveProject) -> None:
     assert _arrived(project, "otel_traces", "SpanName = 'ingestion.raw.events'")
 
 
+def test_a_run_is_one_trace_from_its_start_to_its_end(project: LiveProject) -> None:
+    assert _arrived(project, "otel_traces", "SpanName LIKE 'run %' AND ParentSpanId = ''")
+    run = "SELECT TraceId FROM default.otel_traces WHERE SpanName LIKE 'run %'"
+    load = f"SpanName = 'ingestion.raw.events' AND TraceId IN ({run})"
+    assert _count(project, "otel_traces", load) == 1
+    ended = f"Body LIKE 'dlt_events%finished in % rows' AND TraceId IN ({run})"
+    assert _arrived(project, "otel_logs", ended)
+
+
 def test_run_logs_reach_clickstack_with_their_trace(project: LiveProject) -> None:
     assert _arrived(project, "otel_logs", "ServiceName LIKE 'dagster%'")
     assert _arrived(project, "otel_logs", "TraceId != ''")

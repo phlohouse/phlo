@@ -361,3 +361,24 @@ def test_what_a_password_depends_on_is_never_an_old_reading(
     reading.start()
     assert usage.seen_now(tmp_path)
     reading.join()
+
+
+def test_a_reading_says_where_people_open_a_tool(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "phlo.yaml").write_text("name: shop\ninfrastructure: {container_backend: none}\n")
+    (tmp_path / ".phlo").mkdir()
+    (tmp_path / ".phlo" / "docker-compose.yml").write_text(
+        "services: {pgweb: {image: pgweb, ports: ['127.0.0.1:18081:8081']}}\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    pgweb = usage.ServiceUsage(service="pgweb", running=True, mark="ok")
+    monkeypatch.setattr(usage, "_reader", lambda _root: lambda: [TRINO.model_copy(), pgweb])
+    usage.Watch(tmp_path).look()
+
+    seen = usage.last_seen(tmp_path)
+    assert seen and seen.project == "shop"
+    pages_of = {service.service: service.page for service in seen.services}
+    assert pages_of["trino"] is None
+    page = pages_of["pgweb"]
+    assert page and (page.title, page.port, page.open_to_others) == ("pgweb", 18081, False)

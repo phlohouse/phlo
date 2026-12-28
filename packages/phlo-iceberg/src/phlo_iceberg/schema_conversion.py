@@ -189,7 +189,7 @@ def pandera_to_iceberg(
     fields: list[NestedField] = []
     next_field_id = start_field_id
     user_field_count = 0
-    logger.info(
+    logger.debug(
         "iceberg_schema_conversion_started",
         schema_name=pandera_schema.__name__,
         start_field_id=start_field_id,
@@ -278,7 +278,7 @@ def pandera_to_iceberg(
         )
     )
 
-    logger.info(
+    logger.debug(
         "iceberg_schema_conversion_finished",
         schema_name=pandera_schema.__name__,
         total_field_count=len(fields),

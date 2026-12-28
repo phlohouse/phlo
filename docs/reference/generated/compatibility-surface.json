@@ -15314,7 +15314,7 @@
     "cli_commands": 273,
     "entry_point_groups": 14,
     "entry_points": 69,
-    "hook_event_types": 11,
+    "hook_event_types": 12,
     "http_routes": 332,
     "python_api_names": 59
   },
@@ -15430,7 +15430,8 @@
       "SchemaMigrationEvent",
       "ServiceLifecycleEvent",
       "TelemetryEvent",
-      "TransformEvent"
+      "TransformEvent",
+      "WorkEvent"
     ]
   },
   "http": [

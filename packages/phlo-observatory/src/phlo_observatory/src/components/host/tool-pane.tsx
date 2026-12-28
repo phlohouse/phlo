@@ -5,7 +5,7 @@ import { CommandLine } from '@/components/activity/command-line'
 import { ByAdmins } from '@/components/host/ask-block'
 import { HostProgress } from '@/components/host/change-dialog'
 import { NotSeen } from '@/components/host/not-seen'
-import { OpenTool, ToolDown, useAddress } from '@/components/host/open-tool'
+import { OpenTool, ToolDown, useWebPage } from '@/components/host/open-tool'
 import { ToolChanges } from '@/components/host/tool-change'
 import { Button } from '@/components/ui/button'
 import { FactStrip } from '@/components/ui/facts'
@@ -91,7 +91,7 @@ export function ToolPane({
 }
 
 function Facts({ tool }: { tool: Tool }) {
-  const address = useAddress(tool)
+  const address = useWebPage(tool.service)?.address
   return (
     <FactStrip
       items={[

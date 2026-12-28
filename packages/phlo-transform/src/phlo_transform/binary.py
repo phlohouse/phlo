@@ -134,7 +134,7 @@ def find_binary(project_root: Path, settings: TransformSettings) -> Path | None:
         if not candidate.is_file():
             continue
         if not runs_here(candidate):
-            logger.info("phlo_transform_binary_skipped_other_platform", path=str(candidate))
+            logger.debug("phlo_transform_binary_skipped_other_platform", path=str(candidate))
             continue
         return candidate
     return None

@@ -345,7 +345,7 @@ def test_configure_endpoint_enables_and_replaces_console(
     assert phlo_observe.configure() is True
     assert phlo_observe.enabled() is True
     runtime = observe_core.runtime.get_runtime()
-    assert [getattr(drain, "name", "?") for drain in runtime.drains] == ["http"]
+    assert [getattr(drain, "name", "?") for drain in runtime.drains] == ["http", "work"]
 
 
 def test_configure_failure_contained() -> None:

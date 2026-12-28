@@ -123,7 +123,7 @@ tool:
   title: MyDB
   does: Keep small lookup tables that people edit by hand.
   group: look
-  shows: A website of its own. Nothing new in Observatory.
+  shows: A website of its own. Observatory's menu opens it.
   first: Make a table there.
   keeps: Your lookup tables are kept, and are back when you add it again.
   opens: "8080"
@@ -244,6 +244,28 @@ someone adds it. Two things make that work:
   `http://mydb:8080`. Phlo gives processes the published port instead, so
   publish it under `compose.ports`. Python packages that the process needs for
   the tool go in the tool's own `dev.packages`.
+
+### Open its web page from Observatory
+
+A tool with a port in `opens` appears in Observatory's menu under **Open a tool**, and in search. A service without a `tool` block can appear there too, if you add a `web_page` block:
+
+```yaml
+web_page:
+  title: MyDB
+  port: 8081                     # the port inside the container
+```
+
+| Key | What to write |
+| --- | --- |
+| `title` | The name people know it by. Leave it out for a tool, because the tool's card already has it. |
+| `port` | The port of the page inside the container. Publish it under `compose.ports`. Leave it out for a tool. |
+| `path` | Optional. Where the page is, if that is not `/`. |
+| `first` | Optional. What someone has to do there first, such as the name to sign in with. Leave it out for a tool. |
+| `password` | Optional. The setting under `env_vars` with the password that signs someone in. Observatory links to it. |
+| `public_url` | Optional. The setting under `env_vars` with the page's full address. Use it when a project gives the page a domain name. |
+| `inside` | Optional. `true` if Observatory may show the page beside its own pages. Check this first. Some HTTP headers stop a page from showing inside another page. A page that sends `X-Frame-Options`, or `frame-ancestors` in its `Content-Security-Policy`, stays empty there. |
+
+A tool needs the `web_page` block only for `path`, `password`, `public_url` and `inside`. Observatory finds the port that the project chose, and uses `https` for a service with a [certificate](secure-the-stack.md). People on another computer get a link only if the port is open to them.
 
 ### Say that only the stack may reach it
 

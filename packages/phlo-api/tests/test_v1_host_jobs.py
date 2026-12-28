@@ -223,7 +223,23 @@ def test_the_services_are_read_once_someone_looks(root):
     assert (root / usage._MARK).exists()
     now = datetime.now(UTC)
     service = usage.ServiceUsage(
-        service="trino", running=True, mark="ok", since=now, memory_bytes=5
+        service="trino",
+        running=True,
+        mark="ok",
+        since=now,
+        memory_bytes=5,
+        page=usage.ServicePage(
+            title="Trino",
+            port=1,
+            path="/",
+            scheme="http",
+            open_to_others=False,
+            public_url=None,
+            first=None,
+            password=None,
+            inside=True,
+            own=False,
+        ),
     )
     seen = usage.Usage(seen_at=now, services=[service])
     file = root / store.RECORDS / "services.json"

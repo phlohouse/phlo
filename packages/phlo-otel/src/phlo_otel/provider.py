@@ -17,8 +17,12 @@ from __future__ import annotations
 import atexit
 import importlib
 import os
+import random
 import socket
 import threading
+from collections.abc import Generator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any, cast
 
 from phlo.config import get_settings
@@ -63,6 +67,10 @@ BatchSpanProcessor = cast(
     Any,
     importlib.import_module("opentelemetry.sdk.trace.export"),
 ).BatchSpanProcessor
+IdGenerator = cast(
+    Any,
+    importlib.import_module("opentelemetry.sdk.trace.id_generator"),
+).IdGenerator
 Meter = Any
 Tracer = Any
 
@@ -71,9 +79,39 @@ _logger_provider: LoggerProvider | None = None
 _tracer_provider: TracerProvider | None = None
 _meter_provider: MeterProvider | None = None
 
+# The trace and span id that the next span is to have, when its work already has ids.
+_given_ids: ContextVar[tuple[int | None, int | None]] = ContextVar(
+    "phlo_otel_given_ids", default=(None, None)
+)
+
 INSTRUMENTATION_NAME = "phlo"
 INSTRUMENTATION_VERSION = "0.1.0"
 PACKAGE_NAME = "phlo-otel"
+
+
+class _GivenIds(IdGenerator):
+    """Random ids, except for a span whose ids are given with :func:`span_ids`."""
+
+    def generate_span_id(self) -> int:
+        """The given span id, or a random one."""
+        return _given_ids.get()[1] or random.randrange(1, 1 << 64)
+
+    def generate_trace_id(self) -> int:
+        """The given trace id, or a random one."""
+        return _given_ids.get()[0] or random.randrange(1, 1 << 128)
+
+
+@contextmanager
+def span_ids(trace_id: int | None, span_id: int | None) -> Generator[None]:
+    """Give the span started in this block these ids instead of random ones.
+
+    A span's trace id counts only when it has no parent.
+    """
+    token = _given_ids.set((trace_id, span_id))
+    try:
+        yield
+    finally:
+        _given_ids.reset(token)
 
 
 def _build_resource_attributes() -> dict[str, str]:
@@ -195,7 +233,7 @@ def _ensure_initialized() -> None:
 
         tracer_provider = None
         if _traces_export_enabled():
-            tracer_provider = TracerProvider(resource=resource)
+            tracer_provider = TracerProvider(resource=resource, id_generator=_GivenIds())
             tracer_provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
             trace.set_tracer_provider(tracer_provider)
 
@@ -214,7 +252,7 @@ def _ensure_initialized() -> None:
         _tracer_provider = tracer_provider
         _meter_provider = meter_provider
         _initialized = True
-        logger.info(
+        logger.debug(
             "otel_initialized",
             service_name=resource_attributes[SERVICE_NAME],
             service_namespace=resource_attributes["service.namespace"],

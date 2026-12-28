@@ -48,6 +48,10 @@ compose:
     retries: 3
     start_period: 30s
 
+web_page:
+  title: Observatory
+  port: 3000
+
 env_vars:
   OBSERVATORY_PORT:
     default: 3001

@@ -6,6 +6,7 @@ import {
   CodeIcon,
   CornerDownLeftIcon,
   DatabaseIcon,
+  ExternalLinkIcon,
   FileOutputIcon,
   FileWarningIcon,
   GitBranchIcon,
@@ -27,11 +28,13 @@ import { Said } from '@/components/ui/notice'
 import { Button } from '@/components/ui/button'
 import { BareInput } from '@/components/ui/input'
 import { usePanes } from '@/lib/panes/context'
+import { shutWords } from '@/lib/web-pages'
 import { useActionPermission } from './action-availability'
 import { pageKey } from './nav-items'
 import type { NavigateOptions } from '@tanstack/react-router'
 import type { NavArea } from './nav-items'
 import type { Env } from '@/lib/data/types'
+import type { WebPage } from '@/lib/web-pages'
 
 type Cmd = {
   id: string
@@ -44,11 +47,16 @@ type Cmd = {
     | 'Notebooks'
     | 'Actions'
     | 'Pages'
+    | 'Tools'
   label: string
   mono?: boolean
   hint?: string
   icon: React.ReactNode
   run: (nav: (to: NavigateOptions) => void) => void
+  /** The address of another tool, which gets a tab of its own unless it goes beside a page. */
+  outside?: string
+  /** It has no page of Observatory to put beside another. */
+  alone?: boolean
 }
 
 const PaletteContext = React.createContext<{
@@ -67,10 +75,13 @@ export const useCommandPalette = () => React.useContext(PaletteContext)
 export function CommandPaletteProvider({
   env,
   menu,
+  tools = [],
   children,
 }: {
   env: Env
   menu: Array<NavArea>
+  /** The other tools that have a web page. */
+  tools?: Array<WebPage>
   children: React.ReactNode
 }) {
   const [open, setOpen] = React.useState(false)
@@ -101,6 +112,7 @@ export function CommandPaletteProvider({
         key={env}
         env={env}
         menu={menu}
+        tools={tools}
         open={open}
         beside={beside}
         onOpenChange={setOpen}
@@ -192,6 +204,31 @@ const icon = (Icon: typeof CodeIcon) => (
   </span>
 )
 
+const canGoBeside = ({ group, alone }: Cmd) => group !== 'Actions' && !alone
+
+/** One that is down leads to where someone can start it. */
+function openTool(env: Env, tool: WebPage): Cmd {
+  const { service, title, address, shut } = tool
+  return {
+    id: `tool:${service}`,
+    group: 'Tools',
+    label: `Open ${title}`,
+    hint: shutWords(tool) ?? 'In a new tab',
+    icon: icon(ExternalLinkIcon),
+    ...(shut || !address
+      ? {
+          run: (nav) =>
+            nav({ to: '/services', search: { env, pick: service } }),
+        }
+      : {
+          outside: address,
+          alone: !tool.inside,
+          run: (nav) =>
+            nav({ to: '/open/$service', params: { service }, search: { env } }),
+        }),
+  }
+}
+
 /** The saved queries and notebooks, where the project has pages for them. */
 function useWork(env: Env, menu: Array<NavArea>, open: boolean) {
   const pages = menu.flatMap((area) => area.pages.map((page) => page.to))
@@ -278,12 +315,14 @@ function Highlight({ text, q }: { text: string; q: string }) {
 function CommandPalette({
   env,
   menu,
+  tools,
   open,
   beside,
   onOpenChange,
 }: {
   env: Env
   menu: Array<NavArea>
+  tools: Array<WebPage>
   open: boolean
   /** Opens what is picked beside the page that is there. */
   beside: boolean
@@ -388,17 +427,15 @@ function CommandPalette({
   const all = React.useMemo(
     () => [
       ...buildCommands(env, menu, canBranch, canSetUp, canAsk),
+      ...tools.map((tool) => openTool(env, tool)),
       ...targets,
       ...work,
     ],
-    [targets, work, env, menu, canBranch, canSetUp, canAsk],
+    [targets, work, env, menu, tools, canBranch, canSetUp, canAsk],
   )
   const results = React.useMemo(
     () =>
-      matching(
-        beside ? all.filter(({ group }) => group !== 'Actions') : all,
-        q.trim().toLowerCase(),
-      ),
+      matching(beside ? all.filter(canGoBeside) : all, q.trim().toLowerCase()),
     [q, all, beside],
   )
   const activeIndex = results.length ? Math.min(active, results.length - 1) : -1
@@ -421,10 +458,11 @@ function CommandPalette({
     if (!c) return
     onOpenChange(false)
     // An action opens a dialog on a page, so it is no page to put beside another.
-    if (next && panes && c.group !== 'Actions')
+    if (next && panes && canGoBeside(c))
       c.run((to) => {
         panes.openBeside(router.buildLocation(to).href)
       })
+    else if (c.outside) window.open(c.outside, '_blank', 'noopener')
     else c.run((to) => void navigate(to))
   }
 
@@ -464,7 +502,7 @@ function CommandPalette({
               placeholder={
                 beside
                   ? 'Open a page, table, query or notebook beside this one'
-                  : 'Search pages, tables, queries and notebooks'
+                  : 'Search pages, tables, queries and tools'
               }
               aria-label="Search"
               className="h-12 flex-1 text-[15px]"

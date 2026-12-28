@@ -11,6 +11,11 @@ gitignore:
   - dagster/schedules/
   - dagster/logs/
 
+web_page:
+  title: Dagster
+  port: 3000
+  inside: true
+
 image: ghcr.io/phlohouse/phlo-dagster:0.20.0
 build:
   context: .

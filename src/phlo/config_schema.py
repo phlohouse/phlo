@@ -1347,6 +1347,9 @@ class ProjectConfig(BaseModel):
     # The process on this machine that restarts and changes services when Observatory
     # asks; false keeps it off, and those pages then show the command instead.
     helper: bool = Field(default=True, strict=True)
+    # Observatory and the tools of a puddle also by name, such as
+    # http://observatory.phlo.localhost. The helper serves them; false keeps that off.
+    names: bool = Field(default=True, strict=True)
     # How a change to a model goes live.
     changes: ChangesConfig = Field(default_factory=ChangesConfig)
     # A shell on this machine from a page. Off, because it can do all that its owner can.
