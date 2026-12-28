@@ -11,6 +11,9 @@ a ``priority``. For each file the matching parser with the highest priority
 wins; an installed package beats the built-in parser for the same type by
 declaring a higher priority. A source can also name the parser to use for a
 glob with ``parsers=``.
+
+A parser that knows what the files hold can also fill tables of its own: see
+:class:`FilledTable`.
 """
 
 from __future__ import annotations
@@ -69,6 +72,24 @@ class ChildFile:
     media_type: str | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class FilledTable:
+    """A table that a parser fills from every file it reads.
+
+    A parser lists them in ``tables`` and returns the rows of one file in
+    ``Parsed.tables``. ``schema`` is a pyarrow schema of the parser's own
+    columns; phlo-files adds which file and which row of it a row came from.
+
+    The table is what the files say now, so it is loaded whole each time. It
+    stays as it was while any file that the parser reads cannot be read, so
+    ``parse`` must raise for a file whose rows would be wrong or missing.
+    """
+
+    name: str
+    schema: Any
+    description: str | None = None
+
+
 @dataclass(slots=True)
 class Parsed:
     """The result of parsing one file.
@@ -81,6 +102,7 @@ class Parsed:
     metadata: dict[str, Any] = field(default_factory=dict)
     parts: Iterable[Part] = ()
     children: list[ChildFile] = field(default_factory=list)
+    tables: Mapping[str, Iterable[Mapping[str, Any]]] = field(default_factory=dict)
 
 
 @runtime_checkable
@@ -123,6 +145,11 @@ class FileParser(Protocol):
 
 class ParserError(ValueError):
     """A parser is missing, invalid or named twice."""
+
+
+def filled_tables(parser: FileParser) -> tuple[FilledTable, ...]:
+    """Return the tables a parser fills; most fill none."""
+    return tuple(getattr(parser, "tables", ()))
 
 
 def _matches_media_type(declared: frozenset[str], media_type: str) -> bool:
@@ -182,14 +209,22 @@ class ParserRegistry:
         return sorted(self._parsers)
 
     def get(self, name: str) -> FileParser:
-        """Return the parser with this name or raise ParserError listing the installed ones."""
-        try:
+        """Return the parser with this name or raise ParserError listing the installed ones.
+
+        ``name:choice`` asks the parser called ``name`` for the variant that
+        its ``choose`` method knows as ``choice``.
+        """
+        if name in self._parsers:
             return self._parsers[name]
-        except KeyError:
-            installed = ", ".join(self.names()) or "none"
-            raise ParserError(
-                f"No file parser named {name!r} is installed. Installed parsers: {installed}."
-            ) from None
+        base, _, choice = name.partition(":")
+        choose = getattr(self._parsers.get(base), "choose", None)
+        if choice and choose is not None:
+            parser = self._parsers[name] = _validate(choose(choice), f"parser {base!r}")
+            return parser
+        installed = ", ".join(self.names()) or "none"
+        raise ParserError(
+            f"No file parser named {name!r} is installed. Installed parsers: {installed}."
+        )
 
     def choose(
         self, file: FileInfo, overrides: Mapping[str, str] | None = None

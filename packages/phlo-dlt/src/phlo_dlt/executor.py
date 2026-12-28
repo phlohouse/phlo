@@ -105,6 +105,7 @@ from phlo.run_evidence.redaction import safe_error_summary
 from phlo_dlt.contract_coverage import detect_dropped_source_columns
 from phlo_dlt.dlt_helpers import (
     DltStagingError,
+    DltStagingResult,
     apply_data_interval,
     apply_validation_schema_hints,
     change_tracking_policy,
@@ -112,9 +113,11 @@ from phlo_dlt.dlt_helpers import (
     extract_to_parquet,
     inject_metadata_columns,
     merge_to_table_store,
+    one_load_at_a_time,
     rows_as_resource,
     validate_interval_options,
     validate_merge_config,
+    with_no_rows,
 )
 from phlo_dlt.evidence import (
     EVIDENCE_PROVIDER,
@@ -938,6 +941,12 @@ class DltIngester(BaseIngester):
             return {}
         return load_source_state(pipeline_name, table_name, branch_name)
 
+    def _empty_when_replacing(self, staged: DltStagingResult) -> DltStagingResult:
+        """Turn a load of no rows into one that empties the table, when rows replace it whole."""
+        if staged.parquet_paths or self.merge_strategy != "replace":
+            return staged
+        return with_no_rows(staged, self.table_store, self.table_config)
+
     def run_ingestion(
         self,
         partition_key: str | None,
@@ -964,7 +973,20 @@ class DltIngester(BaseIngester):
             ```
 
         """
-        parameters = parameters or {}
+        partition_date = partition_key or "unpartitioned"
+        pipeline_identity = self.table_config.asset_key or self.table_config.table_name
+        pipeline_name = f"{pipeline_identity}_{partition_date.replace('-', '_')}"
+        with one_load_at_a_time(pipeline_name, self.logger):
+            return self._load(partition_key, parameters or {}, partition_date, pipeline_name)
+
+    def _load(
+        self,
+        partition_key: str | None,
+        parameters: dict[str, Any],
+        partition_date: str,
+        pipeline_name: str,
+    ) -> DltIngestionResult:
+        """Do what ``run_ingestion`` says, while no other run uses the same staging folder."""
         routing = routing_from_context(self.context)
         branch_name = parameters.get("branch_name", "main")
         target_branch_name = parameters.get("target_branch_name", branch_name)
@@ -977,9 +999,6 @@ class DltIngester(BaseIngester):
         attempt = _ingestion_attempt(raw_attempt)
         correlation_attempt = attempt if attempt is not None else 1
 
-        partition_date = partition_key or "unpartitioned"
-        pipeline_identity = self.table_config.asset_key or self.table_config.table_name
-        pipeline_name = f"{pipeline_identity}_{partition_date.replace('-', '_')}"
         group_name = self.table_config.group_name
 
         # Emission Setup
@@ -1077,6 +1096,7 @@ class DltIngester(BaseIngester):
                     raise schema_change_error(
                         violation, table_name=self.table_config.full_table_name, mode=mode
                     ) from staging_exc
+                staged = self._empty_when_replacing(staged)
                 parquet_paths = staged.parquet_paths
                 dlt_elapsed = staged.elapsed_seconds
                 _note_extracted(extract_stage, parquet_paths)

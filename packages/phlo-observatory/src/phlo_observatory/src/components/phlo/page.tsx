@@ -25,7 +25,7 @@ export function PageHeader({
   crumbs?: Array<{
     label: string
     to: string
-    search?: { kind: 'file' } | { show: 'assistant' }
+    search?: { kind: 'file' } | { show: 'assistant' } | { tab: 'workbooks' }
   }>
   actions?: React.ReactNode
   className?: string

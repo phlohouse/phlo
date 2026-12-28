@@ -512,13 +512,21 @@ async def _shown(request: Request, env: Environment, spec: CsvTable) -> FileTabl
 
 
 async def _relation_taken(env: Environment, target: EnvironmentTarget, table: str) -> bool:
-    try:
+    async def listed() -> bool:
         known = await engine_columns.read_columns(env, target)
+        return any(relation.split(".")[-1] == table for relation in known)
+
+    taken = False
+    try:
+        taken = await listed()
+        if taken:
+            # The list is kept for minutes, and the table may have been dropped since.
+            engine_columns.forget()
+            taken = await listed()
     # reason: the assets are asked too, so this only finds tables made by hand.
     except Exception:  # noqa: BLE001
         logger.info("relations_not_known", exc_info=True)
-        return False
-    return any(relation.split(".")[-1] == table for relation in known)
+    return taken
 
 
 # -- routes ----------------------------------------------------------------------------------

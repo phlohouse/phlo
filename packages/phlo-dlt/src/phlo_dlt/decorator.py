@@ -397,7 +397,9 @@ def phlo_ingestion(
           is ``"drop_extra"``.
         - `allow_empty` decides whether a run whose source returns no rows
           succeeds as an empty load (status ``no_data``: 0 rows, the table is
-          left unchanged and the asset's checks still run) or fails. Omitted,
+          left unchanged and the asset's checks still run) or fails. With
+          ``merge_strategy="replace"`` a source that yields no rows empties the
+          table instead, and only one that returns None leaves it. Omitted,
           partitioned and interval ingestion accept an empty run, since quiet
           days are normal, and unpartitioned ingestion fails. Failed DLT loader
           jobs always fail the run.
@@ -405,6 +407,8 @@ def phlo_ingestion(
           schema-policy support. ``"additive"`` permits new nullable columns;
           ``"drop_extra"`` explicitly discards extra source columns. Providers
           without support retain their defaults and reject non-default policies.
+          With ``merge_strategy="replace"`` a column added to the declared schema
+          is added to the table under ``"strict"`` too.
         - `on_schema_change` chooses what happens when the source schema drifts
           from the existing table, enforced with DLT schema contracts on the
           resource and the matching `schema_policy` on the table store.

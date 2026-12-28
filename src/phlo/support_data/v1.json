@@ -31,6 +31,7 @@
       {"name": "phlo-files", "version": "0.2.0"},
       {"name": "phlo-fivetran", "version": "0.2.0"},
       {"name": "phlo-reports", "version": "0.1.0"},
+      {"name": "phlo-stencil", "version": "0.1.0"},
       {"name": "phlo-snowflake", "version": "0.1.0"},
       {"name": "phlo-bigquery", "version": "0.1.0"},
       {"name": "phlo-databricks", "version": "0.1.0"},
@@ -203,6 +204,7 @@
         "service:dbos-worker",
         "package:phlo-fivetran",
         "package:phlo-reports",
+        "package:phlo-stencil",
         "package:phlo-snowflake",
         "package:phlo-bigquery",
         "package:phlo-databricks",
@@ -521,6 +523,17 @@
       "evidence": [
         "packages/phlo-reports/pyproject.toml",
         "packages/phlo-reports/tests"
+      ]
+    },
+    {
+      "name": "phlo-stencil",
+      "scope": "outside_v1",
+      "target_status": "preview",
+      "current_maturity": "preview",
+      "reason": "Excel workbooks as a source: a file parser that loads the cells, lists and tables a stencil marks into typed tables, refuses a workbook that does not fit, and leaves the tables as they were until it is corrected.",
+      "evidence": [
+        "packages/phlo-stencil/pyproject.toml",
+        "packages/phlo-stencil/tests"
       ]
     },
     {

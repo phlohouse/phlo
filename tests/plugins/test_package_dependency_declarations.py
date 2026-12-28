@@ -28,6 +28,8 @@ ALLOWED_PROVIDER_EDGES = {
     ("phlo-openmetadata", "phlo-pandera"),
     ("phlo-pandera", "phlo-trino"),
     ("phlo-polaris", "phlo-postgres"),
+    # It is a file parser, and phlo-files defines what those are.
+    ("phlo-stencil", "phlo-files"),
     ("phlo-testing", "phlo-dbt"),
     ("phlo-testing", "phlo-iceberg"),
     ("phlo-testing", "phlo-nessie"),

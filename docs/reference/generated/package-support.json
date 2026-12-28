@@ -1,5 +1,5 @@
 {
-  "package_count": 57,
+  "package_count": 58,
   "packages": [
     {
       "current_maturity": "alpha",
@@ -474,6 +474,15 @@
       "default_install": false,
       "description": "Snowflake as a Phlo query engine and a warehouse pipelines read from and write to",
       "name": "phlo-snowflake",
+      "scope": "outside_v1",
+      "status": "preview",
+      "version": "0.1.0"
+    },
+    {
+      "current_maturity": "preview",
+      "default_install": false,
+      "description": "Excel workbooks for Phlo: load the cells and tables of a workbook into typed tables, as a stencil says where they are",
+      "name": "phlo-stencil",
       "scope": "outside_v1",
       "status": "preview",
       "version": "0.1.0"

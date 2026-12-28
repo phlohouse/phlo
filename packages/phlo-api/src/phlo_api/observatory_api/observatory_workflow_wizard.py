@@ -19,7 +19,7 @@ WORKFLOW_WIZARD_PLUGIN_TYPES = (
     "resource_provider",
     "service",
 )
-SOURCE_KIND_FLOWS = ("csv-table", "file-upload", "fields")
+SOURCE_KIND_FLOWS = ("csv-table", "workbooks", "file-upload", "fields")
 # Fields every form-based source contribution declares, so the authoring
 # request can name its target without knowing the provider.
 SOURCE_KIND_TARGET_FIELDS = ("domain", "table_name", "unique_key")

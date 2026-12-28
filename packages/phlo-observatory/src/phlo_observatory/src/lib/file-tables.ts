@@ -37,7 +37,7 @@ export const typeNames: Record<ColumnType, string> = {
 /** "orders_2026-12.csv" is about "orders". */
 export function suggestedName(filename: string) {
   const plain = filename
-    .replace(/\.csv$/i, '')
+    .replace(/\.(?:csv|xls[xm])$/i, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/(?:_?\d+)+$/, '')

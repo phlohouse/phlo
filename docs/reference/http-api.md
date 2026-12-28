@@ -16,7 +16,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 - `http://localhost:4000/docs` shows the parameters and answers of each one, and lets you try it.
 - The API is alpha: it can still change between releases. The [stability policy](stability-policy.md) has the rules.
 
-## Endpoints (348)
+## Endpoints (360)
 
 ### action-availability
 
@@ -735,6 +735,28 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | --- | --- |
 | `GET /api/v1/wap/runs` | List the runs that check rows on a branch before they are published. |
 | `POST /api/v1/wap/runs/{logical_run_id}/approval` | Approve or reject the candidate a held WAP run is waiting on. |
+
+### workbook-editor
+
+| Request | What it does |
+| --- | --- |
+| `GET /api/v1/workbook-editor/{path}` | A file of the page that marks the values on a workbook. |
+
+### workbooks
+
+| Request | What it does |
+| --- | --- |
+| `GET /api/v1/workbooks` | The layouts that the project knows. |
+| `POST /api/v1/workbooks/look` | Read a workbook and draw it. Nothing is kept. |
+| `DELETE /api/v1/workbooks/{name}` | Take the tables back, with the layout and the workflow. The workbooks are kept. |
+| `GET /api/v1/workbooks/{name}` | One layout, with its workbooks and what is wrong with each. |
+| `POST /api/v1/workbooks/{name}` | Keep a new layout and its first workbook, and write the workflow that loads them. |
+| `PUT /api/v1/workbooks/{name}` | Change where the values are. The workbooks are all read again on the next load. |
+| `POST /api/v1/workbooks/{name}/files` | Put a workbook in the layout's folder. It is read on the next load. |
+| `GET /api/v1/workbooks/{name}/files/{filename}` | A workbook of the folder, drawn, with its rows or with what is wrong with it. |
+| `GET /api/v1/workbooks/{name}/files/{filename}/content` | The workbook itself, as it is in the folder. |
+| `POST /api/v1/workbooks/{name}/files/{filename}/set-aside` | Move a workbook out of the folder. Its rows go with the next load; the file is kept. |
+| `POST /api/v1/workbooks/{name}/load` | Load the folder now, with what is built from it, once the orchestrator knows about it. |
 
 ## Legacy route replacements
 

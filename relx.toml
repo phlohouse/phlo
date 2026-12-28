@@ -47,6 +47,7 @@ packages = [
     "phlo-files",
     "phlo-fivetran",
     "phlo-reports",
+    "phlo-stencil",
     "phlo-snowflake",
     "phlo-bigquery",
     "phlo-databricks",
@@ -421,7 +422,7 @@ range = ">={version},<{next_minor}"
 
 [[workspace.dependencies.rules]]
 dependency = "phlo-files"
-dependents = ["packages/phlo-api"]
+dependents = ["packages/phlo-api", "packages/phlo-stencil"]
 when = "dependency_selected"
 range = ">={version},<{next_minor}"
 
@@ -433,6 +434,12 @@ range = ">={version},<{next_minor}"
 
 [[workspace.dependencies.rules]]
 dependency = "phlo-reports"
+dependents = ["packages/phlo-api"]
+when = "dependency_selected"
+range = ">={version},<{next_minor}"
+
+[[workspace.dependencies.rules]]
+dependency = "phlo-stencil"
 dependents = ["packages/phlo-api"]
 when = "dependency_selected"
 range = ">={version},<{next_minor}"

@@ -148,6 +148,13 @@ def test_a_name_is_used_once(lake, monkeypatch):
     assert not (lake.root / "inbox/by_hand").exists()
 
 
+def test_the_name_of_a_dropped_table_is_free_at_once(lake, monkeypatch):
+    """The list of tables is kept for minutes, so it can still name one that is gone."""
+    kept = AsyncMock(side_effect=[{"raw.orders": {}}, {}])
+    monkeypatch.setattr(engine_columns, "read_columns", kept)
+    assert _create(lake).status_code == 201
+
+
 @pytest.mark.parametrize("trouble", ["type", "reload"])
 def test_nothing_half_made_is_left_in_the_project(lake, trouble):
     if trouble == "type":

@@ -29,6 +29,7 @@ Capability Types:
     - ``alert_destination`` / ``alert_source``: Where opt-in alerts go and what raises them
     - ``export_destination``: Where ``@phlo.export`` sets are delivered (buckets, SFTP, tables)
     - ``report_renderer``: Draws the project's ``reports/`` as pages
+    - ``workbook_reader``: Reads and draws spreadsheets by the layouts that the project keeps
     - ``quality_backend``: Data quality validation
     - ``schema_migrator``: Schema evolution management
     - ``maintenance_read_model``: Maintenance status tracking
@@ -330,6 +331,7 @@ from phlo.capabilities.specs import (
     SqlWriteSpec,
     TableStoreSpec,
     WatchSpec,
+    WorkbookReaderSpec,
     WorkflowAuthoringSpec,
     WorkflowValidationSpec,
     is_blocking_severity,
@@ -551,6 +553,7 @@ __all__ = [
     "DataInterval",
     "RuntimeContext",
     "RuntimeRouting",
+    "WorkbookReaderSpec",
     "WorkflowApplyAction",
     "WorkflowAuthoringProvider",
     "WorkflowAuthoringSpec",

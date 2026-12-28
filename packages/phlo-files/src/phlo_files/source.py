@@ -12,6 +12,9 @@ Both stages compare the location with what they loaded last time and touch
 only new, changed or deleted files. A file whose size and modified time are
 unchanged is not read at all; one whose bytes hash to the same version is
 not parsed again.
+
+A parser can also fill tables of its own. Those hold what the files say now, so
+each load reads every file of that parser again and replaces the whole table.
 """
 
 from __future__ import annotations
@@ -27,10 +30,19 @@ from pathlib import Path
 from typing import Any
 
 import pyarrow as pa
+from phlo.exceptions import PhloConfigError
 from phlo.operations.load_positions import position_to_read, position_to_write
 
 from phlo_files.locations import ListedFile, Location, matches, media_type_for, open_location
-from phlo_files.parsing import FileInfo, FileParser, Parsed, ParserRegistry, iter_parts
+from phlo_files.parsing import (
+    FileInfo,
+    FileParser,
+    FilledTable,
+    Parsed,
+    ParserRegistry,
+    filled_tables,
+    iter_parts,
+)
 from phlo_files.secrets import SecretLookup, project_root
 from phlo_files.state import StateFile
 
@@ -77,6 +89,15 @@ CONTENT_SCHEMA = pa.schema(
     ]
 )
 
+# Which file, and which row of it, a row of a parser's own table came from.
+ORIGIN_COLUMNS = (
+    pa.field("row_key", pa.string(), nullable=False),
+    pa.field("file_id", pa.string()),
+    pa.field("file_path", pa.string()),
+    pa.field("file_version", pa.string()),
+    pa.field("file_row", pa.int64()),
+)
+
 # Statuses in the catalogue.
 PARSED = "parsed"
 UNPARSED = "unparsed"
@@ -91,6 +112,11 @@ UNREADABLE = "unreadable"
 def file_id(source: str, path: str) -> str:
     """Return the stable id of a file: the same path in the same source keeps its id."""
     return hashlib.sha256(f"{source}\0{path}".encode()).hexdigest()[:32]
+
+
+def table_part(table: str) -> str:
+    """Name the state that a parser's own table keeps."""
+    return f"table_{table}"
 
 
 def _now() -> datetime:
@@ -212,6 +238,7 @@ class FilesSource:
         """Return a key naming changes not loaded yet, or None when up to date."""
         catalogue = self._state("catalogue").load()
         content = self._state("content").load()
+        has_content = self.has_content()
         location = self.open()
         try:
             listing = self.listed(location)
@@ -232,8 +259,14 @@ class FilesSource:
         behind = sorted(
             path
             for path, entry in catalogue.items()
-            if entry.get("status") == PARSED and content.get(path) != _reading(entry)
+            if has_content
+            and entry.get("status") == PARSED
+            and content.get(path) != _reading(entry)
         )
+        for parser, table in self.filled():
+            files = self._filled_from(parser, catalogue)
+            if files and files != self._state(table_part(table.name)).load():
+                behind.append(table_part(table.name))
         if any(self._read_differently(item, catalogue) for item in listing if item.path in known):
             behind.append("parsers")
         behind += opened
@@ -422,14 +455,7 @@ class FilesSource:
     ) -> Iterator[tuple[FileInfo, Mapping[str, Any]]]:
         for child, entry in previous.items():
             if child.startswith(f"{path}#") and entry.get("status") not in (DELETED, TOO_LARGE):
-                yield (
-                    FileInfo(
-                        path=child,
-                        name=str(entry.get("name") or posixpath.basename(child)),
-                        media_type=str(entry.get("media_type") or media_type_for(child)),
-                    ),
-                    entry,
-                )
+                yield _info(child, entry), entry
 
     def _other_parser(self, info: FileInfo, entry: Mapping[str, Any]) -> bool:
         parser = self.registry.choose(info, self.config.parsers)
@@ -487,6 +513,7 @@ class FilesSource:
             "media_type": visit.info.media_type,
             "parser": parser_name,
             "parser_version": parser_version,
+            "error": error,
         }
         return {
             "file_id": file_id(self.config.name, visit.path),
@@ -593,12 +620,7 @@ class FilesSource:
             entry = catalogue.get(path) or {}
             if entry.get("status") != PARSED:
                 continue
-            info = FileInfo(
-                path=path,
-                name=str(entry.get("name") or posixpath.basename(path)),
-                media_type=str(entry.get("media_type") or media_type_for(path)),
-                size=len(payload),
-            )
+            info = _info(path, entry, len(payload))
             parser = self.registry.get(str(entry["parser"]))
             wanted = path in pending
             try:
@@ -674,6 +696,129 @@ class FilesSource:
             "record": record,
             "extracted_at": _now(),
         }
+
+    # A parser's own tables ------------------------------------------
+
+    def filled(self) -> list[tuple[str, FilledTable]]:
+        """Return the tables that the parsers named in ``parsers`` fill, with the parser's name."""
+        named = dict.fromkeys(self.config.parsers.values())
+        return [(name, table) for name in named for table in filled_tables(self.registry.get(name))]
+
+    def has_content(self) -> bool:
+        """Whether some file can have text and rows of its own, beyond what its parser fills."""
+        fills = {glob for glob, by in self.config.parsers.items() if by in dict(self.filled())}
+        return not self.config.include or not set(self.config.include) <= fills
+
+    def _files_of(self, parser: str, catalogue: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
+        """Return the catalogued files that a parser reads or should have read."""
+        found = {}
+        for path, entry in catalogue.items():
+            if entry.get("status") == DELETED:
+                continue
+            chosen = self.registry.choose(_info(path, entry), self.config.parsers)
+            if chosen is not None and chosen.name == parser:
+                found[path] = entry
+        return found
+
+    def _filled_from(self, parser: str, catalogue: Mapping[str, Any]) -> dict[str, str]:
+        """Return the files that a parser read, with the version of each."""
+        return {
+            path: _reading(entry)
+            for path, entry in self._files_of(parser, catalogue).items()
+            if entry.get("status") == PARSED
+        }
+
+    def table_rows(self, parser: str, table: str) -> Iterator[dict[str, Any]] | None:
+        """Return every row of a parser's own table, or None while it has had no file.
+
+        Raises when a file cannot be read, because the rows returned are the
+        whole table: leaving that file out would delete its rows.
+        """
+        catalogue = self._state("catalogue", self.ref).load()
+        files = self._files_of(parser, catalogue)
+        unread = sorted(path for path, entry in files.items() if entry.get("status") != PARSED)
+        if unread:
+            first = files[unread[0]]
+            why = first.get("error") or str(first.get("status"))
+            others = f" {len(unread) - 1} more cannot be read either." if unread[1:] else ""
+            raise PhloConfigError(
+                message=f"{table} was not loaded: {unread[0]}: {why}{others}",
+                suggestions=[
+                    "Correct the file, or move it out of the folder",
+                    f"{self.config.name}_files says what is wrong with each file, in error",
+                ],
+            )
+        if not files:
+            if self._state(table_part(table), self.ref).load():
+                raise PhloConfigError(
+                    message=f"{table} was not loaded: none of its files are left in "
+                    f"{self._display or self.config.location}",
+                    suggestions=["Put a file back, or drop the table if it is no longer wanted"],
+                )
+            return None
+        return self._table_rows(table, catalogue, files)
+
+    def _table_rows(
+        self, table: str, catalogue: Mapping[str, Any], files: Mapping[str, Mapping[str, Any]]
+    ) -> Iterator[dict[str, Any]]:
+        location = self.open()
+        try:
+            for top in sorted({_top(path, catalogue) for path in files}):
+                yield from self._tree_rows(table, top, location.read(top), catalogue, files)
+        finally:
+            location.close()
+        self._pending[table_part(table)] = {path: _reading(entry) for path, entry in files.items()}
+
+    def _tree_rows(
+        self,
+        table: str,
+        top: str,
+        data: bytes,
+        catalogue: Mapping[str, Any],
+        files: Mapping[str, Mapping[str, Any]],
+    ) -> Iterator[dict[str, Any]]:
+        stack: list[tuple[str, bytes]] = [(top, data)]
+        while stack:
+            path, payload = stack.pop()
+            entry = catalogue[path]
+            info = _info(path, entry, len(payload))
+            chosen = self.registry.choose(info, self.config.parsers)
+            assert chosen is not None  # It was read when it was catalogued.
+            try:
+                parsed = chosen.parse(payload, info)
+            except Exception as exc:
+                # Changed since it was catalogued; the next run says so in the catalogue too.
+                raise PhloConfigError(message=f"{table} was not loaded: {path}: {exc}") from exc
+            if path in files:
+                version = f"{hashlib.sha256(payload).hexdigest()}-{chosen.name}-{chosen.version}"
+                identity = file_id(self.config.name, path)
+                for number, row in enumerate(parsed.tables.get(table, ()), start=1):
+                    yield {
+                        "row_key": hashlib.sha256(f"{identity}\0{number}".encode()).hexdigest()[
+                            :32
+                        ],
+                        "file_id": identity,
+                        "file_path": path,
+                        "file_version": version,
+                        "file_row": number,
+                        **row,
+                    }
+            used: set[str] = set()
+            for child in parsed.children:
+                child_path = _child_path(path, child.name, used)
+                used.add(child_path)
+                if any(p == child_path or p.startswith(child_path + "#") for p in files):
+                    stack.append((child_path, child.data))
+
+
+def _info(path: str, entry: Mapping[str, Any], size: int | None = None) -> FileInfo:
+    """Describe a catalogued file to the parsers."""
+    return FileInfo(
+        path=path,
+        name=str(entry.get("name") or posixpath.basename(path)),
+        media_type=str(entry.get("media_type") or media_type_for(path)),
+        size=size,
+    )
 
 
 def _can_read(location: Location, path: str) -> bool:

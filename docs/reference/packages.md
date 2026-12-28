@@ -46,6 +46,7 @@ Choose one. See [Orchestration](../concepts/orchestration.md).
 | [`phlo-dlt`](../../packages/phlo-dlt/README.md) | Loads what a Python function returns: from an API, for example. | [Load from an API](../guides/connect-your-first-api.md) |
 | [`phlo-sling`](../../packages/phlo-sling/README.md) | Copies tables from other databases. | [Copy tables from another database](../guides/copy-tables-from-a-database.md) |
 | [`phlo-files`](../../packages/phlo-files/README.md) | Reads files from folders, SFTP, buckets and mailboxes. | [Load files](../guides/load-files.md) |
+| [`phlo-stencil`](../../packages/phlo-stencil/README.md) | Loads Excel workbooks that share a layout into typed tables. | [Load Excel workbooks](../guides/load-excel-workbooks.md) |
 | [`phlo-kafka`](../../packages/phlo-kafka/README.md) | Reads messages from Kafka in small batches. | [Load messages from Kafka](../guides/load-from-kafka.md) |
 | [`phlo-airbyte`](../../packages/phlo-airbyte/README.md) | Runs connections in an Airbyte that you run. | [Sync Airbyte connections](../guides/sync-airbyte-connections.md) |
 | [`phlo-fivetran`](../../packages/phlo-fivetran/README.md) | Runs connections in Fivetran. | [Sync Fivetran connections](../guides/sync-fivetran-connections.md) |

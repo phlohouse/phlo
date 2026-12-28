@@ -9,6 +9,10 @@ quality checks) works as it does for ``@phlo.ingest.dlt``:
 - ``files_<name>_content`` writes ``<name>_file_content``: the text and
   table rows extracted from each file version.
 
+A parser named in ``parsers=`` can fill tables of its own, such as one for each
+kind of workbook. Each is an asset of its own, ``files_<table>``. The content
+asset is left out when such parsers read every file.
+
 By default a sensor checks the location every minute and runs both when a
 file was added, changed or deleted; ``cron=`` schedules runs as well or
 instead.
@@ -18,11 +22,13 @@ from __future__ import annotations
 
 import itertools
 import re
+from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import replace
 from datetime import timedelta
 from typing import Any, Literal, cast
 
+import pyarrow as pa
 from phlo.capabilities import AssetSpec, RunResult, RuntimeContext, WatchSpec
 from phlo.capabilities.asset_roles import FULL_REFRESH_TAG, SUPPORTED
 from phlo.capabilities.full_refresh import is_full_refresh
@@ -34,7 +40,15 @@ from phlo.exceptions import PhloConfigError
 from phlo.plugins.base import IngestionProviderPlugin, RowAssetRequest, loads_python_rows
 
 from phlo_files.locations import redact, validate_location
-from phlo_files.source import CATALOGUE_SCHEMA, CONTENT_SCHEMA, FilesSource, FilesSourceConfig
+from phlo_files.parsing import FilledTable, ParserError
+from phlo_files.source import (
+    CATALOGUE_SCHEMA,
+    CONTENT_SCHEMA,
+    ORIGIN_COLUMNS,
+    FilesSource,
+    FilesSourceConfig,
+    table_part,
+)
 
 _FILE_ASSETS: list[AssetSpec] = []
 NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,62}$")
@@ -108,24 +122,56 @@ def _watch_seconds(watch: bool | int | timedelta) -> int | None:
     return seconds
 
 
-def _split_policy(
-    policy: Mapping[str, Any] | None, what: str
-) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
-    """Route a column policy to the table or tables that have the column."""
-    if not policy:
-        return None, None
-    catalogue = {key: value for key, value in policy.items() if key in CATALOGUE_SCHEMA.names}
-    content = {key: value for key, value in policy.items() if key in CONTENT_SCHEMA.names}
-    unknown = set(policy) - set(catalogue) - set(content)
-    if unknown:
+def _pii_for(pii: Mapping[str, Any] | None, columns: Sequence[str]) -> dict[str, Any] | None:
+    """Return the part of the ``pii`` policy about a table's own columns."""
+    return {key: value for key, value in (pii or {}).items() if key in columns} or None
+
+
+def _refuse_unknown_pii(pii: Mapping[str, Any] | None, tables: Mapping[str, Sequence[str]]) -> None:
+    known = {column for columns in tables.values() for column in columns}
+    if unknown := sorted(set(pii or {}) - known):
         raise PhloConfigError(
-            message=f"files: {what} names {sorted(unknown)[0]!r}, which neither table has",
+            message=f"files: pii names {unknown[0]!r}, which none of the tables has",
             suggestions=[
-                f"Catalogue columns: {', '.join(CATALOGUE_SCHEMA.names)}",
-                f"Content columns: {', '.join(CONTENT_SCHEMA.names)}",
+                f"Columns of {table}: {', '.join(cols)}" for table, cols in tables.items()
             ],
         )
-    return catalogue or None, content or None
+
+
+def _checked_tables(source: FilesSource) -> list[tuple[str, FilledTable]]:
+    """Return the tables that this source's parsers fill, refusing ones that would clash."""
+    try:
+        filled = source.filled()
+    except ParserError as exc:
+        raise PhloConfigError(message=f"files: {exc}") from exc
+    names = Counter(table.name for _, table in filled)
+    own = {f"{source.config.name}_files", f"{source.config.name}_file_content"}
+    for _, table in filled:
+        if names[table.name] > 1 or table.name in own:
+            raise PhloConfigError(
+                message=f"files: {source.config.name} would fill the table {table.name} twice",
+                suggestions=["Name each parser that fills it in parsers= only once"],
+            )
+        if taken := {field.name for field in ORIGIN_COLUMNS} & set(table.schema.names):
+            raise PhloConfigError(
+                message=f"files: {table.name} cannot have a column {sorted(taken)[0]!r}, "
+                "which phlo fills itself",
+                suggestions=["Give that field another name"],
+            )
+    return filled
+
+
+def _refuse_taken(name: str, keys: Iterable[str]) -> None:
+    """Refuse an asset that another files source of the project already has."""
+    taken = {spec.key: str(spec.metadata["files/source"]) for spec in _FILE_ASSETS}
+    for key in keys:
+        if taken.get(key, name) != name:
+            raise PhloConfigError(
+                message=f"files: {name} and {taken[key]} both have the asset {key}",
+                suggestions=[
+                    "Give one source another name, or read both folders with one source",
+                ],
+            )
 
 
 def _split_retention(
@@ -187,6 +233,10 @@ def files(
     status ``unparsed``. Files over ``max_file_bytes`` are catalogued with
     status ``too_large`` and not read.
 
+    A parser named in ``parsers`` may fill tables of its own. Each load reads
+    all of its files and replaces those tables whole, and fails, leaving them as
+    they were, while one of the files cannot be read.
+
     ``pii`` and ``retention`` apply to whichever table has the named column,
     for example ``pii={"text": "redact"}`` or
     ``retention={"column": "extracted_at", "keep": "400d"}``.
@@ -207,17 +257,7 @@ def files(
     watch_seconds = _watch_seconds(watch)
     if max_file_bytes < 1:
         raise PhloConfigError(message="files: max_file_bytes must be positive")
-    pii_catalogue, pii_content = _split_policy(pii, "pii")
     retention_catalogue, retention_content = _split_retention(retention)
-    if parsers:
-        from phlo_files.parsing import ParserError, ParserRegistry
-
-        registry = ParserRegistry.installed()
-        for parser_name in parsers.values():
-            try:
-                registry.get(parser_name)
-            except ParserError as exc:
-                raise PhloConfigError(message=f"files: {exc}") from exc
 
     def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
         config = FilesSourceConfig(
@@ -233,6 +273,15 @@ def files(
             hook=func,
         )
         source = FilesSource(config)
+        filled = _checked_tables(source)
+        _refuse_unknown_pii(
+            pii,
+            {
+                f"{name}_files": CATALOGUE_SCHEMA.names,
+                f"{name}_file_content": CONTENT_SCHEMA.names,
+                **{table.name: table.schema.names for _, table in filled},
+            },
+        )
         catalogue_key = f"files_{name}"
         content_key = f"files_{name}_content"
         refresh: dict[str, bool] = {}
@@ -276,7 +325,7 @@ def files(
                 options={
                     **shared,
                     "cron": cron,
-                    "pii": pii_catalogue,
+                    "pii": _pii_for(pii, CATALOGUE_SCHEMA.names),
                     "retention": retention_catalogue,
                 },
             )
@@ -290,14 +339,42 @@ def files(
                 asset_key=content_key,
                 group=group,
                 description=f"Text and table rows extracted from the files in {redact(location)}.",
-                options={**shared, "pii": pii_content, "retention": retention_content},
+                options={
+                    **shared,
+                    "pii": _pii_for(pii, CONTENT_SCHEMA.names),
+                    "retention": retention_content,
+                },
             )
         )
+
+        def table_spec(parser: str, table: FilledTable) -> AssetSpec:
+            return loader.build_row_asset(
+                RowAssetRequest(
+                    fn=lambda: source.table_rows(parser, table.name),
+                    table_name=table.name,
+                    unique_key="row_key",
+                    table_schema=pa.schema([*ORIGIN_COLUMNS, *table.schema]),
+                    asset_key=f"files_{table.name}",
+                    group=group,
+                    description=table.description
+                    or f"What {parser} reads from the files in {redact(location)}.",
+                    replace=True,
+                    options={**shared, "pii": _pii_for(pii, table.schema.names)},
+                )
+            )
+
+        table_specs = {table.name: table_spec(parser, table) for parser, table in filled}
+        with_content = source.has_content()
+        keys = [catalogue_key, *(spec.key for spec in table_specs.values())]
+        _refuse_taken(name, [*keys, content_key] if with_content else keys)
         watch_spec = (
             WatchSpec(
                 fn=source.change_key,
                 interval_seconds=watch_seconds,
-                with_assets=(content_key,),
+                with_assets=(
+                    *([content_key] if with_content else []),
+                    *(spec.key for spec in table_specs.values()),
+                ),
             )
             if watch_seconds is not None
             else None
@@ -312,11 +389,17 @@ def files(
         _FILE_ASSETS.append(
             _own(catalogue_spec, source, "catalogue", refresh, common_metadata, watch=watch_spec)
         )
-        _FILE_ASSETS.append(
-            _own(content_spec, source, "content", refresh, common_metadata, deps=[catalogue_key])
-        )
+        downstream = {"content": content_spec} if with_content else {}
+        downstream |= {table_part(table): spec for table, spec in table_specs.items()}
+        for part, spec in downstream.items():
+            _FILE_ASSETS.append(
+                _own(spec, source, part, refresh, common_metadata, deps=[catalogue_key])
+            )
         cast(Any, func)._phlo_files_source = source
-        cast(Any, func)._phlo_asset_keys = catalogue_key, content_key
+        cast(Any, func)._phlo_asset_keys = (
+            catalogue_key,
+            *(spec.key for spec in downstream.values()),
+        )
         return func
 
     return decorator
