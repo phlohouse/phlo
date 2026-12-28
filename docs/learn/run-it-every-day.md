@@ -83,7 +83,7 @@ To stop everything, run `uv run phlo services stop`. To start it again, for exam
 
 ## 5. Hear about it
 
-Nobody looks at a web page every morning. Let Phlo send a message. For Slack, [make an incoming webhook](https://api.slack.com/messaging/webhooks), which is a web address that posts to one channel. Then run:
+Nobody looks at a web page every morning. Let Phlo tell you. The quickest way is in Observatory: click the bell at the top of the menu and press **Show them here**. To get a message somewhere else, you need an address. For Slack, [make an incoming webhook](https://api.slack.com/messaging/webhooks), which is a web address that posts to one channel. Then run:
 
 ```bash
 uv run phlo alerts on
@@ -91,7 +91,7 @@ uv run phlo alerts on
 
 It asks for the address, does not show what you paste, and sends a test message there. When that arrives, it stores the address with your secrets, because anyone who has it can post in your channel. It also restarts the worker, so that the worker knows about it too.
 
-You now get a message in three cases:
+Phlo now tells you in three cases:
 
 - **A run fails.**
 - **A check fails.**

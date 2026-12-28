@@ -205,6 +205,10 @@ def _load(began, last, *, standing=True, reason_id="0123456789ab"):
     return notifications.FailedLoad(reason, began, standing)
 
 
+def _id(load):
+    return load.item(None).id
+
+
 @pytest.mark.integration
 def test_a_failed_load_is_read_until_it_starts_to_fail_anew(monkeypatch):
     with PostgresContainer("postgres:18-alpine", password="test") as postgres:
@@ -253,18 +257,18 @@ def test_a_failed_load_is_read_until_it_starts_to_fail_anew(monkeypatch):
         began = now - timedelta(hours=2)
         load = _load(began, now - timedelta(hours=2))
         # Both kinds are one list by time, also over more than one page.
-        assert [one.id for one in shown(load).items] == ["newer", load.id, "older"]
+        assert [one.id for one in shown(load).items] == ["newer", _id(load), "older"]
         first = shown(load, limit=2)
-        assert [one.id for one in first.items] == ["newer", load.id]
+        assert [one.id for one in first.items] == ["newer", _id(load)]
         rest = shown(load, limit=2, after=first.next_cursor)
         assert [one.id for one in rest.items] == ["older"]
         assert rest.next_cursor is None
 
         assert not item(load).read
-        body = notifications.NotificationReadInput(event_ids=["newer", load.id])
+        body = notifications.NotificationReadInput(event_ids=["newer", _id(load)])
         assert notifications.v1_notifications_read(request, body, "prod").event_ids == [
             "newer",
-            load.id,
+            _id(load),
         ]
         assert item(load).read
         assert [one.id for one in shown(load, unread_only=True).items] == ["older"]
@@ -278,7 +282,7 @@ def test_a_failed_load_is_read_until_it_starts_to_fail_anew(monkeypatch):
         # Reading an older list later takes nothing back.
         for one in (again, load):
             notifications.v1_notifications_read(
-                request, notifications.NotificationReadInput(event_ids=[one.id]), "prod"
+                request, notifications.NotificationReadInput(event_ids=[_id(one)]), "prod"
             )
         assert item(again).read
         actor.subject = "bob"

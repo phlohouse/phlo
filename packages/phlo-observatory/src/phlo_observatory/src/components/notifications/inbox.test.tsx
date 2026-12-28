@@ -15,10 +15,22 @@ import {
 import { chooseTeams } from '@/lib/teams'
 import { forgetReads } from '@/lib/use-read'
 import { NotificationsButton } from './inbox'
-import type { FailedLoadItem } from '@/lib/data/api/notifications'
+import type {
+  AlertItem,
+  FailedLoadItem,
+  NotificationItem,
+} from '@/lib/data/api/notifications'
 
+const navigate = vi.hoisted(() => vi.fn())
+const host = vi.hoisted(() => ({ getAlerts: vi.fn(), getHostJobs: vi.fn() }))
+vi.mock('@/lib/data/api/host', async (original) => ({
+  ...(await original()),
+  ...host,
+}))
 vi.mock('@tanstack/react-router', () => ({
   useRouterState: () => undefined,
+  useRouter: () => ({ navigate, invalidate: vi.fn() }),
+  linkOptions: (link: unknown) => link,
   Link: ({
     children,
     onClick,
@@ -63,6 +75,12 @@ vi.mock('@/components/ui/dialog', () => ({
   DialogHeader: ({ children }: { children: React.ReactNode }) => (
     <div>{children}</div>
   ),
+  DialogBody: ({ children }: { children: React.ReactNode }) => (
+    <div>{children}</div>
+  ),
+  DialogFooter: ({ children }: { children: React.ReactNode }) => (
+    <div>{children}</div>
+  ),
   DialogTitle: ({ children }: { children: React.ReactNode }) => (
     <h2>{children}</h2>
   ),
@@ -72,6 +90,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   forgetReads()
   window.localStorage.clear()
+  host.getAlerts.mockResolvedValue(null)
   vi.mocked(getNotifications).mockImplementation(({ data }) =>
     Promise.resolve({
       env: data.env,
@@ -266,7 +285,7 @@ describe('notification inbox', () => {
       ...more,
     },
   })
-  const holding = (items: Array<FailedLoadItem>, known = true) =>
+  const holding = (items: Array<NotificationItem>, known = true) =>
     vi.mocked(getNotifications).mockResolvedValue({
       env: 'sandbox',
       view: 'for_you',
@@ -333,5 +352,144 @@ describe('notification inbox', () => {
         data: { env: 'sandbox', limit: 1, unread_only: true, teams: ['shop'] },
       }),
     )
+  })
+
+  const alert = (more: Partial<AlertItem> = {}): AlertItem => ({
+    type: 'alert',
+    id: 'alert:aaaaaaaaaaaa:1',
+    kind: 'service_unhealthy',
+    title: 'Service unhealthy: trino',
+    message: 'trino is unhealthy: it keeps restarting.',
+    severity: 'critical',
+    asset_id: null,
+    run_id: null,
+    occurred_at: '2026-10-22T12:00:00Z',
+    times: 1,
+    over_at: null,
+    read: false,
+    ...more,
+  })
+
+  it('shows alerts with where to look, and says when one is over', async () => {
+    holding([
+      alert({ times: 3 }),
+      alert({
+        id: 'alert:bbbbbbbbbbbb:1',
+        kind: 'computer_low',
+        title: 'Little memory is left',
+        over_at: '2026-10-22T12:20:00Z',
+        read: true,
+      }),
+    ])
+    render(<NotificationsButton env="sandbox" />)
+    fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }))
+    await screen.findByText('Service unhealthy: trino')
+    expect(screen.getByText(/keeps restarting/)).toBeTruthy()
+    expect(screen.getByText(/3 times in 7 days, the last one/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Open Services' })).toBeTruthy()
+    expect(screen.getByText(/All is well again since/)).toBeTruthy()
+  })
+
+  it('offers an admin to show what is missing here', async () => {
+    host.getAlerts.mockResolvedValue({
+      on: true,
+      to: null,
+      by_hand: false,
+      away: true,
+      observatory: false,
+    })
+    host.getHostJobs.mockResolvedValue({ helper: { running: true }, items: [] })
+    render(<NotificationsButton env="sandbox" />)
+    fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Show them here' }),
+    )
+    const go = await screen.findByRole('button', { name: 'Turn it on' })
+    expect(go).toHaveProperty('disabled', false)
+  })
+
+  describe('with notifications of the browser', () => {
+    const shown: Array<{ title: string; body?: string; open: () => void }> = []
+    class FakeNotification {
+      static permission: NotificationPermission = 'default'
+      static requestPermission = () => {
+        FakeNotification.permission = 'granted'
+        return Promise.resolve('granted' as const)
+      }
+      onclick: () => void = () => {}
+      close = () => {}
+      constructor(title: string, options?: NotificationOptions) {
+        shown.push({
+          title,
+          body: options?.body,
+          open: () => this.onclick(),
+        })
+      }
+    }
+    beforeEach(() => {
+      shown.length = 0
+      FakeNotification.permission = 'default'
+      vi.stubGlobal('Notification', FakeNotification)
+      vi.stubGlobal('isSecureContext', true)
+      vi.spyOn(window, 'focus').mockImplementation(() => {})
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+      vi.unstubAllGlobals()
+    })
+    const turnOn = async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }))
+      fireEvent.click(
+        await screen.findByRole('checkbox', { name: /of this browser/ }),
+      )
+      await waitFor(() =>
+        expect(
+          screen
+            .getByRole('checkbox', { name: /of this browser/ })
+            .getAttribute('aria-checked'),
+        ).toBe('true'),
+      )
+    }
+
+    it('tells what comes in from then on, once, and leads to it', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      holding([failing()])
+      render(<NotificationsButton env="sandbox" tells />)
+      await turnOn()
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(shown).toEqual([])
+      // The same load that fails once more is not news.
+      holding([{ ...failing(), id: 'load:0123456789ab:2' }, alert()])
+      await vi.advanceTimersByTimeAsync(121_000)
+      expect(shown.map(({ title }) => title)).toEqual([
+        'Service unhealthy: trino',
+      ])
+      shown[0].open()
+      expect(navigate).toHaveBeenCalledWith(
+        expect.objectContaining({ to: '/services' }),
+      )
+    })
+
+    it('puts many at once in one', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      holding([])
+      render(<NotificationsButton env="sandbox" tells />)
+      await turnOn()
+      await vi.advanceTimersByTimeAsync(1000)
+      holding(['a', 'b', 'c', 'd'].map((id) => alert({ id: `alert:${id}:1` })))
+      await vi.advanceTimersByTimeAsync(61_000)
+      expect(shown.map(({ title }) => title)).toEqual([
+        '4 new notifications from phlo',
+      ])
+    })
+
+    it('says so when the browser refuses', async () => {
+      FakeNotification.permission = 'denied'
+      render(<NotificationsButton env="sandbox" tells />)
+      fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }))
+      expect(
+        await screen.findByText(/Your browser blocks notifications/),
+      ).toBeTruthy()
+    })
   })
 })

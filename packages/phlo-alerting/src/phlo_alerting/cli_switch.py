@@ -4,6 +4,10 @@
 then keeps the address with the project's secrets, writes ``alerts:`` to phlo.yaml
 and has the orchestrator load the project again. Whatever fails after the test is
 put back as it was.
+
+Observatory can be a place for alerts too, by itself or beside an address. It has no
+address to keep, and the orchestrator looks at ``alerts:`` while it runs, so nothing
+restarts and no load is cut off.
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ import click
 from phlo.alerts import (
     ALERTS_REFERENCE,
     ALERTS_SECRET,
+    OBSERVATORY,
     AlertDeliveryError,
     AlertsConfigError,
     alerts_by_hand,
@@ -34,11 +39,24 @@ from phlo.logging import get_logger
 logger = get_logger(__name__)
 
 
-def _with(config: dict[str, Any], setting: str | None) -> dict[str, Any]:
-    if setting is None:
-        config.pop("alerts", None)
+def _places(root: Path) -> list[str]:
+    """What ``alerts:`` holds now, when these commands wrote it."""
+    current = load_project_model(root).alerts
+    if current is None:
+        return []
+    if alerts_by_hand(current):
+        raise user_error(
+            "phlo.yaml already says where alerts go, in a way of its own",
+            details=["Change `alerts:` there, or run `phlo alerts off` first."],
+        )
+    return list(current.to)
+
+
+def _with(config: dict[str, Any], places: list[str]) -> dict[str, Any]:
+    if places:
+        config["alerts"] = places[0] if len(places) == 1 else places
     else:
-        config["alerts"] = setting
+        config.pop("alerts", None)
     return config
 
 
@@ -49,25 +67,33 @@ def _project() -> Path:
     return root
 
 
-def _change(root: Path, setting: str | None, url: str | None) -> list[str]:
-    """Write the setting and its secret and apply them, or put everything back."""
+def _change(root: Path, places: list[str], secrets: dict[str, str | None]) -> list[str]:
+    """Write the setting and its secret and apply them, or put everything back.
+
+    Services have the project's secrets from when they started, so only a change of the
+    address restarts them.
+    """
     phlo_dir = root / ".phlo"
     before = read_project_files(root)
-    after = before.holding(_with(before.document, setting))
-    secret = read_project_secrets(phlo_dir).get(ALERTS_SECRET)
+    after = before.holding(_with(before.document, places))
+    kept = read_project_secrets(phlo_dir)
+    was = {name: kept.get(name) for name in secrets}
+    restart = bool(secrets)
     # First, because it refuses when someone edited the settings, and then nothing has changed.
     write_settings(root, before.changes_to(after))
     try:
         clear_config_cache()
-        update_project_secrets(phlo_dir, {ALERTS_SECRET: url})
-        return apply_setting(root, after.document, setting="alerts")
+        if secrets:
+            update_project_secrets(phlo_dir, secrets)
+        return apply_setting(root, after.document, setting="alerts", restart=restart)
     except BaseException:
         click.echo("That did not work. Putting everything back as it was...", err=True)
-        update_project_secrets(phlo_dir, {ALERTS_SECRET: secret})
+        if secrets:
+            update_project_secrets(phlo_dir, was)
         write_settings(root, after.changes_to(before))
         clear_config_cache()
         try:
-            apply_setting(root, before.document, setting="alerts")
+            apply_setting(root, before.document, setting="alerts", restart=restart)
         except click.ClickException:
             logger.exception("alerts_switch_undo_failed")
             click.echo(
@@ -77,47 +103,61 @@ def _change(root: Path, setting: str | None, url: str | None) -> list[str]:
         raise
 
 
-@click.command("on", cls=PhloCommand)
-@click.option("--stdin", "from_stdin", is_flag=True, help="Read the address from standard input.")
-@json_option
-@require_mutation_authorization("alerts.configure")
-def alerts_on(from_stdin: bool, output_json: bool) -> None:
-    """Turn alerts on: where should they go?
-
-    Sends a test there first, and changes nothing when it does not arrive. The
-    address is kept with the project's secrets, and the services that watch over
-    runs restart.
-
-    Examples:
-        phlo alerts on
-        phlo alerts on --stdin < address.txt
-    """
-    root = _project()
-    current = load_project_model(root).alerts
-    if current is not None and alerts_by_hand(current):
-        raise user_error(
-            "phlo.yaml already says where alerts go, in a way of its own",
-            details=["Change `alerts:` there, or run `phlo alerts off` first."],
-        )
+def _address(from_stdin: bool) -> str:
     url = (
         sys.stdin.read().strip()
         if from_stdin
         else prompt_value(
             "Address (a Slack webhook, smtp://, pagerduty:// or https:// URL)",
-            how="--stdin",
+            how="--observatory or --stdin",
             action="turn alerts on",
             hide_input=True,
         )
     )
     if not url:
         raise user_error("there is no address, so nothing changed")
+    return url
+
+
+@click.command("on", cls=PhloCommand)
+@click.option("--observatory", is_flag=True, help="Show them in Observatory. Needs no address.")
+@click.option("--stdin", "from_stdin", is_flag=True, help="Read the address from standard input.")
+@json_option
+@require_mutation_authorization("alerts.configure")
+def alerts_on(observatory: bool, from_stdin: bool, output_json: bool) -> None:
+    """Turn alerts on: where should they go?
+
+    Sends a test there first, and changes nothing when it does not arrive. An
+    address is kept with the project's secrets, and the services that watch over
+    runs restart. With --observatory alerts show behind the bell in Observatory,
+    and nothing restarts. The two can be on beside each other.
+
+    Examples:
+        phlo alerts on
+        phlo alerts on --observatory
+        phlo alerts on --stdin < address.txt
+    """
+    if observatory and from_stdin:
+        raise user_error("--observatory needs no address, so leave --stdin out")
+    root = _project()
+    places = _places(root)
+    if observatory and OBSERVATORY in places:
+        report("Observatory shows alerts already.", output_json=output_json, restarted=[])
+        return
+    url = OBSERVATORY if observatory else _address(from_stdin)
     click.echo("Sending a test...", err=True)
     try:
         sent = send_test(url, root)
     except (AlertDeliveryError, AlertsConfigError) as exc:
         raise user_error(f"the test did not arrive, so nothing changed: {exc}") from exc
     click.echo("The test was accepted. Turning alerts on...", err=True)
-    restarted = _change(root, ALERTS_REFERENCE, url)
+    here = url == OBSERVATORY
+    place = OBSERVATORY if here else ALERTS_REFERENCE
+    restarted = _change(
+        root,
+        [*places, *([] if place in places else [place])],
+        {} if here else {ALERTS_SECRET: url},
+    )
     report(
         f"Alerts go to {sent.label}.",
         output_json=output_json,
@@ -128,17 +168,36 @@ def alerts_on(from_stdin: bool, output_json: bool) -> None:
 
 
 @click.command("off", cls=PhloCommand)
+@click.option("--observatory", is_flag=True, help="Only stop showing them in Observatory.")
+@click.option("--address", is_flag=True, help="Only stop sending them to the address.")
 @json_option
 @require_mutation_authorization("alerts.configure")
-def alerts_off(output_json: bool) -> None:
+def alerts_off(observatory: bool, address: bool, output_json: bool) -> None:
     """Turn alerts off again and forget the address.
+
+    Turns them off everywhere, unless you name the one place to leave out.
 
     Examples:
         phlo alerts off
+        phlo alerts off --observatory
     """
     root = _project()
     if load_project_model(root).alerts is None:
         report("Alerts are off already.", output_json=output_json, restarted=[])
         return
-    restarted = _change(root, None, None)
-    report("Alerts are off.", output_json=output_json, restarted=restarted)
+    leaves = {
+        place
+        for place, chosen in ((OBSERVATORY, observatory), (ALERTS_REFERENCE, address))
+        if chosen
+    }
+    places = [place for place in _places(root) if place not in leaves] if leaves else []
+    # Without an address in use, nothing that runs has to forget one.
+    forgets = ALERTS_REFERENCE not in places and read_project_secrets(root / ".phlo").get(
+        ALERTS_SECRET
+    )
+    restarted = _change(root, places, {ALERTS_SECRET: None} if forgets else {})
+    report(
+        "Alerts are off." if not places else "Alerts no longer go there.",
+        output_json=output_json,
+        restarted=restarted,
+    )

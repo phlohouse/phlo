@@ -195,6 +195,35 @@ def test_a_stale_asset_is_alerted_once_per_spell(shop, monkeypatch):
     assert counts == [1, 1, 1, 2]
 
 
+def test_alerts_turned_on_and_off_count_without_a_restart(shop, monkeypatch):
+    looked = []
+    monkeypatch.setattr(
+        "phlo.alerts.collect_source_events", lambda state: (looked.append(state), ([], {"n": 1}))[1]
+    )
+    monkeypatch.setattr(module, "ALERTS_SECONDS", 0.0)
+    schedules = Schedules(shop.project, shop.store, shop.locks, lambda _line: None)
+
+    def tick(on):
+        monkeypatch.setattr("phlo.alerts.alerts_enabled", on)
+        schedules.tick()
+        if "alerts" in schedules._jobs:
+            schedules._jobs["alerts"].join()
+
+    def edited() -> bool:
+        raise ValueError("phlo.yaml cannot be read")
+
+    tick(lambda: False)
+    assert looked == []
+    tick(lambda: True)
+    # Someone is in the middle of an edit: what was seen stays seen.
+    tick(edited)
+    tick(lambda: True)
+    assert looked == [{}, {"n": 1}]
+    tick(lambda: False)
+    tick(lambda: True)
+    assert looked[-1] == {}
+
+
 def test_retention_runs_once_a_day(shop, monkeypatch):
     ran = []
     monkeypatch.setattr("phlo.retention.collect_policies", lambda: ["policy"])
