@@ -5,6 +5,7 @@ mutation-gated, stops the containers unless --keep-running is given, regenerates
 compose, and rewrites phlo.yaml service config.
 """
 
+import copy
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -46,7 +47,7 @@ from phlo.cli.output import (
 )
 from phlo.cli.settings_files import stop_if_edited, write_settings
 from phlo.config.project import clear_config_cache, runs_without_containers
-from phlo.config.project_file import write_project_document
+from phlo.config.project_file import read_project_files, write_project_document
 from phlo.logging import get_logger
 from phlo.plugins.compose.native import forget_stopped
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
@@ -113,16 +114,13 @@ def remove_cmd(
     all_services = discovery.discover()
     names = _named(service_name, all_services)
     if not names:
-        if not check_only and _forget_uninstalled_service(
-            config, service_name, discovery, phlo_dir, yes=yes
-        ):
-            if output_json:
-                report(
-                    f"Service '{service_name}' removed.",
-                    output_json=True,
-                    removed=[service_name],
-                    uninstalled=True,
-                )
+        if (kept := _without_uninstalled(config, service_name)) is not None:
+            # No installed package provides it: nothing to stop, and nothing depends on it.
+            if check_only:
+                changes = read_project_files(Path.cwd()).changed(kept)
+                _say(ServiceChange(settings=changes), output_json)
+                return
+            _forget(kept, service_name, discovery, phlo_dir, yes=yes, output_json=output_json)
             return
         logger.warning(
             "services_remove_unknown_service",
@@ -231,36 +229,44 @@ def _stop_processes(leaving: set[str]) -> None:
     forget_stopped(root, leaving)
 
 
-def _forget_uninstalled_service(
-    config: dict,
+def _without_uninstalled(config: dict, service_name: str) -> dict | None:
+    """The settings without a service that no installed package provides any more.
+
+    A package can stop shipping a service, or be uninstalled, while the project
+    still lists it under ``services.enabled``. None when phlo.yaml does not name it.
+    """
+    changed = copy.deepcopy(config)
+    enabled, disabled = normalize_services_enabled_disabled_config(changed)
+    if service_name not in enabled:
+        return None
+    changed["services"]["enabled"] = [name for name in enabled if name != service_name]
+    changed["services"]["disabled"] = [name for name in disabled if name != service_name]
+    normalize_services_enabled_disabled_config(changed)
+    return changed
+
+
+def _forget(
+    changed: dict,
     service_name: str,
     discovery: ServiceDiscovery,
     phlo_dir: Path,
     *,
     yes: bool,
-) -> bool:
-    """Drop a service phlo.yaml enables but no installed package provides any more.
-
-    A package can stop shipping a service, or be uninstalled, while the project
-    still lists it under ``services.enabled``. There is nothing left to stop or
-    to depend on it, so the name only leaves the configuration. Returns False
-    when phlo.yaml does not name the service, so the caller reports it as unknown.
-    """
-    enabled, disabled = normalize_services_enabled_disabled_config(config)
-    if service_name not in enabled:
-        return False
+    output_json: bool,
+) -> None:
+    """Take a service that no package provides out of the project, after asking."""
     click.echo(
         f"This removes {service_name} from phlo.yaml; no installed package provides it any more.",
         err=True,
     )
     confirm_action(f"Remove {service_name}?", yes=yes, abort=True)
-    config["services"]["enabled"] = [name for name in enabled if name != service_name]
-    config["services"]["disabled"] = [name for name in disabled if name != service_name]
-    normalize_services_enabled_disabled_config(config)
-    write_project_document(Path.cwd(), config)
+    with progress_on_stderr(output_json):
+        write_project_document(Path.cwd(), changed)
+        _regenerate_compose(discovery, changed, phlo_dir)
     logger.info("services_remove_uninstalled_service", service_name=service_name)
-    click.echo(
-        f"Removed '{service_name}' from phlo.yaml (no installed package provides it any more)"
+    report(
+        f"Removed {service_name} from phlo.yaml.",
+        output_json=output_json,
+        removed=[service_name],
+        uninstalled=True,
     )
-    _regenerate_compose(discovery, config, phlo_dir)
-    return True

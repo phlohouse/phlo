@@ -38,6 +38,9 @@ from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 
+# What a Compose file says about a service that its container does not have.
+_NOT_IN_CONTAINERS = frozenset({"profiles", "depends_on"})
+
 
 @dataclass(frozen=True, slots=True)
 class Part:
@@ -200,8 +203,17 @@ def _parts(services: Mapping[str, ServiceDefinition], names: Iterable[str]) -> l
 
 
 def changed_services(before: PlannedStack, after: PlannedStack) -> set[str]:
-    """Services whose containers Compose makes again, going from one stack to the other."""
-    was, will = before.rendered(), after.rendered()
+    """Services whose containers Compose makes again, going from one stack to the other.
+
+    It keeps a container when only its profiles, or what it waits for, are different.
+    """
+    was, will = (
+        {
+            name: {key: value for key, value in spec.items() if key not in _NOT_IN_CONTAINERS}
+            for name, spec in stack.rendered().items()
+        }
+        for stack in (before, after)
+    )
     env_was, env_will = (
         {**parse_dotenv(stack.env), **parse_dotenv(stack.env_local)} for stack in (before, after)
     )

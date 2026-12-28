@@ -340,7 +340,8 @@ def _add_services(
         return result
 
     click.echo("")
-    services_to_start = _configured_services(phlo_dir, all_services, names)
+    in_the_stack = [name for name in names if not all_services[name].external]
+    services_to_start = _configured_services(phlo_dir, all_services, in_the_stack)
     if not services_to_start:
         return result
 

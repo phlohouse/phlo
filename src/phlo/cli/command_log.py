@@ -38,11 +38,13 @@ def record_command(operation: str, target: str | None = None) -> None:
     }
 
     def write() -> None:
-        if not (root / "phlo.yaml").is_file():
+        failed = _failed(sys.exc_info()[1])
+        # A refusal must not make the folder by which phlo knows a project that is set up.
+        if not (root / "phlo.yaml").is_file() or (failed and not (root / ".phlo").is_dir()):
             return
         ended = {
             "timestamp": datetime.now(UTC).isoformat(),
-            "result": {"status": "failed" if _failed(sys.exc_info()[1]) else "succeeded"},
+            "result": {"status": "failed" if failed else "succeeded"},
         }
         try:
             append_operation(operations_log(root), record | ended)
