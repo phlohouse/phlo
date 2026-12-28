@@ -377,7 +377,7 @@ def _warn_secret_env_overrides(env_overrides: dict[str, object], services: list)
     if overlapping:
         click.echo(
             "Warning: phlo.yaml env overrides include secret keys. "
-            "Move these to .phlo/.env.local instead:",
+            "Set these with `phlo secrets set NAME` instead:",
             err=True,
         )
         click.echo(f"  {', '.join(overlapping)}", err=True)

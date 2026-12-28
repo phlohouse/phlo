@@ -236,13 +236,9 @@ def _observatory_dev_preflight(
         }
     )
     compose = {"services": _rendered_services(compose_file)}
-    published_by = (
-        ("gateway",) if "gateway" in compose["services"] else ("phlo-api", "observatory")
-    )
+    published_by = ("gateway",) if "gateway" in compose["services"] else ("phlo-api", "observatory")
     ports = [
-        port
-        for name in published_by
-        for port in compose["services"].get(name, {}).get("ports", [])
+        port for name in published_by for port in compose["services"].get(name, {}).get("ports", [])
     ]
     checks.append(
         {

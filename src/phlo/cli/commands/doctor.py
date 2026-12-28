@@ -865,7 +865,7 @@ def check_ports(*, verbose: bool = False) -> list[DiagnosticResult]:
                 "Ports",
                 DiagnosticStatus.FAIL,
                 f"Port conflicts detected: {rendered}",
-                "Change the conflicting port values in phlo.yaml env or .phlo/.env.local.",
+                "Set other ports for them under env: in phlo.yaml.",
             )
         ]
     return [
