@@ -382,7 +382,7 @@ In [Observatory](set-up-observatory-locally.md), the bell at the top of the menu
 - After you mark an entry as read, it stays read while the load keeps failing for the same reason. It becomes unread again if the load works and then fails again, or after about a week of failing.
 - When the tables load again, the entry tells you so, and the red dot goes away by itself unless something else is unread.
 
-The list covers the last 7 days. To hear about failures outside Observatory, [send alerts](send-alerts.md).
+The list covers the last 7 days. [Turn alerts on](send-alerts.md#in-observatory) to also see broken checks, unusual loads, missing files, failed backups and services that are down in this list, or to hear about them outside Observatory.
 
 ## Common problems
 

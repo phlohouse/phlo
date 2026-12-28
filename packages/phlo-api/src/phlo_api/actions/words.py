@@ -177,6 +177,8 @@ ONLY_LOOKS: frozenset[str] = frozenset(
 #: Jobs of the lakehouse's computer that end or replace something.
 KINDS_THAT_END: frozenset[str] = frozenset(
     {
+        "alerts.address.off",
+        "alerts.observatory.off",
         "alerts.off",
         "assistant.off",
         "backups.remote.off",

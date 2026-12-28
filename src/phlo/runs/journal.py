@@ -84,7 +84,7 @@ def prune(root: Path, *, keep_days: int, now: datetime | None = None) -> list[st
     return removed
 
 
-def _make_dir(path: Path) -> None:
+def make_dir(path: Path) -> None:
     """Create a journal directory owned by whoever owns the project.
 
     Service containers often run as root while one-off commands run as the
@@ -127,7 +127,7 @@ class RunJournalDrain:
         self._broken = False
         self._cut_off = False
         try:
-            _make_dir(root)
+            make_dir(root)
             prune(root, keep_days=keep_days)
         except OSError:
             self._broken = True
@@ -141,7 +141,7 @@ class RunJournalDrain:
         if self._fh is not None and self._pid == pid:
             self._fh.close()
         directory = self.root / today
-        _make_dir(directory)
+        make_dir(directory)
         self._fh = (directory / f"{self._session}-{self._host}-{pid}.jsonl").open("ab")
         self._day = today
         self._pid = pid

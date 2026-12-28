@@ -1,6 +1,6 @@
 /** The address alerts go to, from what someone fills in. */
 
-export type AlertPlace = 'slack' | 'email' | 'web'
+export type AlertPlace = 'observatory' | 'slack' | 'email' | 'web'
 
 export type AlertForm = {
   place: AlertPlace
@@ -15,7 +15,7 @@ export type AlertForm = {
 }
 
 export const emptyAlertForm: AlertForm = {
-  place: 'slack',
+  place: 'observatory',
   link: '',
   to: '',
   server: '',
@@ -31,6 +31,8 @@ const safeLink = (text: string) => {
 
 /** The address as `phlo alerts on` takes it, or null while something is missing. */
 export function alertAddress(form: AlertForm): string | null {
+  // Observatory has none.
+  if (form.place === 'observatory') return null
   if (form.place !== 'email') {
     const link = safeLink(form.link)
     if (!link) return null

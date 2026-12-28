@@ -1,4 +1,4 @@
-/** One notification: loads that fail for one reason, or something that happened to an incident. */
+/** One notification: loads that fail for one reason, an alert, or what happened to an incident. */
 import { Link } from '@tanstack/react-router'
 import { CheckIcon } from 'lucide-react'
 import { isRetrying, isStanding, overWords } from '@/lib/reasons'
@@ -6,10 +6,12 @@ import { dayAndClock, useTimeZone, whenWords } from '@/lib/time'
 import { counted } from '@/lib/words'
 import { reasonStory } from '@/components/activity/reason'
 import { eventName } from '@/components/incidents/events'
+import { noticeLink } from '@/components/notifications/words'
 import { Button } from '@/components/ui/button'
 import { StateMark } from '@/components/ui/marks'
 import type * as React from 'react'
 import type {
+  AlertItem,
   FailedLoadItem,
   IncidentItem,
   NotificationItem,
@@ -28,11 +30,14 @@ export function NotificationRow({
   item,
   ...row
 }: RowProps & { item: NotificationItem }) {
-  return item.type === 'failed_load' ? (
-    <FailedLoadRow item={item} {...row} />
-  ) : (
-    <IncidentRow item={item} {...row} />
-  )
+  switch (item.type) {
+    case 'failed_load':
+      return <FailedLoadRow item={item} {...row} />
+    case 'alert':
+      return <AlertRow item={item} {...row} />
+    case 'incident':
+      return <IncidentRow item={item} {...row} />
+  }
 }
 
 function Row({
@@ -72,6 +77,7 @@ function Row({
               variant="ghost"
               size="xs"
               disabled={pending}
+              className={link ? undefined : '-ml-2'}
               onClick={onRead}
             >
               <CheckIcon className="size-3" />
@@ -86,13 +92,78 @@ function Row({
 
 const small = 'mt-1 mb-0 text-xs leading-relaxed text-muted-foreground'
 
+function NextPage({
+  item,
+  env,
+  says,
+  onOpen,
+}: Pick<RowProps, 'env' | 'onOpen'> & {
+  item: NotificationItem
+  says?: string
+}) {
+  const leads = noticeLink(item, env)
+  return leads ? (
+    <Link {...leads.link} className="text-xs" onClick={onOpen}>
+      {says ?? leads.says}
+    </Link>
+  ) : null
+}
+
+const alertTones: Record<
+  string,
+  React.ComponentProps<typeof StateMark>['tone']
+> = { critical: 'bad', error: 'bad', warning: 'warn' }
+
+function AlertRow({
+  item,
+  env,
+  now,
+  onOpen,
+  ...row
+}: RowProps & { item: AlertItem }) {
+  const zone = useTimeZone()
+  return (
+    <Row
+      read={item.read}
+      mark={
+        <StateMark
+          tone={item.over_at ? 'ok' : (alertTones[item.severity] ?? 'none')}
+        />
+      }
+      title={
+        <span className="font-medium [overflow-wrap:anywhere]">
+          {item.title}
+        </span>
+      }
+      link={
+        noticeLink(item, env) && (
+          <NextPage item={item} env={env} onOpen={onOpen} />
+        )
+      }
+      {...row}
+    >
+      <p className="mt-1 mb-0 line-clamp-6 text-xs leading-relaxed [overflow-wrap:anywhere] whitespace-pre-line">
+        {item.over_at
+          ? `All is well again since ${dayAndClock(item.over_at, zone)}.`
+          : item.message}
+      </p>
+      <p className={small}>
+        {item.times > 1
+          ? `${counted(item.times, 'time')} in 7 days, the last one ${whenWords(item.occurred_at, zone, now)}.`
+          : `${dayAndClock(item.occurred_at, zone)}.`}
+      </p>
+    </Row>
+  )
+}
+
 function FailedLoadRow({
-  item: { reason, occurred_at: since, read },
+  item,
   env,
   now,
   onOpen,
   ...row
 }: RowProps & { item: FailedLoadItem }) {
+  const { reason, occurred_at: since, read } = item
   const zone = useTimeZone()
   const standing = isStanding(reason)
   const tone = !standing
@@ -115,15 +186,12 @@ function FailedLoadRow({
         </>
       }
       link={
-        <Link
-          to="/runs/causes/$causeId"
-          params={{ causeId: reason.id }}
-          search={{ env, range: '7d' }}
-          className="text-xs"
-          onClick={onOpen}
-        >
-          {standing ? 'See what to check' : 'See what happened'}
-        </Link>
+        <NextPage
+          item={item}
+          env={env}
+          says={standing ? undefined : 'See what happened'}
+          onOpen={onOpen}
+        />
       }
       {...row}
     >
@@ -159,17 +227,7 @@ function IncidentRow({
           {item.title}
         </>
       }
-      link={
-        <Link
-          to="/incidents/$incidentId"
-          params={{ incidentId: item.incident_id }}
-          search={{ env }}
-          className="text-xs"
-          onClick={onOpen}
-        >
-          Open incident
-        </Link>
-      }
+      link={<NextPage item={item} env={env} onOpen={onOpen} />}
       {...row}
     >
       <p className="mt-1 mb-0 break-all font-mono text-xs text-text-3">

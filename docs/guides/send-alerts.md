@@ -1,6 +1,6 @@
 # Send alerts
 
-Get a message in Slack, by email or in another system when something goes wrong. You run one command. After that you hear when:
+Find out when something goes wrong: in Observatory, in Slack, by email or in another system. You press one button or run one command. After that you hear when:
 
 - a run fails,
 - a quality check fails,
@@ -15,9 +15,27 @@ Get a message in Slack, by email or in another system when something goes wrong.
 ## Before you start
 
 - A project with its services running: `uv run phlo services start`. A [puddle](run-a-puddle-or-pond.md) needs none for step 1 and 2. To be told about late tables and unusual loads, its [worker](run-phlo-on-dbos.md#run-schedules) must run.
-- The address to send to. For Slack, make one at [Slack's page for incoming webhooks](https://api.slack.com/messaging/webhooks): it is a web address that posts to one channel. Email, PagerDuty and other systems work too.
+- Alerts in Observatory need nothing else. To send them somewhere else, you need an address to send them to. For Slack, make one at [Slack's page for incoming webhooks](https://api.slack.com/messaging/webhooks): it is a web address that posts to one channel. Email, PagerDuty and other systems work too.
 
 ## 1. Turn alerts on
+
+You can have alerts in Observatory, send them somewhere else, or both.
+
+### In Observatory
+
+Click the bell at the top of the menu and press **Show them here**. Leave **Where** on **Here in Observatory** and press **Turn it on**. The first alert is a test. This command does the same:
+
+```bash
+uv run phlo alerts on --observatory
+```
+
+You need no address and no password, and nothing restarts, so a load that is running is not interrupted.
+
+A red dot on the bell means you have something unread. Click the bell to see what happened, with a link to the run, the table or the page that helps. Each alert stays for 7 days. Each person who uses Observatory sees the alerts for [their own tables](monitor-and-debug.md#see-failed-loads-behind-the-bell). When you mark one as read, it is marked only for you.
+
+To hear about new alerts while you work on something else, tick **Also tell me with a notification of this browser**, there or in the list behind the bell. Your browser asks once whether you allow it. Your computer then shows a notification for each one, as long as Observatory is open in a tab. Each person chooses this in their own browser. This works only if Observatory's address starts with `https://`, or if Observatory runs on your own computer.
+
+### By email, in a chat or in another system
 
 ```bash
 uv run phlo alerts on
@@ -26,12 +44,10 @@ uv run phlo alerts on
 Paste the address when it asks. Phlo sends a test there first. If the test does not arrive, nothing changes. Then Phlo:
 
 - keeps the address with your project's secrets, because anyone who has it can post to it,
-- adds `alerts: ${ALERTS_URL}` to `phlo.yaml`,
+- adds `${ALERTS_URL}` to `alerts` in `phlo.yaml`,
 - restarts the services that run your loads, which takes about half a minute. A load that is going on right then is cut off.
 
-`uv run phlo alerts off` takes all of this back.
-
-You can also do it in Observatory. Open a table made from files, choose **Keep it up to date**, and press **Tell me by email or in a chat**.
+You can also do it in Observatory: open **Settings**, choose **Alerts**, and press **Tell me by email or in a chat**.
 
 These forms work:
 
@@ -44,6 +60,18 @@ These forms work:
 
 In an email user name or password, write `@` as `%40`, `:` as `%3A` and `/` as `%2F`.
 
+### Turn them off
+
+Open **Settings** in Observatory, choose **Alerts**, and press **Stop showing them here** or **Stop sending them**. Or run one of these:
+
+| Command | What it does |
+| --- | --- |
+| `uv run phlo alerts off --observatory` | Alerts no longer show in Observatory. Failed loads still show there. |
+| `uv run phlo alerts off --address` | Phlo sends nothing to the address any more, and forgets it. |
+| `uv run phlo alerts off` | Both. |
+
+### The service that comes with it
+
 You will see a new service called `alerts-docker`. It lets Phlo see which containers are healthy. It can only read their names and states, not their settings or logs, and it cannot change anything.
 
 ## 2. Check it works
@@ -52,7 +80,7 @@ You will see a new service called `alerts-docker`. It lets Phlo see which contai
 uv run phlo alerts test
 ```
 
-A test message should arrive. The command fails if it was not accepted. To see where alerts go without sending one, use `uv run phlo alerts status`.
+A test message should arrive in each place. The command fails if any of them is not accepted. To see where alerts go without sending one, use `uv run phlo alerts status`.
 
 ## Send to several places, or fewer events
 
@@ -61,12 +89,13 @@ Write the setting yourself. Store each address with `uv run phlo secrets set NAM
 ```yaml
 alerts:
   to:
+    - observatory
     - ${SLACK_WEBHOOK}
     - smtp://${SMTP_USER}:${SMTP_PASSWORD}@mail.example.com:587?to=ops@example.com
   events: [run_failed, check_failed, backup_failed, service_unhealthy, computer_low]
 ```
 
-All the events are `run_failed`, `check_failed`, `load_unusual`, `approval_waiting`, `backup_failed`, `service_unhealthy` and `computer_low`. Without `events` you get all of them. Apply a change with `uv run phlo services init` and `uv run phlo services restart`. A late table is sent as `check_failed`, and so is a file that does not come.
+All the events are `run_failed`, `check_failed`, `load_unusual`, `approval_waiting`, `backup_failed`, `service_unhealthy` and `computer_low`. Without `events` you get all of them. `observatory` stands for the list behind the bell. A change to `events`, or adding or removing `observatory` under `to`, takes effect at once. After you add an address that uses a secret, run `uv run phlo services init` and `uv run phlo services restart`. A late table is sent as `check_failed`, and so is a file that does not come.
 
 ## Loads of an unusual size
 
@@ -113,6 +142,7 @@ Observatory marks the same loads on Home and on the page of the table, also with
 | An error that `${ALERTS_URL}` is not set | Run `uv run phlo secrets set ALERTS_URL`. |
 | An error that no destination recognises the address | Compare it with the table in step 1. The error shows only the start of the address, to keep the password out of your logs. |
 | The test works, but a failed run sends nothing | Run `uv run phlo services init` and `uv run phlo services restart`. |
+| Alerts show behind the bell, but your browser says nothing | Look below the list behind the bell. If your browser blocks notifications from Observatory, it says so there. Allow them in the browser's settings for this site. Your computer can also hide them, for example when Do Not Disturb is on. |
 
 ## Send alerts somewhere else
 

@@ -1,9 +1,14 @@
-"""What someone should know about: loads that fail, and what happens to incidents.
+"""What someone should know about: failed loads, alerts, and what happens to incidents.
 
 A failed load is one item for each reason, however many tables and runs it stopped. Nothing
 keeps these items: they come from the runs themselves, so one is over as soon as its tables
 load. phlo only notes up to which failure each person has read. An item is unread again once
 its reason stops something anew, but not each time that a schedule fails for it.
+
+Where ``alerts:`` in phlo.yaml names Observatory, every other alert is here too: a check that
+did not pass, a load of an unusual size, a file that did not come, a backup that failed, a
+service that is down. The same thing said again is one item, and it is over once phlo said so.
+A failed run is not told of twice: the failed loads have it already.
 
 What happened to incidents comes from their own events, for those the caller may see.
 """
@@ -13,13 +18,15 @@ from __future__ import annotations
 import asyncio
 import re
 from collections.abc import Collection, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from typing import Annotated, Any, Literal
 
 from anyio.to_thread import run_sync
 from fastapi import APIRouter, HTTPException, Query, Request
+from phlo.alerts import inbox
+from phlo.capabilities.alerts import RECOVERIES, AlertEvent
 from phlo.logging import get_logger
 from pydantic import AwareDatetime, Field
 
@@ -32,7 +39,8 @@ from phlo_api.activity import (
     failure_reasons,
     read_scene,
 )
-from phlo_api.api.v1 import _target
+from phlo_api.api.operation_controls import project_root
+from phlo_api.api.v1 import _target, _targets
 from phlo_api.errors import BackendUnavailableError, BadGatewayError, NotFoundError
 from phlo_api.security_manifest import OperationSpec, may_http_operation
 from phlo_api.v1_contract import Environment, WireModel
@@ -43,8 +51,8 @@ NotificationView = Literal["for_you", "watching", "all"]
 
 _QUERY = frozenset({"env", "view", "limit", "after", "unread_only", "team"})
 _SCANNED = 200
-# "load:", the reason, and the latest failure that the item told of, in microseconds.
-_LOAD_ID = re.compile(r"load:([0-9a-f]{12}):(\d{1,16})")
+# "load:" or "alert:", what it is about, and the latest time it happened, in microseconds.
+_NEWS_ID = re.compile(r"(?:load|alert):([0-9a-f]{12}):(\d{1,16})")
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 # Longer than failures are listed for, so by then nothing asks for what was read.
 _READ_KEPT = timedelta(days=30)
@@ -59,6 +67,27 @@ class FailedLoadNotification(WireModel):
     # Since when it stops something without a break.
     occurred_at: AwareDatetime
     # Also true once it stops nothing any more.
+    read: bool
+
+
+class AlertNotification(WireModel):
+    """Something that phlo raised an alert for."""
+
+    type: Literal["alert"] = "alert"
+    id: str
+    # Such as check_failed, load_unusual, backup_failed or service_unhealthy.
+    kind: str
+    title: str
+    message: str
+    severity: str
+    # The table it is about, where it is about one that the environment holds.
+    asset_id: str | None
+    run_id: str | None
+    # The last time, and how often it happened in the last week.
+    occurred_at: AwareDatetime
+    times: int = Field(ge=1)
+    # Since when it is well again, for what phlo looks at all the time.
+    over_at: AwareDatetime | None
     read: bool
 
 
@@ -79,7 +108,8 @@ class IncidentNotification(WireModel):
 
 
 NotificationItem = Annotated[
-    FailedLoadNotification | IncidentNotification, Field(discriminator="type")
+    FailedLoadNotification | AlertNotification | IncidentNotification,
+    Field(discriminator="type"),
 ]
 
 
@@ -172,9 +202,88 @@ class FailedLoad:
     standing: bool
 
     @property
-    def id(self) -> str:
-        until = (self.reason.last_failed_at - _EPOCH) // timedelta(microseconds=1)
-        return f"load:{self.reason.id}:{until}"
+    def about(self) -> str:
+        return self.reason.id
+
+    def item(self, read_until: datetime | None) -> FailedLoadNotification:
+        return FailedLoadNotification(
+            id=f"load:{self.about}:{_micros(self.reason.last_failed_at)}",
+            reason=self.reason,
+            occurred_at=self.began,
+            read=not self.standing or _has_read(read_until, self.began),
+        )
+
+
+def _without_run(event: AlertEvent) -> str:
+    """The message, less the line on how to find the run: the item has a link to it."""
+    if event.run_id is None:
+        return event.message
+    lines = event.message.splitlines()
+    return "\n".join(line for line in lines if not line.startswith("Run id: "))
+
+
+@dataclass(frozen=True, slots=True)
+class Alert:
+    """What phlo raised alerts for, as an item before anyone has read it."""
+
+    about: str
+    event: AlertEvent
+    asset: str | None
+    times: int
+    over_at: datetime | None
+
+    @property
+    def standing(self) -> bool:
+        return self.over_at is None
+
+    def item(self, read_until: datetime | None) -> AlertNotification:
+        event = self.event
+        return AlertNotification(
+            id=f"alert:{self.about}:{_micros(event.occurred_at)}",
+            kind=event.kind,
+            title=event.title,
+            message=_without_run(event),
+            severity=event.severity,
+            asset_id=self.asset,
+            run_id=event.run_id,
+            occurred_at=event.occurred_at,
+            times=self.times,
+            over_at=self.over_at,
+            read=not self.standing or _has_read(read_until, event.occurred_at),
+        )
+
+
+News = FailedLoad | Alert
+
+
+def _micros(moment: datetime) -> int:
+    return (moment - _EPOCH) // timedelta(microseconds=1)
+
+
+def _has_read(read_until: datetime | None, moment: datetime) -> bool:
+    return read_until is not None and moment <= read_until
+
+
+@dataclass(frozen=True, slots=True)
+class _Mine:
+    """Whose tables concern someone."""
+
+    teams: set[str]
+    # They chose teams, which says what concerns them.
+    chosen: bool
+    everything: bool
+
+
+def _mine(
+    scene: Scene, view: NotificationView, names: Collection[str], teams: Collection[str]
+) -> _Mine:
+    known = {table.team for table in scene.tables.values()}
+    # Teams that the project no longer has must not hide everything.
+    chosen = known.intersection(teams)
+    called = {name.casefold() for name in names}
+    own = chosen | {team for team in known if team.casefold() in called}
+    # Someone with no table of their own, such as whoever runs a small project, hears of all.
+    return _Mine(own, bool(chosen), view == "all" or not own)
 
 
 def _concerns(scene: Scene, reason: FailureReason, teams: set[str], *, chosen: bool) -> bool:
@@ -194,18 +303,7 @@ def _concerns(scene: Scene, reason: FailureReason, teams: set[str], *, chosen: b
     )
 
 
-def _failed_loads(
-    scene: Scene, view: NotificationView, names: Collection[str], teams: Collection[str]
-) -> list[FailedLoad]:
-    if view == "watching":
-        return []
-    known = {table.team for table in scene.tables.values()}
-    # Teams that the project no longer has must not hide everything.
-    chosen = known.intersection(teams)
-    called = {name.casefold() for name in names}
-    own = chosen | {team for team in known if team.casefold() in called}
-    # Someone with no table of their own, such as whoever runs a small project, hears of all.
-    everything = view == "all" or not own
+def _failed_loads(scene: Scene, mine: _Mine) -> list[FailedLoad]:
     return [
         FailedLoad(
             reason=reason,
@@ -215,8 +313,52 @@ def _failed_loads(
         for reason, stopped in failure_reasons(scene)
         # Nothing is left to say about what is no longer in the project.
         if (stopped or reason.jobs)
-        and (everything or _concerns(scene, reason, own, chosen=bool(chosen)))
+        and (mine.everything or _concerns(scene, reason, mine.teams, chosen=mine.chosen))
     ]
+
+
+def _told_as_load(scene: Scene, event: AlertEvent, asset: str | None) -> bool:
+    """Whether the failed loads say this already, or it is of another environment."""
+    if event.run_id is None:
+        return False
+    seen = next((seen for seen in scene.runs if seen.run.run_id == event.run_id), None)
+    if seen is None:
+        return scene.complete and len(_targets()) > 1
+    if event.kind == "run_failed":
+        return bool(seen.why)
+    # A check can fail in a run that failed for something else, or did not fail at all.
+    reason = seen.reasons.get(asset) if asset is not None else None
+    return event.kind == "check_failed" and reason is not None and reason.kind == "check"
+
+
+def _table_of(scene: Scene | None, event: AlertEvent) -> str | None:
+    asset = (event.subject or "").replace(".", "/")
+    return asset if scene is not None and asset in scene.tables else None
+
+
+def _alerts(scene: Scene | None, mine: _Mine | None, events: Sequence[AlertEvent]) -> list[Alert]:
+    """One item for everything that happened, however often, from the oldest event on."""
+    found: dict[str, Alert] = {}
+    for event in events:
+        same = str(event.details.get("incident_key") or f"{event.kind}:{event.title}")
+        about = sha256(f"alert:{same}".encode()).hexdigest()[:12]
+        before = found.get(about)
+        if event.kind in RECOVERIES:
+            if before is not None:
+                found[about] = replace(before, over_at=event.occurred_at)
+            continue
+        asset = _table_of(scene, event)
+        if scene is not None and mine is not None:
+            if _told_as_load(scene, event, asset):
+                continue
+            if asset is not None and not mine.everything:
+                table = scene.tables[asset]
+                if table.team not in mine.teams and (table.owned or mine.chosen):
+                    continue
+        found[about] = Alert(
+            about, event, asset, times=before.times + 1 if before else 1, over_at=None
+        )
+    return list(found.values())
 
 
 def _own_groups(request: Request) -> tuple[str, ...]:
@@ -224,29 +366,30 @@ def _own_groups(request: Request) -> tuple[str, ...]:
     return tuple(principal.groups) if principal is not None else ()
 
 
-async def _read_failed_loads(
+async def _read_news(
     request: Request, env: Environment, view: NotificationView, teams: Collection[str]
-) -> list[FailedLoad] | None:
-    """The loads that failed lately, or ``None`` when the runs cannot be read.
+) -> tuple[list[News], bool]:
+    """Failed loads and alerts of late, and whether the runs could be read.
 
     Whoever may read notifications may read runs: both take the same right.
     """
     if view == "watching":
-        return []
+        return [], True
+    events = await run_sync(inbox.kept, project_root())
     try:
         target = _target(request, env, allowed_query=_QUERY)
         scene = await read_scene(request, env, target, LOADS_HOURS, _QUERY)
     except (BackendUnavailableError, BadGatewayError, NotFoundError):
         # What happened to incidents is kept elsewhere, and still counts.
         logger.warning("notifications_without_loads", env=env, exc_info=True)
-        return None
-    return _failed_loads(
-        scene, view, [*incidents._own_names(request), *_own_groups(request)], teams
-    )
+        return [*_alerts(None, None, events)], False
+    names = [*incidents._own_names(request), *_own_groups(request)]
+    mine = _mine(scene, view, names, teams)
+    return [*_failed_loads(scene, mine), *_alerts(scene, mine, events)], True
 
 
 def _read_until(env: Environment, subject: str, reasons: Sequence[str]) -> dict[str, datetime]:
-    """Up to which failure someone has read about each of these reasons."""
+    """Up to when someone has read about each of these."""
     if not reasons:
         return {}
     with incidents._transaction() as connection, connection.cursor() as cur:
@@ -258,18 +401,11 @@ def _read_until(env: Environment, subject: str, reasons: Sequence[str]) -> dict[
         return dict(cur.fetchall())
 
 
-def _load_items(env: Environment, subject: str, loads: list[FailedLoad]) -> list[Any]:
-    read = _read_until(env, subject, [load.reason.id for load in loads if load.standing])
-    return [
-        FailedLoadNotification(
-            id=load.id,
-            reason=load.reason,
-            occurred_at=load.began,
-            read=not load.standing
-            or (load.reason.id in read and load.began <= read[load.reason.id]),
-        )
-        for load in loads
-    ]
+def _news_items(
+    env: Environment, subject: str, news: Sequence[News]
+) -> list[FailedLoadNotification | AlertNotification]:
+    read = _read_until(env, subject, [one.about for one in news if one.standing])
+    return [one.item(read.get(one.about)) for one in news]
 
 
 def _incident_item(row: tuple) -> IncidentNotification:
@@ -293,20 +429,21 @@ def _page(
     limit: int,
     after: str | None,
     unread_only: bool,
-    loads: list[FailedLoad] | None,
+    news: Sequence[News],
+    loads_known: bool = True,
 ) -> NotificationPage:
-    """One page of both kinds, newest first."""
+    """One page of every kind, newest first."""
     subject = incidents._actor(request)
     scope = f"notifications:{sha256(subject.encode()).hexdigest()}:{view}:{unread_only}"
     position = incidents._decode_cursor(after, env, scope)
     rows = _notification_candidates(
         env, subject, incidents._own_names(request), view, _SCANNED, position, unread_only
     )
-    found: list[FailedLoadNotification | IncidentNotification] = [
+    found: list[FailedLoadNotification | AlertNotification | IncidentNotification] = [
         *(_incident_item(row) for row in rows),
         *(
             item
-            for item in _load_items(env, subject, loads or [])
+            for item in _news_items(env, subject, news)
             if (position is None or (item.occurred_at, item.id) < position)
             and not (unread_only and item.read)
         ),
@@ -332,7 +469,7 @@ def _page(
         view=view,
         observed_at=datetime.now(UTC),
         items=items,
-        loads_known=loads is not None,
+        loads_known=loads_known,
         unread=sum(not item.read for item in items),
         truncated=more,
         next_cursor=(
@@ -354,11 +491,11 @@ async def v1_notifications(
         Query(max_length=100, description="Your teams: only their failed loads are for you."),
     ] = None,
 ) -> NotificationPage:
-    """List failed loads and what happened to incidents, and count what you have not read."""
+    """List failed loads, alerts and what happened to incidents, and count what you have not read."""
     # Refuse someone who is not signed in before anything is read.
     incidents._actor(request)
-    loads = await _read_failed_loads(request, env, view, team or [])
-    return await run_sync(_page, request, env, view, limit, after, unread_only, loads)
+    news, loads_known = await _read_news(request, env, view, team or [])
+    return await run_sync(_page, request, env, view, limit, after, unread_only, news, loads_known)
 
 
 def _require_read_intent(request: Request) -> None:
@@ -379,10 +516,10 @@ def _require_read_intent(request: Request) -> None:
         )
 
 
-def _note_loads_read(
-    cur: Any, env: Environment, subject: str, loads: Sequence[re.Match[str]]
+def _note_news_read(
+    cur: Any, env: Environment, subject: str, news: Sequence[re.Match[str]]
 ) -> None:
-    """Keep up to which failure someone has read, and drop what is too old to matter."""
+    """Keep up to when someone has read, and drop what is too old to matter."""
     cur.execute(
         "DELETE FROM phlo.failed_load_read WHERE env=%s AND subject=%s AND read_until<%s",
         (env, subject, datetime.now(UTC) - _READ_KEPT),
@@ -391,7 +528,7 @@ def _note_loads_read(
         "INSERT INTO phlo.failed_load_read(env,subject,reason_id,read_until)"
         " VALUES (%s,%s,%s,%s) ON CONFLICT (env,subject,reason_id)"
         " DO UPDATE SET read_until=greatest(phlo.failed_load_read.read_until,EXCLUDED.read_until)",
-        [(env, subject, load[1], _EPOCH + timedelta(microseconds=int(load[2]))) for load in loads],
+        [(env, subject, one[1], _EPOCH + timedelta(microseconds=int(one[2]))) for one in news],
     )
 
 
@@ -399,7 +536,7 @@ def _note_loads_read(
 def v1_notifications_read(
     request: Request, body: NotificationReadInput, env: Environment = Query()
 ) -> NotificationReadResult:
-    """Mark notifications as read, of both kinds."""
+    """Mark notifications as read, of every kind."""
     _require_read_intent(request)
     subject = incidents._actor(request)
     ids = list(dict.fromkeys(body.event_ids))
@@ -407,11 +544,11 @@ def v1_notifications_read(
         raise HTTPException(
             status_code=422, detail="Event identities must contain 1 to 128 characters."
         )
-    loads = [match for value in ids if (match := _LOAD_ID.fullmatch(value))]
-    events = [value for value in ids if not _LOAD_ID.fullmatch(value)]
+    news = [match for value in ids if (match := _NEWS_ID.fullmatch(value))]
+    events = [value for value in ids if not _NEWS_ID.fullmatch(value)]
     with incidents._transaction() as connection, connection.cursor() as cur:
-        if loads:
-            _note_loads_read(cur, env, subject, loads)
+        if news:
+            _note_news_read(cur, env, subject, news)
         if not events:
             return NotificationReadResult(event_ids=ids)
         cur.execute(

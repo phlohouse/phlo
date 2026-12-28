@@ -425,9 +425,10 @@ def _words(load: LoadSize) -> str:
     low, high = load.low or 0, load.high or 0
     usual = f"{low:,}" if low == high else f"{low:,} to {high:,}"
     of = f" for {load.partition}" if load.partition and not load.counted else ""
+    rows = f"{load.rows:,} row" + ("" if load.rows == 1 else "s")
     if load.counted:
-        return f"It has {load.rows:,} rows after this load. It usually has {usual}."
-    return f"It loaded {load.rows:,} rows{of}. It usually loads {usual}."
+        return f"It has {rows} after this load. It usually has {usual}."
+    return f"It loaded {rows}{of}. It usually loads {usual}."
 
 
 def _event(asset_key: str, load: LoadSize) -> AlertEvent:

@@ -14,9 +14,10 @@ const email = (changes: Partial<AlertForm> = {}) =>
 
 describe('the address alerts go to', () => {
   it('is a Slack webhook only when it is one of Slack', () => {
+    const slack: AlertForm = { ...emptyAlertForm, place: 'slack' }
     const link = 'https://hooks.slack.com/services/T/B/x'
-    expect(alertAddress({ ...emptyAlertForm, link })).toBe(link)
-    const other = { ...emptyAlertForm, link: 'https://example.com/hook' }
+    expect(alertAddress({ ...slack, link })).toBe(link)
+    const other = { ...slack, link: 'https://example.com/hook' }
     expect(alertAddress(other)).toBeNull()
     expect(alertAddress({ ...other, place: 'web' })).toBe(other.link)
     expect(
