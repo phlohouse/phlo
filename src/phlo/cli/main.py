@@ -160,6 +160,10 @@ _BUILTIN_COMMANDS = {
         "phlo.cli.commands.exports:exports_group",
         "Deliver export sets to named destinations: client buckets, SFTP servers, warehouses.",
     ),
+    "host": (
+        "phlo.cli.commands.host:host_group",
+        "Run this project on a machine that sleeps between its loads.",
+    ),
     "helper": (
         "phlo.cli.commands.helper:helper_group",
         "The process that does on this machine what Observatory asks for.",

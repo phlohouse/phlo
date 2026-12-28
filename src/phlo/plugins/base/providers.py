@@ -36,6 +36,7 @@ from phlo.capabilities.specs import (
     ObjectStoreSpec,
     ObservabilityBackendSpec,
     PrivateNetworkSpec,
+    ProjectHostSpec,
     PublishTargetSpec,
     QualityBackendSpec,
     QueryEngineSpec,
@@ -181,6 +182,10 @@ class ResourceProviderPlugin(Plugin, ABC):
 
     def get_model_servers(self) -> Iterable[ModelServerSpec]:
         """Return model server capability specs (``phlo assistant use here``) of this plugin."""
+        return []
+
+    def get_project_hosts(self) -> Iterable[ProjectHostSpec]:
+        """Return project host capability specs (``phlo host add``) of this plugin."""
         return []
 
     def get_private_networks(self) -> Iterable[PrivateNetworkSpec]:

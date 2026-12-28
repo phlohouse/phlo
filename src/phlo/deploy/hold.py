@@ -45,11 +45,19 @@ class DeployUnderWay(PhloConfigError):
 
 @dataclass(frozen=True, slots=True)
 class Hold:
-    """The reason new runs wait: which version is being put live, since when."""
+    """The reason new runs wait, and since when."""
 
     id: str
+    # Empty when the machine is going to sleep, which needs no run going either.
     version: str
     since: str
+
+    @property
+    def why(self) -> str:
+        """Why nothing starts, to begin a sentence with."""
+        if self.version:
+            return f"{self.version} is being put live"
+        return "This machine is going to sleep"
 
 
 def deploy_dir(root: Path) -> Path:
@@ -171,9 +179,13 @@ def no_new_runs(
 
 
 def _refusal(root: Path, hold: Hold) -> DeployUnderWay:
+    if not hold.version:
+        return DeployUnderWay(
+            message=f"{hold.why}, so nothing new starts", suggestions=["Try again in a minute"]
+        )
     if deploy_at_work(root):
         return DeployUnderWay(
-            message=f"{hold.version} is being put live, so nothing new starts until that is done",
+            message=f"{hold.why}, so nothing new starts until that is done",
             suggestions=["Try again in a moment", "See how it stands: phlo deploy --status"],
         )
     return DeployUnderWay(

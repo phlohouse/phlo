@@ -27,12 +27,22 @@ from phlo.config.env import project_env_value
 logger = structlog.get_logger(__name__)
 
 _LOCALHOST = {"localhost", "127.0.0.1", "::1"}
+# Set for everything that runs on a machine of `phlo host add`.
+HOSTED_VARIABLE = "PHLO_HOSTED"
 _CONTAINER_MARKERS = ("/.dockerenv", "/run/.containerenv")
 
 
 @cache
 def inside_container() -> bool:
-    """Whether this process runs in a container (Docker, Podman or Kubernetes)."""
+    """Whether this process runs in a container (Docker, Podman or Kubernetes).
+
+    A machine of ``phlo host add`` may be a container too, but it is no part of a stack: the
+    services are beside phlo in it, as they are on someone's own computer.
+    """
+    from phlo.config.process import get_process_settings
+
+    if get_process_settings().phlo_hosted:
+        return False
     if os.environ.get("KUBERNETES_SERVICE_HOST"):
         return True
     return any(Path(marker).exists() for marker in _CONTAINER_MARKERS)

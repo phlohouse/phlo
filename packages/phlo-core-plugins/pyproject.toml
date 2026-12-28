@@ -34,6 +34,7 @@ uniqueness_check = "phlo_core.quality.uniqueness_check:UniquenessCheckPlugin"
 
 [project.entry-points."phlo.plugins.resources"]
 export_destinations = "phlo_core.exports.provider:ExportDestinationsProvider"
+fly = "phlo_core.fly.plugin:FlyResourceProvider"
 ollama = "phlo_core.ollama.plugin:OllamaResourceProvider"
 tailscale = "phlo_core.tailscale.plugin:TailscaleResourceProvider"
 

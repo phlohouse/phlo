@@ -20,6 +20,8 @@ uv run phlo upgrade packages <token>
 
 Without the token, it installs the newest packages without showing them first.
 
+For a project on [a machine that sleeps](run-a-puddle-on-fly.md), upgrade the project on your own computer, commit `uv.lock`, and run `phlo deploy HEAD`. The machine makes a backup before it changes the release.
+
 ## Before you start
 
 - Run the commands in the project's folder. It needs a `uv.lock` file. If there is none, run `uv sync` first.

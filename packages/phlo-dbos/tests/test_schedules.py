@@ -11,7 +11,7 @@ from phlo.capabilities.specs import PartitionSpec, WatchSpec
 from phlo.exceptions import PhloConfigError
 
 from phlo_dbos import schedules as module
-from phlo_dbos.schedules import Schedules
+from phlo_dbos.schedules import Schedules, stopped_cursor, watch_job
 
 
 @pytest.fixture(autouse=True)
@@ -176,6 +176,17 @@ def test_a_source_that_does_not_answer_is_left_told_and_asked_again(shop, asset,
     assert "The next look is in 2 minutes" in said[1]
     _until(schedules, lambda: sent)
     assert [event.title for event in sent] == ["Source did not answer: a"]
+
+
+def test_a_worker_has_looked_though_somebody_stopped_a_watch(shop, asset):
+    """Otherwise a machine that may sleep then would stay awake for it."""
+    polls = []
+    shop.add(asset("a", watch=WatchSpec(fn=lambda: polls.append(1), interval_seconds=1)))
+    schedules = Schedules(shop.project, shop.store, shop.locks, lambda _line: None)
+    assert not schedules.looked()
+    shop.store.set_cursor(stopped_cursor(watch_job("a")), True)
+    schedules.tick(_at(9))
+    assert schedules.looked() and polls == []
 
 
 def test_a_stale_asset_is_alerted_once_per_spell(shop, monkeypatch):

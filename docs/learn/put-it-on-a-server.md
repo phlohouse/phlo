@@ -8,7 +8,7 @@ You need:
 - git on that machine.
 - An empty git repository that both machines can reach, for example a private one on GitHub.
 
-You do not need Docker. If you have no server at hand, read along. Each step also works in a second folder on your own computer, except those that start with `sudo`.
+You do not need Docker. If nobody has to open the project all day, a machine that sleeps between loads is cheaper and needs less care: [Run a puddle on Fly.io](../guides/run-a-puddle-on-fly.md). If you have no server at hand, read along. Each step also works in a second folder on your own computer, except those that start with `sudo`.
 
 ![Your computer pushes code and encrypted secrets to git. The tables are copied once. From then on the server loads its own data, and writes a backup to another machine each night. The key that opens the secrets stays on each machine.](../images/shop-on-a-server.svg)
 

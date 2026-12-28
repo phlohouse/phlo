@@ -1288,6 +1288,37 @@ class AssistantConfig(BaseModel):
         return value
 
 
+class HostConfig(BaseModel):
+    """The machine away from here that the project runs on, which sleeps between its loads."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    provider: str = Field(
+        pattern=r"^[a-z][a-z0-9_-]{0,63}$", description="Who runs the machine, such as `fly`."
+    )
+    name: str = Field(
+        pattern=r"^[a-z][a-z0-9-]{1,50}[a-z0-9]$", description="What the machine is called there."
+    )
+    region: str = Field(pattern=r"^[a-z0-9-]{2,32}$", description="Where the machine is.")
+    size: str = Field(
+        pattern=r"^[a-z0-9.-]{2,64}$",
+        description="Its processors, by the provider's name for them.",
+    )
+    memory_mb: int = Field(default=2048, ge=1024, description="Its memory, in megabytes.")
+    disk_gb: int = Field(default=5, ge=2, le=500, description="Its disk, in gigabytes.")
+    wake: list[str] = Field(
+        default_factory=list,
+        description="Times to be awake besides those of the schedules and the backup, each as "
+        "five fields such as `0 */4 * * *`. A watched source is only looked at while it is awake.",
+    )
+
+    @field_validator("wake")
+    @classmethod
+    def valid_times(cls, value: list[str]) -> list[str]:
+        """Refuse a time that never comes."""
+        return [_cron_expression(item) or item for item in value]
+
+
 class ProjectConfig(BaseModel):
     """One parse of core-owned phlo.yaml fields; extension blocks remain opaque."""
 
@@ -1307,6 +1338,8 @@ class ProjectConfig(BaseModel):
     wap: WapConfig = Field(default_factory=WapConfig)
     notebooks: NotebooksConfig = Field(default_factory=NotebooksConfig)
     backup: BackupConfig = Field(default_factory=BackupConfig)
+    # The machine of `phlo host add`. Absent, `phlo deploy` changes the project in this folder.
+    host: HostConfig | None = None
     # Table name -> retention policy, for tables Phlo did not create. Absent
     # means no table-level retention is configured here.
     retention: dict[str, RetentionRuleConfig] = Field(default_factory=dict)

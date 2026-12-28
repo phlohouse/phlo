@@ -36,6 +36,8 @@ If some of your loads have a schedule, keep this command running. Schedules only
 uv run phlo worker
 ```
 
+To have the loads run while your computer is off, give the puddle [a small machine of its own](run-a-puddle-on-fly.md) that sleeps between them.
+
 ## Add Observatory to a puddle
 
 Observatory is Phlo's web page. It shows your tables and runs, starts loads, and has a page to write queries in. A new puddle does not have it. This adds it, without Docker:
@@ -281,4 +283,5 @@ The first command makes a backup now. The second makes one every night. A backup
 ## Related
 
 - [DuckLake details](../reference/ducklake-details.md): where the files are, bucket settings, and how to read a table as it was on a date.
+- [Run a puddle on Fly.io](run-a-puddle-on-fly.md), on a machine that sleeps between loads.
 - [Move between stacks](move-between-stacks.md) when the project outgrows its stack.

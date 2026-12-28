@@ -53,6 +53,7 @@ from phlo.backup.stack import (
     project_name,
 )
 from phlo.config.project_file import settings_or_empty
+from phlo.hosting.machine import on_host
 from phlo.installed_packages import installed_phlo_packages
 from phlo.plugins.compose.git_source import use_installed_phlo
 from phlo.storage.home import catalogue_place, files_home
@@ -948,7 +949,7 @@ def _restore_folder(
         try:
             with folder.quiet(project_dir, services, progress) as running:
                 progress("Putting tables, secrets and project state back")
-                folder.restore(project_dir, set_dir, part)
+                done = folder.restore(project_dir, set_dir, part)
                 problems = project_files.reconcile(project_dir, part)
                 # The Compose file is back by now, so this finds the tools of the backup.
                 if in_volumes and (tools := services.containers()):
@@ -961,6 +962,8 @@ def _restore_folder(
                         f"restore of {backup_id} did not match the backup:\n  "
                         + "\n  ".join(problems)
                     )
+                if on_host(project_dir) and folder.keep_version(project_dir, done):
+                    progress("The settings stay those of the version that is live here")
         except (OSError, RuntimeError) as exc:
             if isinstance(exc, BackupError):
                 raise

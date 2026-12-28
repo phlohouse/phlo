@@ -99,6 +99,12 @@ MUTATION_COMMANDS: frozenset[str] = frozenset(
         "backup.pitr",
         "restore",
         "deploy",
+        "host.add",
+        "host.remove",
+        "host.resize",
+        "host.use",
+        "host.secrets",
+        "host.tables",
         "upgrade.apply",
         "upgrade.packages",
         "upgrade.rollback",
@@ -213,6 +219,12 @@ COMMAND_RESOURCE_MAP: dict[str, str] = {
     "backup.pitr": "lakehouse",
     "restore": "lakehouse",
     "deploy": "lakehouse",
+    "host.add": "infrastructure",
+    "host.remove": "infrastructure",
+    "host.resize": "infrastructure",
+    "host.use": "infrastructure",
+    "host.secrets": "secrets",
+    "host.tables": "lakehouse",
     "upgrade.apply": "lakehouse",
     "upgrade.packages": "lakehouse",
     "upgrade.rollback": "lakehouse",
@@ -291,6 +303,12 @@ COMMAND_ACTION_MAP: dict[str, str] = {
     "backup.pitr": "lakehouse.backup",
     "restore": "lakehouse.restore",
     "deploy": "lakehouse.deploy",
+    "host.add": "infrastructure.configure",
+    "host.remove": "infrastructure.remove",
+    "host.resize": "infrastructure.configure",
+    "host.use": "infrastructure.exec",
+    "host.secrets": "secrets.share",
+    "host.tables": "lakehouse.move",
     "upgrade.apply": "lakehouse.upgrade",
     "upgrade.packages": "lakehouse.upgrade",
     "upgrade.rollback": "lakehouse.rollback",
@@ -583,3 +601,19 @@ def cli_surface_adapter_class(
             "_instance": None,
         },
     )
+
+
+def person_here() -> str | None:
+    """Who runs this command: the configured principal, else the user of this machine."""
+    import getpass
+
+    if asked := get_process_settings().phlo_asked_by:
+        return asked  # Here, on the machine, everyone is root.
+
+    subject = CliPrincipalResolver.resolve().subject
+    if subject and subject != "anonymous":
+        return subject
+    try:
+        return getpass.getuser()
+    except (OSError, KeyError, ImportError):
+        return None

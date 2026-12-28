@@ -7,7 +7,7 @@ A version is a git tag or commit. `phlo deploy` works on every [stack](choose-yo
 ## Before you start
 
 - The project is a git repository of its own, with everything committed: `git init && git add -A && git commit -m "First version"`.
-- You run the commands in the live project's folder, on the machine where it runs.
+- You run the commands in the live project's folder, on the machine where it runs. For a project on [a machine that sleeps](run-a-puddle-on-fly.md), run them on your own computer. They then change the project on that machine.
 - If your project uses other Python packages than Phlo's, `uv.lock` is committed too.
 
 ## 1. Name a version
@@ -99,7 +99,8 @@ Return to v11 with: phlo deploy --back
 |---|---|
 | The project has uncommitted changes | Commit them, or put them away with `git stash`. A deploy would lose them. |
 | The version does not load | Fix the error it shows and make a new version. Nothing was changed. |
-| The version uses another Phlo release | Change it with [`phlo upgrade`](upgrade-phlo.md), which also takes care of the services and their data. |
+| The version uses another Phlo release | Change it with [`phlo upgrade`](upgrade-phlo.md), which also takes care of the services and their data. A project without containers, such as a puddle, does not have this limit: Phlo makes a backup and changes the release. |
+| Going back would bring back an older Phlo release | Restore the backup that was made before the change. The older release may not be able to read what the newer one wrote. |
 | The version changes `pyproject.toml` and has no `uv.lock` | Run `uv lock`, commit `uv.lock`, and deploy that. |
 | The deploy stopped half-way | The command was killed or the machine went down. No job starts until you run `phlo deploy --back`. |
 
@@ -107,7 +108,7 @@ Return to v11 with: phlo deploy --back
 
 - Tables, views and files that jobs wrote.
 - Secrets and other files that git does not track.
-- The Phlo release.
+- The Phlo release, in a project with containers.
 - The orchestrator. A version that uses another one is refused.
 
 ## Related

@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Any
 from phlo.capabilities.alerts import AlertDestination, AlertSource
 from phlo.capabilities.connection_types import ConnectionType
 from phlo.capabilities.export_destinations import ExportDestination
+from phlo.capabilities.hosts import ProjectHost
 from phlo.capabilities.interfaces import (
     AlertSink,
     ApiBackend,
@@ -610,6 +611,16 @@ class ModelServerSpec:
 
     name: str
     provider: ModelServer
+    metadata: dict[str, Any] = field(default_factory=dict)
+    support: CapabilitySupport = field(default_factory=CapabilitySupport)
+
+
+@dataclass(frozen=True, slots=True)
+class ProjectHostSpec:
+    """Project host capability: runs a project on a machine that sleeps (``phlo host add``)."""
+
+    name: str
+    provider: ProjectHost
     metadata: dict[str, Any] = field(default_factory=dict)
     support: CapabilitySupport = field(default_factory=CapabilitySupport)
 

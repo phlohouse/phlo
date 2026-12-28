@@ -42,6 +42,18 @@ class CoreProcessSettings(ProjectRootProcessSettings):
         description="Set by phlo in a container: the name under which it reaches the computer it runs on.",
     )
 
+    phlo_hosted: bool = Field(
+        False,
+        validation_alias="PHLO_HOSTED",
+        description="Set by phlo on a machine of `phlo host add`: the services are beside phlo there, also when the machine is a container.",
+    )
+
+    phlo_asked_by: str | None = Field(
+        None,
+        validation_alias="PHLO_ASKED_BY",
+        description="Set by phlo for a command that it sends to a machine of `phlo host add`: who asked for it.",
+    )
+
     @property
     def phlo_environment(self) -> str | None:
         """Project the core Settings declaration without its logging fallbacks."""

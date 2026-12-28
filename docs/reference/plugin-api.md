@@ -153,6 +153,7 @@ Each method returns a list. Write only those that you need.
 | Move data in from another system | `get_data_migration_sources` |
 | Connect to a database outside the stack | `get_connection_types` |
 | Publish tables | `get_publish_targets` |
+| Run a project on a machine elsewhere | [`get_project_hosts`](#run-a-project-on-another-providers-machine) |
 | Send exported files | [`get_export_destinations`](../guides/export-files.md#add-a-destination) |
 | Send alerts | [`get_alert_destinations`](../guides/send-alerts.md#send-alerts-somewhere-else), `get_alert_sinks` |
 | Raise alerts | `get_alert_sources` |
@@ -292,6 +293,25 @@ If the project's engine has no such path, the page says so. Phlo does not use an
 
 Raise `LogStoreUnavailableError` if the tool cannot be reached, and `LogStoreResponseError` if its answer makes no sense.
 
+### Run a project on another provider's machine
+
+[`phlo host add PROVIDER`](../guides/run-a-puddle-on-fly.md) makes a machine that sleeps between loads. A resource provider returns a `ProjectHostSpec` from `get_project_hosts()`, whose name is the PROVIDER. Its `ProjectHost`, in [`phlo.capabilities.hosts`](../../src/phlo/capabilities/hosts.py), has these parts:
+
+| Member | Meaning |
+| --- | --- |
+| `title` | What people call the provider. |
+| `regions`, `sizes` | What can be chosen, the default first. |
+| `private_variables` | Variables on the machine that only `before_sleep` needs, such as a token. |
+| `check(plan)`, `ready()` | Refuse a machine that cannot be made, or a computer that is not signed in. |
+| `price(plan)` | What it costs, in sentences. Phlo shows them before it asks. |
+| `create(plan, boot, progress)` | Make what is missing. The machine starts with the files and the command in `boot`, keeps `boot.disk`, and cannot be reached from the internet. |
+| `taken(plan)` | Whether something has the plan's name there already. Phlo then refuses to make a new machine under it. |
+| `resize`, `remove`, `state`, `wake` | Change it, delete it, say how it is, start it. |
+| `command(plan, command, terminal=...)` | What to run on this computer to run `command` there. |
+| `before_sleep(plan, wake_at)` | Runs on the machine. See that it starts again at `wake_at`. |
+
+A method that fails raises `HostError`, with a `hint` that says what to do. `phlo_testing.fly_stand_in` is an example of a stand-in to test a provider against.
+
 ### Give metrics to a BI tool
 
 `get_semantic_sinks` returns a `SemanticSinkSpec`. Its provider has `publish(layer, dry_run=False)`, which makes the tool match the project's metrics and returns a `SemanticPublishReport`. `phlo.semantic.compiler.build_dataset(layer, model, dialect)` writes the SQL for you. Raise `SemanticSinkUnavailable` if the tool cannot be used. `uv run phlo semantic publish` calls every installed one.
@@ -388,6 +408,7 @@ An orchestrator can do more. Each of these is a class with a few methods, and ea
 | `OrchestratorReadModel` | One for each thing that a page shows | Runs, jobs and schedules in Observatory and `phlo monitor` |
 | `ProjectReadTimes` | `project_read_at` | Waiting until an orchestrator that watches the files has read a changed one, before the next step of a plan |
 | `CodeDeployOrchestrator` | `services_starting_runs`, `hold_runs`, `release_runs`, `loaded_assets` | [`phlo deploy`](../guides/put-a-version-live.md), which changes the code while nothing runs |
+| `SleepingOrchestrator` | `activity`, `wake_times` | [A machine that sleeps between loads](../guides/run-a-puddle-on-fly.md): what runs now, and when the next run is due |
 | `PrivateRunOrchestrator` | `run_privately` | Trying a change to a model without a trace in the live runs |
 | `CodeReloadOrchestrator` | `reload_command` | Loading changed files again |
 | `InterruptedRuns` | `interrupted_runs` | Runs whose process was killed: `phlo logs` and `phlo why` then say so, with the command that carries them on |

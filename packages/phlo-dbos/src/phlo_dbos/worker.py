@@ -296,7 +296,7 @@ def main(supervisor: int | None = None) -> int:
     root = resolve_project_root(None)
     if current_hold(root) is not None:
         # The code in the folder is changing: a version loaded now could be half of each.
-        _say("A deploy is under way; waiting for it")
+        _say("No job may start now; waiting until they may")
         _wait_for_release(root, stopping)
         if stopping.is_set():
             return 0
@@ -349,8 +349,8 @@ def main(supervisor: int | None = None) -> int:
 def _hold(
     root: Path, hold: Hold, stopping: threading.Event, schedules: Any, launcher: Launcher
 ) -> int:
-    """Start nothing while a deploy changes the code; then load what it left there."""
-    _say(f"{hold.version} is being put live: running jobs finish, new ones wait")
+    """Start nothing while a hold lasts; then load the code that is there by then."""
+    _say(f"{hold.why}: running jobs finish, new ones wait")
     told = False
     while not stopping.is_set() and current_hold(root) is not None:
         # Told only once what this worker started has ended: a launch it has
@@ -362,7 +362,7 @@ def _hold(
         stopping.wait(TICK_SECONDS)
     if stopping.is_set():
         return 0
-    _say("The deploy is over, loading the workflows again")
+    _say("Jobs may start again, loading the workflows")
     return EXIT_RELOAD
 
 
@@ -374,6 +374,9 @@ def _tick_until_changed(
     schedules: Any,
     launcher: Launcher,
 ) -> int:
+    from phlo_dbos.schedules import LOOKED_CURSOR
+
+    told = False
     while not stopping.wait(TICK_SECONDS):
         hold = current_hold(root)
         if hold is not None:
@@ -384,6 +387,9 @@ def _tick_until_changed(
         try:
             schedules.tick()
             launcher.tick()
+            if not told and schedules.looked():
+                schedules.store.set_cursor(LOOKED_CURSOR, time.time())
+                told = True
         except OperationalError as exc:
             # The database is away or busy; what is due is still due next time.
             logger.warning("dbos_worker_tick_failed", error=str(exc))

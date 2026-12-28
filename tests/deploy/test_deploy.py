@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from phlo.config.layout import SHARED_LAYOUT_MARKER
 from phlo.deploy import engine
 from phlo.deploy.engine import DeployError, Deployment
 from phlo.deploy.hold import (
@@ -87,6 +88,28 @@ def test_a_deploy_changes_the_folder_between_runs_and_back(
     with pytest.raises(DeployError, match="no version to go back to"):
         engine.plan_back(deployment)
     assert repository.git("status", "--porcelain") == ""
+
+
+@pytest.mark.usefixtures("loads")
+def test_readable_secrets_make_room_for_encrypted_ones_and_come_back(
+    repository: Repository, deployment: Deployment
+) -> None:
+    ignored = repository.root / ".phlo/.gitignore"
+    repository.write(".phlo/.gitignore", f"{SHARED_LAYOUT_MARKER}\n{ignored.read_text()}")
+    repository.version("plain")
+    readable = repository.root / ".phlo/secrets/.env"
+    repository.write(".phlo/secrets/.env", "KEY=before\n")
+    repository.write(".phlo/secrets.sops.env", "KEY=ENC[x]\n")
+    repository.git("add", "--force", ".phlo/secrets.sops.env")
+    repository.git("commit", "--quiet", "--message", "encrypted")
+    repository.git("tag", "encrypted")
+    repository.git("checkout", "--quiet", "plain")
+
+    _deploy(deployment, "encrypted")
+    assert not readable.exists()
+    _back(deployment)
+    assert readable.read_text(encoding="utf-8") == "KEY=before\n"
+    assert repository.git("status", "--porcelain", "--untracked-files=no") == ""
 
 
 @pytest.mark.usefixtures("loads")
@@ -216,6 +239,32 @@ def test_a_version_of_another_orchestrator_or_phlo_is_refused(
     repository.version("v4")
     with pytest.raises(DeployError, match=r"v3 uses phlo 1.0 and this project runs 1.1"):
         engine.plan_deploy(deployment, "v3")
+
+
+@pytest.mark.usefixtures("loads")
+def test_without_containers_a_deploy_may_change_the_release_but_not_go_back_to_it(
+    repository: Repository, deployment: Deployment, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("phlo.config.project.runs_without_containers", lambda _root: True)
+    lock = '[[package]]\nname = "phlo"\nversion = "{}"\n'
+    for tag, release in (("v3", "1.0"), ("v4", "1.1")):
+        repository.write("uv.lock", lock.format(release))
+        repository.version(tag)
+    repository.git("checkout", "--quiet", "v3")
+    monkeypatch.setattr(engine, "_wanted_packages", lambda _root, _commit: ())
+    plan = engine.plan_deploy(deployment, "v4")
+    assert plan is not None and plan.release == ("phlo", "1.0", "1.1")
+    assert plan.to_dict()["changes_phlo"] == {"package": "phlo", "from": "1.0", "to": "1.1"}
+    engine.put_live(deployment, plan)
+    with pytest.raises(DeployError, match="may not read what the newer one wrote"):
+        engine.plan_back(deployment)
+
+
+def test_the_first_version_is_recorded_as_live(repository: Repository) -> None:
+    live = engine.record_first(repository.root, by="ana")
+    versions = engine.read_versions(repository.root)
+    assert versions.live == live and (live.name, live.by) == ("v2", "ana")
+    assert versions.before == [] and engine.version_before(repository.root, versions) is None
 
 
 @pytest.mark.usefixtures("loads")

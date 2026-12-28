@@ -48,5 +48,8 @@
   ],
   "packages/phlo-testing/src/phlo_testing/profile_harness.py": [
     "key"
-  ]
+  ],
+  "packages/phlo-core-plugins/src/phlo_core/fly/host.py": ["TOKEN_VARIABLE"],
+  "packages/phlo-core-plugins/src/phlo_core/fly/waker.py": ["TOKEN_VARIABLE"],
+  "src/phlo/hosting/keeper.py": ["name"]
 }

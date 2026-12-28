@@ -16,6 +16,8 @@ from phlo.cli.commands.backup_settings import set_backup_setting
 from phlo.cli.commands.backup_tables import TABLE_COMMANDS, restore_tables, tables_now
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import json_envelope, user_error
+from phlo.config.project import load_project_model, project_timezone
+from phlo.hosting.machine import on_host
 
 if TYPE_CHECKING:
     from phlo.backup.folder import ProjectServices
@@ -541,7 +543,8 @@ def schedule_group() -> None:
     "--cron",
     "expression",
     default=None,
-    help="Cron schedule in host local time (default: backup.schedule, else '0 2 * * *').",
+    help="Cron schedule in the computer's own time, or the project's with a machine of "
+    "`phlo host add` (default: backup.schedule, else '0 2 * * *').",
 )
 @click.option(
     "--keep-days",
@@ -556,12 +559,17 @@ def schedule_enable(expression: str | None, keep_days: int | None, output_json: 
     from phlo.backup import cron, schedule
 
     config = _backup_config()
+    on_machine = load_project_model(Path.cwd()).host
     expression = expression or config.schedule or "0 2 * * *"
     try:
         expression = cron.parse(expression).expression
-        if os.name != "nt":  # Task Scheduler gives a task its user's own variables.
-            schedule.check_environment(Path.cwd())
-        entry = schedule.install(Path.cwd(), expression)
+        if on_machine:
+            entry = schedule.Installed(f"the machine {on_machine.name}", None)
+            schedule.remove(Path.cwd())  # The tables that this computer has are not the live ones.
+        else:
+            if os.name != "nt":  # Task Scheduler gives a task its user's own variables.
+                schedule.check_environment(Path.cwd())
+            entry = schedule.install(Path.cwd(), expression)
         set_backup_setting("schedule", expression)
         if keep_days is not None:
             kept = config.retention.model_dump(exclude_none=True) if config.retention else {}
@@ -572,7 +580,12 @@ def schedule_enable(expression: str | None, keep_days: int | None, output_json: 
     if output_json:
         click.echo(json_envelope(data=data))
         return
-    click.echo(f"Backups scheduled ({expression}, host local time) with {entry.scheduler}.")
+    clock = f"{project_timezone(Path.cwd()).key} time" if on_machine else "host local time"
+    click.echo(f"Backups scheduled ({expression}, {clock}) with {entry.scheduler}.")
+    if on_machine:
+        click.echo(
+            "It does them once it has this setting: commit phlo.yaml and run phlo deploy HEAD"
+        )
     if config.retention is None and keep_days is None:
         click.echo(
             "No backup.retention is set, so every set is kept. Add one to prune, "
@@ -588,8 +601,10 @@ def schedule_disable(output_json: bool) -> None:
     """Remove the schedule from the host and from phlo.yaml. Sets are kept."""
     from phlo.backup import schedule
 
+    on_machine = load_project_model(Path.cwd()).host
+    scheduled = _backup_config().schedule is not None
     try:
-        removed = schedule.remove(Path.cwd())
+        removed = schedule.remove(Path.cwd()) or (on_machine is not None and scheduled)
         set_backup_setting("schedule", None)
     except (schedule.ScheduleError, OSError) as exc:
         raise _fail(exc) from exc
@@ -597,6 +612,11 @@ def schedule_disable(output_json: bool) -> None:
         click.echo(json_envelope(data={"removed": removed}))
         return
     click.echo("Backup schedule removed." if removed else "No backup schedule was installed.")
+    if on_machine and removed:
+        click.echo(
+            f"The machine {on_machine.name} makes them until it has this setting: commit "
+            "phlo.yaml and run phlo deploy HEAD"
+        )
 
 
 @schedule_group.command("status", cls=PhloCommand)
@@ -616,8 +636,13 @@ def schedule_status(output_json: bool) -> None:
             else "No backup schedule. Turn one on with: phlo backup schedule enable"
         )
         return
-    click.echo(f"Schedule: {report.get('schedule')} ({report['scheduler']}, host local time)")
+    on_machine = load_project_model(Path.cwd()).host
+    clock = f"{project_timezone(Path.cwd()).key} time" if on_machine else "host local time"
+    click.echo(f"Schedule: {report.get('schedule')} ({report['scheduler']}, {clock})")
     click.echo(f"Next run: {report.get('next_run')}")
+    if on_machine and not on_host(Path.cwd()):
+        click.echo("See how the last one went: phlo host run -- phlo backup schedule status")
+        return
     last = report.get("last_run")
     if last:
         click.echo(

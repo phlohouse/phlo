@@ -9,7 +9,8 @@ describes one instant.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Generator, Sequence
+import subprocess
+from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Protocol
@@ -31,6 +32,10 @@ _LEFT_OUT = frozenset(
         "native-processes.json",
         "native-stopped.json",
         "deploy",
+        # That this folder is on the machine of `phlo host add`.
+        "host",
+        # Under which address this computer shares Observatory. Elsewhere it would lock people out.
+        "sharing.json",
         # The helper keeps running, and holds a lock in here.
         "host-jobs",
     }
@@ -93,8 +98,11 @@ def quiet(
         yield running
 
 
-def restore(project_dir: Path, set_dir: Path, evidence: dict[str, Any]) -> None:
-    """Make ``.phlo`` and the settings hold what the backup holds, and nothing made after it."""
+def restore(project_dir: Path, set_dir: Path, evidence: dict[str, Any]) -> dict[str, Any]:
+    """Make ``.phlo`` and the settings hold what the backup holds, and nothing made after it.
+
+    Returns the record with what it took away, as absent.
+    """
     evidence = settings_files.with_later_files(project_dir, evidence)
     kept = {str(entry["path"]) for entry in evidence.get("paths") or []}
     since = [
@@ -102,6 +110,30 @@ def restore(project_dir: Path, set_dir: Path, evidence: dict[str, Any]) -> None:
         for path in _lake_paths(project_dir)
         if path.as_posix() not in kept
     ]
-    project_files.restore(
-        project_dir, set_dir / "project", {**evidence, "paths": [*evidence["paths"], *since]}
+    done = {**evidence, "paths": [*evidence["paths"], *since]}
+    project_files.restore(project_dir, set_dir / "project", done)
+    return done
+
+
+def keep_version(project_dir: Path, evidence: Mapping[str, Any]) -> list[str]:
+    """Undo what a restore did to files of the git version, and name them.
+
+    A machine that gets its settings with each version must not end up with those of a
+    backup: they can name another machine, and the next deploy would refuse the change.
+    """
+    paths = [str(entry["path"]) for entry in evidence.get("paths") or []]
+    # Leaves alone what somebody changed in the project and no backup holds, such as a model.
+    changed = _git(project_dir, "diff", "--name-only", "-z", "HEAD", "--", *paths)
+    names = [name for name in changed.split("\0") if name]
+    if names:
+        _git(project_dir, "checkout", "--quiet", "HEAD", "--", *names)
+    return names
+
+
+def _git(project_dir: Path, *arguments: str) -> str:
+    done = subprocess.run(
+        ["git", *arguments], cwd=project_dir, capture_output=True, text=True, check=False
     )
+    if done.returncode != 0:
+        raise RuntimeError(f"git: {done.stderr.strip()}")
+    return done.stdout
