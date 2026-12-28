@@ -12,6 +12,10 @@ release publishes exactly the bytes its own smoke tested.
 include what has merged since, run the workflow by hand on `main` first and wait
 for the PR's checks.
 
+Between two updates, merges to `main` can put the PR in conflict. The next
+update clears that. If an update itself fails, it opens the issue "ci: the
+release pull request cannot be updated".
+
 Before merging, check that the PR's **Release Rehearsal** is green. It runs the
 same build and artifact golden path as the release, on the release PR itself,
 then signs and verifies every distribution (PEP 740) and image (keyless cosign)
