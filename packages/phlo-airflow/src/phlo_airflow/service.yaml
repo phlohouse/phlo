@@ -9,6 +9,10 @@ phlo_dev: true
 gitignore:
   - airflow/logs/
 
+web_page:
+  title: Airflow
+  port: 8080
+
 image: ghcr.io/phlohouse/phlo-airflow:0.1.0
 build:
   context: .

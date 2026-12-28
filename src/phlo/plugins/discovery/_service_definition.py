@@ -21,6 +21,7 @@ from phlo.plugins._service_yaml import load_service_yaml
 from phlo.plugins._service_yaml import refresh as refresh_yaml
 from phlo.plugins.discovery.setting_card import SettingCard
 from phlo.plugins.discovery.tool_card import ToolCard
+from phlo.plugins.discovery.web_page import WebPage
 
 
 def service_manifest_paths(root: Path) -> tuple[Path, ...]:
@@ -396,6 +397,8 @@ class ServiceDefinition:
     # How people meet this service as a tool they can add or remove; None for the
     # parts a lakehouse needs and for helpers.
     tool: ToolCard | None = None
+    # The web page it has of its own; None for one that only programs talk to.
+    web_page: WebPage | None = None
     # What people can choose about this service in phlo.yaml.
     settings: tuple[SettingCard, ...] = ()
     # Computes ``provides`` from phlo.yaml for a provider whose role values are
@@ -601,7 +604,8 @@ class ServiceDefinition:
             internal=data.get("internal", False),
             carries_pages=data.get("carries_pages", False),
             external=data.get("external", False),
-            tool=ToolCard.parse(data["name"], data.get("tool")),
+            tool=(tool := ToolCard.parse(data["name"], data.get("tool"))),
+            web_page=WebPage.parse(data["name"], data.get("web_page"), tool),
             settings=SettingCard.parse_all(data["name"], data.get("settings")),
         )
 
@@ -655,7 +659,8 @@ class ServiceDefinition:
             internal=data.get("internal", False),
             carries_pages=data.get("carries_pages", False),
             external=data.get("external", False),
-            tool=ToolCard.parse(data["name"], data.get("tool")),
+            tool=(tool := ToolCard.parse(data["name"], data.get("tool"))),
+            web_page=WebPage.parse(data["name"], data.get("web_page"), tool),
             settings=SettingCard.parse_all(data["name"], data.get("settings")),
         )
 

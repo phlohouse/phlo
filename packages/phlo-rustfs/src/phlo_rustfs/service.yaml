@@ -11,6 +11,14 @@ default: false
 # Only the stack's own services talk to it, so --production closes its ports.
 internal: true
 
+web_page:
+  title: RustFS
+  port: 9001
+  path: /rustfs/console/
+  first: Sign in as rustfsadmin, unless you changed RUSTFS_ACCESS_KEY.
+  password: RUSTFS_SECRET_KEY
+  inside: true
+
 depends_on:
   - rustfs-volume-setup
 

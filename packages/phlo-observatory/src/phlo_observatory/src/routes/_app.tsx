@@ -38,8 +38,10 @@ import { PanesProvider } from '@/components/panes/panes'
 import { PaneStage } from '@/components/panes/stage'
 import { usePane } from '@/lib/panes/context'
 import { cn } from '@/lib/utils'
+import { useWebPages } from '@/lib/web-pages'
 import type { NavArea } from '@/components/phlo/nav-items'
 import type { Known } from '@/lib/data/api/core'
+import type { WebPage } from '@/lib/web-pages'
 
 /** What this browser heard last. The server answers many people, so it keeps nothing here. */
 let last: Partial<Known> | null = null
@@ -129,6 +131,7 @@ function Shell() {
   const {
     env,
     me,
+    services,
     availability,
     extensions = [],
     workspaceFeatures,
@@ -155,6 +158,7 @@ function Shell() {
     [workspaceFeatures, extensions, disabledExtensions],
   )
   const owner = JSON.stringify([env, actor])
+  const tools = useWebPages(services)
 
   return (
     <ActionAvailabilityProvider key={owner} env={env} initial={availability}>
@@ -162,8 +166,8 @@ function Shell() {
         <AssistantProvider env={env} away={away}>
           <TerminalsProvider role={me.role}>
             <RunsProvider env={env}>
-              <CommandPaletteProvider env={env} menu={menu}>
-                <Frame env={env} menu={menu} />
+              <CommandPaletteProvider env={env} menu={menu} tools={tools}>
+                <Frame env={env} menu={menu} tools={tools} />
               </CommandPaletteProvider>
             </RunsProvider>
           </TerminalsProvider>
@@ -174,7 +178,15 @@ function Shell() {
 }
 
 /** The menu, and what lies around the pages. It goes by the page that someone works in. */
-function Frame({ env, menu }: { env: string; menu: Array<NavArea> }) {
+function Frame({
+  env,
+  menu,
+  tools,
+}: {
+  env: string
+  menu: Array<NavArea>
+  tools: Array<WebPage>
+}) {
   const { away } = Route.useRouteContext()
   const { activity, services, health, asked, me, panelErrors } =
     Route.useLoaderData()
@@ -193,7 +205,13 @@ function Frame({ env, menu }: { env: string; menu: Array<NavArea> }) {
         Skip to main content
       </a>
       <div className="hidden lg:flex">
-        <Sidebar env={env} menu={menu} badges={badges} identity={me} />
+        <Sidebar
+          env={env}
+          menu={menu}
+          badges={badges}
+          tools={tools}
+          identity={me}
+        />
       </div>
       <PagePart
         top={
