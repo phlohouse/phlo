@@ -61,8 +61,7 @@ jobs:
     needs: release-pr
     # A failed update leaves the release PR as it was, where it collects merge conflicts.
     if: >-
-      always() && github.ref == 'refs/heads/main' &&
-      contains(fromJSON('["success", "failure"]'), needs.release-pr.result)
+      always() && github.ref == 'refs/heads/main' && needs.release-pr.result != 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

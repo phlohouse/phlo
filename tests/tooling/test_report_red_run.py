@@ -143,6 +143,8 @@ def test_an_update_of_the_release_pull_request_that_fails_is_reported() -> None:
     assert report["needs"] == "release-pr"
     assert "always()" in report["if"]
     assert "github.ref == 'refs/heads/main'" in report["if"]
+    # A job that runs out of time counts as cancelled.
+    assert "needs.release-pr.result != 'skipped'" in report["if"]
     step = next(s for s in report["steps"] if s.get("uses") == "./.github/actions/report-red-run")
     assert step["with"]["outcome"] == (
         "${{ needs.release-pr.result == 'success' && 'green' || 'red' }}"
