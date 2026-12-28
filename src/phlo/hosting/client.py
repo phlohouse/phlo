@@ -121,7 +121,7 @@ class HostedProject:
                 ended += 1
                 if ended == _ENDS:
                     raise HostError(
-                        f"{self.plan.name} starts and ends again"
+                        f"{self.plan.name} starts and then stops again"
                         + (f"\n{now.problem}" if now.problem else "")
                     )
             if state != "awake" and not told:
@@ -140,9 +140,9 @@ class HostedProject:
                 return False
             if self.clock() > deadline:
                 raise HostError(
-                    f"The services on {self.plan.name} are not up after "
+                    f"The services on {self.plan.name} are still not up after "
                     f"{_READY_SECONDS / 60:g} minutes",
-                    hint="see how it is: phlo host status",
+                    hint="check on it: phlo host status",
                 )
             self.pause(_LOOK_SECONDS)
 
@@ -157,7 +157,7 @@ class HostedProject:
         """Copy the version, its history and the tags in it to the machine."""
         there = self.output(
             f"git -C {machine.PROJECT} rev-parse --verify --quiet {_SENT} || true",
-            what="Asking which version is there",
+            what="Asking which version the machine has",
         ).split()
         known = there[-1:] if there and git(self.root, "cat-file", "-e", there[-1]) == "" else []
         tags = (git(self.root, "tag", "--merged", version.commit) or "").split()
@@ -201,7 +201,7 @@ class HostedProject:
         """Load the first version there, as ``phlo deploy`` does with each later one."""
         said = last_json(self.output("python -m phlo.deploy.check", what=f"Loading {version.name}"))
         if "error" in said:
-            raise HostError(f"{version.name} does not load there:\n{said['error']}")
+            raise HostError(f"{version.name} does not load on the machine:\n{said['error']}")
 
     def begin(self) -> None:
         """Let the services start: the project on the machine is complete."""
@@ -223,7 +223,7 @@ class HostedProject:
 
     def shared_at(self) -> str | None:
         """The address that others open it by, when it is shared."""
-        return self.ask("shared", what="Asking whether it is shared")["url"]
+        return self.ask("shared", what="Asking whether Observatory is shared")["url"]
 
     async def carry(self, port: int | None, opened: Callable[[int | None], None]) -> None:
         """Pass this computer's ``port`` on to Observatory there, until the way there breaks.
@@ -274,5 +274,7 @@ class HostedProject:
                 what="Copying the tables",
             )
         if packed.wait() != 0:
-            raise HostError("The backup could not be read, so it is not complete there")
+            raise HostError(
+                "The backup could not be read, so the copy on the machine is not complete"
+            )
         return self.run(command, terminal=False)

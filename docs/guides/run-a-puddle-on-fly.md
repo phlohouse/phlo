@@ -8,22 +8,22 @@ A puddle runs on your own computer, and its schedules stop when you close the li
 
 ## What it costs
 
-`phlo host add` shows the price before it makes anything. This table shows the prices of December 2026 for the default machine in London:
+`phlo host add` shows the price before it makes anything. This table shows December 2026 prices for the default machine in London:
 
 | Part | Price |
 | --- | --- |
 | Each hour that it is awake | about $0.03 |
-| The disk of 5 GB and the small machine that wakes the project, each month | about $1.25 |
+| The 5 GB disk and the small machine that wakes the project, each month | about $1.25 |
 | Together, awake 2 hours a day | about $2.90 a month |
 
 Fly.io's Free plan covers the first $5 of each month, once your account has a card. It includes a disk of up to 5 GB. If a month costs more, Fly.io moves you to a paid plan. [Fly.io's price list](https://fly.io/pricing) has the current numbers.
 
-The default machine has 2 GB of memory. A small shop with Observatory used 0.9 GB at rest and 1.3 GB during a load.
+The default machine has 2 GB of memory. A small shop with Observatory used 0.9 GB when idle and 1.3 GB during a load.
 
 ## Before you start
 
 - The project runs without containers, like a [puddle](run-a-puddle-or-pond.md). [Tools that need Docker](add-a-tool.md#on-a-puddle) do not run on the machine.
-- The project is a git repository of its own. You have committed everything, also `uv.lock`.
+- The project is a git repository of its own. You have committed everything, including `uv.lock`.
 - You have a Fly.io account with a card. Make one with `flyctl auth signup`.
 - Fly.io's program `flyctl` is [installed](https://fly.io/docs/flyctl/install/), and you are signed in: `flyctl auth login`.
 
@@ -38,14 +38,14 @@ A machine at Fly.io, called shop-fe1c37
   where      lhr, London
   size       shared-cpu-8x, 2 GB memory, 5 GB disk
 
-Fly.io asks about $0.028 for each hour it is awake, and $1.24 a month for its storage and for waking it.
-Awake 2 hours a day, that is about $2.90 a month, by the prices of December 2026: https://fly.io/pricing
+Fly.io costs about $0.028 for each hour the machine is awake, plus $1.24 a month for storage and for waking it.
+If it is awake 2 hours a day, that comes to about $2.90 a month, at December 2026 prices: https://fly.io/pricing
 Fly.io's Free plan covers the first $5 of each month.
 
 Make shop-fe1c37? [y/N]:
 ```
 
-To use another place, add `--region`. For example, `fra` is Frankfurt. For more disk space, add `--disk-gb 20`. You can change the size later, but not the place.
+To use a different region, add `--region`. For example, `fra` is Frankfurt. For more disk space, add `--disk-gb 20`. You can change the size later, but not the region.
 
 The command writes a `host:` block to `phlo.yaml`. Commit it:
 
@@ -104,7 +104,7 @@ uv run phlo host run -- phlo backup list --remote
 uv run phlo host run -- phlo restore <backup-id> --remote --confirm <backup-id>
 ```
 
-This brings back the tables, runs and secrets. It does not change the settings. They come from the version you deployed.
+This brings back the tables, runs and secrets. It does not change the settings. The settings come from the version you deployed.
 
 To see the result of the last backup, run:
 
@@ -118,7 +118,7 @@ uv run phlo host run -- phlo backup schedule status
 uv run phlo host open
 ```
 
-This wakes the machine and opens its Observatory at [localhost:3001](http://localhost:3001) on your computer. Nobody else can open it there. It stays open while the command runs. Press Ctrl-C to close it. The machine goes to sleep a few minutes later.
+This wakes the machine and opens its Observatory at [localhost:3001](http://localhost:3001) on your computer. Nobody else can open it there. The connection stays open while the command runs. Press Ctrl-C to close it. The machine goes to sleep a few minutes later.
 
 If your own Observatory uses that port, stop it with `uv run phlo services stop`, or choose another one with `--port 3002`.
 
@@ -140,7 +140,7 @@ Open this link to add the machine to your Tailscale network:
 
   https://login.tailscale.com/a/1a2b3c4d
 
-Waiting until you have.
+Waiting for you to do that.
 ```
 
 After that, the command shows the address, such as `https://shop-fe1c37.tail1234.ts.net`, and asks you to confirm. [Share a puddle through Tailscale](share-a-puddle.md#let-someone-in) explains how to give people roles. `phlo share status` and `phlo share off` also work on the machine.
@@ -161,13 +161,13 @@ To make sure that the machine is awake for other people, choose one of these:
       - "* 9-17 * * 1-5"
   ```
 
-  The five fields say in which minutes the machine stays awake. In this example, it stays awake from 9:00 until 18:00 on weekdays, in the project's time zone. Commit this change and deploy it. On the default machine, these hours cost about $6 a month.
+  The five fields say which minutes the machine stays awake. In this example, it stays awake from 9:00 until 18:00 on weekdays, in the project's time zone. Commit this change and deploy it. On the default machine, these hours cost about $6 a month.
 
 ### Roles and new versions
 
 When you give someone a role in Observatory, the file `access/roles.yaml` changes on the machine, not in your folder. `phlo deploy` keeps that change.
 
-If your new version changes the same file, `phlo deploy` stops and brings the machine's changes to your folder. Look at them, commit them, and deploy again. The command shows how.
+If your new version changes the same file, `phlo deploy` stops and copies the machine's changes into your folder. Look at them, commit them, and deploy again. The command shows how.
 
 ### After about six months
 
@@ -193,9 +193,9 @@ uv run phlo host run -- bash
 | --- | --- |
 | More memory | `uv run phlo host resize --memory-mb 4096` |
 | A bigger disk | `uv run phlo host resize --disk-gb 20`. A disk cannot get smaller |
-| Another processor | `uv run phlo host resize --size performance-1x` |
-| Give the machine a new value of a secret | `uv run phlo host secrets SHOP_API_KEY` |
-| Delete the machine | `uv run phlo host remove`. This also deletes the tables on the machine. Backups in a bucket stay |
+| A different processor | `uv run phlo host resize --size performance-1x` |
+| A new value for a secret on the machine | `uv run phlo host secrets SHOP_API_KEY` |
+| Delete the machine | `uv run phlo host remove`. This also deletes the tables on the machine, and the backups on its disk. Backups in a bucket stay |
 
 After a resize, commit `phlo.yaml`, so that it shows the new size of the machine.
 

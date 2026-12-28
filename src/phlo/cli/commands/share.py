@@ -42,22 +42,22 @@ _HTTPS = 443
 
 @click.group("share", cls=PhloGroup)
 def share_group() -> None:
-    """Open Observatory to people in your private network, by their own names."""
+    """Open Observatory to people in your private network, each under their own name."""
 
 
 @share_group.command("on", cls=PhloCommand)
 @click.argument("network", required=False)
 @click.option(
     "--admin",
-    help="Who becomes administrator, by their name in the network. "
-    "Default: the administrators that the project has, or else whose computer this is.",
+    help="Who becomes administrator, given as their name in the network. "
+    "Default: the project's current administrators, or else the owner of this computer.",
 )
 @click.option(
     "--https-port",
     type=click.IntRange(1, 65535),
     default=_HTTPS,
     show_default=True,
-    help="The port of the address, for when 443 has something else.",
+    help="The port of the address. Change it if something else already uses 443.",
 )
 @click.option(
     "--set",
@@ -67,7 +67,7 @@ def share_group() -> None:
     help="A setting of the network, such as socket=PATH for a tailscaled that you started "
     "yourself. Repeat for several.",
 )
-@click.option("--yes", "-y", is_flag=True, help="Do it without asking.")
+@click.option("--yes", "-y", is_flag=True, help="Share it without asking.")
 @json_option
 @require_mutation_authorization("share.on")
 def share_on(
@@ -78,13 +78,14 @@ def share_on(
     yes: bool,
     output_json: bool,
 ) -> None:
-    """Give Observatory a private HTTPS address, and sign people in by their own names.
+    """Give Observatory a private HTTPS address, and sign people in under their own names.
 
     NETWORK is the private network, such as tailscale. It can be left out when only one is
-    installed. Someone whose name has no role gets nothing.
+    installed. Anyone without a role gets no access.
 
-    With a machine of `phlo host add`, this shares the Observatory of that machine. phlo
-    installs the network there, and shows the link by which you add the machine to it.
+    If the project has a machine from `phlo host add`, this shares that machine's
+    Observatory. phlo installs the network there, and shows you a link for adding the
+    machine to it.
 
     Examples:
         phlo share on
@@ -186,7 +187,7 @@ def _share(
         click.echo("")
     report(
         f"Observatory: {sharing.url}\n"
-        "Give someone else a role on its page People and access, or with: "
+        "Give someone else a role on the People and access page, or with: "
         + ("phlo host run -- " if on_host(root) else "")
         + """phlo authz sql 'GRANT ROLE viewer TO USER "name@example.com"'""",
         output_json=output_json,
@@ -200,7 +201,7 @@ def _share(
 @json_option
 @require_mutation_authorization("share.off")
 def share_off(output_json: bool) -> None:
-    """Close the address. Observatory answers this computer only again, without sign-in.
+    """Close the address. Observatory then answers only this computer, without sign-in.
 
     Everyone who was signed in is signed out. Their roles stay in access/roles.yaml.
 
@@ -250,14 +251,17 @@ def share_off(output_json: bool) -> None:
         for machine in machines:
             machine.stop()
     if _hosted(root):
-        said += " This was about this folder. Run it again for the Observatory on the machine."
+        said += (
+            " That was for this folder only. "
+            "Run the command again for the Observatory on the machine."
+        )
     report(said, output_json=output_json, shared=False)
 
 
 @share_group.command("status", cls=PhloCommand)
 @json_option
 def share_status(output_json: bool) -> None:
-    """Show the address, whether it works, and who may come in.
+    """Show the address, whether it works, and who has access.
 
     Examples:
         phlo share status
@@ -276,8 +280,8 @@ def share_status(output_json: bool) -> None:
     if sharing is None:
         if found := left_open(root):
             raise user_error(
-                f"Observatory is not shared, and the {found[0].network.title} address of this "
-                "computer still leads to it, so it answers nobody",
+                f"Observatory is not shared, but this computer's {found[0].network.title} "
+                "address still leads to it, so it answers nobody",
                 details=["phlo share on shares it again."],
                 run="phlo share off",
             )
@@ -294,10 +298,10 @@ def share_status(output_json: bool) -> None:
         network.here()  # What it passes on, it still says after it was signed out.
         served = network.published().get(sharing.port, {})
         if any(served.get(path) != target for path, target in _targets(root, sharing).items()):
-            problem = "The address does not lead to Observatory anymore. Run phlo share on again."
+            problem = "The address no longer leads to Observatory. Run phlo share on again."
     except NotJoinedError as exc:
         problem = (
-            "The machine is not in your private network anymore. Run phlo share on again."
+            "The machine is no longer in your private network. Run phlo share on again."
             if on_host(root)
             else str(exc)
         )
@@ -310,7 +314,7 @@ def share_status(output_json: bool) -> None:
     lines = [f"Observatory: {sharing.url}"]
     lines += [f"Problem: {problem}"] if problem else []
     lines += [f"Last used: {_ago(visit)}"]
-    lines += ["", "Who may come in:"]
+    lines += ["", "Who has access:"]
     lines += [f"  {who}: {', '.join(roles)}" for who, roles in people.items()] or ["  nobody"]
     report(
         "\n".join(lines),
@@ -339,7 +343,8 @@ def _on_the_machine(root: Path, *command: str) -> None:
         return
     if (root / RECORD).exists():
         click.echo(
-            "This folder shares its own Observatory too. phlo share off closes that one first.",
+            "This folder also shares its own Observatory. phlo share off closes that one before "
+            "the machine's.",
             err=True,
         )
     asks = has_terminal() and not {"--yes", "--json"} & set(command)
@@ -361,7 +366,7 @@ def _running_here(root: Path, name: str, network: PrivateNetwork) -> Generator[N
     def show(link: str) -> None:
         click.echo(
             f"Open this link to add the machine to your {network.title} network:\n\n  {link}\n\n"
-            "Waiting until you have.",
+            "Waiting for you to do that.",
             err=True,
         )
 
@@ -400,7 +405,7 @@ def _check_project(root: Path) -> None:
     if not runs_without_containers(root):
         raise user_error(
             "phlo share is for projects that run without containers",
-            details=["This one can ask people to sign in with an account of its own."],
+            details=["This project can have people sign in with its own accounts instead."],
             run="phlo services init --auth",
         )
     if _OBSERVATORY not in load_enabled_service_names(root):
@@ -415,8 +420,8 @@ def _check_project(root: Path) -> None:
         raise user_error(str(exc)) from exc
     if provider not in {"static", PROVIDER} or not is_no_auth(settings) or is_regulated():
         raise user_error(
-            "this project has a sign-in already, so phlo share would get in its way",
-            details=["authentication: in phlo.yaml says which."],
+            "this project already has a sign-in, and phlo share would conflict with it",
+            details=["See authentication: in phlo.yaml for which one."],
         )
     if not authorization.get("backend") or authorization.get("mode") != "required":
         raise user_error(
@@ -434,7 +439,7 @@ def _network(name: str | None) -> tuple[str, PrivateNetwork]:
     if name in known:
         return name, known[name]
     if not known:
-        raise user_error("no installed package knows a private network", run="uv add phlo")
+        raise user_error("no installed package provides a private network", run="uv add phlo")
     raise user_error(
         f"there is no private network {name}" if name else "say which private network to use",
         details=[f"Installed: {', '.join(sorted(known))}"],
@@ -469,13 +474,14 @@ def _check_port(network: PrivateNetwork, port: int, root: Path) -> None:
     taken = network.published().get(port, {})
     if taken and SIGN_IN_PATH not in taken and taken != {"/": target_of(observatory_port(root))}:
         raise user_error(
-            f"{network.title} has something else at port {port} of this computer's address",
+            f"{network.title} already serves something else "
+            f"on port {port} of this computer's address",
             details=[f"{path} leads to {target}" for path, target in sorted(taken.items())],
             run="phlo share on --https-port 8443",
         )
     if taken.get("/") not in {None, target_of(observatory_port(root))}:
         raise user_error(
-            f"port {port} of this computer's address leads to the Observatory of another project",
+            f"port {port} of this computer's address leads to another project's Observatory",
             details=[f"/ leads to {taken['/']}"],
             run="phlo share on --https-port 8443",
         )
@@ -508,11 +514,11 @@ def _administrators(
         present = administrators(RBACConfigLoader(root).load()) - {NO_AUTH_USER}
         name = wanted or (None if present else here.owner)
         if wanted == NO_AUTH_USER:
-            raise user_error(f"{NO_AUTH_USER} is whoever is at this computer, and nobody else")
+            raise user_error(f"{NO_AUTH_USER} means whoever is at this computer, and nobody else")
         if name is None and not present:
             raise user_error(
-                f"{network.title} says that this computer belongs to nobody in particular",
-                details=["Say who becomes administrator, by their name in the network."],
+                f"{network.title} says that this computer does not belong to any one person",
+                details=["Say who should be administrator, using their name in the network."],
                 run="phlo share on --admin NAME",
             )
         if name is None or name in present:
@@ -542,12 +548,13 @@ def _say_plan(
         "who they are.",
         f"- Administrator: {', '.join(admins)}"
         + (" (written to access/roles.yaml)." if access is not None else "."),
-        "- Someone without a role in access/roles.yaml gets nothing.",
-        "- You use the same address, also while phlo host open keeps the machine awake."
+        "- Anyone without a role in access/roles.yaml gets no access.",
+        "- You use the same address too, even while phlo host open keeps the machine awake."
         if away
-        else "- On this computer you use the same address, since localhost asks for sign-in too.",
+        else "- On this computer you use the same address, since localhost asks you to sign in "
+        "too.",
         *(
-            ["- Nobody can open it, or wake it by trying, while the machine sleeps."]
+            ["- Nobody can open it while the machine sleeps, and trying does not wake it."]
             if away
             else []
         ),
@@ -588,8 +595,8 @@ def _open(root: Path, sharing: Sharing) -> None:
 def _what_is_left(before: Sharing | None, *, whole: bool) -> str:
     """How things stand after a change that failed."""
     if not whole:
-        return "Not everything could be put back. Run phlo share status to see how it stands."
-    return f"Observatory is still at {before.url}." if before else "Nothing is shared."
+        return "Some changes could not be undone. Run phlo share status to see the current state."
+    return f"Observatory is still shared at {before.url}." if before else "Nothing is shared."
 
 
 def _undo(steps: list[Callable[[], object]]) -> bool:

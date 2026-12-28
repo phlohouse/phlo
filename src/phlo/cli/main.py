@@ -227,7 +227,7 @@ _BUILTIN_COMMANDS = {
     ),
     "share": (
         "phlo.cli.commands.share:share_group",
-        "Open Observatory to people in your private network, by their own names.",
+        "Open Observatory to people in your private network, each under their own name.",
     ),
     "logs": (
         "phlo.cli.commands.services.logs:logs_cmd",

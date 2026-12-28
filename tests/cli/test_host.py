@@ -199,7 +199,7 @@ def test_add_writes_the_machine_down_and_enables_what_runs_the_schedules(world) 
     assert config.host.region == "fra" and config.host.name.startswith("shop-")
     assert "dbos-worker" in (world.root / "phlo.yaml").read_text()
     again = phlo("host", "add", "test", "--yes")
-    assert again.exit_code != 0 and "is there already" in again.output
+    assert again.exit_code != 0 and "already exists" in again.output
 
 
 def test_a_machine_made_half_way_is_finished_under_the_same_name(world) -> None:
@@ -225,7 +225,7 @@ def test_a_new_machine_never_takes_over_something_of_that_name(world) -> None:
 @pytest.mark.parametrize(
     ("arguments", "said"),
     [
-        (("mars",), "No installed package knows the host mars"),
+        (("mars",), "No installed package provides the host mars"),
         (("test", "--region", "mars"), "no region mars"),
     ],
 )
@@ -363,7 +363,7 @@ def test_deploy_asks_before_it_changes_the_machine(on_host) -> None:
     ("change", "said"),
     [
         (lambda root: (root / "uv.lock").unlink(), "has no uv.lock"),
-        (lambda root: (root / "phlo.yaml").write_text(CONFIG), "does not have the machine"),
+        (lambda root: (root / "phlo.yaml").write_text(CONFIG), "does not mention the machine"),
     ],
 )
 def test_a_version_that_cannot_run_there_is_not_sent(on_host, change, said) -> None:
@@ -398,8 +398,10 @@ def test_it_tells_when_the_machine_wakes_and_what_is_not_taken_care_of(
     TELL_TIMES(project)
     said = capsys.readouterr().out
     assert "wakes for: 0 */4 * * * (UTC)" in said
-    assert "No backup leaves the machine yet" in said
-    assert "The machine does not have BUCKET_KEY. Copy it: phlo host secrets" in said
+    assert "No backup is sent off the machine yet" in said
+    assert (
+        "The machine does not have BUCKET_KEY. To copy what is missing: phlo host secrets" in said
+    )
 
 
 # -- secrets, commands and backups
@@ -471,7 +473,7 @@ def test_share_is_about_the_machines_observatory(on_host) -> None:
     # What this folder shares itself is closed first.
     (on_host.root / ".phlo/sharing.json").write_text("{")
     closed = phlo("share", "off")
-    assert "Run it again" in closed.output, closed.output
+    assert "Run the command again" in closed.output, closed.output
     assert on_host.log()[-1] == "phlo share off by ana" and len(on_host.log()) == 4
 
 

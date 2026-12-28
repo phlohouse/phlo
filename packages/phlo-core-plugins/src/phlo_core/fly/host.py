@@ -118,7 +118,7 @@ def _failed(exc: FlyError) -> HostError:
     if exc.status in {401, 403}:
         hint: str | None = "sign in with an account that may use it: flyctl auth login"
     elif any(word in said.lower() for word in ("payment", "credit", "billing", "card")):
-        hint = "see to it in Fly.io's dashboard, under Billing: https://fly.io/dashboard"
+        hint = "sort it out in Fly.io's dashboard, under Billing: https://fly.io/dashboard"
     else:
         hint = None
     return HostError(f"Fly.io refused: {said}" if exc.status else f"There is {said}", hint=hint)
@@ -175,7 +175,7 @@ class FlyHost:
         if not re.fullmatch(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?", plan.name):
             raise HostError(
                 f"Fly.io cannot call an app {plan.name}",
-                hint="use small letters, digits and dashes",
+                hint="use lower-case letters, digits and dashes",
             )
         if plan.region not in _REGIONS:
             raise HostError(
@@ -206,10 +206,10 @@ class FlyHost:
         stays = (plan.disk_gb + _IMAGES_GB) * _STORAGE_GB_MONTH + _WAKER_MONTH
         total = stays + hour * _HOURS_AWAKE * 30
         lines = [
-            f"Fly.io asks about ${hour:.3f} for each hour it is awake, and ${stays:.2f} a month "
-            f"for its storage and for waking it.",
-            f"Awake {_HOURS_AWAKE} hours a day, that is about ${total:.2f} a month, by the "
-            "prices of December 2026: https://fly.io/pricing",
+            f"Fly.io costs about ${hour:.3f} for each hour the machine is awake, plus "
+            f"${stays:.2f} a month for storage and for waking it.",
+            f"If it is awake {_HOURS_AWAKE} hours a day, that comes to about ${total:.2f} a month, "
+            "at December 2026 prices: https://fly.io/pricing",
         ]
         if plan.disk_gb <= 5 and plan.size.startswith("shared"):
             lines.append("Fly.io's Free plan covers the first $5 of each month.")
@@ -238,7 +238,7 @@ class FlyHost:
             secrets = {} if version is None else {"min_secrets_version": version}
             machines = {item["name"]: item for item in app.machines()}
             if _WAKER not in machines:
-                progress("Making the small machine that wakes it")
+                progress("Making the small machine that wakes the project")
                 app.make_machine(
                     {
                         "name": _WAKER,
@@ -259,7 +259,7 @@ class FlyHost:
                     }
                 )
             if PROJECT_MACHINE not in machines:
-                progress("Making the machine")
+                progress("Making the project's machine")
                 machine = app.make_machine(
                     {
                         "name": PROJECT_MACHINE,
@@ -296,9 +296,9 @@ class FlyHost:
                     f"The disk has {volume['size_gb']} GB, and Fly.io cannot make a disk smaller"
                 )
             if volume is not None and volume["size_gb"] < plan.disk_gb:
-                progress(f"Making the disk {plan.disk_gb} GB")
+                progress(f"Growing the disk to {plan.disk_gb} GB")
                 app.extend_volume(volume["id"], plan.disk_gb)
-            progress(f"Giving it {plan.size} and {plan.memory_mb / 1024:g} GB of memory")
+            progress(f"Giving the machine {plan.size} and {plan.memory_mb / 1024:g} GB of memory")
             app.change_machine(machine["id"], {**machine["config"], "guest": _guest(plan)})
             app.wait(machine["id"], "started", minutes=_STOP_MINUTES + 1)
         except FlyError as exc:
@@ -335,9 +335,9 @@ class FlyHost:
         wakes_at = wake_time(machine)
         problem = _last_end(machine, plan.name)
         if wakes_at and all(item["name"] != _WAKER for item in machines):
-            problem = "The small machine that wakes it is gone, so it does not wake by itself"
+            problem = "The small machine that wakes this one is gone, so it will not wake by itself"
         elif wakes_at and machine["state"] == "stopped" and wakes_at < _now() - SOON:
-            problem = f"It should have been awake since {wakes_at:%Y-%m-%d %H:%M} UTC"
+            problem = f"It should have woken at {wakes_at:%Y-%m-%d %H:%M} UTC"
         match machine["state"]:
             case "started":
                 return HostState("awake", None, problem)
@@ -461,6 +461,7 @@ def _last_end(machine: Mapping[str, Any], app: str) -> str | None:
         )
     if end.get("exit_code") and not end.get("requested_stop"):
         return (
-            f"It ended with an error at {when:%Y-%m-%d %H:%M} UTC. See why: flyctl logs --app {app}"
+            f"It stopped with an error at {when:%Y-%m-%d %H:%M} UTC. "
+            f"See why: flyctl logs --app {app}"
         )
     return None

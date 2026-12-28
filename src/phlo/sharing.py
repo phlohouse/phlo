@@ -70,7 +70,7 @@ def network_of(sharing: Sharing) -> PrivateNetwork:
     """The network that a project is shared through, with its options."""
     known = networks()
     if sharing.network not in known:
-        raise PrivateNetworkError(f"No installed package knows the network {sharing.network}.")
+        raise PrivateNetworkError(f"No installed package provides the network {sharing.network}.")
     return known[sharing.network].with_options(sharing.options)
 
 

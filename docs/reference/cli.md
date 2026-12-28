@@ -65,7 +65,7 @@ Every command of the `phlo` CLI in a project that runs on Dagster, with all firs
 | [`phlo semantic`](#phlo-semantic) | Metrics and dimensions defined once in semantic/*.yml, served everywhere. |
 | [`phlo services`](#phlo-services) | Manage Phlo infrastructure services (Docker). |
 | [`phlo settings`](#phlo-settings) | See what you can choose in phlo.yaml, and change it. |
-| [`phlo share`](#phlo-share) | Open Observatory to people in your private network, by their own names. |
+| [`phlo share`](#phlo-share) | Open Observatory to people in your private network, each under their own name. |
 | [`phlo sling`](#phlo-sling) | Sling replication commands. |
 | [`phlo status`](#phlo-status) | Show the state of assets and services. |
 | [`phlo storage`](#phlo-storage) | See what takes up space, and choose where tables are kept. |
@@ -2079,12 +2079,12 @@ afterwards, it returns to the version it had.
 
 Going back changes the code only. Tables keep their rows and columns.
 
-Roles that people were given in Observatory since the last version stay. When VERSION
-changes the same file in access/, phlo asks you to bring the two together first.
+Roles that people were given in Observatory since the last version are kept. When
+VERSION changes the same file in access/, phlo asks you to merge the two first.
 
-With a machine of `phlo host add`, all of this happens on that machine. Its
-first version is copied and installed there. `--dry-run` wakes it and copies the
-version, to load it there, and puts nothing live.
+If the project has a machine from `phlo host add`, all of this happens on that
+machine. The first version is copied and installed there. `--dry-run` wakes the
+machine, copies the version and loads it there, but puts nothing live.
 
 Examples:
   phlo deploy v12
@@ -2105,7 +2105,7 @@ Supports `--json`.
 | `--status` | Show what is live, since when, and what came before. |  |
 | `--dry-run` | Check the version and show what changes, no more. |  |
 | `--wait-minutes` `FLOAT RANGE` | How long to wait for running jobs before giving up without a change. | `60` |
-| `--replace-roles` | Use the version's files in access/, also where the project's were changed since. |  |
+| `--replace-roles` | Use the version's files in access/, even where the project's were changed since. |  |
 | `-y`, `--yes` | Put it live without asking. |  |
 | `--json` | Emit a structured command result. |  |
 
@@ -2748,10 +2748,10 @@ phlo host [OPTIONS] COMMAND [ARGS]...
 ```text
 Make a machine for this project at PROVIDER, such as `fly`.
 
-It costs money there, on your account. The price is shown first. The machine is
-private: only you can reach it, with `phlo host open`.
+You pay PROVIDER for it, on your own account. The price is shown first. The machine
+is private: only you can reach it, with `phlo host open`.
 
-When making it stopped half-way, the same command finishes it.
+If it stops half-way, run the same command again to finish it.
 
 Examples:
   phlo host add fly
@@ -2767,11 +2767,11 @@ Supports `--json`.
 | Parameter | Description | Default |
 | --- | --- | --- |
 | `PROVIDER` | Required. |  |
-| `--region` `TEXT` | Where the machine is. Shown when it is not known. |  |
-| `--size` `TEXT` | Its processors, by the provider's name for them. |  |
+| `--region` `TEXT` | Where the machine is. An unknown one gets you the list. |  |
+| `--size` `TEXT` | The provider's name for its processors. |  |
 | `--memory-mb` `INTEGER RANGE` | Its memory (default: 2048). |  |
 | `--disk-gb` `INTEGER RANGE` | Its disk in GB (default: 5). |  |
-| `--name` `TEXT` | What it is called there (default: made up). |  |
+| `--name` `TEXT` | Its name at the provider (default: one is made up). |  |
 | `-y`, `--yes` | Make it without asking. |  |
 | `--json` | Return a structured result. |  |
 
@@ -2802,9 +2802,10 @@ Supports `--json`.
 ```text
 Open the machine's Observatory on this computer, until you press Ctrl-C.
 
-Nobody else can: it goes through your own sign-in at the provider. The machine stays
-awake for as long as this runs. After `phlo share on` you open it by the shared
-address, as everyone else does, and this keeps the machine awake for all of you.
+Nobody else can open it there, because the connection uses your own sign-in at the
+provider. The machine stays awake for as long as this runs. After `phlo share on` you
+use the shared address, like everyone else, and this command keeps the machine awake
+for all of you.
 
 Examples:
     phlo host open
@@ -2818,15 +2819,16 @@ Supports `--json`.
 
 | Parameter | Description | Default |
 | --- | --- | --- |
-| `--port` `INTEGER RANGE` | Where Observatory opens on this computer (default: the project's OBSERVATORY_PORT, else 3001). |  |
+| `--port` `INTEGER RANGE` | The port for Observatory on this computer (default: the project's OBSERVATORY_PORT, else 3001). |  |
 
 ## `phlo host remove`
 
 ```text
 Delete the machine, and the tables and runs on its disk.
 
-Backups that went to a bucket stay there. To take the newest data home first, make a
-backup with `phlo host run -- phlo backup create`.
+Backups in a bucket stay there. Backups on the machine's own disk are deleted with it.
+To save the newest data first, set up a bucket with `phlo backup remote on`, deploy
+that, and run `phlo host run -- phlo backup create`.
 
 Examples:
     phlo host remove
@@ -2846,9 +2848,9 @@ Supports `--json`.
 ## `phlo host resize`
 
 ```text
-Give the machine other processors, more memory or a bigger disk.
+Give the machine different processors, more memory or a bigger disk.
 
-It starts again for that. A load that is running goes on afterwards where it was.
+The machine restarts to do this. A load that is running then carries on from where it was.
 
 Examples:
   phlo host resize --memory-mb 4096
@@ -2863,7 +2865,7 @@ Supports `--json`.
 
 | Parameter | Description | Default |
 | --- | --- | --- |
-| `--size` `TEXT` | Its processors, by the provider's name for them. |  |
+| `--size` `TEXT` | The provider's name for its processors. |  |
 | `--memory-mb` `INTEGER RANGE` | Its memory. |  |
 | `--disk-gb` `INTEGER RANGE` | Its disk, which can only grow. |  |
 | `-y`, `--yes` | Change it without asking. |  |
@@ -2893,8 +2895,8 @@ phlo host run COMMAND...
 ```text
 Copy secrets of this project to the machine.
 
-Without NAMES it copies those that the machine does not have. Name one to replace the
-value that the machine has. The values are never shown.
+Without NAMES it copies the ones the machine does not have. To replace a value on the
+machine, name that secret. The values are never shown.
 
 Examples:
   phlo host secrets
@@ -5717,7 +5719,7 @@ Supports `--json`.
 
 ## `phlo share`
 
-Open Observatory to people in your private network, by their own names.
+Open Observatory to people in your private network, each under their own name.
 
 ```console
 phlo share [OPTIONS] COMMAND [ARGS]...
@@ -5731,7 +5733,7 @@ phlo share [OPTIONS] COMMAND [ARGS]...
 ## `phlo share off`
 
 ```text
-Close the address. Observatory answers this computer only again, without sign-in.
+Close the address. Observatory then answers only this computer, without sign-in.
 
 Everyone who was signed in is signed out. Their roles stay in access/roles.yaml.
 
@@ -5752,13 +5754,14 @@ Supports `--json`.
 ## `phlo share on`
 
 ```text
-Give Observatory a private HTTPS address, and sign people in by their own names.
+Give Observatory a private HTTPS address, and sign people in under their own names.
 
 NETWORK is the private network, such as tailscale. It can be left out when only one is
-installed. Someone whose name has no role gets nothing.
+installed. Anyone without a role gets no access.
 
-With a machine of `phlo host add`, this shares the Observatory of that machine. phlo
-installs the network there, and shows the link by which you add the machine to it.
+If the project has a machine from `phlo host add`, this shares that machine's
+Observatory. phlo installs the network there, and shows you a link for adding the
+machine to it.
 
 Examples:
     phlo share on
@@ -5774,16 +5777,16 @@ Supports `--json`.
 | Parameter | Description | Default |
 | --- | --- | --- |
 | `NETWORK` |  |  |
-| `--admin` `TEXT` | Who becomes administrator, by their name in the network. Default: the administrators that the project has, or else whose computer this is. |  |
-| `--https-port` `INTEGER RANGE` | The port of the address, for when 443 has something else. | `443` |
+| `--admin` `TEXT` | Who becomes administrator, given as their name in the network. Default: the project's current administrators, or else the owner of this computer. |  |
+| `--https-port` `INTEGER RANGE` | The port of the address. Change it if something else already uses 443. | `443` |
 | `--set` `TEXT` | A setting of the network, such as socket=PATH for a tailscaled that you started yourself. Repeat for several. Repeatable. |  |
-| `--yes`, `-y` | Do it without asking. |  |
+| `--yes`, `-y` | Share it without asking. |  |
 | `--json` | Return a structured result. |  |
 
 ## `phlo share status`
 
 ```text
-Show the address, whether it works, and who may come in.
+Show the address, whether it works, and who has access.
 
 Examples:
     phlo share status

@@ -72,7 +72,9 @@ def _required() -> HostedProject:
 
     root = Path.cwd()
     if on_host(root):
-        raise user_error("This is the machine itself", details=["Run this on your own computer"])
+        raise user_error(
+            "This is the hosted machine itself", details=["Run this on your own computer"]
+        )
     project = hosted(root)
     if project is None:
         raise user_error("This project has no machine yet", run="phlo host add fly")
@@ -103,8 +105,8 @@ def _refuse_unfit(root: Path) -> None:
 
     if not runs_without_containers(root):
         raise user_error(
-            "The services of this project run in containers, which this machine has no room for",
-            details=["A project of `phlo init --stack puddle` runs without them"],
+            "This project's services run in containers, which this kind of machine cannot run",
+            details=["A project made with `phlo init --stack puddle` runs without containers"],
         )
     orchestrator = get_active_orchestrator()
     if not isinstance(orchestrator, SleepingOrchestrator) or not isinstance(
@@ -112,7 +114,7 @@ def _refuse_unfit(root: Path) -> None:
     ):
         raise user_error(
             f"{orchestrator.metadata.name} cannot run on a machine that sleeps",
-            details=["It does not tell when its next run is due"],
+            details=["It cannot say when its next run is due"],
         )
 
 
@@ -204,15 +206,17 @@ def _drop_host(root: Path) -> None:
 
 @host_group.command("add", cls=PhloCommand)
 @click.argument("provider")
-@click.option("--region", default=None, help="Where the machine is. Shown when it is not known.")
-@click.option("--size", default=None, help="Its processors, by the provider's name for them.")
+@click.option(
+    "--region", default=None, help="Where the machine is. An unknown one gets you the list."
+)
+@click.option("--size", default=None, help="The provider's name for its processors.")
 @click.option(
     "--memory-mb", type=click.IntRange(min=1024), default=None, help="Its memory (default: 2048)."
 )
 @click.option(
     "--disk-gb", type=click.IntRange(2, 500), default=None, help="Its disk in GB (default: 5)."
 )
-@click.option("--name", default=None, help="What it is called there (default: made up).")
+@click.option("--name", default=None, help="Its name at the provider (default: one is made up).")
 @click.option("-y", "--yes", is_flag=True, help="Make it without asking.")
 @json_option
 @require_mutation_authorization("host.add")
@@ -228,10 +232,10 @@ def add(
 ) -> None:
     """Make a machine for this project at PROVIDER, such as `fly`.
 
-    It costs money there, on your account. The price is shown first. The machine is
-    private: only you can reach it, with `phlo host open`.
+    You pay PROVIDER for it, on your own account. The price is shown first. The machine
+    is private: only you can reach it, with `phlo host open`.
 
-    When making it stopped half-way, the same command finishes it.
+    If it stops half-way, run the same command again to finish it.
 
     \b
     Examples:
@@ -267,7 +271,8 @@ def add(
     _guarded(host.ready)
     if before is None and _guarded(lambda: host.taken(plan)):
         raise user_error(
-            f"{host.title} has something called {plan.name} already, which may not be this project",
+            f"{host.title} already has something called {plan.name}, "
+            "and it may not be this project",
             details=[
                 "Choose another name with --name. If it is this project's machine, put its host "
                 "settings back into phlo.yaml"
@@ -275,7 +280,7 @@ def add(
         )
     if before is not None and _guarded(lambda: host.state(plan)).state != "missing":
         raise user_error(
-            f"{plan.name} is there already", details=["Put a version on it: phlo deploy VERSION"]
+            f"{plan.name} already exists", details=["Put a version on it: phlo deploy VERSION"]
         )
     if not output_json:
         click.echo(
@@ -297,7 +302,7 @@ def add(
     _guarded(lambda: host.create(plan, boot, _say))
     _stop_backups_here(root)
     report(
-        f"{plan.name} is there. Put the project on it:\n"
+        f"{plan.name} now exists. Put the project on it:\n"
         '  git add -A && git commit -m "Run on a machine of its own"\n'
         "  phlo deploy HEAD",
         name=plan.name,
@@ -315,7 +320,7 @@ def _about(choices: Any, name: str) -> str:
 
 
 @host_group.command("resize", cls=PhloCommand)
-@click.option("--size", default=None, help="Its processors, by the provider's name for them.")
+@click.option("--size", default=None, help="The provider's name for its processors.")
 @click.option("--memory-mb", type=click.IntRange(min=1024), default=None, help="Its memory.")
 @click.option(
     "--disk-gb", type=click.IntRange(2, 500), default=None, help="Its disk, which can only grow."
@@ -326,9 +331,9 @@ def _about(choices: Any, name: str) -> str:
 def resize(
     size: str | None, memory_mb: int | None, disk_gb: int | None, yes: bool, output_json: bool
 ) -> None:
-    """Give the machine other processors, more memory or a bigger disk.
+    """Give the machine different processors, more memory or a bigger disk.
 
-    It starts again for that. A load that is running goes on afterwards where it was.
+    The machine restarts to do this. A load that is running then carries on from where it was.
 
     \b
     Examples:
@@ -350,7 +355,7 @@ def resize(
     if not output_json:
         for sentence in project.host.price(plan):
             click.echo(sentence)
-    confirm_action(f"Change {plan.name}? It starts again.", yes=yes, abort=True)
+    confirm_action(f"Change {plan.name}? It will restart.", yes=yes, abort=True)
     _guarded(lambda: project.host.resize(plan, _say))
     _write_host(project.root, _provider(project.root), plan)
     report(
@@ -374,8 +379,9 @@ def resize(
 def remove(confirm: str | None, output_json: bool) -> None:
     """Delete the machine, and the tables and runs on its disk.
 
-    Backups that went to a bucket stay there. To take the newest data home first, make a
-    backup with `phlo host run -- phlo backup create`.
+    Backups in a bucket stay there. Backups on the machine's own disk are deleted with it.
+    To save the newest data first, set up a bucket with `phlo backup remote on`, deploy
+    that, and run `phlo host run -- phlo backup create`.
 
     Examples:
         phlo host remove
@@ -385,14 +391,14 @@ def remove(confirm: str | None, output_json: bool) -> None:
     if confirm is not None and confirm != name:
         raise user_error(f"The machine is called {name}, not {confirm}")
     confirm_action(
-        f"Delete {name}, with all tables on it? This cannot be undone.",
+        f"Delete {name}, with all tables and backups on its disk? This cannot be undone.",
         yes=confirm == name,
         abort=True,
     )
     _guarded(lambda: project.host.remove(project.plan, _say))
     _drop_host(project.root)
     report(
-        f"{name} is gone. `phlo deploy` changes the project in this folder again.",
+        f"{name} is gone. `phlo deploy` now changes the project in this folder again.",
         name=name,
         output_json=output_json,
     )
@@ -417,7 +423,7 @@ def _in_words(name: str, state: HostState) -> str:
         said += (
             f", and wakes at {_when(state.wakes_at)}"
             if state.wakes_at
-            else ". Nothing is planned, so it stays asleep until you wake it"
+            else ". Nothing is scheduled, so it stays asleep until you wake it"
         )
     return said
 
@@ -453,16 +459,17 @@ def status(output_json: bool) -> None:
     "--port",
     type=click.IntRange(1, 65535),
     default=None,
-    help="Where Observatory opens on this computer (default: the project's OBSERVATORY_PORT, "
+    help="The port for Observatory on this computer (default: the project's OBSERVATORY_PORT, "
     "else 3001).",
 )
 @require_mutation_authorization("host.use")
 def open_command(port: int | None) -> None:
     """Open the machine's Observatory on this computer, until you press Ctrl-C.
 
-    Nobody else can: it goes through your own sign-in at the provider. The machine stays
-    awake for as long as this runs. After `phlo share on` you open it by the shared
-    address, as everyone else does, and this keeps the machine awake for all of you.
+    Nobody else can open it there, because the connection uses your own sign-in at the
+    provider. The machine stays awake for as long as this runs. After `phlo share on` you
+    use the shared address, like everyone else, and this command keeps the machine awake
+    for all of you.
 
     Examples:
         phlo host open
@@ -480,13 +487,13 @@ def open_command(port: int | None) -> None:
     address = _guarded(project.shared_at)
 
     def opened(there: int | None) -> None:
-        click.echo(f"Observatory of {project.plan.name}: {address or f'http://localhost:{there}'}")
+        click.echo(f"Observatory for {project.plan.name}: {address or f'http://localhost:{there}'}")
         click.echo("The machine stays awake until you press Ctrl-C.")
 
     try:
         asyncio.run(project.carry(None if address else port, opened))
     except KeyboardInterrupt:
-        click.echo("\nClosed. The machine goes to sleep in a few minutes.")
+        click.echo("\nClosed. The machine will go to sleep in a few minutes.")
         return
     except (TimeoutError, ConnectionError) as exc:
         raise user_error("The machine did not answer", details=["Try again in a minute"]) from exc
@@ -532,12 +539,13 @@ def _refuse_kept_elsewhere(root: Path) -> None:
     form = secrets_form(root / ".phlo")
     if form == "encrypted":
         raise user_error(
-            "The secrets of this project travel with each version, encrypted",
+            "This project's secrets are encrypted and travel with each version",
             details=["Change them here, commit, and deploy that version"],
         )
     if form == "provider":
         raise user_error(
-            "This project keeps its secrets in a secret manager, where the machine reads them too"
+            "This project keeps its secrets in a secret manager, "
+            "and the machine reads them from there"
         )
 
 
@@ -549,8 +557,8 @@ def _refuse_kept_elsewhere(root: Path) -> None:
 def secrets_command(names: tuple[str, ...], yes: bool, output_json: bool) -> None:
     """Copy secrets of this project to the machine.
 
-    Without NAMES it copies those that the machine does not have. Name one to replace the
-    value that the machine has. The values are never shown.
+    Without NAMES it copies the ones the machine does not have. To replace a value on the
+    machine, name that secret. The values are never shown.
 
     \b
     Examples:
@@ -567,14 +575,12 @@ def secrets_command(names: tuple[str, ...], yes: bool, output_json: bool) -> Non
     if chosen:
         confirm_action(f"Copy {', '.join(chosen)} to {project.plan.name}?", yes=yes, abort=True)
         _guarded(lambda: project.send_secrets({name: mine[name] for name in chosen}))
-        project.report("Starting the services again, so that they see them")
-        _guarded(
-            lambda: project.output("phlo services restart", what="Starting the services again")
-        )
+        project.report("Restarting the services, so that they see the new secrets")
+        _guarded(lambda: project.output("phlo services restart", what="Restarting the services"))
     report(
         f"Copied {len(chosen)} secret{'' if len(chosen) == 1 else 's'} to {project.plan.name}."
         if chosen
-        else f"{project.plan.name} has every secret of this project.",
+        else f"{project.plan.name} already has every secret of this project.",
         copied=chosen,
         output_json=output_json,
     )
@@ -612,7 +618,7 @@ def bring_tables(yes: bool) -> None:
         check=False,
     )
     if made.returncode != 0:
-        raise user_error("The backup did not work, so nothing was copied")
+        raise user_error("The backup failed, so nothing was copied")
     data = json.loads(made.stdout[made.stdout.index("{") :])["data"]
     backup = Path(data["path"])
     _say(f"Copying it to {name}")
@@ -622,8 +628,8 @@ def bring_tables(yes: bool) -> None:
     if ended != 0:
         raise SystemExit(ended)
     click.echo(
-        f"{name} has your tables. Let only one of the two load from now on: stop this one with "
-        "phlo services stop"
+        f"{name} now has your tables. Only one of the two should load data from now on. "
+        "Stop this one with: phlo services stop"
     )
 
 
@@ -699,12 +705,12 @@ def _to_send(project: HostedProject, version: str) -> Version:
     settings = read_committed_document(root, commit)
     if (settings.get("host") or {}).get("name") != project.plan.name:
         raise HostError(
-            f"In {version}, phlo.yaml does not have the machine {project.plan.name} yet",
+            f"phlo.yaml in {version} does not mention the machine {project.plan.name} yet",
             hint='commit it, and deploy that: git commit -am "Run on a machine of its own"',
         )
     if git(root, "cat-file", "-e", f"{commit}:uv.lock") is None:
         raise HostError(
-            f"{version} has no uv.lock, so what to install is not fixed",
+            f"{version} has no uv.lock, so the packages to install are not pinned",
             hint="run uv lock, commit uv.lock, and deploy that",
         )
     is_tag = git(root, "rev-parse", "--verify", f"refs/tags/{version}") is not None
@@ -730,7 +736,7 @@ def _first(project: HostedProject, version: Version, *, yes: bool) -> None:
     if values:
         project.report("Copying the secrets")
         _guarded(lambda: project.send_secrets(values))
-    project.report("Loading it")
+    project.report("Loading the project")
     _guarded(lambda: project.check(version))
     project.report("Starting the services")
     _guarded(project.begin)
@@ -759,15 +765,17 @@ def _let_read_secrets(project: HostedProject, version: Version, *, looks: bool =
         names = {item[0] for item in held.items if isinstance(item, tuple)}
         if missing := sorted(_guarded(project.secret_names) - names):
             project.report(
-                f"{version.name} does not have these secrets of the machine, which are not used "
-                f"from now on: {', '.join(missing)}"
+                f"{version.name} does not include these secrets that are on the machine, so they "
+                f"will not be used from now on: {', '.join(missing)}"
             )
         return
     problem = f"{project.plan.name} cannot open the secrets of {version.name}"
     if looks:
         raise user_error(
             problem,
-            details=["Without --dry-run, phlo deploy adds the machine's key to them"],
+            details=[
+                "Without --dry-run, phlo deploy adds the machine's key to the encrypted secrets"
+            ],
         )
     # The key goes into the files of this folder, so they must be those of the version.
     here = git(project.root, "rev-parse", "HEAD")
@@ -775,8 +783,8 @@ def _let_read_secrets(project: HostedProject, version: Version, *, looks: bool =
         raise user_error(
             problem,
             details=[
-                f"Its key can only be added where {version.name} is checked out, with {where} as "
-                "it is there. Do that, and deploy again:",
+                f"The machine's key can only be added when {version.name} is checked out and "
+                f"{where} is as it is in that version. Check it out, and deploy again:",
                 f"  git checkout {version.name}",
                 "  phlo deploy HEAD",
             ],
@@ -785,7 +793,8 @@ def _let_read_secrets(project: HostedProject, version: Version, *, looks: bool =
     raise user_error(
         problem,
         details=[
-            "Its own key is in them from now on. Commit that, and deploy again:",
+            "The machine's key has been added to the encrypted secrets. Commit that change, "
+            "and deploy again:",
             f'  git commit -m "Let {project.plan.name} read the secrets" {where}',
             "  phlo deploy HEAD",
         ],
@@ -809,18 +818,21 @@ def _roles_are_here(project: HostedProject, version: Version, *, looks: bool) ->
     if looks:
         raise user_error(
             problem,
-            details=["Without --dry-run, phlo deploy brings what the machine has to this folder"],
+            details=[
+                "Without --dry-run, phlo deploy copies the machine's changes into this folder"
+            ],
         )
     # What this folder has is brought together with the machine's, so it must be that version.
     if git(root, "rev-parse", "HEAD") != version.commit:
         raise user_error(
             problem,
             details=[
-                f"The two can only be brought together where {version.name} is checked out. "
-                "Do that, and deploy again:",
+                f"The two sets of changes can only be merged when {version.name} is checked out. "
+                "Check it out, and deploy again:",
                 f"  git checkout {version.name}",
                 "  phlo deploy HEAD",
-                f"Or use only what {version.name} says: phlo deploy {version.name} --replace-roles",
+                f"Or keep only the files from {version.name}: "
+                f"phlo deploy {version.name} --replace-roles",
             ],
         )
     note = root / _ROLES_BROUGHT
@@ -828,13 +840,13 @@ def _roles_are_here(project: HostedProject, version: Version, *, looks: bool) ->
     files = " ".join(sorted(there))
     then = [
         "Look at them, commit them, and deploy again:",
-        f'  git add {files} && git commit -m "Bring the roles of {name}"',
+        f'  git add {files} && git commit -m "Merge the roles from {name}"',
         "  phlo deploy HEAD",
     ]
     if all(known.get(path) == file["now"] for path, file in there.items()):
         if git(root, "status", "--porcelain", "--", *there):
             raise user_error(
-                problem, details=[f"The changes are here in {files}. {then[0]}", *then[1:]]
+                problem, details=[f"The changes are already in {files}. {then[0]}", *then[1:]]
             )
         return True
     conflicts = [
@@ -845,10 +857,10 @@ def _roles_are_here(project: HostedProject, version: Version, *, looks: bool) ->
     raise user_error(
         problem,
         details=[
-            f"This folder has the changes of both now, in {files}.",
+            f"Both sets of changes are now in {files} in this folder.",
             *(
-                f"In {path} they are about the same lines, which are marked with <<<<<<<. "
-                "Choose what is right."
+                f"In {path} both changed the same lines, which are marked with <<<<<<<. "
+                "Choose which to keep."
                 for path in conflicts
             ),
             *then,
@@ -869,7 +881,7 @@ def _bring_together(mine: Path, there: dict[str, str]) -> bool:
             check=False,
         )
     if not 0 <= merged.returncode < 128:
-        raise user_error(f"git could not bring {mine.name} together: {merged.stderr.decode()}")
+        raise user_error(f"git could not merge {mine.name}: {merged.stderr.decode()}")
     mine.parent.mkdir(exist_ok=True)
     mine.write_bytes(merged.stdout)
     return merged.returncode == 0
@@ -890,26 +902,30 @@ def _tell_times(project: HostedProject) -> None:
         times = "; ".join(f"{', '.join(sorted(crons))} ({zone})" for zone, crons in zones.items())
         click.echo(f"It sleeps when nothing runs, and wakes for: {times}")
     else:
-        click.echo("It sleeps when nothing runs. No schedule wakes it: phlo host open does.")
+        click.echo("It sleeps when nothing runs. No schedule wakes it, but phlo host open does.")
     if hours := said["hours"]:
         crons = ", ".join(item["cron"] for item in hours)
-        click.echo(f"It stays awake in the hours of host.awake: {crons} ({hours[0]['timezone']})")
+        zone = hours[0]["timezone"]
+        click.echo(f"It stays awake during the hours set in host.awake: {crons} ({zone})")
     if said["watches"]:
         click.echo(
-            f"The source of {', '.join(said['watches'])} is only looked at while it is awake. "
+            f"The sources watched by {', '.join(said['watches'])} are only checked while the "
+            "machine is awake. "
             "To wake it for that, add times under host.wake in phlo.yaml."
         )
     backup = load_backup_config(project.root)
     if backup.schedule is None or backup.remote is None:
         click.echo(
-            "No backup leaves the machine yet. Its disk is on one computer, which can break: "
-            "phlo backup remote on --endpoint URL --bucket NAME, then phlo backup schedule enable"
+            "No backup is sent off the machine yet. Its disk is on a single computer, which can "
+            "break. To send backups to a bucket: phlo backup remote on --endpoint URL --bucket NAME, "
+            "then phlo backup schedule enable"
         )
     if secrets_form(project.root / ".phlo") == "plaintext":
         there = _guarded(project.secret_names)
         if missing := sorted(_own_secrets(project.root).keys() - there):
             click.echo(
-                f"The machine does not have {', '.join(missing)}. Copy it: phlo host secrets"
+                f"The machine does not have {', '.join(missing)}. "
+                "To copy what is missing: phlo host secrets"
             )
 
 

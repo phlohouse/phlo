@@ -1302,7 +1302,7 @@ class HostConfig(BaseModel):
     region: str = Field(pattern=r"^[a-z0-9-]{2,32}$", description="Where the machine is.")
     size: str = Field(
         pattern=r"^[a-z0-9.-]{2,64}$",
-        description="Its processors, by the provider's name for them.",
+        description="The provider's name for its processors.",
     )
     memory_mb: int = Field(default=2048, ge=1024, description="Its memory, in megabytes.")
     disk_gb: int = Field(default=5, ge=2, le=500, description="Its disk, in gigabytes.")

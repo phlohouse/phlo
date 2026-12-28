@@ -53,7 +53,7 @@ def start(folder: Path, socket: Path, progress: Callable[[str], None]) -> None:
     """Have ``tailscaled`` listening at ``socket``. Several may ask for it at once."""
     if not _INTERFACE.exists():
         raise PrivateNetworkError(
-            f"Tailscale cannot run on this machine, which has no {_INTERFACE}."
+            f"Tailscale cannot run on this machine, because it has no {_INTERFACE}."
         )
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     with _one_at_a_time(folder):
@@ -90,7 +90,7 @@ def start(folder: Path, socket: Path, progress: Callable[[str], None]) -> None:
             _end(folder)
             said = (folder / "tailscaled.log").read_text("utf-8", "replace").strip()
             raise PrivateNetworkError(
-                f"Tailscale does not start on this machine: {said[-_LAST_CHARACTERS:]}"
+                f"Tailscale will not start on this machine: {said[-_LAST_CHARACTERS:]}"
             )
 
 
@@ -140,7 +140,7 @@ def sign_in(
         joining.stdout.close()
     if ended:
         raise PrivateNetworkError(
-            "The machine did not get into the Tailscale network: "
+            "The machine did not join the Tailscale network: "
             + (said.strip()[-_LAST_CHARACTERS:].rstrip(".") or "it did not say why")
             + "."
         )
@@ -200,7 +200,7 @@ def _answers(socket: Path, folder: Path, started: subprocess.Popen[bytes] | None
 def _install(where: Path) -> None:
     """Put Tailscale's own build there, once it is what phlo was made with."""
     if platform.machine() not in _DOWNLOADS:
-        raise PrivateNetworkError(f"phlo has no Tailscale for {platform.machine()}.")
+        raise PrivateNetworkError(f"phlo has no Tailscale download for {platform.machine()}.")
     kind, wanted = _DOWNLOADS[platform.machine()]
     address = f"https://pkgs.tailscale.com/stable/tailscale_{VERSION}_{kind}.tgz"
     where.mkdir(parents=True, exist_ok=True)
