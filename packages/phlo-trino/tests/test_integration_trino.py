@@ -24,59 +24,6 @@ import pytest
 class TestTrinoTypeMappingUnit:
     """Unit tests for Trino type mapping utilities."""
 
-    def test_trino_type_to_pandas_integers(self):
-        """Test integer type conversions."""
-        from phlo_trino.type_mapping import trino_type_to_pandas
-
-        assert trino_type_to_pandas("tinyint") == "int8"
-        assert trino_type_to_pandas("smallint") == "int16"
-        assert trino_type_to_pandas("integer") == "int32"
-        assert trino_type_to_pandas("bigint") == "int64"
-        assert trino_type_to_pandas("int") == "int64"
-
-    def test_trino_type_to_pandas_floats(self):
-        """Test float type conversions."""
-        from phlo_trino.type_mapping import trino_type_to_pandas
-
-        assert trino_type_to_pandas("real") == "float32"
-        assert trino_type_to_pandas("double") == "float64"
-        assert trino_type_to_pandas("float") == "float64"
-        assert trino_type_to_pandas("decimal") == "float64"
-
-    def test_trino_type_to_pandas_strings(self):
-        """Test string type conversions."""
-        from phlo_trino.type_mapping import trino_type_to_pandas
-
-        assert trino_type_to_pandas("varchar") == "string"
-        assert trino_type_to_pandas("varchar(255)") == "string"
-        assert trino_type_to_pandas("char") == "string"
-        assert trino_type_to_pandas("json") == "string"
-        assert trino_type_to_pandas("uuid") == "string"
-
-    def test_trino_type_to_pandas_timestamps(self):
-        """Test timestamp type conversions."""
-        from phlo_trino.type_mapping import trino_type_to_pandas
-
-        assert trino_type_to_pandas("timestamp") == "datetime64[ns]"
-        assert trino_type_to_pandas("timestamp with time zone") == "datetime64[ns, UTC]"
-        assert trino_type_to_pandas("date") == "datetime64[ns]"
-
-    def test_trino_type_to_pandas_other(self):
-        """Test other type conversions."""
-        from phlo_trino.type_mapping import trino_type_to_pandas
-
-        assert trino_type_to_pandas("boolean") == "bool"
-        assert trino_type_to_pandas("varbinary") == "bytes"
-        assert trino_type_to_pandas("unknown_type") == "object"
-
-    def test_trino_type_normalization(self):
-        """Test type string normalization (case insensitive, strips params)."""
-        from phlo_trino.type_mapping import trino_type_to_pandas
-
-        assert trino_type_to_pandas("BIGINT") == "int64"
-        assert trino_type_to_pandas("  VARCHAR(100)  ") == "string"
-        assert trino_type_to_pandas("Decimal(10,2)") == "float64"
-
 
 class TestApplySchemaTypes:
     """Test schema-aware type application."""

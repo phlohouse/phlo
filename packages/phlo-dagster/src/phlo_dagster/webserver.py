@@ -40,12 +40,6 @@ from phlo_dagster.settings import DagsterWebsocketSettings, get_process_settings
 
 GRAPHQL_WS_INIT_TIMEOUT_ENV = "PHLO_DAGSTER_GRAPHQL_WS_INIT_TIMEOUT_SECONDS"
 
-# The Dagster webserver is the receiver of phlo1 service tokens sent by
-# phlo-api. Its replay state lives in a durable PostgreSQL store (ADR 0047)
-# so authenticated requests survive across webserver replicas and restarts.
-PHLO_SERVICE_NONCE_DB_URL_ENV = "PHLO_SERVICE_NONCE_DB_URL"
-_RUN_EVIDENCE_DB_URL_ENV = "PHLO_RUN_EVIDENCE_DB_URL"
-
 
 def _durable_nonce_store_dsn() -> str | None:
     """Resolve the PostgreSQL DSN backing the durable nonce store.

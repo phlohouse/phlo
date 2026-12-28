@@ -1,7 +1,7 @@
 """Shared helper utilities for DLT ingestion execution.
 
 This module provides common utilities used across the DLT ingestion pipeline,
-including branch resolution, metadata injection, schema validation, and
+including branch resolution, metadata injection, and
 table store operations. These helpers abstract away common patterns to keep
 the main executor and decorator logic clean.
 
@@ -10,7 +10,6 @@ Key Functions:
     - :func:`get_branch_from_context`: Resolve target branch from runtime context
     - :func:`get_write_branch_from_context`: Determine effective write branch
     - :func:`inject_metadata_columns`: Add Phlo metadata columns to Parquet files
-    - :func:`validate_with_pandera`: Validate records against Pandera schema
     - :func:`setup_dlt_pipeline`: Configure filesystem-backed DLT pipeline
     - :func:`stage_to_parquet`: Extract data to Parquet via DLT
     - :func:`merge_to_table_store`: Write staged data to table store
@@ -69,7 +68,6 @@ from phlo.config.env import resolve_project_root
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo.operations.arrow_types import conform_table, differing_widths
-from phlo.operations.parquet_validation import align_datetime_series
 
 from phlo_dlt import telemetry as dlt_telemetry
 from phlo_dlt.registry import TableConfig
@@ -392,88 +390,6 @@ def inject_metadata_columns(
     )
 
     return parquet_path
-
-
-def validate_with_pandera(
-    context,
-    data: list[dict[str, Any]],
-    schema_class: type[Any],
-    column_mapping: dict[str, str] | None = None,
-    strict: bool = False,
-) -> bool:
-    """Validate extracted records against a Pandera DataFrameModel schema.
-
-    Builds a DataFrame from the record dicts, applies the optional
-    source-to-schema column rename mapping, coerces datetime columns, and
-    validates lazily. Returns True on success; on failure returns False,
-    or re-raises pandera.errors.SchemaErrors when strict is True. The
-    Dagster context is used for logging validation outcomes.
-
-    Example:
-        ```python
-        from phlo_dlt.dlt_helpers import validate_with_pandera
-
-        data = [{"user_id": 1, "name": "Alice"}, {"user_id": 2, "name": "Bob"}]
-        passed = validate_with_pandera(
-            context,
-            data,
-            schema_class=UserSchema,
-            column_mapping={"user_id": "id"},  # Remap user_id -> id
-            strict=False,
-        )
-        ```
-
-    """
-    import pandera.errors
-    from pandera.engines import pandas_engine
-
-    try:
-        logger.debug(
-            "dlt_pandera_validation_started",
-            schema_name=schema_class.__name__,
-            record_count=len(data),
-            strict=strict,
-            column_mapping_provided=column_mapping is not None,
-        )
-        context.log.debug(f"Validating {len(data)} records with {schema_class.__name__}")
-
-        df = pd.DataFrame(data)
-
-        if column_mapping:
-            df = df.rename(columns=column_mapping)
-
-        schema = schema_class.to_schema()
-        datetime_columns = [
-            name
-            for name, column in schema.columns.items()
-            if isinstance(column.dtype, pandas_engine.DateTime)
-        ]
-
-        for col in datetime_columns:
-            if col in df.columns:
-                df[col] = align_datetime_series(
-                    pd.to_datetime(df[col], errors="coerce"), schema.columns[col].dtype
-                )
-
-        schema_class.validate(df, lazy=True)
-        context.log.debug("Pandera validation passed")
-        logger.debug(
-            "dlt_pandera_validation_passed",
-            schema_name=schema_class.__name__,
-            record_count=len(data),
-        )
-        return True
-    except pandera.errors.SchemaErrors as e:
-        logger.warning(
-            "dlt_pandera_validation_failed",
-            schema_name=schema_class.__name__,
-            record_count=len(data),
-            strict=strict,
-        )
-        context.log.warning(f"Pandera validation failed: {e.failure_cases}")
-        if strict:
-            raise
-        return False
 
 
 def _staging_folder() -> Path:

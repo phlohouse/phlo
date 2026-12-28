@@ -7,17 +7,9 @@ and that Trino headers carry user, role, catalog/schema, and correlation id.
 
 from __future__ import annotations
 
-import base64
 from types import SimpleNamespace
 
-from phlo.capabilities.interfaces import AuthPrincipal
-from phlo.logging import bind_context, clear_context
-
-from phlo_api.api.authorization import (
-    build_downstream_service_headers,
-    get_request_correlation_id,
-)
-from phlo_api.observatory_api.trino import _build_trino_headers
+from phlo_api.api.authorization import get_request_correlation_id
 
 
 def test_get_request_correlation_id_sets_request_state():
@@ -45,59 +37,3 @@ def test_get_request_correlation_id_sets_request_state():
     )
     assert get_request_correlation_id(established) == "req-established"
     assert established.state.request_id == "req-established"
-
-
-def test_build_downstream_service_headers_uses_request_identity(monkeypatch):
-    monkeypatch.setenv("PHLO_SERVICE_SECRET", "test-secret")
-    request = SimpleNamespace(
-        headers={},
-        state=SimpleNamespace(request_id="req-123"),
-    )
-    auth_principal = AuthPrincipal(
-        subject="alice@example.com",
-        principal_type="user",
-        groups=(),
-        attributes={"authentication_source": "proxy"},
-    )
-    monkeypatch.setattr(
-        "phlo_api.api.authorization.get_request_principal",
-        lambda _request: auth_principal,
-    )
-
-    headers = build_downstream_service_headers(request, "phlo-api")
-
-    assert headers["Authorization"].startswith("Bearer phlo-api:")
-    assert headers["X-Phlo-Initiator"] == "alice@example.com"
-    assert headers["X-Phlo-Correlation-Id"] == "req-123"
-
-
-def test_build_trino_headers_include_role_and_correlation(monkeypatch):
-    monkeypatch.setenv("TRINO_USER", "phlo-api")
-    monkeypatch.setenv("TRINO_ROLE", "phlo_api_reader")
-    bind_context(request_id="corr-789")
-    try:
-        headers = _build_trino_headers(catalog="iceberg", schema="gold")
-    finally:
-        clear_context()
-
-    assert headers["X-Trino-User"] == "phlo-api"
-    assert headers["X-Trino-Role"] == "system=phlo_api_reader"
-    assert headers["X-Trino-Extra-Credential"] == "phlo.correlation_id=corr-789"
-    assert headers["X-Trino-Catalog"] == "iceberg"
-    assert headers["X-Trino-Schema"] == "gold"
-
-
-def test_build_trino_headers_sign_in_when_the_api_has_a_password(monkeypatch):
-    monkeypatch.setenv("TRINO_USER", "phlo-api")
-    monkeypatch.setenv("TRINO_PASSWORD", "secret-password-123")
-
-    headers = _build_trino_headers()
-
-    token = base64.b64encode(b"phlo-api:secret-password-123").decode("ascii")
-    assert headers["Authorization"] == f"Basic {token}"
-
-
-def test_build_trino_headers_send_no_password_without_sign_in(monkeypatch):
-    monkeypatch.delenv("TRINO_PASSWORD", raising=False)
-
-    assert "Authorization" not in _build_trino_headers()

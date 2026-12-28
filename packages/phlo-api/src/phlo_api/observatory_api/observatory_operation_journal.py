@@ -20,11 +20,7 @@ from phlo_api.observatory_api.observatory_durable_state import (
 )
 from phlo_api.observatory_api.observatory_metadata import safe_metadata
 from phlo_api.observatory_api.observatory_models import (
-    HealthState,
-    ObservatoryActionResult,
-    ObservatoryHealth,
     ObservatoryOperation,
-    ObservatoryResourceRef,
 )
 
 MAX_OPERATION_RECORDS = 200
@@ -95,25 +91,6 @@ def _validate_operations(items: list[dict[str, object]]) -> list[ObservatoryOper
         raise StorageCorruptionError("Observatory durable state is unavailable") from exc
 
 
-def record_action_result(
-    project_root: Path,
-    result: ObservatoryActionResult,
-    *,
-    target: ObservatoryResourceRef | None = None,
-    record_id: str | None = None,
-    recorded_at: str | None = None,
-) -> ObservatoryActionResult:
-    """Record an action result's operation in the journal and attach it to the result."""
-    operation = result.operation or operation_from_action_result(result, target=target)
-    recorded = append_operation(
-        project_root,
-        operation,
-        record_id=record_id,
-        recorded_at=recorded_at,
-    )
-    return result.model_copy(update={"operation": recorded})
-
-
 def build_operation_observability_context(operation: ObservatoryOperation) -> dict[str, object]:
     """Build the stable agent-readable observability context for an operation."""
     identifiers = _contract_from_operation(operation)
@@ -146,36 +123,6 @@ def build_operation_observability_context(operation: ObservatoryOperation) -> di
         },
         "metadata": safe_metadata(operation.metadata),
     }
-
-
-def operation_from_action_result(
-    result: ObservatoryActionResult,
-    *,
-    target: ObservatoryResourceRef | None = None,
-) -> ObservatoryOperation:
-    """Build an operation record from a completed action result, optionally bound to a target."""
-    action = result.action
-    return ObservatoryOperation(
-        id=action.id,
-        name=action.label,
-        kind=action.kind,
-        status=result.status,
-        health=ObservatoryHealth(
-            state=_health_state_for_action_status(result.status),
-            message=result.message[:200],
-        ),
-        target=target,
-        metadata=safe_metadata(
-            {
-                "action_id": action.id,
-                "action_kind": action.kind,
-                "risk_level": action.risk_level,
-                "required_capability": action.required_capability,
-                "required_service": action.required_service,
-                "message": result.message,
-            }
-        ),
-    )
 
 
 def _operation_observability_contract(
@@ -245,13 +192,3 @@ def sort_operations(operations: Iterable[ObservatoryOperation]) -> list[Observat
 def _operation_sort_key(operation: ObservatoryOperation) -> tuple[str, str]:
     timestamp = operation.completed_at or operation.started_at or ""
     return (timestamp, operation.id)
-
-
-def _health_state_for_action_status(status: str) -> HealthState:
-    if status == "succeeded":
-        return "ok"
-    if status == "failed":
-        return "error"
-    if status == "skipped":
-        return "warning"
-    return "unknown"

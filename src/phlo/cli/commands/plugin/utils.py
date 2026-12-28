@@ -9,9 +9,6 @@ from __future__ import annotations
 
 import importlib.metadata
 import importlib.util
-import shutil
-import subprocess
-import sys
 from typing import cast
 
 from packaging.version import parse
@@ -138,43 +135,6 @@ SCAFFOLD_TYPE_MAP = {
     "resources": "resource",
     "orchestrator": "orchestrator",
 }
-
-
-def run_pip(args: list[str], *, timeout: float = 300) -> None:
-    """Install packages using uv when available, with pip fallback."""
-    operation = args[0] if args else "unknown"
-    if shutil.which("uv") is not None:
-        command = ["uv", "pip", *args]
-        installer = "uv"
-    elif importlib.util.find_spec("pip") is not None:
-        command = [sys.executable, "-m", "pip", *args]
-        installer = "pip"
-    else:
-        raise RuntimeError(
-            "pip module is unavailable and 'uv' is not installed; cannot install packages."
-        )
-
-    try:
-        logger.info("plugin_pip_command_started", operation=operation, installer=installer)
-        subprocess.run(command, check=True, timeout=timeout)
-        logger.info("plugin_pip_command_succeeded", operation=operation, installer=installer)
-    except subprocess.CalledProcessError as exc:
-        logger.error(
-            "plugin_pip_command_failed",
-            operation=operation,
-            installer=installer,
-            return_code=exc.returncode,
-        )
-        raise
-    except subprocess.TimeoutExpired as exc:
-        message = f"Install command timed out after {timeout}s: {' '.join(command)}"
-        logger.error(
-            "plugin_pip_command_timed_out",
-            operation=operation,
-            installer=installer,
-            timeout_seconds=timeout,
-        )
-        raise RuntimeError(message) from exc
 
 
 def registry_plugin_to_dict(plugin) -> dict:

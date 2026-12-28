@@ -143,7 +143,6 @@ def test_operations_filter_before_paging_and_bind_cursor_to_filters(observatory_
             _operation("op-3", "failed", "backfill", "2026-10-30T08:00:00+00:00"),
             _operation("op-4", "failed", "materialize", "2026-10-30T07:00:00+00:00"),
         ],
-        logs=[],
     )
     client = authenticated_client("admin")
     first = client.get("/api/v1/operations?status=failed&limit=2")
@@ -166,7 +165,6 @@ def test_operations_filter_before_paging_and_bind_cursor_to_filters(observatory_
 def test_operation_agent_context_returns_versioned_investigation_context(observatory_loaders):
     observatory_loaders(
         operations=[_operation("ns/op-1", "failed", "materialize", "2026-10-30T10:00:00+00:00")],
-        logs=[],
     )
     client = authenticated_client("admin")
     response = client.get("/api/v1/operations/ns/op-1/agent-context")

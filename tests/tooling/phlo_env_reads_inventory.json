@@ -175,9 +175,6 @@
   "packages/phlo-api/src/phlo_api/observatory_api/observatory_services.py": [
     "PHLO_COMPOSE_PROJECT"
   ],
-  "packages/phlo-api/src/phlo_api/observatory_api/observatory_workflow_wizard.py": [
-    "PHLO_WORKFLOW_WIZARD_SECRET"
-  ],
   "packages/phlo-api/src/phlo_api/observatory_api/package_install.py": [
     "PHLO_PROJECT_PATH",
     "PHLO_UV_PROJECT"

@@ -5,11 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from phlo_pandera.severity import (
-    severity_for_dbt_test,
-    severity_for_pandera_contract,
-    severity_for_quality_check,
-)
+from phlo_pandera.severity import severity_for_pandera_contract, severity_for_quality_check
 
 
 @pytest.mark.parametrize(
@@ -32,12 +28,3 @@ def test_pandera_contract_failure_emits_error_severity() -> None:
     assert severity_for_pandera_contract(passed=True) is None
     assert severity_for_pandera_contract(passed=False) == "error"
     assert severity_for_pandera_contract(passed=False, blocking=False) == "warn"
-
-
-def test_dbt_severity_tag_overrides() -> None:
-    """Verify dbt tags override default severity behavior."""
-
-    assert severity_for_dbt_test(test_type="not_null", tags=[]) == "error"
-    assert severity_for_dbt_test(test_type="accepted_values", tags=[]) == "warn"
-    assert severity_for_dbt_test(test_type="not_null", tags=["warn"]) == "warn"
-    assert severity_for_dbt_test(test_type="accepted_values", tags=["blocking"]) == "error"

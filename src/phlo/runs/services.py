@@ -618,11 +618,3 @@ def recorded_run_events(root: Path, run_id: str) -> list[dict[str, Any]]:
     if not report.swept:
         return events
     return [*events, *(json.loads(payload) for payload in _payloads(run_id, report))]
-
-
-def window_report(start: datetime, end: datetime) -> ServiceReport:
-    """What the services did between two moments, for a command that left no run."""
-    project = _project()
-    if project is None:
-        return ServiceReport()
-    return read_activity(project[0], project[1], start=start, end=end, root=journal.journal_root())

@@ -19,7 +19,6 @@ from phlo.capabilities import (
     MaintenanceOperationResult,
     MaintenanceOperationState,
     MaintenanceTableStore,
-    QueryEngine,
     resolve_capability,
 )
 from phlo.config.process import get_process_settings as get_core_process_settings
@@ -76,21 +75,6 @@ def _validate_table_name(table_name: str) -> str:
 def _load_iceberg_stats() -> Any:
     """Resolve table statistics through the neutral maintenance contract."""
     return resolve_maintenance_discovery().get_table_stats
-
-
-def _load_optimize_query_engine() -> QueryEngine:
-    """Resolve the query engine used for maintenance OPTIMIZE operations.
-
-    Raises RuntimeError when the query_engine:trino capability is unavailable.
-
-    """
-    resolution = resolve_capability("query_engine", "trino")
-    if resolution is None:
-        raise RuntimeError(
-            "Trino OPTIMIZE requires a query_engine:trino capability. "
-            "Install phlo-trino or another provider exposing that capability."
-        )
-    return resolution.provider
 
 
 def _evaluate_namespace(

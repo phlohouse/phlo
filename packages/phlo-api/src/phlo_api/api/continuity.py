@@ -57,7 +57,6 @@ JOURNAL_DIR_ENV = "PHLO_OPERATIONS_JOURNAL_DIR"
 
 # The bounded, one-to-one operation surface. Each entry wraps exactly one
 # landed core service; nothing here may invoke providers directly.
-_PLAN_OPERATIONS = ("maintenance.plan",)
 _APPLY_OPERATIONS = ("maintenance.apply",)
 _MAINTENANCE_OPERATIONS = ("compact", "snapshot_expiry", "orphan_cleanup")
 

@@ -10,11 +10,11 @@ from __future__ import annotations
 
 import json
 import subprocess
+from itertools import islice
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from phlo.capabilities import ResourceRef
 from phlo.capabilities.authentication import ServiceTokenAuthenticationProvider
@@ -25,29 +25,11 @@ from security_test_support import authenticated_client as authenticated_client
 
 from phlo_api.main import app
 from phlo_api.observatory_api import observatory, observatory_services
-from phlo_api.observatory_api.observatory import (
-    _execute_action,
-    _load_capabilities,
-    _load_services,
-    _overview_health_from_services,
-    _run_read_query,
-    _safe_metadata,
-)
+from phlo_api.observatory_api.observatory import _safe_metadata
 from phlo_api.observatory_api.observatory_models import (
-    ObservatoryActionRequest,
-    ObservatoryAsset,
-    ObservatoryBranch,
-    ObservatoryCapabilityPage,
     ObservatoryExternalLink,
     ObservatoryHealth,
-    ObservatoryOverview,
-    ObservatoryQualityCheck,
-    ObservatoryQueryRequest,
-    ObservatoryResourceRef,
     ObservatoryService,
-    ObservatorySettings,
-    ObservatoryTable,
-    ObservatoryTablePreview,
 )
 from phlo_api.observatory_api.observatory_services import fallback_services as _fallback_services
 from phlo_api.observatory_api.observatory_services import (
@@ -281,79 +263,6 @@ def test_observatory_service_serializes_provider_neutral_shape() -> None:
         "depends_on": ["postgres"],
         "impacts": ["observatory"],
         "links": [{"label": "Open", "url": "http://localhost:4000", "kind": "external"}],
-        "metadata": {},
-    }
-    _assert_no_provider_url_settings(payload)
-
-
-def test_observatory_overview_contains_resource_refs_not_provider_urls() -> None:
-    overview = ObservatoryOverview(
-        health=ObservatoryHealth(state="warning", message="1 service needs attention"),
-        counters={"services": 12, "incidents": 1},
-        recent=[ObservatoryResourceRef(kind="service", id="phlo-api", label="phlo-api")],
-    )
-
-    payload = overview.model_dump()
-
-    assert payload["health"]["state"] == "warning"
-    assert payload["recent"][0]["kind"] == "service"
-    _assert_no_provider_url_settings(payload)
-
-
-def test_observatory_resource_models_serialize_provider_neutral_shapes() -> None:
-    asset = ObservatoryAsset(
-        id="raw.orders",
-        name="raw.orders",
-        group="raw",
-        kinds=["table"],
-        dependencies=["source.orders"],
-        resources=["object-store"],
-        checks=["not_null_order_id"],
-    )
-    check = ObservatoryQualityCheck(
-        id="raw.orders:not_null_order_id",
-        name="not_null_order_id",
-        asset_id="raw.orders",
-        status="unknown",
-    )
-    branch = ObservatoryBranch(id="main", name="main", current=True, protected=True)
-    settings = ObservatorySettings(defaults={"branch": "main"}, features={"assets": True})
-
-    payload = {
-        "asset": asset.model_dump(),
-        "check": check.model_dump(),
-        "branch": branch.model_dump(),
-        "settings": settings.model_dump(),
-    }
-
-    assert payload["asset"]["id"] == "raw.orders"
-    assert payload["check"]["asset_id"] == "raw.orders"
-    assert payload["branch"]["current"] is True
-    assert payload["settings"]["version"] == 2
-    _assert_no_provider_url_settings(payload)
-
-
-def test_observatory_capability_page_serializes_provider_neutral_shape() -> None:
-    page = ObservatoryCapabilityPage(
-        id="branches",
-        label="Changes",
-        path="/branches",
-        available=False,
-        nav=False,
-        reason="Install a branching provider to compare catalog branches.",
-        providers=[],
-    )
-
-    payload = page.model_dump()
-
-    assert payload == {
-        "id": "branches",
-        "label": "Changes",
-        "path": "/branches",
-        "available": False,
-        "nav": False,
-        "reason": "Install a branching provider to compare catalog branches.",
-        "providers": [],
         "metadata": {},
     }
     _assert_no_provider_url_settings(payload)
@@ -733,51 +642,14 @@ def test_observatory_load_services_includes_runtime_containers_missing_from_disc
         }
     ]
 
-    monkeypatch.setattr(
-        "phlo_api.observatory_api.observatory.load_project_docker_containers",
-        lambda _project_root: containers,
-    )
     monkeypatch.setenv("PHLO_COMPOSE_PROJECT", "phlo")
 
-    services = _load_services()
+    services = observatory_services.load_services(Path.cwd(), containers=containers)
 
     postgres = next(service for service in services if service.id == "postgres")
     assert postgres.in_stack is True
     assert postgres.backend == "docker"
     assert postgres.status == "running"
-
-
-def test_observatory_load_services_uses_project_scoped_container_loader(
-    monkeypatch, tmp_path
-) -> None:
-    containers = [{"Names": "phlo-postgres-1"}]
-    observed: dict[str, object] = {}
-
-    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
-
-    def fake_project_containers(project_root: Path) -> list[dict[str, str]]:
-        observed["project_root"] = project_root
-        return containers
-
-    monkeypatch.setattr(
-        "phlo_api.observatory_api.observatory.load_project_docker_containers",
-        fake_project_containers,
-    )
-    monkeypatch.setattr(
-        "phlo_api.observatory_api.observatory._load_services_impl",
-        lambda project_root, containers: (
-            observed.update(
-                loader_project_root=project_root,
-                containers=containers,
-            )
-            or []
-        ),
-    )
-
-    assert _load_services() == []
-    assert observed["project_root"] == tmp_path.resolve()
-    assert observed["loader_project_root"] == tmp_path.resolve()
-    assert observed["containers"] is containers
 
 
 def test_observatory_load_services_marks_registry_service_runtime_container_in_stack(
@@ -874,174 +746,6 @@ def test_observatory_docker_statuses_ignore_containers_without_project_scope(mon
     assert _load_docker_service_statuses({"postgres"}) == {}
 
 
-def test_observatory_capabilities_include_running_service_backed_providers(monkeypatch) -> None:
-    trino = ObservatoryService(
-        id="trino",
-        name="trino",
-        kind="service",
-        status="running",
-        health=ObservatoryHealth(state="ok", message="healthy"),
-        in_stack=True,
-    )
-    loki = ObservatoryService(
-        id="loki",
-        name="loki",
-        kind="service",
-        status="running",
-        health=ObservatoryHealth(state="ok", message="healthy"),
-        in_stack=True,
-    )
-
-    monkeypatch.setattr(
-        "phlo_api.observatory_api.observatory._load_capability_registry", lambda: None
-    )
-    monkeypatch.setattr(
-        "phlo_api.observatory_api.observatory._load_services", lambda: [trino, loki]
-    )
-
-    capabilities = _load_capabilities()
-
-    assert capabilities.features["tables"] is True
-    assert capabilities.features["logs"] is True
-    assert "trino" in capabilities.providers["tables"]
-    assert "loki" in capabilities.providers["logs"]
-
-
-def test_observatory_disabled_service_action_skips_without_subprocess(monkeypatch) -> None:
-    service = ObservatoryService(
-        id="phlo-api",
-        name="phlo-api",
-        kind="api",
-        status="running",
-        health=ObservatoryHealth(state="ok"),
-        in_stack=True,
-    )
-    subprocess_calls: list[object] = []
-
-    def fake_run(*args, **kwargs):
-        subprocess_calls.append((args, kwargs))
-        raise AssertionError("disabled actions must not spawn subprocesses")
-
-    monkeypatch.setattr("phlo_api.observatory_api.observatory._load_services", lambda: [service])
-    monkeypatch.setattr(subprocess, "run", fake_run)
-
-    result = _execute_action(ObservatoryActionRequest(action_id="phlo-api:start"))
-
-    assert result.status == "skipped"
-    assert result.action.id == "phlo-api:start"
-    assert result.message == result.action.reason
-    assert subprocess_calls == []
-    assert result.operation is None
-
-
-def test_observatory_available_installed_service_can_be_added_to_stack(
-    monkeypatch, observatory_loaders
-) -> None:
-    service = ObservatoryService(
-        id="alloy",
-        name="alloy",
-        kind="observability",
-        status="unknown",
-        health=ObservatoryHealth(state="unknown"),
-        in_stack=False,
-        metadata={"package": "phlo-alloy", "package_installed": True},
-    )
-    commands: list[list[str]] = []
-
-    def fake_run(command, **kwargs):
-        commands.append(command)
-        return subprocess.CompletedProcess(command, returncode=0, stdout="Services added.")
-
-    observatory_loaders(services=[service])
-    monkeypatch.setattr(subprocess, "run", fake_run)
-
-    result = _execute_action(ObservatoryActionRequest(action_id="alloy:add"))
-
-    assert result.status == "succeeded"
-    assert result.action.label == "Add to stack"
-    assert commands == [["phlo", "services", "add", "alloy"]]
-
-
-def test_observatory_available_missing_package_service_add_is_disabled(
-    monkeypatch, observatory_loaders
-) -> None:
-    service = ObservatoryService(
-        id="plugin-example",
-        name="plugin-example",
-        kind="service",
-        status="unknown",
-        health=ObservatoryHealth(state="unknown"),
-        in_stack=False,
-        metadata={"package": "phlo-plugin-example", "package_installed": False},
-    )
-
-    observatory_loaders(services=[service])
-
-    result = _execute_action(ObservatoryActionRequest(action_id="plugin-example:add"))
-
-    assert result.status == "skipped"
-    assert result.action.label == "Add to stack"
-    assert result.action.enabled is False
-    assert "Install phlo-plugin-example" in result.message
-
-
-def test_observatory_capabilities_enable_manifest_backed_operations(monkeypatch) -> None:
-    monkeypatch.setattr(
-        "phlo_api.observatory_api.observatory._load_capability_registry", lambda: None
-    )
-    monkeypatch.setattr("phlo_api.observatory_api.observatory._load_services", list)
-    monkeypatch.setattr(
-        "phlo_api.observatory_api.observatory._load_lakehouse_manifest",
-        lambda: {
-            "operations": [
-                {
-                    "id": "refresh-orders",
-                    "name": "Refresh Orders",
-                    "kind": "pipeline_run",
-                    "status": "succeeded",
-                }
-            ]
-        },
-    )
-
-    capabilities = _load_capabilities().model_dump()
-    settings = observatory._load_settings().model_dump()
-
-    pages = {page["id"]: page for page in capabilities["pages"]}
-    assert pages["operations"]["available"] is True
-    assert pages["operations"]["nav"] is True
-    assert capabilities["features"]["operations"] is True
-    assert capabilities["providers"]["operations"] == ["lakehouse-manifest"]
-    assert settings["features"]["operations"] is True
-    assert settings["metadata"]["providers"]["operations"] == ["lakehouse-manifest"]
-
-
-def test_observatory_capabilities_gate_provider_pages_when_providers_are_absent(
-    monkeypatch,
-) -> None:
-    monkeypatch.setattr(
-        "phlo_api.observatory_api.observatory._load_capability_registry", lambda: None
-    )
-    monkeypatch.setattr("phlo_api.observatory_api.observatory._load_services", list)
-
-    payload = _load_capabilities().model_dump()
-
-    pages = {page["id"]: page for page in payload["pages"]}
-    assert pages["overview"]["available"] is True
-    assert pages["services"]["available"] is True
-    assert pages["settings"]["available"] is True
-    assert pages["branches"]["available"] is False
-    assert pages["branches"]["nav"] is False
-    assert "issues" not in pages
-    assert pages["quality"]["available"] is False
-    assert pages["quality"]["nav"] is False
-    assert pages["logs"]["available"] is True
-    assert pages["logs"]["nav"] is True
-    assert pages["extensions"]["available"] is True
-    assert pages["extensions"]["nav"] is False
-    _assert_no_provider_url_settings(payload)
-
-
 def test_project_log_tail_reads_only_bounded_suffix_of_100_mib_history(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -1094,11 +798,10 @@ def test_project_log_tail_reads_only_bounded_suffix_of_100_mib_history(
 
     monkeypatch.setattr(Path, "open", counting_open)
 
-    events = observatory._load_project_log_events(tmp_path)
+    events = list(islice(observatory._project_log_events(tmp_path), 100))
 
     assert [event.message for event in events] == [f"tail-{index}" for index in range(99, -1, -1)]
     assert bytes_read <= observatory.LOG_TAIL_CHUNK_BYTES
-    assert len(events) == observatory.FILE_LOG_EVENT_LIMIT
 
 
 def test_project_log_tail_merges_newest_events_and_preserves_small_file_ids(tmp_path: Path) -> None:
@@ -1125,7 +828,7 @@ def test_project_log_tail_merges_newest_events_and_preserves_small_file_ids(tmp_
         + "\n"
     )
 
-    events = observatory._load_project_log_events(tmp_path)
+    events = list(observatory._project_log_events(tmp_path))
 
     assert [event.message for event in events] == ["a-new", "b-new", "b-old", "a-old"]
     assert [event.id for event in events] == [
@@ -1141,7 +844,7 @@ def test_project_log_tail_keeps_small_malformed_lines(tmp_path: Path) -> None:
     log_dir.mkdir(parents=True)
     (log_dir / "malformed.log").write_text("not-json\n42\n\n")
 
-    events = observatory._load_project_log_events(tmp_path)
+    events = list(observatory._project_log_events(tmp_path))
 
     assert [(event.message, event.level, event.id) for event in events] == [
         ("not-json", "info", "phlo:malformed.log:1")
@@ -1156,7 +859,7 @@ def test_project_log_tail_marks_oversized_malformed_line(tmp_path: Path) -> None
         b"before\n" + b"x" * (observatory.MAX_LOG_EVENT_BYTES + 1) + b"\n" + b"after\n"
     )
 
-    events = observatory._load_project_log_events(tmp_path)
+    events = list(observatory._project_log_events(tmp_path))
 
     assert [event.message for event in events if event.message != "before"][-1].endswith(
         observatory.TRUNCATED_LOG_EVENT_MARKER
@@ -1170,251 +873,3 @@ def test_project_log_tail_marks_oversized_malformed_line(tmp_path: Path) -> None
         len(oversized_event.message)
         <= len(observatory.TRUNCATED_LOG_EVENT_MARKER) + observatory.MAX_LOG_EVENT_BYTES
     )
-
-
-def test_observatory_log_telemetry_keeps_only_the_latest_50_events(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, observatory_loaders
-) -> None:
-    from phlo.capabilities import telemetry
-
-    monkeypatch.setattr(observatory, "_project_root", lambda: tmp_path)
-    monkeypatch.setattr(observatory, "_manifest_records", lambda *_args: [])
-    observatory_loaders(project_log_events=[])
-    monkeypatch.setattr(
-        telemetry,
-        "iter_telemetry_events",
-        lambda _path: (
-            {"id": str(index), "timestamp": str(index), "name": f"telemetry-{index}"}
-            for index in range(75)
-        ),
-    )
-
-    events = observatory._load_logs()
-
-    assert [event.message for event in events] == [
-        f"telemetry-{index}" for index in range(74, 24, -1)
-    ]
-
-
-def test_observatory_overview_health_describes_unavailable_runtime_state() -> None:
-    health = _overview_health_from_services(_fallback_services())
-
-    assert health.state == "unknown"
-    assert health.message == "Runtime service state unavailable"
-
-
-def test_table_catalog_state_is_explicit_when_catalog_read_is_unavailable() -> None:
-    table = ObservatoryTable(id="orders", name="orders", namespace="gold")
-
-    enriched = observatory._enrich_tables_with_catalog([table], None)
-
-    assert enriched[0].metadata["catalog_state"] == "unknown"
-
-
-def test_asset_derived_tables_include_unknown_catalog_state_when_catalog_read_fails(
-    monkeypatch: pytest.MonkeyPatch,
-    observatory_loaders,
-) -> None:
-    registry = SimpleNamespace(
-        list=lambda kind: (
-            [
-                SimpleNamespace(
-                    key="gold.orders",
-                    group="gold",
-                    kinds=["table"],
-                    metadata={"table": "orders", "schema": "gold", "format": "iceberg"},
-                )
-            ]
-            if kind == "asset"
-            else []
-        )
-    )
-    observatory_loaders(capability_registry=registry)
-    monkeypatch.setattr(observatory, "_manifest_records", lambda *_args, **_kwargs: [])
-    monkeypatch.setattr(observatory, "_catalog_tables", lambda: None)
-
-    tables = observatory._load_tables()
-
-    assert tables[0].metadata["catalog_state"] == "unknown"
-
-
-def test_observatory_query_engine_preserves_known_table_request_offset(monkeypatch) -> None:
-    table = ObservatoryTable(id="orders", name="orders", namespace="raw", schema_name="silver")
-    monkeypatch.setattr("phlo_api.observatory_api.observatory._load_tables", lambda: [table])
-    monkeypatch.setattr(
-        "phlo_api.observatory_api.observatory._preview_from_query_engine",
-        lambda table, limit, offset, **_: ObservatoryTablePreview(
-            table=table,
-            columns=["order_id"],
-            rows=[{"order_id": 3}],
-            limit=limit,
-            offset=offset,
-        ),
-    )
-
-    result = _run_read_query(
-        ObservatoryQueryRequest(sql="select * from orders limit 1", limit=1, offset=25)
-    )
-
-    assert result.offset == 25
-
-
-def test_preview_uses_one_bounded_neutral_query_without_a_count(monkeypatch) -> None:
-    """A preview delegates one bounded request to the configured QueryEngine."""
-    from phlo.capabilities import QueryPreviewResult
-
-    calls: list[tuple[str, int, int, str | None]] = []
-
-    class FakeQueryEngine:
-        def preview(self, relation, *, limit, offset=0, schema=None):
-            calls.append((relation, limit, offset, schema))
-            return QueryPreviewResult(
-                columns=["order_id"],
-                column_types=["varchar"],
-                rows=[{"order_id": "o-1"}],
-                has_more=True,
-            )
-
-    monkeypatch.setattr("phlo.application.discovery.discover_capabilities", lambda: None)
-    monkeypatch.setattr(
-        "phlo.capabilities.resolve_capability",
-        lambda *_: SimpleNamespace(provider=FakeQueryEngine()),
-    )
-    table = ObservatoryTable(
-        id="raw.orders",
-        name="orders",
-        namespace="raw",
-        metadata={"catalog": "hive", "schema": "raw", "table": "orders"},
-    )
-
-    preview = observatory._preview_from_query_engine(table, limit=10, offset=20)
-
-    assert preview is not None
-    assert preview.row_count is None
-    assert preview.has_more is True
-    assert calls == [('"hive"."raw"."orders"', 10, 20, "raw")]
-
-
-@pytest.mark.parametrize("masks_previews", [False, True])
-def test_preview_of_a_protected_table_needs_an_engine_that_masks_it(
-    monkeypatch, tmp_path, masks_previews: bool
-) -> None:
-    """A table access_policies protect is only previewed by an engine that masks previews."""
-    from phlo.capabilities import QueryPreviewResult
-
-    class FakeQueryEngine:
-        previews_apply_access_policies = masks_previews
-
-        def preview(self, relation, *, limit, offset=0, schema=None):
-            return QueryPreviewResult(
-                columns=["email"],
-                column_types=["varchar"],
-                rows=[{"email": "***"}],
-                has_more=False,
-            )
-
-    monkeypatch.setattr("phlo.application.discovery.discover_capabilities", lambda: None)
-    monkeypatch.setattr(
-        "phlo.capabilities.resolve_capability",
-        lambda *_: SimpleNamespace(provider=FakeQueryEngine()),
-    )
-    monkeypatch.setattr(
-        "phlo.security.policies_now.settings_now",
-        lambda *_: {
-            "access_policies": [
-                {"table": "Sales.Customers", "users": ["a"], "column_masks": {"email": "'***'"}}
-            ]
-        },
-    )
-    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
-    protected = ObservatoryTable(
-        id="sales.customers",
-        name="customers",
-        namespace="sales",
-        metadata={"catalog": "iceberg", "schema": "sales", "table": "customers"},
-    )
-    other = ObservatoryTable(
-        id="sales.orders",
-        name="orders",
-        namespace="sales",
-        metadata={"catalog": "iceberg", "schema": "sales", "table": "orders"},
-    )
-
-    assert observatory._preview_from_query_engine(other, limit=5, offset=0) is not None
-    if masks_previews:
-        preview = observatory._preview_from_query_engine(protected, limit=5, offset=0)
-        assert preview is not None and preview.rows == [{"email": "***"}]
-    else:
-        with pytest.raises(HTTPException) as error:
-            observatory._preview_from_query_engine(protected, limit=5, offset=0)
-        assert error.value.status_code == 403
-        assert "hidden from you" in error.value.detail
-
-
-def test_someone_limited_to_other_tables_gets_no_raw_page(monkeypatch) -> None:
-    from phlo.security.access_policy import parse_access_policies
-    from phlo.security.reader import Reader, reading_as
-
-    policies = parse_access_policies(
-        {"access_policies": [{"users": ["ann"], "tables": ["sales.customers"]}]}
-    )
-    monkeypatch.setattr("phlo.security.policies_now.project_policies", lambda *_: policies)
-    engine = SimpleNamespace()
-    orders, customers = (
-        ObservatoryTable(id=name, name=name, namespace="sales", metadata={"schema": "sales"})
-        for name in ("orders", "customers")
-    )
-    with reading_as(Reader(frozenset({"ann"}), frozenset(), frozenset())):
-        observatory._refuse_unmasked_preview(customers, engine)
-        with pytest.raises(HTTPException) as error:
-            observatory._refuse_unmasked_preview(orders, engine)
-    assert (error.value.status_code, error.value.detail) == (403, "You may not read sales.orders.")
-    with reading_as(Reader(frozenset({"bob"}), frozenset(), frozenset())):
-        observatory._refuse_unmasked_preview(orders, engine)
-
-
-def test_preview_with_missing_relation_does_not_discover_catalog(monkeypatch) -> None:
-    def fail_discovery(*_args, **_kwargs):
-        raise AssertionError("preview must not resolve a catalog to infer a relation")
-
-    monkeypatch.setattr("phlo.application.discovery.discover_capabilities", fail_discovery)
-    monkeypatch.setattr("phlo.capabilities.resolve_capability", fail_discovery)
-
-    table = ObservatoryTable(id="orders", name="orders", metadata={})
-
-    assert observatory._query_relation_for_table(table) is None
-
-
-@pytest.mark.parametrize(
-    ("relation", "expected"),
-    [
-        ('"ice.berg"."ma""in"."events"', '"ice.berg"."ma""in"."events"'),
-        ("hive.raw.orders; DROP TABLE users", None),
-        ('"hive"."raw"."orders" --', None),
-    ],
-)
-def test_preview_relation_metadata_requires_three_safe_identifiers(
-    relation: str, expected: str | None
-) -> None:
-    table = ObservatoryTable(
-        id="raw.orders",
-        name="orders",
-        namespace="raw",
-        metadata={"relation": relation, "catalog": "hive", "schema": "raw", "table": "orders"},
-    )
-
-    assert observatory._query_relation_for_table(table) == expected
-    assert observatory._select_sql_for_table(table, limit=7) == (
-        f"select * from {expected} limit 7" if expected else None
-    )
-
-
-def test_preview_relation_uses_separate_metadata_when_relation_absent() -> None:
-    table = ObservatoryTable(
-        id="raw.orders",
-        name="orders",
-        namespace="raw",
-        metadata={"catalog": "hive", "schema": "raw", "table": "orders"},
-    )
-
-    assert observatory._query_relation_for_table(table) == '"hive"."raw"."orders"'

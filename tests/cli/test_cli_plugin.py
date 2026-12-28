@@ -8,7 +8,6 @@ and pip/uv fallbacks for installs.
 """
 
 import json
-import sys
 
 import click
 import pytest
@@ -1339,63 +1338,6 @@ def test_plugin_update(monkeypatch):
 
     assert result.exit_code == 0
     assert calls == [["phlo-plugin-registry==2.0.0"]]
-
-
-@pytest.mark.parametrize(
-    ("uv_path", "expected_command"),
-    [
-        ("/usr/bin/uv", ["uv", "pip", "install", "demo-plugin"]),
-        (None, [sys.executable, "-m", "pip", "install", "demo-plugin"]),
-    ],
-    ids=["uv-available", "uv-missing"],
-)
-def test_run_pip_selects_installer(monkeypatch, uv_path, expected_command):
-    """Prefer `uv pip` when uv is available, otherwise `python -m pip`."""
-    from phlo.cli.commands.plugin.utils import run_pip
-
-    calls: list[tuple[list[str], bool, float]] = []
-
-    monkeypatch.setattr("phlo.cli.commands.plugin.utils.shutil.which", lambda _: uv_path)
-    monkeypatch.setattr(
-        "phlo.cli.commands.plugin.utils.importlib.util.find_spec", lambda _: object()
-    )
-    monkeypatch.setattr(
-        "phlo.cli.commands.plugin.utils.subprocess.run",
-        lambda cmd, check, timeout: calls.append((cmd, check, timeout)),
-    )
-
-    run_pip(["install", "demo-plugin"], timeout=12)
-
-    assert calls == [(expected_command, True, 12)]
-
-
-def test_run_pip_uses_uv_when_pip_module_missing(monkeypatch):
-    """Use `uv pip` when pip module is unavailable but `uv` exists."""
-    from phlo.cli.commands.plugin.utils import run_pip
-
-    calls: list[tuple[list[str], bool, float]] = []
-
-    monkeypatch.setattr("phlo.cli.commands.plugin.utils.importlib.util.find_spec", lambda _: None)
-    monkeypatch.setattr("phlo.cli.commands.plugin.utils.shutil.which", lambda _: "/usr/bin/uv")
-    monkeypatch.setattr(
-        "phlo.cli.commands.plugin.utils.subprocess.run",
-        lambda cmd, check, timeout: calls.append((cmd, check, timeout)),
-    )
-
-    run_pip(["install", "demo-plugin"], timeout=9)
-
-    assert calls == [(["uv", "pip", "install", "demo-plugin"], True, 9)]
-
-
-def test_run_pip_errors_when_no_pip_and_no_uv(monkeypatch):
-    """Raise runtime error when neither pip module nor `uv` is available."""
-    from phlo.cli.commands.plugin.utils import run_pip
-
-    monkeypatch.setattr("phlo.cli.commands.plugin.utils.importlib.util.find_spec", lambda _: None)
-    monkeypatch.setattr("phlo.cli.commands.plugin.utils.shutil.which", lambda _: None)
-
-    with pytest.raises(RuntimeError, match="pip module is unavailable"):
-        run_pip(["install", "demo-plugin"])
 
 
 def test_normalize_plugin_type_reports_unknown_type() -> None:

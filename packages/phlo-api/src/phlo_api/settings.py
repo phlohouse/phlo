@@ -395,11 +395,6 @@ class ApiProcessSettings(ProcessOverrides):
         validation_alias="PHLO_COMPOSE_PROJECT",
         description="The name of the Docker Compose project. Without it, Phlo uses COMPOSE_PROJECT_NAME, then works it out.",
     )
-    phlo_workflow_wizard_secret: str | None = Field(
-        None,
-        validation_alias="PHLO_WORKFLOW_WIZARD_SECRET",
-        description="Secret that signs the workflows proposed in Observatory. Without it, Phlo makes one and keeps it in the project.",
-    )
     phlo_uv_project: str | None = Field(
         None,
         validation_alias="PHLO_UV_PROJECT",

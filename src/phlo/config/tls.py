@@ -22,7 +22,6 @@ TLS_CA_FILE_ENV = "PHLO_TLS_CA_FILE"
 # Where the CA is mounted in generated containers, and the Java truststore
 # password. The truststore holds only the public CA certificate.
 CONTAINER_TLS_DIR = "/etc/phlo/tls"
-CONTAINER_CA_FILE = f"{CONTAINER_TLS_DIR}/ca.crt"
 CA_BUNDLE_FILE = "ca-bundle.crt"
 CONTAINER_CA_BUNDLE = f"{CONTAINER_TLS_DIR}/{CA_BUNDLE_FILE}"
 TRUSTSTORE_FILE = "truststore.p12"

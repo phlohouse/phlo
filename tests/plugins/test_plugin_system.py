@@ -8,8 +8,6 @@ Tests the complete plugin lifecycle:
 - Whitelisting/blacklisting
 """
 
-from types import SimpleNamespace
-
 import pytest
 
 from phlo.plugins import (
@@ -21,7 +19,6 @@ from phlo.plugins import (
     list_plugins,
     validate_plugins,
 )
-from phlo.plugins.discovery import _plugin_auto_discovery as plugin_auto_discovery
 from phlo.plugins.discovery import get_global_registry
 from tests.support import (
     DummyQualityPlugin as _DummyQualityPlugin,
@@ -320,76 +317,6 @@ class TestPluginDiscovery:
 
 class TestPluginAutoDiscoveryBootstrap:
     """Test import-time auto-discovery precedence."""
-
-    def test_auto_discovery_enabled_from_settings(self, monkeypatch):
-        """Enable auto-discovery when config is enabled and env override is absent."""
-        monkeypatch.delenv("PHLO_NO_AUTO_DISCOVER", raising=False)
-        monkeypatch.setattr(
-            "phlo.plugins.discovery._plugin_auto_discovery.get_settings",
-            lambda: SimpleNamespace(plugins_auto_discover=True),
-        )
-        assert plugin_auto_discovery.should_auto_discover() is True
-
-    def test_auto_discovery_disabled_from_settings(self, monkeypatch):
-        """Disable auto-discovery when config is disabled."""
-        monkeypatch.delenv("PHLO_NO_AUTO_DISCOVER", raising=False)
-        monkeypatch.setattr(
-            "phlo.plugins.discovery._plugin_auto_discovery.get_settings",
-            lambda: SimpleNamespace(plugins_auto_discover=False),
-        )
-        assert plugin_auto_discovery.should_auto_discover() is False
-
-    def test_env_override_disables_auto_discovery(self, monkeypatch):
-        """PHLO_NO_AUTO_DISCOVER overrides enabled settings."""
-        monkeypatch.setenv("PHLO_NO_AUTO_DISCOVER", "1")
-        monkeypatch.setattr(
-            "phlo.plugins.discovery._plugin_auto_discovery.get_settings",
-            lambda: SimpleNamespace(plugins_auto_discover=True),
-        )
-        assert plugin_auto_discovery.should_auto_discover() is False
-
-    def test_env_falsy_value_keeps_auto_discovery_enabled(self, monkeypatch):
-        """Falsy env values do not disable auto-discovery."""
-        monkeypatch.setenv("PHLO_NO_AUTO_DISCOVER", "0")
-        monkeypatch.setattr(
-            "phlo.plugins.discovery._plugin_auto_discovery.get_settings",
-            lambda: SimpleNamespace(plugins_auto_discover=True),
-        )
-        assert plugin_auto_discovery.should_auto_discover() is True
-
-    def test_auto_discovery_warns_on_failures_in_open_mode(self, monkeypatch):
-        """Open-mode auto-discovery keeps the existing warning-only behavior."""
-        calls: list[dict[str, object]] = []
-        warnings: list[str] = []
-
-        def fake_discover_plugins(**kwargs):
-            calls.append(kwargs)
-            raise RuntimeError("boom")
-
-        monkeypatch.setattr(plugin_auto_discovery, "_strict_auto_discovery_enabled", lambda: False)
-        monkeypatch.setattr(plugin_auto_discovery, "discover_plugins", fake_discover_plugins)
-        monkeypatch.setattr(
-            plugin_auto_discovery.logger,
-            "warning",
-            lambda event, **kwargs: warnings.append(event),
-        )
-
-        plugin_auto_discovery.auto_discover()
-
-        assert calls == [{"auto_register": True, "strict": False}]
-        assert warnings == ["plugin_auto_discover_failed"]
-
-    def test_auto_discovery_raises_on_failures_in_regulated_mode(self, monkeypatch):
-        """Regulated auto-discovery fails fast instead of hiding missing capabilities."""
-
-        def fake_discover_plugins(**kwargs):
-            raise RuntimeError("boom")
-
-        monkeypatch.setattr(plugin_auto_discovery, "_strict_auto_discovery_enabled", lambda: True)
-        monkeypatch.setattr(plugin_auto_discovery, "discover_plugins", fake_discover_plugins)
-
-        with pytest.raises(RuntimeError, match="boom"):
-            plugin_auto_discovery.auto_discover()
 
 
 class TestPluginIntegration:

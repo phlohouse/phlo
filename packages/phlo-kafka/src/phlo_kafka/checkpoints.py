@@ -133,7 +133,3 @@ class KafkaCheckpointAdapter:
     def fail(self, *, checkpoint_id: str, reason: str) -> CheckpointRecord:
         """Mark a checkpoint failed; its offsets are retained, not committed."""
         return self.store.fail(checkpoint_id=checkpoint_id, reason=reason)
-
-    def open_checkpoints(self) -> list[CheckpointRecord]:
-        """List claimed-but-uncommitted checkpoints needing reconciliation."""
-        return self.store.list_open(source_id=self.source_id)

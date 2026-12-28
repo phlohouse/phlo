@@ -997,9 +997,13 @@ def _apply_alone(run: _Run, candidate: Path, *, rollback_on_failure: bool) -> Up
         run.journal.state = "aborted"
         run.journal.error = str(exc)
         run.save()
+        outcome = "nothing was changed"
         if held:
-            ctx.stack.start_services(held, run.journal.profiles)
-        raise _as_upgrade_error(exc, "nothing was changed") from exc
+            try:
+                ctx.stack.start_services(held, run.journal.profiles)
+            except UpgradeError as start_exc:
+                outcome += f", but scheduled runs are still held: {start_exc}"
+        raise _as_upgrade_error(exc, outcome) from exc
 
     try:
         _forward(run, candidate)
@@ -1427,7 +1431,10 @@ def _check_metadata(ctx: UpgradeContext, migration: UpgradeMigration) -> tuple[i
 def metadata_schema_status(ctx: UpgradeContext) -> dict[str, Any]:
     """Report the metadata database schema of the installed release, changing nothing."""
     _require_project(ctx.root)
-    migrations = _metadata_migrations(ctx)
+    return _metadata_status(ctx, _metadata_migrations(ctx))
+
+
+def _metadata_status(ctx: UpgradeContext, migrations: Sequence[UpgradeMigration]) -> dict[str, Any]:
     _ensure_stores(ctx, list(dict.fromkeys(n for m in migrations for n in m.requires)))
     components: dict[str, dict[str, Any]] = {}
     for migration in migrations:
@@ -1445,17 +1452,23 @@ def migrate_metadata_schema(ctx: UpgradeContext) -> dict[str, Any]:
     instead of ``phlo upgrade apply``). Backs up first, stops the stack, runs
     the migration against the database alone and starts what was running.
     """
-    status = metadata_schema_status(ctx)
+    _require_project(ctx.root)
+    assert ctx.stack is not None
+    # Reading the schema starts the database, and a stack that was stopped then looks as if
+    # it had only that one service, so note what it runs first.
+    migrations = _metadata_migrations(ctx)
+    running = sorted(ctx.stack.running_services())
+    status = _metadata_status(ctx, migrations)
     if status.get("state") == "current":
         return {"state": "current", "backup_id": None, "status": status}
     with _alone(ctx.root):
-        return _migrate_metadata_locked(ctx)
+        return _migrate_metadata_locked(ctx, migrations, running)
 
 
-def _migrate_metadata_locked(ctx: UpgradeContext) -> dict[str, Any]:
+def _migrate_metadata_locked(
+    ctx: UpgradeContext, migrations: Sequence[UpgradeMigration], running: Sequence[str]
+) -> dict[str, Any]:
     assert ctx.stack is not None and ctx.backups is not None
-    migrations = _metadata_migrations(ctx)
-    running = sorted(ctx.stack.running_services())
     profiles = list(ctx.stack.profiles_for(running))
     ctx.report("Backing up the lakehouse")
     backup_id = ctx.backups.create(ctx.root, reason="before metadata schema migration")

@@ -474,42 +474,6 @@ policies:
             EnforcementContext.reset_instance()
             clear_all_capabilities()
 
-    def test_require_mutation_authorization_import(self):
-        """Can import the wrapper module."""
-        from phlo.cli import authorization_wrappers
-
-        assert hasattr(authorization_wrappers, "require_mutation_authorization")
-        assert hasattr(authorization_wrappers, "enforce_mutation_context")
-
-    def test_enforce_mutation_context(self, monkeypatch):
-        """Entering the context enforces the command and exposes the decision."""
-        from phlo.cli.authorization_wrappers import MutationContext, enforce_mutation_context
-        from phlo.security.adapters import EnforcementResult
-
-        calls: list[tuple[str, str | None]] = []
-
-        class Adapter:
-            def enforce_mutation(self, command, resource_id=None):
-                calls.append((command, resource_id))
-                if command == "services.start":
-                    return EnforcementResult.allow()
-                return EnforcementResult.deny("policy_denied")
-
-        monkeypatch.setattr("phlo.cli.authorization.get_cli_adapter", lambda: Adapter())
-
-        ctx = enforce_mutation_context("services.start", resource_id="postgres")
-        assert isinstance(ctx, MutationContext)
-        with ctx:
-            assert ctx.is_allowed() is True
-            assert ctx.result.variant == "allow"
-
-        denied = enforce_mutation_context("services.stop", resource_id="postgres")
-        with denied:
-            assert denied.is_allowed() is False
-            assert denied.result.reason_code == "policy_denied"
-
-        assert calls == [("services.start", "postgres"), ("services.stop", "postgres")]
-
     def test_check_cli_surface_active(self):
         """check_cli_surface_active returns bool."""
         from phlo.cli.authorization_wrappers import check_cli_surface_active

@@ -97,8 +97,6 @@ PUBLICATION_TRANSITIONS: dict[str, tuple[tuple[str, ...], str]] = {
     "retire": ((PublicationState.PUBLISHED.value,), PublicationState.RETIRED.value),
 }
 
-TARGET_ACTIONS = frozenset({"promote", "publish"})
-
 
 def candidate_dataset_id(table_id: str) -> str:
     """Return the canonical candidate Dataset ID for a table key."""

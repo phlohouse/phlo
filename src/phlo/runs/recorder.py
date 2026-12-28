@@ -348,10 +348,12 @@ class Recorder:
                 )
             except OSError:
                 break
-            assert self._process.stdout is not None
-            for line in self._process.stdout:
-                self._record(line)
-            self._process.wait()
+            if self._stop.is_set():  # asked to stop while the stream was starting
+                self.stop()
+            with self._process as process:
+                assert process.stdout is not None
+                for line in process.stdout:
+                    self._record(line)
             # A stream that ended at once means the runtime is not answering.
             failures = failures + 1 if time.monotonic() - began < 30 else 0
             self._stop.wait(5.0)

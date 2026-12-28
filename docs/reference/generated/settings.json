@@ -1,6 +1,6 @@
 {
-  "field_count": 412,
-  "model_count": 61,
+  "field_count": 409,
+  "model_count": 60,
   "models": [
     {
       "class": "BaseConfig",
@@ -739,27 +739,6 @@
       "status": "introspected"
     },
     {
-      "class": "PluginDiscoverySettings",
-      "fields": [
-        {
-          "alias": "PHLO_NO_AUTO_DISCOVER",
-          "annotation": "<class 'bool'>",
-          "default": false,
-          "description": "With true, Phlo does not look for installed plugins when it starts.",
-          "environment_names": [
-            "PHLO_NO_AUTO_DISCOVER"
-          ],
-          "name": "no_auto_discover",
-          "required": false
-        }
-      ],
-      "inherited_fields": {},
-      "module": "phlo.config.process",
-      "package": "phlo",
-      "source": "src/phlo/config/process.py",
-      "status": "introspected"
-    },
-    {
       "class": "RunEvidencePoolSettings",
       "fields": [
         {
@@ -1069,17 +1048,6 @@
             "PLUGIN_REGISTRY_URL"
           ],
           "name": "plugin_registry_url",
-          "required": false
-        },
-        {
-          "alias": "plugins_auto_discover",
-          "annotation": "<class 'bool'>",
-          "default": true,
-          "description": "With true, Phlo finds the installed plugins by itself.",
-          "environment_names": [
-            "PLUGINS_AUTO_DISCOVER"
-          ],
-          "name": "plugins_auto_discover",
           "required": false
         },
         {
@@ -2021,17 +1989,6 @@
             "PHLO_V1_USAGE_TRINO_SOURCES"
           ],
           "name": "phlo_v1_usage_trino_sources",
-          "required": false
-        },
-        {
-          "alias": "PHLO_WORKFLOW_WIZARD_SECRET",
-          "annotation": "str | None",
-          "default": null,
-          "description": "Secret that signs the workflows proposed in Observatory. Without it, Phlo makes one and keeps it in the project.",
-          "environment_names": [
-            "PHLO_WORKFLOW_WIZARD_SECRET"
-          ],
-          "name": "phlo_workflow_wizard_secret",
           "required": false
         }
       ],

@@ -19,7 +19,6 @@ from typing import NoReturn, cast
 
 import click
 
-import phlo.cli._init_discovery_guard  # noqa: F401
 import phlo.cli._interrupts  # noqa: F401  # reason: imported for its side effect
 import phlo.cli._warning_filters  # noqa: F401
 from phlo.cli.authorization_wrappers import require_mutation_authorization
@@ -478,16 +477,6 @@ def _display_created_structure(project_dir: Path, selected_template, notes: list
             click.echo(f"    - {path}")
     for note in notes:
         click.echo(f"  {note}")
-
-
-def _available_service_count() -> int:
-    """Return discovered service count, tolerating minimal installs."""
-    try:
-        from phlo.plugins.discovery.services import ServiceDiscovery
-
-        return len(ServiceDiscovery().discover())
-    except Exception:
-        return 0
 
 
 def _render_next_steps(

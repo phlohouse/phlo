@@ -113,16 +113,6 @@ BUNDLED_STACK_OPTIONAL_PACKAGES = (
 )
 # Optional packages that can be added to the bundled stack.
 
-BUNDLED_STACK_OPTIONAL_SERVICE_PLUGINS = (
-    "phlo-alloy",
-    "phlo-grafana",
-    "phlo-loki",
-    "phlo-openmetadata",
-    "phlo-pgweb",
-    "phlo-prometheus",
-)
-# Optional service plugins for the bundled stack.
-
 _BUNDLED_STACK_PORT_DEFAULTS = {
     "PHLO_API_PORT": ("Phlo API", 54000),
     "DAGSTER_PORT": ("Dagster", 3000),

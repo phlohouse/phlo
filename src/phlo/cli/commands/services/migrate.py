@@ -22,8 +22,6 @@ from phlo.plugins.discovery.services import ServiceDiscovery
 from phlo.yaml_reader import load_yaml
 from phlo.yaml_writer import dump_yaml
 
-_SHARED_FILES = "phlo-runtime"
-
 
 def _check_literals(value: object) -> None:
     """Catch common inline credentials without printing their values."""

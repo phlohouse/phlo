@@ -453,6 +453,20 @@ def test_consumer_registration_requires_a_namespaced_destination() -> None:
     clear_kafka_assets()
 
 
+def test_consumer_registration_refuses_a_type_that_no_table_has() -> None:
+    clear_kafka_assets()
+    with pytest.raises(PhloConfigError, match="varchar2"):
+        phlo_kafka_consumer(
+            name="bad",
+            topic_pattern="events",
+            destination_table="bronze.events",
+            unique_key=["id"],
+            group="ingestion",
+            schema={"id": "varchar2"},
+        )
+    clear_kafka_assets()
+
+
 def test_registered_asset_exposes_provider_neutral_metadata() -> None:
     clear_kafka_assets()
 

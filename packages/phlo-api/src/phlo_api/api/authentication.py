@@ -6,10 +6,8 @@ flexible authentication through pluggable providers.
 
 Key Functions:
     get_authentication_provider: Resolve the configured authentication provider.
-    require_authentication_provider: Resolve provider or raise if unavailable.
     authenticate_request: Authenticate a FastAPI request.
     get_request_principal: Get the authenticated principal from a request.
-    require_principal: Get principal or raise HTTP 401.
 
 Environment Variables:
     PHLO_AUTHENTICATION_PROVIDER: Name of the authentication provider to use.
@@ -21,12 +19,12 @@ Example:
     .. code-block:: python
 
         from fastapi import Request
-        from phlo_api.api.authentication import require_principal
+        from phlo_api.api.authentication import get_request_principal
 
         @app.get("/protected")
         async def protected_route(request: Request):
-            principal = require_principal(request)
-            return {"user": principal.subject}
+            principal = get_request_principal(request)
+            return {"user": principal.subject if principal else None}
 
 """
 
@@ -107,14 +105,6 @@ def get_authentication_provider() -> AuthenticationProvider | None:
         logger.debug("no_authentication_provider_configured")
         return None
     return result.provider
-
-
-def require_authentication_provider() -> AuthenticationProvider:
-    """Resolve the authentication provider or raise if not available."""
-    provider = get_authentication_provider()
-    if provider is None:
-        raise RuntimeError("Authentication provider not configured")
-    return provider
 
 
 def create_request_context(request: Request) -> RequestContext:
@@ -399,42 +389,3 @@ def _authenticate_managed_service_account(request: Request) -> AuthResult | None
         ),
         reason_code="authenticated",
     )
-
-
-def require_principal(request: Request) -> AuthPrincipal:
-    """Get the authenticated principal from the request or raise 401.
-
-    Uses the cached result from request.state when available.
-    """
-    if hasattr(request.state, _AUTH_PRINCIPAL_CACHE_KEY):
-        cached = request.state[_AUTH_PRINCIPAL_CACHE_KEY]
-        if cached is not None:
-            return cached
-        if cached is None and not hasattr(request.state, _AUTH_RESULT_CACHE_KEY):
-            raise HTTPException(
-                status_code=401,
-                detail={"error": "unauthorized", "reason": "no_auth_result"},
-            )
-
-    result = authenticate_request(request)
-
-    if not result.authenticated:
-        logger.warning(
-            "authentication_failed",
-            reason_code=result.reason_code,
-            path=request.url.path,
-            method=request.method,
-        )
-        raise HTTPException(
-            status_code=401,
-            detail={"error": "unauthorized", "reason": result.reason_code},
-        )
-
-    if result.principal is None:
-        raise HTTPException(
-            status_code=401,
-            detail={"error": "unauthorized", "reason": "invalid_identity_payload"},
-        )
-
-    request.state[_AUTH_PRINCIPAL_CACHE_KEY] = result.principal
-    return result.principal

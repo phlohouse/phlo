@@ -1,13 +1,12 @@
 """CLI authorization table for the phlo-alerting surface.
 
 The commands declared here (list, status, test) are reads; turning alerts on or
-off changes the stack, so core authorizes it as ``alerts.configure``. The adapter is built once at import time and served through
-get_alerting_adapter().
+off changes the stack, so core authorizes it as ``alerts.configure``.
 """
 
 from __future__ import annotations
 
-from phlo.cli.authorization import CliSurfaceAdapter, cli_surface_adapter_class
+from phlo.cli.authorization import cli_surface_adapter_class
 
 SURFACE_NAME = "phlo-alerting"
 FRAMEWORK_TYPE = "cli"
@@ -26,8 +25,3 @@ AlertingSurfaceAdapter = cli_surface_adapter_class(
     default_action_prefix="alerting",
     default_resource_prefix="alerting",
 )
-
-
-def get_alerting_adapter() -> CliSurfaceAdapter:
-    """Return the shared AlertingSurfaceAdapter instance for this surface."""
-    return AlertingSurfaceAdapter.get_instance()

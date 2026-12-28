@@ -13,7 +13,6 @@ from phlo.semantic.definitions import (
     Dimension,
     Measure,
     Metric,
-    SemanticLayer,
     load_semantic_layer,
 )
 from phlo.semantic.errors import SemanticDefinitionError
@@ -99,12 +98,6 @@ def plan_metrics(root: Path, new: NewMetrics) -> PlannedFile:
     return PlannedFile(path, text)
 
 
-def model_of_table(layer: SemanticLayer | None, table: str) -> str | None:
-    """The semantic model that reads ``table``."""
-    models = layer.models if layer else ()
-    return next((model.name for model in models if model.table.lower() == table.lower()), None)
-
-
 def _edited(path: str, edit: Any, *arguments: Any) -> str:
     try:
         return edit(*arguments)
@@ -148,4 +141,4 @@ def _where(files: Mapping[str, str], word: Words) -> tuple[str, list[str | int]]
     raise SemanticDefinitionError(f"There is no {word.part} called {word.name!r}.")
 
 
-__all__ = ["NewMetrics", "SemanticPart", "Words", "model_of_table", "plan_metrics", "plan_words"]
+__all__ = ["NewMetrics", "SemanticPart", "Words", "plan_metrics", "plan_words"]

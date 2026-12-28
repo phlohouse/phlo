@@ -59,9 +59,6 @@ from phlo_dagster.settings import get_process_settings
 logger = get_logger(__name__)
 
 AUTHORIZATION_HEADER_RE = re.compile(r"Bearer\s+(.+)", re.IGNORECASE)
-DAGSTER_USER_HEADER = "X-Dagster-User"
-DAGSTER_API_TOKEN_HEADER = "X-Dagster-Api-Token"
-DAGSTER_ALLOWED_SERVICES_ENV = "PHLO_DAGSTER_ALLOWED_SERVICE_IDS"
 
 
 class DagsterGraphQLAuthorizationMiddleware:
@@ -151,13 +148,6 @@ class DagsterGraphQLAuthorizationMiddleware:
                 extensions={"code": "AUTHORIZATION_UNAVAILABLE"},
             ) from exc
 
-    def _is_mutation(self, info: Any) -> bool:
-        """Determine if the operation is a mutation."""
-        operation = getattr(info, "operation", None)
-        if operation and hasattr(operation, "operation"):
-            return str(operation.operation.value) == "mutation"
-        return False
-
     def _get_operation_name(self, info: Any) -> str | None:
         """Extract the operation name from the GraphQL info."""
         operation = getattr(info, "operation", None)
@@ -214,60 +204,6 @@ class DagsterGraphQLAuthorizationMiddleware:
         except RuntimeError:
             return False
         return True
-
-    def _audit_read_operation(self, info: Any) -> None:
-        """Emit a lightweight audit event for read operations.
-
-        Reads are always allowed but logged for regulated audit trails.
-        """
-        try:
-            principal = self._extract_principal(info)
-            field_name = self._get_mutation_field_name(info) or "unknown"
-            action = self._map_query_to_action(field_name)
-            decision_context = self._create_decision_context(info)
-
-            from phlo.security.enforcement import EnforcementContext
-
-            ctx = EnforcementContext.get_instance()
-            ctx.audit_emitter.emit_authorization(
-                surface=self.surface_name,
-                action=action,
-                resource_type=self._get_query_resource_type(field_name),
-                resource_id=f"dagster:{field_name}",
-                actor_subject=principal.subject if principal else "anonymous",
-                actor_type=principal.principal_type if principal else "unknown",
-                actor_roles=ctx.canonicalize(principal).roles if principal else (),
-                authentication_source=(
-                    principal.attributes.get("authentication_source", "unknown")
-                    if principal
-                    else "none"
-                ),
-                decision="allow",
-                reason_code="read_access",
-                policy_id=None,
-                request_id=decision_context.request_id,
-                correlation_id=decision_context.request_id,
-            )
-        except Exception:
-            logger.debug("dagster_read_audit_skipped", exc_info=True)
-
-    def _map_query_to_action(self, field_name: str) -> str:
-        """Map a GraphQL query field name to a canonical read action."""
-        return resolve_graphql_operation("query", field_name).action
-
-    def _get_query_resource_type(self, field_name: str) -> str:
-        """Map a GraphQL query field name to a resource type."""
-        return resolve_graphql_operation("query", field_name).resource_type
-
-    def _get_selection_resource(
-        self,
-        mutation_field_name: str | None,
-    ) -> tuple[str, str | None]:
-        """Return the mutation's classified resource type with a null resource id."""
-        if not mutation_field_name:
-            raise GraphQLError("Unclassified GraphQL operation")
-        spec = resolve_graphql_operation("mutation", mutation_field_name)
-        return spec.resource_type, None
 
     def _extract_principal(self, info: Any) -> AuthPrincipal | None:
         """Extract the authenticated principal from request headers or websocket auth.
@@ -412,14 +348,6 @@ class DagsterGraphQLAuthorizationMiddleware:
                 "dagster_version": DAGSTER_VERSION,
             },
         )
-
-    def _authorize_mutation(
-        self,
-        info: Any,
-        kwargs: dict[str, Any],
-    ):
-        """Authorize a GraphQL mutation through core enforcement."""
-        return self._authorize_field(info, kwargs)
 
     def _authorize_field(self, info: Any, kwargs: dict[str, Any]):
         """Authorize every root GraphQL query and mutation before resolution."""
@@ -582,9 +510,3 @@ class DagsterGraphQLAuthorizationMiddleware:
         if isinstance(value, (list, tuple, dict)):
             return json.dumps(value, sort_keys=True, separators=(",", ":"), default=str)
         return str(value)
-
-    def _map_operation_to_action(self, mutation_field_name: str | None) -> str:
-        """Return the canonical action for a classified mutation field name."""
-        if not mutation_field_name:
-            raise GraphQLError("Unclassified GraphQL operation")
-        return resolve_graphql_operation("mutation", mutation_field_name).action

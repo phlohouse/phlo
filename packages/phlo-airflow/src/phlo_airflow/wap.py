@@ -51,7 +51,6 @@ BATCH_PREFIX = "airflow-batch-"
 # last run it started could have ended.
 ABANDONED_AFTER = timedelta(hours=1)
 _TERMINAL = {"success": "success", "failed": "failure"}
-_RUN_TASKS = ("materialize",)
 # Where a batch's tags hold the DAG that launched it, by what triggered it.
 _LAUNCHER_TAGS = {"cron": "phlo/schedule_name", "watch": "phlo/sensor_name"}
 

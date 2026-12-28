@@ -511,7 +511,10 @@ def _time(value: Any, *, required: bool = False) -> datetime | None:
         return None
     if not isinstance(value, (int, float)) or isinstance(value, bool) or value < 0:
         raise BadGatewayError("Dagster returned an invalid timestamp.")
-    return datetime.fromtimestamp(value, UTC)
+    try:
+        return datetime.fromtimestamp(value, UTC)
+    except (OverflowError, ValueError, OSError) as exc:
+        raise BadGatewayError("Dagster returned an invalid timestamp.") from exc
 
 
 def _identity(row: dict[str, Any], location: str, ref: str) -> bool:
@@ -1143,6 +1146,8 @@ async def _read_model_run(
     events = await orchestrator_call(model.run_events(run_id))
     try:
         offset = int(after_cursor) if after_cursor else 0
+        if offset < 0:
+            raise ValueError
     except ValueError as exc:
         raise HTTPException(status_code=422, detail="Invalid run event cursor.") from exc
     selected = events[offset : offset + event_limit]
@@ -1246,7 +1251,7 @@ def _events(value: dict[str, Any], limit: int) -> tuple[list[RunEvent], bool, st
         timestamp = row.get("timestamp")
         try:
             observed = datetime.fromtimestamp(float(timestamp) / 1000, UTC)
-        except (TypeError, ValueError, OSError) as exc:
+        except (TypeError, ValueError, OverflowError, OSError) as exc:
             raise BadGatewayError("Dagster returned an invalid event timestamp.") from exc
         step_key = row.get("stepKey")
         if step_key is not None and not isinstance(step_key, str):

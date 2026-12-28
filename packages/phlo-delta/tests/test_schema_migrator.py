@@ -159,3 +159,14 @@ def test_a_decimal_column_can_be_added_and_then_matches(delta_table: str) -> Non
 
     migrator.apply_plan(plan=plan())
     assert plan().changes == []
+
+
+def test_a_breaking_plan_waits_for_approval(delta_table: str) -> None:
+    before = DeltaTable(delta_table).version()
+    plan = DeltaSchemaMigrator().diff_schema(
+        table_name="raw.events", desired=NormalizedSchema(fields=[FieldSpec("id", "string")])
+    )
+    assert plan.requires_approval
+    with pytest.raises(ValueError, match="contains breaking changes and requires approval"):
+        DeltaSchemaMigrator().apply_plan(plan=plan)
+    assert DeltaTable(delta_table).version() == before

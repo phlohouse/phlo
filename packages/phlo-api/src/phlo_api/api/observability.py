@@ -58,8 +58,6 @@ logger = get_logger(__name__)
 
 router = APIRouter(tags=["observability"])
 
-_DEFAULT_BACKEND_ENV = "PHLO_OBSERVABILITY_BACKEND"
-
 
 def _resolve_observability_backend(backend_name: str | None = None) -> Any:
     """Resolve the configured observability backend capability."""

@@ -10,11 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from phlo.security.gating import (
-    WRITE_RESTRICTED_SERVICES,
-    get_write_restricted_services,
-    is_write_restricted,
-)
+from phlo.security.gating import WRITE_RESTRICTED_SERVICES, is_write_restricted
 
 
 @pytest.fixture(autouse=True)
@@ -29,12 +25,6 @@ def _reset_config_cache():
 def test_write_restricted_services_contains_hasura_postgrest():
     assert "hasura" in WRITE_RESTRICTED_SERVICES
     assert "postgrest" in WRITE_RESTRICTED_SERVICES
-
-
-def test_get_write_restricted_services():
-    # The helper promises a sorted list; membership alone would not catch a
-    # regression in ordering, which callers use for stable output.
-    assert get_write_restricted_services() == ["hasura", "postgrest"]
 
 
 def test_not_restricted_when_not_regulated(monkeypatch):

@@ -10,7 +10,6 @@ import asyncio
 import os
 import sys
 import time
-from pathlib import Path
 from typing import Any
 
 from phlo_api.api.operation_controls import audit_operation, resolve_idempotency_claim
@@ -67,11 +66,11 @@ def process_operation_control_app(
     from phlo_api.api.operation_controls import (
         enforce_rate_limit,
         initialize_operation_controls,
+        operation_exclusion,
         replay_or_execute,
         replay_or_execute_async,
     )
     from phlo_api.main import _storage_error_handler
-    from phlo_api.observatory_api.observatory_workflow_wizard import _workflow_apply_lock
 
     os.environ["PHLO_PROJECT_PATH"] = project_path
     os.environ["PHLO_API_OPERATION_CONTROLS_DB_URL"] = dsn
@@ -134,7 +133,7 @@ def process_operation_control_app(
 
     @app.post("/workflow")
     def workflow(payload: dict[str, Any]):
-        with _workflow_apply_lock(Path(project_path)):
+        with operation_exclusion("workflow_apply", "project-files"):
             if payload.get("hold"):
                 entered.set()
                 if not release.wait(20):

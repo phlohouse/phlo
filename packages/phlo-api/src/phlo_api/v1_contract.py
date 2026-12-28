@@ -29,12 +29,6 @@ class WireModel(BaseModel):
     )
 
 
-class EnvironmentSelection(WireModel):
-    """Required query selection for an environment-sensitive resource."""
-
-    env: Environment
-
-
 class ProviderActionResult(WireModel):
     """Required acceptance decision with optional provider-specific outcome evidence."""
 

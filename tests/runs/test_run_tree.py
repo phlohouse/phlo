@@ -414,33 +414,6 @@ def test_live_view_follows_a_session(
     assert "phlo logs --run df48896a" in run_result_lines(trees)[0]
 
 
-def test_user_error_location_points_into_the_project(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    module = tmp_path / "workflows" / "orders.py"
-    module.parent.mkdir()
-    module.write_text("def orders():\n    raise ConnectionError('refused')\n")
-    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
-    namespace: dict[str, Any] = {}
-    # reason: the test needs a function whose code object names a file in the project.
-    exec(compile(module.read_text(), str(module), "exec"), namespace)  # noqa: S102
-    try:
-        try:
-            namespace["orders"]()
-        except ConnectionError as inner:
-            raise RuntimeError("ingestion failed") from inner
-    except RuntimeError as error:
-        where = capture.user_error_location(error)
-    assert where == {
-        "error_file": "workflows/orders.py",
-        "error_line": 2,
-        "error_function": "orders",
-        "error_type": "ConnectionError",
-    }
-    assert capture.user_error_location(ValueError("no traceback")) == {}
-    assert not capture.is_user_path(str(tmp_path / ".venv" / "lib" / "x.py"), tmp_path)
-
-
 @pytest.fixture
 def request_tokens() -> Any:
     """Context flags set by a test, restored when it ends."""

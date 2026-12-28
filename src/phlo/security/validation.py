@@ -683,7 +683,7 @@ def run_regulated_validation(
 
     service_result = validate_service_selection(_configured_service_names())
     if service_result["blocked"]:
-        blocked_msgs = [b["reason"] for b in service_result["blocked"]]
+        blocked_msgs = [f"{b['service']} ({b['reason']})" for b in service_result["blocked"]]
         report.add_check(
             ValidationResult(
                 name="unsupported_surfaces_disabled",

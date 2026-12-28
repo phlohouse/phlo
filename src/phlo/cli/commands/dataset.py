@@ -66,8 +66,6 @@ DISCARD_COMMAND = "dataset.migrate_overlay_discard"
 TRANSITION_COMMAND = "dataset.transition"
 TRANSITION_SCOPE = "lakehouse:operate"
 
-MIGRATE_OVERLAY_APPLY = "apply"
-MIGRATE_OVERLAY_DISCARD = "discard"
 
 _TRANSITION_ACTIONS = sorted(WORKFLOW_ACTIONS | PUBLICATION_ACTIONS)
 

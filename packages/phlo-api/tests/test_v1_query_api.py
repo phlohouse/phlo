@@ -713,6 +713,14 @@ def test_one_full_list_leaves_room_in_the_others(save, monkeypatch):
     assert back.json()["detail"]["error"] == "saved_query_limit_reached"
 
 
+def test_the_list_of_the_workspace_fills_whoever_saves(save, monkeypatch):
+    monkeypatch.setattr(v1_query, "_QUERY_LIMIT", 1)
+    assert save("ada", "POST", scope="workspace").status_code == 201
+    full = save("ben", "POST", name="Second", scope="workspace")
+    assert full.json()["detail"]["error"] == "saved_query_limit_reached"
+    assert full.json()["detail"]["message"].startswith("The workspace has")
+
+
 def test_sql_that_shows_something_can_be_saved(save):
     for number, sql in enumerate(("SHOW TABLES", "DESCRIBE raw.orders", "EXPLAIN SELECT 1")):
         saved = save("ada", "POST", name=f"Look {number}", sql=sql)

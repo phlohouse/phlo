@@ -177,7 +177,7 @@ def test_expired_cache_refresh_failure_fails_closed_and_backs_off(monkeypatch) -
 @pytest.mark.parametrize(
     "mutate",
     [
-        lambda key: key.pop("alg"),
+        lambda key: key.update({"alg": None, "kty": "EC"}),
         lambda key: key.update({"alg": "HS256"}),
         lambda key: key.update({"use": "enc"}),
         lambda key: key.update({"key_ops": ["sign"]}),
@@ -195,6 +195,17 @@ def test_malformed_jwks_document_is_rejected_atomically(monkeypatch, mutate) -> 
 
     with pytest.raises(RuntimeError, match="preload failed"):
         OIDCIdentityValidator()
+
+
+def test_a_key_without_an_algorithm_is_read_by_its_type(monkeypatch) -> None:
+    # Microsoft Entra leaves it out.
+    private_key, jwks = key_and_jwks()
+    del jwks["keys"][0]["alg"]
+    _configure(monkeypatch)
+    monkeypatch.setattr(
+        "phlo_dagster.oidc_identity.httpx.stream", lambda *_args, **_kwargs: JWKSResponse(jwks)
+    )
+    assert OIDCIdentityValidator().validate(token(private_key)) is not None
 
 
 def test_duplicate_kids_and_oversized_documents_are_rejected(monkeypatch) -> None:

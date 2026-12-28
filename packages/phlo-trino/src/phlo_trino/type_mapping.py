@@ -1,17 +1,7 @@
 """Schema-aware type mapping utilities for Trino to Pandas conversion.
 
-Provides centralized Trino-to-Pandas type mappings and schema-aware data
-loading: TRINO_TO_PANDAS_TYPES holds the dtype table, trino_type_to_pandas
-resolves a Trino type to its Pandas dtype, and apply_schema_types coerces a
-DataFrame using a Pandera schema's type hints, eliminating manual conversion.
-
-Example:
-    >>> from phlo_trino.type_mapping import trino_type_to_pandas
-    >>> trino_type_to_pandas("bigint")
-    'int64'
-    >>> trino_type_to_pandas("varchar(255)")
-    'string'
-
+apply_schema_types coerces a DataFrame with the type hints of a Pandera schema,
+so a query's columns do not need to be converted by hand.
 """
 
 from __future__ import annotations
@@ -23,56 +13,6 @@ import pandas as pd
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
-
-# Standard Trino to Pandas type mappings
-TRINO_TO_PANDAS_TYPES: dict[str, str] = {
-    # Integers
-    "tinyint": "int8",
-    "smallint": "int16",
-    "integer": "int32",
-    "bigint": "int64",
-    "int": "int64",
-    # Floats
-    "real": "float32",
-    "double": "float64",
-    "float": "float64",
-    "decimal": "float64",
-    # Strings
-    "varchar": "string",
-    "char": "string",
-    "string": "string",
-    "json": "string",
-    # Booleans
-    "boolean": "bool",
-    # Timestamps
-    "timestamp": "datetime64[ns]",
-    "timestamp with time zone": "datetime64[ns, UTC]",
-    "date": "datetime64[ns]",
-    "time": "string",  # Time without date stored as string
-    # Binary
-    "varbinary": "bytes",
-    # UUID
-    "uuid": "string",
-}
-
-
-def trino_type_to_pandas(trino_type: str) -> str:
-    """Convert a Trino data type to the corresponding Pandas dtype.
-
-    Examples:
-        >>> trino_type_to_pandas("bigint")
-        'int64'
-        >>> trino_type_to_pandas("varchar(255)")
-        'string'
-        >>> trino_type_to_pandas("timestamp")
-        'datetime64[ns]'
-    """
-    # Normalize: lowercase and strip parameters like varchar(255)
-    normalized = trino_type.lower().strip()
-    if "(" in normalized:
-        normalized = normalized.split("(")[0]
-
-    return TRINO_TO_PANDAS_TYPES.get(normalized, "object")
 
 
 def _value_type(type_hint: Any) -> Any:

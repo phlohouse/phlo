@@ -98,11 +98,6 @@ class SopsDotenv:
         return [entry["recipient"] for entry in self.age if entry.get("recipient")]
 
 
-def is_sops_dotenv(text: str) -> bool:
-    """Whether ``text`` looks like a SOPS dotenv file (has its MAC entry)."""
-    return any(line.startswith("sops_mac=") for line in text.splitlines())
-
-
 def parse(text: str) -> SopsDotenv:
     """Split a SOPS dotenv file into its items and metadata without decrypting."""
     items: list[tuple[str, str] | _Comment] = []

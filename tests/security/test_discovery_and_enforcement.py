@@ -415,46 +415,6 @@ class TestCanonicalAuditEvents:
 class TestPhloAPIIntegration:
     """Regression tests for migrated phlo-api regulated enforcement."""
 
-    def test_regulated_phlo_api_passes_auth_principal_to_core_enforce(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        """phlo-api should hand the raw auth principal to core enforce()."""
-        from phlo_api.api import authorization
-
-        auth_principal = AuthPrincipal(
-            subject="test-user",
-            principal_type="user",
-            groups=("developers",),
-            attributes={},
-        )
-        request = SimpleNamespace(
-            state=SimpleNamespace(request_id="req-123"),
-            client=SimpleNamespace(host="127.0.0.1"),
-            method="GET",
-            url=SimpleNamespace(path="/api/datasets/raw.orders"),
-        )
-        captured: dict[str, object] = {}
-
-        monkeypatch.setattr(authorization, "get_request_principal", lambda _request: auth_principal)
-
-        def fake_enforce(**kwargs):
-            captured.update(kwargs)
-            from phlo.security.adapters import EnforcementResult
-
-            return EnforcementResult.allow()
-
-        monkeypatch.setattr(authorization, "enforce", fake_enforce)
-
-        authorization._enforce_or_raise(
-            request,
-            "dataset.read",
-            ResourceRef(resource_type="dataset", resource_id="raw.orders"),
-        )
-
-        assert captured["principal"] is auth_principal
-        assert captured["request_id"] == "req-123"
-
     @pytest.mark.anyio
     async def test_request_logging_middleware_persists_request_id(self) -> None:
         """Request middleware should persist request_id for audit/context consumers."""

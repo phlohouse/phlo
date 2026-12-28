@@ -262,7 +262,9 @@ class OIDCIdentityValidator:
         if not isinstance(key, dict):
             raise ValueError("OIDC JWKS contains an invalid key")
         key_ops = key.get("key_ops")
-        if key.get("alg") != "RS256" or key.get("use") not in (None, "sig"):
+        # "alg" is optional, and Microsoft Entra leaves it out of its keys.
+        algorithm = key.get("alg") or ("RS256" if key.get("kty") == "RSA" else None)
+        if algorithm != "RS256" or key.get("use") not in (None, "sig"):
             return
         if key_ops is not None and (not isinstance(key_ops, list) or "verify" not in key_ops):
             return

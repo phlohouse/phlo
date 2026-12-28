@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import statistics
 import time
 from collections.abc import Callable, Iterator
@@ -19,9 +18,6 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
-
-# Prevent import-time plugin entry-point scans from polluting benchmark runs.
-os.environ.setdefault("PHLO_NO_AUTO_DISCOVER", "1")
 
 from phlo.plugins import registry_client
 from phlo.plugins.discovery.services import ServiceDiscovery

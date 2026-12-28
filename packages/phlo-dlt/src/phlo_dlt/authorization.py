@@ -1,13 +1,12 @@
 """CLI authorization table for the phlo-dlt surface.
 
 workflow.create is the only declared command, a mutation on the
-"project" resource (action project.create). The adapter is constructed
-at import time and obtained via get_dlt_adapter().
+"project" resource (action project.create).
 """
 
 from __future__ import annotations
 
-from phlo.cli.authorization import CliSurfaceAdapter, cli_surface_adapter_class
+from phlo.cli.authorization import cli_surface_adapter_class
 
 SURFACE_NAME = "phlo-dlt"
 FRAMEWORK_TYPE = "cli"
@@ -26,8 +25,3 @@ DltSurfaceAdapter = cli_surface_adapter_class(
     default_action_prefix="dlt",
     default_resource_prefix="dlt",
 )
-
-
-def get_dlt_adapter() -> CliSurfaceAdapter:
-    """Return the shared phlo-dlt CLI authorization adapter instance."""
-    return DltSurfaceAdapter.get_instance()

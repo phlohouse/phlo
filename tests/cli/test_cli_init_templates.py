@@ -21,7 +21,6 @@ from types import SimpleNamespace
 import pytest
 from click.testing import CliRunner
 
-from phlo.cli._init_discovery_guard import is_init_command_invocation
 from phlo.cli.main import cli
 from phlo.cli.templates.models import TemplateMetadata
 from phlo.cli.templates.registry import TemplateDiscoveryError, get_template, list_templates
@@ -526,20 +525,6 @@ def test_unknown_template_real_command_has_no_plugin_traceback_noise(tmp_path) -
     assert "Available templates:" in output
     assert "plugin_load_failed" not in output
     assert "Traceback" not in output
-
-
-@pytest.mark.parametrize(
-    ("argv", "expected"),
-    [
-        (["phlo", "init", "demo"], True),
-        (["phlo", "--help", "init"], False),
-        (["phlo", "dbt", "run", "--select", "init"], False),
-    ],
-)
-def test_init_discovery_guard_only_matches_root_init_command(
-    argv: list[str], expected: bool
-) -> None:
-    assert is_init_command_invocation(argv) is expected
 
 
 def test_plugin_command_with_init_argument_is_registered() -> None:

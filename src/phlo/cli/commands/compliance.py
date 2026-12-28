@@ -38,10 +38,6 @@ from phlo.security.mode import is_regulated
 logger = get_logger(__name__)
 
 
-def _ensure_compliance_capabilities() -> None:
-    """Ensure compliance capabilities are available."""
-
-
 def _json_lines(path: Path) -> list[dict[str, Any]]:
     try:
         return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
@@ -82,7 +78,6 @@ def compliance_group():
     For regulated deployments, evidence packs are used to demonstrate
     compliance during audits.
     """
-    _ensure_compliance_capabilities()
 
 
 @compliance_group.command(name="export-evidence")

@@ -35,30 +35,6 @@ See Also:
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-
-DBT_WARN_TAGS = {"warn", "anomaly"}
-DBT_BLOCKING_TAGS = {"blocking"}
-DBT_BLOCKING_TEST_TYPES = {"not_null", "unique", "relationships"}
-
-
-def normalize_dbt_tags(tags: Iterable[str] | None) -> set[str]:
-    """Normalize dbt tags to lowercase, stripped, non-empty strings.
-
-    Example:
-        ```python
-        normalize_dbt_tags(["WARN", " blocking ", ""])
-        # Returns: {"warn", "blocking"}
-
-        normalize_dbt_tags(None)
-        # Returns: set()
-        ```
-    """
-
-    if tags is None:
-        return set()
-    return {tag.strip().lower() for tag in tags if tag and tag.strip()}
-
 
 def severity_for_pandera_contract(*, passed: bool, blocking: bool = True) -> str | None:
     """Map a Pandera contract evaluation to severity: None on pass, else error.
@@ -116,42 +92,3 @@ def severity_for_quality_check(
     if not blocking or 0 < failure_fraction <= warn_threshold:
         return "warn"
     return "error"
-
-
-def severity_for_dbt_test(*, test_type: str | None, tags: Iterable[str] | None) -> str:
-    """Map dbt test type and tags to severity.
-
-    ``tag:blocking`` forces ``error``; ``tag:warn``/``tag:anomaly`` force
-    ``warn``. Without tag overrides, blocking test types (``not_null``,
-    ``unique``, ``relationships``) yield ``error``; all others yield ``warn``.
-
-    Example:
-        ```python
-        # Blocking test type
-        severity_for_dbt_test(test_type="not_null", tags=[])
-        # Returns: "error"
-
-        # Non-blocking test type
-        severity_for_dbt_test(test_type="accepted_values", tags=[])
-        # Returns: "warn"
-
-        # Tag override to blocking
-        severity_for_dbt_test(test_type="accepted_values", tags=["blocking"])
-        # Returns: "error"
-
-        # Tag override to warn
-        severity_for_dbt_test(test_type="not_null", tags=["warn"])
-        # Returns: "warn"
-        ```
-    """
-
-    normalized_tags = normalize_dbt_tags(tags)
-    normalized_test_type = (test_type or "").strip().lower()
-
-    if normalized_tags & DBT_BLOCKING_TAGS:
-        return "error"
-    if normalized_tags & DBT_WARN_TAGS:
-        return "warn"
-    if normalized_test_type in DBT_BLOCKING_TEST_TYPES:
-        return "error"
-    return "warn"

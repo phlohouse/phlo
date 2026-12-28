@@ -7,6 +7,7 @@ that is the secret.
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import json
@@ -214,3 +215,36 @@ def test_who_is_asking_is_nobody_without_a_token(provider):
 def test_jwt_needs_one_way_to_check_and_who_a_public_key_speaks_for(arguments):
     with pytest.raises(ValueError):
         JWTAuthenticationProvider(**arguments)
+
+
+@pytest.mark.parametrize(
+    ("written", "groups"),
+    [("admin", ("admin",)), ("a, b", ("a", "b")), (["a", " b "], ("a", "b")), (None, ()), (7, ())],
+)
+def test_groups_can_be_one_name_a_list_or_left_empty(written, groups):
+    """One name used to become a group for each of its letters, and none an error on every request."""
+    user = {SECRET: {"subject": "ana", "groups": written}}
+    for provider in (StaticAuthenticationProvider(user), ServiceTokenAuthenticationProvider(user)):
+        assert provider.validate_token(SECRET).principal.groups == groups
+
+
+def _signed(payload: object) -> str:
+    def part(value: object) -> str:
+        return base64.urlsafe_b64encode(json.dumps(value).encode()).rstrip(b"=").decode()
+
+    text = f"{part({'alg': 'HS256'})}.{part(payload)}"
+    digest = hmac.new(SECRET.encode(), text.encode(), hashlib.sha256).digest()
+    return f"{text}.{base64.urlsafe_b64encode(digest).rstrip(b'=').decode()}"
+
+
+@pytest.mark.parametrize("payload", ["ana", ["ana"], None, 7])
+def test_a_signed_token_without_claims_is_refused(payload):
+    assert PROVIDERS["jwt"].validate_token(_signed(payload)) is None
+
+
+@pytest.mark.parametrize(("wait", "valid"), [(0, True), (30, True), (3600, False), ("soon", False)])
+def test_a_token_does_not_count_before_its_time(wait, valid):
+    now = time.time()
+    start = now + wait if isinstance(wait, int) else wait
+    claims = {"sub": "ana", "exp": now + 7200, "iat": now, "nbf": start}
+    assert (PROVIDERS["jwt"].validate_token(_signed(claims)) is not None) is valid

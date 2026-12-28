@@ -143,7 +143,7 @@ class ServiceAccountPage(WireModel):
 
 
 class ServiceAccountCreate(WireModel):
-    name: str = Field(min_length=1, max_length=120)
+    name: str = Field(min_length=1, max_length=120, pattern=r"\S")
     roles: list[str] = Field(min_length=1, max_length=50)
     reason: str | None = Field(default=None, max_length=4000)
 
