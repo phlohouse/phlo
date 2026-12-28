@@ -19,10 +19,13 @@ phlo plugin install alerting
 Turn alerts on with one line in `phlo.yaml`:
 
 ```yaml
-alerts: ${ALERTS_URL}   # phlo secrets set ALERTS_URL
+alerts: observatory     # or ${ALERTS_URL}, or a list of both
 ```
 
-The URL picks the destination: a Slack incoming webhook, `pagerduty://<routing key>`,
+`observatory` shows alerts behind the bell in Observatory. It needs no address. `phlo alerts on
+--observatory` writes it, and `phlo alerts on` asks for an address and stores it as a secret.
+
+A URL picks the destination: a Slack incoming webhook, `pagerduty://<routing key>`,
 `smtp://user:password@host:587?to=ops@example.com` (or `smtps://`), or any other
 `https://` URL as a generic JSON webhook. The stack then alerts on failed runs and
 checks, runs held for approval, failed backups and unhealthy services. See

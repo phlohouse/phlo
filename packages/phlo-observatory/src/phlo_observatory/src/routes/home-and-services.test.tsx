@@ -205,7 +205,13 @@ beforeEach(() => {
     ],
     next_cursor: null,
   })
-  read.getAlerts.mockResolvedValue({ on: false, to: null, by_hand: false })
+  read.getAlerts.mockResolvedValue({
+    on: false,
+    to: null,
+    by_hand: false,
+    away: false,
+    observatory: false,
+  })
   read.getBackups.mockResolvedValue({
     result: { backups: [], schedule: { state: 'off' } },
   })

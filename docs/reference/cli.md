@@ -246,8 +246,11 @@ Supports `--json`.
 ```text
 Turn alerts off again and forget the address.
 
+Turns them off everywhere, unless you name the one place to leave out.
+
 Examples:
     phlo alerts off
+    phlo alerts off --observatory
 ```
 
 ```console
@@ -258,6 +261,8 @@ Supports `--json`.
 
 | Parameter | Description | Default |
 | --- | --- | --- |
+| `--observatory` | Only stop showing them in Observatory. |  |
+| `--address` | Only stop sending them to the address. |  |
 | `--json` | Return a structured result. |  |
 
 ## `phlo alerts on`
@@ -265,12 +270,14 @@ Supports `--json`.
 ```text
 Turn alerts on: where should they go?
 
-Sends a test there first, and changes nothing when it does not arrive. The
+Sends a test there first, and changes nothing when it does not arrive. An
 address is kept with the project's secrets, and the services that watch over
-runs restart.
+runs restart. With --observatory alerts show behind the bell in Observatory,
+and nothing restarts. The two can be on beside each other.
 
 Examples:
     phlo alerts on
+    phlo alerts on --observatory
     phlo alerts on --stdin < address.txt
 ```
 
@@ -282,6 +289,7 @@ Supports `--json`.
 
 | Parameter | Description | Default |
 | --- | --- | --- |
+| `--observatory` | Show them in Observatory. Needs no address. |  |
 | `--stdin` | Read the address from standard input. |  |
 | `--json` | Return a structured result. |  |
 

@@ -1,5 +1,6 @@
-/** The list behind the bell: loads that fail, and what happened to incidents. */
+/** The list behind the bell: loads that fail, alerts, and what happened to incidents. */
 import * as React from 'react'
+import { Link } from '@tanstack/react-router'
 import { BellIcon, RefreshCwIcon } from 'lucide-react'
 import {
   getNotifications,
@@ -14,6 +15,12 @@ import {
 import { Button } from '@/components/ui/button'
 import { useChosenTeams } from '@/lib/teams'
 import { useRead } from '@/lib/use-read'
+import { getAlerts, getHostJobs } from '@/lib/data/api/host'
+import { AlertsDialog } from '@/components/host/alerts'
+import {
+  DesktopChoice,
+  DesktopNotices,
+} from '@/components/notifications/desktop'
 import { NotificationRow } from '@/components/notifications/row'
 import { Badge } from '@/components/ui/badge'
 import { Heading } from '@/components/ui/heading'
@@ -169,7 +176,7 @@ function NotificationList({
     <>
       {page && !page.loads_known ? (
         <Said tone="warn" className="border-b border-line-soft px-5 py-3">
-          phlo could not read the runs, so failed loads are missing here.
+          phlo could not read the runs, so failed loads may be missing here.
         </Said>
       ) : null}
       {page?.items.length ? (
@@ -198,10 +205,10 @@ function NotificationList({
           </Heading>
           <p className="m-0 text-[13px] leading-relaxed text-muted-foreground">
             {view === 'for_you'
-              ? 'Loads that fail show here: those of your tables, or all of them if you own none and chose no teams on Home. So does what happens to incidents that you own.'
+              ? 'What goes wrong shows here: for your tables, or for all of them if you own none and chose no teams on Home. So does what happens to incidents that you own.'
               : view === 'watching'
                 ? 'Follow an incident to see here what happens to it.'
-                : 'No load has failed, and nothing has happened to an incident that you may see.'}
+                : 'Nothing went wrong, and nothing has happened to an incident that you may see.'}
           </p>
         </div>
       ) : null}
@@ -209,7 +216,57 @@ function NotificationList({
   )
 }
 
-function InboxBody({ env, onOpen }: { env: string; onOpen: () => void }) {
+/** What does not show here yet, for someone who can change that, and this browser's own ones. */
+function MoreNews({
+  env,
+  onAlerts,
+  onOpen,
+}: {
+  env: string
+  onAlerts: () => void
+  onOpen: () => void
+}) {
+  // Only an admin gets an answer.
+  const alerts = useRead(['home-alerts', env], () =>
+    getAlerts({ data: { env } }),
+  ).value
+  return (
+    <div className="mb-3 flex flex-col gap-3 text-foreground">
+      {alerts && !alerts.observatory && !alerts.by_hand ? (
+        <div className="flex flex-col items-start gap-2">
+          <p className="m-0 text-[13px]">
+            Broken checks, loads of an unusual size, missing files, failed
+            backups and services that are down do not show here yet.
+          </p>
+          <Button variant="outline" size="sm" onClick={onAlerts}>
+            Show them here
+          </Button>
+        </div>
+      ) : null}
+      <DesktopChoice env={env} />
+      {alerts?.on ? (
+        <Link
+          to="/settings"
+          search={{ env, show: 'alerts' }}
+          className="self-start"
+          onClick={onOpen}
+        >
+          Change where alerts go
+        </Link>
+      ) : null}
+    </div>
+  )
+}
+
+function InboxBody({
+  env,
+  onOpen,
+  onAlerts,
+}: {
+  env: string
+  onOpen: () => void
+  onAlerts: () => void
+}) {
   const {
     view,
     setView,
@@ -291,7 +348,7 @@ function InboxBody({ env, onOpen }: { env: string; onOpen: () => void }) {
           </Said>
         ) : null}
         {pending && !page ? (
-          <Said className="p-5">Reading runs and incidents…</Said>
+          <Said className="p-5">Reading what happened…</Said>
         ) : null}
         <NotificationList
           page={page}
@@ -322,9 +379,10 @@ function InboxBody({ env, onOpen }: { env: string; onOpen: () => void }) {
             Older activity
           </Button>
         </div>
+        <MoreNews env={env} onAlerts={onAlerts} onOpen={onOpen} />
         <p className="m-0">
-          Loads that failed in {env} in the last 7 days, and what happened to
-          incidents in the last 30. Only you see what you have read.
+          Failed loads and alerts of the last 7 days in {env}, and what happened
+          to incidents in the last 30. Only you see what you have read.
         </p>
         <p className="m-0">
           {page?.truncated
@@ -339,15 +397,50 @@ function InboxBody({ env, onOpen }: { env: string; onOpen: () => void }) {
   )
 }
 
-export function NotificationsButton({ env }: { env: string }) {
+function ShowAlertsHere({
+  env,
+  onClose,
+}: {
+  env: string
+  onClose: () => void
+}) {
+  const alerts = useRead(['home-alerts', env], () =>
+    getAlerts({ data: { env } }),
+  ).value
+  const host = useRead(['helper', env], () => getHostJobs({ data: { env } }))
+  // Until it is known, the dialog would say that nothing can be done from here.
+  return host.pending ? null : (
+    <AlertsDialog
+      env={env}
+      does="on"
+      alerts={alerts}
+      helperRuns={host.value?.helper.running ?? false}
+      onClose={onClose}
+    />
+  )
+}
+
+export function NotificationsButton({
+  env,
+  tells = false,
+}: {
+  env: string
+  /** This bell also brings the browser's own notifications. There is one of these. */
+  tells?: boolean
+}) {
+  const [asking, setAsking] = React.useState(false)
   const [open, setOpen] = React.useState(false)
   // Asks again once someone closes the list, because they may have read some.
   const [looked, setLooked] = React.useState(0)
   const teams = useChosenTeams(env)
-  const news = useRead(['unread', env, teams, looked], () =>
-    getNotifications({
-      data: { env, limit: 1, unread_only: true, ...asked(teams) },
-    }),
+  const news = useRead(
+    ['unread', env, teams, looked],
+    () =>
+      getNotifications({
+        data: { env, limit: 1, unread_only: true, ...asked(teams) },
+      }),
+    true,
+    { every: 60_000 },
   )
   const unread = Boolean(news.value?.items.length)
   const show = (next: boolean) => {
@@ -382,9 +475,21 @@ export function NotificationsButton({ env }: { env: string }) {
               Notifications<Badge variant="outline">{env}</Badge>
             </DialogTitle>
           </DialogHeader>
-          <InboxBody key={env} env={env} onOpen={() => show(false)} />
+          <InboxBody
+            key={env}
+            env={env}
+            onOpen={() => show(false)}
+            onAlerts={() => {
+              show(false)
+              setAsking(true)
+            }}
+          />
         </DialogContent>
       </Dialog>
+      {asking ? (
+        <ShowAlertsHere env={env} onClose={() => setAsking(false)} />
+      ) : null}
+      {tells ? <DesktopNotices env={env} onMany={() => show(true)} /> : null}
     </>
   )
 }
