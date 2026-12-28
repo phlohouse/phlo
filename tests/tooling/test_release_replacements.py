@@ -69,6 +69,25 @@ def test_release_refreshes_example_locks_for_unpublished_versions(tmp_path: Path
     assert not failed.stdout
 
 
+def test_example_locks_take_phlo_from_this_checkout() -> None:
+    """A release locks the examples again before its own versions are published."""
+    workspace = _workspace_versions()
+    for lock in sorted((ROOT / "examples").glob("**/uv.lock")):
+        manifest = lock.with_name("pyproject.toml")
+        document = tomllib.loads(manifest.read_text(encoding="utf-8"))
+        sources = document.get("tool", {}).get("uv", {}).get("sources", {})
+        groups = [
+            document["project"].get("dependencies", []),
+            *document["project"].get("optional-dependencies", {}).values(),
+            *document.get("dependency-groups", {}).values(),
+        ]
+        wanted = {Requirement(item).name for group in groups for item in group if type(item) is str}
+        from_pypi = sorted(
+            name for name in wanted & workspace.keys() if "path" not in sources.get(name, {})
+        )
+        assert not from_pypi, f"{manifest.relative_to(ROOT)}: {from_pypi} need a path source"
+
+
 def _workspace_versions() -> dict[str, str]:
     versions = {"phlo": tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]}
     for path in (ROOT / "packages").glob("*/pyproject.toml"):

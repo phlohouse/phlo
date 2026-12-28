@@ -138,6 +138,17 @@ def test_mutation_reports_red_schedules_and_closes_on_green_schedule_or_main_dis
     )
 
 
+def test_an_update_of_the_release_pull_request_that_fails_is_reported() -> None:
+    report = _workflow("release.yml")["jobs"]["report"]
+    assert report["needs"] == "release-pr"
+    assert "always()" in report["if"]
+    assert "github.ref == 'refs/heads/main'" in report["if"]
+    step = next(s for s in report["steps"] if s.get("uses") == "./.github/actions/report-red-run")
+    assert step["with"]["outcome"] == (
+        "${{ needs.release-pr.result == 'success' && 'green' || 'red' }}"
+    )
+
+
 def test_rehearsal_closes_its_issue_only_after_signing_succeeds() -> None:
     report = _workflow("release-rehearsal.yml")["jobs"]["report"]
     step = next(s for s in report["steps"] if s.get("uses") == "./.github/actions/report-red-run")

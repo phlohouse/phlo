@@ -25,7 +25,7 @@ def workflow(name: str) -> dict:
 
 def test_release_pr_creation_is_preserved_without_tagging_or_rebuild_publication() -> None:
     release = workflow("release.yml")
-    assert set(release["jobs"]) == {"release-pr"}
+    assert set(release["jobs"]) == {"release-pr", "report"}
     assert "release pr" in str(release)
     assert "release tag" not in str(release)
     # A push trigger would rerun the release PR's whole validation after every merge.

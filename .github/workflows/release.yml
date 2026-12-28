@@ -55,3 +55,25 @@ jobs:
           next-version: ${{ steps.lockstep.outputs.version }}
         env:
           GITHUB_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+
+  report:
+    name: release PR / report result
+    needs: release-pr
+    # A failed update leaves the release PR as it was, where it collects merge conflicts.
+    if: >-
+      always() && github.ref == 'refs/heads/main' &&
+      contains(fromJSON('["success", "failure"]'), needs.release-pr.result)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/report-red-run
+        with:
+          title: "ci: the release pull request cannot be updated"
+          outcome: ${{ needs.release-pr.result == 'success' && 'green' || 'red' }}
+          github-token: ${{ github.token }}
