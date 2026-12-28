@@ -425,7 +425,8 @@ def known_services(root: Path) -> list[str]:
     with contextlib.suppress(OSError):
         for path in sorted(store_dir(root).glob("*.json")):
             with contextlib.suppress(OSError, ValueError):
-                name = json.loads(path.read_text()).get("service")
+                record = json.loads(path.read_text())
+                name = record.get("service") if isinstance(record, dict) else None
                 if isinstance(name, str) and name:
                     found.append(name)
     return found

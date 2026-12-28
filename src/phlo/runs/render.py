@@ -26,10 +26,10 @@ def duration(ms: float | None) -> str:
     """A duration people read at a glance: 240ms, 1.5s, 1m 49s."""
     if ms is None:
         return ""
-    if ms < 1000:
+    if round(ms) < 1000:
         return f"{ms:.0f}ms"
     seconds = ms / 1000.0
-    if seconds < 60:
+    if round(seconds, 1) < 60:
         return f"{seconds:.1f}s"
     minutes, rest = divmod(int(round(seconds)), 60)
     if minutes < 60:

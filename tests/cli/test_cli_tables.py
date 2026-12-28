@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
@@ -170,3 +171,102 @@ def test_a_store_that_does_not_answer_gives_the_reason(
     assert result.exit_code == 1
     assert "no route to the lake" in result.output
     assert ("phlo services status" in result.output) is hint
+
+
+class DetailedStore(BranchedStore):
+    """A store that says everything there is to say about a table."""
+
+    def describe_table(self, *, table_name: str, override_ref: str | None = None) -> TableDetails:
+        return TableDetails(
+            columns=(TableColumn("id", "BIGINT", True), TableColumn("at", "DATE", False)),
+            partitioning=(("day", "month"),),
+            properties={"b": "2", "a": "1"},
+            location="s3://lake/raw/orders",
+            snapshot_id=7,
+            format_version=2,
+        )
+
+
+def shown(*arguments: str) -> str:
+    """What a person sees, without the blanks that a table's title ends in."""
+    return "\n".join(line.rstrip() for line in _run(*arguments).output.splitlines())
+
+
+def test_a_table_is_printed_whole(monkeypatch) -> None:
+    _project(monkeypatch, DetailedStore(), None, refs=False)
+    assert (
+        shown("inspect", "raw.orders")
+        == """\
+
+Table: raw.orders
+Location: s3://lake/raw/orders
+Current Snapshot ID: 7
+Format Version: 2
+
+Schema:
+┏━━━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━┓
+┃ Column Name ┃ Type   ┃ Required ┃
+┡━━━━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━┩
+│ id          │ BIGINT │ ✓        │
+│ at          │ DATE   │          │
+└─────────────┴────────┴──────────┘
+
+Partitioning:
+┏━━━━━━━━┳━━━━━━━━━━━┓
+┃ Column ┃ Transform ┃
+┡━━━━━━━━╇━━━━━━━━━━━┩
+│ day    │ month     │
+└────────┴───────────┘
+
+Properties:
+┏━━━━━┳━━━━━━━┓
+┃ Key ┃ Value ┃
+┡━━━━━╇━━━━━━━┩
+│ a   │ 1     │
+│ b   │ 2     │
+└─────┴───────┘"""
+    )
+
+
+def test_the_history_is_printed_whole(monkeypatch) -> None:
+    monkeypatch.setenv("TZ", "UTC")
+    time.tzset()
+    _project(monkeypatch, DetailedStore(), Catalog(), refs=True)
+    assert (
+        shown("history", "raw.orders", "--limit", "2")
+        == """\
+                        History: raw.orders (ref: main)
+┏━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━┓
+┃        ┃                     ┃           ┃             ┃ Removed      ┃      ┃
+┃ Commit ┃ Written             ┃ Operation ┃ Added Files ┃ Files        ┃ Rows ┃
+┡━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━┩
+│ bbb    │ 2025-12-01 12:00:00 │ append    │ 1           │ 0            │ 4    │
+│ aaa    │ 2025-12-01 12:00:00 │ expired   │             │              │      │
+└────────┴─────────────────────┴───────────┴─────────────┴──────────────┴──────┘"""
+    )
+    assert (
+        shown("list", "--namespace", "gold")
+        == """\
+          Tables (ref: main)
+┏━━━━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━━━━━━┓
+┃ Namespace ┃ Table Name ┃ Full Name  ┃
+┡━━━━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━━┩
+│ gold      │ sales      │ gold.sales │
+└───────────┴────────────┴────────────┘
+
+Total: 1 table"""
+    )
+    monkeypatch.undo()
+    time.tzset()
+
+
+def test_a_table_without_versions_says_so(monkeypatch) -> None:
+    store = Store()
+    monkeypatch.setattr(store, "list_snapshots", lambda **_: [])
+    _project(monkeypatch, store, None, refs=False)
+    assert _run("history", "raw.orders").output == "raw.orders has no versions yet\n"
+
+
+def test_a_store_that_counts_no_files_says_nothing_of_them(monkeypatch) -> None:
+    row = tables_cli._row(1, 2, "append", {"total-records": "4"})
+    assert (row["added_files"], row["removed_files"], row["rows"]) == (None, None, "4")
