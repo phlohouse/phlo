@@ -234,7 +234,7 @@ async def v1_host_services(request: Request) -> dict[str, Any]:
         "seen_at": seen.seen_at,
         "items": [
             {
-                **item.model_dump(),
+                **item.model_dump(exclude={"page"}),
                 "close_to_limit": item.close_to_limit,
                 "history": [point.model_dump() for point in past.get(item.service, [])],
             }
