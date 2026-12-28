@@ -811,6 +811,18 @@ def _roles_are_here(project: HostedProject, version: Version, *, looks: bool) ->
             problem,
             details=["Without --dry-run, phlo deploy brings what the machine has to this folder"],
         )
+    # What this folder has is brought together with the machine's, so it must be that version.
+    if git(root, "rev-parse", "HEAD") != version.commit:
+        raise user_error(
+            problem,
+            details=[
+                f"The two can only be brought together where {version.name} is checked out. "
+                "Do that, and deploy again:",
+                f"  git checkout {version.name}",
+                "  phlo deploy HEAD",
+                f"Or use only what {version.name} says: phlo deploy {version.name} --replace-roles",
+            ],
+        )
     note = root / _ROLES_BROUGHT
     known = json.loads(note.read_text("utf-8")) if note.is_file() else {}
     files = " ".join(sorted(there))

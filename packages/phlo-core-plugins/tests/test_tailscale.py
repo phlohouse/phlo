@@ -290,10 +290,16 @@ def test_phlo_brings_it_to_a_machine_of_its_own(home: Path) -> None:
     machine.stop(folder)
     machine.start(folder, at, said.append)
     machine.stop(folder)
+    assert len(said) == 1
+    # A later phlo brings another version.
+    (folder / "version").write_text("1.0.0")
+    machine.start(folder, at, said.append)
+    machine.stop(folder)
+    assert len(said) == 2
     (folder / "broken").touch()
     with pytest.raises(PrivateNetworkError, match="no interface today"):
         machine.start(folder, at, said.append)
-    assert len(said) == 1
+    assert len(said) == 2
 
 
 def test_another_file_than_expected_is_not_installed(

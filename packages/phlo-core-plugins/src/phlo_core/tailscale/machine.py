@@ -59,9 +59,14 @@ def start(folder: Path, socket: Path, progress: Callable[[str], None]) -> None:
     with _one_at_a_time(folder):
         if _running(folder) is not None and _answers(socket, folder, None):
             return
-        if not all((programs() / name).is_file() for name in _PROGRAMS):
+        # The disk keeps them, also when a later phlo comes with another version.
+        installed = folder / "version"
+        if not all((programs() / name).is_file() for name in _PROGRAMS) or (
+            not installed.is_file() or installed.read_text("ascii") != VERSION
+        ):
             progress(f"Installing Tailscale {VERSION} on the machine")
             _install(programs())
+            installed.write_text(VERSION, "ascii")
         socket.parent.mkdir(parents=True, exist_ok=True)
         socket.unlink(missing_ok=True)
         with (folder / "tailscaled.log").open("wb") as log:

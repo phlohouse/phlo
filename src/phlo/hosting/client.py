@@ -161,8 +161,10 @@ class HostedProject:
         ).split()
         known = there[-1:] if there and git(self.root, "cat-file", "-e", there[-1]) == "" else []
         tags = (git(self.root, "tag", "--merged", version.commit) or "").split()
-        if known == [version.commit]:
-            known = []  # A bundle with nothing in it is refused, and there may be a new tag.
+        # A bundle with nothing in it is refused, and there may be a new tag. An older version
+        # than the last one that was sent is there already too.
+        if known and git(self.root, "merge-base", "--is-ancestor", version.commit, *known) == "":
+            known = []
         git(self.root, "update-ref", _SENT, version.commit)
         with tempfile.TemporaryFile() as bundle:
             made = subprocess.run(

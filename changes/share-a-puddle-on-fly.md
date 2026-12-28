@@ -12,3 +12,7 @@
 - phlo: `phlo deploy` keeps roles and rules that were changed in Observatory since the last version, where
   it refused to go on before. When the new version changes the same file, it asks you to bring the two
   together.
+
+### Fixed
+- phlo: `phlo deploy` can put an older version than the last one live on a machine of `phlo host add`,
+  where it stopped with "Refusing to create empty bundle".

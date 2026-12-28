@@ -519,6 +519,19 @@ def test_roles_given_on_the_machine_come_here_when_a_version_changes_them_too(on
     asked = phlo("deploy", "v4", "--yes")
     assert asked.exit_code != 0 and "git add access/roles.yaml" in asked.output, asked.output
     assert here.read_text() == "\n".join(["ana: admin", *users, "zoe: viewer"]) + "\n"
+    # Another version than the one here is not brought together with it, nor put live.
+    older = phlo("deploy", "v2", "--yes")
+    assert older.exit_code == 0, older.output  # It has the file as the machine's version does.
+    here.write_text(mine)
+    on_host.commit("v4b")
+    here.write_text("# Later.\n" + mine)
+    on_host.commit("v4c")
+    before = here.read_text()
+    older = phlo("deploy", "v4b", "--yes")
+    assert older.exit_code != 0 and "git checkout v4b" in older.output, older.output
+    assert "--replace-roles" in older.output and here.read_text() == before
+    on_host.git("reset", "--quiet", "--hard", "v4")
+    here.write_text("\n".join(["ana: admin", *users, "zoe: viewer"]) + "\n")
     # They have to be in the version, and then they go live.
     assert "git add access/roles.yaml" in phlo("deploy", "v4", "--yes").output
     # Somebody decided against one of them, which counts.
