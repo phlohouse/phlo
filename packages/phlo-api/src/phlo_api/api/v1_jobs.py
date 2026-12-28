@@ -605,9 +605,12 @@ def _run(row: Any, location: str, ref: str) -> Run | None:
                 "dagster/partition",
                 "dagster/schedule_name",
                 "dagster/sensor_name",
+                "phlo/actor",
+                "phlo/launched_by",
                 "phlo/operation",
                 "phlo/partition",
                 "phlo/project_id",
+                "phlo/retried_by",
                 "phlo/run_id",
                 "phlo/attempt",
                 "phlo/schedule_name",
@@ -1658,6 +1661,7 @@ async def v1_job_launch(
                             {"key": "environment", "value": env},
                             {"key": "phlo/ref", "value": target.nessie_ref},
                             {"key": "phlo/operation", "value": "v1_job_launch"},
+                            {"key": "phlo/actor", "value": auth["subject"]},
                             {"key": "phlo/idempotency_key", "value": payload.idempotency_key},
                         ]
                         + (
@@ -1897,13 +1901,17 @@ async def _act_on_run(
                     "status": "skipped",
                     "message": f"Run {action} validated; no action was sent.",
                 }
+        # Whose run it is can matter to what it loads, so that stays, and this stands beside it.
+        asked = {
+            "environment": env,
+            "phlo/ref": target.nessie_ref,
+            "phlo/retried_by": auth["subject"],
+        }
         model = active_read_model()
         if model is not None:
             require_feature(model, FEATURE_RETRY if action == "retry" else FEATURE_CANCEL, action)
             if action == "retry":
-                acted = await orchestrator_call(
-                    model.retry(run_id, tags={"environment": env, "phlo/ref": target.nessie_ref})
-                )
+                acted = await orchestrator_call(model.retry(run_id, tags=asked))
             else:
                 acted = await orchestrator_call(model.cancel(run_id, reason=payload.reason))
             return {
@@ -1923,7 +1931,7 @@ async def _act_on_run(
                     # Nothing failed in a cancelled run, so there is no failure to start from.
                     "strategy": "FROM_FAILURE" if run.status == "FAILURE" else "ALL_STEPS",
                     "idempotency_key": payload.idempotency_key,
-                    "tags": {"environment": env, "phlo/ref": target.nessie_ref},
+                    "tags": asked,
                 },
             )
         else:

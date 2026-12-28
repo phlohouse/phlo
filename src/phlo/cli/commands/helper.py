@@ -180,5 +180,5 @@ def show_cmd(job_id: str, output_json: bool) -> None:
         click.echo(f"  {line}")
     if job.said:
         click.echo(job.said, err=True)
-    if job.state in ("failed", "refused", "interrupted"):
+    if job.state in ("failed", "refused", "stopped", "interrupted"):
         sys.exit(1)

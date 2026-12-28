@@ -19,6 +19,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from phlo.hostjobs import steps
 from phlo.logging import get_logger
 from phlo.operations.stack_move import StackMoveError, require_uv_project
 from phlo.upgrade.engine import UPGRADES_DIR, UpgradeError
@@ -64,6 +65,7 @@ def plan_packages(root: Path, report: Report) -> dict[str, Any] | None:
     ]
     if not moves:
         return None
+    steps.step("Read what is new")
     report("Reading what is new")
     inputs = _inputs(root)
     plan = {
@@ -114,6 +116,7 @@ def _uv(root: Path) -> str:
 
 def _newest(root: Path, uv: str, report: Report) -> bytes:
     """The lock file with the newest packages. It is in the project afterwards."""
+    steps.step("Look for newer packages")
     report("Looking for newer packages")
     _run([uv, "lock", "--upgrade"], root, "Looking for newer packages did not work")
     return (root / "uv.lock").read_bytes()
@@ -140,7 +143,7 @@ def upgrade_packages(root: Path, report: Report, token: str | None = None) -> Pa
             lock.write_bytes(_as_planned(root, token))
         else:
             _newest(root, uv, report)
-    except UpgradeError:
+    except (UpgradeError, KeyboardInterrupt):
         lock.write_bytes(kept)
         raise
     after = _locked(lock.read_bytes())
@@ -150,22 +153,36 @@ def upgrade_packages(root: Path, report: Report, token: str | None = None) -> Pa
         return PackageUpgrade(before.get("phlo", ""), after.get("phlo", ""), 0, None)
     try:
         running = _running(root)
+        steps.coming(
+            [
+                "Back up the lakehouse",
+                *(["Stop the services"] if running else []),
+                "Install the new packages",
+                *(["Start the services"] if running else []),
+            ]
+        )
+        steps.step("Back up the lakehouse")
         report("Backing up")
         backup = _phlo(root, "backup", "create", "--reason", "upgrade", "--json")
-    except UpgradeError:
+        steps.no_way_back()
+    except (UpgradeError, KeyboardInterrupt):
         lock.write_bytes(kept)
         raise
     backup_id = str(backup["backup_id"])
     try:
         if running:
+            steps.step("Stop the services")
             report("Stopping the services")
             _phlo(root, "services", "stop")
+        steps.step("Install the new packages")
         report(f"Installing {changed} newer packages")
         _run([uv, "sync"], root, "uv could not install the newer packages")
         if running:
+            steps.step("Start the services")
             report("Starting the services")
             _phlo(root, "services", "start", *_named(running))
     except UpgradeError as exc:
+        steps.went_wrong()
         _go_back(root, uv, kept, running, report)
         raise UpgradeError(
             f"{exc} The packages of before are back.",
@@ -176,6 +193,7 @@ def upgrade_packages(root: Path, report: Report, token: str | None = None) -> Pa
 
 
 def _go_back(root: Path, uv: str, kept: bytes, running: list[str], report: Report) -> None:
+    steps.step("Put the packages of before back")
     report("That did not work. Putting the packages of before back")
     (root / "uv.lock").write_bytes(kept)
     try:
@@ -209,12 +227,32 @@ def _phlo(root: Path, *arguments: str) -> Any:
 
 
 def _run(command: list[str], root: Path, problem: str) -> str:
-    done = subprocess.run(command, cwd=root, capture_output=True, text=True, check=False)
-    if done.returncode != 0:
-        logger.warning("package_upgrade_step_failed", command=command[1:], code=done.returncode)
-        lines = [line for line in (done.stderr or done.stdout).splitlines() if line.strip()]
+    code, out, error = _finished(command, root)
+    if code != 0:
+        logger.warning("package_upgrade_step_failed", command=command[1:], code=code)
+        lines = [line for line in (error or out).splitlines() if line.strip()]
         raise UpgradeError(f"{problem}: {' '.join(lines[-3:])}")
-    return done.stdout
+    return out
+
+
+def _finished(command: list[str], root: Path) -> tuple[int, str, str]:
+    """Run a command to its end, also when someone presses Ctrl-C.
+
+    It hears that too, and a backup that stops has services to start again first.
+    """
+    stopped = False
+    with subprocess.Popen(
+        command, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+    ) as process:
+        while True:
+            try:
+                out, error = process.communicate()
+                break
+            except KeyboardInterrupt:
+                stopped = True
+    if stopped:
+        raise KeyboardInterrupt
+    return process.returncode, out, error
 
 
 def _locked(content: bytes) -> dict[str, str]:

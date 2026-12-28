@@ -15,11 +15,18 @@ from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand
 from phlo.cli.output import json_envelope
 from phlo.exceptions import PhloConfigError
+from phlo.hostjobs import steps
 
 if TYPE_CHECKING:
     from phlo.backup.tables import BackupCopy
 
 Progress = Callable[[str], None]
+
+
+def _progress(message: str) -> None:
+    steps.part(message)
+    click.echo(message, err=True)
+
 
 # Listing the tables is an extra of a backup, so one that hangs must not hold it up.
 _LIST_SECONDS = 120
@@ -234,7 +241,7 @@ def backup_tables(backup: str, output_json: bool) -> None:
             set_dir,
             lambda: _open_beside(root)[0],
             containers=not runs_without_containers(root),
-            progress=lambda message: click.echo(message, err=True),
+            progress=_progress,
         )
     except (BackupError, StackError, OSError, subprocess.TimeoutExpired) as exc:
         raise click.ClickException(str(exc)) from exc

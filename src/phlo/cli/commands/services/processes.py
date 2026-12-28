@@ -44,6 +44,7 @@ from phlo.cli.output import (
 )
 from phlo.config.layout import env_defaults_path
 from phlo.config.project_file import read_project_document
+from phlo.hostjobs import steps
 from phlo.logging import get_logger
 from phlo.plugins.compose.native import forget_stopped, note_stopped, stopped_processes
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
@@ -169,8 +170,13 @@ def stop(names: Iterable[str] = (), *, asked: bool = False) -> list[str]:
     started = sorted(state, key=lambda name: state[name].get("started_at") or 0, reverse=True)
     targets = [name for name in started if not names or name in names]
     if targets:
+        steps.step("Stop the services")
         click.echo(f"Stopping {', '.join(targets)}...")
+        for name in targets:
+            steps.service(name, "stopping")
         _stop_native_services(Path.cwd(), tuple(targets), uuid4().hex)
+        for name in targets:
+            steps.service(name, "stopped")
     if asked:
         note_stopped(Path.cwd(), set(targets) - set(running(Path.cwd())))
     return targets
@@ -404,6 +410,7 @@ def _start_native_processes(
 
     click.echo("")
     if native_to_start:
+        steps.step("Start the services")
         click.echo(f"Starting native services: {', '.join(s.name for s in native_to_start)}...")
     else:
         click.echo("No native services to start.")
@@ -494,10 +501,13 @@ async def _launch_native_services(
             metadata={"native": True},
         )
         click.echo(f"  Starting {svc.name}...")
+        steps.service(svc.name, "starting")
+        steps.part(f"Starting {svc.name}")
         log = project_root / ".phlo" / "native-logs" / f"{svc.name}.log"
         written_before = log.stat().st_size if log.is_file() else 0
         process = await dev_manager.start_service(svc, env_overrides=values_of(svc.name))
         if process and process.is_running:
+            steps.service(svc.name, "ready")
             click.echo(f"    ✓ {svc.name} started (pid {process.pid})")
             started[svc.name] = {
                 "pid": process.pid,
@@ -519,6 +529,7 @@ async def _launch_native_services(
             )
         else:
             failed.append(svc.name)
+            steps.service(svc.name, "failed")
             click.echo(f"    ✗ {svc.name} failed to start", err=True)
             _echo_log_end(log, written_before)
             _emit_service_lifecycle_events(
@@ -637,6 +648,7 @@ def install_service_packages(names: list[str], packages: list[str] | None = None
     if not packages:
         return False
     packages = list(dict.fromkeys(packages))
+    steps.step("Install its package")
     click.echo(f"Installing {', '.join(packages)}...")
     try:
         target = install_packages(packages)

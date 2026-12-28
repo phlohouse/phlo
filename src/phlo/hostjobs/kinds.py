@@ -500,6 +500,10 @@ class HostJobKind:
     private: bool = False
     # Why a page may not have this done, or None when it may.
     refuses: Callable[[Path, Any], str | None] | None = None
+    # Someone may stop it half way: it puts right what it began.
+    stops: bool = False
+    # Only answers a question for the page that asked, so no other page mentions it.
+    tells: bool = False
     # Has a route of its own, which checks more than whether an administrator asks.
     own_route: bool = False
 
@@ -757,6 +761,7 @@ KINDS: dict[str, HostJobKind] = {
             title="Back up the lakehouse",
             details=Nothing,
             command=lambda _details: Command(["backup", "create", "--json"]),
+            stops=True,
         ),
         HostJobKind(
             name="backups.check",
@@ -764,6 +769,7 @@ KINDS: dict[str, HostJobKind] = {
             details=ABackup,
             command=lambda details: Command(["backup", "verify", details.backup, "--json"]),
             alone=False,
+            stops=True,
         ),
         HostJobKind(
             name="backups.restore",
@@ -1011,6 +1017,7 @@ KINDS: dict[str, HostJobKind] = {
             details=CompanyKey,
             command=lambda details: _with_company(["models"], details),
             alone=False,
+            tells=True,
         ),
         HostJobKind(
             name="assistant.use.here",
@@ -1065,12 +1072,15 @@ KINDS: dict[str, HostJobKind] = {
             command=lambda details: Command(
                 ["upgrade", "plan", *(["--to", details.to] if details.to else []), "--json"]
             ),
+            stops=True,
+            tells=True,
         ),
         HostJobKind(
             name="upgrades.apply",
             title="Upgrade phlo",
             details=AnUpgrade,
             command=lambda details: Command(["upgrade", "apply", details.token, "--json"]),
+            stops=True,
         ),
         HostJobKind(
             name="upgrades.rollback",
@@ -1087,6 +1097,8 @@ KINDS: dict[str, HostJobKind] = {
             command=lambda details: Command(["logs", "--run", details.run, "--no-color"]),
             alone=False,
             prints=True,
+            stops=True,
+            tells=True,
         ),
         HostJobKind(
             name="runs.diff",
@@ -1095,6 +1107,8 @@ KINDS: dict[str, HostJobKind] = {
             command=lambda details: Command(["logs", "--run", details.run, "--diff", "--no-color"]),
             alone=False,
             prints=True,
+            stops=True,
+            tells=True,
         ),
         HostJobKind(
             name="runs.debug",
@@ -1105,6 +1119,8 @@ KINDS: dict[str, HostJobKind] = {
             ),
             alone=False,
             prints=True,
+            stops=True,
+            tells=True,
         ),
         HostJobKind(
             name="runs.again",
@@ -1113,6 +1129,7 @@ KINDS: dict[str, HostJobKind] = {
             command=_build_again,
             alone=False,
             prints=True,
+            stops=True,
         ),
         HostJobKind(
             name="runs.many",
@@ -1121,6 +1138,7 @@ KINDS: dict[str, HostJobKind] = {
             command=_load_many,
             alone=False,
             prints=True,
+            stops=True,
         ),
         HostJobKind(
             name="files.write",
@@ -1138,6 +1156,7 @@ KINDS: dict[str, HostJobKind] = {
             prints=True,
             only_here=True,
             own_route=True,
+            stops=True,
         ),
         HostJobKind(
             name="tries.show",
@@ -1146,6 +1165,7 @@ KINDS: dict[str, HostJobKind] = {
             command=lambda details: Command(["try", "inspect", details.name]),
             alone=False,
             prints=True,
+            tells=True,
         ),
         HostJobKind(
             name="runs.why",
@@ -1154,6 +1174,8 @@ KINDS: dict[str, HostJobKind] = {
             command=lambda details: Command(["why", details.subject, "--no-color"]),
             alone=False,
             prints=True,
+            stops=True,
+            tells=True,
         ),
         HostJobKind(
             name="changes.show",
@@ -1162,6 +1184,7 @@ KINDS: dict[str, HostJobKind] = {
             command=lambda details: Command(["change", "show", details.change]),
             alone=False,
             prints=True,
+            tells=True,
         ),
         HostJobKind(
             name="models.try",
@@ -1194,6 +1217,7 @@ KINDS: dict[str, HostJobKind] = {
             prints=True,
             only_here=True,
             private=True,
+            tells=True,
         ),
         HostJobKind(
             name="connect.show",
@@ -1204,6 +1228,7 @@ KINDS: dict[str, HostJobKind] = {
             prints=True,
             only_here=True,
             private=True,
+            tells=True,
         ),
         HostJobKind(
             name="terminal.on",
@@ -1220,6 +1245,7 @@ KINDS: dict[str, HostJobKind] = {
             command=lambda _details: Command(["secrets", "use", "--help"]),
             alone=False,
             prints=True,
+            tells=True,
         ),
         HostJobKind(
             name="services.ports",
@@ -1228,6 +1254,7 @@ KINDS: dict[str, HostJobKind] = {
             command=lambda _details: Command(["services", "ports"]),
             alone=False,
             prints=True,
+            tells=True,
         ),
         HostJobKind(
             name="sources.search",
@@ -1236,6 +1263,7 @@ KINDS: dict[str, HostJobKind] = {
             command=lambda _details: Command(["plugin", "search", "ingestion"]),
             alone=False,
             prints=True,
+            tells=True,
         ),
         HostJobKind(
             name="sign_in.plan",
@@ -1245,6 +1273,7 @@ KINDS: dict[str, HostJobKind] = {
                 ["services", "upgrade", "--auth", "--output", _SIGN_IN_PLAN]
             ),
             prints=True,
+            tells=True,
         ),
         HostJobKind(
             name="sign_in.apply",
@@ -1270,6 +1299,7 @@ KINDS: dict[str, HostJobKind] = {
             title="Upgrade phlo",
             details=AnUpgrade,
             command=lambda details: Command(["upgrade", "packages", details.token, "--json"]),
+            stops=True,
         ),
     )
 }

@@ -26,9 +26,16 @@ from phlo.cli.output import (
     report,
     user_error,
 )
+from phlo.hostjobs import steps
 from phlo.hostjobs.lines import JSON_LINES_ENV
 
 _RELAUNCHED = "--relaunched"
+
+
+def _say(message: str) -> None:
+    """Beside the answer, so that whoever follows a --json run sees how it goes too."""
+    steps.part(message)
+    click.echo(message, err=True)
 
 
 def _context(output_json: bool):
@@ -36,8 +43,7 @@ def _context(output_json: bool):
 
     return UpgradeContext(
         root=Path.cwd(),
-        # Beside the answer, so that whoever follows a --json run sees how it goes too.
-        report=(lambda message: click.echo(message, err=True))
+        report=(lambda message: _say(message))
         if output_json
         else (lambda message: click.echo(f"• {message}")),
     )
@@ -50,11 +56,17 @@ def _forward(argv: list[str], env: dict[str, str]) -> int:
             argv, env=env, stdout=answer, stderr=subprocess.PIPE, text=True, encoding="utf-8"
         ) as process:
             failure = ""
-            for line in process.stderr or ():
-                if line.startswith("{") and '"errors"' in line:
-                    failure = line
-                else:
-                    click.echo(line, nl=False, err=True)
+            while True:
+                try:
+                    for line in process.stderr or ():
+                        if line.startswith("{") and '"errors"' in line:
+                            failure = line
+                        else:
+                            click.echo(line, nl=False, err=True)
+                    break
+                except KeyboardInterrupt:
+                    # The other one hears it too, puts things right and says so. Wait for that.
+                    continue
         answer.seek(0)
         echo_forwarded_json(answer.read(), failure)
     return process.returncode
@@ -80,6 +92,8 @@ def _relaunch(packages: dict[str, str]) -> None:
     at = args.index("upgrade") + 1 if "upgrade" in args else 0
     argv += ["phlo", *args[:at], _RELAUNCHED, *args[at:]]
     env = {key: value for key, value in os.environ.items() if key != "VIRTUAL_ENV"}
+    # The other one does the work from here, so the steps are its own.
+    env.pop(steps.WHOSE_ENV, None)
     try:
         if "--json" in args:
             # The JSON result must pass through this command's own output, which

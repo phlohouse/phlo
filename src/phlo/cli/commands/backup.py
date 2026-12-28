@@ -18,6 +18,7 @@ from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import json_envelope, user_error
 from phlo.config.project import load_project_model, project_timezone
 from phlo.hosting.machine import on_host
+from phlo.hostjobs import steps
 
 if TYPE_CHECKING:
     from phlo.backup.folder import ProjectServices
@@ -25,6 +26,7 @@ if TYPE_CHECKING:
 
 def _progress(message: str) -> None:
     # Beside the answer, so that whoever follows a --json run sees how it goes too.
+    steps.part(message)
     click.echo(message, err=True)
 
 
@@ -230,6 +232,7 @@ def backup_create(
     except (BackupError, StackError, PitrError, OSError) as exc:
         _alert_backup_failed(str(exc))
         raise _fail(exc) from exc
+    steps.step("Read every file of it")
     _progress("Checking the backup")
     checked = check_backup(Path.cwd(), result.path)
     if not checked.ok:
@@ -981,6 +984,7 @@ def _keep_current(set_dir: Path, confirm: str) -> str:
         raise BackupError(
             "the backup is damaged and was not restored:\n  " + "\n  ".join(checked.problems)
         )
+    steps.step("Back up what is there now")
     _progress("Backing up what is there now")
     current = create_backup(
         Path.cwd(),

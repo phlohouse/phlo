@@ -48,6 +48,7 @@ from phlo.config.project_file import (
     read_project_document,
     write_changes,
 )
+from phlo.hostjobs import steps
 from phlo.operations.generated_stack import BASELINE, file_digest
 from phlo.operations.run_history import history_dir
 from phlo.yaml_reader import load_yaml
@@ -173,6 +174,10 @@ class StackMove:
         self.exec_service = exec_service
         self.progress = progress
 
+    def _begin(self, name: str) -> None:
+        steps.step(name)
+        self.progress(name)
+
     def move(self, record: MoveRecord, edit: StackEdit, *, replace: bool, local: bool) -> None:
         """Move the project; raises StackMoveError after putting everything back."""
         running = self.commands.running()
@@ -183,11 +188,12 @@ class StackMove:
         try:
             self._forward(record, edit, replace=replace, local=local)
         except BaseException as exc:
+            steps.went_wrong()
             record.status, record.finished_at = "failed", _now()
             record.error = str(exc) or type(exc).__name__
             record.copied = sorted({*record.copied, *self._copied(record)})
             self._save(record)
-            self.progress("That failed. Putting the project back as it was")
+            self._begin("That failed. Putting the project back as it was")
             # Refused because someone edited the settings: nothing was written, and that edit stays.
             self._back(record, settings=not isinstance(exc, ProjectFileError))
             if not isinstance(exc, Exception):
@@ -207,24 +213,24 @@ class StackMove:
 
     def _forward(self, record: MoveRecord, edit: StackEdit, *, replace: bool, local: bool) -> None:
         if local:
-            self.progress("Saving which days are loaded")
+            self._begin("Saving which days are loaded")
             self.commands.phlo("migrate", "history", "save", "--local", "--if-any")
             # A stopped stack has no containers either, but no record here.
             record.local = self._saved_history()["ran"]
         self._stop()
-        self.progress(f"Exporting the {record.source} tables")
+        self._begin(f"Exporting the {record.source} tables")
         # A project can have an orchestrator with a service and never have used it.
         beside = self.exec_service if record.had_services else None
         self._run_part(record, beside, "stack-export", [] if record.local else ["--history"])
         self._stop()
-        self.progress(f"Installing the {record.target} packages")
+        self._begin(f"Installing the {record.target} packages")
         write_changes(self.root, edit.settings)
         self._write("pyproject.toml", edit.pyproject)
         self.commands.sync(frozen=False)
         checked = json.loads(self.commands.phlo("migrate", "stack-check", "--json"))["data"]
         service = checked["exec_service"]
         self._write_services(wanted=service is not None)
-        self.progress("Loading the tables and reading them back")
+        self._begin("Loading the tables and reading them back")
         try:
             self._run_part(record, service, "stack-import", ["--replace"] if replace else [])
         finally:
@@ -236,24 +242,25 @@ class StackMove:
             if record.was_running and self.commands.without_containers():
                 if record.pages:
                     # Such a stack has these pages only when someone adds them.
-                    self.progress("Adding Observatory")
+                    self._begin("Adding Observatory")
                     self.commands.phlo("services", "add", _PAGES, "--no-start")
-                self.progress("Starting the services that run without containers")
+                self._begin("Starting the services that run without containers")
                 self.commands.phlo(*_START)
             return
         self._stop()
-        self.progress(f"Starting the {record.target} stack")
+        self._begin(f"Starting the {record.target} stack")
         try:
             self.commands.phlo(*_START)
         except StackMoveError:
             # A first start prepares each container and can outlast its health
             # check; the copy is worth a second try, which finds that work done.
+            steps.part("Not every service was ready in time. Starting again")
             self.progress("Not every service was ready in time. Starting again")
             self.commands.phlo(*_START)
         if not local and self._was_local(record.target):
             # Back where the orchestrator ran on this machine: without the new
             # loads its record would show their days as missing.
-            self.progress("Telling the orchestrator on this machine what was loaded")
+            self._begin("Telling the orchestrator on this machine what was loaded")
             self.commands.phlo("migrate", "history", "save")
             self.commands.phlo("migrate", "history", "load", "--local")
 
@@ -296,7 +303,7 @@ class StackMove:
         if wanted:
             self.commands.phlo("services", "init", "--force")
             # Containers would otherwise start from images with the other stack's packages.
-            self.progress("Building the images that hold the project's packages")
+            self._begin("Building the images that hold the project's packages")
             self.commands.build()
         else:
             for name in (_COMPOSE, _SERVICE_ENV, f".phlo/{BASELINE}"):
@@ -339,7 +346,7 @@ class StackMove:
                     f"Take them along: `phlo migrate stack {record.source} --replace`",
                 ],
             )
-        self.progress(f"Going back to {record.source}")
+        self._begin(f"Going back to {record.source}")
         self._back(record)
         record.status = "undone"
         self._save(record)
@@ -372,7 +379,7 @@ class StackMove:
 
     def _stop(self) -> None:
         if self.commands.running():
-            self.progress("Stopping the services")
+            self._begin("Stopping the services")
             self.commands.phlo("services", "stop")
 
     def _write(self, name: str, text: str) -> None:
