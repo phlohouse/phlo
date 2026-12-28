@@ -253,7 +253,7 @@ def setup(folder: Path, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     stack = SimpleNamespace(wait_healthy=wait, last_words=lambda _service: state.words)
     monkeypatch.setattr(first_start, "_stack", lambda: stack)
     monkeypatch.setattr(first_start, "broken_among", lambda *_args: state.broken)
-    monkeypatch.setattr(first_start.time, "monotonic", lambda: state.now)
+    monkeypatch.setattr(first_start, "time", SimpleNamespace(monotonic=lambda: state.now))
     monkeypatch.setattr(
         first_start,
         "restart_services",

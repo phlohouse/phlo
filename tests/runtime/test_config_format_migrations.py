@@ -197,4 +197,4 @@ def test_migrate_config_lists_blockers_and_writes_nothing(
 
     assert result.exit_code == 1
     assert "disagree" in result.output
-    assert [path.name for path in (tmp_path / ".phlo").iterdir()] == ["audit"]
+    assert not (tmp_path / ".phlo").exists()

@@ -125,3 +125,18 @@ def test_signatures_that_cannot_be_read_stop_the_export(
     assert not Path("evidence.zip").exists()
 
     assert CliRunner().invoke(cli, [*asked, "--without-signatures"]).exit_code == 0
+
+
+@pytest.mark.parametrize("set_up", [True, False])
+def test_a_refusal_does_not_make_a_project_look_set_up(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, set_up: bool
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    (tmp_path / "phlo.yaml").write_text("name: shop\n")
+    if set_up:
+        (tmp_path / ".phlo").mkdir()
+    result = CliRunner().invoke(cli, ["services", "add", "nobody", "--no-start"])
+    assert result.exit_code == 1
+    assert (tmp_path / ".phlo").exists() is set_up
+    assert operations_log(tmp_path).exists() is set_up
