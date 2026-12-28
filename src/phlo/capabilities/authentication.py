@@ -20,8 +20,8 @@ import threading
 import time
 from contextlib import suppress
 from datetime import UTC, datetime
-from pathlib import Path
 from functools import lru_cache
+from pathlib import Path
 from time import monotonic
 from typing import Any
 
