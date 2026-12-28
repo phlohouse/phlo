@@ -91,6 +91,7 @@ _BACK: dict[str, Callable[[Step], Again | None]] = {
     "data_product_restore": _version("data_product_archive", "product_id"),
     "descriptions_save": _live_change,
     "file_table_create": _with("file_table_undo", "env", "table"),
+    "job_describe": _live_change,
     "metric_model_archive": _version("metric_model_restore", "model_id"),
     "metric_model_restore": _version("metric_model_archive", "model_id"),
     "schedule_action": _schedule,

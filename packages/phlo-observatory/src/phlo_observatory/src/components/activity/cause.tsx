@@ -6,7 +6,7 @@ import { runBars, stepTicks } from '@/lib/marks'
 import { isPast, isRetrying, isStanding, overWords } from '@/lib/reasons'
 import { moment, useTimeZone, whenWords } from '@/lib/time'
 import { useRead } from '@/lib/use-read'
-import { formatJobLabel } from '@/lib/utils'
+import { JobName, useJobName } from '@/components/pipelines/job-name'
 import {
   are,
   counted,
@@ -43,6 +43,7 @@ import type * as React from 'react'
 import type { Fact } from '@/components/ui/facts'
 import type { ActivityRange, ReasonDetail } from '@/lib/data/api/activity'
 import type { Env } from '@/lib/data/types'
+import type { NameOfJob } from '@/components/pipelines/job-name'
 
 /** How to get to the ones around it, and back to the list. */
 export type Steps = {
@@ -84,11 +85,9 @@ function standing(reason: ReasonDetail) {
 }
 
 /** What each failed run is called: by its job, or by the table and day it was for. */
-const runNames = (reason: ReasonDetail) =>
+const runNames = (reason: ReasonDetail, nameOf: NameOfJob) =>
   new Map([
-    ...reason.jobs.map(
-      (job) => [job.run_id, formatJobLabel(job.job_id)] as const,
-    ),
+    ...reason.jobs.map((job) => [job.run_id, nameOf(job.job_id)] as const),
     ...reason.tables.map(
       (table) => [table.run_id, tableName(table.asset_id)] as const,
     ),
@@ -114,7 +113,8 @@ export function CauseView({
 }: Steps & { env: Env; reason: ReasonDetail }) {
   const zone = useTimeZone()
   const now = reason.observed_at
-  const nameOf = runNames(reason)
+  const jobName = useJobName()
+  const nameOf = runNames(reason, jobName)
   const retries = useRetries({
     env,
     reasonId: reason.id,
@@ -132,7 +132,9 @@ export function CauseView({
         {...steps}
         actions={<RetryButtons retries={retries} />}
       >
-        {isStanding(reason) ? reasonStory(reason) : overWords(reason)}
+        {isStanding(reason)
+          ? reasonStory(reason, { nameOf: jobName })
+          : overWords(reason)}
       </PickHeader>
       <RetryProgress env={env} retries={retries} />
       <FactStrip items={topFacts(reason, zone, now)} />
@@ -339,7 +341,7 @@ function Jobs({ env, jobs }: { env: Env; jobs: ReasonDetail['jobs'] }) {
               params={{ runId: job.run_id }}
               search={{ env }}
             >
-              {formatJobLabel(job.job_id)}
+              <JobName id={job.job_id} />
             </Link>
           </Line>
         ))}

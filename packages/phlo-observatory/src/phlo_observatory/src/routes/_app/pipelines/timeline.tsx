@@ -28,6 +28,7 @@ import { PageSkeleton } from '@/components/phlo/states'
 import { Said } from '@/components/ui/notice'
 import { Block, Line, Lines, Pane } from '@/components/ui/split'
 import { Segmented } from '@/components/ui/toggle-group'
+import { quotedName, useJobName } from '@/components/pipelines/job-name'
 import { cn } from '@/lib/utils'
 import type { PipelineSearch } from '@/components/pipelines/bits'
 
@@ -46,6 +47,7 @@ const minutes = { '24h': 30, '7d': 210 }
 
 function TimelinePage() {
   const { jobs, runs, env, observed_at, maintenance } = Route.useLoaderData()
+  const nameOf = useJobName()
   const search = Route.useSearch()
   const { me } = getRouteApi('/_app').useLoaderData()
   const navigate = Route.useNavigate()
@@ -141,8 +143,11 @@ function TimelinePage() {
                   >
                     {counted(names.length, 'job')} that load from {source}{' '}
                     failed from {dayAndClock(first.created_at, zone)}:{' '}
-                    {listed(names.slice(0, 4), names.length)}. They may share a
-                    cause.
+                    {listed(
+                      names.slice(0, 4).map((id) => quotedName(nameOf(id))),
+                      names.length,
+                    )}
+                    . They may share a cause.
                   </Line>
                 )
               })}

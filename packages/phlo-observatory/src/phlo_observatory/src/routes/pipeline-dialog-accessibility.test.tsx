@@ -15,6 +15,9 @@ import type * as React from 'react'
 const pipelineData = {
   job: {
     id: 'daily_ingest',
+    name: 'Daily load',
+    named: true,
+    described: false,
     repository_name: 'warehouse',
     description: null,
     domain: 'analytics',

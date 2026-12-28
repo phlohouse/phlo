@@ -1,6 +1,7 @@
 /** One notification: loads that fail for one reason, an alert, or what happened to an incident. */
 import { Link } from '@tanstack/react-router'
 import { CheckIcon } from 'lucide-react'
+import { useJobName } from '@/components/pipelines/job-name'
 import { isRetrying, isStanding, overWords } from '@/lib/reasons'
 import { dayAndClock, useTimeZone, whenWords } from '@/lib/time'
 import { counted } from '@/lib/words'
@@ -164,6 +165,7 @@ function FailedLoadRow({
   ...row
 }: RowProps & { item: FailedLoadItem }) {
   const { reason, occurred_at: since, read } = item
+  const nameOf = useJobName()
   const zone = useTimeZone()
   const standing = isStanding(reason)
   const tone = !standing
@@ -196,7 +198,7 @@ function FailedLoadRow({
       {...row}
     >
       <p className="mt-1 mb-0 text-xs leading-relaxed">
-        {standing ? reasonStory(reason) : overWords(reason)}
+        {standing ? reasonStory(reason, { nameOf }) : overWords(reason)}
       </p>
       <p className={small}>
         {standing ? 'Since ' : ''}

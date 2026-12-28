@@ -27,7 +27,7 @@ import {
 import { Said } from '@/components/ui/notice'
 import { Labelled } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { formatJobLabel } from '@/lib/utils'
+import { quotedName } from './job-name'
 import { partitionAsked, updatesWords } from './launch'
 import type { getPipelineJob } from '@/lib/data/api/pipelines'
 
@@ -82,7 +82,7 @@ export function JobActions({
               {asked === 'schedule' ? 'What starts it' : 'Run this job'}
             </DialogTitle>
             <DialogDescription>
-              {formatJobLabel(job.id)} in {env}
+              {job.name} in {env}
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="gap-4">
@@ -145,7 +145,7 @@ function Launch({
         key={`launch:${env}:${job.id}:${partition}`}
         storageKey={`phlo:launch:${env}:${job.id}:${partition}`}
         disabled={!asked.ready}
-        confirmation={`I confirm a new run of ${quoted(job.id)} in ${env}${asked.runsFor ? ` for ${asked.runsFor}` : ''}.`}
+        confirmation={`I confirm a new run of ${quotedName(job.name)} in ${env}${asked.runsFor ? ` for ${asked.runsFor}` : ''}.`}
         actionLabel="Run"
         acceptedMessage="It is starting. Opening the run…"
         execute={async (idempotencyKey) => {

@@ -50,6 +50,7 @@ CHANGES: dict[str, About] = {
     "v1_asset_materialize": About("Build a table"),
     "v1_dropped_table_restore": About("Bring back a dropped table"),
     "v1_job_launch": About("Start a job"),
+    "v1_job_describe": About("Name a job, or say what it does"),
     "v1_activity_retry": About("Try failed runs again"),
     "v1_run_cancel": About("Stop a run", ends=True),
     "v1_backfill_cancel": About("Stop a load of many days", ends=True),

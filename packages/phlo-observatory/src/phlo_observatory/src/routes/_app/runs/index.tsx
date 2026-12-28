@@ -23,7 +23,7 @@ import { counted, number, teamName } from '@/lib/words'
 import { BackfillPane } from '@/components/activity/backfill'
 import { RunPane } from '@/components/activity/run'
 import {
-  runName,
+  RunName,
   stateLabel,
   stateMark,
   useMoreRuns,
@@ -359,7 +359,7 @@ const runColumns = (
         aria-current={rowId(run) === picked ? 'true' : undefined}
         className={cn(run.tables.length && 'font-mono text-[12.5px]')}
       >
-        {runName(run)}
+        <RunName run={run} />
         {run.partition || run.backfill ? (
           <span className="font-sans text-muted-foreground">
             {run.backfill

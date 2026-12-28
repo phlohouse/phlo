@@ -46,6 +46,7 @@ from phlo.capabilities.orchestrator_reads import (
     OrchestratorUnavailable,
     RunStatus,
 )
+from phlo.orchestrators import job_names
 from phlo.orchestrators.asset_selection import SelectionError
 from phlo.orchestrators.backfills import BACKFILL_ENDS_TOGETHER_TAG, BACKFILL_TAG, backfill_tags
 from phlo.orchestrators.partition_windows import scheduled_partition_key
@@ -190,17 +191,19 @@ class DbosReadModel:
         """``materialize``, then every schedule and watch."""
         found = await self._read(self._described)
         runnable = [entry["key"] for entry in found["assets"] if entry["runs"]]
+        known = {asset.key: asset for asset in _assets(found)}
         return [
             OrchestratorJob(
                 job_id=MATERIALIZE,
                 assets=tuple(sorted(map(asset_key, runnable))),
-                description="Build any of the project's assets",
+                name=job_names.SELECTED_TABLES,
+                description=job_names.SELECTED_TABLES_ABOUT,
             ),
             *(
                 OrchestratorJob(
                     job_id=job_id(job["name"]),
                     assets=tuple(sorted(map(asset_key, job["assets"]))),
-                    description=_job_description(job),
+                    **_job_words(job, known),
                 )
                 for job in found["jobs"]
             ),
@@ -559,10 +562,21 @@ def _run(
     )
 
 
-def _job_description(job: Mapping[str, Any]) -> str:
-    if job["cron"]:
-        return f"Builds {', '.join(job['assets'])} at {job['cron']} ({job['timezone']})"
-    return f"Builds {', '.join(job['assets'])} when a source changes"
+def _job_words(
+    job: Mapping[str, Any], known: Mapping[AssetKey, OrchestratorAsset]
+) -> dict[str, str]:
+    """What people call a schedule or a watch, and what it does."""
+    cron, builds = job["cron"], [known[asset_key(key)] for key in job["assets"]]
+    if cron:
+        return {
+            "name": job_names.schedule_name(cron, builds),
+            "description": job_names.schedule_about(cron, builds, job["timezone"]),
+        }
+    watched = known[asset_key(job["name"].removeprefix("watch "))]
+    return {
+        "name": job_names.watch_name(watched),
+        "description": job_names.watch_about(watched, builds),
+    }
 
 
 def _assets(found: Mapping[str, Any]) -> list[OrchestratorAsset]:

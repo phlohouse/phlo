@@ -9,6 +9,7 @@ from typing import Any
 
 import dagster as dg
 from phlo.config.project import project_timezone
+from phlo.orchestrators.job_names import JOB_NAME_TAG
 from phlo.orchestrators.platform_jobs import (
     HEARTBEAT_SECONDS,
     heartbeat_enabled,
@@ -32,7 +33,11 @@ def tidy_op(context) -> None:
     context.add_output_metadata({"tables": dg.MetadataValue.json(report.get("tables", []))})
 
 
-@dg.job(name=TIDY_JOB_NAME, description="Tidy every table, as schedules.tidy asks for.")
+@dg.job(
+    name=TIDY_JOB_NAME,
+    description="Joins small files and deletes old versions, when `schedules.tidy` says so.",
+    tags={JOB_NAME_TAG: "Tidy every table"},
+)
 def tidy_job() -> None:
     """Run the tidy op."""
     tidy_op()

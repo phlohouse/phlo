@@ -27,7 +27,7 @@ import { FactGrid } from '@/components/ui/facts'
 import { listed, number } from '@/lib/words'
 import { Mono } from '@/components/phlo/status'
 import { Said } from '@/components/ui/notice'
-import { formatJobLabel } from '@/lib/utils'
+import { JobName, useJobName } from '@/components/pipelines/job-name'
 import type { BranchRef } from '@/lib/data/api/branches'
 import type {
   MaterializationEstimate,
@@ -397,6 +397,7 @@ function LoadingFields({
   modes: MaterializeDialogProps['modes']
   onExplicitPartitions?: () => void
 }) {
+  const nameOf = useJobName()
   const namedJobs = jobs.filter((name) => !name.startsWith('__ASSET_JOB'))
   return (
     <>
@@ -404,7 +405,9 @@ function LoadingFields({
         <Field>
           <FieldLabel htmlFor="mz-job">How to run it</FieldLabel>
           {op.locked ? (
-            <Mono>{howItRuns(op.job, words)}</Mono>
+            <Mono>
+              <HowItRuns job={op.job} words={words} />
+            </Mono>
           ) : (
             <Select
               id="mz-job"
@@ -414,7 +417,7 @@ function LoadingFields({
                 { value: '', label: words.itself },
                 ...namedJobs.map((name) => ({
                   value: name,
-                  label: formatJobLabel(name),
+                  label: nameOf(name),
                 })),
               ]}
             />
@@ -571,8 +574,8 @@ function WriteTargetField({
   )
 }
 
-const howItRuns = (job: string | null, words: Words) =>
-  job ? formatJobLabel(job) : words.itself
+const HowItRuns = ({ job, words }: { job: string | null; words: Words }) =>
+  job ? <JobName id={job} /> : words.itself
 
 function EstimatePanel({
   operation: op,
@@ -620,10 +623,14 @@ function EstimatePanel({
             </Mono>
           </span>
           <span>
-            {howItRuns(
-              op.ready.job_selection === 'automatic' ? null : op.ready.job_name,
-              words,
-            )}
+            <HowItRuns
+              job={
+                op.ready.job_selection === 'automatic'
+                  ? null
+                  : op.ready.job_name
+              }
+              words={words}
+            />
           </span>
           <span>Updates: {op.ready.selected_assets.join(', ')}</span>
           <span>
@@ -776,7 +783,10 @@ export function MaterializeDialog(props: MaterializeDialogProps) {
             </DialogTitle>
             <DialogDescription>
               <Mono className="text-foreground">{assetId}</Mono> · via{' '}
-              <Mono>{howItRuns(op.job, words)}</Mono> · {env}
+              <Mono>
+                <HowItRuns job={op.job} words={words} />
+              </Mono>{' '}
+              · {env}
             </DialogDescription>
           </DialogHeader>
           <DialogBody>

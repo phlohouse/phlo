@@ -1,6 +1,6 @@
 /** What a load is called, how it went, and everything phlo kept about it. */
 import { Link } from '@tanstack/react-router'
-import { formatJobLabel } from '@/lib/utils'
+import { useJobName } from '@/components/pipelines/job-name'
 import { moment } from '@/lib/time'
 import { number, sentence, tableName } from '@/lib/words'
 import { StateMark } from '@/components/ui/marks'
@@ -139,11 +139,12 @@ export function LoadPane({
   now,
   ...steps
 }: Steps & { env: string; item: LoadObservation; zone: string; now: string }) {
+  const nameOf = useJobName()
   const quiet = buttonVariants({ variant: 'outline' })
   const run = item.evidence_kind === 'ingestion_run'
   const kept: Array<[string, string | number | null | undefined]> = [
     ['Run', item.run_id],
-    ['Job', item.job_id && formatJobLabel(item.job_id)],
+    ['Job', item.job_id && nameOf(item.job_id)],
     ['Branch', item.ref],
     ['Commit', item.ref_hash],
     ['Snapshot', item.snapshot_id],

@@ -571,6 +571,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             # Going live is asked for apart, with the permission for that.
             "v1_descriptions_save",
             "v1_semantic_descriptions_save",
+            "v1_job_describe",
             "v1_semantic_metrics_add",
         ),
         action=CanonicalAction.OBJECT_WRITE.value,

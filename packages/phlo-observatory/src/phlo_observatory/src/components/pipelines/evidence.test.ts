@@ -26,6 +26,9 @@ function run(id: string, job: string, minute = 0): ApiRun {
 }
 const jobs = ['one', 'two', 'unknown', 'different'].map((id) => ({
   id,
+  name: id,
+  named: false,
+  described: false,
   description: null,
   repository_name: 'not-a-source',
   domain: 'telemetry',

@@ -12,6 +12,7 @@ import asyncio
 import re
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Any
 
 from phlo.capabilities.model_providers import ModelTool, ModelTurn, ModelUnavailable, ToolCall
@@ -31,6 +32,7 @@ _MOST_ROUNDS = 16
 _MOST_ROUNDS_ALONE = 40
 _MOST_ROWS = 20
 _LISTED = 60
+_MOST_OF_JOB = 20
 _LONGEST_FOUND = 12_000
 _SQL_BLOCK = re.compile(r"```sql\s*\n(.*?)```", re.DOTALL | re.IGNORECASE)
 _TASK = """You are Ask phlo, the help inside Observatory, where people look after a data lakehouse. \
@@ -56,13 +58,20 @@ as one plan with offer_actions. When a step depends on how an earlier one goes, 
 earlier one and say what comes after it: you hear how it went, and then offer the next. {waits}Never say \
 that you did something, unless a tool said that it was done.
 You know phlo itself: the list below has all that it can do. For what has no tool of its own, use \
-look_at_phlo to see what an action takes, and offer_actions to have it done. Look at phlo in Python \
+look_at_phlo to see what an action takes, and offer_actions to have it done. When someone asks \
+whether phlo can do something, answer yes or no from that list and from its settings, which \
+look_at_phlo explains too. Look before you say no. After that a no is certain, so do not say that you \
+have not confirmed it, and name what comes closest. When it can be done, offer it in the same answer. Look at phlo in Python \
 with look_at_phlo too, before you write code for it. Do not write out the change or the command in your \
 answer, because the page shows it below.
 When someone asks to see something or to be taken to it, use open_page. After something new was \
 made, such as a table, use open_page too, so that they have a button to it. \
 It can open several pages beside each other, with a tab or a filter.
 When someone wants descriptions of tables or columns, use offer_descriptions once for all of them.
+Jobs have names and descriptions too. Call a job by its name, and never by its id. When a name or a \
+description does not say enough, or someone wants better ones, look at the jobs with look_at_jobs, \
+write them yourself from what each job builds, and offer them all in one plan with the action \
+job_describe. A name says what the job is for, such as "Nightly shop load", in a few words.
 Never look on the web for what phlo can do or how it works. Only what is not phlo's, such as how \
 someone else's API pages its answers, look up with look_on_the_web, when you have that tool. Name the pages that you used. When you build \
 something from a page, check it against the project's own files.
@@ -108,6 +117,12 @@ _TOOLS = (
     ),
     ModelTool(
         "look_at_metrics", "The metrics of the project and how each is counted.", answer_shape()
+    ),
+    ModelTool(
+        "look_at_jobs",
+        "Every job of the project: its name, its id, what it does, what it builds, and when it "
+        "starts by itself.",
+        answer_shape(),
     ),
     ModelTool(
         "recent_failures",
@@ -190,6 +205,7 @@ class _Talk:
             "look_at_lineage": self._lineage,
             "where_is_column_used": self._used,
             "look_at_metrics": self._metrics,
+            "look_at_jobs": self._jobs,
             "recent_failures": self._failures,
             "look_at_run": self._run,
             "write_query": self._query,
@@ -334,6 +350,20 @@ class _Talk:
         )
         return "\n".join([*rows, *more]) or "It gives no rows."
 
+    async def _jobs(self, given: Mapping[str, str]) -> str:
+        await self._step("search", "The jobs and what starts them")
+        jobs, schedules = await asyncio.gather(
+            self.asking.lookups.get("jobs"), self.asking.lookups.get("schedules")
+        )
+        starts: dict[str, list[str]] = {}
+        for item in schedules["items"]:
+            times = {item["cron"], *(asset["cron"] for asset in item["assets"])} - {None}
+            state = "" if item["status"] == "RUNNING" else ", paused"
+            starts.setdefault(item["job_id"], []).append(
+                f"{', '.join(sorted(times)) or 'when something changes'}{state}"
+            )
+        return "\n".join(map(partial(_about_job, starts), jobs["items"])) or "There are no jobs."
+
     async def _run(self, given: Mapping[str, str]) -> str:
         await self._step("run", f"What happened in run {given['run_id'][:8]}")
         return (await story_of(self.asking, given["run_id"]))[1]
@@ -361,6 +391,17 @@ class _Talk:
         preview = await self.asking.lookups.get(f"assets/{asset}/preview", limit=5)
         self.asking.show(ROWS)
         return "\n".join(str(row)[:1000] for row in preview["rows"]) or "It is empty."
+
+
+def _about_job(starts: Mapping[str, list[str]], job: Mapping[str, Any]) -> str:
+    tables = ["/".join(path) for path in job["selected_assets"]]
+    more = f" and {len(tables) - _MOST_OF_JOB} more" if len(tables) > _MOST_OF_JOB else ""
+    given = "a person gave it" if job["named"] else "nobody gave it a name of its own"
+    return (
+        f"- {job['name']} (job_id {job['id']}; {given}): {job['description'] or 'no description'} "
+        f"Starts by itself: {'; '.join(starts.get(job['id'], ())) or 'no'}. "
+        f"Builds: {', '.join(tables[:_MOST_OF_JOB]) or 'no tables'}{more}."
+    )
 
 
 async def answer(asking: Asking) -> dict[str, Any]:

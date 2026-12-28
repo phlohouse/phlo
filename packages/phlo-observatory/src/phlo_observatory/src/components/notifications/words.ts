@@ -4,6 +4,7 @@ import { eventName } from '@/components/incidents/events'
 import { reasonStory } from '@/components/activity/reason'
 import type { AlertItem, NotificationItem } from '@/lib/data/api/notifications'
 import type { Env } from '@/lib/data/types'
+import type { NameOfJob } from '@/components/pipelines/job-name'
 
 function alertLink(item: AlertItem, env: Env) {
   const search = { env }
@@ -74,12 +75,12 @@ export function noticeLink(item: NotificationItem, env: Env) {
   }
 }
 
-export function noticeWords(item: NotificationItem) {
+export function noticeWords(item: NotificationItem, nameOf?: NameOfJob) {
   switch (item.type) {
     case 'failed_load':
       return {
         title: `Loads fail: ${item.reason.title}`,
-        body: reasonStory(item.reason),
+        body: reasonStory(item.reason, { nameOf }),
       }
     case 'incident':
       return { title: eventName(item.kind), body: item.title }

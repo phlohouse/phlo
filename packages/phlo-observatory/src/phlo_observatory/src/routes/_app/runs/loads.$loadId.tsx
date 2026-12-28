@@ -1,5 +1,6 @@
 /** One load of many days, on a page of its own. */
 import { Link, createFileRoute } from '@tanstack/react-router'
+import { useJobName } from '@/components/pipelines/job-name'
 import { getBackfill } from '@/lib/data/api/activity'
 import { partsWords } from '@/lib/backfills'
 import { useRefresh } from '@/lib/use-refresh'
@@ -33,12 +34,13 @@ export const Route = createFileRoute('/_app/runs/loads/$loadId')({
 function BackfillPage() {
   const load = Route.useLoaderData()
   const { run, progress } = load
+  const title = runName(run, useJobName())
   useRefresh(isGoing(run) ? 10 : 30)
   return (
     <>
       <PageHeader
         crumbs={[{ label: 'Runs', to: '/runs' }]}
-        title={`${runName(run)}, ${partsWords(progress)}`}
+        title={`${title}, ${partsWords(progress)}`}
         meta={<StateBadge state={run.state} />}
       />
       <Pane>

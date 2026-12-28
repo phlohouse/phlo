@@ -13,6 +13,7 @@ import { getEnvironments, getShell, nothingKnown } from '@/lib/data/api/core'
 import { environmentSearchSchema, isAway, query } from '@/lib/data/api/client'
 import { AwayPage, AwayStrip } from '@/components/phlo/away'
 import { RunsProvider } from '@/components/activity/runs'
+import { JobNamesProvider } from '@/components/pipelines/job-name'
 import { navAreas } from '@/components/phlo/nav-items'
 import { navBadges } from '@/components/phlo/nav-badges'
 import { Sidebar } from '@/components/phlo/sidebar'
@@ -175,11 +176,13 @@ function Shell() {
       <PanesProvider env={env} owner={owner}>
         <AssistantProvider env={env} away={away}>
           <TerminalsProvider role={me.role}>
-            <RunsProvider env={env}>
-              <CommandPaletteProvider env={env} menu={menu} tools={tools}>
-                <Frame env={env} menu={menu} tools={tools} />
-              </CommandPaletteProvider>
-            </RunsProvider>
+            <JobNamesProvider env={env}>
+              <RunsProvider env={env}>
+                <CommandPaletteProvider env={env} menu={menu} tools={tools}>
+                  <Frame env={env} menu={menu} tools={tools} />
+                </CommandPaletteProvider>
+              </RunsProvider>
+            </JobNamesProvider>
           </TerminalsProvider>
         </AssistantProvider>
       </PanesProvider>

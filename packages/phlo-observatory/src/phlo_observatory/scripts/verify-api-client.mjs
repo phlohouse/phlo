@@ -195,10 +195,10 @@ try {
     browser('wait', 'table[aria-label="Jobs"] tbody')
     assert.match(
       browser('get', 'text', 'table[aria-label="Jobs"]').text,
-      /Ad-hoc materialization/,
+      /Selected tables/,
     )
     browser('open', `${base}/pipelines/timeline?env=${env}`)
-    browser('wait', '[aria-label="Timeline for __ASSET_JOB"]')
+    browser('wait', '[aria-label="Timeline for Selected tables"]')
     const runLinks = browser(
       'eval',
       'Array.from(document.querySelectorAll("[aria-label^=Timeline] a")).map(link => new URLSearchParams(link.search).get("env"))',

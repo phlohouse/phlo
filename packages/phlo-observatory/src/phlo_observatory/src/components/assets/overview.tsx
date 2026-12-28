@@ -12,7 +12,7 @@ import {
 } from '@/lib/table-facts'
 import { rowsTitle } from '@/lib/marks'
 import { moment, useTimeZone } from '@/lib/time'
-import { formatJobLabel } from '@/lib/utils'
+import { JobName } from '@/components/pipelines/job-name'
 import { counted, number } from '@/lib/words'
 import { ColumnProfile } from '@/components/assets/column-profile'
 import { ExactRowCount } from '@/components/assets/exact-count'
@@ -536,7 +536,7 @@ function details(
                 search={{ env }}
                 className="truncate font-mono text-xs"
               >
-                {formatJobLabel(job)}
+                <JobName id={job} />
               </Link>
             ))}
           </span>,

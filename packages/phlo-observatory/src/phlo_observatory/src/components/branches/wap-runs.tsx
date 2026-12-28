@@ -5,7 +5,7 @@ import { ShieldCheckIcon } from 'lucide-react'
 import { decideWapApproval, getWapRuns } from '@/lib/data/api/branches'
 import { dayAndClock, useTimeZone } from '@/lib/time'
 import { useRead } from '@/lib/use-read'
-import { formatJobLabel } from '@/lib/utils'
+import { JobName } from '@/components/pipelines/job-name'
 import { counted, listed, number, sentence, tableName } from '@/lib/words'
 import { stateLabel } from '@/components/activity/run-list'
 import { ActionButton } from '@/components/phlo/action-button'
@@ -434,7 +434,7 @@ function RunPane({
                 search={{ env }}
                 className="font-mono text-[12.5px]"
               >
-                {formatJobLabel(run.job_id)}
+                <JobName id={run.job_id} />
               </Link>,
             ],
           ]}

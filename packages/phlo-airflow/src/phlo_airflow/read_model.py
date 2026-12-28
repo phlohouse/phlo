@@ -56,6 +56,7 @@ from phlo.capabilities.orchestrator_reads import (
 from phlo.config.env import project_env_value
 from phlo.config.network import resolve_url
 from phlo.config.project import project_timezone
+from phlo.orchestrators.job_names import tables_in_words
 from phlo.orchestrators.read_model_support import (
     asset_key,
     daily_partition_keys,
@@ -269,10 +270,10 @@ class AirflowReadModel:
 
     async def list_jobs(self) -> list[OrchestratorJob]:
         assets = await self.list_assets()
-        by_dag: dict[str, list[AssetKey]] = {}
+        by_dag: dict[str, list[OrchestratorAsset]] = {}
         for item in assets:
             for job_id in item.job_ids:
-                by_dag.setdefault(job_id, []).append(item.key)
+                by_dag.setdefault(job_id, []).append(item)
         jobs = []
         for dag in await self._dags():
             dag_id = dag.get("dag_id")
@@ -284,7 +285,8 @@ class AirflowReadModel:
             jobs.append(
                 OrchestratorJob(
                     job_id=dag_id,
-                    assets=tuple(sorted(by_dag.get(dag_id, []))),
+                    assets=tuple(sorted(asset.key for asset in by_dag.get(dag_id, []))),
+                    name=_job_name(dag_id, by_dag.get(dag_id, [])),
                     description=dag.get("description"),
                     tags={
                         tag["name"]: "true"
@@ -768,6 +770,13 @@ def _descriptor(item: Mapping[str, Any]) -> dict[str, Any]:
     extra = item.get("extra")
     value = extra.get(descriptor.EXTRA_KEY) if isinstance(extra, dict) else None
     return value if isinstance(value, dict) else {}
+
+
+def _job_name(dag_id: str, assets: Sequence[OrchestratorAsset]) -> str | None:
+    """phlo names a DAG after its tables, with a prefix, and a group's also with a digest."""
+    if not assets or not dag_id.startswith(naming.DAG_PREFIX):
+        return None
+    return tables_in_words(assets)
 
 
 def _asset(item: Mapping[str, Any]) -> OrchestratorAsset:

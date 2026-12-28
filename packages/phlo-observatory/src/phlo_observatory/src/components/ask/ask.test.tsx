@@ -58,13 +58,14 @@ const { api, navigate, assistant } = vi.hoisted(() => ({
     sql: { current: '' },
   },
 }))
+const router = vi.hoisted(() => ({
+  invalidate: vi.fn(),
+  buildLocation: ({ to }: { to: string }) => ({ href: to }),
+}))
 vi.mock('@tanstack/react-router', async (original) => ({
   ...(await original()),
   useNavigate: () => navigate,
-  useRouter: () => ({
-    invalidate: vi.fn(),
-    buildLocation: ({ to }: { to: string }) => ({ href: to }),
-  }),
+  useRouter: () => router,
   useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
     select({
       matches: [{ search: address }],
@@ -665,6 +666,8 @@ describe('the chat', () => {
       expect(
         await screen.findByText(/^Undo: Load the missing day\./),
       ).toBeTruthy()
+      // The pages beside the chat show it too.
+      expect(router.invalidate).toHaveBeenCalled()
       // It was over before this page saw it, so there is nothing to go on from.
       expect(api.askAssistant).toHaveBeenCalledTimes(1)
     })

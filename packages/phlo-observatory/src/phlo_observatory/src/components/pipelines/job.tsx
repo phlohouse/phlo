@@ -4,7 +4,6 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { getPipelineJob } from '@/lib/data/api/pipelines'
 import { useRead } from '@/lib/use-read'
 import { moment, span, useTimeZone } from '@/lib/time'
-import { formatJobLabel } from '@/lib/utils'
 import { counted, number, tableName } from '@/lib/words'
 import { TableOwner } from '@/components/assets/table-owner'
 import { FewLines } from '@/components/activity/few-lines'
@@ -25,6 +24,7 @@ import {
 } from '@/components/ui/split'
 import { JobActions } from './job-actions'
 import { newestFirst, runsWords, stateOf, tookBars, usually } from './jobs'
+import { JobWords } from './job-words'
 import { JobSchedules } from './schedules'
 import type { Steps } from '@/components/activity/cause'
 import type { Env } from '@/lib/data/types'
@@ -76,8 +76,12 @@ export function JobView({
     <>
       <PickHeader
         mark={<StateMark tone={latest ? stateMark[stateOf(latest)] : 'none'} />}
-        title={<span title={job.id}>{formatJobLabel(job.id)}</span>}
-        code
+        title={
+          <>
+            <span title={job.id}>{job.name}</span>{' '}
+            <JobWords env={env} job={job} />
+          </>
+        }
         {...steps}
         actions={<JobActions page={page} alone={alone} />}
       >

@@ -25,7 +25,7 @@ import { Said } from '@/components/ui/notice'
 import { SidePanel, SideSection } from '@/components/ui/side'
 import { Line, Lines } from '@/components/ui/split'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { formatJobLabel } from '@/lib/utils'
+import { JobName, useJobName } from '@/components/pipelines/job-name'
 import { incidentOperationKey, updateIncident } from '@/lib/data/api/incidents'
 import { incidentEvidenceValue } from './evidence'
 import type {
@@ -251,7 +251,7 @@ function whereFrom(timeline: Detail['timeline'], env: string): Array<Fact> {
               search={{ env }}
               className="block truncate font-mono text-[12.5px]"
             >
-              {formatJobLabel(job)}
+              <JobName id={job} />
             </Link>,
           ] as const,
         ]
@@ -328,6 +328,7 @@ function Sent({
   pending: boolean
   onRetry: () => void
 }) {
+  const nameOf = useJobName()
   if (!effects.length) return null
   return (
     <SideSection title="What phlo did">
@@ -355,7 +356,12 @@ function Sent({
                     : null
                 }
               >
-                {deliveryWords(effect.kind, status, effect.schedules ?? [])}
+                {deliveryWords(
+                  effect.kind,
+                  status,
+                  effect.schedules ?? [],
+                  nameOf,
+                )}
               </Line>
               {effect.error ? (
                 <li>

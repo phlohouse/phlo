@@ -10,6 +10,7 @@ import {
   SearchIcon,
   WorkflowIcon,
 } from 'lucide-react'
+import { JobName } from '@/components/pipelines/job-name'
 import { AskButton } from '@/components/ask/chat'
 import { NotificationsButton } from '@/components/notifications/inbox'
 import {
@@ -328,7 +329,7 @@ function RecentLink({ item, env }: { item: Recent; env: Env }) {
     <>
       <Icon className="size-3.5 shrink-0" strokeWidth={1.7} />
       <span className="min-w-0 truncate" title={item.id}>
-        {item.label}
+        {item.kind === 'job' ? <JobName id={item.id} /> : item.label}
       </span>
     </>
   )

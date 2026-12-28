@@ -1,7 +1,7 @@
 /** The runs of the tables that an incident is about. */
 import { Link } from '@tanstack/react-router'
 import { dayAndClock, span } from '@/lib/time'
-import { formatJobLabel } from '@/lib/utils'
+import { JobName } from '@/components/pipelines/job-name'
 import { stateLabel, stateMark } from '@/components/activity/run-list'
 import { stateOf } from '@/components/pipelines/jobs'
 import { StateMark } from '@/components/ui/marks'
@@ -48,7 +48,7 @@ export function IncidentRuns({
                   search={{ env }}
                   className="truncate"
                 >
-                  {formatJobLabel(run.job_id)}
+                  <JobName id={run.job_id} />
                 </Link>
               </span>
             ),

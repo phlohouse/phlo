@@ -49,7 +49,7 @@ describe('job schedules', () => {
     ).toEqual([
       'dlt_events: 0 6 * * * (UTC) · On',
       'dlt_orders: eager · On',
-      'nightly: 0 2 * * * (Europe/London) · Paused',
+      'Every day at 02:00: 0 2 * * * (Europe/London) · Paused',
     ])
   })
 

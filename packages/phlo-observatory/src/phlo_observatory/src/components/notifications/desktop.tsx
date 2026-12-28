@@ -9,6 +9,7 @@ import { useChosenTeams } from '@/lib/teams'
 import { readAgain, useRead } from '@/lib/use-read'
 import { counted } from '@/lib/words'
 import { CheckLine } from '@/components/ui/checkbox'
+import { useJobName } from '@/components/pipelines/job-name'
 import { noticeLink, noticeWords } from '@/components/notifications/words'
 import type { Env } from '@/lib/data/types'
 
@@ -30,6 +31,7 @@ export function DesktopNotices({
   const on = state === 'on'
   const teams = useChosenTeams(env)
   const router = useRouter()
+  const nameOf = useJobName()
   const told = useRemembered(toldKey(env), asKeys)
   const unread = useRead(
     ['news', env, teams],
@@ -46,8 +48,8 @@ export function DesktopNotices({
     on,
     { every, hidden: true },
   ).value
-  const latest = React.useRef({ told, onMany })
-  latest.current = { told, onMany }
+  const latest = React.useRef({ told, onMany, nameOf })
+  latest.current = { told, onMany, nameOf }
   React.useEffect(() => {
     if (!on || !unread) return
     const { news, told: known } = newsSince(unread.items, latest.current.told)
@@ -59,7 +61,9 @@ export function DesktopNotices({
         {
           id: `phlo:${env}:many`,
           title: `${counted(news.length, 'new notification')} from phlo`,
-          body: news.map((item) => noticeWords(item).title).join('\n'),
+          body: news
+            .map((item) => noticeWords(item, latest.current.nameOf).title)
+            .join('\n'),
         },
         () => latest.current.onMany(),
       )
@@ -67,7 +71,10 @@ export function DesktopNotices({
     }
     for (const item of news)
       showDesktopNotice(
-        { id: `phlo:${env}:${item.id}`, ...noticeWords(item) },
+        {
+          id: `phlo:${env}:${item.id}`,
+          ...noticeWords(item, latest.current.nameOf),
+        },
         () => {
           const leads = noticeLink(item, env)
           if (leads) void router.navigate(leads.link)

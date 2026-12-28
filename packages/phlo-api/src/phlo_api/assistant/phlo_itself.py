@@ -1,4 +1,4 @@
-"""What the chat knows of phlo itself: every action, every command, and phlo in Python.
+"""What the chat knows of phlo itself: every action, command and setting, and phlo in Python.
 
 The names stand in its instructions, so that it never has to search for what phlo can do.
 What one of them takes is a look at phlo itself, and never at the web.
@@ -23,6 +23,7 @@ from phlo_api.api.operation_controls import project_root
 from phlo_api.assistant.asking import Asking, answer_shape
 from phlo_api.assistant.lookups import LookupRefused
 from phlo_api.assistant.python_names import NOT_THERE
+from phlo_api.assistant.setting_names import about_setting, setting_names
 
 _WITHIN = 60.0
 _MOST_ACTIONS = 500
@@ -31,10 +32,13 @@ _PYTHON = re.compile(r"phlo(\.[A-Za-z]\w*)*")
 
 LOOK_AT_PHLO = ModelTool(
     "look_at_phlo",
-    "What something of phlo does and takes: an action, a command such as `phlo backup create`, or "
-    "a name in Python such as `phlo.ingest` or `phlo.ingest.dlt`. Use it before you offer an "
-    "action or a command, or write code that uses phlo.",
-    answer_shape(name={"type": "string", "description": "The action, command or Python name."}),
+    "What something of phlo does and takes: an action, a command such as `phlo backup create`, a "
+    "setting such as `phlo.yaml schedules` or `phlo.yaml schedules.cron`, or a name in Python such "
+    "as `phlo.ingest` or `phlo.ingest.dlt`. Use it before you offer an action or a command, change "
+    "a setting, or write code that uses phlo.",
+    answer_shape(
+        name={"type": "string", "description": "The action, command, setting or Python name."}
+    ),
 )
 
 
@@ -64,6 +68,7 @@ async def what_phlo_does(asking: Asking) -> str:
             "Actions that only read, for read_with_action:",
             *(f"- {area}: {', '.join(names)}" for area, names in sorted(reads.items())),
         ]
+    parts.append(f"Settings in phlo.yaml: {', '.join(setting_names())}")
     if asking.may.here:
         groups = defaultdict(list)
         for one in await all_commands():
@@ -81,8 +86,10 @@ async def what_phlo_does(asking: Asking) -> str:
 
 
 async def look_at_phlo(asking: Asking, given: Mapping[str, str]) -> str:
-    """What one action, command or Python name does and takes."""
+    """What one action, command, setting or Python name does and takes."""
     name = " ".join(given["name"].strip("` @()").split())
+    if name.partition(" ")[0] == "phlo.yaml":
+        return about_setting(name.removeprefix("phlo.yaml").strip())
     if name.startswith("phlo "):
         return await _command(name)
     if _PYTHON.fullmatch(name):

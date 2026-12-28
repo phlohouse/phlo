@@ -27,6 +27,7 @@ from phlo.monitor.lakehouse import ApiError, LakehouseApi
 from phlo.monitor.runs import RunsSnapshot, RunsSource
 from phlo.monitor.services import ServiceMonitor, ServiceRow, ServiceSnapshot, uptime
 from phlo.monitor.text import span
+from phlo.orchestrators.job_names import SELECTED_TABLES
 from phlo.runs.journal import short_run_id
 
 SERVICES_SECONDS = 1.0
@@ -81,9 +82,9 @@ _RUN_STATUS_WORDS = {
 
 
 def job_label(job_id: str) -> str:
-    """A pipeline's name as people read it; the orchestrator's implicit job reads as ad hoc."""
+    """What to call a pipeline that phlo-api gives no name."""
     if job_id == "__ASSET_JOB" or job_id.startswith("__ASSET_JOB_"):
-        return "Ad-hoc materialization"
+        return SELECTED_TABLES
     return job_id
 
 
@@ -390,7 +391,7 @@ class Feed:
         if plan is None:
             plan = api.materialize_plan(asset_id)
         lines = [
-            f"pipeline    {job_label(str(plan.get('job_name') or '-'))}",
+            f"pipeline    {self._job_name(str(plan.get('job_name') or '-'))}",
             "assets      " + (", ".join(plan.get("selected_assets") or []) or asset_id),
         ]
         if plan.get("partition_keys"):
@@ -431,6 +432,12 @@ class Feed:
 
         return self._confirm(f"Materialize {asset_id}", lines, "materialize", run)
 
+    def _job_name(self, job_id: str) -> str:
+        """The name phlo-api gives a pipeline, which its id only stands in for."""
+        jobs = self._lakehouse.jobs
+        named = next((job.get("name") for job in jobs if str(job.get("id")) == job_id), None)
+        return str(named or job_label(job_id))
+
     def _job(self, job_id: str) -> dict[str, Any]:
         job = next((j for j in self._lakehouse.jobs if str(j.get("id")) == job_id), None)
         if job is None:
@@ -454,11 +461,11 @@ class Feed:
             response = api.launch(job_id, partition)
             run_id = (response.get("result") or {}).get("run_id")
             short = short_run_id(str(run_id)) if run_id else ""
-            self.event(f"launched{': run ' + short if short else ''}", "ok", job_label(job_id))
+            self.event(f"launched{': run ' + short if short else ''}", "ok", self._job_name(job_id))
             self._refresh_lakehouse()
-            return f"launched {job_label(job_id)}" + (f" · run {short}" if short else "")
+            return f"launched {self._job_name(job_id)}" + (f" · run {short}" if short else "")
 
-        return self._confirm(f"Launch {job_label(job_id)}", lines, "launch", run)
+        return self._confirm(f"Launch {self._job_name(job_id)}", lines, "launch", run)
 
     @staticmethod
     def _latest_partition(api: LakehouseApi, assets: list[str]) -> str | None:
@@ -471,7 +478,7 @@ class Feed:
         api = self._api()
         schedules = [s for s in self._lakehouse.schedules if str(s.get("job_id")) == job_id]
         if not schedules:
-            return {"toast": f"{job_label(job_id)} has no schedule."}
+            return {"toast": f"{self._job_name(job_id)} has no schedule."}
         schedule = schedules[0]
         schedule_id = str(schedule.get("id"))
         running = schedule.get("status") == "RUNNING"
@@ -479,12 +486,12 @@ class Feed:
         def run() -> str:
             api.set_schedule(schedule_id, running=not running)
             word = "paused" if running else "resumed"
-            self.event(word, "ok", f"schedule {schedule_id}")
+            self.event(f"schedule {word}", "ok", self._job_name(job_id))
             self._refresh_lakehouse()
-            return f"schedule {schedule_id} {word}"
+            return f"{self._job_name(job_id)} {word}"
 
         return self._confirm(
-            f"{'Pause' if running else 'Resume'} schedule {schedule_id}",
+            f"{'Pause' if running else 'Resume'} {self._job_name(job_id)}",
             [
                 "It starts no runs until it is resumed."
                 if running
@@ -661,7 +668,7 @@ def _lakehouse_message(state: _Lakehouse) -> dict[str, Any]:
         pipelines.append(
             {
                 "id": job_id,
-                "name": job_label(job_id),
+                "name": str(job.get("name") or job_label(job_id)),
                 "description": str(job.get("description") or ""),
                 "owners": [str(owner) for owner in job.get("owners") or []],
                 "assets": ["/".join(key) for key in job.get("selected_assets") or []],

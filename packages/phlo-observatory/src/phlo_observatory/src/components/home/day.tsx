@@ -20,7 +20,7 @@ import { moment, span } from '@/lib/time'
 import { useRead } from '@/lib/use-read'
 import { cn } from '@/lib/utils'
 import { number, tableName } from '@/lib/words'
-import { runName, stateLabel, stateMark } from '@/components/activity/run-list'
+import { RunName, stateLabel, stateMark } from '@/components/activity/run-list'
 import { RunLink } from '@/components/activity/run-link'
 import { Computer } from '@/components/home/computer'
 import { LoadMarks } from '@/components/assets/parts'
@@ -501,7 +501,7 @@ function LatestRuns({ env, read, teams, activity, zone }: DayProps) {
                     title={run.tables.join(', ')}
                     className="text-foreground hover:text-link"
                   >
-                    {runName(run)}
+                    <RunName run={run} />
                     {run.backfill ? (
                       <span className="text-text-3">
                         {' '}

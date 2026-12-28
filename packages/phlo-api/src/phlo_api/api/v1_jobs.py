@@ -25,10 +25,13 @@ from phlo.capabilities.orchestrator_reads import (
     FEATURE_SCHEDULE_TOGGLE,
     OrchestratorActionRefused,
 )
+from phlo.descriptions import DescribedJob, project_jobs
 from phlo.orchestrators.backfills import BACKFILL_TAGS
+from phlo.orchestrators.job_names import JOB_NAME_TAG, SELECTED_TABLES, SELECTED_TABLES_ABOUT
 from pydantic import AwareDatetime, Field
 
 from phlo_api.api import operation_controls, v1_assets
+from phlo_api.api.operation_controls import project_root
 from phlo_api.api.v1 import _run_on_ref, _target
 from phlo_api.errors import BackendUnavailableError, BadGatewayError, ConflictError, NotFoundError
 from phlo_api.observatory_api import run_action_contract
@@ -196,8 +199,13 @@ _CAPTURED_LOG_BYTES = 256 * 1024
 
 class Job(WireModel):
     id: str
+    # What people call it: the project's own words, or what it builds and when.
+    name: str
     repository_name: str
     description: str | None
+    # Which of the two the project's descriptions/ say, so that they can be taken off again.
+    named: bool = False
+    described: bool = False
     domain: str | None = None
     owners: list[str] = Field(default_factory=list)
     source: str | None = None
@@ -439,6 +447,7 @@ async def _jobs_inventory() -> dict[str, Any]:
             "pipelines": [
                 {
                     "name": job.job_id,
+                    "phlo_name": job.name,
                     "description": job.description,
                     "tags": tag_list(job.tags),
                     "owners": [{"team": owner} for owner in job.owners],
@@ -822,6 +831,7 @@ def _jobs(
     assets: dict[tuple[str, str], list[list[str]]],
 ) -> list[Job]:
     items: list[Job] = []
+    said = project_jobs(project_root())
     for repository in repositories:
         name, pipelines = repository.get("name"), repository.get("pipelines")
         if not isinstance(name, str) or not isinstance(pipelines, list):
@@ -831,17 +841,26 @@ def _jobs(
                 raise BadGatewayError("Dagster returned an invalid job.")
             job_id = pipeline["name"]
             metadata = pipeline.get("phlo_metadata", {})
+            words = said.get(job_id) or DescribedJob(path="")
+            made_by_dagster = job_id.startswith(_IMPLICIT_ASSET_JOB)
+            described = pipeline.get("description")
+            if made_by_dagster or not isinstance(described, str):
+                described = SELECTED_TABLES_ABOUT if made_by_dagster else None
             items.append(
                 Job(
                     id=job_id,
+                    name=words.name
+                    or pipeline.get("phlo_name")
+                    or metadata.get(JOB_NAME_TAG)
+                    or (SELECTED_TABLES if made_by_dagster else job_id),
+                    named=words.name is not None,
+                    described=words.description is not None,
                     repository_name=name,
                     domain=metadata.get("domain", metadata.get("group")),
                     owners=pipeline.get("phlo_owners", []),
                     source=metadata.get("source"),
                     feeds_batch_release=pipeline.get("phlo_release", False),
-                    description=pipeline.get("description")
-                    if isinstance(pipeline.get("description"), str)
-                    else None,
+                    description=words.description or described,
                     selected_assets=assets.get((name, job_id), []),
                     assets_url=f"/api/v1/assets?env={env}",
                     runs_url=f"/api/v1/runs?env={env}&job_id={job_id}",

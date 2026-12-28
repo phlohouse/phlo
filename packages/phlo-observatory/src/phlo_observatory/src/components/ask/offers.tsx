@@ -33,6 +33,7 @@ import { Fold } from '@/components/ui/fold'
 import { StateMark } from '@/components/ui/marks'
 import { Said } from '@/components/ui/notice'
 import { useReadAgain } from '@/lib/panes/context'
+import { readJobNamesAgain } from '@/components/pipelines/job-name'
 import type { LucideIcon } from 'lucide-react'
 import type { Ask, Offer } from '@/lib/data/api/assistant'
 import type { HostJob } from '@/lib/data/api/host'
@@ -196,15 +197,27 @@ function RequestCard({
   offer,
   onOver,
 }: CardProps<Requested> & { id: string }) {
+  const readAgain = useReadAgain()
+  // The pages beside the chat show what it changed.
+  const showIt = React.useCallback(() => {
+    void readAgain()
+    void readJobNamesAgain()
+  }, [readAgain])
   const { request, error, lookAgain } = useFollowedRequest(
     env,
     asked,
     (now) => {
+      showIt()
       if (saysMore(now)) onOver()
     },
   )
   const [undoing, setUndoing] = React.useState<string | null>(null)
   const undo = useFollowedRequest(env, undoing, lookAgain)
+  // It can be over before anything here saw it at work.
+  const undone = undo.request?.state === 'done'
+  React.useEffect(() => {
+    if (undone) showIt()
+  }, [undone, showIt])
   return (
     <Card icon={WrenchIcon} title={offer.title} why={offer.why}>
       <div className="border-t border-line [&>section:last-child]:border-b-0">

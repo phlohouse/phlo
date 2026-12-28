@@ -211,3 +211,60 @@ def parse(expression: str) -> CronSchedule:
         any_day=parsed[2][1],
         any_weekday=any_weekday,
     )
+
+
+_DAY_NAMES = ("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
+# More of them than this, and the five fields say it better.
+_MOST_TIMES = 3
+
+
+def in_words(expression: str) -> str | None:
+    """When a schedule runs, such as "every day at 06:00". None when it takes too many words."""
+    schedule = parse(expression)
+    if len(schedule.months) != 12:
+        return None
+    minutes, hours = sorted(schedule.minutes), sorted(schedule.hours)
+    any_weekday = schedule.any_weekday or len(schedule.weekdays) == 7
+    if schedule.any_day and any_weekday:
+        if often := _often(minutes, hours):
+            return often
+        days = "every day"
+    elif schedule.any_day:
+        days = _weekdays(schedule.weekdays)
+    elif any_weekday and len(schedule.days) == 1:
+        days = f"on day {min(schedule.days)} of every month"
+    else:
+        return None
+    if len(minutes) != 1 or len(hours) > _MOST_TIMES:
+        return None
+    return f"{days} at {_listed([f'{hour:02}:{minutes[0]:02}' for hour in hours])}"
+
+
+def _often(minutes: list[int], hours: list[int]) -> str | None:
+    """What runs several times a day at even distances."""
+    if len(hours) == 24:
+        if minutes == [0]:
+            return "every hour"
+        if len(minutes) == 1:
+            return f"every hour, {minutes[0]} min past"
+        step = _even(minutes, 60)
+        return None if step is None else "every minute" if step == 1 else f"every {step} minutes"
+    step = _even(hours, 24)
+    return f"every {step} hours" if step and minutes == [0] else None
+
+
+def _even(values: list[int], within: int) -> int | None:
+    """The distance between ``values`` when it is always the same, also over the end."""
+    step = within // len(values)
+    return step if len(values) > 1 and values == list(range(0, within, step)) else None
+
+
+def _weekdays(days: frozenset[int]) -> str:
+    if days == {1, 2, 3, 4, 5}:
+        return "on weekdays"
+    # A week starts on Monday here.
+    return f"every {_listed([_DAY_NAMES[day] for day in sorted(days, key=lambda day: day or 7)])}"
+
+
+def _listed(words: list[str]) -> str:
+    return " and ".join(filter(None, (", ".join(words[:-1]), words[-1])))

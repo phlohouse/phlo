@@ -2,10 +2,12 @@
 import * as React from 'react'
 import { getActivityRuns } from '@/lib/data/api/activity'
 import { formatJobLabel } from '@/lib/utils'
+import { useJobName } from '@/components/pipelines/job-name'
 import { errorWords, listed, tableName } from '@/lib/words'
 import { Badge } from '@/components/ui/badge'
 import type { MarkTone } from '@/components/ui/marks'
 import type { ActivityRun, RunState } from '@/lib/data/api/activity'
+import type { NameOfJob } from '@/components/pipelines/job-name'
 
 export const stateLabel: Record<RunState, string> = {
   worked: 'Worked',
@@ -38,15 +40,22 @@ export const entryId = ({ run_id, backfill }: ActivityRun) =>
   backfill?.id ?? run_id
 
 /** What a run was for: its tables when it has some, and its job otherwise. */
-export function runName(run: {
-  tables: Array<string>
-  table_count: number
-  job_id: string
-}) {
+export function runName(
+  run: {
+    tables: Array<string>
+    table_count: number
+    job_id: string
+  },
+  nameOf: NameOfJob = formatJobLabel,
+) {
   return run.tables.length
     ? listed(run.tables.map(tableName), run.table_count)
-    : formatJobLabel(run.job_id)
+    : nameOf(run.job_id)
 }
+
+export const RunName = ({ run }: { run: Parameters<typeof runName>[0] }) => (
+  <>{runName(run, useJobName())}</>
+)
 
 type RunsQuery = Parameters<typeof getActivityRuns>[0]['data']
 type FirstRuns = { items: Array<ActivityRun>; next_cursor: string | null }

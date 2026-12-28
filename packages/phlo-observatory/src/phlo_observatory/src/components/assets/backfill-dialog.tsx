@@ -1,7 +1,7 @@
 /** Collects and validates an asset backfill request. */
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
-import { formatJobLabel } from '@/lib/utils'
+import { useJobName } from '@/components/pipelines/job-name'
 import { errorWords } from '@/lib/words'
 import { backfillAsset } from '@/lib/data/api/assets'
 import { Mono } from '@/components/phlo/status'
@@ -137,6 +137,7 @@ function NamedPartsDialog({
       submitting.current = false
     }
   }
+  const nameOf = useJobName()
   const locked = key.current !== null || state.kind === 'pending'
   return (
     <Dialog
@@ -171,7 +172,7 @@ function NamedPartsDialog({
                       onValueChange={setJob}
                       options={jobs.map((name) => ({
                         value: name,
-                        label: formatJobLabel(name),
+                        label: nameOf(name),
                       }))}
                     />
                   </Field>

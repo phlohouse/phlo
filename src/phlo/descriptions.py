@@ -1,4 +1,4 @@
-"""What people say about the project's tables, in ``descriptions/*.yml``.
+"""What people say about the project's tables and jobs, in ``descriptions/*.yml``.
 
 One file says what a table and its columns are, who looks after it, and when it is late::
 
@@ -15,6 +15,13 @@ such as dbt's YAML, keeps the words there instead
 (:meth:`~phlo.plugins.base.transformation_provider.TransformationProviderPlugin.plan_descriptions`).
 The owner and the limit stay here, where phlo reads them at once and no model has to be
 built again.
+
+A file can be about a job instead, and say what people call it. ``job`` is the id that the
+job has in its address in Observatory::
+
+    job: schedule_0_6_*_*_*
+    name: Nightly shop load
+    description: Loads yesterday's orders and builds the reports on them.
 """
 
 from __future__ import annotations
@@ -37,6 +44,9 @@ from phlo.yaml_writer import dump_yaml
 logger = get_logger(__name__)
 
 FOLDER = "descriptions"
+JOB_FOLDER = f"{FOLDER}/jobs"
+# It stands in lists, beside how the job went.
+LONGEST_JOB_NAME = 120
 _FILE_NAME = re.compile(r"[^a-z0-9_.-]+")
 
 
@@ -50,6 +60,23 @@ class _File(BaseModel):
     # It is late after this many hours without a load.
     freshness_hours: int | None = Field(default=None, ge=1, strict=True)
     columns: dict[str, str | None] = Field(default_factory=dict)
+
+
+class _JobFile(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    job: str = Field(min_length=1)
+    name: str | None = Field(default=None, max_length=LONGEST_JOB_NAME)
+    description: str | None = None
+
+
+@dataclass(frozen=True)
+class DescribedJob:
+    """What the project says about one job."""
+
+    path: str
+    name: str | None = None
+    description: str | None = None
 
 
 @dataclass(frozen=True)
@@ -69,7 +96,25 @@ class Described:
 
 
 _Signature = tuple[tuple[str, int, int], ...]
-_kept: dict[Path, tuple[_Signature, dict[str, Described]]] = {}
+
+
+@dataclass(frozen=True)
+class _Said:
+    """Everything in the folder: tables by their name in lower case, and jobs by their id."""
+
+    tables: dict[str, Described] = field(default_factory=dict)
+    jobs: dict[str, DescribedJob] = field(default_factory=dict)
+
+    def add(self, about: str, said: Described | DescribedJob) -> Described | DescribedJob | None:
+        """Keep it, or give back the one that is about the same thing."""
+        if isinstance(said, DescribedJob):
+            there = self.jobs.setdefault(about, said)
+        else:
+            there = self.tables.setdefault(about.lower(), said)
+        return None if there is said else there
+
+
+_kept: dict[Path, tuple[_Signature, _Said]] = {}
 
 
 def read_descriptions(root: Path) -> dict[str, Described]:
@@ -77,21 +122,28 @@ def read_descriptions(root: Path) -> dict[str, Described]:
 
     Raises :class:`PhloConfigError` with the file that is not right.
     """
-    found: dict[str, Described] = {}
+    found = _Said()
     for path in _files(root):
-        described = _read(root, path)
-        name = described[0].lower()
-        if name in found:
+        name, said = _read(root, path)
+        if there := found.add(name, said):
             raise PhloConfigError(
                 message=f"{name} is described in two files",
-                suggestions=[f"Keep one of {found[name].path} and {described[1].path}"],
+                suggestions=[f"Keep one of {there.path} and {said.path}"],
             )
-        found[name] = described[1]
-    return found
+    return found.tables
 
 
 def project_descriptions(root: Path) -> dict[str, Described]:
-    """Every description that can be read. A file with a mistake is left out and logged."""
+    """Every table's description that can be read. A file with a mistake is left out and logged."""
+    return _said(root).tables
+
+
+def project_jobs(root: Path) -> dict[str, DescribedJob]:
+    """What the project says about its jobs, by their id, as far as it can be read."""
+    return _said(root).jobs
+
+
+def _said(root: Path) -> _Said:
     root = root.resolve()
     files = _files(root)
     signature = tuple(
@@ -100,14 +152,14 @@ def project_descriptions(root: Path) -> dict[str, Described]:
     kept = _kept.get(root)
     if kept is not None and kept[0] == signature:
         return kept[1]
-    found: dict[str, Described] = {}
+    found = _Said()
     for path in files:
         try:
-            name, described = _read(root, path)
+            name, said = _read(root, path)
         except PhloConfigError as exc:
             logger.warning("description_unreadable", file=str(path), reason=str(exc))
             continue
-        found.setdefault(name.lower(), described)
+        found.add(name, said)
     _kept[root] = (signature, found)
     return found
 
@@ -156,6 +208,41 @@ def plan_words(root: Path, several: Sequence[WordsFor]) -> list[PlannedFile]:
     return planned
 
 
+def plan_job_words(
+    root: Path, job: str, *, name: str | None = None, description: str | None = None
+) -> list[PlannedFile]:
+    """The file that says it about a job. An empty text takes the old one away.
+
+    Raises :class:`PhloConfigError` when it takes a hand edit.
+    """
+    now = project_jobs(root).get(job)
+    given = {
+        key: text
+        for key, text in {"name": name, "description": description}.items()
+        if text is not None
+    }
+    if now is None:
+        content = {"job": job, **{key: text for key, text in given.items() if text}}
+        if len(content) == 1:
+            return []
+        return [PlannedFile(_new_job_file(root, job), dump_yaml(content))]
+    text = (root / now.path).read_text(encoding="utf-8")
+    edits = [Put([key], text or None) for key, text in given.items() if text or getattr(now, key)]
+    try:
+        return [PlannedFile(now.path, edit(text, edits))]
+    except YamlNotEditable as exc:
+        raise PhloConfigError(
+            message=f"The name of {job} could not be written", suggestions=[str(exc)]
+        ) from exc
+
+
+def _new_job_file(root: Path, job: str) -> str:
+    """A file that is free. Two schedules can differ only in signs that a file name leaves out."""
+    stem = _FILE_NAME.sub("_", job.lower()).strip("._-") or "job"
+    names = (f"{JOB_FOLDER}/{stem}{number}.yml" for number in ("", *map(str, range(2, 1000))))
+    return next(name for name in names if not (root / name).exists())
+
+
 def _planned(root: Path, words: WordsFor, now: Described | None) -> PlannedFile:
     if now is None:
         name = _FILE_NAME.sub("_", words.table.lower()).strip("._-") or "table"
@@ -197,10 +284,12 @@ def _files(root: Path) -> list[Path]:
     )
 
 
-def _read(root: Path, path: Path) -> tuple[str, Described]:
+def _read(root: Path, path: Path) -> tuple[str, Described | DescribedJob]:
     shown = path.relative_to(root).as_posix()
     try:
-        file = _File.model_validate(load_yaml(path.read_text(encoding="utf-8")) or {})
+        data = load_yaml(path.read_text(encoding="utf-8")) or {}
+        about_a_job = isinstance(data, dict) and "job" in data
+        file = (_JobFile if about_a_job else _File).model_validate(data)
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
         raise PhloConfigError(message=f"{shown} could not be read", suggestions=[str(exc)]) from exc
     except ValidationError as exc:
@@ -209,6 +298,8 @@ def _read(root: Path, path: Path) -> tuple[str, Described]:
         raise PhloConfigError(
             message=f"{shown} is not right", suggestions=[f"{where}: {first['msg']}"]
         ) from exc
+    if isinstance(file, _JobFile):
+        return file.job, DescribedJob(shown, file.name or None, file.description or None)
     columns = {name.lower(): text for name, text in file.columns.items() if text}
     return file.table, Described(
         shown, file.description or None, columns, file.owner or None, file.freshness_hours
@@ -217,11 +308,15 @@ def _read(root: Path, path: Path) -> tuple[str, Described]:
 
 __all__ = [
     "FOLDER",
+    "LONGEST_JOB_NAME",
     "Described",
+    "DescribedJob",
     "PlannedFile",
     "WordsFor",
     "described",
+    "plan_job_words",
     "plan_words",
     "project_descriptions",
+    "project_jobs",
     "read_descriptions",
 ]
