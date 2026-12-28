@@ -51,9 +51,12 @@ def test_proxy_auth_rejects_expired_and_future_timestamps_and_defaults_remote_ad
         )
 
     now = datetime.now(UTC).timestamp()
-    assert provider._verify_proxy_signature(make_req(now)) is True
-    assert provider._verify_proxy_signature(make_req(now - 301)) is False
-    assert provider._verify_proxy_signature(make_req(now + 301)) is False
+    ok = provider.authenticate(make_req(now))
+    assert ok.authenticated is True
+    assert ok.principal is not None
+    assert ok.principal.subject == "alice"
+    assert provider.authenticate(make_req(now - 301)).authenticated is False
+    assert provider.authenticate(make_req(now + 301)).authenticated is False
 
     # remote_addr=None falls back to "unknown" when proxy check is bypassed.
     open_provider = authentication.ProxyAuthenticationProvider(shared_secret=secret)
@@ -165,10 +168,10 @@ def test_rbac_compilers_backend_names_statements_unquote_and_starting_rules() ->
     assert rbac_statements._unquoted('"orders"') == "orders"
 
     # Starting rule policy_id omits kind when "*".
-    star = rbac_starting_rules._rule("analyst", "trino", "orders", "*", "SELECT", 0)
-    typed = rbac_starting_rules._rule("analyst", "trino", "orders", "table", "SELECT", 0)
-    assert star["policy_id"] == "starting-analyst-trino-orders-0"
-    assert typed["policy_id"] == "starting-analyst-trino-orders-table-0"
+    star = rbac_starting_rules._rule("analyst", "trino", "dataset.read", "*", "orders", 0)
+    typed = rbac_starting_rules._rule("analyst", "trino", "dataset.read", "table", "orders", 0)
+    assert star["policy_id"] == "starting-analyst-trino-dataset-read-0"
+    assert typed["policy_id"] == "starting-analyst-trino-dataset-read-table-0"
 
 
 def test_project_secrets_missing_key_raises_and_cli_hides_secret_input(
@@ -191,8 +194,9 @@ def test_project_secrets_missing_key_raises_and_cli_hides_secret_input(
     with pytest.raises(project_secrets.SecretsUnavailableError):
         project_secrets._decrypt(enc, phlo_dir)
 
-    # phlo secrets set prompts with hide_input=True and confirmation_prompt=True.
+    # phlo secrets set prompts with hide_input=True and confirmation_prompt=True and stores the value.
     prompt_kwargs: list[dict[str, Any]] = []
+    written_items: list[dict[str, str]] = []
     monkeypatch.setattr(secrets_cmd, "_phlo_dir", lambda: phlo_dir)
     monkeypatch.setattr(
         secrets_cmd,
@@ -200,11 +204,15 @@ def test_project_secrets_missing_key_raises_and_cli_hides_secret_input(
         lambda *a, **kw: prompt_kwargs.append(kw) or "super-secret",
     )
     monkeypatch.setattr(
-        secrets_cmd.store, "update_project_secrets", lambda d, items: d / "secrets.sops.env"
+        secrets_cmd.store,
+        "update_project_secrets",
+        lambda d, items: written_items.append(dict(items)) or (d / "secrets.sops.env"),
     )
     res = CliRunner().invoke(secrets_cmd.secrets_group, ["set", "API_KEY"])
     assert res.exit_code == 0
     assert prompt_kwargs and prompt_kwargs[0].get("hide_input") is True
+    assert prompt_kwargs[0].get("confirmation_prompt") is True
+    assert written_items == [{"API_KEY": "super-secret"}]
 
 
 def test_jwt_mutually_exclusive_secret_jwks_and_issuer_verification() -> None:
@@ -279,22 +287,133 @@ def test_oidc_principal_none_groups_and_oversized_jwks_rejected(
         validator._fetch_signing_keys()
 
 
-def test_service_identity_token_format_and_caller_check() -> None:
-    empty_creds = service_identity.ServiceIdentityCredentials({})
+def test_service_identity_scoped_token_validation_guards() -> None:
+    key = service_identity.WorkloadKey(
+        kid="k1",
+        secret="workload-signing-secret-32-bytes!",
+        state=service_identity.WorkloadKeyState.ACTIVE,
+        activated_at=0,
+    )
+    ring = service_identity.WorkloadKeyRing(
+        caller="worker",
+        audience="api",
+        scp=("read",),
+        keys={"k1": key},
+    )
+    creds = service_identity.ServiceIdentityCredentials({("worker", "api"): ring})
+    now = 1_700_000_000
 
-    class _Nonces:
-        def consume(self, nonce: str, expires_at: int) -> bool:
+    class _TrackingNonces:
+        def __init__(self) -> None:
+            self.seen: set[str] = set()
+
+        def consume(self, nonce: str, *, expires_at: datetime) -> bool:
+            if nonce in self.seen:
+                return False
+            self.seen.add(nonce)
             return True
 
-    nonces = _Nonces()
+    nonces = _TrackingNonces()
+    token = service_identity.create_scoped_service_token(
+        caller="worker",
+        audience="api",
+        scp=("read",),
+        credentials=creds,
+        now=now,
+    )
+
+    # Positive control: valid token accepted once.
+    assert (
+        service_identity.validate_scoped_service_token(
+            token,
+            expected_audience="api",
+            allowed_caller="worker",
+            expected_scp=("read",),
+            credentials=creds,
+            nonce_store=nonces,
+            now=now,
+        )
+        == "worker"
+    )
+    # Replayed nonce is rejected.
+    assert (
+        service_identity.validate_scoped_service_token(
+            token,
+            expected_audience="api",
+            allowed_caller="worker",
+            expected_scp=("read",),
+            credentials=creds,
+            nonce_store=nonces,
+            now=now,
+        )
+        is None
+    )
+
+    # Fresh token rejected for wrong caller, wrong audience, wrong scope, expired, or future.
+    fresh = service_identity.create_scoped_service_token(
+        caller="worker",
+        audience="api",
+        scp=("read",),
+        credentials=creds,
+        now=now,
+    )
+    assert (
+        service_identity.validate_scoped_service_token(
+            fresh,
+            expected_audience="api",
+            allowed_caller="other-caller",
+            expected_scp=("read",),
+            credentials=creds,
+            nonce_store=_TrackingNonces(),
+            now=now,
+        )
+        is None
+    )
+    assert (
+        service_identity.validate_scoped_service_token(
+            fresh,
+            expected_audience="other-api",
+            allowed_caller="worker",
+            expected_scp=("read",),
+            credentials=creds,
+            nonce_store=_TrackingNonces(),
+            now=now,
+        )
+        is None
+    )
+    assert (
+        service_identity.validate_scoped_service_token(
+            fresh,
+            expected_audience="api",
+            allowed_caller="worker",
+            expected_scp=("write",),
+            credentials=creds,
+            nonce_store=_TrackingNonces(),
+            now=now,
+        )
+        is None
+    )
+    assert (
+        service_identity.validate_scoped_service_token(
+            fresh,
+            expected_audience="api",
+            allowed_caller="worker",
+            expected_scp=("read",),
+            credentials=creds,
+            nonce_store=_TrackingNonces(),
+            now=now + service_identity.WORKLOAD_TOKEN_MAX_AGE_SECONDS + 100,
+        )
+        is None
+    )
     assert (
         service_identity.validate_scoped_service_token(
             "bad-token",
             expected_audience="api",
             allowed_caller="worker",
             expected_scp=("read",),
-            credentials=empty_creds,
-            nonce_store=nonces,
+            credentials=creds,
+            nonce_store=_TrackingNonces(),
+            now=now,
         )
         is None
     )
@@ -304,8 +423,9 @@ def test_service_identity_token_format_and_caller_check() -> None:
             expected_audience="api",
             allowed_caller="worker",
             expected_scp=("read",),
-            credentials=empty_creds,
-            nonce_store=nonces,
+            credentials=creds,
+            nonce_store=_TrackingNonces(),
+            now=now,
         )
         is None
     )
@@ -359,10 +479,27 @@ def test_oidc_rejects_non_rsa_key_and_personal_data_phone_and_singular_rules() -
 def test_legacy_service_tokens_rejected_in_production_and_regulated_modes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setenv("PHLO_SERVICE_SECRET", "legacy-dev-secret-32-bytes-long!")
+    monkeypatch.setenv("PHLO_ENVIRONMENT", "dev")
+    monkeypatch.delenv("PHLO_REGULATED", raising=False)
+    monkeypatch.setattr(mode, "is_regulated", lambda: False)
+
+    # Positive control: valid current token is accepted in development mode.
+    token = service_identity.create_service_token("api-service")
+    assert service_identity.validate_service_token(token) == "api-service"
+
+    # Production environment rejects both creation and validation of the valid token.
     monkeypatch.setenv("PHLO_ENVIRONMENT", "production")
     with pytest.raises(RuntimeError, match="development-only"):
         service_identity.create_service_token("api-service")
-    assert service_identity.validate_service_token("api-service:123:nonce:sig") is None
+    assert service_identity.validate_service_token(token) is None
+
+    # Regulated mode rejects both creation and validation even when PHLO_ENVIRONMENT=dev.
+    monkeypatch.setenv("PHLO_ENVIRONMENT", "dev")
+    monkeypatch.setattr(mode, "is_regulated", lambda: True)
+    with pytest.raises(RuntimeError, match="development-only"):
+        service_identity.create_service_token("api-service")
+    assert service_identity.validate_service_token(token) is None
 
 
 def test_rbac_minio_bucket_validation_config_errors_and_person_token_validation(
