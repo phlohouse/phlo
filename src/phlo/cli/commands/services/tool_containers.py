@@ -6,9 +6,11 @@ For a project whose own services are processes; ``container_tools`` changes and 
 from __future__ import annotations
 
 import re
+import socket
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from phlo.cli.commands.services import utils
 from phlo.cli.commands.services.running import running_services
@@ -37,6 +39,7 @@ __all__ = [
     "rendered",
     "running",
     "stack",
+    "telemetry_environment",
     "with_addresses_here",
 ]
 
@@ -92,6 +95,49 @@ def with_addresses_here(
     return {key: _here(value, tools, rendered, env) for key, value in env.items()}
 
 
+def telemetry_environment(root: Path) -> dict[str, str]:
+    """What a command of this project needs to send its telemetry where the services do.
+
+    Without containers, `phlo materialize` runs the assets itself, and not in a service that got
+    these settings when it started. Empty when no tool of the project takes telemetry, and when
+    that tool is not running: a command would wait for it before it ends.
+    """
+    if not (found := rendered(root)):
+        return {}
+    known = ServiceDiscovery().discover()
+    tools = [known[name] for name in names(root)]
+    if not any("telemetry" in tool.client_settings for tool in tools):
+        return {}
+    env = with_addresses_here(utils._load_native_env_overrides(root), tools, found)
+    expand = NativeProcessManager(root)._expand_env_vars
+    values = {
+        key: expand(_here(value, tools, found, env), env)
+        for key, value in _client_settings(["telemetry"], tools).items()
+    }
+    return values if _answers(values.get("OTEL_EXPORTER_OTLP_ENDPOINT", "")) else {}
+
+
+def _answers(address: str) -> bool:
+    """Whether something listens at this address."""
+    parts = urlsplit(address)
+    try:
+        with socket.create_connection((parts.hostname or "", parts.port or 0), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
+def _client_settings(kinds: Iterable[str], tools: Iterable[ServiceDefinition]) -> dict[str, str]:
+    """The settings these tools have for their clients of these kinds, as the tools wrote them."""
+    kinds, values = list(kinds), {}
+    for tool in tools:
+        for kind in kinds:
+            settings = tool.client_settings.get(kind, {})
+            values.update(settings.get("environment", {}))
+            values.update(settings.get("secret_env", {}))
+    return {key: str(value) for key, value in values.items()}
+
+
 def handed_to(
     process: ServiceDefinition,
     tools: Iterable[ServiceDefinition],
@@ -99,21 +145,17 @@ def handed_to(
     env: Mapping[str, str],
 ) -> dict[str, str]:
     """The settings these tools have for ``process``, with their addresses on this computer."""
-    values: dict[str, str] = {}
     roles: dict[str, dict[str, str]] = {}
     tools = list(tools)
     for tool in tools:
         roles.update(tool.provides)
-        for kind in process.client_of:
-            settings = tool.client_settings.get(kind, {})
-            values.update(settings.get("environment", {}))
-            values.update(settings.get("secret_env", {}))
+    values = _client_settings(process.client_of, tools)
     environment = process.compose.get("environment")
     for key, value in (environment if isinstance(environment, dict) else {}).items():
         asked = _ROLE_VALUE.findall(str(value))
         if asked and all(name in roles.get(role, {}) for role, name in asked):
             values[key] = _ROLE_VALUE.sub(lambda m: roles[m.group(1)][m.group(2)], str(value))
-    return {key: _here(str(value), tools, rendered, env) for key, value in values.items()}
+    return {key: _here(value, tools, rendered, env) for key, value in values.items()}
 
 
 def _here(

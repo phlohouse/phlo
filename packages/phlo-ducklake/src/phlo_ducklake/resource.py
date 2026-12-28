@@ -351,7 +351,7 @@ class DuckLakeResource:
             _record_commit(
                 conn, self.settings, name, mode, added=len(incoming), removed=rows_deleted
             )
-        logger.info(f"ducklake_{mode}_completed", table_name=str(name), **result)
+        logger.debug(f"ducklake_{mode}_completed", table_name=str(name), **result)
         return result
 
     def append_parquet(

@@ -444,6 +444,15 @@ class TestDevEnvironment:
         assert prepared is not None
         assert prepared[1]["PORT"] == "4100"
 
+    def test_each_process_has_its_own_name_in_logs_and_traces(self, tmp_path: Path) -> None:
+        """Without one, every process of a project is "phlo"."""
+        mgr = NativeProcessManager(tmp_path)
+        svc = _svc("api", dev={"command": ["api"]})
+        for project, name in (({}, "api"), ({"PHLO_SERVICE_NAME": "mine"}, "mine")):
+            prepared = mgr._prepare_service_start(svc, project)
+            assert prepared is not None
+            assert prepared[1]["PHLO_SERVICE_NAME"] == name
+
     def test_unset_required_value_refuses_to_start(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:

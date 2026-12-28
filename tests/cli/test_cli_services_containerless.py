@@ -580,6 +580,27 @@ def test_a_tool_runs_in_a_container_beside_the_processes(project: Path, engine: 
     assert not (project / ".phlo" / "docker-compose.yml").exists()
 
 
+def test_a_command_gets_the_telemetry_settings_that_the_services_get(
+    project: Path, engine: _Engine, services
+) -> None:
+    """`phlo materialize` runs the assets itself here, and not in a service that has them."""
+    assert tool_containers.telemetry_environment(project) == {}
+    assert _phlo("services", "add", "notes").exit_code == 0
+    assert tool_containers.telemetry_environment(project) == {}
+
+    endpoint = {"OTEL_EXPORTER_OTLP_ENDPOINT": "http://notes:80"}
+    services["notes"].client_settings["telemetry"] = {"environment": endpoint}
+    # Nothing listens there: the command would wait for it before it ends.
+    assert tool_containers.telemetry_environment(project) == {}
+    with socket.create_server(("127.0.0.1", 0)) as listening:
+        port = listening.getsockname()[1]
+        services["notes"].compose["ports"] = [f"{port}:80"]
+        assert _phlo("services", "add", "notes").exit_code == 0
+        given = tool_containers.telemetry_environment(project)
+
+    assert given["OTEL_EXPORTER_OTLP_ENDPOINT"].endswith(f":{port}")
+
+
 def test_a_process_that_only_names_a_tool_restarts_with_it(
     project: Path, engine: _Engine, services
 ) -> None:

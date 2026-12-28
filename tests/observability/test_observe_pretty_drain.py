@@ -44,7 +44,10 @@ def _reset(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _drain_names() -> list[str]:
     runtime = observe_core.runtime.get_runtime()
-    return sorted(getattr(drain, "name", "?") for drain in runtime.drains)
+    names = sorted(getattr(drain, "name", "?") for drain in runtime.drains)
+    # Every runtime also tells the hook bus about ended work.
+    assert names.pop() == "work"
+    return names
 
 
 def test_pretty_via_observe_drains(monkeypatch: pytest.MonkeyPatch) -> None:

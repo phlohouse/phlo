@@ -65,7 +65,7 @@ class ServiceDiscovery:
         if refresh:
             _emit_service_discovery_signal(
                 event_name="service_discovery_refresh_requested",
-                level="info",
+                level="debug",
                 services_dir=self.services_dir,
                 cached_service_count=len(self._services),
                 cache_loaded=self._loaded,
@@ -119,7 +119,7 @@ class ServiceDiscovery:
         self._loaded = True
         _emit_service_discovery_signal(
             event_name="service_discovery_completed",
-            level="info",
+            level="debug",
             services_dir=self.services_dir,
             service_count=len(self._services),
             plugin_service_count=plugin_service_count,

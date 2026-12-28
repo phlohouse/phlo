@@ -25,7 +25,24 @@ def test_clickstack_service_definition() -> None:
     assert "${CLICKSTACK_OTLP_GRPC_PORT:-14317}:4317" in defn["compose"]["ports"]
     assert "${CLICKSTACK_OTLP_HTTP_PORT:-14318}:4318" in defn["compose"]["ports"]
     assert "clickstack-data:/var/lib/clickhouse" in defn["compose"]["volumes"]
+    assert "clickstack-accounts:/data/db" in defn["compose"]["volumes"]
     assert "./volumes/clickstack:/var/lib/clickhouse" not in defn["compose"]["volumes"]
+
+
+def test_a_sign_in_ends_on_the_address_that_the_browser_can_open() -> None:
+    """The image's own default is the port inside the container, where a browser finds nothing."""
+    defn = ClickStackServicePlugin().service_definition
+
+    assert defn["compose"]["environment"]["FRONTEND_URL"] == (
+        "${CLICKSTACK_PUBLIC_URL:-http://localhost:${CLICKSTACK_PORT:-18080}}"
+    )
+
+
+def test_clickstack_is_ready_only_when_it_takes_telemetry() -> None:
+    """The page answers first, and what is sent before the collector listens is lost."""
+    healthcheck = ClickStackServicePlugin().service_definition["compose"]["healthcheck"]["test"]
+
+    assert healthcheck[-2:] == ["http://127.0.0.1:8080", "http://127.0.0.1:13133"]
 
 
 def test_clickstack_accepts_telemetry_from_the_first_start() -> None:

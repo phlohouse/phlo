@@ -32,6 +32,7 @@ from phlo.cli.commands.services.tool_use import refuse_no_use
 from phlo.cli.commands.services.utils import (
     _emit_service_lifecycle_events,
     _get_service_overrides,
+    _load_native_env_overrides,
     _load_native_state,
     _run_service_hooks,
     _save_native_state,
@@ -43,9 +44,6 @@ from phlo.cli.output import (
 )
 from phlo.config.layout import env_defaults_path
 from phlo.config.project_file import read_project_document
-from phlo.config.project_secrets import (
-    project_env_layers,
-)
 from phlo.logging import get_logger
 from phlo.plugins.compose.native import forget_stopped, note_stopped, stopped_processes
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
@@ -244,18 +242,6 @@ def running_ports(root: Path) -> dict[str, dict]:
         name: {"status": "running", "ports": []}
         for name in sorted({*running(root), *tool_containers.running(root)})
     }
-
-
-def _load_native_env_overrides(project_root: Path) -> dict[str, str]:
-    """Load project env values for native service subprocesses.
-
-    A variable exported in the shell wins over the project's files, as it does in Compose.
-    """
-    env_values: dict[str, str] = {}
-    for _, values in project_env_layers(project_root / ".phlo"):
-        for key, value in values.items():
-            env_values[key.strip()] = os.environ.get(key.strip(), value)
-    return env_values
 
 
 def _native_service_environment(project_root: Path) -> dict[str, dict[str, str]]:

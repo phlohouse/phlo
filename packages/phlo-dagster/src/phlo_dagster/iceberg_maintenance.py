@@ -553,7 +553,7 @@ iceberg_maintenance_schedule = dg.ScheduleDefinition(
 
 def get_maintenance_definitions() -> dg.Definitions:
     """Return Dagster definitions for Iceberg maintenance, for merging into a project."""
-    logger.info(
+    logger.debug(
         "dagster_iceberg_maintenance_definitions_built",
         job_count=4,
         schedule_count=1,

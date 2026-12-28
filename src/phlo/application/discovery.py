@@ -202,7 +202,7 @@ def capabilities_discovered() -> bool:
 
 def _discover_capabilities(authentication: bool) -> list[str]:
     """Register everything, and return what had to be left out while only looking."""
-    logger.info("capability_discovery_started")
+    logger.debug("capability_discovery_started")
     if authentication:
         register_default_authentication_providers()
     from phlo.config.project import _default_project_root
@@ -234,7 +234,7 @@ def _discover_capabilities(authentication: bool) -> list[str]:
     # Last: a file's format follows the destinations installed.
     register_table_exports(_default_project_root())
 
-    logger.info(
+    logger.debug(
         "capability_discovery_completed",
         asset_provider_count=provider_counts["asset_provider"],
         resource_provider_count=provider_counts["resource_provider"],

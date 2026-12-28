@@ -1313,3 +1313,32 @@ def test_a_table_that_is_not_there_is_named_without_a_traceback(monkeypatch, com
     assert result.exit_code == 1
     assert "There is no table raw.nope" in result.output
     assert not result.exception or isinstance(result.exception, SystemExit)
+
+
+def test_a_load_without_a_quality_schema_is_no_warning(monkeypatch) -> None:
+    """A load may have no schema, or keep it beside the load: nothing failed."""
+    said: list[tuple[str, str]] = []
+    asset = SimpleNamespace(
+        key="dlt_orders", tags={"asset_type": "ingestion"}, metadata={"table_name": "raw.orders"}
+    )
+    found = {"schema_migrator": [SimpleNamespace(name="iceberg")], "asset": [asset]}
+    monkeypatch.setattr(
+        schema_migrate_commands,
+        "get_capability_registry",
+        lambda: SimpleNamespace(list=found.__getitem__),
+    )
+    monkeypatch.setattr(schema_migrate_commands, "discover_capabilities", lambda: None)
+    monkeypatch.setattr(schema_migrate_commands, "_resolve_migrator", lambda: found)
+    monkeypatch.setattr(schema_migrate_commands, "_resolve_extractor", lambda: found)
+    monkeypatch.setattr(schema_migrate_commands, "_find_native_schema", lambda *_args: None)
+    monkeypatch.setattr(
+        schema_migrate_commands,
+        "logger",
+        SimpleNamespace(
+            debug=lambda event, **_: said.append(("debug", event)),
+            warning=lambda event, **_: said.append(("warning", event)),
+        ),
+    )
+
+    assert schema_migrate_commands.refresh_contracts_for_selection(selection="dlt_orders") == 0
+    assert said == [("debug", "schema_contract_refresh_skipped_no_schema")]

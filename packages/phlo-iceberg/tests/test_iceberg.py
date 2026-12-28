@@ -131,7 +131,7 @@ class TestCatalogOperations:
         create_namespace("raw")  # Should not raise
         assert mock_catalog.create_namespace.call_count == 2
         mock_logger.warning.assert_not_called()
-        mock_logger.info.assert_any_call(
+        mock_logger.debug.assert_any_call(
             "iceberg_catalog_create_namespace_exists",
             namespace="raw",
             ref="main",
@@ -151,7 +151,7 @@ class TestCatalogOperations:
 
         create_namespace("raw")
 
-        mock_logger.info.assert_any_call(
+        mock_logger.debug.assert_any_call(
             "iceberg_catalog_create_namespace_exists",
             namespace="raw",
             ref="main",

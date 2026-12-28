@@ -357,14 +357,14 @@ def inject_metadata_columns(
 
     arrow_table = pq.read_table(str(parquet_path))
     num_rows = len(arrow_table)
-    logger.info(
+    logger.debug(
         "dlt_metadata_injection_started",
         parquet_path=str(parquet_path),
         row_count=num_rows,
     )
 
     if log is not None:
-        log.info(f"Injecting metadata columns into {num_rows} rows")
+        log.debug(f"Injecting metadata columns into {num_rows} rows")
 
     ingested_at = datetime.now(UTC)
 
@@ -385,7 +385,7 @@ def inject_metadata_columns(
         log.debug(
             "Added _phlo_row_id, _phlo_ingested_at, _phlo_partition_date, _phlo_run_id columns"
         )
-    logger.info(
+    logger.debug(
         "dlt_metadata_injection_finished",
         parquet_path=str(parquet_path),
         row_count=num_rows,
@@ -428,14 +428,14 @@ def validate_with_pandera(
     from pandera.engines import pandas_engine
 
     try:
-        logger.info(
+        logger.debug(
             "dlt_pandera_validation_started",
             schema_name=schema_class.__name__,
             record_count=len(data),
             strict=strict,
             column_mapping_provided=column_mapping is not None,
         )
-        context.log.info(f"Validating {len(data)} records with {schema_class.__name__}")
+        context.log.debug(f"Validating {len(data)} records with {schema_class.__name__}")
 
         df = pd.DataFrame(data)
 
@@ -456,8 +456,8 @@ def validate_with_pandera(
                 )
 
         schema_class.validate(df, lazy=True)
-        context.log.info("Pandera validation passed")
-        logger.info(
+        context.log.debug("Pandera validation passed")
+        logger.debug(
             "dlt_pandera_validation_passed",
             schema_name=schema_class.__name__,
             record_count=len(data),
@@ -699,7 +699,7 @@ def stage_to_parquet(
 
     """
     start_time = time.time()
-    logger.info(
+    logger.debug(
         "dlt_stage_to_parquet_started",
         pipeline_name=getattr(pipeline, "pipeline_name", ""),
     )
@@ -774,9 +774,9 @@ def stage_to_parquet(
             )
 
     elapsed = time.time() - start_time
-    log.info(f"DLT staging completed in {elapsed:.2f}s")
+    log.debug(f"DLT staging completed in {elapsed:.2f}s")
     log.debug(f"Parquet staged to {len(parquet_paths)} files")
-    logger.info(
+    logger.debug(
         "dlt_stage_to_parquet_finished",
         pipeline_name=getattr(pipeline, "pipeline_name", ""),
         parquet_path_count=len(parquet_paths),
@@ -1160,7 +1160,7 @@ def _combine_staged_parquet(parquet_paths: list[Path]) -> list[Path]:
                 if field.name not in table.schema.names:
                     table = table.append_column(field, pa.nulls(len(table), type=field.type))
             writer.write_table(table.select(schema.names).cast(schema))
-    logger.info(
+    logger.debug(
         "dlt_staged_parquet_combined",
         parquet_path_count=len(parquet_paths),
         combined_path=str(combined),
@@ -1315,7 +1315,7 @@ def merge_to_table_store(
             ),
         ),
     )
-    logger.info(
+    logger.debug(
         "dlt_merge_to_table_store_started",
         table_name=table_name,
         branch_name=branch_name,
@@ -1324,7 +1324,7 @@ def merge_to_table_store(
         merge_config_keys=sorted(merge_config.keys()),
     )
 
-    log.info(f"Ensuring destination table {table_name} exists on branch {branch_name}...")
+    log.debug(f"Ensuring destination table {table_name} exists on branch {branch_name}...")
     table_schema = _table_schema_for_write(table_store, table_config)
     table_store.ensure_table(
         table_name=table_name,
@@ -1359,7 +1359,7 @@ def merge_to_table_store(
     merge_metrics = {"rows_inserted": 0, "rows_deleted": 0}
 
     if merge_strategy == "append":
-        log.info(f"Appending data to destination table on branch {branch_name}...")
+        log.debug(f"Appending data to destination table on branch {branch_name}...")
         for parquet_path in coerced_parquet_paths:
             file_metrics = table_store.append_parquet(
                 table_name=table_name,
@@ -1384,7 +1384,7 @@ def merge_to_table_store(
         )
         log.info(f"Replaced {table_name} with {merge_metrics['rows_inserted']} rows")
     else:
-        log.info(
+        log.debug(
             f"Merging data to destination table on branch {branch_name} (idempotent upsert)..."
         )
         write_kwargs: dict[str, Any] = {
@@ -1412,7 +1412,7 @@ def merge_to_table_store(
             f"Merged {merge_metrics['rows_inserted']} rows to {table_name} "
             + f"(deleted {merge_metrics['rows_deleted']} existing duplicates)"
         )
-    logger.info(
+    logger.debug(
         "dlt_merge_to_table_store_finished",
         table_name=table_name,
         merge_strategy=merge_strategy,

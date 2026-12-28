@@ -7,6 +7,7 @@ configuration parameters, and error handling.
 
 import hashlib
 import json
+import logging
 from datetime import datetime
 from types import SimpleNamespace
 from typing import Any
@@ -292,7 +293,7 @@ def test_blessed_decorator_persists_runtime_correlation(monkeypatch, tmp_path) -
         partition_key="2026-07-13",
         tags={"phlo/project_id": "project-decorated", "phlo/attempt": "2"},
         resources={},
-        logger=SimpleNamespace(info=lambda *args, **kwargs: None),
+        logger=logging.getLogger("test"),
     )
 
     list(get_ingestion_assets()[0].run.fn(runtime))

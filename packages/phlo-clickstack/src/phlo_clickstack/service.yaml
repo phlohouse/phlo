@@ -53,7 +53,8 @@ compose:
   # The image's own entrypoint, explicit so the secret_env wrapper can run it.
   entrypoint: ["sh", "/etc/local/entry.sh"]
   environment:
-    FRONTEND_URL: ${CLICKSTACK_PUBLIC_URL:-}
+    # Where it sends a browser after a sign-in. Its own default is the port inside the container.
+    FRONTEND_URL: ${CLICKSTACK_PUBLIC_URL:-http://localhost:${CLICKSTACK_PORT:-18080}}
   ports:
     - "${CLICKSTACK_PORT:-18080}:8080"
     - "${CLICKSTACK_HTTP_PORT:-18123}:8123"
@@ -62,7 +63,11 @@ compose:
     - "${CLICKSTACK_OTLP_HTTP_PORT:-14318}:4318"
   volumes:
     - clickstack-data:/var/lib/clickhouse
+    # The accounts, dashboards and saved searches people make in it.
+    - clickstack-accounts:/data/db
     - ./clickstack/conf/phlo-users.xml:/etc/clickhouse-server/users.d/phlo-users.xml:ro
+  # The page, and the part that takes in what services send: it comes up later, and what they
+  # send before that is lost.
   healthcheck:
     test:
       [
@@ -72,6 +77,7 @@ compose:
         "--tries=1",
         "--spider",
         "http://127.0.0.1:8080",
+        "http://127.0.0.1:13133",
       ]
     interval: 10s
     timeout: 5s

@@ -48,6 +48,7 @@ from phlo.config.project import (
 )
 from phlo.config.project import load_project_model, runs_without_containers
 from phlo.config.project_file import read_project_document
+from phlo.config.project_secrets import project_env_layers
 from phlo.config.query_auth import QUERY_AUTH_ENV, project_query_auth_enabled
 from phlo.config.tls import TLS_ENABLED_ENV, project_tls_enabled
 from phlo.config_schema import KERNEL_NETWORK_MODES
@@ -1772,3 +1773,15 @@ def report_replaced_local_edits(edits: list[Any], kept: Path | None) -> None:
 
     for line in describe(edits, kept, Path.cwd()):
         click.echo(line, err=True)
+
+
+def _load_native_env_overrides(project_root: Path) -> dict[str, str]:
+    """Load project env values for native service subprocesses.
+
+    A variable exported in the shell wins over the project's files, as it does in Compose.
+    """
+    env_values: dict[str, str] = {}
+    for _, values in project_env_layers(project_root / ".phlo"):
+        for key, value in values.items():
+            env_values[key.strip()] = os.environ.get(key.strip(), value)
+    return env_values

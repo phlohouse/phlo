@@ -182,7 +182,7 @@ def wap_candidate_cleanup_sensor(context: dg.SensorEvaluationContext):
 
 def get_wap_definitions() -> dg.Definitions:
     """Return Dagster definitions for the WAP lifecycle sensors."""
-    logger.info("dagster_wap_definitions_built", sensor_count=3)
+    logger.debug("dagster_wap_definitions_built", sensor_count=3)
     return dg.Definitions(
         sensors=[
             wap_auto_promotion_sensor,

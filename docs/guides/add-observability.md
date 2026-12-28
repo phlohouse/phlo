@@ -27,7 +27,7 @@ In your project's folder:
 uv run phlo services add clickstack
 ```
 
-Dagster and the Phlo API now send their data to it. You do not have to set anything else.
+Your runs and the Phlo API now send their data to it. This includes the runs that you start with `phlo materialize`. You do not have to set anything else.
 
 Load something, so that there is data to see:
 
@@ -36,6 +36,10 @@ uv run phlo materialize dlt_events --partition 2025-01-15
 ```
 
 Then open `http://localhost:18080`. The first time, it asks you to create an account. Search for `dlt_events` to find the run you just made.
+
+Each run, and each step in it, has a line that says how it ended, such as `dlt_events (2025-01-15) finished in 2.3 s, 20 rows`. If a step failed, its line shows the error. Open one of these lines and choose **View Trace** to see the whole run. You see every step, and how long each part of it took.
+
+If your project has a sign-in, you can also see who signed in, and every request that was refused. Each sign-in adds one line. The pages that the person opens do not add more lines. To keep a record of everything that people do, turn on the [audit trail](../reference/auth-and-access.md#record-who-did-what).
 
 You can also query the logs with SQL. This counts the lines from each service:
 

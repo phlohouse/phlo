@@ -137,7 +137,7 @@ def load_project_model(project_root: Path) -> ProjectConfig:
     )
 
     if not config_path.exists():
-        logger.info(
+        logger.debug(
             "project_config_load_completed",
             source="default",
             reason="missing_file",
@@ -168,7 +168,7 @@ def load_project_model(project_root: Path) -> ProjectConfig:
         )
         raise ProjectConfigError(f"Invalid phlo.yaml fields: {fields}") from exc
 
-    logger.info(
+    logger.debug(
         "project_config_load_completed",
         source="file",
         key_count=len(project_config),
@@ -206,7 +206,7 @@ def load_infrastructure_config(project_root: Path) -> InfrastructureConfig:
     try:
         project_config = load_project_config(project_root)
         if not project_config:
-            logger.info(
+            logger.debug(
                 "infrastructure_config_load_completed",
                 source="default",
                 reason="missing_project_config",
@@ -218,7 +218,7 @@ def load_infrastructure_config(project_root: Path) -> InfrastructureConfig:
         infra_config_data = load_project_model(project_root).infrastructure
 
         if not infra_config_data:
-            logger.info(
+            logger.debug(
                 "infrastructure_config_load_completed",
                 source="default",
                 reason="missing_infrastructure_section",
@@ -227,7 +227,7 @@ def load_infrastructure_config(project_root: Path) -> InfrastructureConfig:
             )
             return InfrastructureConfig()
         config = infra_config_data
-        logger.info(
+        logger.debug(
             "infrastructure_config_load_completed",
             source="file",
             services_count=len(config.services),
