@@ -7,16 +7,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { onePane } from '@/lib/panes/arrangement'
 import { PanesContext } from '@/lib/panes/context'
+import { forgetReads } from '@/lib/use-read'
 import { AskLine, FixButton, useSqlWriter } from './ask-line'
 import { AskedDetail } from './asked-detail'
 import { ChatPanel } from './chat'
 import { SuggestedMetrics } from './suggested-metrics'
+import { SuggestedModels, useModelIdeas } from './suggested-models'
 import type { Panes } from '@/lib/panes/context'
 import type {
   Ask,
   Offer,
   RecordedAsk,
   ShownPage,
+  Suggestions,
 } from '@/lib/data/api/assistant'
 import type { HostJob } from '@/lib/data/api/host'
 import type { AgentRequest, RequestStep } from '@/lib/data/api/requests'
@@ -27,6 +30,9 @@ const { api, navigate, assistant } = vi.hoisted(() => ({
     getAsk: vi.fn(),
     stopAsk: vi.fn(),
     addMetrics: vi.fn(),
+    getSuggestions: vi.fn(),
+    settleSuggestions: vi.fn(),
+    startModel: vi.fn(),
     getChats: vi.fn(),
     getChat: vi.fn(),
     deleteChat: vi.fn(),
@@ -104,10 +110,14 @@ vi.mock('@/lib/data/api/requests', async (original) => ({
 vi.mock('@/lib/data/api/changes', async (original) => ({
   ...(await original()),
   getChange: api.getChange,
+  startModel: api.startModel,
 }))
 vi.mock('@/components/ask/assistant', async (original) => ({
   ...(await original()),
   useAssistant: () => assistant,
+}))
+vi.mock('@/components/phlo/action-availability', () => ({
+  useActionPermission: () => ({ allowed: true, reason: null }),
 }))
 vi.mock('@/components/phlo/action-button', () => ({
   ActionButton: ({
@@ -162,6 +172,9 @@ beforeEach(() => {
   assistant.full = false
   assistant.ready = true
   api.stopAsk.mockResolvedValue(undefined)
+  forgetReads()
+  api.getSuggestions.mockResolvedValue({ items: [] })
+  api.settleSuggestions.mockResolvedValue('')
 })
 afterEach(() => {
   cleanup()
@@ -272,7 +285,156 @@ const idea = (name: string, needs: Array<string> = [], problem = '') => ({
   metric: { name, measure: name },
 })
 
+function Metrics() {
+  const [shown, show] = React.useState<string>()
+  return (
+    <SuggestedMetrics
+      sources={[{ id: 'sales', relation: 'gold.sales' }]}
+      shown={shown}
+      onShow={show}
+      onClose={vi.fn()}
+    />
+  )
+}
+const kept = (more: Partial<Suggestions>): Suggestions => ({
+  ...ask({}),
+  asset_id: null,
+  settled: [],
+  ...more,
+})
+
+describe('suggested models', () => {
+  const model = (name: string) => ({
+    name,
+    why: `Why ${name}`,
+    times: 0,
+    people: 0,
+    sql: 'select 1 as one',
+    problem: null,
+    columns: [],
+    checks: [],
+    built_from: ['sales'],
+  })
+  const round = (more: Partial<Suggestions> = {}) =>
+    kept({
+      kind: 'models',
+      result: { items: ['a', 'b', 'c'].map(model), asked: 0, days: 30 },
+      ...more,
+    })
+  function Models() {
+    return <SuggestedModels ideas={useModelIdeas(true, vi.fn())} />
+  }
+  const line = (name: RegExp) => screen.findByRole('button', { name })
+
+  it('keeps the others when one is made, also after someone was away', async () => {
+    api.getSuggestions.mockResolvedValue({ items: [round()] })
+    api.startModel.mockResolvedValue({ id: 'b-1' })
+    const { container } = render(<Models />)
+    await userEvent.click(await line(/^b/))
+    expect((await axe(container)).violations).toEqual([])
+    api.getSuggestions.mockResolvedValue({
+      items: [round({ settled: [{ item: 'b', change: 'b-1', live: false }] })],
+    })
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Start a change' }),
+    )
+    await waitFor(() => expect(navigate).toHaveBeenCalled())
+    expect(api.settleSuggestions).toHaveBeenCalledWith({
+      data: { env: 'prod', id: 'a1', items: ['b'], change: 'b-1' },
+    })
+
+    cleanup()
+    render(<Models />)
+    expect(await screen.findByText('In a change')).toBeTruthy()
+    await userEvent.click(await line(/^b/))
+    expect(
+      screen
+        .getByRole('link', { name: 'Open its change' })
+        .getAttribute('href'),
+    ).toBe('/changes/b-1?env=prod')
+    expect(await line(/^a/)).toBeTruthy()
+    await userEvent.click(await line(/^c/))
+    expect(screen.getByRole('button', { name: 'Start a change' })).toBeTruthy()
+  })
+
+  it('puts one aside for good', async () => {
+    api.getSuggestions.mockResolvedValue({ items: [round()] })
+    render(<Models />)
+    await userEvent.click(await line(/^a/))
+    api.getSuggestions.mockResolvedValue({
+      items: [round({ settled: [{ item: 'a', change: null, live: false }] })],
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Not useful' }))
+    expect(screen.queryByRole('button', { name: /^a/ })).toBeNull()
+    expect(api.settleSuggestions.mock.calls[0][0].data).toMatchObject({
+      items: ['a'],
+      change: null,
+    })
+  })
+
+  it('goes on with an answer that someone left', async () => {
+    api.getSuggestions.mockResolvedValue({
+      items: [
+        round({ state: 'working', result: null, doing: 'Drafting 2 of 3' }),
+      ],
+    })
+    api.getAsk.mockResolvedValue(round({ state: 'working' }))
+    const { unmount } = render(<Models />)
+    expect(await screen.findByText('Drafting 2 of 3…')).toBeTruthy()
+    expect(await line(/^a/)).toBeTruthy()
+    unmount()
+    expect(api.stopAsk).not.toHaveBeenCalled()
+  })
+
+  it('leaves out an answer of which nothing is open', async () => {
+    const settled = ['a', 'b', 'c'].map((item) => ({
+      item,
+      change: null,
+      live: false,
+    }))
+    const older = round({ id: 'a0' })
+    api.getSuggestions.mockResolvedValue({
+      items: [round({ settled }), older],
+    })
+    render(<Models />)
+    await waitFor(() => expect(api.getSuggestions).toHaveBeenCalled())
+    expect(screen.queryByRole('button', { name: /^a/ })).toBeNull()
+  })
+})
+
 describe('suggested metrics', () => {
+  it('offers what was left before, and waits for what it needs', async () => {
+    api.getSuggestions.mockResolvedValue({
+      items: [
+        kept({
+          kind: 'metrics',
+          asset_id: 'sales',
+          result: {
+            items: [idea('units'), idea('per_order', ['units']), idea('days')],
+            splits: [],
+          },
+          settled: [{ item: 'units', change: 'sales-1', live: false }],
+        }),
+      ],
+    })
+    const { container } = render(<Metrics />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'gold.sales' }),
+    )
+    expect(
+      screen.getByRole('link', { name: 'In a change' }).getAttribute('href'),
+    ).toBe('/changes/sales-1?env=prod')
+    expect(screen.getByText(/It needs units\. Put the change/)).toBeTruthy()
+    expect((await axe(container)).violations).toEqual([])
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Discard the others' }),
+    )
+    expect(api.settleSuggestions.mock.calls[0][0].data).toMatchObject({
+      items: ['per_order', 'days'],
+      change: null,
+    })
+  })
+
   it('adds only what is ticked, with what it needs', async () => {
     api.askAssistant.mockResolvedValue(
       ask({
@@ -288,12 +450,7 @@ describe('suggested metrics', () => {
       }),
     )
     api.addMetrics.mockResolvedValue({ id: 'c1' })
-    render(
-      <SuggestedMetrics
-        sources={[{ id: 'sales', relation: 'gold.sales' }]}
-        onClose={vi.fn()}
-      />,
-    )
+    render(<Metrics />)
     await userEvent.click(screen.getByLabelText('Table to count from'))
     await userEvent.click(screen.getByRole('option', { name: 'gold.sales' }))
     await userEvent.click(screen.getByRole('button', { name: /Suggest/ }))

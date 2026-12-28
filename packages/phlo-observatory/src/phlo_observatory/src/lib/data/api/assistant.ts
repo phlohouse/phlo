@@ -61,6 +61,25 @@ const askSchema = z.object({
   shown: z.array(z.string()),
 })
 
+const suggestionKindSchema = z.enum([
+  'models',
+  'metrics',
+  'descriptions',
+  'semantic_descriptions',
+])
+const suggestionsSchema = askSchema.extend({
+  asset_id: z.string().nullable(),
+  /** What someone decided about. All the others are still open. */
+  settled: z.array(
+    z.object({
+      item: z.string(),
+      /** The change that it became, or null when nobody wants it. */
+      change: z.string().nullable(),
+      live: z.boolean(),
+    }),
+  ),
+})
+
 const recordedSchema = askSchema.extend({
   person: z.string(),
   role: z.string().nullable(),
@@ -126,6 +145,9 @@ const newAskSchema = z.object({
 export type RecordedAsk = z.infer<typeof recordedSchema>
 export type AssistantState = z.infer<typeof stateSchema>
 export type Ask = z.infer<typeof askSchema>
+export type Suggestions = z.infer<typeof suggestionsSchema>
+export type Settled = Suggestions['settled'][number]
+export type SuggestionKind = z.infer<typeof suggestionKindSchema>
 export type NewAsk = z.infer<typeof newAskSchema>
 export type AskAbout = z.infer<typeof aboutSchema>
 
@@ -448,6 +470,36 @@ export const stopAsk = createServerFn({ method: 'POST' })
       `api/v1/assistant/asks/${encodeURIComponent(id)}?${query({ env })}`,
       askSchema,
       { env, method: 'DELETE' },
+    ),
+  )
+
+/** What was suggested to you before, the newest first, with what became of it. */
+export const getSuggestions = createServerFn({ method: 'GET' })
+  .validator(
+    inEnv.extend({ kind: suggestionKindSchema, asset_id: name.optional() }),
+  )
+  .handler(({ data }) =>
+    phloApi(
+      `api/v1/assistant/suggestions?${query(data)}`,
+      z.object({ items: z.array(suggestionsSchema) }),
+      { env: data.env },
+    ),
+  )
+
+/** Says which change some suggestions became, or that you do not want them. */
+export const settleSuggestions = createServerFn({ method: 'POST' })
+  .validator(
+    one.extend({
+      items: z.array(z.string().max(2000)).min(1).max(5000),
+      change: z.string().max(200).nullable(),
+    }),
+  )
+  .handler(({ data: { env, id, items, change } }) =>
+    phloApi(
+      `api/v1/assistant/asks/${encodeURIComponent(id)}/settle?${query({ env })}`,
+      z.string(),
+      // The API answers with nothing once it is written down.
+      { env, body: { items, change }, responseType: 'text' },
     ),
   )
 

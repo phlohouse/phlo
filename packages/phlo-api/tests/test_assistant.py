@@ -28,6 +28,7 @@ from phlo.capabilities.model_providers import (
     ToolCall,
     WebPage,
 )
+from phlo.changes import records
 from phlo.config_schema import AssistantConfig
 from phlo.hostjobs import store as hostjobs
 from phlo.semantic import SemanticLayer
@@ -1878,6 +1879,89 @@ def test_a_chat_goes_on_and_stays_with_its_person(viewer: TestClient, model: Mod
 
     assert viewer.delete(chat_url).status_code == 204
     assert viewer.get(chat_url).status_code == 404
+
+
+def test_suggestions_stay_until_someone_decided_about_each(
+    viewer: TestClient, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Making one of three left nothing of the other two."""
+
+    async def three(asking: Asking) -> dict[str, Any]:
+        return {"items": [{"name": name} for name in ("a", "b", "c")]}
+
+    monkeypatch.setattr(work, "_JOBS", {**work._JOBS, "models": three})
+    asked = _finished(
+        viewer, viewer.post("/api/v1/assistant/asks?env=dev", json={"kind": "models"})
+    )
+    listed = "/api/v1/assistant/suggestions?env=dev&kind=models"
+    settle = f"/api/v1/assistant/asks/{asked['id']}/settle?env=dev"
+    now = records.now()
+    change = records.Change(
+        id=records.new_id(project, "a"),
+        model="a",
+        by="ada",
+        created_at=now,
+        updated_at=now,
+        files=[records.ChangedFile(path="models/a.sql", before=None, content="select 1")],
+    )
+    records.write(project, change)
+
+    def settled() -> dict[str, tuple[str | None, bool]]:
+        (kept,) = viewer.get(listed).json()["items"]
+        assert (kept["id"], len(kept["result"]["items"])) == (asked["id"], 3)
+        return {one["item"]: (one["change"], one["live"]) for one in kept["settled"]}
+
+    assert settled() == {}
+    assert viewer.post(settle, json={"items": ["a"], "change": change.id}).status_code == 204
+    assert viewer.post(settle, json={"items": ["b"]}).status_code == 204
+    assert settled() == {"a": (change.id, False), "b": (None, False)}
+    assert viewer.post(settle, json={"items": ["c"], "change": "gone-1"}).status_code == 404
+
+    # Once its change is thrown away, it can be made again.
+    change.thrown_away_at = records.now()
+    records.write(project, change)
+    assert settled() == {"b": (None, False)}
+
+    other = {"X-Test-Subject": "test:someone-else"}
+    assert viewer.get(listed, headers=other).json()["items"] == []
+    assert viewer.post(settle, json={"items": ["c"]}, headers=other).status_code == 404
+    assert viewer.get(listed.replace("models", "metrics")).json()["items"] == []
+
+
+def test_suggestions_are_of_one_table_and_go_with_their_answer(tmp_path: Path) -> None:
+    store = AskStore(tmp_path)
+
+    def begin(asset: str) -> str:
+        return store.begin(
+            env="dev",
+            kind="descriptions",
+            person="ada",
+            role=None,
+            chat=None,
+            given={"asset_id": asset},
+            provider="own",
+            model="m",
+        )
+
+    def found(asset: str | None) -> list[tuple[str, str]]:
+        return [
+            (ask.id, ask.state) for ask in store.suggestions("ada", "dev", "descriptions", asset, 9)
+        ]
+
+    sales, orders = begin("sales"), begin("orders")
+    assert found(None) == [(orders, "working"), (sales, "working")]
+    assert found("sales") == [(sales, "working")]
+    # What was ready when someone stopped it is still there, and nobody waits for more.
+    store.tell(sales, result={"columns": []})
+    store.stop(sales)
+    store.stop(orders)
+    assert found(None) == [(sales, "stopped")]
+    store.settle(sales, ["city", "day"], None)
+    store.settle(sales, ["city"], "sales-1")
+    assert store.settled(sales) == {"city": "sales-1", "day": None}
+    store.end(sales, "stopped")
+    store.tidy(keep_days=0)
+    assert (found(None), store.settled(sales)) == ([], {})
 
 
 def test_a_long_look_up_does_not_count_as_cut_off(

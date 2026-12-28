@@ -374,6 +374,7 @@ function OpenPart(props: BodyProps) {
     case 'columns':
       return (
         <ColumnsTab
+          key={asset.id}
           asset={asset}
           history={page.history}
           hidden={hiddenHere(page.access)}
