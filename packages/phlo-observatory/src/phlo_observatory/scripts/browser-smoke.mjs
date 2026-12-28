@@ -133,6 +133,26 @@ async function findTable() {
   await browser('wait', '--text', 'holding up 2 of 7 tables')
 }
 
+/** What shows of the search box stays inside it, however narrow the menu is. */
+async function narrowMenu() {
+  const spills = `(() => {
+    const root = document.documentElement.style
+    const box = document.querySelector('[data-check="menu"] button[title^="Search or do"]')
+    const line = box.lastElementChild
+    const wide = [200, 212, 236, 248, 300, 420].filter((width) => {
+      root.setProperty('--size-menu', width + 'px')
+      const { right } = line.getBoundingClientRect()
+      return (
+        box.scrollWidth > box.clientWidth ||
+        [...line.children].some((part) => part.getBoundingClientRect().right > right + 0.5)
+      )
+    })
+    root.removeProperty('--size-menu')
+    return JSON.stringify(wide)
+  })()`
+  assert.equal((await browser('eval', spills)).result, '[]')
+}
+
 /** Two pages beside each other, in a pane of their own each, also after loading again. */
 async function openBeside() {
   const panes = async () =>
@@ -556,6 +576,7 @@ try {
   await followFailure()
   await followLoad()
   await findTable()
+  await narrowMenu()
   await openBeside()
   await readNotifications()
   await makeTable()
