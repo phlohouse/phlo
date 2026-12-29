@@ -9,14 +9,14 @@ export type Problem = {
   /** How many tables and exported files it stops, and how many of those are files. */
   stopped: number
   files: number
-  teams: FailureReason['teams']
+  domains: FailureReason['domains']
   jobs: FailureReason['jobs']
 }
 
-/** Everyone's numbers, or those of some teams. */
-export function homeView(activity: Activity, teams: Array<string> | null) {
-  const mine = (team: string) => !teams || teams.includes(team)
-  const rows = activity.tables.teams.filter((row) => mine(row.team))
+/** Everyone's numbers, or those of some domains. */
+export function homeView(activity: Activity, domains: Array<string> | null) {
+  const mine = (domain: string) => !domains || domains.includes(domain)
+  const rows = activity.tables.domains.filter((row) => mine(row.domain))
   const sum = (key: 'tables' | 'stopped' | 'late' | 'never_loaded' | 'off') =>
     rows.reduce((total, row) => total + row[key], 0)
   const total = sum('tables')
@@ -26,14 +26,14 @@ export function homeView(activity: Activity, teams: Array<string> | null) {
   const off = sum('off')
   const problems: Array<Problem> = standingReasons(activity)
     .map((reason) => {
-      const ours = reason.teams.filter((row) => mine(row.team))
+      const ours = reason.domains.filter((row) => mine(row.domain))
       return {
         reason,
         stopped: ours.reduce((sofar, row) => sofar + row.count, 0),
         files: ours.reduce((sofar, row) => sofar + row.files, 0),
-        teams: ours,
-        // No team is known for a job that builds no table.
-        jobs: teams ? [] : standingJobs(reason),
+        domains: ours,
+        // No domain is known for a job that builds no table.
+        jobs: domains ? [] : standingJobs(reason),
       }
     })
     .filter((problem) => problem.stopped + problem.jobs.length > 0)

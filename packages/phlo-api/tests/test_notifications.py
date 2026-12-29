@@ -70,7 +70,7 @@ def inbox(monkeypatch):
     monkeypatch.setattr(notifications, "_notification_candidates", lambda *args: rows)
 
     async def no_loads(*args):
-        return [], True
+        return [], True, {"private/asset": "Shop"}
 
     monkeypatch.setattr(notifications, "_read_news", no_loads)
     return TestClient(app), actor, calls

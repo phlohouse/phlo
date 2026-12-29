@@ -19,7 +19,7 @@ import { rangeOptions, rangeWords } from '@/lib/range'
 import { clock, day, moment, span, useTimeZone } from '@/lib/time'
 import { useRefresh } from '@/lib/use-refresh'
 import { cn } from '@/lib/utils'
-import { counted, number, teamName } from '@/lib/words'
+import { counted, number } from '@/lib/words'
 import { BackfillPane } from '@/components/activity/backfill'
 import { RunPane } from '@/components/activity/run'
 import {
@@ -46,7 +46,7 @@ import type { Env } from '@/lib/data/types'
 const searchSchema = z.object({
   range: rangeSchema.catch('24h').default('24h'),
   state: runStateSchema.optional().catch(undefined),
-  team: z.string().optional(),
+  domain: z.string().optional(),
   reason: z.string().optional(),
   q: z.string().optional(),
   start: z.string().optional(),
@@ -68,7 +68,7 @@ export const Route = createFileRoute('/_app/runs/')({
 
 const unfiltered: RunsSearch = {
   state: undefined,
-  team: undefined,
+  domain: undefined,
   reason: undefined,
   q: undefined,
   start: undefined,
@@ -280,14 +280,14 @@ function Filters({ activity, search, onPick }: ListProps) {
         className="w-full min-w-32 @min-[40rem]/page:flex-1"
       />
       <Select
-        aria-label="Team"
+        aria-label="Domain"
         className="w-[112px]"
-        value={search.team ?? ''}
-        onValueChange={(team) => onPick({ team: team || undefined })}
+        value={search.domain ?? ''}
+        onValueChange={(domain) => onPick({ domain: domain || undefined })}
         options={[
-          { value: '', label: 'Every team' },
-          ...activity.teams
-            .map(({ team }) => ({ value: team, label: teamName(team) }))
+          { value: '', label: 'Every domain' },
+          ...activity.domains
+            .map(({ domain }) => ({ value: domain, label: domain }))
             .sort((a, b) => a.label.localeCompare(b.label)),
         ]}
       />
@@ -371,13 +371,13 @@ const runColumns = (
     ),
   },
   {
-    key: 'team',
-    head: 'Team',
+    key: 'domain',
+    head: 'Domain',
     width: '88px',
     phone: 'hide',
-    title: (run) => run.teams.map(teamName).join(', '),
+    title: (run) => run.domains.join(', '),
     className: 'text-text-3',
-    cell: (run) => run.teams.map(teamName).join(', '),
+    cell: (run) => run.domains.join(', '),
   },
   {
     key: 'at',

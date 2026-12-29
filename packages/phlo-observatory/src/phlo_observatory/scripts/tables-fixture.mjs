@@ -1,7 +1,7 @@
 /** Answers about 402 tables, enough to find one, open it and see the map around it. */
 const at = '2026-10-19T09:30:00Z'
 const names = Array.from({ length: 402 }, (_, index) => `orders_${index}`)
-const teams = ['finance', 'sales', 'shop']
+const domains = ['Finance', 'Sales', 'Shop']
 
 const listed = (name) => {
   const index = names.indexOf(name)
@@ -9,8 +9,8 @@ const listed = (name) => {
     asset_id: name,
     kind: 'table',
     relation: `raw.${name}`,
-    team: teams[index % teams.length],
-    owned: true,
+    domain: domains[index % domains.length],
+    owner: null,
     description: 'Each order as it was placed.',
     layer: 'bronze',
     state: index < 26 && index !== 7 ? 'stopped' : 'up_to_date',
@@ -35,13 +35,12 @@ const listed = (name) => {
 
 function tableList(url, env) {
   const q = url.searchParams.get('q') ?? ''
-  const team = url.searchParams.get('team')
+  const domain = url.searchParams.get('domain')
   const offset = Number(url.searchParams.get('offset') ?? 0)
   const limit = Number(url.searchParams.get('limit') ?? 25)
   const all = names.map(listed)
-  const found = all.filter(
-    (table) => table.asset_id.includes(q) && (!team || table.team === team),
-  )
+  const asked = all.filter((table) => table.asset_id.includes(q))
+  const found = asked.filter((table) => !domain || table.domain === domain)
   const behind = (tables) =>
     tables.filter(({ state }) => state === 'stopped').length
   return {
@@ -52,9 +51,14 @@ function tableList(url, env) {
     never_loaded: 0,
     off: 0,
     files: 0,
-    teams: teams.map((name) => {
-      const tables = all.filter((table) => table.team === name)
-      return { team: name, tables: tables.length, attention: behind(tables) }
+    domains: domains.map((name) => {
+      const tables = all.filter((table) => table.domain === name)
+      return {
+        domain: name,
+        tables: tables.length,
+        attention: behind(tables),
+        matched: asked.filter((table) => table.domain === name).length,
+      }
     }),
     layers: [{ layer: 'bronze', tables: all.length }],
     matched: found.length,
@@ -68,7 +72,7 @@ function tableList(url, env) {
 const onMap = (name) => {
   const {
     relation: _relation,
-    owned: _owned,
+    owner: _owner,
     late_after_seconds: _late,
     late_after_from: _from,
     column: _column,
@@ -111,6 +115,8 @@ const assetOf = (name) => ({
   description: 'Each order as it was placed.',
   compute_kind: 'dlt',
   group_name: 'raw',
+  domain: domains[names.indexOf(name) % domains.length],
+  domain_said: false,
   is_source: false,
   dependencies: [],
   last_materialization_at: at,
@@ -151,7 +157,7 @@ export function tableAnswer(url, env, ref) {
       edges: [{ source: table ?? names[0], target: 'orders_8' }],
       depends: 1,
       files: 0,
-      teams: ['shop'],
+      domains: ['Shop'],
       first_to_notice: null,
     }
   const access = /^\/tables\/(.+)\/access$/.exec(path)

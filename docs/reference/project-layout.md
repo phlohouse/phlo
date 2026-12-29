@@ -18,7 +18,7 @@ What each file in a Phlo project is for, which ones you edit, and which template
 | `semantic/` | [Metrics](../guides/define-metrics.md), if you define any |
 | `stencils/` | [Where the values are](../guides/load-excel-workbooks.md) in the Excel workbooks that you load, if you load any |
 | `reports/` | [Reports](../guides/write-reports.md), if you write any |
-| `descriptions/` | [Who owns a table](../guides/govern-a-dataset.md#name-an-owner-in-observatory), [when it is late](../concepts/freshness-and-service-levels.md#how-phlo-does-it), and what tables and columns are when nothing else in the project says it: [one file for each table](../guides/ask-phlo.md#descriptions-without-a-model). [What jobs are called](../guides/ask-phlo.md#name-a-job), in `descriptions/jobs/` |
+| `descriptions/` | [Who owns a table](../guides/govern-a-dataset.md#name-an-owner-in-observatory), [which domain it is in](../guides/govern-a-dataset.md#say-which-domain-a-table-is-in), [when it is late](../concepts/freshness-and-service-levels.md#how-phlo-does-it), and what tables and columns are when nothing else in the project says it: [one file for each table](../guides/ask-phlo.md#descriptions-without-a-model). [What jobs are called](../guides/ask-phlo.md#name-a-job), in `descriptions/jobs/` |
 | `access/` | Who may do what (`roles.yaml` and `policies.yaml`), once permissions are on, and [who sees which data](access-policies.md) (`tables/`) |
 | `data/` | Small files that the project reads, such as a sample CSV |
 | `plugins/` | Packages of your own that add to Phlo |

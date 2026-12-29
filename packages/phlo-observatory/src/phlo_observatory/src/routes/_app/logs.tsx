@@ -5,7 +5,7 @@ import { getActivityLogs } from '@/lib/data/api/activity'
 import { logBars, logTicks } from '@/lib/marks'
 import { useTimeZone } from '@/lib/time'
 import { useRefresh } from '@/lib/use-refresh'
-import { counted, listed, number, sentence, teamName } from '@/lib/words'
+import { counted, listed, number, sentence } from '@/lib/words'
 import {
   LogPane,
   LogRows,
@@ -37,7 +37,7 @@ const mostEntries = 1000
 const searchSchema = z.object({
   range: rangeSchema.catch('6h').default('6h'),
   q: z.string().optional(),
-  team: z.string().optional(),
+  domain: z.string().optional(),
   service: z.string().optional(),
   show: z.enum(['unusual', 'everything']).catch('unusual').default('unusual'),
   more: z.boolean().optional().catch(undefined),
@@ -48,11 +48,11 @@ type LogsSearch = Partial<z.infer<typeof searchSchema>>
 
 export const Route = createFileRoute('/_app/logs')({
   validateSearch: searchSchema,
-  loaderDeps: ({ search: { env, range, q, team, service, more } }) => ({
+  loaderDeps: ({ search: { env, range, q, domain, service, more } }) => ({
     env,
     range,
     q,
-    team,
+    domain,
     service,
     more,
   }),
@@ -258,15 +258,18 @@ function Filters({
         className="w-full min-w-40 @min-[40rem]/page:flex-1"
       />
       <Select
-        aria-label="Team"
+        aria-label="Domain"
         className="w-[132px]"
-        value={search.team ?? ''}
-        onValueChange={(team) =>
-          onPick({ team: team || undefined, service: undefined })
+        value={search.domain ?? ''}
+        onValueChange={(domain) =>
+          onPick({ domain: domain || undefined, service: undefined })
         }
         options={[
-          { value: '', label: 'Every team' },
-          ...logs.teams.map((team) => ({ value: team, label: teamName(team) })),
+          { value: '', label: 'Every domain' },
+          ...logs.domains.map((domain) => ({
+            value: domain,
+            label: domain,
+          })),
         ]}
       />
       <Select
@@ -274,7 +277,7 @@ function Filters({
         className="w-[142px]"
         value={search.service ?? ''}
         onValueChange={(service) =>
-          onPick({ service: service || undefined, team: undefined })
+          onPick({ service: service || undefined, domain: undefined })
         }
         options={[
           { value: '', label: 'Every service' },

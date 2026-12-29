@@ -95,9 +95,9 @@ A test that reads only tables that no model builds, such as `raw.orders`, runs b
 
 A model with a mistake in it stops only itself and the models that read it. Its run fails and says what the mistake is, and the other models are built. `phlo transform check` and a `phlo transform run` of everything fail until it is right.
 
-In Observatory, the **Models** page lists every model by team, with its SQL, its columns, its checks and what depends on it. You can [change a model there](change-a-model.md).
+In Observatory, the **Models** page lists every model under its domain, with its SQL, its columns, its checks and what depends on it. You can [change a model there](change-a-model.md).
 
-To say which team owns a model, put `-- @owner sales` at the top of its file. Phlo records the owner on the asset.
+To say which team owns a model, put `-- @owner sales` at the top of its file. Phlo records the owner on the asset. A model is in the [domain](govern-a-dataset.md#say-which-domain-a-table-is-in) of the tables it reads, unless the folder that it is in names a domain.
 
 ## A table that Phlo cannot place
 

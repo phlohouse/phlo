@@ -122,7 +122,7 @@ def test_exports_are_found_but_not_counted_as_tables(house) -> None:
 
     assert page["files"] == 1
     assert page["matched"] == tables + 1
-    assert "exports" not in {row["team"] for row in page["teams"]}
+    assert "exports" not in {row["domain"] for row in page["domains"]}
     assert [item["asset_id"] for item in _get(http, "tables?kind=file")["items"]] == ["sales_file"]
     assert _get(http, "tables?kind=table")["matched"] == tables
     found = _get(http, "tables?q=sales.csv")["items"]
@@ -138,8 +138,8 @@ def test_exports_are_found_but_not_counted_as_tables(house) -> None:
     assert [(item["asset_id"], item["kind"]) for item in drawn["direct"]["tables"]] == [
         ("sales_file", "file")
     ]
-    # Nobody looks at the numbers of a file here, so no team would see old ones.
-    assert (drawn["files"], drawn["teams"], drawn["first_to_notice"]) == (1, [], None)
+    # Nobody looks at the numbers of a file here, so no domain would show old ones.
+    assert (drawn["files"], drawn["domains"], drawn["first_to_notice"]) == (1, [], None)
 
 
 def test_an_export_that_fails_is_a_problem_with_a_file(house) -> None:
@@ -150,7 +150,9 @@ def test_an_export_that_fails_is_a_problem_with_a_file(house) -> None:
 
     [reason] = found["reasons"]
     assert reason["stopped_count"] == 1
-    assert reason["teams"] == [{"team": "exports", "count": 1, "files": 1, "names": ["sales_file"]}]
+    assert reason["domains"] == [
+        {"domain": "Shop", "count": 1, "files": 1, "names": ["sales_file"]}
+    ]
     assert found["tables"]["stopped"] == 0
     [stopped] = _get(http, f"run-activity/reasons/{reason['id']}")["tables"]
     assert (stopped["asset_id"], stopped["kind"]) == ("sales_file", "file")

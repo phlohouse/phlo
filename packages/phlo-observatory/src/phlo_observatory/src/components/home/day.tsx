@@ -15,11 +15,12 @@ import {
   usualWords,
 } from '@/lib/home-day'
 import { runBars, stepTicks } from '@/lib/marks'
+import { NO_DOMAIN } from '@/lib/domains'
 import { updatedWords } from '@/lib/table-words'
 import { moment, span } from '@/lib/time'
 import { useRead } from '@/lib/use-read'
 import { cn } from '@/lib/utils'
-import { number, tableName } from '@/lib/words'
+import { listed, number, tableName } from '@/lib/words'
 import { RunName, stateLabel, stateMark } from '@/components/activity/run-list'
 import { RunLink } from '@/components/activity/run-link'
 import { Computer } from '@/components/home/computer'
@@ -57,9 +58,9 @@ const shownRuns = 12
 const manyRuns = 100
 
 /** What the day is made of. It is read after the page, which does not wait for it. */
-export function useDay(env: Env, teams: Array<string> | null) {
-  // Enough to find a few of some teams' tables among everyone's.
-  const limit = teams ? 1000 : 200
+export function useDay(env: Env, domains: Array<string> | null) {
+  // Enough to find a few of some domains' tables among everyone's.
+  const limit = domains ? 1000 : 200
   return {
     metrics: useRead(['home-metrics', env], () =>
       getSemanticByDay({ data: { env } }),
@@ -86,7 +87,7 @@ type DayProps = {
   /** What the computer is running out of. */
   short: Array<Short>
   /** Whose tables and runs. Null for everyone's. */
-  teams: Array<string> | null
+  domains: Array<string> | null
   zone: string
 }
 
@@ -311,8 +312,8 @@ const loadColumns = (
   },
 ]
 
-function Loaded({ env, read, view, teams, zone, activity }: DayProps) {
-  const { odd, tables } = loadedLately(read.tables.value?.items ?? [], teams)
+function Loaded({ env, read, view, domains, zone, activity }: DayProps) {
+  const { odd, tables } = loadedLately(read.tables.value?.items ?? [], domains)
   return (
     <ReadBlock
       title="What was loaded"
@@ -453,7 +454,15 @@ function LastDay({ env, view, activity, services, zone }: DayProps) {
   )
 }
 
-function LatestRuns({ env, read, teams, activity, zone }: DayProps) {
+/** After a name, and nothing for what is in no domain. */
+const InDomains = ({ names }: { names: Array<string> }) => {
+  const known = names.filter((name) => name !== NO_DOMAIN)
+  return known.length ? (
+    <span className="text-text-3"> {listed(known)}</span>
+  ) : null
+}
+
+function LatestRuns({ env, read, domains, activity, zone }: DayProps) {
   return (
     <ReadBlock
       title="Latest runs"
@@ -467,7 +476,9 @@ function LatestRuns({ env, read, teams, activity, zone }: DayProps) {
     >
       {({ items }) => {
         const runs = items
-          .filter((run) => !teams || run.teams.some((t) => teams.includes(t)))
+          .filter(
+            (run) => !domains || run.domains.some((t) => domains.includes(t)),
+          )
           .slice(0, shownRuns)
         if (!runs.length)
           return (
@@ -502,6 +513,7 @@ function LatestRuns({ env, read, teams, activity, zone }: DayProps) {
                     className="text-foreground hover:text-link"
                   >
                     <RunName run={run} />
+                    <InDomains names={run.domains} />
                     {run.backfill ? (
                       <span className="text-text-3">
                         {' '}

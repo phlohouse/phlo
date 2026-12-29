@@ -21,6 +21,7 @@ from anyio.to_thread import run_sync
 from fastapi import Query, Request
 from phlo.capabilities.asset_roles import DESCRIPTION_TAG, GENERATED, tag_list_declares
 from phlo.descriptions import Described, described, project_descriptions
+from phlo.domains import NO_DOMAIN, same_domain
 from phlo.load_sizes import LoadSize, sizes
 from phlo.logging import get_logger
 from phlo.orchestrators.backfills import BackfillIdentity, backfill_of
@@ -76,7 +77,6 @@ STATES: Mapping[str, RunState] = {
     "STARTED": "running",
     "CANCELING": "running",
 }
-NO_TEAM = "No team"
 LISTED_TABLES = 5
 LATEST_LOADS = 24
 LOADS_HOURS = 168
@@ -102,7 +102,7 @@ class ReasonTable(WireModel):
 
     asset_id: str
     kind: AssetKind
-    team: str
+    domain: str
     state: TableState
     run_id: str
     failed_at: AwareDatetime
@@ -123,8 +123,8 @@ class ReasonJob(WireModel):
     run_id: str
 
 
-class TeamCount(WireModel):
-    team: str
+class DomainCount(WireModel):
+    domain: str
     count: int = Field(ge=0)
     # Those of them that are exported files, and not tables.
     files: int = Field(ge=0)
@@ -164,7 +164,7 @@ class FailureReason(WireModel):
     retrying_count: int = Field(ge=0)
     # Those of the stopped tables that have nothing to show, because they never loaded.
     never_loaded_count: int = Field(ge=0)
-    teams: list[TeamCount]
+    domains: list[DomainCount]
     # A few of the tables, for naming them when there are few.
     affected: list[str]
     # Days, or other partitions, that the stopped tables lack: a few of them, and how many.
@@ -251,7 +251,7 @@ class ActivityRun(WireModel):
     table_count: int = Field(ge=0)
     # Those of them that are exported files, and not tables.
     file_count: int = Field(ge=0)
-    teams: list[str]
+    domains: list[str]
     partition: str | None
     reason_id: str | None = None
     reason: str | None = None
@@ -266,8 +266,9 @@ class ActivityRun(WireModel):
 class Table:
     """One table or export of the environment, for counting, finding and mapping."""
 
-    team: str
-    owned: bool
+    domain: str
+    # Who looks after it.
+    owner: str | None
     late: bool
     loaded: bool
     # Tables built from this one, and the tables and outside sources it is built from.
@@ -288,6 +289,10 @@ class Table:
     late_after_seconds: float | None = None
     late_after_from: v1_assets.LimitPlace | None = None
     turned_off: bool = False
+
+    @property
+    def owned(self) -> bool:
+        return self.owner is not None
 
 
 # A run's partition, by the names that orchestrators tag it with.
@@ -391,9 +396,13 @@ class Scene:
         known = self.tables.get(asset)
         return asset, seen.partition if known is not None and known.partitioned else None
 
-    def team(self, asset: str) -> str:
+    def domain(self, asset: str) -> str:
         known = self.tables.get(asset)
-        return known.team if known is not None else NO_TEAM
+        return known.domain if known is not None else NO_DOMAIN
+
+    def is_in(self, domain: str, assets: Iterable[str]) -> bool:
+        """Whether some of these are in a domain, however someone wrote it."""
+        return any(same_domain(domain, self.domain(asset)) for asset in assets)
 
     def kind(self, asset: str) -> AssetKind:
         known = self.tables.get(asset)
@@ -429,8 +438,8 @@ class Scene:
         moments = (self.tables[asset].updated_at, self.last_worked.get(asset))
         return max((moment for moment in moments if moment is not None), default=None)
 
-    def teams(self, assets: Iterable[str]) -> list[str]:
-        return sorted({self.team(asset) for asset in assets}) or [NO_TEAM]
+    def domains(self, assets: Iterable[str]) -> list[str]:
+        return sorted({self.domain(asset) for asset in assets}, key=domain_order) or [NO_DOMAIN]
 
 
 @dataclass(frozen=True, slots=True)
@@ -544,8 +553,8 @@ async def _read_inventory(
     limits = {asset.id: v1_assets.freshness_limit(asset, policies, defaults) for asset in assets}
     return {
         asset.id: Table(
-            team=asset.owner or asset.group_name or NO_TEAM,
-            owned=asset.owner is not None,
+            domain=asset.domain or NO_DOMAIN,
+            owner=asset.owner,
             late=v1_assets._freshness_state(asset, policies, defaults, moment)[0] == "stale",
             # Some engines keep no history an environment can be shown; the
             # table's own latest snapshot also says that it has been loaded.
@@ -577,7 +586,7 @@ async def inventory(
     """The environment's tables, and the files it exports.
 
     Listing hundreds of tables takes the orchestrator seconds. A list a few
-    minutes old still says which team a table belongs to, so it is used while
+    minutes old still says which domain a table belongs to, so it is used while
     a newer one is read. What the project's ``descriptions/`` say counts at once,
     also when a command or an editor wrote it: a table that was turned off must
     not be called stopped until the list is read again.
@@ -974,19 +983,26 @@ def downstream(tables: Mapping[str, Table], start: set[str]) -> set[str]:
 # -- summaries ---------------------------------------------------------------------------------
 
 
+def domain_order(domain: str) -> tuple[bool, str]:
+    """By name, and what has no domain last."""
+    return domain == NO_DOMAIN, domain.casefold()
+
+
 def count_files(tables: Mapping[str, Table], assets: Iterable[str]) -> int:
     return sum(asset in tables and tables[asset].kind == "file" for asset in assets)
 
 
-def team_counts(scene: Scene, assets: set[str]) -> list[TeamCount]:
-    counts = Counter(scene.team(asset) for asset in assets)
-    files = Counter(scene.team(asset) for asset in assets if scene.kind(asset) == "file")
+def domain_counts(scene: Scene, assets: set[str]) -> list[DomainCount]:
+    counts = Counter(scene.domain(asset) for asset in assets)
+    files = Counter(scene.domain(asset) for asset in assets if scene.kind(asset) == "file")
     names: dict[str, list[str]] = defaultdict(list)
     for asset in sorted(assets):
-        names[scene.team(asset)].append(asset)
+        names[scene.domain(asset)].append(asset)
     return [
-        TeamCount(team=team, count=count, files=files[team], names=names[team][:LISTED_TABLES])
-        for team, count in sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+        DomainCount(
+            domain=domain, count=count, files=files[domain], names=names[domain][:LISTED_TABLES]
+        )
+        for domain, count in sorted(counts.items(), key=lambda item: (-item[1], item[0]))
     ]
 
 
@@ -1065,7 +1081,7 @@ def failure_reasons(scene: Scene) -> list[tuple[FailureReason, dict[str, Stop]]]
                     gone_count=scene.gone[reason_id],
                     retrying_count=sum(stopped[asset].state == "retrying" for asset in standing),
                     never_loaded_count=sum(scene.never_loaded(asset) for asset in standing),
-                    teams=team_counts(scene, set(affected)),
+                    domains=domain_counts(scene, set(affected)),
                     affected=sorted(set(affected))[:LISTED_TABLES],
                     missing=lacking[:LISTED_TABLES],
                     missing_count=len(lacking),

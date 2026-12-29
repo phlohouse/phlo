@@ -105,7 +105,7 @@ def test_what_the_project_no_longer_has_is_left_out(inbox) -> None:
     assert inbox.show()["items"] == []
 
 
-def test_for_you_is_what_you_own_what_nobody_owns_or_your_teams(inbox) -> None:
+def test_for_you_is_what_you_own_what_nobody_owns_or_your_domains(inbox) -> None:
     house = inbox.house
     listed = house.list_assets
 
@@ -128,10 +128,14 @@ def test_for_you_is_what_you_own_what_nobody_owns_or_your_teams(inbox) -> None:
     inbox.someone.groups = ("finance",)
     assert _titles(inbox.show(view="for_you")) == [title("nobody"), title("group"), title("mine")]
     inbox.someone.groups = ()
-    # Someone who chose teams hears of those, and of their own tables.
-    assert _titles(inbox.show("&team=bo@example.com", "for_you")) == [title("other"), title("mine")]
-    # A team that is gone is no choice.
-    assert _titles(inbox.show("&team=gone", "for_you")) == [title("nobody"), title("mine")]
+    # Someone who chose domains hears of those, and of their own tables.
+    assert _titles(inbox.show("&domain=Shop", "for_you")) == [
+        title("other"),
+        title("group"),
+        title("mine"),
+    ]
+    # A domain that is gone is no choice.
+    assert _titles(inbox.show("&domain=gone", "for_you")) == [title("nobody"), title("mine")]
     assert len(inbox.show()["items"]) == 4
     # Who owns nothing and chose nothing hears of everything.
     inbox.someone.email = "new@example.com"

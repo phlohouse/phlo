@@ -27,7 +27,6 @@ import {
   stageName,
   tableName,
   tablesAndFiles,
-  teamName,
 } from '@/lib/words'
 import { CommandLine } from '@/components/activity/command-line'
 import { FewLines } from '@/components/activity/few-lines'
@@ -348,7 +347,7 @@ function topFacts(story: RunStory, zone: string, now: string): Array<Fact> {
           : 'Not over yet'
         : `${span(run.duration_seconds)}${usual === null ? '' : `, usually ${span(usual)}`}`,
     ],
-    ['Team', run.teams.length ? listed(run.teams.map(teamName)) : 'None'],
+    ['Domain', run.domains.length ? listed(run.domains) : 'None'],
     [
       'Run',
       <span key="run" className="font-mono text-[12.5px]" title={run.run_id}>
@@ -548,12 +547,12 @@ function Around({
         }
       >
         <Ready read={reason} lines={2}>
-          {({ teams }) =>
-            teams.length ? (
-              <Lines label="What stopped, by team">
-                {teams.slice(0, 5).map(({ team, count, files }) => (
-                  <Line key={team} aside={tablesAndFiles(count, files)}>
-                    {teamName(team)}
+          {({ domains }) =>
+            domains.length ? (
+              <Lines label="What stopped, by domain">
+                {domains.slice(0, 5).map(({ domain, count, files }) => (
+                  <Line key={domain} aside={tablesAndFiles(count, files)}>
+                    {domain}
                   </Line>
                 ))}
               </Lines>

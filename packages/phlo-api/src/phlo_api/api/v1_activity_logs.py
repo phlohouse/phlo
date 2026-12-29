@@ -21,6 +21,7 @@ from typing import Annotated, Literal
 
 from anyio.to_thread import run_sync
 from fastapi import APIRouter, Query, Request
+from phlo.domains import same_domain
 from phlo.exceptions import redact_sensitive_text
 from phlo.plugins.compose.native import read_native_state
 from phlo.runs import journal, normal, now, recorder
@@ -28,7 +29,14 @@ from phlo.runs.causes import template
 from phlo.runs.lines import Level, LoggedLine
 from pydantic import AwareDatetime, Field
 
-from phlo_api.activity import Scene, failure_reasons, journal_root, moment_of, read_scene
+from phlo_api.activity import (
+    Scene,
+    domain_order,
+    failure_reasons,
+    journal_root,
+    moment_of,
+    read_scene,
+)
 from phlo_api.api.operation_controls import project_root
 from phlo_api.api.v1 import _target
 from phlo_api.kept import Kept
@@ -51,7 +59,7 @@ class LogEntry(WireModel):
     text: str
     count: int = Field(ge=1)
     run_id: str | None
-    teams: list[str]
+    domains: list[str]
     # False when the line does not say when it was written, so that ``at`` is a guess: that
     # of the last line above it with a date, or of the next one below.
     dated: bool = True
@@ -73,7 +81,7 @@ class UnusualEntry(WireModel):
     table_count: int = Field(default=0, ge=0)
     # Those of them that are exported files, and not tables.
     file_count: int = Field(default=0, ge=0)
-    teams: list[str]
+    domains: list[str]
 
 
 class LogBucket(WireModel):
@@ -93,7 +101,7 @@ class ActivityLogs(WireModel):
     entries: list[LogEntry]
     entry_count: int = Field(ge=0)
     services: list[str]
-    teams: list[str]
+    domains: list[str]
     # Services watched for less than an hour, whose ordinary lines are not known yet.
     learning: list[str]
     # The last lines of the file that the asked-for service writes, where nothing learns its lines.
@@ -185,7 +193,7 @@ def _file_problems(root: Path, service: str, since: datetime) -> list[LogEntry]:
             text=readable,
             count=seen.count + 1 if seen else 1,
             run_id=None,
-            teams=[],
+            domains=[],
             dated=_written_at(lines[number]) is not None,
         )
     return list(found.values())
@@ -216,13 +224,13 @@ def _service_entries(learned: normal.Normal, since: datetime) -> list[LogEntry]:
                 text=seen.sample,
                 count=max(seen.count, 1),
                 run_id=None,
-                teams=[],
+                domains=[],
             )
         )
     return found
 
 
-def _line_entries(lines: Sequence[LoggedLine], team: Callable[[str], str]) -> list[LogEntry]:
+def _line_entries(lines: Sequence[LoggedLine], domain: Callable[[str], str]) -> list[LogEntry]:
     """What runs wrote, with lines that say the same thing counted instead of repeated."""
     groups: dict[tuple[Level, str], list[LoggedLine]] = defaultdict(list)
     for line in lines:
@@ -245,7 +253,7 @@ def _line_entries(lines: Sequence[LoggedLine], team: Callable[[str], str]) -> li
                 text=last.text,
                 count=len(said),
                 run_id=last.run_id,
-                teams=sorted({team(source) for source in sources}),
+                domains=sorted({domain(source) for source in sources}, key=domain_order),
             )
         )
     return found
@@ -255,7 +263,7 @@ def _survived(scene: Scene, lines: Sequence[LoggedLine]) -> list[LogEntry]:
     """Errors that runs wrote and still worked. Those of a failed run are told with its reason."""
     worked = {seen.run.run_id for seen in scene.runs if seen.state == "worked"}
     wrong = [line for line in lines if line.level == "error" and line.run_id in worked]
-    return _line_entries(wrong, scene.team)
+    return _line_entries(wrong, scene.domain)
 
 
 def _of_processes(said: _Said) -> list[LogEntry]:
@@ -277,7 +285,7 @@ def _as_unusual(entries: Sequence[LogEntry]) -> list[UnusualEntry]:
             count=entry.count,
             run_id=entry.run_id,
             dated=entry.dated,
-            teams=entry.teams,
+            domains=entry.domains,
         )
         for entry in entries
     ]
@@ -295,9 +303,9 @@ def _unusual(scene: Scene, view: now.View | None, said: _Said) -> list[UnusualEn
             run_id=reason.latest_run_id,
             reason_id=reason.id,
             tables=reason.affected,
-            table_count=sum(item.count for item in reason.teams),
-            file_count=sum(item.files for item in reason.teams),
-            teams=[item.team for item in reason.teams],
+            table_count=sum(item.count for item in reason.domains),
+            file_count=sum(item.files for item in reason.domains),
+            domains=[item.domain for item in reason.domains],
         )
         for reason, _ in failure_reasons(scene)
     ]
@@ -319,7 +327,7 @@ def _unusual(scene: Scene, view: now.View | None, said: _Said) -> list[UnusualEn
                 text=item.text,
                 count=1,
                 run_id=item.run_id or None,
-                teams=scene.teams(seen.tables) if seen else [],
+                domains=scene.domains(seen.tables) if seen else [],
             )
         )
     return sorted(found, key=lambda entry: entry.at, reverse=True)
@@ -338,7 +346,13 @@ class _Said:
 
 
 def _narrowed(
-    said: _Said, scene: Scene, *, needle: str, team: str | None, service: str | None, problems: bool
+    said: _Said,
+    scene: Scene,
+    *,
+    needle: str,
+    domain: str | None,
+    service: str | None,
+    problems: bool,
 ) -> _Said:
     """Only what was asked for, so that every count is about the lines that are shown."""
 
@@ -348,12 +362,12 @@ def _narrowed(
     lines = [
         line
         for line in said.lines
-        if not service and (not team or scene.team(line.source) == team) and wanted(line)
+        if not service and (not domain or scene.is_in(domain, [line.source])) and wanted(line)
     ]
     services = [
         entry
         for entry in said.services
-        if not team and service in {None, "", entry.source} and wanted(entry)
+        if not domain and service in {None, "", entry.source} and wanted(entry)
     ]
     if not needle and not problems:
         asked = {entry.source for entry in services}
@@ -432,13 +446,13 @@ async def v1_activity_logs(
     env: Environment = Query(),
     hours: Annotated[int, Query(ge=1, le=72)] = 24,
     q: Annotated[str | None, Query(max_length=512)] = None,
-    team: Annotated[str | None, Query(max_length=512)] = None,
+    domain: Annotated[str | None, Query(max_length=512)] = None,
     service: Annotated[str | None, Query(max_length=200)] = None,
     level: Literal["problems", "info"] = "info",
     limit: Annotated[int, Query(ge=1, le=1000)] = _ENTRIES,
 ) -> ActivityLogs:
     """What every run and service said, with what is unusual picked out."""
-    allowed = frozenset({"env", "hours", "q", "team", "service", "level", "limit"})
+    allowed = frozenset({"env", "hours", "q", "domain", "service", "level", "limit"})
     target = _target(request, env, allowed_query=allowed)
     scene = await read_scene(request, env, target, hours, allowed)
     said = _Said([], [], {})
@@ -453,9 +467,9 @@ async def v1_activity_logs(
     known = sorted({*(entry.source for entry in said.services), *said.processes})
     needle = q.strip().lower() if q else ""
     said = _narrowed(
-        said, scene, needle=needle, team=team, service=service, problems=level == "problems"
+        said, scene, needle=needle, domain=domain, service=service, problems=level == "problems"
     )
-    entries = [*_line_entries(said.lines, scene.team), *said.services]
+    entries = [*_line_entries(said.lines, scene.domain), *said.services]
     if needle:
         unusual = [
             item
@@ -464,8 +478,10 @@ async def v1_activity_logs(
         ]
     if service:
         unusual = [item for item in unusual if item.subject == service]
-    if team:
-        unusual = [item for item in unusual if team in item.teams]
+    if domain:
+        unusual = [
+            item for item in unusual if any(same_domain(domain, its) for its in item.domains)
+        ]
     entries.sort(key=lambda entry: entry.at, reverse=True)
     file_lines: list[str] = []
     # Only a name that the project started leads to a file.
@@ -484,7 +500,7 @@ async def v1_activity_logs(
         entries=entries[:limit],
         entry_count=len(entries),
         services=known,
-        teams=sorted({table.team for table in scene.tables.values()}),
+        domains=sorted({table.domain for table in scene.tables.values()}, key=domain_order),
         learning=view.learning if view is not None else [],
         file_lines=file_lines,
     )

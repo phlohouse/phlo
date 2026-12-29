@@ -2,13 +2,7 @@
 import { Link } from '@tanstack/react-router'
 import { clockSeconds, day, moment } from '@/lib/time'
 import { cn } from '@/lib/utils'
-import {
-  counted,
-  number,
-  tableName,
-  tablesAndFiles,
-  teamName,
-} from '@/lib/words'
+import { counted, number, tableName, tablesAndFiles } from '@/lib/words'
 import { FewLines } from '@/components/activity/few-lines'
 import { buttonVariants } from '@/components/ui/button'
 import { Facts } from '@/components/ui/facts'
@@ -35,7 +29,7 @@ type LogRow = {
   count: number
   runId: string | null
   reasonId: string | null
-  teams: Array<string>
+  domains: Array<string>
   /** When it was first written, for a line that was written often. */
   since?: string
   /** Its line does not say when it was written. */
@@ -114,7 +108,7 @@ export const unusualRows = ({ unusual }: ActivityLogs) =>
       count: item.count,
       runId: item.run_id,
       reasonId: item.reason_id,
-      teams: item.teams,
+      domains: item.domains,
     })),
   )
 
@@ -132,7 +126,7 @@ export const lineRows = ({ entries }: ActivityLogs) =>
       count: entry.count,
       runId: entry.run_id,
       reasonId: null,
-      teams: entry.teams,
+      domains: entry.domains,
       since: entry.first_at,
       about: !entry.dated,
     })),
@@ -264,8 +258,7 @@ export function LogPane({
         ? `${number(row.count)}, first ${moment(row.since, zone, now)}`
         : number(row.count),
     ])
-  if (row.teams.length)
-    facts.push(['Teams', row.teams.map(teamName).join(', ')])
+  if (row.domains.length) facts.push(['Domains', row.domains.join(', ')])
   return (
     <>
       <PickHeader

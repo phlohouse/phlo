@@ -1,4 +1,4 @@
-/** Activity for tests: three teams, with a source that is down and a column that is missing. */
+/** Activity for tests: three domains, with a source that is down and a column that is missing. */
 import type { Activity, Backfill, FailureReason } from './data/api/activity'
 
 export const reason = (change: Partial<FailureReason> = {}): FailureReason => ({
@@ -25,9 +25,9 @@ export const reason = (change: Partial<FailureReason> = {}): FailureReason => ({
     runs: hour === 23 ? 38 : 0,
     failed: hour === 23 ? 38 : 0,
   })),
-  teams: [
-    { team: 'shop', count: 30, files: 0, names: ['raw/orders'] },
-    { team: 'finance', count: 8, files: 0, names: ['raw/refunds'] },
+  domains: [
+    { domain: 'Shop', count: 30, files: 0, names: ['raw/orders'] },
+    { domain: 'Finance', count: 8, files: 0, names: ['raw/refunds'] },
   ],
   affected: ['raw/orders', 'raw/refunds'],
   missing: [],
@@ -56,9 +56,9 @@ export const activity = (change: Partial<Activity> = {}): Activity => ({
     off: 0,
     without_owner: 0,
     without_description: 0,
-    teams: [
+    domains: [
       {
-        team: 'shop',
+        domain: 'Shop',
         tables: 300,
         stopped: 30,
         late: 6,
@@ -66,7 +66,7 @@ export const activity = (change: Partial<Activity> = {}): Activity => ({
         off: 0,
       },
       {
-        team: 'finance',
+        domain: 'Finance',
         tables: 200,
         stopped: 8,
         late: 0,
@@ -74,7 +74,7 @@ export const activity = (change: Partial<Activity> = {}): Activity => ({
         off: 0,
       },
       {
-        team: 'marketing',
+        domain: 'Marketing',
         tables: 140,
         stopped: 6,
         late: 0,
@@ -92,7 +92,9 @@ export const activity = (change: Partial<Activity> = {}): Activity => ({
       subject: 'clicks',
       run_count: 6,
       stopped_count: 6,
-      teams: [{ team: 'marketing', count: 6, files: 0, names: ['raw/ads'] }],
+      domains: [
+        { domain: 'Marketing', count: 6, files: 0, names: ['raw/ads'] },
+      ],
       affected: ['raw/ads'],
     }),
     reason({
@@ -102,7 +104,7 @@ export const activity = (change: Partial<Activity> = {}): Activity => ({
       recovered_count: 3,
     }),
   ],
-  teams: [],
+  domains: [],
   running: [],
   ...change,
 })
@@ -136,7 +138,7 @@ export const stoppedLoad = (change: Partial<Backfill> = {}): Backfill => {
       tables: ['dlt_orders'],
       table_count: 1,
       file_count: 0,
-      teams: ['shop'],
+      domains: ['Shop'],
       partition: null,
       reason_id: null,
       reason: null,

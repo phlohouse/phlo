@@ -1,26 +1,26 @@
-/** The models list: which ones to show, by team. */
+/** The models list: which ones to show, by domain. */
 import { describe, expect, it } from 'vitest'
-import { isOpen, modelTeams, pickModels, tableStem } from './models'
+import { isOpen, modelDomains, pickModels, tableStem } from './models'
 import type { ListedTable } from './data/api/tables'
 
-const table = (asset_id: string, team: string) =>
+const table = (asset_id: string, domain: string) =>
   ({
     asset_id,
-    team,
+    domain,
     layer: 'silver',
     description: null,
     uses: 2,
   }) as unknown as ListedTable
 
 describe('the models of a project', () => {
-  it('sorts them into the teams of their tables', () => {
+  it('sorts them into the domains of their tables', () => {
     const models = pickModels(
       [
         { asset_id: 'shop/orders' },
         { asset_id: 'web.visits' },
         { asset_id: 'new' },
       ],
-      [table('shop/orders', 'shop'), table('web.visits', 'shop')],
+      [table('shop/orders', 'Shop'), table('web.visits', 'Shop')],
     )
     expect(models.map(({ name, model }) => [name, model])).toEqual([
       ['new', 'new'],
@@ -28,10 +28,10 @@ describe('the models of a project', () => {
       ['visits', 'web.visits'],
     ])
     expect(
-      modelTeams(models).map(({ team, items }) => [team, items.length]),
+      modelDomains(models).map(({ domain, items }) => [domain, items.length]),
     ).toEqual([
-      ['No team', 1],
       ['Shop', 2],
+      ['No domain', 1],
     ])
   })
 

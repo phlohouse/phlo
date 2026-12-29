@@ -119,7 +119,7 @@ cli.add_command(support_group)
 _BUILTIN_COMMANDS = {
     "assets": (
         "phlo.cli.commands.assets:assets_group",
-        "List the project's assets, and turn them off and on.",
+        "List the project's assets, say their domain, and turn them off and on.",
     ),
     "approved": (
         "phlo.cli.commands.approved:approved_group",

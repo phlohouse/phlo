@@ -102,7 +102,7 @@ describe('Tables', () => {
   })
 
   it('searches from the first page again', async () => {
-    show(page(), { page: 4, team: 'finance' })
+    show(page(), { page: 4, domain: 'Finance' })
     fireEvent.change(
       screen.getByPlaceholderText('Search names, columns and descriptions'),
       { target: { value: 'orders' } },
@@ -110,7 +110,7 @@ describe('Tables', () => {
     await waitFor(() => expect(state.navigate).toHaveBeenCalled())
     expect(wentTo()).toMatchObject({
       q: 'orders',
-      team: 'finance',
+      domain: 'Finance',
       page: undefined,
     })
   })

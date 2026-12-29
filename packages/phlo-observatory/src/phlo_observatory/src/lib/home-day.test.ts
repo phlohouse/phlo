@@ -92,17 +92,17 @@ describe('loads', () => {
     expect(rowsLoaded(listed({ loads: [] }))).toBeNull()
   })
 
-  it('puts loads that are not as usual first, and keeps to some teams', () => {
+  it('puts loads that are not as usual first, and keeps to some domains', () => {
     const fine = { ...loaded(9), asset_id: 'fine' }
     const odd = { ...loaded(1, { unusual: true }), asset_id: 'odd' }
-    const other = { ...odd, asset_id: 'other', team: 'finance' }
+    const other = { ...odd, asset_id: 'other', domain: 'Finance' }
     const all = loadedLately([fine, odd, other], null)
     expect(all.tables.map((table) => table.asset_id)).toEqual([
       'odd',
       'other',
       'fine',
     ])
-    expect(loadedLately([fine, odd, other], ['finance'])).toMatchObject({
+    expect(loadedLately([fine, odd, other], ['Finance'])).toMatchObject({
       odd: 1,
       tables: [{ asset_id: 'other' }],
     })

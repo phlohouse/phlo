@@ -1,4 +1,4 @@
-/** Every table someone can read, by team, with its columns. For the pages that ask questions. */
+/** Every table someone can read, by domain, with its columns. For the pages that ask questions. */
 import * as React from 'react'
 import {
   ChevronDownIcon,
@@ -270,6 +270,8 @@ export function TableTree({
   const hits = useColumnHits(env, words)
   const groups = React.useMemo(() => groupTables(tables), [tables])
   const near = React.useMemo(() => nearTables(tables, lately), [tables, lately])
+  // Few enough to see at a glance, so their domains start open.
+  const few = tables.length <= 20
   const toggle = (id: string) =>
     setOpen((before) => {
       const after = new Set(before)
@@ -359,7 +361,7 @@ export function TableTree({
                     key={group.key}
                     title={group.title}
                     count={group.tables.length}
-                    open={open.has(group.key)}
+                    open={open.has(group.key) !== few}
                     onToggle={() => toggle(group.key)}
                   >
                     {group.tables.map((table) => line(table, group.key))}

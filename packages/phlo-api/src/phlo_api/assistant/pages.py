@@ -58,7 +58,7 @@ _OF_ONE: Mapping[str, Mapping[str, tuple[str, ...]]] = {
 _OF_ALL: Mapping[str, Mapping[str, tuple[str, ...]]] = {
     "tables": {
         "q": (),
-        "team": (),
+        "domain": (),
         "state": ("attention", "ready", "never_loaded", "off"),
         "layer": ("bronze", "silver", "gold"),
         "sort": ("used", "name", "updated"),
@@ -66,13 +66,13 @@ _OF_ALL: Mapping[str, Mapping[str, tuple[str, ...]]] = {
     "runs": {
         "range": ("24h", "7d", "30d"),
         "state": ("failed", "worked", "running", "waiting", "cancelled"),
-        "team": (),
+        "domain": (),
         "q": (),
     },
     "logs": {
         "range": ("6h", "24h", "3d"),
         "show": ("unusual", "everything"),
-        "team": (),
+        "domain": (),
         "service": (),
         "q": (),
     },

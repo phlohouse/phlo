@@ -1,11 +1,12 @@
 """What people say about the project's tables and jobs, in ``descriptions/*.yml``.
 
-One file says what a table and its columns are, who looks after it, when it is late, and
-whether it is turned off::
+One file says what a table and its columns are, who looks after it, which domain it is in
+(:mod:`phlo.domains`), when it is late, and whether it is turned off::
 
     table: gold.daily_sales
     description: Sales for each day, city and category.
     owner: finance
+    domain: Shop
     freshness_hours: 26
     turned_off: true
     columns:
@@ -15,7 +16,7 @@ It works for every table, however it is made, and it wins over what the table's
 own code says. A transformation provider with a home of its own for descriptions,
 such as dbt's YAML, keeps the words there instead
 (:meth:`~phlo.plugins.base.transformation_provider.TransformationProviderPlugin.plan_descriptions`).
-The owner, the limit and whether it is turned off stay here, where phlo reads them at once
+The owner, the domain, the limit and whether it is turned off stay here, where phlo reads them at once
 and no model has to be built again.
 
 A file can be about a job instead, and say what people call it. ``job`` is the id that the
@@ -49,6 +50,8 @@ FOLDER = "descriptions"
 JOB_FOLDER = f"{FOLDER}/jobs"
 # It stands in lists, beside how the job went.
 LONGEST_JOB_NAME = 120
+# It is a heading in lists.
+LONGEST_DOMAIN = 60
 _FILE_NAME = re.compile(r"[^a-z0-9_.-]+")
 
 
@@ -59,6 +62,8 @@ class _File(BaseModel):
     table: str = Field(min_length=1)
     description: str | None = None
     owner: str | None = None
+    # What it is about, when that is not what phlo makes of it.
+    domain: str | None = Field(default=None, max_length=LONGEST_DOMAIN)
     # It is late after this many hours without a load.
     freshness_hours: int | None = Field(default=None, ge=1, strict=True)
     # Nothing runs it. Not called ``off``, which YAML reads as the word for false.
@@ -93,6 +98,7 @@ class Described:
     owner: str | None = None
     freshness_hours: int | None = None
     turned_off: bool = False
+    domain: str | None = None
 
     @property
     def has_words(self) -> bool:
@@ -206,7 +212,12 @@ def plan_words(root: Path, several: Sequence[WordsFor]) -> list[PlannedFile]:
         for words, there in now:
             if words in elsewhere and words not in left:
                 # The model's own file says what it is.
-                if (words.owner, words.freshness_hours, words.turned_off) == (None, None, None):
+                if (words.owner, words.domain, words.freshness_hours, words.turned_off) == (
+                    None,
+                    None,
+                    None,
+                    None,
+                ):
                     continue
                 words = replace(words, description=None, columns={})
             planned.append(_planned(root, words, there))
@@ -261,6 +272,7 @@ def _planned(root: Path, words: WordsFor, now: Described | None) -> PlannedFile:
             "table": words.table,
             **({"description": words.description} if words.description else {}),
             **({"owner": words.owner} if words.owner else {}),
+            **({"domain": words.domain} if words.domain else {}),
             **({"freshness_hours": words.freshness_hours} if words.freshness_hours else {}),
             **({"turned_off": True} if words.turned_off else {}),
             "columns": {key: text for key, text in words.columns.items() if text},
@@ -272,6 +284,8 @@ def _planned(root: Path, words: WordsFor, now: Described | None) -> PlannedFile:
     edits = [] if words.description is None else [Put(["description"], words.description)]
     if words.owner is not None:
         edits.append(Put(["owner"], words.owner))
+    if words.domain is not None and (words.domain or now.domain):
+        edits.append(Put(["domain"], words.domain or None))
     if words.freshness_hours is not None and (words.freshness_hours or now.freshness_hours):
         edits.append(Put(["freshness_hours"], words.freshness_hours or None))
     if words.turned_off is not None and words.turned_off != now.turned_off:
@@ -322,11 +336,13 @@ def _read(root: Path, path: Path) -> tuple[str, Described | DescribedJob]:
         file.owner or None,
         file.freshness_hours,
         file.turned_off,
+        " ".join((file.domain or "").split()) or None,
     )
 
 
 __all__ = [
     "FOLDER",
+    "LONGEST_DOMAIN",
     "LONGEST_JOB_NAME",
     "Described",
     "DescribedJob",

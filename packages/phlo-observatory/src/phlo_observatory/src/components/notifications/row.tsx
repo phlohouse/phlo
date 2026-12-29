@@ -123,6 +123,7 @@ function AlertRow({
   ...row
 }: RowProps & { item: AlertItem }) {
   const zone = useTimeZone()
+  const place = item.domain ? `${item.domain}. ` : ''
   return (
     <Row
       read={item.read}
@@ -150,8 +151,8 @@ function AlertRow({
       </p>
       <p className={small}>
         {item.times > 1
-          ? `${counted(item.times, 'time')} in 7 days, the last one ${whenWords(item.occurred_at, zone, now)}.`
-          : `${dayAndClock(item.occurred_at, zone)}.`}
+          ? `${place}${counted(item.times, 'time')} in 7 days, the last one ${whenWords(item.occurred_at, zone, now)}.`
+          : `${place}${dayAndClock(item.occurred_at, zone)}.`}
       </p>
     </Row>
   )
@@ -236,6 +237,7 @@ function IncidentRow({
         {item.asset_id}
       </p>
       <p className={small}>
+        {item.domain ? `${item.domain}. ` : ''}
         {dayAndClock(item.occurred_at, zone)}, {item.actor_name}
       </p>
     </Row>

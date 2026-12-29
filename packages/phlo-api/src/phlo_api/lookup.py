@@ -179,7 +179,7 @@ class Found:
 
 def where_found(words: list[str], asset: str, table: Table, columns: Iterable[str]) -> Found | None:
     """How a table has every word, if it does."""
-    plain = f"{asset}\n{table.relation or ''}\n{table.description or ''}\n{table.team}".lower()
+    plain = f"{asset}\n{table.relation or ''}\n{table.description or ''}\n{table.domain}".lower()
     column: str | None = None
     names = list(columns)
     for word in words:

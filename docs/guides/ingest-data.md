@@ -68,7 +68,7 @@ def api_users(partition_date: str):
 | --- | --- |
 | `table_name="users"` | Names the table `raw.users` and the asset `dlt_users`. |
 | `unique_key="id"` | Updates a row that has the same `id`, so a retry never duplicates it. |
-| `group="api"` | Groups the asset in the Dagster UI. |
+| `group="api"` | Says which [domain](govern-a-dataset.md#say-which-domain-a-table-is-in) the table is in. Here it is Api. Dagster groups assets by it too. |
 | `validation_schema=UserSchema` | Checks each batch and defines the table. |
 | `cron="0 */6 * * *"` | Runs the asset every six hours while the stack is up. |
 | `freshness_hours=(8, 24)` | Warns when the table is over 8 hours old, and fails its freshness check after 24. |

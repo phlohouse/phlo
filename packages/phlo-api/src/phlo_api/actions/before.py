@@ -98,6 +98,10 @@ async def _descriptions(request: Request, given: Mapping[str, Any]) -> list[Diff
         found.append(
             Difference(label="Owner", before=_said(now.get("owner")), after=str(given["owner"]))
         )
+    if given.get("domain") is not None:
+        found.append(
+            Difference(label="Domain", before=_said(now.get("domain")), after=str(given["domain"]))
+        )
     if given.get("freshness_hours") is not None:
         seconds = now.get("freshness_sla_seconds")
         found.append(

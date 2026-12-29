@@ -268,8 +268,8 @@ def by_day(semantic_api, monkeypatch: pytest.MonkeyPatch):
     client, engine, project, _ = semantic_api
     tables = {
         "orders": Table(
-            team="Sales",
-            owned=True,
+            domain="Sales",
+            owner="Sales",
             late=False,
             loaded=True,
             feeds=[],

@@ -1,7 +1,7 @@
 """Environment-scoped free-text search over assets and runs.
 
 Search contract: ``q`` is matched as a case-insensitive substring. Assets match
-on ID, description, group, owner, source name, and declared relation; runs
+on ID, description, group, owner, domain, source name, and declared relation; runs
 match on run ID, job ID, status, and the values of the tags that
 ``/api/v1/runs`` publishes. Other Dagster tags are not searchable, so search
 cannot reveal values the runs resource withholds. Asset search covers the whole
@@ -34,6 +34,8 @@ class SearchResult(WireModel):
     id: str
     label: str
     summary: str | None
+    # What an asset is about, such as Shop.
+    domain: str | None = None
 
 
 class SearchPage(WireModel):
@@ -77,7 +79,13 @@ async def v1_search(
     results: list[SearchResult] = []
     if "asset" in kinds:
         results.extend(
-            SearchResult(kind="asset", id=item.id, label=item.id, summary=item.description)
+            SearchResult(
+                kind="asset",
+                id=item.id,
+                label=item.id,
+                summary=item.description,
+                domain=item.domain,
+            )
             for item in await assets._assets(request, env, allowed_query=allowed)
             if _matches(
                 needle,
@@ -85,6 +93,7 @@ async def v1_search(
                 item.description,
                 item.group_name,
                 item.owner,
+                item.domain,
                 item.source_name,
                 item.relation,
             )

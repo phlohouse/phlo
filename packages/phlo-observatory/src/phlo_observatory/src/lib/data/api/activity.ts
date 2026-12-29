@@ -1,4 +1,4 @@
-/** Reads what the lakehouse has been doing: runs by outcome, team and cause, and their logs. */
+/** Reads what the lakehouse has been doing: runs by outcome, domain and cause, and their logs. */
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import {
@@ -43,8 +43,8 @@ const stoppedStateSchema = z.enum([
 ])
 const bucketsSchema = z.array(z.object({ runs: count, failed: count }))
 /** `files` says how many of them are exported files, and not tables. */
-const teamCountSchema = z.object({
-  team: z.string(),
+const domainCountSchema = z.object({
+  domain: z.string(),
   count,
   files: count,
   /** A few of them. */
@@ -74,7 +74,7 @@ export const failureReasonSchema = z.object({
   never_loaded_count: count,
   /** Its failures over the time looked at, in the same steps as all runs. */
   buckets: bucketsSchema,
-  teams: z.array(teamCountSchema),
+  domains: z.array(domainCountSchema),
   affected: z.array(z.string()),
   /** Days, or other partitions, that are still missing: a few, and how many. */
   missing: z.array(z.string()),
@@ -126,9 +126,9 @@ export const activitySchema = z.object({
     off: count,
     without_owner: count,
     without_description: count,
-    teams: z.array(
+    domains: z.array(
       z.object({
-        team: z.string(),
+        domain: z.string(),
         tables: count,
         stopped: count,
         late: count,
@@ -138,9 +138,9 @@ export const activitySchema = z.object({
     ),
   }),
   reasons: z.array(failureReasonSchema),
-  teams: z.array(
+  domains: z.array(
     z.object({
-      team: z.string(),
+      domain: z.string(),
       runs: count,
       buckets: bucketsSchema,
     }),
@@ -151,7 +151,7 @@ export const activitySchema = z.object({
       tables: z.array(z.string()),
       table_count: count,
       file_count: count,
-      teams: z.array(z.string()),
+      domains: z.array(z.string()),
       started_at: z.string(),
       doing: z.string().nullable(),
       /** Set when it is a whole load of many days. */
@@ -171,7 +171,7 @@ const reasonDetailSchema = failureReasonSchema.extend({
     z.object({
       asset_id: z.string(),
       kind: z.enum(['table', 'file']),
-      team: z.string(),
+      domain: z.string(),
       state: stoppedStateSchema,
       run_id: z.string(),
       failed_at: z.string(),
@@ -198,7 +198,7 @@ export const activityRunSchema = z.object({
   table_count: count,
   /** Those of them that are exported files. */
   file_count: count,
-  teams: z.array(z.string()),
+  domains: z.array(z.string()),
   partition: z.string().nullable(),
   reason_id: z.string().nullable(),
   reason: z.string().nullable(),
@@ -271,7 +271,7 @@ const storySchema = z.object({
       /** False when it was deleted since, or got another name. */
       in_project: z.boolean(),
       kind: z.enum(['table', 'file']),
-      team: z.string(),
+      domain: z.string(),
       state: z.enum([
         'worked',
         'failed',
@@ -363,7 +363,7 @@ const logsSchema = z.object({
       tables: z.array(z.string()),
       table_count: count,
       file_count: count,
-      teams: z.array(z.string()),
+      domains: z.array(z.string()),
     }),
   ),
   entries: z.array(
@@ -377,14 +377,14 @@ const logsSchema = z.object({
       text: z.string(),
       count,
       run_id: z.string().nullable(),
-      teams: z.array(z.string()),
+      domains: z.array(z.string()),
       /** Its line says when it was written. Otherwise the time is a guess. */
       dated: z.boolean(),
     }),
   ),
   entry_count: count,
   services: z.array(z.string()),
-  teams: z.array(z.string()),
+  domains: z.array(z.string()),
   learning: z.array(z.string()),
   /** The newest lines of a service whose lines carry no times. */
   file_lines: z.array(z.string()),
@@ -423,7 +423,7 @@ const runsFilter = z.object({
   env: environmentSchema,
   range: rangeSchema,
   state: runStateSchema.optional(),
-  team: z.string().optional(),
+  domain: z.string().optional(),
   reason: z.string().optional(),
   q: z.string().optional(),
   /** The exact name of a table or a job. */
@@ -579,7 +579,7 @@ export const getActivityLogs = createServerFn({ method: 'GET' })
       env: environmentSchema,
       hours: z.number().int().min(1).max(72),
       q: z.string().max(512).optional(),
-      team: z.string().optional(),
+      domain: z.string().optional(),
       service: z.string().optional(),
       level: z.enum(['problems', 'info']).optional(),
       limit: z.number().int().positive().max(1000).optional(),
@@ -598,9 +598,9 @@ const standingTablesSchema = z.object({
   items: z.array(
     z.object({
       asset_id: z.string(),
-      team: z.string(),
+      domain: z.string(),
       state: z.enum(['off', 'stopped', 'late', 'never_loaded', 'up_to_date']),
-      owned: z.boolean(),
+      owner: z.string().nullable(),
     }),
   ),
 })
@@ -612,15 +612,15 @@ export const getStandingTables = createServerFn({ method: 'GET' })
       state: z.enum(['stopped', 'late', 'never_loaded']).optional(),
       owned: z.boolean().optional(),
       described: z.boolean().optional(),
-      teams: z.array(z.string()).max(100).optional(),
+      domains: z.array(z.string()).max(100).optional(),
     }),
   )
-  .handler(({ data: { env, state, owned, described, teams = [] } }) => {
+  .handler(({ data: { env, state, owned, described, domains = [] } }) => {
     const params = new URLSearchParams({ env, limit: '5000' })
     if (state) params.set('state', state)
     if (owned !== undefined) params.set('owned', String(owned))
     if (described !== undefined) params.set('described', String(described))
-    for (const team of teams) params.append('team', team)
+    for (const domain of domains) params.append('domain', domain)
     return phloApi(
       `api/v1/run-activity/tables?${params.toString()}`,
       standingTablesSchema,

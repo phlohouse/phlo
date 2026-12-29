@@ -21,7 +21,7 @@ for key, deps, cron in (
     ("report", ["sales"], None),
 ):
     run = RunSpec(fn=lambda _runtime: [], cron=cron)
-    register_capability("asset", AssetSpec(key, None, None, deps=deps, run=run))
+    register_capability("asset", AssetSpec(key, "shop", None, deps=deps, run=run))
 """
 
 
@@ -58,7 +58,7 @@ def test_an_asset_goes_off_and_on(project: Path) -> None:
     assert (project / "descriptions/sales.yml").read_text() == "table: sales\nturned_off: true\n"
     listed = json.loads(_run("list", "--off", "--local", "--json").stdout)["data"]["assets"]
     assert [(row["asset"], row["cron"]) for row in listed] == [("sales", "0 6 * * *")]
-    assert "sales   off    0 6 * * *" in _run("list", "--local").output
+    assert "Shop    sales   off    0 6 * * *" in _run("list", "--local").output
 
     assert "sales is already off" in _run("off", "sales").output
     assert _run("on", "sales").output == "sales is on\n"
@@ -109,4 +109,29 @@ def test_it_waits_where_changes_need_a_review(project: Path) -> None:
 def test_a_name_that_is_wrong_changes_nothing(project: Path) -> None:
     for arguments in (("slaes",), (), ("sales", "--cron", "0 6 * * *"), ("--cron", "0 7 * * *")):
         _run("off", *arguments, code=1)
+    assert not (project / "descriptions").exists()
+
+
+def _domains() -> dict[str, str | None]:
+    listed = json.loads(_run("list", "--local", "--json").stdout)["data"]["assets"]
+    return {row["asset"]: row["domain"] for row in listed}
+
+
+def test_a_domain_is_said_and_taken_back(project: Path) -> None:
+    assert _domains() == {"orders": "Shop", "sales": "Shop", "report": "Shop"}
+    assert _run("domain", "Health", "orders", "sales").output == "orders: Health\nsales: Health\n"
+    assert (project / "descriptions/sales.yml").read_text() == "table: sales\ndomain: Health\n"
+    assert _domains() == {"orders": "Health", "sales": "Health", "report": "Shop"}
+    assert "report" not in _run("list", "--local", "--domain", "health").output
+    assert _run("domain", "Health", "sales").output == "Nothing is different.\n"
+    assert _run("domain", "", "sales", "report").output == "sales: as phlo finds it\n"
+    assert (
+        "There are none in the domain Finance."
+        in _run("list", "--local", "--domain", "Finance").output
+    )
+
+
+def test_a_domain_needs_a_name_that_can_stand_as_a_heading(project: Path) -> None:
+    for name in ("no domain", "x" * 61):
+        _run("domain", name, "sales", code=1)
     assert not (project / "descriptions").exists()

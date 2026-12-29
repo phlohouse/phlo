@@ -31,7 +31,7 @@ const jobs = ['one', 'two', 'unknown', 'different'].map((id) => ({
   described: false,
   description: null,
   repository_name: 'not-a-source',
-  domain: 'telemetry',
+  domains: ['Telemetry'],
   owners: [],
   selected_assets: [],
   turned_off: [],

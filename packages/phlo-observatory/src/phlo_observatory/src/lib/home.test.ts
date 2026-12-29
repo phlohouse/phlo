@@ -20,7 +20,7 @@ const quiet = {
     late: 0,
     never_loaded: 0,
     off: 0,
-    teams: activity().tables.teams.map((row) => ({
+    domains: activity().tables.domains.map((row) => ({
       ...row,
       stopped: 0,
       late: 0,
@@ -45,15 +45,15 @@ describe('home', () => {
     ])
   })
 
-  it('shows a team only what stopped its own tables', () => {
-    const view = homeView(activity(), ['finance'])
+  it('shows a domain only what stopped its own tables', () => {
+    const view = homeView(activity(), ['Finance'])
     expect(view.problems.map(({ stopped }) => stopped)).toEqual([8])
     expect(homeTitle(view, 0)).toBe('1 problem is holding up 8 of 200 tables')
   })
 
   it('says that a job without tables failed, and counts no table for it', () => {
     const job = { job_id: 'export', state: 'failed' as const, run_id: 'run-1' }
-    const failed = reason({ stopped_count: 0, teams: [], jobs: [job] })
+    const failed = reason({ stopped_count: 0, domains: [], jobs: [job] })
     const view = homeView(activity({ ...quiet, reasons: [failed] }), null)
     expect(homeTitle(view, 0)).toBe('1 problem is holding up 1 job')
     expect(homeRest(view)).toBe('Of the tables, 640 are up to date.')
@@ -71,8 +71,11 @@ describe('home', () => {
   })
 
   it('counts the tables that are turned off apart from the rest', () => {
-    const [shop, ...others] = quiet.tables.teams
-    const tables = { ...quiet.tables, teams: [{ ...shop, off: 2 }, ...others] }
+    const [shop, ...others] = quiet.tables.domains
+    const tables = {
+      ...quiet.tables,
+      domains: [{ ...shop, off: 2 }, ...others],
+    }
     const view = homeView(activity({ ...quiet, tables }), null)
     expect(homeTitle(view, 0)).toBe('Everything is working')
     expect(homeRest(view)).toBe('638 are up to date and 2 are turned off.')
@@ -81,9 +84,9 @@ describe('home', () => {
   it('names exported files apart from tables', () => {
     const late = reason({
       stopped_count: 2,
-      teams: [
+      domains: [
         {
-          team: 'shop',
+          domain: 'Shop',
           count: 2,
           files: 1,
           names: ['gold.daily_sales', 'daily_sales_file'],
@@ -97,9 +100,9 @@ describe('home', () => {
         reasons: [late],
         tables: {
           ...base.tables,
-          teams: [
+          domains: [
             {
-              team: 'shop',
+              domain: 'Shop',
               tables: 9,
               stopped: 1,
               late: 0,
@@ -119,8 +122,8 @@ describe('home', () => {
   it('says what a problem that only stops a file means for that file', () => {
     const failed = reason({
       stopped_count: 1,
-      teams: [
-        { team: 'shop', count: 1, files: 1, names: ['daily_sales_file'] },
+      domains: [
+        { domain: 'Shop', count: 1, files: 1, names: ['daily_sales_file'] },
       ],
       affected: ['daily_sales_file'],
     })
@@ -129,18 +132,18 @@ describe('home', () => {
     )
   })
 
-  it('names only the tables of the teams that are asked for', () => {
+  it('names only the tables of the domains that are asked for', () => {
     const failed = reason({
       stopped_count: 3,
-      teams: [
-        { team: 'shop', count: 2, files: 0, names: ['raw/a', 'raw/b'] },
-        { team: 'finance', count: 1, files: 0, names: ['gold/sales'] },
+      domains: [
+        { domain: 'Shop', count: 2, files: 0, names: ['raw/a', 'raw/b'] },
+        { domain: 'Finance', count: 1, files: 0, names: ['gold/sales'] },
       ],
       affected: ['gold/sales', 'raw/a', 'raw/b'],
     })
-    const { problems } = homeView(activity({ reasons: [failed] }), ['shop'])
-    const [{ stopped, files, teams }] = problems
-    expect(stoppedTables(failed, stopped, files, teams)).toBe('a and b')
+    const { problems } = homeView(activity({ reasons: [failed] }), ['Shop'])
+    const [{ stopped, files, domains }] = problems
+    expect(stoppedTables(failed, stopped, files, domains)).toBe('a and b')
   })
 
   it('says which days are still missing', () => {

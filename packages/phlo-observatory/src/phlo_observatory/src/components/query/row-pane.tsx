@@ -272,6 +272,7 @@ function About({
                     'Not known'
                   ),
                 ],
+                ['Domain', value.table.domain],
                 ['Owner', <OwnerOf key="owner" env={env} about={value} />],
                 ['Used, 7 d', counted(value.table.uses, 'time')],
               ]}

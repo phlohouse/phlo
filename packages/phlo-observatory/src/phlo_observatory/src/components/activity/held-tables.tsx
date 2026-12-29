@@ -3,7 +3,8 @@ import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { moment } from '@/lib/time'
 import { cn } from '@/lib/utils'
-import { number, tableName, teamName } from '@/lib/words'
+import { number, tableName } from '@/lib/words'
+import { useDomains } from '@/components/phlo/domain'
 import { KindMark } from '@/components/phlo/status'
 import { Button } from '@/components/ui/button'
 import { DataTable, rowLinkClass } from '@/components/ui/table'
@@ -40,6 +41,10 @@ export function HeldTables({
   now: string
 }) {
   const [all, setAll] = React.useState(false)
+  const { groups } = useDomains(tables, ({ domain }) => domain, {
+    noun: tables.some(({ kind }) => kind === 'file') ? 'item' : 'table',
+    first: all ? undefined : first,
+  })
   const columns: Array<Column<HeldTable>> = [
     {
       key: 'table',
@@ -58,13 +63,6 @@ export function HeldTables({
           </Link>
         </span>
       ),
-    },
-    {
-      key: 'team',
-      head: 'Team',
-      width: '90px',
-      title: (table) => table.team,
-      cell: (table) => (table.kind === 'file' ? '' : teamName(table.team)),
     },
     {
       key: 'from',
@@ -111,7 +109,7 @@ export function HeldTables({
       label="What it holds up"
       frameless
       stacks
-      rows={all ? tables : tables.slice(0, first)}
+      groups={groups}
       rowKey={(table) => table.asset_id}
       columns={columns}
       footer={

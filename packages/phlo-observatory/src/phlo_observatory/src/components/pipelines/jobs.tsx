@@ -78,9 +78,20 @@ export function runsWords(runs: Array<ApiRun>) {
   return `${counted(last.length, 'run')}, ${failed ? `${number(failed)} failed` : 'none failed'}`
 }
 
+const domainColumn: Column<JobRow> = {
+  key: 'domain',
+  head: 'Domain',
+  width: '92px',
+  phone: 'hide',
+  className: 'text-muted-foreground',
+  title: ({ job }) => job.domains.join(', '),
+  cell: ({ job }) => job.domains.join(', '),
+}
+
 const columns = (
   zone: string,
   now: string,
+  hasDomains: boolean,
   picked: string | undefined,
   onPick: (id: string) => void,
 ): Array<Column<JobRow>> => [
@@ -101,6 +112,7 @@ const columns = (
       </span>
     ),
   },
+  ...(hasDomains ? [domainColumn] : []),
   {
     key: 'runs',
     head: 'Last 24 runs',
@@ -157,7 +169,13 @@ export function JobRows({
       rows={rows}
       rowKey={({ job }) => job.id}
       isSelected={({ job }) => job.id === picked}
-      columns={columns(zone, now, picked, onPick)}
+      columns={columns(
+        zone,
+        now,
+        new Set(rows.flatMap(({ job }) => job.domains)).size > 1,
+        picked,
+        onPick,
+      )}
       empty={empty}
       footer={rows.length ? counted(rows.length, 'job') : undefined}
     />

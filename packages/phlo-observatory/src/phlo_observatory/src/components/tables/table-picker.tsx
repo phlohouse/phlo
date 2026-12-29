@@ -3,7 +3,7 @@ import * as React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getTables } from '@/lib/data/api/tables'
 import { useOwnQueryClient } from '@/lib/use-query-client'
-import { tableName, teamName } from '@/lib/words'
+import { tableName } from '@/lib/words'
 import { Input } from '@/components/ui/input'
 import { Said } from '@/components/ui/notice'
 import { Button } from '@/components/ui/button'
@@ -46,7 +46,7 @@ function Option({
         {tableName(table.asset_id)}
       </span>
       <span className="shrink-0 text-[12.5px] text-muted-foreground">
-        {table.kind === 'file' ? 'Exported file' : teamName(table.team)}
+        {table.kind === 'file' ? 'Exported file' : table.domain}
       </span>
     </Button>
   )

@@ -110,6 +110,9 @@ const assetSchema = z.object({
   layer: z.enum(['bronze', 'silver', 'gold']).nullable().optional(),
   freshness_sla_seconds: z.number().nullable().optional(),
   owner: z.string().nullable().optional(),
+  domain: z.string().nullable(),
+  /** Whether a person wrote the domain, and phlo did not find it. */
+  domain_said: z.boolean(),
   source_name: z.string().nullable().optional(),
   schema_contract: z.string().nullable().optional(),
   row_count: z.number().int().nonnegative().nullable().optional(),

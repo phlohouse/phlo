@@ -186,7 +186,7 @@ it('does not say that a schedule still starts a job that is off', () => {
   const started = {
     ...off,
     schedules: [{ id: 'daily', kind: 'schedule', status: 'RUNNING' }],
-    job: { ...off.job, name: 'Daily', owners: ['Sales'] },
+    job: { ...off.job, name: 'Daily', owners: ['Sales'], domains: ['Sales'] },
   } as unknown as typeof off
   render(<JobView page={started} alone />)
   expect(screen.getByText('No, it’s turned off')).toBeTruthy()

@@ -62,7 +62,7 @@ export function freshness(
         : {
             tone: 'ok',
             words: 'Its last load worked',
-            more: `${loaded}${again || '. Nobody has said how often it should'}`,
+            more: `${loaded}${again || '. Nobody has said how often it should load'}`,
           }
   }
 }

@@ -24,7 +24,7 @@ export type Column<TRow> = {
   className?: string | false | ((row: TRow) => string | false | undefined)
 }
 
-type Group<TRow> = {
+export type Group<TRow> = {
   key: string
   title?: React.ReactNode
   rows: ReadonlyArray<TRow>

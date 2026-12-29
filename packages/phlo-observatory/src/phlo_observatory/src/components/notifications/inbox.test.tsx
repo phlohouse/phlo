@@ -12,7 +12,7 @@ import {
   getNotifications,
   markNotificationsRead,
 } from '@/lib/data/api/notifications'
-import { chooseTeams } from '@/lib/teams'
+import { chooseDomains } from '@/lib/domains'
 import { forgetReads } from '@/lib/use-read'
 import { NotificationsButton } from './inbox'
 import type {
@@ -106,6 +106,7 @@ beforeEach(() => {
           incident_id: 'incident-1',
           title: 'Audit failed on actual results',
           asset_id: 'silver/qc_results',
+          domain: 'QC',
           actor: '3f1c-sensor',
           actor_name: 'actual-sensor',
           kind: 'signal',
@@ -138,6 +139,7 @@ describe('notification inbox', () => {
               ? 'Older incident activity'
               : 'Newest incident activity',
             asset_id: 'silver/qc_results',
+            domain: 'QC',
             actor: '3f1c-sensor',
             actor_name: 'actual-sensor',
             kind: 'comment',
@@ -277,7 +279,7 @@ describe('notification inbox', () => {
       retrying_count: 0,
       never_loaded_count: 0,
       buckets: [],
-      teams: [{ team: 'shop', count: 1, files: 0, names: ['orders'] }],
+      domains: [{ domain: 'Shop', count: 1, files: 0, names: ['orders'] }],
       affected: ['orders'],
       missing: [],
       missing_count: 0,
@@ -344,12 +346,17 @@ describe('notification inbox', () => {
     expect(screen.queryByText('No notifications for you')).toBeNull()
   })
 
-  it('asks about the teams that someone chose on Home', async () => {
-    chooseTeams('sandbox', ['shop'])
+  it('asks about the domains that someone chose on Home', async () => {
+    chooseDomains('sandbox', ['Shop'])
     render(<NotificationsButton env="sandbox" />)
     await waitFor(() =>
       expect(getNotifications).toHaveBeenCalledWith({
-        data: { env: 'sandbox', limit: 1, unread_only: true, teams: ['shop'] },
+        data: {
+          env: 'sandbox',
+          limit: 1,
+          unread_only: true,
+          domains: ['Shop'],
+        },
       }),
     )
   })
@@ -362,6 +369,7 @@ describe('notification inbox', () => {
     message: 'trino is unhealthy: it keeps restarting.',
     severity: 'critical',
     asset_id: null,
+    domain: null,
     run_id: null,
     occurred_at: '2026-10-22T12:00:00Z',
     times: 1,

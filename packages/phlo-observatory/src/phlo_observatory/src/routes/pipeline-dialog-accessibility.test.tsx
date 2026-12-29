@@ -20,7 +20,7 @@ const pipelineData = {
     described: false,
     repository_name: 'warehouse',
     description: null,
-    domain: 'analytics',
+    domains: ['Analytics'],
     owners: [],
     source: null,
     feeds_batch_release: false,

@@ -1,6 +1,7 @@
 /** What a change to a model could change further on. */
 import { Link } from '@tanstack/react-router'
-import { are, counted, listed, tableName, teamName } from '@/lib/words'
+import { NO_DOMAIN } from '@/lib/domains'
+import { are, counted, listed, tableName } from '@/lib/words'
 import { SideSection } from '@/components/ui/side'
 import type { TableMap } from '@/lib/data/api/tables'
 import type { Env } from '@/lib/data/types'
@@ -29,6 +30,7 @@ export function Depends({
         <p className="m-0 text-text-2">phlo knows once it has run.</p>
       </SideSection>
     )
+  const domains = map.domains.filter((name) => name !== NO_DOMAIN)
   const used = [...map.direct.tables, ...map.further.tables]
     .sort((a, b) => b.uses - a.uses)
     .slice(0, 3)
@@ -43,9 +45,7 @@ export function Depends({
     >
       {map.depends ? (
         <p className="m-0 leading-normal text-text-2">
-          {map.teams.length
-            ? `Looked after by ${listed(map.teams.map(teamName))}. `
-            : ''}
+          {domains.length ? `In ${listed(domains)}. ` : ''}
           {used.length ? (
             <>
               {used.length < map.depends

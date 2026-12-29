@@ -26,6 +26,7 @@ from phlo.capabilities.orchestrator_reads import (
     OrchestratorActionRefused,
 )
 from phlo.descriptions import DescribedJob, project_jobs
+from phlo.domains import domain_name
 from phlo.orchestrators.backfills import BACKFILL_TAGS
 from phlo.orchestrators.job_names import JOB_NAME_TAG, SELECTED_TABLES, SELECTED_TABLES_ABOUT
 from pydantic import AwareDatetime, Field
@@ -82,6 +83,8 @@ ASSET_JOBS_QUERY = """query V1AssetJobs($repositorySelector: RepositorySelector!
         assetKey { path }
         jobNames
         groupName
+        computeKind
+        kinds
         dependencyKeys { path }
         automationCondition { label }
         owners { ... on UserAssetOwner { email } ... on TeamAssetOwner { team } }
@@ -206,7 +209,8 @@ class Job(WireModel):
     # Which of the two the project's descriptions/ say, so that they can be taken off again.
     named: bool = False
     described: bool = False
-    domain: str | None = None
+    # What its tables are about, such as Shop.
+    domains: list[str] = Field(default_factory=list)
     owners: list[str] = Field(default_factory=list)
     source: str | None = None
     feeds_batch_release: bool = False
@@ -767,7 +771,7 @@ async def _job_data(
         if not isinstance(repository.get("name"), str) or not isinstance(pipelines, list):
             raise BadGatewayError("Dagster returned an invalid job inventory.")
         repository_nodes = await asyncio.to_thread(
-            v1_assets.with_descriptions,
+            v1_assets.as_people_know_them,
             await _repository_asset_nodes(target.dagster_location, repository["name"]),
         )
         repository["phlo_asset_nodes"] = repository_nodes
@@ -782,10 +786,14 @@ async def _job_data(
             ]
             definitions = [_definition_metadata(node) for node in nodes]
             metadata = _definition_metadata(pipeline)
-            for key in ("domain", "group", "source"):
-                declared = {item[key] for item in definitions if key in item}
-                if key not in metadata and len(declared) == 1:
-                    metadata[key] = declared.pop()
+            declared = {item["source"] for item in definitions if "source" in item}
+            if "source" not in metadata and len(declared) == 1:
+                metadata["source"] = declared.pop()
+            pipeline["phlo_domains"] = (
+                [domain_name(metadata["domain"])]
+                if "domain" in metadata
+                else v1_assets.domains_in(nodes)
+            )
             pipeline["phlo_turned_off"] = sorted(v1_assets.turned_off_assets(nodes))
             pipeline["phlo_metadata"] = metadata
             pipeline["phlo_owners"] = _definition_owners(pipeline) or sorted(
@@ -872,7 +880,7 @@ def _jobs(
                     named=words.name is not None,
                     described=words.description is not None,
                     repository_name=name,
-                    domain=metadata.get("domain", metadata.get("group")),
+                    domains=pipeline.get("phlo_domains", []),
                     owners=pipeline.get("phlo_owners", []),
                     source=metadata.get("source"),
                     feeds_batch_release=pipeline.get("phlo_release", False),

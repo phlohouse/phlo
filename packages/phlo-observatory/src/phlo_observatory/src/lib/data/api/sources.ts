@@ -1,7 +1,7 @@
 /** Environment-scoped source inventory and project-scoped workflow authoring. */
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
-import { environmentSchema, optionalRead, phloApi } from './client'
+import { environmentSchema, optionalRead, phloApi, query } from './client'
 import { jobsSchema } from './pipelines'
 import { limitPlaceSchema, readAllTables } from './tables'
 
@@ -11,6 +11,8 @@ const sourceSchema = z.object({
   description: z.string().nullable(),
   compute_kind: z.string().nullable(),
   owner: z.string().nullable().optional(),
+  domain: z.string().nullable(),
+  domain_said: z.boolean(),
   source_name: z.string().nullable().optional(),
   relation: z.string().nullable(),
   last_materialization_at: z.string().nullable(),
@@ -98,15 +100,27 @@ const validationSchema = z.object({
   schema_path: z.string().nullable().optional(),
 })
 
+/** All of them, because each domain has them under one heading. */
+async function readAllSources(env: string) {
+  const items: Array<z.infer<typeof sourceSchema>> = []
+  let cursor: string | null = null
+  do {
+    const page: z.infer<typeof sourcePageSchema> = await phloApi(
+      `api/v1/sources?${query({ env, limit: 100, cursor: cursor ?? undefined })}`,
+      sourcePageSchema,
+      { env },
+    )
+    items.push(...page.items)
+    cursor = page.next_cursor
+  } while (cursor)
+  return items
+}
+
 export const getSources = createServerFn({ method: 'GET' })
-  .validator(
-    z.object({ env: environmentSchema, cursor: z.string().optional() }),
-  )
+  .validator(z.object({ env: environmentSchema }))
   .handler(async ({ data }) => {
-    const params = new URLSearchParams({ env: data.env, limit: '100' })
-    if (data.cursor) params.set('cursor', data.cursor)
     const [sources, jobs, tables] = await Promise.all([
-      phloApi(`api/v1/sources?${params}`, sourcePageSchema, { env: data.env }),
+      readAllSources(data.env),
       optionalRead(
         phloApi(`api/v1/jobs?env=${encodeURIComponent(data.env)}`, jobsSchema, {
           env: data.env,
@@ -121,8 +135,8 @@ export const getSources = createServerFn({ method: 'GET' })
         : [],
     )
     return {
-      ...sources,
-      items: sources.items.map((source) => ({
+      env: data.env,
+      items: sources.map((source) => ({
         ...source,
         loaded_at: loaded.has(source.id)
           ? (loaded.get(source.id) ?? null)

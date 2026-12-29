@@ -16,8 +16,10 @@ from typing import Annotated, Any, Literal
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 from phlo.capabilities.asset_roles import (
+    ASSET_TYPE_TAG,
     DESCRIPTION_TAG,
     FULL_REFRESH_TAG,
+    INGESTION,
     READS_METADATA,
     SUPPORTED,
     tag_list_declares,
@@ -33,6 +35,7 @@ from phlo.capabilities.orchestrator_reads import (
 from phlo.capabilities.sql_write import person_of
 from phlo.config.project import load_project_model
 from phlo.descriptions import described, project_descriptions
+from phlo.domains import Placed, declared_domain, domains
 from phlo.logging import get_logger
 from phlo.orchestrators.backfills import BACKFILL_TAGS, backfill_tags
 from phlo.orchestrators.turned_off import refusal
@@ -379,6 +382,10 @@ class AssetView(WireModel):
     history_scoped: bool = True
     reports: list[str] = Field(default_factory=list)
     owner: str | None = None
+    # What it is about, such as Shop: from its load, from what it is made of, or as someone said.
+    domain: str | None = None
+    # Whether a person wrote the domain in the project's descriptions.
+    domain_said: bool = False
     source_name: str | None = None
     schema_contract: str | None = None
     row_count: int | None = Field(default=None, ge=0)
@@ -1258,16 +1265,15 @@ def _asset_view(node: dict[str, Any], ref: str) -> AssetView:
         freshness_source="dagster_materialization" if observed is not None else None,
         reports=reports,
         owner=_declared_text(node.get("metadataEntries") or [], "owner"),
+        domain=node.get(_DOMAIN),
+        domain_said=bool(node.get(_SAID_DOMAIN)),
         source_name=_declared_text(node.get("metadataEntries") or [], "source_name"),
         schema_contract=_declared_text(node.get("metadataEntries") or [], "schema_ref"),
         materializations=recent_writes,
         materialization_history_truncated=len(materializations) >= 100,
         repository_name=node["repository"].get("name"),
         job_names=job_names,
-        is_ingestion=any(
-            tag.get("key") == "asset_type" and tag.get("value") == "ingestion"
-            for tag in node.get("tags") or []
-        ),
+        is_ingestion=tag_list_declares(node.get("tags"), ASSET_TYPE_TAG, INGESTION),
         check_definition_scope=node.get("_phlo_check_definition_scope", "unknown"),
         transform=transform,
         exported=_exported(
@@ -1512,6 +1518,9 @@ _nodes: Kept[list[dict[str, Any]]] = Kept(fresh=5, kept=60)
 _COLUMN_WORDS = "_phlo_column_descriptions"
 _NAMED_LIMIT = "_phlo_freshness_hours"
 _TURNED_OFF = "_phlo_turned_off"
+_SAID_DOMAIN = "_phlo_said_domain"
+# What that and the other definitions make its domain.
+_DOMAIN = "_phlo_domain"
 
 
 def forget_assets() -> None:
@@ -1532,7 +1541,42 @@ async def _asset_nodes(
         nodes = await _read_asset_nodes(location)
     else:
         nodes = await _nodes.get(location, lambda: _read_asset_nodes(location))
-    return await asyncio.to_thread(with_descriptions, nodes)
+    return await asyncio.to_thread(as_people_know_them, nodes)
+
+
+def as_people_know_them(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The definitions with what people say about them, and with their domains."""
+    return _with_domains(with_descriptions(nodes))
+
+
+def _with_domains(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The described definitions, each with the domain that it is in.
+
+    It takes all of them, because a table is in the domain of what it is made from.
+    """
+    keys = ["/".join(_key_path(node.get("assetKey"))) for node in nodes]
+    found = domains(
+        Placed(
+            key=key,
+            said=node.get(_SAID_DOMAIN),
+            declared=declared_domain(
+                {tag["key"]: tag.get("value") for tag in node.get("tags") or []},
+                {
+                    entry.get("label"): entry.get("text")
+                    for entry in node.get("metadataEntries") or []
+                },
+            ),
+            group=node.get("groupName"),
+            inputs=tuple("/".join(_key_path(item)) for item in node.get("dependencyKeys") or []),
+            tools=frozenset(
+                kind.lower()
+                for kind in [node.get("computeKind"), *(node.get("kinds") or [])]
+                if isinstance(kind, str)
+            ),
+        )
+        for key, node in zip(keys, nodes, strict=True)
+    )
+    return [{**node, _DOMAIN: found.get(key)} for key, node in zip(keys, nodes, strict=True)]
 
 
 def with_descriptions(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -1560,6 +1604,7 @@ def with_descriptions(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 _COLUMN_WORDS: said.columns,
                 _NAMED_LIMIT: said.freshness_hours,
                 _TURNED_OFF: said.turned_off,
+                _SAID_DOMAIN: said.domain,
             }
             if said.owner:
                 node["metadataEntries"] = [
@@ -1572,6 +1617,11 @@ def with_descriptions(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 ]
         found.append(node)
     return found
+
+
+def domains_in(nodes: list[dict[str, Any]]) -> list[str]:
+    """The domains of definitions that :func:`as_people_know_them` gave, by name."""
+    return sorted({node[_DOMAIN] for node in nodes if node[_DOMAIN]}, key=str.casefold)
 
 
 def turned_off_assets(nodes: list[dict[str, Any]]) -> set[str]:

@@ -50,13 +50,13 @@ def runs(lakehouse) -> Any:
     ("asked", "found"),
     [
         ("", ["ddd", "ccc", "bbb", "aaa"]),
-        ("team=shop", ["ddd", "bbb", "aaa"]),
-        ("team=finance", ["ccc"]),
-        ("team=nobody", []),
+        ("domain=shop", ["ddd", "bbb", "aaa"]),
+        ("domain=finance", ["ccc"]),
+        ("domain=nobody", []),
         ("state=failed", ["ccc"]),
         ("state=running", ["ddd"]),
         ("state=worked", ["bbb", "aaa"]),
-        ("state=worked&team=finance", []),
+        ("state=worked&domain=finance", []),
         ("q=BB", ["bbb"]),
         ("q=%20finance_%20", ["ccc"]),
         ("q=%20", ["ddd", "ccc", "bbb", "aaa"]),
@@ -118,39 +118,39 @@ def test_a_cursor_that_phlo_did_not_make_is_refused(lakehouse, said: Any) -> Non
 # -- the counts ------------------------------------------------------------------------------------------
 
 
-def test_every_table_and_run_is_counted_once_and_by_team(runs) -> None:
+def test_every_table_and_run_is_counted_once_and_by_domain(runs) -> None:
     said = get(runs[0], "run-activity")
     assert said["runs"] == {"worked": 2, "failed": 1, "running": 1, "waiting": 0, "cancelled": 0}
     tables = said["tables"]
     assert (tables["total"], tables["stopped"], tables["never_loaded"]) == (6, 1, 3)
     assert (tables["without_owner"], tables["without_description"]) == (6, 6)
-    # The team with something stopped comes first.
-    assert [(row["team"], row["tables"], row["stopped"]) for row in tables["teams"]] == [
-        ("finance", 3, 1),
-        ("shop", 3, 0),
+    # The domain with something stopped comes first.
+    assert [(row["domain"], row["tables"], row["stopped"]) for row in tables["domains"]] == [
+        ("Finance", 3, 1),
+        ("Shop", 3, 0),
     ]
-    teams = {row["team"]: row for row in said["teams"]}
-    assert [row["team"] for row in said["teams"]] == ["shop", "finance"]
+    domains = {row["domain"]: row for row in said["domains"]}
+    assert [row["domain"] for row in said["domains"]] == ["Shop", "Finance"]
     counted = {
-        team: (
+        domain: (
             row["runs"],
             sum(bucket["runs"] for bucket in row["buckets"]),
             sum(bucket["failed"] for bucket in row["buckets"]),
         )
-        for team, row in teams.items()
+        for domain, row in domains.items()
     }
-    assert counted == {"shop": (3, 3, 0), "finance": (1, 1, 1)}
+    assert counted == {"Shop": (3, 3, 0), "Finance": (1, 1, 1)}
 
 
 @pytest.mark.parametrize(
     ("asked", "found"),
     [
         ("", 6),
-        ("team=shop", 3),
-        ("team=shop&team=finance", 6),
-        ("team=nobody", 0),
+        ("domain=shop", 3),
+        ("domain=shop&domain=finance", 6),
+        ("domain=nobody", 0),
         ("state=stopped", 1),
-        ("state=stopped&team=shop", 0),
+        ("state=stopped&domain=shop", 0),
         ("state=never_loaded", 3),
         ("owned=true", 1),
         ("owned=false", 5),

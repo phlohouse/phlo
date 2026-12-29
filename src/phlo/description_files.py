@@ -1,4 +1,4 @@
-"""What people want to say about a table, its owner and its age, and the files that say it.
+"""What people want to say about a table, its owner, its domain and its age, and the files that say it.
 
 These stand on their own because transformation providers and ``phlo.descriptions``
 both use them.
@@ -22,6 +22,8 @@ class WordsFor:
     description: str | None = None
     # A team or a person. Providers leave it out: it always goes in ``descriptions/``.
     owner: str | None = None
+    # What it is about, such as Shop. As the owner.
+    domain: str | None = None
     # After how many hours without a load it is late. 0 takes the limit away. As the owner.
     freshness_hours: int | None = None
     # Whether nothing may run it. False turns it on again. As the owner.

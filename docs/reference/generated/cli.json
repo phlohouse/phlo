@@ -1,5 +1,5 @@
 {
-  "command_count": 336,
+  "command_count": 337,
   "commands": [
     {
       "capabilities": {
@@ -480,7 +480,7 @@
         "json": false
       },
       "command": "phlo assets",
-      "description": "List the project's assets, and turn them off and on.",
+      "description": "List the project's assets, say their domain, and turn them off and on.",
       "kind": "group",
       "package": "phlo",
       "parameters": [
@@ -524,8 +524,57 @@
         "dry_run": false,
         "json": true
       },
+      "command": "phlo assets domain",
+      "description": "Say which domain assets are in, such as Shop.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "domain",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "assets",
+          "nargs": -1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
       "command": "phlo assets list",
-      "description": "List the assets, with their schedule and whether they are turned off.",
+      "description": "List the assets by domain, with their schedule and whether they are turned off.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -544,6 +593,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Only those in one domain, such as Shop.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "domain",
+          "nargs": 1,
+          "options": [
+            "--domain"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
         },
         {
           "default": false,

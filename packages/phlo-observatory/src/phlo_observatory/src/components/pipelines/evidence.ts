@@ -57,7 +57,7 @@ export function countStates(rows: Array<JobRow>) {
 
 export function pipelineMatches(
   { job, runs }: JobRow,
-  { q = '', last, owner, source, saved }: PipelineSearch,
+  { q = '', last, domain, owner, source, saved }: PipelineSearch,
   identity: Identity,
 ) {
   const named = (chosen: string | undefined, names: Array<string>) =>
@@ -67,6 +67,7 @@ export function pipelineMatches(
       words.toLowerCase().includes(q.trim().toLowerCase()),
     ) &&
     (!last || lastState(runs[0]) === last) &&
+    named(domain, job.domains) &&
     named(owner, job.owners) &&
     named(source, job.source ? [job.source] : []) &&
     (saved !== 'mine' || ownsJob(job, identity)) &&

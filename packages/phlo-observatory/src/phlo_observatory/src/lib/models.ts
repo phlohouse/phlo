@@ -1,5 +1,5 @@
-/** The project's models, sorted into the teams that look after their tables. */
-import { teamName } from './words'
+/** The project's models, sorted into the domains of their tables. */
+import { NO_DOMAIN, byDomain } from './domains'
 import type { ChangeSummary } from './data/api/changes'
 import type { ListedTable } from './data/api/tables'
 import type { TransformModel } from './data/api/transform'
@@ -9,7 +9,7 @@ export type PickModel = {
   model: string
   /** What people call it. */
   name: string
-  team: string
+  domain: string
   layer: ListedTable['layer']
   description: string | null
   uses: number
@@ -26,7 +26,7 @@ export function pickModels(
       return {
         model: item.asset_id,
         name: item.asset_id.split(/[./]/).at(-1) ?? item.asset_id,
-        team: teamName(table?.team ?? 'No team'),
+        domain: table?.domain ?? NO_DOMAIN,
         layer: table?.layer ?? null,
         description: table?.description ?? null,
         uses: table?.uses ?? 0,
@@ -35,13 +35,13 @@ export function pickModels(
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 
-export function modelTeams(models: Array<PickModel>) {
-  const teams = new Map<string, Array<PickModel>>()
+export function modelDomains(models: Array<PickModel>) {
+  const domains = new Map<string, Array<PickModel>>()
   for (const model of models)
-    teams.set(model.team, [...(teams.get(model.team) ?? []), model])
-  return [...teams]
-    .map(([team, items]) => ({ team, items }))
-    .sort((a, b) => a.team.localeCompare(b.team))
+    domains.set(model.domain, [...(domains.get(model.domain) ?? []), model])
+  return [...domains]
+    .map(([domain, items]) => ({ domain, items }))
+    .sort((a, b) => byDomain(a.domain, b.domain))
 }
 
 const finished = new Set<ChangeSummary['state']>([

@@ -20,6 +20,12 @@ vi.mock('./client', async () => {
   const { z } = await import('zod')
   return {
     environmentSchema: z.string(),
+    query: (given: Record<string, string | number | undefined>) =>
+      new URLSearchParams(
+        Object.entries(given).flatMap(([name, value]) =>
+          value === undefined ? [] : [[name, String(value)]],
+        ),
+      ),
     phloApi: vi.fn(),
     optionalRead: async (request: Promise<unknown>) => ({
       state: 'available',
@@ -28,17 +34,20 @@ vi.mock('./client', async () => {
   }
 })
 describe('source discovery request selectors', () => {
-  it('uses paged source discovery and env-only bounded job discovery', async () => {
-    vi.mocked(phloApi).mockResolvedValue({
-      env: 'sandbox',
-      items: [],
-      next_cursor: null,
-    })
+  it('reads every page of sources, and the jobs by their environment only', async () => {
+    vi.mocked(phloApi).mockImplementation((path: string) =>
+      Promise.resolve({
+        env: 'sandbox',
+        items: [],
+        next_cursor: path.endsWith('limit=100') ? 'more' : null,
+      }),
+    )
     const result = await getSources({ data: { env: 'sandbox' } })
     expect(result.env).toBe('sandbox')
     expect(vi.mocked(phloApi).mock.calls.map(([path]) => path)).toEqual([
       'api/v1/sources?env=sandbox&limit=100',
       'api/v1/jobs?env=sandbox',
+      'api/v1/sources?env=sandbox&limit=100&cursor=more',
     ])
   })
   it('says when a source loaded by its table, like the page of the table', async () => {

@@ -25,7 +25,7 @@ function tablesToSee(
   env: Env,
   { late }: HomeView,
   tables: Activity['tables'],
-  teams: Array<string> | null,
+  domains: Array<string> | null,
 ): Array<Item> {
   const see = (
     id: string,
@@ -49,11 +49,11 @@ function tablesToSee(
             'late',
             `${counted(late, 'table')} ${are(late)} late`,
             'Tables that are late',
-            { state: 'late', teams: teams ?? undefined },
+            { state: 'late', domains: domains ?? undefined },
           ),
         ]
       : []),
-    ...(unowned && !teams
+    ...(unowned && !domains
       ? [
           see(
             'unowned',
@@ -63,7 +63,7 @@ function tablesToSee(
           ),
         ]
       : []),
-    ...(plain && !teams
+    ...(plain && !domains
       ? [
           see(
             'undescribed',
@@ -96,22 +96,22 @@ export function Later({
   env,
   view,
   tables,
-  teams,
+  domains,
   helperRuns,
 }: {
   env: Env
   view: HomeView
   tables: Activity['tables']
-  /** Null for everyone's. What is about the whole project is left out for some teams. */
-  teams: Array<string> | null
+  /** Null for everyone's. What is about the whole project is left out for some domains. */
+  domains: Array<string> | null
   helperRuns: boolean
 }) {
   const [asking, setAsking] = React.useState(false)
   const { admin, quiet, unsaved } = useUnguarded(env)
   const { state: helper } = useAssistant()
   const offered = useRemembered(showsHelper(env), (kept) => kept !== false)
-  const items = tablesToSee(env, view, tables, teams)
-  if (unsaved && !teams)
+  const items = tablesToSee(env, view, tables, domains)
+  if (unsaved && !domains)
     items.unshift({
       id: 'backups',
       says: 'There is no backup yet',
@@ -121,7 +121,7 @@ export function Later({
         </Link>
       ),
     })
-  if (admin && helper?.enabled === false && offered && !teams)
+  if (admin && helper?.enabled === false && offered && !domains)
     items.push({
       id: 'assistant',
       says: 'A language model can help you write SQL',
@@ -141,7 +141,7 @@ export function Later({
         </span>
       ),
     })
-  if (quiet && !teams)
+  if (quiet && !domains)
     items.unshift({
       id: 'alerts',
       says: 'Nobody is told when something fails',

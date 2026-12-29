@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import re
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
@@ -36,6 +36,7 @@ from phlo_api.activity import (
     OVER,
     FailureReason,
     Scene,
+    Table,
     failure_reasons,
     read_scene,
     turned_off_when_last_read,
@@ -50,7 +51,7 @@ logger = get_logger(__name__)
 router = APIRouter(tags=["v1 notifications"])
 NotificationView = Literal["for_you", "watching", "all"]
 
-_QUERY = frozenset({"env", "view", "limit", "after", "unread_only", "team"})
+_QUERY = frozenset({"env", "view", "limit", "after", "unread_only", "domain"})
 _SCANNED = 200
 # "load:" or "alert:", what it is about, and the latest time it happened, in microseconds.
 _NEWS_ID = re.compile(r"(?:load|alert):([0-9a-f]{12}):(\d{1,16})")
@@ -83,6 +84,8 @@ class AlertNotification(WireModel):
     severity: str
     # The table it is about, where it is about one that the environment holds.
     asset_id: str | None
+    # What that table is about, such as Shop.
+    domain: str | None
     run_id: str | None
     # The last time, and how often it happened in the last week.
     occurred_at: AwareDatetime
@@ -100,6 +103,7 @@ class IncidentNotification(WireModel):
     incident_id: str
     title: str
     asset_id: str
+    domain: str | None
     # The id of who did it, and what they are called where phlo knows.
     actor: str
     actor_name: str
@@ -230,6 +234,7 @@ class Alert:
     about: str
     event: AlertEvent
     asset: str | None
+    domain: str | None
     times: int
     over_at: datetime | None
 
@@ -246,6 +251,7 @@ class Alert:
             message=_without_run(event),
             severity=event.severity,
             asset_id=self.asset,
+            domain=self.domain,
             run_id=event.run_id,
             occurred_at=event.occurred_at,
             times=self.times,
@@ -269,39 +275,45 @@ def _has_read(read_until: datetime | None, moment: datetime) -> bool:
 class _Mine:
     """Whose tables concern someone."""
 
-    teams: set[str]
-    # They chose teams, which says what concerns them.
-    chosen: bool
+    # By their names, in small letters.
+    owners: set[str]
+    # The domains that they chose, which say what concerns them.
+    domains: set[str]
     everything: bool
+
+    def has(self, table: Table) -> bool:
+        owner = (table.owner or "").casefold()
+        return table.domain in self.domains or owner in self.owners
+
+    def concerns(self, table: Table) -> bool:
+        """Whether they should hear of what happens to a table.
+
+        What nobody owns concerns everyone, because otherwise nobody would hear of it.
+        Someone who chose domains said what concerns them.
+        """
+        return self.everything or self.has(table) or not (table.owned or self.domains)
 
 
 def _mine(
-    scene: Scene, view: NotificationView, names: Collection[str], teams: Collection[str]
+    scene: Scene, view: NotificationView, names: Collection[str], domains: Collection[str]
 ) -> _Mine:
-    known = {table.team for table in scene.tables.values()}
-    # Teams that the project no longer has must not hide everything.
-    chosen = known.intersection(teams)
-    called = {name.casefold() for name in names}
-    own = chosen | {team for team in known if team.casefold() in called}
+    tables = scene.tables.values()
+    # Domains that the project no longer has must not hide everything.
+    chosen = {table.domain for table in tables}.intersection(domains)
+    mine = _Mine({name.casefold() for name in names if name}, chosen, everything=False)
     # Someone with no table of their own, such as whoever runs a small project, hears of all.
-    return _Mine(own, bool(chosen), view == "all" or not own)
+    return replace(mine, everything=view == "all" or not any(map(mine.has, tables)))
 
 
-def _concerns(scene: Scene, reason: FailureReason, teams: set[str], *, chosen: bool) -> bool:
-    """Whether a reason is for someone whose tables are those of ``teams``.
-
-    What nobody owns concerns everyone, because otherwise nobody would hear of it. Someone who
-    chose teams said what concerns them.
-    """
+def _concerns(scene: Scene, reason: FailureReason, mine: _Mine) -> bool:
+    """Whether someone should hear of a reason, by the tables that it stops."""
     parts = scene.parts[reason.id]
     standing = {asset for (asset, _), stop in parts.items() if stop.state not in OVER}
     assets = standing or {asset for asset, _ in parts}
-    if any(scene.team(asset) in teams for asset in assets):
+    known = [scene.tables[asset] for asset in assets if asset in scene.tables]
+    if any(map(mine.concerns, known)):
         return True
-    return not chosen and (
-        not assets
-        or any(asset not in scene.tables or not scene.tables[asset].owned for asset in assets)
-    )
+    return mine.everything or (len(known) < len(assets) or not assets) and not mine.domains
 
 
 def _failed_loads(scene: Scene, mine: _Mine) -> list[FailedLoad]:
@@ -313,8 +325,7 @@ def _failed_loads(scene: Scene, mine: _Mine) -> list[FailedLoad]:
         )
         for reason, stopped in failure_reasons(scene)
         # Nothing is left to say about what is no longer in the project.
-        if (stopped or reason.jobs)
-        and (mine.everything or _concerns(scene, reason, mine.teams, chosen=mine.chosen))
+        if (stopped or reason.jobs) and _concerns(scene, reason, mine)
     ]
 
 
@@ -337,6 +348,11 @@ def _table_of(scene: Scene | None, event: AlertEvent) -> str | None:
     return asset if scene is not None and asset in scene.tables else None
 
 
+def _domain_of(scene: Scene | None, asset: str | None) -> str | None:
+    table = scene.tables.get(asset) if scene is not None and asset is not None else None
+    return table.domain if table is not None else None
+
+
 def _alerts(scene: Scene | None, mine: _Mine | None, events: Sequence[AlertEvent]) -> list[Alert]:
     """One item for everything that happened, however often, from the oldest event on."""
     found: dict[str, Alert] = {}
@@ -355,12 +371,15 @@ def _alerts(scene: Scene | None, mine: _Mine | None, events: Sequence[AlertEvent
             # Nothing is wrong with what someone turned off.
             if asset is not None and scene.tables[asset].turned_off:
                 continue
-            if asset is not None and not mine.everything:
-                table = scene.tables[asset]
-                if table.team not in mine.teams and (table.owned or mine.chosen):
-                    continue
+            if asset is not None and not mine.concerns(scene.tables[asset]):
+                continue
         found[about] = Alert(
-            about, event, asset, times=before.times + 1 if before else 1, over_at=None
+            about,
+            event,
+            asset,
+            _domain_of(scene, asset),
+            times=before.times + 1 if before else 1,
+            over_at=None,
         )
     return list(found.values())
 
@@ -371,14 +390,14 @@ def _own_groups(request: Request) -> tuple[str, ...]:
 
 
 async def _read_news(
-    request: Request, env: Environment, view: NotificationView, teams: Collection[str]
-) -> tuple[list[News], bool]:
-    """Failed loads and alerts of late, and whether the runs could be read.
+    request: Request, env: Environment, view: NotificationView, domains: Collection[str]
+) -> tuple[list[News], bool, dict[str, str]]:
+    """Failed loads and alerts of late, whether the runs could be read, and tables' domains.
 
     Whoever may read notifications may read runs: both take the same right.
     """
     if view == "watching":
-        return [], True
+        return [], True, {}
     events = await run_sync(inbox.kept, project_root())
     try:
         target = _target(request, env, allowed_query=_QUERY)
@@ -388,10 +407,11 @@ async def _read_news(
         logger.warning("notifications_without_loads", env=env, exc_info=True)
         off = await run_sync(turned_off_when_last_read, project_root())
         standing = [event for event in events if (event.subject or "").replace(".", "/") not in off]
-        return [*_alerts(None, None, standing)], False
+        return [*_alerts(None, None, standing)], False, {}
     names = [*incidents._own_names(request), *_own_groups(request)]
-    mine = _mine(scene, view, names, teams)
-    return [*_failed_loads(scene, mine), *_alerts(scene, mine, events)], True
+    mine = _mine(scene, view, names, domains)
+    news = [*_failed_loads(scene, mine), *_alerts(scene, mine, events)]
+    return news, True, {asset: table.domain for asset, table in scene.tables.items()}
 
 
 def _read_until(env: Environment, subject: str, reasons: Sequence[str]) -> dict[str, datetime]:
@@ -414,12 +434,13 @@ def _news_items(
     return [one.item(read.get(one.about)) for one in news]
 
 
-def _incident_item(row: tuple) -> IncidentNotification:
+def _incident_item(row: tuple, domains: Mapping[str, str]) -> IncidentNotification:
     return IncidentNotification(
         id=row[0],
         incident_id=row[1],
         title=row[2],
         asset_id=row[3],
+        domain=domains.get(row[3]),
         actor=row[4],
         actor_name=row[8],
         kind=row[5],
@@ -437,6 +458,7 @@ def _page(
     unread_only: bool,
     news: Sequence[News],
     loads_known: bool = True,
+    domains: Mapping[str, str] | None = None,
 ) -> NotificationPage:
     """One page of every kind, newest first."""
     subject = incidents._actor(request)
@@ -446,7 +468,7 @@ def _page(
         env, subject, incidents._own_names(request), view, _SCANNED, position, unread_only
     )
     found: list[FailedLoadNotification | AlertNotification | IncidentNotification] = [
-        *(_incident_item(row) for row in rows),
+        *(_incident_item(row, domains or {}) for row in rows),
         *(
             item
             for item in _news_items(env, subject, news)
@@ -492,16 +514,18 @@ async def v1_notifications(
     limit: Annotated[int, Query(ge=1, le=100)] = 100,
     after: str | None = None,
     unread_only: bool = False,
-    team: Annotated[
+    domain: Annotated[
         list[str] | None,
-        Query(max_length=100, description="Your teams: only their failed loads are for you."),
+        Query(max_length=100, description="Your domains: only their failed loads are for you."),
     ] = None,
 ) -> NotificationPage:
     """List failed loads, alerts and what happened to incidents, and count what you have not read."""
     # Refuse someone who is not signed in before anything is read.
     incidents._actor(request)
-    news, loads_known = await _read_news(request, env, view, team or [])
-    return await run_sync(_page, request, env, view, limit, after, unread_only, news, loads_known)
+    news, loads_known, domains = await _read_news(request, env, view, domain or [])
+    return await run_sync(
+        _page, request, env, view, limit, after, unread_only, news, loads_known, domains
+    )
 
 
 def _require_read_intent(request: Request) -> None:

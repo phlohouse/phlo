@@ -54,11 +54,11 @@ export function FactGrid({
 /** The few facts that matter most, across the top of a pane with a line between them. */
 export function FactStrip({ items }: { items: ReadonlyArray<Fact> }) {
   return (
-    <dl className="m-0 grid shrink-0 grid-cols-2 border-b border-line text-[13px] @xl:grid-cols-4">
+    <dl className="m-0 grid shrink-0 grid-cols-2 border-b border-line text-[13px] @xl:auto-cols-fr @xl:grid-flow-col @xl:grid-cols-none">
       {items.map(([name, value], index) => (
         <div
           key={index}
-          className="min-w-0 border-line px-3 py-1.5 not-first:border-l @max-xl:odd:border-l-0 @max-xl:[&:nth-child(n+3)]:border-t"
+          className="min-w-0 border-line px-3 py-1.5 not-first:border-l @max-xl:odd:border-l-0 @max-xl:last:odd:col-span-2 @max-xl:[&:nth-child(n+3)]:border-t"
         >
           <dt className="text-[12px] text-muted-foreground">{name}</dt>
           <dd className="m-0 font-medium [overflow-wrap:anywhere]">{value}</dd>

@@ -195,7 +195,7 @@ def _load(began, last, *, standing=True, reason_id="0123456789ab"):
         gone_count=0,
         retrying_count=0,
         never_loaded_count=0,
-        teams=[],
+        domains=[],
         affected=["orders"],
         missing=[],
         missing_count=0,

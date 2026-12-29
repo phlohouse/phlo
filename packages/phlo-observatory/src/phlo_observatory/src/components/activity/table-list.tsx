@@ -1,10 +1,10 @@
-/** Lists the tables behind a number, by team, with a search for when there are hundreds. */
+/** Lists the tables behind a number, by domain, with a search for when there are hundreds. */
 import * as React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { getStandingTables } from '@/lib/data/api/activity'
 import { useOwnQueryClient } from '@/lib/use-query-client'
-import { counted, number, tableName, teamName } from '@/lib/words'
+import { counted, number, tableName } from '@/lib/words'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -69,7 +69,7 @@ export function TableListButton({
     state?: 'stopped' | 'late' | 'never_loaded'
     owned?: boolean
     described?: boolean
-    teams?: Array<string>
+    domains?: Array<string>
   }
   children: React.ReactNode
 }) {
@@ -84,13 +84,16 @@ export function TableListButton({
     useOwnQueryClient(),
   )
   const needle = q.trim().toLowerCase()
-  const teams = new Map<string, Array<string>>()
+  const domains = new Map<string, Array<string>>()
   for (const table of tables.data?.items ?? [])
     if (
       table.asset_id.toLowerCase().includes(needle) ||
-      table.team.toLowerCase().includes(needle)
+      table.domain.toLowerCase().includes(needle)
     )
-      teams.set(table.team, [...(teams.get(table.team) ?? []), table.asset_id])
+      domains.set(table.domain, [
+        ...(domains.get(table.domain) ?? []),
+        table.asset_id,
+      ])
   return (
     <>
       <Button
@@ -111,8 +114,8 @@ export function TableListButton({
           <DialogBody className="flex max-h-[65vh] flex-col gap-4 overflow-y-auto">
             <Input
               type="search"
-              aria-label="Find a table or team"
-              placeholder="Find a table or team"
+              aria-label="Find a table or domain"
+              placeholder="Find a table or domain"
               value={q}
               onChange={(event) => setQ(event.target.value)}
             />
@@ -120,17 +123,17 @@ export function TableListButton({
               <Said tone="info">Reading the tables…</Said>
             ) : tables.isError ? (
               <Said tone="bad">{tables.error.message}</Said>
-            ) : teams.size === 0 ? (
+            ) : domains.size === 0 ? (
               <p className="m-0 text-[13px] text-text-3">
                 {needle
                   ? `Nothing matches "${q}".`
                   : 'There are none any more.'}
               </p>
             ) : (
-              [...teams].map(([team, names]) => (
-                <section key={team} className="flex flex-col gap-2">
+              [...domains].map(([domain, names]) => (
+                <section key={domain} className="flex flex-col gap-2">
                   <Heading level={3} size="small">
-                    {teamName(team)}{' '}
+                    {domain}{' '}
                     <span className="font-normal text-muted-foreground">
                       {counted(names.length, 'table')}
                     </span>

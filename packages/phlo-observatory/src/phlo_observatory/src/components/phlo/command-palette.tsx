@@ -22,6 +22,7 @@ import { getSavedQueries } from '@/lib/data/api/query'
 import { getPipelineList } from '@/lib/data/api/pipelines'
 import { getIncidentList } from '@/lib/data/api/incidents'
 import { useAssistant } from '@/components/ask/assistant'
+import { NO_DOMAIN } from '@/lib/domains'
 import { cn } from '@/lib/utils'
 import { Kbd } from '@/components/ui/separator'
 import { Said } from '@/components/ui/notice'
@@ -51,6 +52,8 @@ type Cmd = {
   label: string
   mono?: boolean
   hint?: string
+  /** Its domains, which a search finds as well. */
+  domains?: Array<string>
   icon: React.ReactNode
   run: (nav: (to: NavigateOptions) => void) => void
   /** The address of another tool, which gets a tab of its own unless it goes beside a page. */
@@ -204,6 +207,11 @@ const icon = (Icon: typeof CodeIcon) => (
   </span>
 )
 
+const inDomains = (names: Array<string>) => {
+  const domains = names.filter((name) => name !== NO_DOMAIN)
+  return { domains, hint: domains.join(', ') || undefined }
+}
+
 const canGoBeside = ({ group, alone }: Cmd) => group !== 'Actions' && !alone
 
 /** One that is down leads to where someone can start it. */
@@ -289,8 +297,15 @@ const perGroup = 6
 function matching(all: Array<Cmd>, typed: string) {
   if (!typed) return all.slice(0, 12)
   const counts = new Map<string, number>()
-  return all.filter(({ label, group }) => {
-    if (!label.toLowerCase().includes(typed)) return false
+  const has = (words: string) => words.toLowerCase().includes(typed)
+  // Those with the words in their name come before those in a domain of that name.
+  const found = [
+    ...all.filter(({ label }) => has(label)),
+    ...all.filter(({ label, domains }) => !has(label) && domains?.some(has)),
+  ]
+  const order = [...new Set(all.map(({ group }) => group))]
+  found.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group))
+  return found.filter(({ group }) => {
     const count = (counts.get(group) ?? 0) + 1
     counts.set(group, count)
     return count <= perGroup
@@ -357,6 +372,7 @@ function CommandPalette({
             group: table.kind === 'file' ? 'Exported files' : 'Tables',
             label: table.asset_id,
             mono: true,
+            ...inDomains([table.domain]),
             icon: (
               <span className={cn(iconCls, 'bg-soft text-muted-foreground')}>
                 {table.kind === 'file' ? (
@@ -377,6 +393,7 @@ function CommandPalette({
             id: `job:${job.id}`,
             group: 'Jobs',
             label: job.name,
+            ...inDomains(job.domains),
             icon: (
               <span className={cn(iconCls, 'bg-soft text-muted-foreground')}>
                 <WorkflowIcon className="size-3.5" />

@@ -41,6 +41,8 @@ The table stays as it was, and finance does not notice. `fct_sales` can still ch
 
 The team that knows the data best. The sales team knows what a cancelled order is, and a central data team has to ask. So let the sales team own `orders`, and let a central team look after the tools that everyone uses. This idea is the heart of what is called *data mesh*.
 
+An owner is not the same as a domain. The domain says what a table is about, such as the shop, and the owner says whom to ask. In the course, `daily_sales` is about the shop, and finance looks after it. One team can own tables in several domains.
+
 It only works when the owners have time for it. If nobody can be named, the table is not ready to be offered.
 
 ## How Phlo does it
@@ -65,9 +67,9 @@ def orders_product():
 
 Observatory shows the owner on the table's page, next to whether the table is up to date and whether its checks pass:
 
-![A table's page in Observatory: its last load worked, all 4 checks pass, and Finance looks after it. Below are its columns and its checks.](../images/observatory-table.png)
+![A table's page in Observatory: its last load worked and all 4 checks pass. It is in the domain Shop, and Finance looks after it. Below are its columns and its checks.](../images/observatory-table.png)
 
-You can also [name the owner there](../guides/govern-a-dataset.md#name-an-owner-in-observatory), without opening the code.
+You can also [name the owner there](../guides/govern-a-dataset.md#name-an-owner-in-observatory), without opening the code, and [say which domain the table is in](../guides/govern-a-dataset.md#say-which-domain-a-table-is-in).
 
 This finds products without an owner:
 

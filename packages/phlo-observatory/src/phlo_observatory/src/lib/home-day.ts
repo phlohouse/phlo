@@ -81,9 +81,11 @@ export function usualWords({
 /** What was loaded last, with what is not as usual before the rest. */
 export function loadedLately(
   tables: Array<ListedTable>,
-  teams: Array<string> | null,
+  domains: Array<string> | null,
 ) {
-  const ours = tables.filter(({ team }) => !teams || teams.includes(team))
+  const ours = tables.filter(
+    ({ domain }) => !domains || domains.includes(domain),
+  )
   const odd = ours.filter((table) => rowsLoaded(table)?.odd)
   return {
     odd: odd.length,
