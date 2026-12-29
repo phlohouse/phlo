@@ -26,6 +26,9 @@ RETIRED = (
     (re.compile(r"\bdataset\.(?:query|read|write|publish)\b"), "table.<permission>"),
     (re.compile(r"\bPHLO_WORKFLOWS?_\w+"), "the PHLO_DOMAINS_ or PHLO_PIPELINE_ setting"),
     (re.compile(r"/(?:datasets|pipelines)/\$\w+"), "/data-products or /jobs"),
+    (re.compile(r"\{base\}/pipelines\b"), "/jobs"),
+    (re.compile(r"\bphlo\.dataset(?:_\w+)?\b"), "phlo.data_product"),
+    (re.compile(r"\bpipelines\.<\w+>"), "settings.<name>"),
 )
 
 SUFFIXES = {
@@ -66,7 +69,7 @@ EXEMPT = (
 
 
 # Most files have none of these, which is quick to see.
-HINT = re.compile(r"workflow|materiali|dataset|/pipelines/", re.I)
+HINT = re.compile(r"workflow|materiali|dataset|/pipelines|pipelines\.<", re.I)
 
 
 def retired_words(text: str) -> list[tuple[int, str, str]]:

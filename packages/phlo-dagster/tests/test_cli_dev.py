@@ -5,9 +5,12 @@ from __future__ import annotations
 
 from subprocess import CompletedProcess
 
+import pytest
 from click.testing import CliRunner
+from phlo.exceptions import PhloConfigError
 
 from phlo_dagster.cli_dev import dev
+from phlo_dagster.framework.discovery import discover_user_pipelines
 
 
 def test_phlo_dev_loads_project_env_for_dagster_subprocess(monkeypatch, tmp_path) -> None:
@@ -94,3 +97,24 @@ def test_phlo_dev_keeps_runs_in_the_project_unless_a_home_is_set(monkeypatch, tm
     assert homes == [str(kept), "/chosen/home"]
     assert kept.is_dir()
     assert journals == ["true", "true"]
+
+
+def test_phlo_dev_refuses_a_project_whose_code_is_in_the_old_folder(monkeypatch, tmp_path) -> None:
+    (tmp_path / "pyproject.toml").write_text("[project]\nname = 'demo'\nversion = '0.1.0'\n")
+    (tmp_path / "workflows").mkdir()
+    (tmp_path / "workflows" / "load.py").write_text("import phlo\n")
+    monkeypatch.chdir(tmp_path)
+
+    result = CliRunner().invoke(dev, [])
+
+    assert isinstance(result.exception, PhloConfigError)
+    assert "phlo migrate domains" in str(result.exception)
+    assert not (tmp_path / "domains").exists()
+
+
+def test_the_code_server_refuses_it_too(tmp_path) -> None:
+    (tmp_path / "workflows").mkdir()
+    (tmp_path / "workflows" / "load.py").write_text("import phlo\n")
+
+    with pytest.raises(PhloConfigError, match="phlo migrate domains"):
+        discover_user_pipelines(tmp_path / "domains")

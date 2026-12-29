@@ -42,6 +42,7 @@ import click
 from phlo.cli.contract import refuses_json
 from phlo.config.env import load_project_env
 from phlo.logging import get_logger
+from phlo.project_layout import refuse_old_layout
 
 logger = get_logger(__name__)
 
@@ -76,6 +77,7 @@ def dev(host: str, port: int, domains_path: str) -> None:
         click.echo("Initialize a new project with: phlo init", err=True)
         sys.exit(1)
 
+    refuse_old_layout(Path.cwd())
     domains_dir = Path(domains_path)
     if not domains_dir.exists():
         logger.warning(

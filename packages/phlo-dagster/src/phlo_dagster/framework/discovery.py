@@ -13,6 +13,7 @@ from typing import Any
 from phlo.config.env import resolve_project_root
 from phlo.logging import get_logger
 from phlo.orchestrators.pipelines import import_pipeline_modules
+from phlo.project_layout import refuse_old_layout
 
 from phlo_dagster.framework import assembly
 from phlo_dagster.settings import get_settings
@@ -36,6 +37,7 @@ def discover_user_pipelines(
         assembly.clear_pipeline_registries()
 
     if not domains_path.exists():
+        refuse_old_layout(domains_path.parent)
         logger.warning(
             "Pipelines directory not found: %s. No user pipelines will be loaded.",
             domains_path,

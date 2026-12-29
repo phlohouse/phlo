@@ -68,7 +68,7 @@ and it is not an asset you can run. To copy a table to another database, see
 
 Code that loads data and changes it: the files in a domain's `ingest/` and
 `transform/`. The Python modules declare assets, and their settings are in
-`pipelines.<namespace>.settings` in `phlo.yaml`. `phlo pipeline create` and
+`settings.<namespace>` in `phlo.yaml`. `phlo pipeline create` and
 Observatory's **Add a source** write new ones.
 
 A pipeline is a definition. It is never an execution; that is a run. A tool can

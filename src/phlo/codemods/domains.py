@@ -16,7 +16,7 @@ import ast
 import os
 import re
 from collections import Counter
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from difflib import unified_diff
 from pathlib import Path, PurePosixPath
@@ -703,14 +703,13 @@ class _Planner:
         own = config.get(OLD) if isinstance(config, dict) else None
         if not isinstance(own, dict):
             return text
-        settings = config.get("settings") or {}
+        text = _without_block(text, OLD)
         for name, entry in own.items():
             values = entry.get("settings") if isinstance(entry, dict) else None
             if isinstance(values, dict):
-                settings[name] = {**(settings.get(name) or {}), **values}
-        text = _without_block(_without_block(text, OLD), "settings")
-        said: dict[str, Any] = {"settings": settings}
-        return f"{text.rstrip()}\n\n{dump_yaml(said)}" if settings else text
+                for key, value in values.items():
+                    text = _with_value(text, ["settings", str(name), str(key)], value)
+        return text
 
 
 def _files(root: Path) -> Iterator[str]:
@@ -842,15 +841,77 @@ def _joined(match: re.Match[str], names: Mapping[str, str]) -> str:
 
 def _without_block(text: str, key: str) -> str:
     """YAML text without one of its top-level keys."""
-    kept, inside = [], False
+    kept: list[str] = []
+    # Comments and empty lines after the block, which belong to what comes next.
+    after: list[str] = []
+    inside = False
     for line in text.splitlines(keepends=True):
         if re.match(rf"{re.escape(key)}\s*:", line):
             inside = True
-        elif inside and re.match(r"[^\s#-]", line):
+            continue
+        if inside and (line.startswith("#") or not line.strip()):
+            after.append(line)
+            continue
+        if inside and re.match(r"[^\s-]", line):
             inside = False
+            kept += after
+        after.clear()
         if not inside:
             kept.append(line)
-    return "".join(kept)
+    return "".join(kept + after)
+
+
+def _with_value(text: str, keys: Sequence[str], value: Any) -> str:
+    """YAML text with one more value, and every other line as it was."""
+    lines = text.splitlines(keepends=True)
+    node = yaml.compose(text)
+    found: tuple[yaml.Node, yaml.Node] | None = None
+    if node is None:
+        node = yaml.MappingNode("tag:yaml.org,2002:map", [])
+    at, indent, rest = len(lines), 0, list(keys)
+    first = at
+    while rest and isinstance(node, yaml.MappingNode) and not node.flow_style:
+        if node.value:
+            indent, at = node.value[0][0].start_mark.column, _last_line(node) + 1
+            first = at
+        found = next((pair for pair in node.value if pair[0].value == rest[0]), None)
+        if found is None:
+            break
+        first, at = found[0].start_mark.line, _last_line(found[1]) + 1
+        node = found[1]
+        if len(rest) == 1 or not isinstance(node, yaml.MappingNode) or node.flow_style:
+            break
+        rest = rest[1:]
+    if found is not None and len(rest) > 1:
+        # An empty or a one-line mapping: write it out with the value in it.
+        old = yaml.safe_load("".join(lines[first:at]))[rest[0]] or {}
+        value = _nested(old, rest[1:], value)
+        rest = rest[:1]
+    for key in reversed(rest):
+        value = {key: value}
+    new = "".join(
+        f"{' ' * indent}{line}" if line.strip() else line
+        for line in dump_yaml(value).splitlines(keepends=True)
+    )
+    if at and not lines[at - 1].endswith("\n"):
+        lines[at - 1] += "\n"
+    return "".join([*lines[:first], new, *lines[at:]])
+
+
+def _nested(old: Mapping[str, Any], keys: Sequence[str], value: Any) -> dict[str, Any]:
+    if len(keys) > 1:
+        value = _nested(old.get(keys[0]) or {}, keys[1:], value)
+    return {**old, keys[0]: value}
+
+
+def _last_line(node: yaml.Node) -> int:
+    """The number of the last line that ``node`` has something on, counted from 0."""
+    if isinstance(node, yaml.CollectionNode) and node.value and not node.flow_style:
+        last = node.value[-1]
+        return _last_line(last[1] if isinstance(last, tuple) else last)
+    end = node.end_mark
+    # A block of text ends at the start of the line after it.
+    return max(node.start_mark.line, end.line - 1 if end.column == 0 else end.line)
 
 
 __all__ = ["OLD", "Edit", "Plan", "apply", "plan"]

@@ -170,6 +170,37 @@ def test_settings_of_a_workflow_join_the_other_settings(tmp_path: Path) -> None:
     assert (said.days, said.size) == (5, 1)
 
 
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        (
+            "# The shop.\nname: shop\nsettings:\n  # For all.\n  days: 3 # kept\n"
+            "  shop:\n    # Its own.\n    size: 1\n    days: 4\n\n# Services.\nservices: {}\n",
+            "# The shop.\nname: shop\nsettings:\n  # For all.\n  days: 3 # kept\n"
+            "  shop:\n    # Its own.\n    size: 1\n    days: 5\n\n# Services.\nservices: {}\n",
+        ),
+        (
+            "settings:\n  days: 3  # for all\n# Services.\nservices: {}\n",
+            "settings:\n  days: 3  # for all\n  shop:\n    days: 5\n# Services.\nservices: {}\n",
+        ),
+        (
+            "settings: {days: 3, shop: {size: 1}}\nname: shop\n",
+            "settings:\n  days: 3\n  shop:\n    size: 1\n    days: 5\nname: shop\n",
+        ),
+        ("settings:\nname: shop\n", "settings:\n  shop:\n    days: 5\nname: shop\n"),
+        ("name: shop", "name: shop\nsettings:\n  shop:\n    days: 5\n"),
+        ("", "settings:\n  shop:\n    days: 5\n"),
+    ],
+)
+def test_the_rest_of_phlo_yaml_keeps_its_comments(tmp_path: Path, before: str, after: str) -> None:
+    old = "workflows:\n  shop:\n    # Gone.\n    settings:\n      days: 5\n"
+    root = _project(
+        tmp_path, {"phlo.yaml": old + before, "workflows/shop/load.py": "import phlo\n"}
+    )
+    apply(plan(root))
+    assert (root / "phlo.yaml").read_text() == after
+
+
 def test_dbt_gets_a_folder_of_its_own_and_still_finds_its_models(tmp_path: Path) -> None:
     root = _project(
         tmp_path,
