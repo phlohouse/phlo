@@ -14,10 +14,12 @@ uv run phlo services add stencil
 
 ## 2. Mark the values
 
-1. Open **Sources → Excel** and choose **Choose a workbook**. Pick a filled-in one. If Phlo does not know this form yet, the sheets open in an editor.
-2. Choose **Suggest**, then **Accept All**. Or select a cell or a table on the sheet yourself, and give it a name.
-3. Under **Matched by**, check the cell that tells this form apart from other workbooks. The title cell is a good choice. Without such a cell, Phlo treats every workbook as this form.
-4. Check the tables and rows on the right. They show what Phlo reads. When they are right, name the form and choose **Make the tables**.
+1. Open **Sources → Excel** and choose **Choose a workbook**. Pick one that is filled in. If Phlo does not know this form yet, the workbook opens with a name on each value and table that Phlo recognises.
+2. The line above the sheet says how many of them Phlo isn't sure about. Choose **Check them** to go through those.
+3. Click a name to change it, or to choose how the value is read. Click a heading to change the name of that column or to leave it out. If something has no name yet, click the cell, or drag over the table, and choose **Read it**.
+4. Look at the tables on the right. They show each column with the value from this workbook. Then name the form and choose the button that makes the tables, such as **Make 2 tables**.
+
+Phlo recognises the form next time by its title. If the form has no title, Phlo uses the first label. To choose another cell, open **Advanced** and choose **Pick another cell** under **How this form is recognised**. Without such a cell, Phlo treats every workbook as this form.
 
 Phlo loads the workbook. A form called `site_visit` gives you:
 
@@ -42,7 +44,7 @@ A cell can be empty, or hold a word where a number should be. Phlo then loads no
 - Or choose **Load the 2 that fit**. The number on the button is how many workbooks in your folder fit. Phlo loads them and moves the others to `inbox/left-out`. The page lists those others under **Not in the tables**. To load one later, add a corrected copy, or change the layout so that it fits. If a new workbook does not fit, Phlo stops loading again until you choose.
 - Or choose **Leave it out for good**. Phlo moves the file to `inbox/taken-back` and removes it from the page.
 
-If a cell may be empty, choose **Change the layout** and mark that value as not required, under **Validation Rules**.
+If a cell may be empty, choose **Change the layout**. Then open **Advanced**, pick the value under **Rules** and set **Filled in** to **No**.
 
 ## Change what is read
 
@@ -52,7 +54,7 @@ Choose **Change the layout** on the form's page. After you save, Phlo reads ever
 - If you change the type of a column, the load fails, because Phlo does not change the type of an existing column. Drop the table and load again. To drop it, run `DROP TABLE raw.site_visit` on **Query**.
 - If you rename a table or take it out, the old one stays as it was. Drop it the same way when you no longer need it, or before you use its name again.
 
-When a new edition of the form puts values in other places, add a **version** in the editor. Phlo picks the version by the text in the **Matched by** cell, and both editions fill the same tables.
+A new edition of the form may put values in other places. If it does, open **Advanced** and choose **Add a kind**. Then give Phlo a workbook of the new edition. Each name moves to where its label is now. The line above the sheet counts the names to check. To tell which kind a workbook is, Phlo reads the cell that it recognises the form by. Both editions fill the same tables.
 
 **Take the tables back**, in the **...** menu, removes the tables and stops the loads. Phlo keeps the workbooks and the layout in `inbox/taken-back`.
 

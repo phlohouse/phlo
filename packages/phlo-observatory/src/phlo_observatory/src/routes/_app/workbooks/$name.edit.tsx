@@ -69,65 +69,71 @@ function EditLayout() {
   const saved = React.useRef(false)
   const { doing, error, load } = useWorkbooks(env)
   const others = files.length - 1
-  return (
-    <>
-      <PageHeader
-        crumbs={[
-          {
-            label: 'Excel',
-            to: '/sources',
-            search: { tab: 'workbooks' },
-          },
-          { label: name, to: `/workbooks/${name}` },
-        ]}
-        title="Change the layout"
-        meta={shown ? `On ${shown.name}` : undefined}
-        actions={
-          <Link
-            to="/workbooks/$name"
-            params={{ name }}
-            search={{ env, file }}
-            className={buttonVariants({ variant: 'outline' })}
-          >
-            Cancel
-          </Link>
+  const header = {
+    crumbs: [
+      { label: 'Excel', to: '/sources', search: { tab: 'workbooks' as const } },
+      { label: name, to: `/workbooks/${name}` },
+    ],
+    title: 'Change the layout',
+    meta: shown ? `On ${shown.name}` : undefined,
+  }
+  const cancel = (
+    <Link
+      to="/workbooks/$name"
+      params={{ name }}
+      search={{ env, file }}
+      className={buttonVariants({ variant: 'outline' })}
+    >
+      Cancel
+    </Link>
+  )
+  const save = (text: string) =>
+    void load(
+      name,
+      () => saveWorkbookLayout({ data: { env, name, text } }),
+      () => {
+        saved.current = true
+      },
+    )
+  if (stored && shown)
+    return (
+      <LayoutDraft
+        env={env}
+        name={name}
+        workbook={stored}
+        start={layout.text}
+        saved={saved}
+        header={header}
+        actions={({ text, changed, fits }) => (
+          <>
+            {cancel}
+            <ActionButton
+              operation="v1_workbook_layout_save"
+              disabled={doing !== null || !changed || !fits}
+              onClick={() => {
+                if (text !== null) save(text)
+              }}
+            >
+              {doing ? 'Saving it…' : 'Save and load again'}
+            </ActionButton>
+          </>
+        )}
+        above={
+          <div className="flex flex-col gap-1.5">
+            <Quiet>
+              {others > 0
+                ? `After you save, phlo reads the other ${others === 1 ? 'workbook' : `${others} workbooks`} this way too, and says so if ${others === 1 ? 'it no longer fits' : 'any of them no longer fit'}.`
+                : 'After you save, phlo reads new workbooks this way too.'}
+            </Quiet>
+            <Notice tone="bad">{error}</Notice>
+          </div>
         }
       />
-      {stored && shown ? (
-        <LayoutDraft
-          env={env}
-          name={name}
-          workbook={stored}
-          start={layout.text}
-          saved={saved}
-          aside={({ text, changed, fits }) => (
-            <div className="flex flex-col gap-2">
-              <ActionButton
-                operation="v1_workbook_layout_save"
-                disabled={doing !== null || !changed || !fits}
-                onClick={() => {
-                  if (text === null) return
-                  void load(
-                    name,
-                    () => saveWorkbookLayout({ data: { env, name, text } }),
-                    () => {
-                      saved.current = true
-                    },
-                  )
-                }}
-              >
-                {doing ? 'Saving it…' : 'Save and load again'}
-              </ActionButton>
-              <Quiet>
-                {others > 0
-                  ? `phlo then reads the other ${others === 1 ? 'workbook' : `${others} workbooks`} this way too, and says so if ${others === 1 ? 'it no longer fits' : 'any of them no longer fit'}.`
-                  : 'phlo then reads new workbooks this way too.'}
-              </Quiet>
-              <Notice tone="bad">{error}</Notice>
-            </div>
-          )}
-        />
-      ) : unread ? (
+    )
+  return (
+    <>
+      <PageHeader {...header} actions={cancel} />
+      {unread ? (
         <PageBody>
           <Notice tone="bad" data-check="unread">
             {unread}

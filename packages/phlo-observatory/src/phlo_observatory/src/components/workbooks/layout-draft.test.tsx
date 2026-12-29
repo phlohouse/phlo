@@ -1,0 +1,130 @@
+// @vitest-environment jsdom
+/** Checks the page around the sheet: what phlo reads beside it, and the buttons for its frame. */
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, expect, it, vi } from 'vitest'
+import { LayoutDraft } from './layout-draft'
+import type { WorkbookLook } from '@/lib/data/api/workbooks'
+
+const { lookAtWorkbook } = vi.hoisted(() => ({ lookAtWorkbook: vi.fn() }))
+vi.mock('@/lib/data/api/workbooks', () => ({ lookAtWorkbook }))
+vi.mock('@tanstack/react-router', async (original) => ({
+  ...(await original()),
+  useBlocker: () => {},
+}))
+afterEach(cleanup)
+
+const looked: WorkbookLook = {
+  filename: 'visit.xlsx',
+  layout: 'visit',
+  version: 'v1',
+  reason: null,
+  problems: [],
+  sheets: [],
+  tables: [
+    {
+      table: 'visit',
+      columns: [
+        { name: 'stencil_version', type: 'str' },
+        { name: 'site', type: 'str' },
+      ],
+      rows: [['v1', 'Leeds']],
+      row_count: 1,
+    },
+    {
+      table: 'visit_samples',
+      columns: [{ name: 'tube', type: 'str' }],
+      rows: [['EDTA'], ['EDTA']],
+      row_count: 2,
+    },
+  ],
+}
+
+/** Draws the page, and stands in for the editor in its frame. */
+function draw(look: WorkbookLook = looked) {
+  lookAtWorkbook.mockResolvedValue({ state: 'ok', data: look })
+  render(
+    <LayoutDraft
+      env="dev"
+      name="visit"
+      workbook={new File(['x'], 'visit.xlsx')}
+      saved={{ current: false }}
+      header={{ title: 'visit.xlsx' }}
+      actions={({ fits, tables }) => (
+        <button disabled={!fits}>Make {tables} tables</button>
+      )}
+    />,
+  )
+  const frame = screen.getByTitle<HTMLIFrameElement>(/visit\.xlsx, to mark/)
+  const page = frame.contentWindow!
+  const asked = vi.spyOn(page, 'postMessage').mockImplementation(() => {})
+  const says = (data: unknown) =>
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data,
+          origin: window.location.origin,
+          source: page,
+        }),
+      )
+    })
+  const state = { canUndo: false, advanced: false, left: 0, selected: null }
+  says({ type: 'stencil:change', schema: 'name: visit' })
+  says({ type: 'stencil:state', ...state })
+  return {
+    asked,
+    is: (change: object) =>
+      says({ type: 'stencil:state', ...state, ...change }),
+  }
+}
+
+it('shows what each table gets, lights what is open and goes to what someone picks', async () => {
+  const { asked, is } = draw()
+  const tube = await screen.findByRole('button', { name: 'tube' })
+  expect(screen.getByText('Make 2 tables')).toHaveProperty('disabled', false)
+  expect(screen.queryByText('stencil_version')).toBeNull()
+
+  await userEvent.click(tube)
+  await userEvent.click(screen.getByRole('button', { name: 'site' }))
+  expect(asked.mock.calls.map(([message]) => message)).toEqual([
+    { type: 'stencil:show', name: 'samples', column: 'tube' },
+    { type: 'stencil:show', name: 'site', column: undefined },
+  ])
+
+  is({ selected: { name: 'samples', column: 'tube' } })
+  expect(tube.getAttribute('aria-pressed')).toBe('true')
+})
+
+it('undoes on the sheet, and gives the room of the panel to Advanced', async () => {
+  const { asked, is } = draw()
+  await screen.findByRole('button', { name: 'tube' })
+  const undo = screen.getByRole('button', { name: 'Undo' })
+  expect(undo).toHaveProperty('disabled', true)
+
+  is({ canUndo: true })
+  await userEvent.click(undo)
+  await userEvent.click(screen.getByRole('button', { name: 'Advanced' }))
+  expect(asked.mock.calls.map(([message]) => message)).toEqual([
+    { type: 'stencil:undo' },
+    { type: 'stencil:advanced', open: true },
+  ])
+
+  is({ advanced: true })
+  expect(screen.queryByRole('button', { name: 'tube' })).toBeNull()
+})
+
+it('goes to the mark that a problem is about', async () => {
+  const { asked } = draw({
+    ...looked,
+    tables: [],
+    problems: [{ field: 'site', ref: 'B2', message: 'It is empty' }],
+  })
+  await userEvent.click(await screen.findByRole('button', { name: /empty/ }))
+  await waitFor(() =>
+    expect(asked).toHaveBeenCalledWith(
+      { type: 'stencil:show', name: 'site', column: undefined },
+      window.location.origin,
+    ),
+  )
+  expect(screen.getByText('Make 0 tables')).toHaveProperty('disabled', true)
+})

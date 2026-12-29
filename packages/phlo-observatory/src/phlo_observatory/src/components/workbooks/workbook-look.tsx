@@ -18,6 +18,9 @@ import type {
 /** What tells apart the places on a sheet: a wrong cell has the name of the range that it is in. */
 const placeOf = (label: string, ref: string | null) => `${label}:${ref ?? ''}`
 
+/** The name of the value or table that a place is in. */
+export const markOf = (place: string) => place.slice(0, place.indexOf(':'))
+
 const manyProblems = 20
 
 /** Everything that is wrong with a workbook, to correct in Excel or in the layout. */
@@ -77,7 +80,7 @@ export function WorkbookProblems({
   )
 }
 
-const typeWords: Partial<Record<string, string>> = {
+export const typeWords: Partial<Record<string, string>> = {
   str: 'Text',
   int: 'Whole number',
   float: 'Number',
@@ -86,7 +89,7 @@ const typeWords: Partial<Record<string, string>> = {
   datetime: 'Date and time',
 }
 
-const cellWords = (value: WorkbookRows['rows'][number][number]) =>
+export const cellWords = (value: WorkbookRows['rows'][number][number]) =>
   typeof value === 'number'
     ? String(value)
     : typeof value === 'boolean'

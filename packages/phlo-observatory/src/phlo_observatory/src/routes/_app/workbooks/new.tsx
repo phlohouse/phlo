@@ -10,7 +10,7 @@ import {
 } from '@/lib/data/api/workbooks'
 import { layoutName, layoutNameProblem } from '@/lib/workbooks'
 import { cn } from '@/lib/utils'
-import { errorWords } from '@/lib/words'
+import { counted, errorWords } from '@/lib/words'
 import { PageTitle } from '@/components/activity/panel'
 import { InOrder, Quiet } from '@/components/file-tables/path'
 import { PickFile, fileProblem } from '@/components/file-tables/pick-file'
@@ -18,9 +18,8 @@ import { ActionButton } from '@/components/phlo/action-button'
 import { PageBody, PageHeader } from '@/components/phlo/page'
 import { PageSkeleton } from '@/components/phlo/states'
 import { Button } from '@/components/ui/button'
-import { Labelled } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Notice, Said } from '@/components/ui/notice'
+import { Notice } from '@/components/ui/notice'
 import { Pane } from '@/components/ui/split'
 import { LayoutDraft } from '@/components/workbooks/layout-draft'
 import {
@@ -172,8 +171,8 @@ function Choose({
         <InOrder
           items={[
             {
-              title: 'You mark the values once',
-              more: 'Select a cell or a table on the sheet and name it.',
+              title: 'phlo marks what it recognises',
+              more: 'You correct the names on the sheet, and mark what it missed.',
             },
             {
               title: 'phlo makes a table of the single values',
@@ -287,79 +286,76 @@ function Mark({
   const saved = React.useRef(false)
   const { doing, error, setError, load } = useWorkbooks(env)
   const wrongName = layoutNameProblem(name, taken)
+  const make = (text: string) =>
+    void load(
+      name,
+      () =>
+        createWorkbookLayout({ data: workbookForm(env, file, { name, text }) }),
+      () => {
+        saved.current = true
+      },
+    )
   return (
-    <>
-      <PageHeader
-        crumbs={[
-          {
-            label: 'Excel',
-            to: '/sources',
-            search: { tab: 'workbooks' },
-          },
-        ]}
-        title={`Mark the values in ${file.name}`}
-        actions={
+    <LayoutDraft
+      env={env}
+      // Its tables begin with its name, so a wrong one is not tried.
+      name={wrongName ? layoutName(file.name) : name}
+      workbook={file}
+      saved={saved}
+      header={{
+        crumbs: [
+          { label: 'Excel', to: '/sources', search: { tab: 'workbooks' } },
+        ],
+        title: file.name,
+      }}
+      actions={({ text, fits, tables }) => (
+        <>
           <Button variant="outline" disabled={doing !== null} onClick={onAgain}>
             Choose another
           </Button>
-        }
-      />
-      <LayoutDraft
-        env={env}
-        // Its tables begin with its name, so a wrong one is not tried.
-        name={wrongName ? layoutName(file.name) : name}
-        workbook={file}
-        saved={saved}
-        aside={({ text, fits }) => (
-          <form
-            className="flex flex-col gap-2"
-            onSubmit={(event) => {
-              event.preventDefault()
-              if (text === null) return
-              void load(
-                name,
-                () =>
-                  createWorkbookLayout({
-                    data: workbookForm(env, file, { name, text }),
-                  }),
-                () => {
-                  saved.current = true
-                },
-              )
+          <ActionButton
+            operation="v1_workbook_layout_create"
+            disabled={doing !== null || wrongName !== null || !fits}
+            onClick={() => {
+              if (text !== null) make(text)
             }}
           >
-            <Labelled label="Call it">
-              <Input
-                value={name}
-                aria-invalid={wrongName !== null}
-                aria-describedby="layout-name-help"
-                disabled={doing !== null}
-                autoComplete="off"
-                spellCheck={false}
-                onChange={(event) => {
-                  setError(null)
-                  setName(event.target.value)
-                }}
-              />
-            </Labelled>
+            {doing
+              ? doingWords[doing]
+              : tables
+                ? `Make ${counted(tables, 'table')}`
+                : 'Make the tables'}
+          </ActionButton>
+        </>
+      )}
+      above={
+        <div className="flex flex-col gap-1.5">
+          <label className="flex items-center gap-3">
+            <span className="shrink-0 text-muted-foreground">
+              Call this form
+            </span>
+            <Input
+              value={name}
+              className="min-w-0 flex-1 font-mono"
+              aria-invalid={wrongName !== null}
+              aria-describedby="layout-name-help"
+              disabled={doing !== null}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(event) => {
+                setError(null)
+                setName(event.target.value)
+              }}
+            />
+          </label>
+          {wrongName || doing ? (
             <Quiet id="layout-name-help">
-              {wrongName ??
-                'What people call this form. Its tables begin with it.'}
+              {wrongName ?? 'This takes a few seconds the first time.'}
             </Quiet>
-            <ActionButton
-              type="submit"
-              operation="v1_workbook_layout_create"
-              disabled={doing !== null || wrongName !== null || !fits}
-            >
-              {doing ? doingWords[doing] : 'Make the tables'}
-            </ActionButton>
-            {doing ? (
-              <Said>This takes a few seconds the first time.</Said>
-            ) : null}
-            <Notice tone="bad">{error}</Notice>
-          </form>
-        )}
-      />
-    </>
+          ) : null}
+          <Notice tone="bad">{error}</Notice>
+        </div>
+      }
+    />
   )
 }
