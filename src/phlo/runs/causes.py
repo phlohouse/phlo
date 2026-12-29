@@ -73,7 +73,8 @@ _COLUMN = re.compile(
     r"|(?:unknown|missing|no such|unresolved|cannot resolve|did not find) column:? "
     r"[\"'`]?(?P<b>[\w.]+)"
     r"|column_in_dataframe[^\n]*?[\"'](?P<c>[\w.]+)[\"']"
-    r"|column [\"'`]?(?P<d>[\w.]+)[\"'`]? of (?:table|relation) \S+ does not exist",
+    r"|column [\"'`]?(?P<d>[\w.]+)[\"'`]? of (?:table|relation) \S+ does not exist"
+    r"|does not have a column named [\"'`]?(?P<e>[\w.]+)",
     re.IGNORECASE,
 )
 _TABLE = re.compile(
@@ -182,11 +183,12 @@ def unreachable_host(text: str) -> str | None:
     return None
 
 
-def _missing_column(text: str) -> str | None:
+def missing_column(text: str) -> str | None:
+    """The column that an error says is not there."""
     match = _COLUMN.search(text)
     if match is None:
         return None
-    return match["a"] or match["b"] or match["c"] or match["d"]
+    return match["a"] or match["b"] or match["c"] or match["d"] or match["e"]
 
 
 def _missing_table(text: str) -> str | None:
@@ -259,7 +261,7 @@ def reason_for(cause: Cause, assets: Iterable[str] = ()) -> Reason:
         title = _sentence(f"The source has {named}")
         # The same new column in another table is put right in that table's own code.
         key = f"{','.join(sorted(assets))}:{','.join(sorted(new))}"
-    elif (column := _missing_column(said)) is not None:
+    elif (column := missing_column(said)) is not None:
         kind, subject = "column", column
         title = f"The column {column} is missing"
         key = column

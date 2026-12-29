@@ -250,6 +250,11 @@ function LeftAlone({ job }: { job: HostJobWithLines }) {
   )
 }
 
+const goesOn = (doing: string, away: boolean) =>
+  away
+    ? 'These pages lost sight of it for a moment, which can happen while services restart. It goes on.'
+    : `${doing ? `${doing}. ` : ''}It goes on if you leave this page.`
+
 /** How something the lakehouse's computer does is going, with what it says. */
 export function HostProgress({
   job,
@@ -262,6 +267,7 @@ export function HostProgress({
   away?: boolean
   /** What it said is the answer, so it stays in sight when it is done. */
   open?: boolean
+  /** Empty where a heading above it says so. */
   doing: string
   done: string
 }) {
@@ -271,9 +277,7 @@ export function HostProgress({
     : job.state === 'waiting'
       ? 'Waiting for its turn.'
       : job.state === 'running'
-        ? away
-          ? 'These pages lost sight of it for a moment, which can happen while services restart. It goes on.'
-          : `${doing}. It goes on if you leave this page.`
+        ? goesOn(doing, away)
         : job.state === 'done'
           ? done
           : null

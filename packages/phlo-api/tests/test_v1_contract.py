@@ -397,6 +397,8 @@ def test_documented_route_decisions_partition_the_mounted_inventory() -> None:
         "/api/v1/changes",
         "/api/v1/changes/new-model",
         "/api/v1/changes/{change_id}",
+        "/api/v1/changes/{change_id}/leave-out",
+        "/api/v1/changes/{change_id}/left-out/{model}",
         "/api/v1/changes/{change_id}/ask",
         "/api/v1/changes/{change_id}/review",
         "/api/v1/changes/{change_id}/comments",

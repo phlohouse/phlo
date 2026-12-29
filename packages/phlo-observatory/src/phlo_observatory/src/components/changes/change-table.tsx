@@ -2,6 +2,7 @@
 import { Link } from '@tanstack/react-router'
 import { changeTitle, nowWords, tableOf } from '@/lib/changes'
 import { moment, useTimeZone } from '@/lib/time'
+import { listed } from '@/lib/words'
 import { Badge } from '@/components/ui/badge'
 import { DataTable, rowLinkClass } from '@/components/ui/table'
 import type { ChangeSummary } from '@/lib/data/api/changes'
@@ -47,11 +48,12 @@ export function ChangeTable({
         },
         {
           key: 'model',
-          head: 'Model',
+          head: 'Models',
           kind: 'code',
           width: '22%',
-          title: (change) => change.model,
-          cell: (change) => tableOf(change.model),
+          title: (change) => change.models.map(({ model }) => model).join(', '),
+          cell: (change) =>
+            listed(change.models.map(({ model }) => tableOf(model))),
         },
         {
           key: 'by',

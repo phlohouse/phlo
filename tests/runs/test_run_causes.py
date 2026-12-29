@@ -100,6 +100,7 @@ def test_two_sources_that_are_down_are_two_reasons() -> None:
         ("Column 'clicks' cannot be resolved", "clicks"),
         ('column "clicks" does not exist', "clicks"),
         ("no such column: clicks", "clicks"),
+        ('Binder Error: Table "s" does not have a column named "clicks"', "clicks"),
     ],
 )
 def test_a_missing_column_is_named(said: str, column: str) -> None:

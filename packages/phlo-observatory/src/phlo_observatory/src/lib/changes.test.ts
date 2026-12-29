@@ -2,12 +2,15 @@
 import { describe, expect, it } from 'vitest'
 import {
   changeTitle,
-  downstreamWords,
-  headline,
+  changeWhy,
+  failing,
+  furtherTables,
   lineWords,
+  modelState,
+  modelWhy,
   nowWords,
+  rowsWords,
   tableWords,
-  triedTables,
   verdicts,
 } from './changes'
 import type { ChangeTry, TriedTable } from './data/api/changes'
@@ -54,22 +57,49 @@ const failed = (error: string | null, checks: Array<string> = []) => ({
   error,
   reason: error,
   failed_checks: checks,
+  fix: null,
 })
 
-const orders = { model: 'shop/orders', state: 'draft' } as const
+const part = (model: string, isNew = false) => ({
+  model,
+  new: isNew,
+  builds: true,
+  added: 1,
+  removed: 0,
+  undone: false,
+})
+const orders = {
+  models: [part('shop/orders')],
+  state: 'draft' as const,
+  undone_models: {},
+}
 
 describe('the words of a change', () => {
   it('has a title without a note too', () => {
-    const change = {
-      note: 'No tests\nBecause.',
-      model: 'a.b',
-      new_model: false,
-    }
-    expect(changeTitle(change)).toBe('No tests')
-    expect(changeTitle({ ...change, note: '' })).toBe('A change to b')
-    expect(changeTitle({ ...change, note: '', new_model: true })).toBe(
-      'A new model: b',
+    const one = { note: 'No tests.\nBecause.', models: [part('a.b')] }
+    expect(changeTitle(one)).toBe('No tests')
+    expect(changeWhy(one)).toBe('Because.')
+    expect(changeTitle({ ...one, note: '' })).toBe('A change to b')
+    const made = { note: '', models: [part('b', true)] }
+    expect(changeTitle(made)).toBe('A new model: b')
+  })
+
+  it('tells what each of several models is for apart from the whole', () => {
+    const note = 'b: Sales by week\nc: What comes back'
+    const both = { note, models: [part('b', true), part('c', true)] }
+    expect(changeTitle(both)).toBe('New models: b and c')
+    expect(changeWhy(both)).toBe('')
+    expect(modelWhy(both, 'c')).toBe('What comes back')
+    expect(changeTitle({ ...both, note: `For the board\n${note}` })).toBe(
+      'For the board',
     )
+    // One that is alone again needs no name before what it is for.
+    expect(changeTitle({ note: 'b: Sales by week', models: [part('b')] })).toBe(
+      'Sales by week',
+    )
+    expect(
+      changeTitle({ note: '', models: [part('b'), part('c', true)] }),
+    ).toBe('Changes to b and c')
   })
 
   it.each([
@@ -90,59 +120,46 @@ describe('the words of a change', () => {
 })
 
 describe('what a try found', () => {
-  it.each([
-    [
-      table('orders', { removed: 41 }),
-      '41 rows would leave orders',
-      '41 rows left orders',
-    ],
-    [
-      table('orders', { added: 1 }),
-      'orders would get 1 more row',
-      'orders got 1 more row',
-    ],
-    [
-      table('orders', { changed: 2 }),
-      '2 rows of orders would change',
-      '2 rows of orders changed',
-    ],
-    [
-      table('orders', { added: 1, removed: 1 }),
-      'orders would change',
-      'orders changed',
-    ],
-    [
-      table('orders', { rows_before: null, added: 100 }),
-      'orders would have 100 rows',
-      'orders has 100 rows',
-    ],
-  ])('sums it up, before and after it is live', (found, before, after) => {
-    expect(headline(orders, run([found]))).toBe(before)
-    expect(headline({ ...orders, state: 'live' }, run([found]))).toBe(after)
+  it('sums the rows up over every table', () => {
+    const tables = [
+      table('orders', { changed: 145, added: 26, removed: 3 }),
+      table('weeks', { rows_before: null, rows_after: 48, added: 48 }),
+    ]
+    expect(rowsWords(tables)).toBe(
+      '145 rows changed, 74 rows are new and 3 rows left.',
+    )
+    expect(rowsWords([table('orders', { same: true })])).toBe('')
   })
 
-  it('names the tables built from the model when only those change', () => {
+  it('names the tables built from its models apart', () => {
     const tables = [table('totals'), table('orders', { same: true })]
-    expect(triedTables(orders, run(tables))[0].table).toBe('raw.orders')
-    expect(headline(orders, run(tables))).toBe(
-      '1 table built from it would change',
-    )
-    expect(
-      headline(orders, run(tables.map((item) => ({ ...item, same: true })))),
-    ).toBe('No table would change')
+    expect(furtherTables(orders, run(tables))).toEqual([tables[0]])
   })
 
-  it.each([
-    [[], 'Nothing else is built from it.'],
-    [[true], 'The table built from it stays the same.'],
-    [[false], 'The table built from it changes too.'],
-    [[true, true], 'The 2 tables built from it stay the same.'],
-    [[false, true, true], '1 of the 3 tables built from it changes.'],
-  ])('says what happens downstream: %j', (same, words) => {
-    const others = same.map((is, index) => table(`t${index}`, { same: is }))
-    expect(downstreamWords(orders, run([table('orders'), ...others]))).toBe(
-      `${words} Nothing is live yet.`,
+  it('says how far each of its models is', () => {
+    const change = {
+      ...orders,
+      models: ['orders', 'weeks', 'returns'].map((name) => part(name)),
+    }
+    const tried = run(
+      [table('orders', { changed: 2 }), table('weeks', { rows_before: null })],
+      {
+        status: 'failed',
+        assets: [{ ...failed('The column x is missing'), key: 'shop/returns' }],
+      },
     )
+    const words = change.models.map((item) => modelState(change, item, tried))
+    expect(words).toEqual([
+      { tone: 'ok', words: '2 rows change' },
+      { tone: 'ok', words: 'Works, 100 rows' },
+      { tone: 'bad', words: 'The column x is missing' },
+    ])
+    expect(failing(change, tried).map(({ model }) => model)).toEqual([
+      'returns',
+    ])
+    expect(failing(change, { ...tried, current: false })).toEqual([])
+    const undone = { ...part('weeks'), undone: true }
+    expect(modelState(change, undone, tried).words).toBe('Undone')
   })
 
   it('says what happens to the rows and columns of a table', () => {
@@ -157,9 +174,9 @@ describe('what a try found', () => {
         }),
       ),
     ).toBe(
-      '1 row leaves, 2 rows are new, 3 rows change, new: a and b, another type: c',
+      '1 row leaves, 2 rows are new, 3 rows change, new columns a and b, another type for column c',
     )
-    expect(tableWords(table('orders', { note: 'no key' }))).toBe('no key')
+    expect(tableWords(table('orders', { note: 'no key' }))).toBe('No key')
   })
 
   it('only says that a model does not build when it does not', () => {
@@ -167,7 +184,6 @@ describe('what a try found', () => {
       status: 'failed',
       assets: [failed('No column x')],
     })
-    expect(headline(orders, broken)).toBe('orders would not build')
     expect(verdicts(broken)).toEqual([
       { tone: 'bad', words: 'It does not build' },
     ])

@@ -8,6 +8,7 @@ from collections.abc import Callable, Generator, Iterable, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
+from difflib import get_close_matches
 from typing import Any
 
 from phlo.capabilities.asset_roles import unique_key
@@ -26,6 +27,7 @@ from phlo.capabilities.resolver import resolve_capability
 from phlo.capabilities.specs import AssetSpec
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
+from phlo.runs.causes import missing_column
 from phlo.tries.compare import TableComparison, compare_table, sample_table
 from phlo.tries.plan import TryPlan, relation_of, short_name
 from phlo.tries.records import (
@@ -219,6 +221,7 @@ def _run_try(
         result = orchestrator.run_privately(plan.keys, ref=record.ref, partition=partition)
         finished = True
         _note_run(record, result)
+        _suggest_columns(lake, plan, assets, record, after)
         say("Comparing with the live tables")
         record.comparisons = _compare(lake, plan, result, before, after, key)
         if key:
@@ -283,6 +286,8 @@ def _note_run(record: TryRecord, result: PrivateRunResult) -> None:
             "duration_seconds": asset.duration_seconds,
             "error": asset.error,
             "failed_checks": list(asset.failed_checks),
+            # The column it most likely means, when it names one that is not there.
+            "instead": None,
         }
         for asset in result.assets
     ]
@@ -290,13 +295,40 @@ def _note_run(record: TryRecord, result: PrivateRunResult) -> None:
         asset.status == "success" and not asset.failed_checks for asset in result.assets
     )
     record.status = "success" if passed else "failed"
-    if result.next_scheduled is not None:
+    # The files of a change are not in the project until it goes live.
+    if result.next_scheduled is not None and record.digest is None:
         record.warnings.append(
             "The next scheduled run of these models is at "
             f"{result.next_scheduled:%Y-%m-%d %H:%M} UTC. If it reads the files you are editing, "
             "it will use your change."
         )
     write_record(record)
+
+
+def _suggest_columns(
+    lake: _Lake, plan: TryPlan, assets: Sequence[AssetSpec], record: TryRecord, catalog: str
+) -> None:
+    """Where a model names a column that is not there, note the one it most likely means."""
+    known = {asset.key: asset for asset in assets}
+    for tried in record.assets:
+        column = missing_column(tried["error"] or "")
+        if column is None:
+            continue
+        read = [known[dep] for dep in known[tried["key"]].deps if dep in known]
+        try:
+            there = {
+                name.lower(): name
+                for relation in map(relation_of, read)
+                if relation
+                for name, _ in lake.engine.relation_columns(catalog, *relation)
+            }
+        except Exception:  # noqa: BLE001  # reason: the error itself is shown either way
+            logger.warning("try_columns_unknown", asset=tried["key"], exc_info=True)
+            continue
+        missing = column.rsplit(".", 1)[-1]
+        for name in get_close_matches(missing.lower(), there, n=1, cutoff=0.7):
+            if name != missing.lower():
+                tried["instead"] = {"column": missing, "use": there[name]}
 
 
 def _compare(

@@ -81,8 +81,9 @@ function ChangesPage() {
           }
         />
         <Said className="px-3 py-2">
-          A change is new SQL for a model. It is tried on a private copy first,
-          and {required ? 'someone else approves it' : 'someone can review it'}{' '}
+          A change is new SQL for one model or several. It is tried on a private
+          copy first, and{' '}
+          {required ? 'someone else approves it' : 'someone can review it'}{' '}
           before it goes live.
         </Said>
       </Pane>
