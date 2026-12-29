@@ -619,11 +619,14 @@ def test_a_load_that_fits_no_partition_says_why(root: Any, load: Any, says: str)
     assert says in str(refused.value.detail)
 
 
-def test_loads_together_share_their_partitions_and_have_a_limit() -> None:
+def test_loads_together_have_no_other_partitions_and_a_limit() -> None:
     root = _partitioned()
+    assert _covers(root, _load("latest"), {"partitionDefinition": None}) == _covers(
+        root, _load("latest")
+    )
     with pytest.raises(HTTPException) as refused:
-        _covers(root, _load("latest"), {"partitionDefinition": None})
-    assert "share a partition definition" in str(refused.value.detail)
+        _covers(root, _load("latest"), {"partitionDefinition": {"type": "STATIC"}})
+    assert "in other parts" in str(refused.value.detail)
     with pytest.raises(BadGatewayError):
         _covers(_partitioned(partitionKeyConnection=None), _load("latest"))
 
