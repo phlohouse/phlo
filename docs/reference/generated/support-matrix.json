@@ -1,5 +1,5 @@
 {
-  "component_count": 131,
+  "component_count": 132,
   "components": [
     {
       "applicable_gates": [
@@ -709,6 +709,15 @@
       "applicable_gates": [],
       "blockers": [],
       "component": "package:phlo-snowflake",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-stencil",
       "current_maturity": "preview",
       "readiness": "not gated",
       "target_profile": "outside_v1",

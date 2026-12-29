@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 351,
+  "endpoint_count": 363,
   "endpoints": [
     {
       "deprecated": false,
@@ -3832,6 +3832,138 @@
       "summary": "V1 Wap Approval",
       "tags": [
         "v1 WAP"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "A file of the page that marks the values on a workbook.",
+      "method": "GET",
+      "operation_id": "v1_workbook_editor_api_v1_workbook_editor__path__get",
+      "path": "/api/v1/workbook-editor/{path}",
+      "summary": "V1 Workbook Editor",
+      "tags": [
+        "v1 workbooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "The layouts that the project knows.",
+      "method": "GET",
+      "operation_id": "v1_workbook_layouts_api_v1_workbooks_get",
+      "path": "/api/v1/workbooks",
+      "summary": "V1 Workbook Layouts",
+      "tags": [
+        "v1 workbooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Read a workbook and draw it. Nothing is kept.",
+      "method": "POST",
+      "operation_id": "v1_workbook_look_api_v1_workbooks_look_post",
+      "path": "/api/v1/workbooks/look",
+      "summary": "V1 Workbook Look",
+      "tags": [
+        "v1 workbooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Take the tables back, with the layout and the workflow. The workbooks are kept.",
+      "method": "DELETE",
+      "operation_id": "v1_workbook_layout_undo_api_v1_workbooks__name__delete",
+      "path": "/api/v1/workbooks/{name}",
+      "summary": "V1 Workbook Layout Undo",
+      "tags": [
+        "v1 workbooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "One layout, with its workbooks and what is wrong with each.",
+      "method": "GET",
+      "operation_id": "v1_workbook_layout_api_v1_workbooks__name__get",
+      "path": "/api/v1/workbooks/{name}",
+      "summary": "V1 Workbook Layout",
+      "tags": [
+        "v1 workbooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Keep a new layout and its first workbook, and write the workflow that loads them.",
+      "method": "POST",
+      "operation_id": "v1_workbook_layout_create_api_v1_workbooks__name__post",
+      "path": "/api/v1/workbooks/{name}",
+      "summary": "V1 Workbook Layout Create",
+      "tags": [
+        "v1 workbooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Change where the values are. The workbooks are all read again on the next load.",
+      "method": "PUT",
+      "operation_id": "v1_workbook_layout_save_api_v1_workbooks__name__put",
+      "path": "/api/v1/workbooks/{name}",
+      "summary": "V1 Workbook Layout Save",
+      "tags": [
+        "v1 workbooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Put a workbook in the layout's folder. It is read on the next load.",
+      "method": "POST",
+      "operation_id": "v1_workbook_add_api_v1_workbooks__name__files_post",
+      "path": "/api/v1/workbooks/{name}/files",
+      "summary": "V1 Workbook Add",
+      "tags": [
+        "v1 workbooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "A workbook of the folder, drawn, with its rows or with what is wrong with it.",
+      "method": "GET",
+      "operation_id": "v1_workbook_file_api_v1_workbooks__name__files__filename__get",
+      "path": "/api/v1/workbooks/{name}/files/{filename}",
+      "summary": "V1 Workbook File",
+      "tags": [
+        "v1 workbooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "The workbook itself, as it is in the folder.",
+      "method": "GET",
+      "operation_id": "v1_workbook_content_api_v1_workbooks__name__files__filename__content_get",
+      "path": "/api/v1/workbooks/{name}/files/{filename}/content",
+      "summary": "V1 Workbook Content",
+      "tags": [
+        "v1 workbooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Move a workbook out of the folder. Its rows go with the next load; the file is kept.",
+      "method": "POST",
+      "operation_id": "v1_workbook_set_aside_api_v1_workbooks__name__files__filename__set_aside_post",
+      "path": "/api/v1/workbooks/{name}/files/{filename}/set-aside",
+      "summary": "V1 Workbook Set Aside",
+      "tags": [
+        "v1 workbooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Load the folder now, with what is built from it, once the orchestrator knows about it.",
+      "method": "POST",
+      "operation_id": "v1_workbook_load_api_v1_workbooks__name__load_post",
+      "path": "/api/v1/workbooks/{name}/load",
+      "summary": "V1 Workbook Load",
+      "tags": [
+        "v1 workbooks"
       ]
     },
     {

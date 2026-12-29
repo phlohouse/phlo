@@ -10,6 +10,8 @@ stays successful even when readback is contradictory.
 
 from __future__ import annotations
 
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -20,6 +22,7 @@ from pandera.typing import Series  # type: ignore[possibly-missing-import]
 from phlo.exceptions import PhloConfigError
 from phlo.hooks.events import IngestionEvent, TelemetryEvent
 from phlo.logging import get_logger
+from phlo.process_lock import lock_file
 
 from phlo_dlt.decorator import phlo_ingestion
 from phlo_dlt.dlt_helpers import DltStagingResult
@@ -521,3 +524,50 @@ def test_an_unpartitioned_source_need_not_take_a_partition(
     )
 
     assert executor.DltIngester._create_source(ingester, partition, None) == expected
+
+
+def test_a_second_load_of_the_same_rows_waits_for_the_first(monkeypatch, tmp_path) -> None:
+    """Both stage in the same folder, and the rows that were read later have to win."""
+    monkeypatch.setattr("phlo_dlt.dlt_helpers._staging_folder", lambda: tmp_path)
+    events: list[str] = []
+    first_reads = threading.Event()
+    second_waits = threading.Event()
+
+    def ingester(name: str) -> DltIngester:
+        def source(partition_date):
+            events.append(f"{name} reads")
+            if name == "first":
+                first_reads.set()
+                assert second_waits.wait(10)
+            return [{"name": name, "value": 1}]
+
+        return DltIngester(
+            context=None,
+            logger=get_logger("test_dlt_two_loads"),
+            table_config=TableConfig("entries", None, None, "name", "raw"),
+            table_store_resource=cast(Any, SimpleNamespace()),
+            dlt_source_func=source,
+            validate=False,
+        )
+
+    def lock(handle):
+        held = lock_file(handle)
+        if not held:
+            second_waits.set()
+        return held
+
+    def write(*, parquet_paths, **_kwargs):
+        [path] = parquet_paths
+        [row] = pd.read_parquet(path).to_dict("records")
+        events.append(f"{row['name']} writes")
+        return {"rows_inserted": 1, "rows_deleted": 0}
+
+    monkeypatch.setattr("phlo_dlt.executor.merge_to_table_store", write)
+    monkeypatch.setattr("phlo_dlt.dlt_helpers.lock_file", lock)
+    with ThreadPoolExecutor(2) as runs:
+        first = runs.submit(ingester("first").run_ingestion, "2026-03-05")
+        assert first_reads.wait(10)
+        second = runs.submit(ingester("second").run_ingestion, "2026-03-05")
+        assert [first.result(30).status, second.result(30).status] == ["success", "success"]
+
+    assert events == ["first reads", "first writes", "second reads", "second writes"]

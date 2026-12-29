@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import tomllib
 from pathlib import Path
+from typing import Any
 
 from phlo.plugins.base.image_build import ImageBuildContribution
 
@@ -21,23 +22,28 @@ RUN apt-get update \
 """
 
 
+def _read(path: Path) -> dict[str, Any]:
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return {}
+
+
 def uses_reports(project_root: Path) -> bool:
     """Return whether the project itself asks for phlo-reports.
 
     Merely having phlo-reports in this environment, as a checkout of phlo does, builds nothing.
     """
-    try:
-        document = tomllib.loads((project_root / "pyproject.toml").read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError):
-        document = {}
+    document = _read(project_root / "pyproject.toml")
     for text in document.get("project", {}).get("dependencies") or []:
         name, _, rest = text.partition("[")
         if text.replace("_", "-").lower().startswith("phlo-reports") or (
             name.strip().lower() == "phlo" and "reports" in rest.partition("]")[0]
         ):
             return True
-    lock = project_root / "uv.lock"
-    return lock.is_file() and 'name = "phlo-reports"' in lock.read_text(encoding="utf-8")
+    # A lock file also names what phlo could add, so only the packages it installs count.
+    packages = _read(project_root / "uv.lock").get("package") or []
+    return any(package.get("name") == "phlo-reports" for package in packages)
 
 
 def image_build(project_root: Path) -> ImageBuildContribution | None:

@@ -80,6 +80,12 @@ CHANGES: dict[str, About] = {
     "v1_file_table_practice": About("Add the sample's next file"),
     "v1_file_table_schedule": About("Set when files are looked for"),
     "v1_file_table_set_aside": About("Leave rows out until they are corrected"),
+    "v1_workbook_layout_create": About("Load workbooks of a new layout"),
+    "v1_workbook_layout_save": About("Change where the values are in workbooks"),
+    "v1_workbook_layout_undo": About("Take back the tables of workbooks", ends=True),
+    "v1_workbook_add": About("Add a workbook"),
+    "v1_workbook_load": About("Load the tables of workbooks"),
+    "v1_workbook_set_aside": About("Move a workbook out of its folder"),
     "v1_file_table_undo": About("Take back a table made from files", ends=True),
     "v1_sample_orders": About("Upload the sample orders"),
     "v1_create_workflow": About("Write a new workflow"),
@@ -181,6 +187,7 @@ ONLY_LOOKS: frozenset[str] = frozenset(
         "v1_semantic_query",
         "v1_validate_schema",
         "v1_validate_workflow",
+        "v1_workbook_look",
     }
 )
 
@@ -280,6 +287,8 @@ NOT_OFFERED: dict[str, str] = {
     "v1_report_page": _PAGE,
     "v1_report_pdf": _PAGE,
     "v1_stream_run_logs": _ENDLESS,
+    "v1_workbook_editor": "It is a part of a page.",
+    "v1_workbook_content": "It is a file for Excel. `workbook_file` says what is in it.",
     "v1_extension_asset": "It is a part of a page.",
     "v1_terminals": _TERMINAL,
     "v1_terminal_open": _TERMINAL,
@@ -355,6 +364,7 @@ AREAS: dict[str, str] = {
     "v1 semantic layer": "Metrics",
     "v1 staging": "Branches",
     "v1 tables": "Tables",
+    "v1 workbooks": "Files and sources",
 }
 
 #: The same for jobs of the lakehouse's computer, by what comes before the first dot.

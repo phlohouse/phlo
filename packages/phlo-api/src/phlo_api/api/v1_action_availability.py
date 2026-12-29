@@ -74,6 +74,15 @@ _BRANCHES = {
 _WAP = {"v1_wap_approval"}
 _STAGING = {"v1_staging_checks", "v1_staging_resync", "v1_staging_promote"}
 _REPORTS = {"v1_report_save", "v1_report_delete", "v1_report_build"}
+_WORKBOOKS = {
+    "v1_workbook_look",
+    "v1_workbook_layout_create",
+    "v1_workbook_layout_save",
+    "v1_workbook_layout_undo",
+    "v1_workbook_add",
+    "v1_workbook_load",
+    "v1_workbook_set_aside",
+}
 _CHANGES = {
     "v1_change_create",
     "v1_change_new_model",
@@ -99,6 +108,7 @@ _OPERATIONS = (
     | _STAGING
     | _CHANGES
     | _REPORTS
+    | _WORKBOOKS
     | _ASSISTANT
     | _WORDS
     | {

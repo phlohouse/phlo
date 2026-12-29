@@ -11,7 +11,7 @@ Phlo `0.20.0` is `alpha` and production readiness is `false`, so a supported pac
 | Status | Packages |
 | --- | --- |
 | [Supported](#supported) | 38 |
-| [Preview](#preview) | 17 |
+| [Preview](#preview) | 18 |
 | [Development only](#development-only) | 2 |
 
 ## Supported
@@ -82,6 +82,7 @@ These work and have tests, but sit outside the v1 guarantee. Their behaviour, se
 | `phlo-reports` | Reports for Phlo: Markdown and SQL files that become pages of charts and tables, built again after their tables load | no | outside v1 | 0.1.0 |
 | `phlo-seaweedfs` | SeaweedFS service plugin for Phlo | no | optional | 0.1.0 |
 | `phlo-snowflake` | Snowflake as a Phlo query engine and a warehouse pipelines read from and write to | no | outside v1 | 0.1.0 |
+| `phlo-stencil` | Excel workbooks for Phlo: load the cells and tables of a workbook into typed tables, as a stencil says where they are | no | outside v1 | 0.1.0 |
 
 ## Development only
 

@@ -156,6 +156,7 @@ Each method returns a list. Write only those that you need.
 | Run a project on a machine elsewhere | [`get_project_hosts`](#run-a-project-on-another-providers-machine) |
 | Send exported files | [`get_export_destinations`](../guides/export-files.md#add-a-destination) |
 | Draw reports | [`get_report_renderers`](#draw-reports) |
+| Read workbooks that share a layout | [`get_workbook_readers`](#read-workbooks) |
 | Send alerts | [`get_alert_destinations`](../guides/send-alerts.md#send-alerts-somewhere-else), `get_alert_sinks` |
 | Raise alerts | `get_alert_sources` |
 | Keep secrets | `get_secret_backends` |
@@ -332,6 +333,20 @@ A method that fails raises `HostError`, with a `hint` that says what to do. `phl
 | `starter(title, sql)` | The text of a new report based on one query. |
 
 When the text is wrong, raise `ReportInvalid` with a message for the author. A project uses one renderer.
+
+### Read workbooks
+
+`get_workbook_readers` returns a `WorkbookReaderSpec`. Its provider is a `WorkbookReader` from [`phlo.capabilities.workbook_readers`](../../src/phlo/capabilities/workbook_readers.py), which reads [workbooks with a shared layout](../guides/load-excel-workbooks.md) for Observatory:
+
+| Member | Meaning |
+| --- | --- |
+| `editor` | The folder of the page that makes a layout, with its `index.html`. Observatory shows it in a frame. |
+| `layouts(root)` | The project's layouts. A layout that cannot be used has a `problem` that says why. |
+| `layout_path(root, name)` | The file of a layout. |
+| `tables(name, text)` | The tables that a layout fills. |
+| `read(workbook, ...)` | The rows of one workbook and everything that is wrong with it. With `draw=True`, also a picture of each sheet. |
+
+Raise `WorkbookInvalid` with a message for the person when the workbook or the layout cannot be read. Raise `NoLayoutFits` when no layout matches the workbook. To load the workbooks too, the package also needs a [file parser that fills tables](../guides/load-files.md#fill-typed-tables).
 
 ### Check that the setup is secure
 

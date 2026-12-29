@@ -31,6 +31,7 @@
       {"name": "phlo-files", "version": "0.2.0"},
       {"name": "phlo-fivetran", "version": "0.2.0"},
       {"name": "phlo-reports", "version": "0.1.0"},
+      {"name": "phlo-stencil", "version": "0.1.0"},
       {"name": "phlo-snowflake", "version": "0.1.0"},
       {"name": "phlo-bigquery", "version": "0.1.0"},
       {"name": "phlo-databricks", "version": "0.1.0"},
@@ -203,6 +204,7 @@
         "service:dbos-worker",
         "package:phlo-fivetran",
         "package:phlo-reports",
+        "package:phlo-stencil",
         "package:phlo-snowflake",
         "package:phlo-bigquery",
         "package:phlo-databricks",
@@ -364,13 +366,13 @@
       "scope": "blessed_core",
       "target_status": "supported",
       "current_maturity": "alpha",
-      "reason": "The API-backed Observatory UI exists and is tested, including the /reports projection of the authenticated durable per-run report, which the installed-artifact Observatory acceptance visits.",
+      "reason": "The API-backed Observatory UI exists and is tested, including the /runs/report projection of the authenticated durable per-run report, which the installed-artifact Observatory acceptance visits.",
       "evidence": [
         "packages/phlo-observatory/pyproject.toml",
         "packages/phlo-observatory/tests",
         "packages/phlo-api/src/phlo_api/observatory_api/run_report.py",
         "packages/phlo-observatory/src/phlo_observatory/src/routes/_app/runs/report.tsx",
-        "packages/phlo-observatory/src/phlo_observatory/src/lib/data/api/reports.ts",
+        "packages/phlo-observatory/src/phlo_observatory/src/lib/data/api/run-report.ts",
         "registry/support/dependency-qualification.md#typescript-6-not-an-unsupported-typescript-7-override"
       ]
     },
@@ -521,6 +523,17 @@
       "evidence": [
         "packages/phlo-reports/pyproject.toml",
         "packages/phlo-reports/tests"
+      ]
+    },
+    {
+      "name": "phlo-stencil",
+      "scope": "outside_v1",
+      "target_status": "preview",
+      "current_maturity": "preview",
+      "reason": "Excel workbooks as a source: a file parser that loads the cells, lists and tables a stencil marks into typed tables, refuses a workbook that does not fit, and leaves the tables as they were until it is corrected.",
+      "evidence": [
+        "packages/phlo-stencil/pyproject.toml",
+        "packages/phlo-stencil/tests"
       ]
     },
     {
@@ -1757,12 +1770,12 @@
       "scope": "blessed_core",
       "target_status": "required",
       "current_maturity": "planned",
-      "reason": "Phlo API serves the authenticated durable per-run report at /api/v1/projects/{project}/runs/{run}/attempts/{attempt}/report. The Observatory /reports page projects it for an exact project, logical run, and attempt, and run detail links to it when the run carries phlo/project_id, phlo/run_id, and phlo/attempt tags. The release golden path verifies the report and a scoped-token denial through the API, and the installed-artifact Observatory acceptance opens /reports for a run recorded through the run-evidence store (header and terminal outcome shown) and for an unknown run (explicit unavailable state), on the fresh and the upgraded stack.",
+      "reason": "Phlo API serves the authenticated durable per-run report at /api/v1/projects/{project}/runs/{run}/attempts/{attempt}/report. The Observatory /runs/report page projects it for an exact project, logical run, and attempt, and run detail links to it when the run carries phlo/project_id, phlo/run_id, and phlo/attempt tags. The release golden path verifies the report and a scoped-token denial through the API, and the installed-artifact Observatory acceptance opens /runs/report for a run recorded through the run-evidence store (header and terminal outcome shown) and for an unknown run (explicit unavailable state), on the fresh and the upgraded stack.",
       "evidence": [
         "packages/phlo-api/src/phlo_api/observatory_api/run_report.py",
         "packages/phlo-api/tests/test_observatory_api.py",
         "packages/phlo-observatory/src/phlo_observatory/src/routes/_app/runs/report.tsx",
-        "packages/phlo-observatory/src/phlo_observatory/src/lib/data/api/reports.ts",
+        "packages/phlo-observatory/src/phlo_observatory/src/lib/data/api/run-report.ts",
         "packages/phlo-observatory/src/phlo_observatory/src/lib/data/api/run-report.test.ts",
         "scripts/release_golden_path.py",
         "scripts/release_observatory_acceptance.py",

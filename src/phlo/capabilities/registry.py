@@ -85,6 +85,7 @@ from phlo.capabilities.specs import (
     SqlWriteSpec,
     TableStoreSpec,
     UiContributionSpec,
+    WorkbookReaderSpec,
     WorkflowAuthoringSpec,
     WorkflowValidationSpec,
 )
@@ -267,6 +268,12 @@ CAPABILITY_FAMILIES: dict[str, CapabilityFamilyDefinition[Any, Any]] = {
         spec_type=ReportRendererSpec,
         key=lambda spec: spec.name,
         provider_method="get_report_renderers",
+    ),
+    "workbook_reader": CapabilityFamilyDefinition(
+        name="workbook_reader",
+        spec_type=WorkbookReaderSpec,
+        key=lambda spec: spec.name,
+        provider_method="get_workbook_readers",
     ),
     "connection_type": CapabilityFamilyDefinition(
         name="connection_type",

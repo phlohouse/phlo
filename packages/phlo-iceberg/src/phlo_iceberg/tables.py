@@ -342,7 +342,14 @@ def _write_arrow_table(
         try:
             with transaction as writer:
                 if operation == "overwrite":
-                    writer.overwrite(aligned, **stamp)
+                    with warnings.catch_warnings():
+                        # A new or empty table has nothing to replace.
+                        warnings.filterwarnings(
+                            "ignore",
+                            message=r"^Delete operation did not match any records$",
+                            category=UserWarning,
+                        )
+                        writer.overwrite(aligned, **stamp)
                 else:
                     rows = aligned
                     if keys and _may_hold_keys(table, key_columns, aligned):

@@ -75,7 +75,7 @@ const areas: Array<NavArea> = [
     Icon: DatabaseIcon,
     pages: [
       { label: 'Tables', to: '/assets', covers: ['/datasets', '/file-tables'] },
-      { label: 'Sources', to: '/sources' },
+      { label: 'Sources', to: '/sources', covers: ['/workbooks'] },
       {
         label: 'Data products',
         to: '/data-products',
