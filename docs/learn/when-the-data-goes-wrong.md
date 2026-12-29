@@ -141,14 +141,14 @@ uv run phlo run --select "*" --partition 2025-03-19
 
 ```text
 Did not finish *
-  order_items: order_items: payments_match_orders failed (test returned 1 row(s))
+  order_items: order_items: shop_payments_match_orders failed (test returned 1 row(s))
 ```
 
-This one is different. Every row was fine and every load worked. The check that you wrote in chapter 2 failed: a payment does not agree with its order. Below the message, phlo shows the rows that your check returned:
+This one is different. Every row was fine and every load worked. The check that you wrote in chapter 2 failed: a payment does not agree with its order. phlo puts the domain in front of the check's name, and below the message it shows the rows that your check returned:
 
 ```text
-  Rows that failed payments_match_orders:
-    order_id=7799, paid=42.00, ordered=null
+  Rows that failed shop_payments_match_orders:
+    order_id=7799, paid=42.0, ordered=null
 ```
 
 Somebody paid 42.00 for order 7799, and that order has no items. Is the order itself there?
