@@ -13,14 +13,14 @@ import base64
 import mimetypes
 import re
 import shutil
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Callable, Iterable
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Annotated, Any
 from uuid import uuid4
 
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from phlo.application.discovery import discover_capabilities
 from phlo.capabilities import list_capabilities, resolve_capability
 from phlo.capabilities.workbook_readers import (
@@ -54,6 +54,7 @@ from phlo_api.errors import (
     UnprocessableInputError,
 )
 from phlo_api.observatory_api.observatory_workflow_wizard import source_kind_for_flow
+from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, may_http_operation
 from phlo_api.sql_access import hidden_from, reader_of
 from phlo_api.v1_contract import Environment, WireModel
 
@@ -212,6 +213,14 @@ def _found(name: str) -> WorkbookLayout:
     return found
 
 
+def _text(layout: WorkbookLayout) -> str:
+    """Return what a layout says, once its file can be read."""
+    try:
+        return layout.path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise UnprocessableInputError(f"{layout.path.name} cannot be read: {exc}") from exc
+
+
 def _folder(name: str) -> Path:
     return project_root() / "inbox" / name
 
@@ -335,7 +344,8 @@ def _look(
     )
 
 
-def _file(path: Path, layout: WorkbookLayout, text: str) -> WorkbookFile:
+def _file(path: Path, layout: WorkbookLayout, text: str, *, said: bool) -> WorkbookFile:
+    """One workbook of the folder. What is wrong with it can quote it, so ``said`` hides that."""
     details = path.stat()
     try:
         reading = _reader().read(
@@ -344,6 +354,10 @@ def _file(path: Path, layout: WorkbookLayout, text: str) -> WorkbookFile:
         problems = _problems(reading)
     except WorkbookInvalid as exc:
         problems = [ProblemView(field="", ref=None, message=str(exc))]
+    if not said:
+        problems = [
+            problem.model_copy(update={"message": "does not fit the form"}) for problem in problems
+        ]
     return WorkbookFile(
         name=path.name,
         byte_count=details.st_size,
@@ -362,10 +376,12 @@ def _summary(layout: WorkbookLayout) -> LayoutName:
     )
 
 
-def _view(env: Environment, name: str) -> Layout:
+def _view(request: Request, env: Environment, name: str, *, opens: bool = True) -> Layout:
+    """A layout as its page shows it. ``opens`` is whether the caller may open its workbooks."""
     layout = _found(name)
-    text = layout.path.read_text(encoding="utf-8")
     usable = layout.problem is None
+    text = _text(layout)
+    said = opens and _sees_rows(request, name)
     root = project_root()
     module = _module(name)
     return Layout(
@@ -373,7 +389,7 @@ def _view(env: Environment, name: str) -> Layout:
         env=env,
         text=text,
         folder=str(_folder(name).relative_to(root)),
-        files=[_file(path, layout, text) for path in _workbooks(name)] if usable else [],
+        files=[_file(path, layout, text, said=said) for path in _workbooks(name)] if usable else [],
         tables=[
             TableName(table=table, asset_id=f"files_{table}")
             for table in (_reader().tables(name, text) if usable else [])
@@ -388,9 +404,19 @@ def _may_see_rows(request: Request, name: str) -> None:
     if layout.problem is not None:
         return
     reader = reader_of(request)
-    for table in _reader().tables(name, layout.path.read_text(encoding="utf-8")):
+    for table in _reader().tables(name, _text(layout)):
         if hidden_from(reader, table):
             raise ForbiddenError(f"Some of {table} is hidden from you, so its workbooks are too.")
+
+
+def _sees_rows(request: Request, name: str) -> bool:
+    """Whether nothing that the workbooks of a layout hold is hidden from the caller."""
+    try:
+        uploads._upload_auth(request)
+        _may_see_rows(request, name)
+    except (HTTPException, ForbiddenError):
+        return False
+    return True
 
 
 def _audited(
@@ -451,7 +477,8 @@ async def v1_workbook_look(
 async def v1_workbook_layout(request: Request, name: str, env: Environment = Query()) -> Layout:
     """One layout, with its workbooks and what is wrong with each."""
     _target(request, env)
-    return await _answered(lambda: _view(env, name))
+    opens = await may_http_operation(request, HTTP_ROUTE_MANIFEST["v1_workbook_file"], {})
+    return await _answered(lambda: _view(request, env, name, opens=opens))
 
 
 @router.post("/workbooks/{name}", response_model=Layout, status_code=201)
@@ -475,7 +502,7 @@ async def v1_workbook_layout_create(
         except BaseException:
             layout.unlink(missing_ok=True)
             raise
-    view = await _answered(lambda: _view(env, name))
+    view = await _answered(lambda: _view(request, env, name))
     _audited(
         auth,
         "workbooks.create",
@@ -499,6 +526,23 @@ async def _require_fit(name: str, data: bytes, text: str | None = None) -> None:
         raise UnprocessableInputError(f"The workbook does not fit yet: {said}")
 
 
+async def _require_free(
+    request: Request, env: Environment, name: str, filled: list[str], new: Iterable[str]
+) -> None:
+    """Refuse a table that something else fills, since a load replaces all that it holds.
+
+    ``new`` are the tables that this layout did not fill before.
+    """
+    target = _target(request, env)
+    source = [_source_asset(name)]
+    assets = {asset.id: asset for asset in await v1_assets._assets(request, env)}
+    taken = await tables._relations_taken(env, target, new)
+    for table in filled:
+        there = assets.get(f"files_{table}")
+        if table in taken or (there is not None and source not in there.dependencies):
+            raise ConflictError(f"There is already a table called {table}. Choose another name.")
+
+
 async def _start_loading(
     request: Request, env: Environment, name: str, filename: str, data: bytes
 ) -> None:
@@ -507,12 +551,8 @@ async def _start_loading(
     kind = source_kind_for_flow("workbooks")
     if kind is None:
         raise BackendUnavailableError("No installed package can load a folder of workbooks.")
-    text = _reader().layout_path(project_root(), name).read_text(encoding="utf-8")
-    for table in _reader().tables(name, text):
-        if await tables._asset(request, env, f"files_{table}") is not None or (
-            await tables._relation_taken(env, target, table)
-        ):
-            raise ConflictError(f"There is already a table called {table}. Choose another name.")
+    filled = _reader().tables(name, _text(_found(name)))
+    await _require_free(request, env, name, filled, filled)
     first = _folder(name) / _filename(filename)
     if first.exists():
         raise ConflictError(f"inbox/{name} already has a workbook called {filename}.")
@@ -555,6 +595,13 @@ async def v1_workbook_layout_save(
         before = path.read_bytes()
         known = await tables.tables_of_project()
         filled = await _answered(lambda: _reader().tables(name, payload.text))
+        try:
+            had = _reader().tables(name, before.decode())
+        except (UnicodeDecodeError, WorkbookInvalid):
+            # Somebody broke the file by hand. Which tables it filled is not known, and it
+            # has to stay possible to repair it here.
+            had = filled
+        await _require_free(request, env, name, filled, set(filled) - set(had))
         await asyncio.to_thread(tables.write_file, path, payload.text.encode())
         try:
             new = known is not None and not {f"files_{table}" for table in filled} <= known
@@ -563,7 +610,7 @@ async def v1_workbook_layout_save(
             tables.write_file(path, before)
             raise
     _audited(auth, "workbooks.save", name, {}, {"tables": filled})
-    return await _answered(lambda: _view(env, name))
+    return await _answered(lambda: _view(request, env, name))
 
 
 @router.post("/workbooks/{name}/files", response_model=Layout, status_code=201)
@@ -580,8 +627,10 @@ async def v1_workbook_add(
     enforce_rate_limit(auth["subject"], "csv_upload")
     data = _sent(payload)
     async with _change(env, name):
-        await _require_fit(name, data, _found(name).path.read_text(encoding="utf-8"))
+        await _require_fit(name, data, _text(_found(name)))
         if not _module(name).is_file():
+            # It writes the workflow, as making a new layout does.
+            require_scope(request, "lakehouse:operate")
             await _start_loading(request, env, name, payload.filename, data)
         else:
             path = _folder(name) / payload.filename
@@ -591,7 +640,7 @@ async def v1_workbook_add(
                 )
             await asyncio.to_thread(tables.write_file, path, data)
     _audited(auth, "workbooks.add_file", name, {"file": payload.filename}, {"saved": True})
-    return await _answered(lambda: _view(env, name))
+    return await _answered(lambda: _view(request, env, name))
 
 
 @router.get("/workbooks/{name}/files/{filename}", response_model=WorkbookLook)
@@ -631,7 +680,7 @@ async def v1_workbook_set_aside(
     async with _change(env, name):
         kept = _keep([_stored(name, filename)], name)
     _audited(auth, "workbooks.set_aside", name, {"file": filename}, {"kept": kept})
-    return await _answered(lambda: _view(env, name))
+    return await _answered(lambda: _view(request, env, name))
 
 
 def _keep(files: list[Path], name: str) -> list[str]:
@@ -688,9 +737,8 @@ async def v1_workbook_layout_undo(
     auth = uploads._upload_auth(request)
     async with _change(env, name):
         layout = _found(name)
-        text = layout.path.read_text(encoding="utf-8")
         loaded = _module(name).is_file()
-        filled = _reader().tables(name, text) if loaded and layout.problem is None else []
+        filled = _reader().tables(name, _text(layout)) if loaded and layout.problem is None else []
         own = {*(f"files_{table}" for table in filled), *([_source_asset(name)] if loaded else [])}
         removed = await _removed(request, env, own, target.nessie_ref)
         kept = await asyncio.to_thread(_keep, [*_workbooks(name), layout.path], name)

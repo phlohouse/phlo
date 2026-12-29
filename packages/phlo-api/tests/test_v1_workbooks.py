@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 import security_test_support
+from fastapi import HTTPException
 from openpyxl import Workbook
 from phlo.capabilities import WorkbookReaderSpec
 from phlo.rbac.models import CanonicalAction
@@ -233,6 +234,45 @@ def test_a_changed_layout_is_read_against_every_workbook(visits):
     assert ask(visits, "GET", "/visits")["text"] == moved
 
 
+def test_a_changed_layout_takes_no_table_that_something_else_fills(visits):
+    more = VISITS.replace("readings:", "doses:")
+    engine_columns.read_columns.return_value = {"raw.visits_doses": {}, "raw.visits": {}}
+    ask(visits, "PUT", "/visits", 409, text=more)
+    engine_columns.read_columns.return_value = {}
+    other = SimpleNamespace(id="files_visits_doses", dependencies=[])
+    visits.assets.return_value = [other]
+    ask(visits, "PUT", "/visits", 409, text=more)
+    assert ask(visits, "GET", "/visits")["text"] == VISITS
+    other.dependencies = [["files_visits_workbooks"]]
+    assert ask(visits, "PUT", "/visits", text=more)["text"] == more
+
+
+def test_a_layout_that_was_broken_by_hand_can_be_repaired(visits):
+    path = visits.root / "stencils" / "visits.stencil.yaml"
+    path.write_bytes(b"\xff\xfe")
+    assert "cannot be read" in ask(visits, "GET", "/visits", 422)["error"]["message"]
+    engine_columns.read_columns.return_value = {"raw.visits": {}}
+    assert ask(visits, "PUT", "/visits", text=VISITS)["text"] == VISITS
+
+
+def test_a_layout_that_is_not_there_is_said(lake):
+    said = ask(lake, "POST", "/look", 422, **sent(layout="visits"))
+    assert "no visits.stencil.yaml" in said["error"]["message"]
+
+
+def test_only_somebody_who_may_make_a_source_adds_the_first_workbook(lake, monkeypatch):
+    (lake.root / "stencils").mkdir()
+    (lake.root / "stencils" / "visits.stencil.yaml").write_text(VISITS)
+
+    def refused(_request, scope):
+        assert scope == "lakehouse:operate"
+        raise HTTPException(403)
+
+    monkeypatch.setattr(v1_workbooks, "require_scope", refused)
+    ask(lake, "POST", "/visits/files", 403, **sent())
+    assert not (lake.root / "inbox").exists()
+
+
 def test_the_workbook_itself_can_be_had_again(visits):
     answer = visits.client.get(f"/api/v1/workbooks/visits/files/ana.xlsx/content{ENV}")
     assert answer.content == (visits.root / "inbox" / "visits" / "ana.xlsx").read_bytes()
@@ -274,7 +314,11 @@ def test_taking_it_back_drops_the_tables_and_keeps_the_workbooks(visits, monkeyp
 
 def test_somebody_who_only_reads_sees_no_workbook(visits):
     reader = SimpleNamespace(client=authenticated_client("viewer"))
-    ask(reader, "GET", "/visits")
+    (visits.root / "inbox" / "visits" / "bad.xlsx").write_bytes(form(value="secret"))
+    assert "secret" in ask(visits, "GET", "/visits")["files"][1]["problems"][0]["message"]
+    # What is wrong with a workbook quotes it, so only where it is wrong is told.
+    [problem] = ask(reader, "GET", "/visits")["files"][1]["problems"]
+    assert problem == {"field": "readings", "ref": "A6:B", "message": "does not fit the form"}
     for path in ("/visits/files/ana.xlsx", "/visits/files/ana.xlsx/content"):
         ask(reader, "GET", path, 403)
     ask(reader, "POST", "/look", 403, **sent())

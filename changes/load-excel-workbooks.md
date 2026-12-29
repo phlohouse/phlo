@@ -8,7 +8,7 @@
 ### Fixed
 - phlo-files: the lock files that Excel makes while a workbook is open, such as `~$report.xlsx`, are left out
 - phlo-dlt: two runs that load the same table at once no longer fail with a missing file. The second waits until the first is done
-- phlo-api: the name of a table that you dropped can be used at once for a new table from a file. It was refused for up to ten minutes
+- phlo-api: making a table from a file reads the list of tables anew. For up to ten minutes it refused the name of a table that you had dropped, and missed one that you had just made
 - phlo-api: somebody with no role in the project can open a report that is shared with them, not only see its name
 - phlo-reports: Chromium goes only into the images of projects that use reports, not into those of every project with a `uv.lock`
 - phlo: an image is built again when you change a setting that a package reads in its build, such as `PHLO_TRANSFORM_REF`

@@ -14,7 +14,7 @@ import hashlib
 import os
 import tempfile
 from collections import Counter
-from collections.abc import AsyncGenerator, AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator, Iterable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -511,22 +511,21 @@ async def _shown(request: Request, env: Environment, spec: CsvTable) -> FileTabl
     return view.model_copy(update={"files_late": not off})
 
 
-async def _relation_taken(env: Environment, target: EnvironmentTarget, table: str) -> bool:
-    async def listed() -> bool:
-        known = await engine_columns.read_columns(env, target)
-        return any(relation.split(".")[-1] == table for relation in known)
-
-    taken = False
+async def _relations_taken(
+    env: Environment, target: EnvironmentTarget, names: Iterable[str]
+) -> set[str]:
+    """Which of these names a table has already."""
+    if not (asked := set(names)):
+        return set()
+    # The list is kept for minutes, and a table may have been made or dropped since.
+    engine_columns.forget()
     try:
-        taken = await listed()
-        if taken:
-            # The list is kept for minutes, and the table may have been dropped since.
-            engine_columns.forget()
-            taken = await listed()
+        known = await engine_columns.read_columns(env, target)
     # reason: the assets are asked too, so this only finds tables made by hand.
     except Exception:  # noqa: BLE001
         logger.info("relations_not_known", exc_info=True)
-    return taken
+        return set()
+    return asked & {relation.split(".")[-1] for relation in known}
 
 
 # -- routes ----------------------------------------------------------------------------------
@@ -629,7 +628,7 @@ async def v1_file_table_create(
         if (
             (project_root() / contract_path(spec.table)).exists()
             or await _asset(request, env, asset_id) is not None
-            or await _relation_taken(env, target, spec.table)
+            or await _relations_taken(env, target, [spec.table])
         ):
             raise ConflictError(taken)
         folder = folder_path(project_root(), spec)

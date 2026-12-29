@@ -15,7 +15,7 @@ A files source writes two tables. One lists the files. The other holds their tex
 ## Decision
 
 1. **A file parser can fill typed tables of its own.** It lists them as `tables`, each with its columns and types, and returns the rows of each file. `phlo-files` makes an asset for each table and adds which file every row came from. This works for every parser, not only for Excel.
-2. **Those tables always match what is in the folder.** Each load replaces the whole table. A corrected workbook changes its rows. A removed workbook loses its rows.
+2. **Those tables always match what is in the folder.** Each load replaces the whole table. A corrected workbook changes its rows. A removed workbook loses its rows. An empty folder is an error and changes nothing, because it is more often a lost folder than a wish to delete everything.
 3. **One file that does not fit stops the load.** The tables stay as they were until somebody corrects the file or takes it out. The error names every wrong cell, not only the first.
 4. **The layout is a file in the project.** `phlo-stencil` reads `stencils/<name>.stencil.yaml`. When it changes, every workbook is read again.
 5. **Observatory only knows a `workbook_reader`.** The package that provides it lists the layouts, reads and draws a workbook, and brings the editor for its own format. Observatory shows the editor in a frame of its own and checks each edit on the server.

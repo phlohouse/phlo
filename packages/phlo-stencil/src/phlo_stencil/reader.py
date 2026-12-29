@@ -110,11 +110,11 @@ class StencilWorkbookReader:
         if layout is not None:
             path = stencil_path(root, layout)
             if text is None:
-                text = path.read_text(encoding="utf-8")
+                text = _text(path)
             schemas = [_parsed(path, text)]
         else:
             usable = [found.path for found in self.layouts(root) if found.problem is None]
-            schemas = [_parsed(path, path.read_text(encoding="utf-8")) for path in usable]
+            schemas = [_parsed(path, _text(path)) for path in usable]
             if not schemas:
                 raise NoLayoutFits("The project has no stencil that can be used")
         try:
@@ -123,6 +123,15 @@ class StencilWorkbookReader:
             raise NoLayoutFits(str(exc)) from exc
         except (NotAWorkbook, StencilError) as exc:
             raise WorkbookInvalid(str(exc)) from exc
+
+
+def _text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except FileNotFoundError as exc:
+        raise WorkbookInvalid(f"The project has no {path.name}") from exc
+    except (OSError, UnicodeDecodeError) as exc:
+        raise WorkbookInvalid(f"{path.name} cannot be read: {exc}") from exc
 
 
 def _parsed(path: Path, text: str) -> StencilSchema:

@@ -32,7 +32,7 @@ The columns `file_path` and `file_id` say which file each row came from. Use `fi
 
 Put them in the folder `inbox/site_visit`, or choose **Add a workbook** on the form's page. Phlo looks in the folder every minute.
 
-The tables always match the folder. If you correct a workbook, its rows change. If you remove a workbook, Phlo removes its rows.
+The tables always match the folder. If you correct a workbook, its rows change. If you remove a workbook, Phlo removes its rows. If you remove the last one, the tables stay as they were and the load says so, in case the folder went missing.
 
 ## When a workbook does not fit
 
