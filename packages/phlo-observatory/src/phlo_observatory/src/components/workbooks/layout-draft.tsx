@@ -16,9 +16,6 @@ import type { EditorHandle, EditorState } from './layout-frame'
 import type { WorkbookLook, WorkbookRows } from '@/lib/data/api/workbooks'
 import type { Env } from '@/lib/data/types'
 
-/** Says which kind of the form a workbook is. phlo fills it in, so nobody marks it. */
-const versionColumn = 'stencil_version'
-
 const pause = 500
 
 type Seen = {
@@ -89,25 +86,28 @@ function Reads({
   onShow,
 }: {
   table: WorkbookRows
-  /** The name of the column that is open on the sheet. */
-  picked: string | null
-  onShow: (column: string) => void
+  picked: Picked
+  onShow: (mark: string, part?: string) => void
 }) {
   const [first] = table.rows
-  type Row = { name: string; type: string; value: React.ReactNode }
+  type Column = WorkbookRows['columns'][number]
+  type Row = Column & { value: React.ReactNode }
+  const isPicked = ({ mark, part }: Row) =>
+    mark === picked?.name && part === picked.column
   const rows = table.columns
-    .map(({ name, type }, index): Row => ({
-      name,
+    .map(({ type, ...column }, index): Row => ({
+      ...column,
       type: typeWords[type] ?? type,
       value: cellWords(first?.[index] ?? null),
     }))
-    .filter(({ name }) => name !== versionColumn)
+    // Nobody marks which kind of the form a workbook is. phlo fills that in.
+    .filter(({ mark }) => mark !== null)
   return (
     <DataTable
       frameless
       label={`What ${table.table} gets`}
       rowKey={({ name }) => name}
-      isSelected={({ name }) => name === picked}
+      isSelected={isPicked}
       columns={[
         {
           key: 'name',
@@ -116,12 +116,14 @@ function Reads({
           width: '126px',
           heads: true,
           title: ({ name }) => name,
-          cell: ({ name }) => (
+          cell: (row) => (
             <RowButton
-              aria-pressed={name === picked}
-              onClick={() => onShow(name)}
+              aria-pressed={isPicked(row)}
+              onClick={() =>
+                onShow(row.mark ?? row.name, row.part ?? undefined)
+              }
             >
-              {name}
+              {row.name}
             </RowButton>
           ),
         },
@@ -185,7 +187,6 @@ function Panel({
   const other = kind && read?.version && read.version !== kind
   const blocks = tables.map((table) => {
     const values = table.table === name
-    const mark = table.table.slice(name.length + 1)
     return (
       <Block
         key={table.table}
@@ -195,17 +196,7 @@ function Panel({
           values ? '1 row for each workbook' : counted(table.row_count, 'row')
         }
       >
-        <Reads
-          table={table}
-          picked={
-            values
-              ? (picked?.name ?? null)
-              : picked?.name === mark
-                ? picked.column
-                : null
-          }
-          onShow={(column) => (values ? onShow(column) : onShow(mark, column))}
-        />
+        <Reads table={table} picked={picked} onShow={onShow} />
       </Block>
     )
   })
@@ -291,7 +282,7 @@ export function LayoutDraft({
   header: Omit<React.ComponentProps<typeof PageHeader>, 'actions'>
   /** What to do with the layout, after the buttons for the sheet. */
   actions: (draft: Draft) => React.ReactNode
-  /** What stands in the panel, above what the layout gives. */
+  /** What stands in the panel, above what the layout gives. Without the panel, above the sheet. */
   above?: React.ReactNode
 }) {
   const editor = React.useRef<EditorHandle>(null)
@@ -312,7 +303,7 @@ export function LayoutDraft({
       !window.confirm('Leave this page? What you marked is not saved.'),
     enableBeforeUnload: unsaved,
   })
-  const advanced = state?.advanced ?? false
+  const panel = beside && !(state?.advanced ?? false)
   return (
     <>
       <PageHeader
@@ -330,6 +321,11 @@ export function LayoutDraft({
           </>
         }
       />
+      {above && !panel ? (
+        <div className="border-b border-line">
+          <ListPad className="w-fit min-w-[min(340px,100%)]">{above}</ListPad>
+        </div>
+      ) : null}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto @two/page:flex-row @two/page:overflow-hidden">
         <LayoutFrame
           ref={editor}
@@ -345,7 +341,7 @@ export function LayoutDraft({
             if (next !== first.current) setChanged(true)
           }}
         />
-        {beside && !advanced ? (
+        {panel ? (
           <SidePanel
             name="workbook-layout"
             usual={340}

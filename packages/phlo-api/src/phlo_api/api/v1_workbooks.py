@@ -29,6 +29,7 @@ from phlo.capabilities.workbook_readers import (
     WorkbookLayout,
     WorkbookReader,
     WorkbookReading,
+    WorkbookTable,
 )
 from phlo.logging import get_logger
 from phlo.workflow_authoring import WorkflowAuthoringError, create_workflow_with_provider
@@ -131,6 +132,9 @@ class SheetView(WireModel):
 class ColumnView(WireModel):
     name: str
     type: str
+    # What the layout calls the value or table that fills it, and the column of that table.
+    mark: str | None = None
+    part: str | None = None
 
 
 class RowsView(WireModel):
@@ -314,6 +318,14 @@ def _cell(value: Any) -> str | int | float | bool | None:
     return value
 
 
+def _columns(table: WorkbookTable) -> list[ColumnView]:
+    marks = table.marks or [None] * len(table.columns)
+    return [
+        ColumnView(name=name, type=kind, mark=mark and mark[0], part=mark and mark[1])
+        for (name, kind), mark in zip(table.columns, marks, strict=True)
+    ]
+
+
 def _problems(reading: WorkbookReading) -> list[ProblemView]:
     return [
         ProblemView(field=problem.field, ref=problem.ref, message=problem.message)
@@ -341,7 +353,7 @@ def _look(
         tables=[
             RowsView(
                 table=table.name,
-                columns=[ColumnView(name=name, type=kind) for name, kind in table.columns],
+                columns=_columns(table),
                 rows=[[_cell(value) for value in row] for row in table.rows[:_SHOWN_ROWS]],
                 row_count=len(table.rows),
             )

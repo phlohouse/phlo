@@ -25,15 +25,15 @@ const looked: WorkbookLook = {
     {
       table: 'visit',
       columns: [
-        { name: 'stencil_version', type: 'str' },
-        { name: 'site', type: 'str' },
+        { name: 'stencil_version', type: 'str', mark: null, part: null },
+        { name: 'site', type: 'str', mark: 'Site', part: null },
       ],
       rows: [['v1', 'Leeds']],
       row_count: 1,
     },
     {
       table: 'visit_samples',
-      columns: [{ name: 'tube', type: 'str' }],
+      columns: [{ name: 'tube', type: 'str', mark: 'Samples', part: 'Tube' }],
       rows: [['EDTA'], ['EDTA']],
       row_count: 2,
     },
@@ -50,6 +50,7 @@ function draw(look: WorkbookLook = looked) {
       workbook={new File(['x'], 'visit.xlsx')}
       saved={{ current: false }}
       header={{ title: 'visit.xlsx' }}
+      above={<p>What to call it</p>}
       actions={({ fits, tables }) => (
         <button disabled={!fits}>Make {tables} tables</button>
       )}
@@ -88,12 +89,17 @@ it('shows what each table gets, lights what is open and goes to what someone pic
   await userEvent.click(tube)
   await userEvent.click(screen.getByRole('button', { name: 'site' }))
   expect(asked.mock.calls.map(([message]) => message)).toEqual([
-    { type: 'stencil:show', name: 'samples', column: 'tube' },
-    { type: 'stencil:show', name: 'site', column: undefined },
+    { type: 'stencil:show', name: 'Samples', column: 'Tube' },
+    { type: 'stencil:show', name: 'Site', column: undefined },
   ])
 
-  is({ selected: { name: 'samples', column: 'tube' } })
+  is({ selected: { name: 'Samples', column: 'Tube' } })
   expect(tube.getAttribute('aria-pressed')).toBe('true')
+  is({ selected: { name: 'Site', column: null } })
+  expect(tube.getAttribute('aria-pressed')).toBe('false')
+  expect(
+    screen.getByRole('button', { name: 'site' }).getAttribute('aria-pressed'),
+  ).toBe('true')
 })
 
 it('undoes on the sheet, and gives the room of the panel to Advanced', async () => {
@@ -112,6 +118,13 @@ it('undoes on the sheet, and gives the room of the panel to Advanced', async () 
 
   is({ advanced: true })
   expect(screen.queryByRole('button', { name: 'tube' })).toBeNull()
+  // What the page asks and what went wrong stay in sight without the panel.
+  expect(screen.getAllByText('What to call it')).toHaveLength(1)
+
+  is({})
+  await userEvent.click(screen.getByRole('button', { name: 'What phlo reads' }))
+  expect(screen.queryByRole('button', { name: 'tube' })).toBeNull()
+  expect(screen.getAllByText('What to call it')).toHaveLength(1)
 })
 
 it('goes to the mark that a problem is about', async () => {

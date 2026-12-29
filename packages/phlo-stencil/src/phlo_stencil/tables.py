@@ -118,6 +118,19 @@ def rows_of(inspection: Inspection) -> dict[str, list[dict[str, Any]]]:
     return rows
 
 
+def marks_of(inspection: Inspection) -> dict[str, dict[str, tuple[str, str | None]]]:
+    """Return what the stencil itself calls the columns of each table."""
+    name = stencil_name(inspection.schema)
+    marks: dict[str, dict[str, tuple[str, str | None]]] = {name: {}}
+    for definition in inspection.fields.values():
+        table, columns = _columns(name, definition)
+        said = {snake_case(column): column for column in (definition.columns or {}).values()}
+        marks.setdefault(table, {}).update(
+            {column: (definition.name, said.get(column)) for column in columns}
+        )
+    return marks
+
+
 def _columns(stencil: str, definition: FieldDef) -> tuple[str, dict[str, pa.DataType]]:
     """Return the table that a field goes into, and the columns it fills there."""
     column = snake_case(definition.name)

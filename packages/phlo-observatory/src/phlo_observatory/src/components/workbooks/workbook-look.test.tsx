@@ -44,9 +44,9 @@ it('shows the rows with words for their types, and a dash for an empty value', (
           {
             table: 'site_visit',
             columns: [
-              { name: 'visitor', type: 'str' },
-              { name: 'pulse', type: 'float' },
-              { name: 'fasted', type: 'bool' },
+              { name: 'visitor', type: 'str', mark: null, part: null },
+              { name: 'pulse', type: 'float', mark: null, part: null },
+              { name: 'fasted', type: 'bool', mark: null, part: null },
             ],
             rows: [
               ['Ana', 61.5, false],

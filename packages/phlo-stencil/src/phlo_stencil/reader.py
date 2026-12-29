@@ -33,7 +33,7 @@ from phlo_stencil.stencils import (
     stencil_path,
     stencil_paths,
 )
-from phlo_stencil.tables import column_words, rows_of, tables_of
+from phlo_stencil.tables import column_words, marks_of, rows_of, tables_of
 
 # Enough of a long sheet to see what the ranges are, and sharp on every screen.
 _PREVIEW = Preview(rows=200, columns=60)
@@ -89,6 +89,7 @@ class StencilWorkbookReader:
                 rows = rows_of(found)
             except ValueError as exc:
                 problems = [WorkbookProblem(schema_name(found.schema), None, str(exc))]
+        marks = marks_of(found)
         return WorkbookReading(
             layout=schema_name(found.schema),
             version=found.version.version_key,
@@ -98,6 +99,7 @@ class StencilWorkbookReader:
                     name,
                     tables[name],
                     [[row.get(column) for column, _ in tables[name]] for row in of],
+                    [marks[name].get(column) for column, _ in tables[name]],
                 )
                 for name, of in rows.items()
             ],

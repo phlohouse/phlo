@@ -36,7 +36,14 @@ const sheetSchema = z.object({
 })
 const rowsSchema = z.object({
   table: z.string(),
-  columns: z.array(z.object({ name: z.string(), type: z.string() })),
+  columns: z.array(
+    z.object({
+      name: z.string(),
+      type: z.string(),
+      mark: z.string().nullable(),
+      part: z.string().nullable(),
+    }),
+  ),
   rows: z.array(
     z.array(z.union([z.string(), z.number(), z.boolean(), z.null()])),
   ),

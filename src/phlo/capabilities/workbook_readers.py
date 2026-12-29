@@ -50,6 +50,9 @@ class WorkbookTable:
     name: str
     columns: Sequence[tuple[str, str]]
     rows: Sequence[Sequence[Any]]
+    # What the layout calls the value or table behind each column, and the column of that table.
+    # None for a column that the reader fills in itself.
+    marks: Sequence[tuple[str, str | None] | None] = ()
 
 
 @dataclass(frozen=True, slots=True)

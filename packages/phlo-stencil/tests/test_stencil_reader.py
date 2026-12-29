@@ -23,6 +23,16 @@ def test_reads_a_workbook_with_the_layout_that_fits(
     results = next(table for table in reading.tables if table.name == "lab_report_results")
     assert results.columns == [("sample_id", "str"), ("analyte", "str"), ("value", "float")]
     assert results.rows == [["101", "glucose", 5.0], ["102", "sodium", 7.25]]
+    # The names of the layout, by which its editor finds them.
+    assert results.marks == [
+        ("results", "Sample ID"),
+        ("results", "analyte"),
+        ("results", "value"),
+    ]
+    values = reading.tables[0]
+    marks = dict(zip([name for name, _ in values.columns], values.marks, strict=True))
+    assert marks["stencil_version"] is None
+    assert (marks["batch_id"], marks["signed_on"]) == (("Batch ID", None), ("signedOn", None))
     assert reading.sheets == []
 
 
