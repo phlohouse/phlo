@@ -13,6 +13,7 @@ import {
   tableStandingSchema,
   tablesPageSize,
 } from '@/lib/data/api/tables'
+import { NO_DOMAIN } from '@/lib/domains'
 import { exportWords } from '@/lib/exported'
 import { dropOf, droppedByName, updatedWords } from '@/lib/table-words'
 import { moment, useTimeZone } from '@/lib/time'
@@ -487,7 +488,8 @@ const fileColumns: typeof tableColumns = (...props) =>
 /** "11 domains, 398 tables", or which of them show when they don't fit on a page. */
 function shownWords(tables: TablePage, groups: Array<Group<ListedTable>>) {
   const { matched, offset, items } = tables
-  const domains = groups.length > 1 ? counted(groups.length, 'domain') : ''
+  const named = groups.filter(({ key }) => key !== NO_DOMAIN).length
+  const domains = groups.length > 1 ? counted(named, 'domain') : ''
   if (domains && matched <= tablesPageSize)
     return `${domains}${matched ? `, ${counted(matched, 'table')}` : ''}`
   const range = `${number(offset + 1)} to ${number(offset + items.length)} of ${number(matched)}`
