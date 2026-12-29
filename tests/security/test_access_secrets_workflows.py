@@ -161,12 +161,18 @@ def test_secret_rotation_full_run_rollback_and_refusals(
     secrets_path.chmod(0o600)
 
     transcript: list[str] = []
+    applying_snapshots: list[Any] = []
     fail_verify = {"flag": False}
 
     hook_mod = types.ModuleType("_phlo_test_rotation_hooks")
 
     def apply_db(ctx: Any) -> None:
         transcript.append(f"apply:{ctx.service}:{ctx.name}:{ctx.old}->{ctx.new}")
+        journal_path = tmp_path / secret_rotation.JOURNAL
+        if journal_path.is_file():
+            applying_snapshots.append(
+                json.loads(journal_path.read_text(encoding="utf-8")).get("applying")
+            )
 
     def verify_db(ctx: Any) -> None:
         transcript.append(f"verify:{ctx.service}:{ctx.name}:{ctx.new}")
@@ -225,6 +231,7 @@ def test_secret_rotation_full_run_rollback_and_refusals(
         "changed DB_PASSWORD in postgres",
         "checked DB_PASSWORD in postgres",
     ]
+    assert applying_snapshots == [["DB_PASSWORD", "postgres", "_phlo_test_rotation_hooks:apply_db"]]
     assert transcript == [
         "report:Wrote new values for DB_PASSWORD to the project's secrets.",
         "report:Changing DB_PASSWORD in postgres...",
@@ -836,3 +843,148 @@ def test_production_preflight_shared_passwords_encrypted_secrets_tls_and_non_pro
         ProductionReadinessState.PASSED,
         ProductionReadinessReasonCode.OK.value,
     )
+
+
+def _write_tls_certs(
+    certs_dir: Path,
+    *,
+    service: str,
+    ca_not_after: datetime,
+    leaf_not_after: datetime,
+) -> None:
+    from datetime import timedelta
+
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.x509.oid import NameOID
+
+    ca_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "phlo-test-ca")])
+    ca_cert = (
+        x509.CertificateBuilder()
+        .subject_name(ca_name)
+        .issuer_name(ca_name)
+        .public_key(ca_key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(ca_not_after - timedelta(days=30))
+        .not_valid_after(ca_not_after)
+        .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+        .sign(ca_key, hashes.SHA256())
+    )
+    leaf_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    leaf_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, service)])
+    leaf_cert = (
+        x509.CertificateBuilder()
+        .subject_name(leaf_name)
+        .issuer_name(ca_name)
+        .public_key(leaf_key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(leaf_not_after - timedelta(days=30))
+        .not_valid_after(leaf_not_after)
+        .sign(ca_key, hashes.SHA256())
+    )
+    certs_dir.mkdir(parents=True, exist_ok=True)
+    (certs_dir / "ca.crt").write_bytes(ca_cert.public_bytes(serialization.Encoding.PEM))
+    svc_dir = certs_dir / service
+    svc_dir.mkdir(parents=True, exist_ok=True)
+    (svc_dir / "server.crt").write_bytes(leaf_cert.public_bytes(serialization.Encoding.PEM))
+
+
+@pytest.mark.parametrize(
+    ("ca_offset_seconds", "leaf_offset_seconds", "expected_state", "expected_fragment"),
+    [
+        (3600, 3600, ProductionReadinessState.PASSED, "are issued by the stack CA and unexpired"),
+        (-60, 3600, ProductionReadinessState.FAILED, "the stack CA has expired"),
+        (0, 3600, ProductionReadinessState.FAILED, "the stack CA has expired"),
+        (3600, -60, ProductionReadinessState.FAILED, "the postgres certificate has expired"),
+        (3600, 0, ProductionReadinessState.FAILED, "the postgres certificate has expired"),
+    ],
+)
+def test_production_preflight_internal_tls_ca_and_leaf_expiry_boundaries(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    ca_offset_seconds: int,
+    leaf_offset_seconds: int,
+    expected_state: ProductionReadinessState,
+    expected_fragment: str,
+) -> None:
+    from datetime import timedelta
+
+    for var in (
+        "PHLO_REGULATED",
+        "PHLO_ENVIRONMENT",
+        "POSTGRES_PASSWORD",
+        "MINIO_ROOT_PASSWORD",
+        "PHLO_TLS_ENABLED",
+        "PHLO_ALLOW_DEFAULT_CREDENTIALS",
+    ):
+        monkeypatch.delenv(var, raising=False)
+
+    fixed_now = datetime(2026, 12, 29, 12, 0, 0, tzinfo=UTC)
+
+    class _FixedDatetime(datetime):
+        @classmethod
+        def now(cls, tz: Any = None) -> datetime:
+            return fixed_now if tz is not None else fixed_now.replace(tzinfo=None)
+
+    monkeypatch.setattr(production_preflight, "datetime", _FixedDatetime)
+
+    phlo_dir = _write_minimal_project(
+        tmp_path,
+        env_local_text="PHLO_ENVIRONMENT=production\nPHLO_TLS_ENABLED=true\n",
+    )
+    _write_tls_certs(
+        phlo_dir / "certs",
+        service="postgres",
+        ca_not_after=fixed_now + timedelta(seconds=ca_offset_seconds),
+        leaf_not_after=fixed_now + timedelta(seconds=leaf_offset_seconds),
+    )
+    plan = SimpleNamespace(
+        phlo_dir=phlo_dir,
+        compose_file=phlo_dir / "docker-compose.yml",
+        services=[SimpleNamespace(name="postgres", profile=None)],
+        service_names=("postgres",),
+    )
+    report = run_production_readiness(plan, tmp_path, environment="production", live=False)
+    tls_check = next(
+        c for c in report.checks if c.id is ProductionReadinessCheckId.TLS_EXTERNAL_ENDPOINT
+    )
+    assert tls_check.state is expected_state
+    assert expected_fragment in tls_check.message
+
+
+def test_seen_sign_in_store_caps_size_and_evicts_oldest_first(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    sign_ins = authentication._SignIns()
+    sign_ins.most = 2
+    monkeypatch.setattr(authentication, "_sign_ins", sign_ins)
+
+    provider = authentication.StaticAuthenticationProvider(
+        static_users={
+            "tok-a": {"subject": "alice", "roles": ["analyst"]},
+            "tok-b": {"subject": "bob", "roles": ["analyst"]},
+            "tok-c": {"subject": "carol", "roles": ["analyst"]},
+        }
+    )
+
+    def sign_in(token: str) -> list[str]:
+        caplog.clear()
+        with caplog.at_level("INFO"):
+            res = provider.authenticate(
+                RequestContext(headers={"authorization": f"Bearer {token}"})
+            )
+        assert res.authenticated is True
+        return [r.getMessage() for r in caplog.records if r.levelname == "INFO"]
+
+    # First sign-in for each of 3 users logs at INFO; capacity stays capped at 2.
+    assert any("authentication_success" in m for m in sign_in("tok-a"))
+    assert any("authentication_success" in m for m in sign_in("tok-b"))
+    assert any("authentication_success" in m for m in sign_in("tok-c"))
+    assert len(sign_ins._seen) == 2
+
+    # Bob is still remembered (no INFO log), while Alice (seen longest ago) was evicted and logs INFO again.
+    assert not any("authentication_success" in m for m in sign_in("tok-b"))
+    assert any("authentication_success" in m for m in sign_in("tok-a"))
+    assert len(sign_ins._seen) == 2

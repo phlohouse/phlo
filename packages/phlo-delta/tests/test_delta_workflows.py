@@ -7,13 +7,17 @@ vacuum, and that every refusal leaves the table unchanged.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+import inspect
+import json
+import os
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
+from phlo.capabilities.interfaces import TableExport
 from phlo.capabilities.specs import FieldSpec, NormalizedSchema
 from phlo.exceptions import PhloConfigError
 
@@ -151,21 +155,35 @@ def test_delta_full_write_merge_overwrite_delete_compact_rollback_and_vacuum_lif
     assert isinstance(vac_res["removed_files"], list)
 
 
-@pytest.mark.parametrize(
-    "operation",
-    [
-        "ensure_table",
-        "append_parquet",
-        "merge_parquet",
-        "overwrite_parquet",
-        "delete_rows",
-        "compact",
-        "count_rows",
-        "export_table",
-        "list_table_names",
-        "describe_table",
-    ],
+_DELTA_REFUSAL_OPERATIONS = (
+    "observe_table_state",
+    "list_table_names",
+    "describe_table",
+    "ensure_table",
+    "append_parquet",
+    "merge_parquet",
+    "overwrite_parquet",
+    "delete_rows",
+    "compact",
+    "count_rows",
+    "export_table",
+    "import_table",
+    "count_rows_older_than",
+    "delete_rows_older_than",
+    "expire_history",
 )
+
+
+def test_delta_override_ref_table_covers_every_method() -> None:
+    methods_with_ref = {
+        name
+        for name, member in inspect.getmembers(DeltaResource, predicate=inspect.isfunction)
+        if not name.startswith("_") and "override_ref" in inspect.signature(member).parameters
+    }
+    assert methods_with_ref == set(_DELTA_REFUSAL_OPERATIONS)
+
+
+@pytest.mark.parametrize("operation", _DELTA_REFUSAL_OPERATIONS)
 def test_delta_unsupported_override_ref_refuses_and_changes_nothing(
     local_delta: DeltaResource, tmp_path: Path, operation: str
 ) -> None:
@@ -174,9 +192,26 @@ def test_delta_unsupported_override_ref_refuses_and_changes_nothing(
     pq_path = _write_parquet(tmp_path / "one.parquet", schema, {"id": [1]})
     local_delta.append_parquet(table_name="raw.guarded", data_path=pq_path)
     version_before = local_delta.list_snapshots(table_name="raw.guarded", limit=1)[0]["version"]
+    export = TableExport(
+        table_name="raw.guarded",
+        schema=schema,
+        files=(pq_path,),
+        rows=1,
+        partition_spec=(),
+    )
+    cutoff = datetime(2026, 12, 1, tzinfo=UTC)
 
-    with pytest.raises(PhloConfigError):
-        if operation == "ensure_table":
+    with pytest.raises(
+        PhloConfigError,
+        match="Delta table_store does not support refs; got override_ref='dev-branch'",
+    ):
+        if operation == "observe_table_state":
+            local_delta.observe_table_state(table_name="raw.guarded", override_ref="dev-branch")
+        elif operation == "list_table_names":
+            local_delta.list_table_names(override_ref="dev-branch")
+        elif operation == "describe_table":
+            local_delta.describe_table(table_name="raw.guarded", override_ref="dev-branch")
+        elif operation == "ensure_table":
             local_delta.ensure_table(
                 table_name="raw.guarded", schema=schema, override_ref="dev-branch"
             )
@@ -207,10 +242,20 @@ def test_delta_unsupported_override_ref_refuses_and_changes_nothing(
             local_delta.export_table(
                 table_name="raw.guarded", directory=tmp_path, override_ref="dev-branch"
             )
-        elif operation == "list_table_names":
-            local_delta.list_table_names(override_ref="dev-branch")
-        elif operation == "describe_table":
-            local_delta.describe_table(table_name="raw.guarded", override_ref="dev-branch")
+        elif operation == "import_table":
+            local_delta.import_table(export=export, override_ref="dev-branch")
+        elif operation == "count_rows_older_than":
+            local_delta.count_rows_older_than(
+                table_name="raw.guarded", column="id", cutoff=cutoff, override_ref="dev-branch"
+            )
+        elif operation == "delete_rows_older_than":
+            local_delta.delete_rows_older_than(
+                table_name="raw.guarded", column="id", cutoff=cutoff, override_ref="dev-branch"
+            )
+        elif operation == "expire_history":
+            local_delta.expire_history(
+                table_name="raw.guarded", older_than_hours=24, override_ref="dev-branch"
+            )
 
     assert local_delta.count_rows(table_name="raw.guarded") == 1
     assert (
@@ -284,3 +329,62 @@ def test_delta_schema_migrator_and_retention_cutoff_handling(
     )
     assert dry == {"status": "noop", "snapshots_expired": 0}
     assert local_delta.count_rows(table_name="raw.evolve") == 1
+
+
+def _backdate_delta_commit(table_dir: Path, version: int, when: datetime) -> None:
+    """Backdate a Delta commit log entry and any parquet files it added/removed."""
+    epoch_s = when.timestamp()
+    epoch_ms = int(epoch_s * 1000)
+    log_file = table_dir / "_delta_log" / f"{version:020d}.json"
+    updated_lines: list[str] = []
+    for raw_line in log_file.read_text(encoding="utf-8").splitlines():
+        entry = json.loads(raw_line)
+        if "commitInfo" in entry:
+            entry["commitInfo"]["timestamp"] = epoch_ms
+        if "remove" in entry:
+            entry["remove"]["deletionTimestamp"] = epoch_ms
+            removed_path = table_dir / entry["remove"]["path"]
+            if removed_path.exists():
+                os.utime(removed_path, (epoch_s, epoch_s))
+        if "add" in entry:
+            entry["add"]["modificationTime"] = epoch_ms
+            added_path = table_dir / entry["add"]["path"]
+            if added_path.exists():
+                os.utime(added_path, (epoch_s, epoch_s))
+        updated_lines.append(json.dumps(entry))
+    log_file.write_text("\n".join(updated_lines) + "\n", encoding="utf-8")
+    os.utime(log_file, (epoch_s, epoch_s))
+
+
+def test_delta_expire_history_expires_only_versions_older_than_window(
+    local_delta: DeltaResource, tmp_path: Path
+) -> None:
+    schema = pa.schema([("id", pa.int64())])
+    local_delta.ensure_table(table_name="raw.hist", schema=schema)
+    for idx in (1, 2, 3, 4):
+        pq_path = _write_parquet(tmp_path / f"v{idx}.parquet", schema, {"id": [idx]})
+        local_delta.overwrite_parquet(table_name="raw.hist", data_path=pq_path)
+
+    table_dir = Path(local_delta.table_uri("raw.hist"))
+    old_time = datetime.now(UTC) - timedelta(hours=48)
+    # Versions 0 (create), 1 (overwrite 1), and 2 (overwrite 2, removing v1's file) are 48h old;
+    # version 3 (overwrite 3) and version 4 (current) are recent (within the 24h window).
+    for v in (0, 1, 2):
+        _backdate_delta_commit(table_dir, v, old_time)
+
+    parquet_before = sorted(p.name for p in table_dir.glob("*.parquet"))
+    assert len(parquet_before) == 4
+
+    # Dry run reports only the 3 versions older than 24h (v0, v1, v2) and removes nothing.
+    dry = delta_retention.expire_history(table_name="raw.hist", older_than_hours=24, dry_run=True)
+    assert dry["status"] == "planned"
+    assert dry["snapshots_expired"] == 3
+    assert sorted(p.name for p in table_dir.glob("*.parquet")) == parquet_before
+
+    # Real run removes only the old unreferenced parquet file while keeping recent + current files.
+    real = delta_retention.expire_history(table_name="raw.hist", older_than_hours=24, dry_run=False)
+    assert real["status"] == "succeeded"
+    assert real["snapshots_expired"] == 3
+    parquet_after = sorted(p.name for p in table_dir.glob("*.parquet"))
+    assert len(parquet_after) == 3
+    assert local_delta.count_rows(table_name="raw.hist") == 1
