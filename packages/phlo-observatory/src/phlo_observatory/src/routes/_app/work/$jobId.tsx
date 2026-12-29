@@ -166,7 +166,9 @@ function One({
         detail={
           <>
             <JobSaid job={job} />
-            {going ? <JobServices going={going} /> : null}
+            {going ? (
+              <JobServices going={going} away={failing && !isOver(job)} />
+            ) : null}
             <WhatIsNew env={env} job={job} />
             <Block title="What it says" flush>
               <JobLog job={job} tall />

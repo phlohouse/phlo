@@ -514,6 +514,28 @@ class _OnlineStack:
         return b""
 
 
+@pytest.mark.parametrize("online", [True, False])
+def test_what_was_stopped_starts_again_when_someone_ends_a_backup_half_way(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, online: bool
+) -> None:
+    _write(tmp_path / "phlo.yaml", "name: shop\n")
+    stack = _OnlineStack(tmp_path)
+    stop = stack.stop
+
+    def ended_after_the_first(services: Sequence[str]) -> None:
+        stop(list(services)[:1])
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(stack, "stop", ended_after_the_first)
+    monkeypatch.setattr(engine, "files_home", lambda: None)
+    monkeypatch.setattr(engine.postgres, "dump", lambda *_a, **_k: {})
+    monkeypatch.setattr(engine.pitr, "base_backups", lambda *_a, **_k: {})
+    before = set(stack.running)
+    with pytest.raises(KeyboardInterrupt):
+        engine.create_backup(tmp_path, stack=stack, online=online, space_check=False)
+    assert set(stack.running) == before
+
+
 def test_online_backup_dumps_postgres_first_pauses_only_non_online_writers_and_copies_live_volumes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

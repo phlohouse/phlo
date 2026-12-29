@@ -74,7 +74,8 @@ function useShown(env: Env) {
     if (saidThere) wasShown(env, saidThere)
   }, [env, saidThere])
   const done = items.filter(
-    (item) => item.over && !shown.some((one) => one.item.id === item.id),
+    (item) =>
+      item.over && item.mine && !shown.some((one) => one.item.id === item.id),
   )
   return {
     shown: saidThere ? [] : shown,

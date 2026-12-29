@@ -290,7 +290,8 @@ def _wait_for_services_ready(
             )
         ]
         for name in sorted(set(service_names) - set(waiting) - ready):
-            steps.service(name, "ready")
+            job = name in completed_successfully_services
+            steps.service(name, "finished" if job else "ready")
         ready = set(service_names) - set(waiting)
         if waiting:
             steps.part(f"Waiting for {', '.join(sorted(waiting))}")

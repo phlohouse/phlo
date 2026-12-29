@@ -19,6 +19,7 @@ import subprocess
 import sys
 import threading
 import time
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -35,7 +36,10 @@ _FETCHED_EVERY = 0.5
 _ABOUT_LENGTH = 300
 
 StepState = Literal["worked", "running", "failed", "stopped"]
-ServiceState = Literal["downloading", "stopping", "stopped", "starting", "ready", "failed"]
+# One that only sets something up is "finished" once it did.
+ServiceState = Literal[
+    "downloading", "stopping", "stopped", "starting", "ready", "finished", "failed"
+]
 
 
 # -- writing, in the command ------------------------------------------------------
@@ -115,6 +119,7 @@ def no_way_back() -> None:
 # -- following a Compose command ----------------------------------------------------
 
 _CONTAINER = re.compile(r"^\s*(?:[✔✘⠿]\s+)?Container\s+(\S+)\s+([A-Z][a-z]+)")
+_FOR_ONE_COMMAND = re.compile(r"[-_]run[-_][0-9a-f]{12}$")
 _LAYER = re.compile(
     r"^\s*([0-9a-f]{12})\s+(Downloading|Download complete|Pull complete)"
     r"(?:\s+\[[^\]]*\])?(?:\s+([\d.]+)\s*([kKMG]?B)(?:/([\d.]+)\s*([kKMG]?B))?)?"
@@ -131,7 +136,7 @@ _STATES: Mapping[str, ServiceState] = {
     "Waiting": "starting",
     "Started": "starting",
     "Healthy": "ready",
-    "Exited": "ready",
+    "Exited": "finished",
     "Error": "failed",
 }
 
@@ -146,7 +151,8 @@ class ComposeLines:
 
     def read(self, line: str) -> None:
         if found := _CONTAINER.match(line):
-            if state := _STATES.get(found[2]):
+            # A container that runs one command and goes away is no service.
+            if (state := _STATES.get(found[2])) and not _FOR_ONE_COMMAND.search(found[1]):
                 service(self._service(found[1]), state)
         elif found := _LAYER.match(line):
             self._layer(found)
@@ -309,6 +315,16 @@ def _apply(progress: Progress, event: dict[str, Any], planned: list[str]) -> Non
             progress.may_stop = event["yes"]
 
 
+def numbered(names: Sequence[str]) -> list[tuple[str, int]]:
+    """Each step with which time it is: an upgrade starts the services twice, for one."""
+    seen: Counter[str] = Counter()
+    found = []
+    for name in names:
+        seen[name] += 1
+        found.append((name, seen[name]))
+    return found
+
+
 def read(path: Path) -> Progress:
     """What the command noted in its file. Nothing when it notes nothing."""
     progress = Progress()
@@ -322,7 +338,7 @@ def read(path: Path) -> Progress:
         # The last line can be half written.
         with contextlib.suppress(ValueError, KeyError, TypeError, ValidationError):
             _apply(progress, json.loads(line), planned)
-    begun = {step.name for step in progress.steps}
-    progress.coming = [name for name in planned if name not in begun]
+    begun = set(numbered([step.name for step in progress.steps]))
+    progress.coming = [name for name, time in numbered(planned) if (name, time) not in begun]
     progress.planned = bool(planned)
     return progress

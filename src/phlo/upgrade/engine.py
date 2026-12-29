@@ -921,6 +921,8 @@ _STEP_NAMES = {
 
 def _coming(ctx: UpgradeContext, plan: UpgradePlan, running: bool) -> list[str]:
     """The steps of an apply that goes well, in their order."""
+    from phlo.backup.engine import steps_of_backup
+
     names = [
         *(["hold"] if running and ctx.get_run_starters() else []),
         *("check", "backup"),
@@ -929,7 +931,9 @@ def _coming(ctx: UpgradeContext, plan: UpgradePlan, running: bool) -> list[str]:
         *(["config"] if plan.config else []),
         *("files", "migrate", "start", "verify"),
     ]
-    return [_STEP_NAMES[name] for name in names]
+    found = [_STEP_NAMES[name] for name in names]
+    after = names.index("backup") + 1
+    return [*found[:after], *steps_of_backup(running=running), *found[after:]]
 
 
 class _Run:

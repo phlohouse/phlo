@@ -163,7 +163,11 @@ it('has a line for each when several go on', async () => {
     details: { services: ['trino'] },
   })
   api.getHostJob.mockResolvedValue({ ...restart.job, lines: [] })
-  show(jobItem(), restart, over('done', { id: 'j3', kind: 'backups.check' }))
+  const theirs = over('done', { id: 'j4', kind: 'storage.tidy' })
+  show(jobItem(), restart, over('done', { id: 'j3', kind: 'backups.check' }), {
+    ...theirs,
+    mine: false,
+  })
   const shown = within(await bar())
   expect(shown.getByRole('status').textContent).toBe('2 going on')
   await userEvent.click(shown.getByRole('button', { name: /Restarting trino/ }))
@@ -172,6 +176,8 @@ it('has a line for each when several go on', async () => {
   )
   expect(lines.getAllByRole('listitem')).toHaveLength(2)
   expect(screen.getByText('The backup is whole')).toBeTruthy()
+  // What someone else did is theirs to look at.
+  expect(screen.queryByText('The tables are tidy')).toBeNull()
 })
 
 it('leaves the result to the page of it', async () => {

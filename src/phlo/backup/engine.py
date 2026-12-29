@@ -303,8 +303,9 @@ def create_backup(
             if stopped and not online:
                 steps.step("Stop what writes")
                 progress(f"Stopping writers: {', '.join(stopped)}")
-                stack.stop(stopped)
+                # First, so that those already down start again when someone stops it here.
                 paused = True
+                stack.stop(stopped)
             steps.step("Copy the databases")
             if started_postgres:
                 progress("Starting postgres to dump it")
@@ -318,8 +319,8 @@ def create_backup(
                 stack.stop([POSTGRES_SERVICE])
             if stopped and online:
                 progress(f"Stopping while their state is copied: {', '.join(stopped)}")
-                stack.stop(stopped)
                 paused = True
+                stack.stop(stopped)
             live = (
                 frozenset(
                     key
@@ -605,6 +606,17 @@ def _volume_writers(stack: ComposeStack, key: str) -> set[str]:
         for name, spec in stack.model().services.items()
         if any(m.type == "volume" and m.source == key and not m.read_only for m in spec.mounts)
     }
+
+
+def steps_of_backup(*, running: bool) -> list[str]:
+    """What a page shows of a backup of the whole stack, for an upgrade that makes one."""
+    return [
+        *(["Stop what writes"] if running else []),
+        *("Copy the databases", "Copy the services' data", "Copy settings and passwords"),
+        *(["Start the services"] if running else []),
+        "Write down what is in it",
+        *(["Wait until they answer"] if running else []),
+    ]
 
 
 def _restart_after_backup(

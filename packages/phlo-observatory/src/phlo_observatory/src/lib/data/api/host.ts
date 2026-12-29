@@ -49,6 +49,7 @@ const goingSchema = z.object({
         'stopped',
         'starting',
         'ready',
+        'finished',
         'failed',
       ]),
       at: z.string(),

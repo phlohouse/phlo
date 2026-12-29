@@ -49,6 +49,13 @@ def test_a_step_ends_the_one_before_and_says_what_it_is_doing(noted: Path) -> No
     assert read.steps[0].ended_at == read.steps[1].started_at
 
 
+def test_a_step_that_comes_twice_is_still_to_come_after_the_first(noted: Path) -> None:
+    steps.coming(["Stop", "Start", "Install", "Start"])
+    for name in ("Stop", "Start"):
+        steps.step(name)
+    assert steps.read(noted).coming == ["Install", "Start"]
+
+
 def test_what_failed_stays_failed_when_the_command_goes_back(noted: Path) -> None:
     steps.step("Start")
     steps.went_wrong()
@@ -95,6 +102,8 @@ COMPOSE = """\
  Container shop-trino-1  Stopped
  ✔ Container shop-minio-setup-1  Exited
  Container shop-postgres-1  Healthy
+ Container shop-phlo-api-run-2a33ad203797  Created
+ Container shop-phlo-api-run-2a33ad203797  Starting
  Container shop-dagster-daemon-1  Error
  Image trinodb/trino:484 Pulling
  0123456789ab Downloading [=====>     ]  10MB/40MB
@@ -113,7 +122,7 @@ def test_compose_says_how_each_service_is_and_what_is_downloaded(
     read = steps.read(noted)
     assert {service.name: service.state for service in read.services} == {
         "trino": "stopped",
-        "minio-setup": "ready",
+        "minio-setup": "finished",
         "postgres": "ready",
         "dagster-daemon": "failed",
     }
@@ -194,6 +203,17 @@ def test_the_last_one_that_worked_says_what_comes_and_how_long_it_takes(tmp_path
     assert going.usual_seconds == 40
     assert going.share == pytest.approx(5 / 40, abs=0.03)
     assert going.can_stop is (os.name != "nt")
+
+
+def test_each_time_of_a_step_has_its_own_usual_time(tmp_path: Path) -> None:
+    done = [_step(0, "Start"), _step(10, "Install"), _step(20, "Start"), _step(50, "Check")]
+    _kept(tmp_path, "done", done, 90)
+    going = how_far(tmp_path, _kept(tmp_path, "running", [_step(0, "Start")], 5))
+    assert [(step.name, step.usual_seconds) for step in going.steps][:3] == [
+        ("Start", 10),
+        ("Install", 10),
+        ("Start", 30),
+    ]
 
 
 def test_only_steps_that_are_all_known_are_counted(tmp_path: Path) -> None:

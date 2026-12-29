@@ -19,22 +19,34 @@ const services: Record<Service['state'], [tone: MarkTone, says: string]> = {
   stopped: ['none', 'Stopped'],
   starting: ['now', 'Starting'],
   ready: ['ok', 'Running'],
+  finished: ['ok', 'Done'],
   failed: ['bad', 'Did not start'],
 }
 
-/** How each service that it touches is now. */
-export function JobServices({ going }: { going: Going }) {
+const unseen: [tone: MarkTone, says: string] = ['none', '']
+
+/** How each service that it touches is now, or was when these pages last saw it. */
+export function JobServices({
+  going,
+  away = false,
+}: {
+  going: Going
+  away?: boolean
+}) {
   const fetched = fetchedWords(going)
   const { fetched_bytes: some, fetching_bytes: whole } = going
   if (!going.services.length && !fetched) return null
-  const ready = going.services.filter(({ state }) => state === 'ready').length
+  const stays = going.services.filter(({ state }) => state !== 'finished')
+  const ready = stays.filter(({ state }) => state === 'ready').length
   return (
     <Block
       title="Services"
       aside={
-        fetched
-          ? `Downloaded ${fetched}`
-          : `${ready} of ${counted(going.services.length, 'service')} running`
+        away
+          ? 'Not known just now'
+          : fetched
+            ? `Downloaded ${fetched}`
+            : `${ready} of ${counted(stays.length, 'service')} running`
       }
     >
       {some !== null && whole ? (
@@ -49,7 +61,7 @@ export function JobServices({ going }: { going: Going }) {
       <div className="@xl:columns-2 @xl:gap-8">
         <Lines label="Services">
           {going.services.map(({ name, state }) => {
-            const [tone, words] = services[state]
+            const [tone, words] = away ? unseen : services[state]
             return (
               <Line key={name} mark={<StateMark tone={tone} />} aside={words}>
                 {name}

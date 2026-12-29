@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from phlo.hostjobs import store
 from phlo.hostjobs.helper import can_stop
 from phlo.hostjobs.kinds import KINDS, ATool, Services
-from phlo.hostjobs.steps import Progress, ServiceNow
+from phlo.hostjobs.steps import Progress, ServiceNow, numbered
 
 StepState = Literal["worked", "running", "failed", "stopped", "coming", "not_reached"]
 # A step that takes longer than it did is not done yet.
@@ -140,21 +140,23 @@ def how_far(root: Path, job: store.Job, jobs: list[store.Job] | None = None) -> 
     steps = _so_far(job, noted, now)
     earlier = _before(root, job, store.recent(root) if jobs is None else jobs)
     last_time = _so_far(earlier, store.progress(root, earlier.id), now) if earlier else []
-    took = {step.name: step.seconds for step in last_time}
-    begun = {step.name for step in steps}
+    last_names = numbered([step.name for step in last_time])
+    took = {name: step.seconds for name, step in zip(last_names, last_time, strict=True)}
+    begun = set(numbered([step.name for step in steps]))
     went_wrong = any(step.state == "failed" for step in steps)
     coming = (
         noted.coming
         if noted.planned
-        else [step.name for step in last_time if step.name not in begun]
+        else [name for name, time in last_names if (name, time) not in begun]
     )
     if job.state == "done" or (went_wrong and job.state == "running"):
         # After a failure it goes back, and nobody can say with how many steps.
         coming = []
     after: StepState = "not_reached" if job.state in store.OVER else "coming"
+    steps = [*steps, *(StepGoing(name=name, state=after) for name in coming)]
     steps = [
-        step.model_copy(update={"usual_seconds": took.get(step.name)})
-        for step in [*steps, *(StepGoing(name=name, state=after) for name in coming)]
+        step.model_copy(update={"usual_seconds": took.get(name)})
+        for name, step in zip(numbered([step.name for step in steps]), steps, strict=True)
     ]
     going = job.state == "running"
     all_known = job.state in store.OVER or (

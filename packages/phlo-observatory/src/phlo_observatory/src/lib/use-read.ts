@@ -32,20 +32,28 @@ export function useRead<T>(
   enabled = true,
   /**
    * How often to read it again by itself, in ms, and whether also in a tab nobody looks at.
+   * It can go by the last answer: what is over is not read again.
    * What lies around the pages need not be read with each of them.
    */
   {
     every,
     hidden = false,
     withPage = true,
-  }: { every?: number; hidden?: boolean; withPage?: boolean } = {},
+  }: {
+    every?: number | ((value: T | undefined) => number | undefined)
+    hidden?: boolean
+    withPage?: boolean
+  } = {},
 ): Read<T> {
   const answer = useQuery(
     {
       queryKey: key,
       queryFn: read,
       enabled,
-      refetchInterval: every ?? false,
+      refetchInterval:
+        typeof every === 'function'
+          ? ({ state }) => every(state.data) ?? false
+          : (every ?? false),
       refetchIntervalInBackground: hidden,
     },
     kept,

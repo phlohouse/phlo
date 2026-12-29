@@ -161,6 +161,17 @@ def test_a_run_and_the_command_that_started_it_are_one_item(lakehouse) -> None:
     assert items["again"]["asked_by"] == "dana@shop"
 
 
+def test_a_load_of_many_days_and_the_command_that_started_it_are_one_item(lakehouse) -> None:
+    http, house = lakehouse
+    job = _job("runs.many", "running", 3, by="dana@shop")
+    # Its tag has no fractions of a second, so it seems to have begun before the command.
+    tags = backfill_tags(["2025-01-01", "2025-01-02"], backfill_id="all", started_at=job.started_at)
+    _ran(house, "day", 2, going=True, phlo__launched_by="root", **tags)
+    items = _items(http)
+    assert list(items) == ["all"]
+    assert items["all"]["asked_by"] == "dana@shop"
+
+
 def test_without_the_orchestrator_the_upgrade_is_still_there(lakehouse, monkeypatch) -> None:
     http, _house = lakehouse
 

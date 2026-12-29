@@ -232,7 +232,7 @@ def job_wire(
 
 def jobs_wire(root: Path, limit: int) -> list[dict[str, Any]]:
     """The latest requests, and how far those are that are not over."""
-    helper, jobs = store.helper_state(root), store.recent(root)
+    helper, jobs = store.helper_state(root), store.recent(root, max(limit, 50))
     return [
         job_wire(job, helper, None if job.state in store.OVER else how_far(root, job, jobs))
         for job in jobs[:limit]

@@ -70,7 +70,10 @@ export function useJob(env: Env, id: string, first?: HostJobWithLines | null) {
     ['host-job', env, id],
     () => getHostJob({ data: { env, id } }),
     !first || !isOver(first),
-    { every: often, withPage: false },
+    {
+      every: (job) => (job && isOver(job) ? undefined : often),
+      withPage: false,
+    },
   )
   return { ...read, value: read.value ?? first ?? null }
 }
@@ -83,7 +86,9 @@ function JobDetails({ env, id }: { env: Env; id: string }) {
   const said = (
     <>
       <JobSaid job={job} />
-      {job.going && !isOver(job) ? <JobServices going={job.going} /> : null}
+      {job.going && !isOver(job) ? (
+        <JobServices going={job.going} away={read.failing} />
+      ) : null}
       <JobLog job={job} />
     </>
   )
@@ -172,18 +177,24 @@ function WhyItFailed({ env, story }: { env: Env; story: RunStory }) {
   )
 }
 
+const goes = ({ state }: Pick<RunStory['run'], 'state'>) =>
+  state === 'running' || state === 'waiting'
+
 function RunDetails({ env, id }: { env: Env; id: string }) {
   const zone = useTimeZone()
   const read = useRead(
     ['run', env, id],
     () => getRunPage({ data: { env, id } }),
     true,
-    { every: seldom, withPage: false },
+    {
+      every: (page) => (page && !goes(page.story.run) ? undefined : seldom),
+      withPage: false,
+    },
   )
   if (!read.value) return <Waiting read={read} />
   const { story } = read.value
   const { run, tables, reason } = story
-  const going = run.state === 'running' || run.state === 'waiting'
+  const going = goes(run)
   const steps = runSteps(story)
   const failed = tables.find(({ state }) => state === 'failed')
   const log = (
@@ -239,7 +250,10 @@ function LoadDetails({ env, id }: { env: Env; id: string }) {
     ['backfill', env, id],
     () => getBackfill({ data: { env, id } }),
     true,
-    { every: seldom, withPage: false },
+    {
+      every: (load) => (load && !goes(load.run) ? undefined : seldom),
+      withPage: false,
+    },
   )
   if (!read.value) return <Waiting read={read} />
   const load = read.value

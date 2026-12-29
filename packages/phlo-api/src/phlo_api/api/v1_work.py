@@ -98,7 +98,9 @@ def _started_by(job: store.Job, entry: Entry) -> bool:
     tags = entry.runs[-1].run.tags
     if "phlo/launched_by" not in tags or job.started_at is None:
         return False
-    return job.started_at <= entry.created_at <= (job.finished_at or datetime.now(UTC))
+    # A load of many days notes when it began without fractions of a second.
+    began = job.started_at.replace(microsecond=0)
+    return began <= entry.created_at <= (job.finished_at or datetime.now(UTC))
 
 
 def _came_to(entry: Entry) -> dict[str, Any]:
