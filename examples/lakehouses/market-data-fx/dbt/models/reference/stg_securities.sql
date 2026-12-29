@@ -1,3 +1,4 @@
+-- Securities, with their market, currency and time zone.
 select
     symbol,
     name,

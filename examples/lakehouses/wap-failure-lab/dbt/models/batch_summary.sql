@@ -1,9 +1,8 @@
-{{ config(materialized='table') }}
-
 -- Minimal downstream proof for the failure lab: this aggregate only ever sees
 -- rows that reached main. A blocked or failed WAP run leaves it untouched;
 -- a promoted run extends it. Bounded aggregation, no window frames (Trino
 -- branch-CTAS safe).
+{{ config(materialized='table') }}
 
 select
     sensor_id,

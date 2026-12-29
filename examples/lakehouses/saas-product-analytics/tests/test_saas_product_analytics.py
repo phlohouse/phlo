@@ -1,3 +1,5 @@
+"""The product events are read, checked and modelled as the project says."""
+
 from __future__ import annotations
 
 import json

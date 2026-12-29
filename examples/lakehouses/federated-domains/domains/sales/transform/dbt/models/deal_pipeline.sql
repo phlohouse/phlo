@@ -1,6 +1,6 @@
+-- Pipeline rollup over the CRM snapshot merged by dlt_sales_deals.
 {{ config(materialized='table', tags=['nightly']) }}
 
--- Pipeline rollup over the CRM snapshot merged by dlt_sales_deals.
 with deals as (
 
     select *

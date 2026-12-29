@@ -1,3 +1,4 @@
+-- Support tickets, with one spelling of each email address.
 select
     ticket_id,
     email as observed_email,

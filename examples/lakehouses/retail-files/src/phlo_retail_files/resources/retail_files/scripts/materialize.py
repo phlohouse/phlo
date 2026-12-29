@@ -1,3 +1,5 @@
+"""Builds the retail tables in a local DuckDB file, without the stack."""
+
 from __future__ import annotations
 
 import argparse

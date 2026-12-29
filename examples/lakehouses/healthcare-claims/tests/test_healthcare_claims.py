@@ -16,9 +16,9 @@ from domains.claims.checks import (
     assert_service_dates_covered,
     assert_versions_unique_and_advancing,
 )
-from domains.eligibility import ingest as eligibility_ingestion  # noqa: F401 - registers assets
+from domains.eligibility import ingest as eligibility_ingestion  # noqa: F401  # reason: registers assets
 from domains.eligibility.checks import assert_no_overlapping_periods
-from domains.providers.ingest import read_providers  # noqa: F401 - registers assets
+from domains.providers.ingest import read_providers  # noqa: F401  # reason: registers assets
 from domains.shared.contracts.privacy import assert_curated_privacy, forbidden_curated_columns
 from domains.shared.contracts.schemas import (
     ClaimSchema,

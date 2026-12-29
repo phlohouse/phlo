@@ -39,7 +39,7 @@ def test_authoring_routes_create_and_list_templates(monkeypatch, tmp_path) -> No
         '{"project-token":{"subject":"agent","scopes":["project:write"]}}',
     )
 
-    def fake_create_pipeline_with_provider(**kwargs):  # noqa: ANN003, ANN202
+    def fake_create_pipeline_with_provider(**kwargs):  # noqa: ANN003, ANN202  # reason: takes whatever the route passes
         return _FakePipelineResult(
             pipeline_type=kwargs["pipeline_type"],
             provider=kwargs["provider"] or "fake",
@@ -82,7 +82,7 @@ def test_authoring_create_pipeline_returns_conflict_for_existing_files(
         '{"project-token":{"subject":"agent","scopes":["project:write"]}}',
     )
 
-    def fake_create_pipeline_with_provider(**kwargs):  # noqa: ANN003, ANN202
+    def fake_create_pipeline_with_provider(**kwargs):  # noqa: ANN003, ANN202  # reason: takes whatever the route passes
         raise FileExistsError("Files already exist:\n  - domains/demo/ingest/orders.py")
 
     monkeypatch.setattr(
@@ -162,7 +162,7 @@ def test_authoring_create_pipeline_uses_project_root_and_provider(monkeypatch, t
     )
     captured: dict[str, object] = {}
 
-    def fake_create_pipeline_with_provider(**kwargs):  # noqa: ANN003, ANN202
+    def fake_create_pipeline_with_provider(**kwargs):  # noqa: ANN003, ANN202  # reason: takes whatever the route passes
         captured.update(kwargs)
         return _FakePipelineResult(
             pipeline_type=kwargs["pipeline_type"],

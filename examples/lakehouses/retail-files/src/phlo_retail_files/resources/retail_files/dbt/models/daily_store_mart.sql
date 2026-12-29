@@ -1,3 +1,4 @@
+-- Sales of each store on each day.
 select
     partition_date as sales_date,
     store_id,

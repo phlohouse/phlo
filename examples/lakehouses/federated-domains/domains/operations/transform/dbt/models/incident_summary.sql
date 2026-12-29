@@ -1,7 +1,7 @@
-{{ config(materialized='table', tags=['nightly']) }}
-
 -- Service x severity reliability rollup over incidents merged by
 -- dlt_operations_incidents.
+{{ config(materialized='table', tags=['nightly']) }}
+
 with incidents as (
 
     select *

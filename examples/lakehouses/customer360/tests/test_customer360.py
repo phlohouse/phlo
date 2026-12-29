@@ -17,13 +17,13 @@ from domains.commerce.checks import (
     assert_orders_reference_known_customers,
     canonicalize_series,
 )
-from domains.marketing import ingest as marketing_ingestion  # noqa: F401 - registers dlt assets
+from domains.marketing import ingest as marketing_ingestion  # noqa: F401  # reason: registers dlt assets
 from domains.marketing.checks import (
     assert_consent_precedence_resolvable,
     assert_contacts_reference_known_identities,
 )
 from domains.shared.schedules import customer360 as customer360_schedules
-from domains.support import ingest as support_ingestion  # noqa: F401 - registers dlt assets
+from domains.support import ingest as support_ingestion  # noqa: F401  # reason: registers dlt assets
 from domains.support.checks import assert_resolved_after_created
 from scripts.generate_fixtures import build_update_set, generate, write_failure_fixtures
 

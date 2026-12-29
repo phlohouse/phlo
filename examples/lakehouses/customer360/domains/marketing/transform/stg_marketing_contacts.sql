@@ -1,3 +1,4 @@
+-- Contacts on the marketing lists, with one spelling of each email address.
 select
     email as observed_email,
     concat(

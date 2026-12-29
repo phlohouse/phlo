@@ -1,3 +1,5 @@
+"""The retail files load, pass their checks and add up."""
+
 from pathlib import Path
 
 import dagster as dg

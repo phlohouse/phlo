@@ -1,3 +1,4 @@
+-- Shop orders, with one spelling of each email address.
 select
     order_id,
     email as observed_email,

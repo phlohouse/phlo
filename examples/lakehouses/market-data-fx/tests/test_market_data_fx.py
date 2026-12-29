@@ -22,7 +22,7 @@ from domains.markets.prices.quality import (
     assert_ohlc_relationships,
     assert_tick_precision,
 )
-from domains.markets.reference_data import references  # noqa: F401 - registers assets
+from domains.markets.reference_data import references  # noqa: F401  # reason: registers assets
 from domains.markets.schemas import EquitiesBarSchema, FxRateSchema
 from scripts.generate_fixtures import (
     MARKET_CLOSURES,

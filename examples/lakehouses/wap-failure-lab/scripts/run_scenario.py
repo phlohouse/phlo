@@ -414,7 +414,7 @@ def run_quality_failure(ctx: LabContext) -> dict:
 
 def run_retry_recovery(ctx: LabContext) -> dict:
     """Armed transient failure recovers on attempt two and promotes."""
-    from domains.batches.transient import (  # noqa: PLC0415
+    from domains.batches.transient import (  # noqa: PLC0415  # reason: only after the project is on the path
         attempt_counter_path,
         read_attempts,
         reset_retry_state,

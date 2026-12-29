@@ -18,7 +18,7 @@ from domains.telemetry.checks.operational import (
     assert_registered_devices_only,
     assert_sequence_monotonic,
 )
-from domains.telemetry.ingest import devices  # noqa: F401 - import registers reference assets
+from domains.telemetry.ingest import devices  # noqa: F401  # reason: import registers reference assets
 from domains.telemetry.ingest.corrections import read_corrections
 from domains.telemetry.ingest.readings import read_readings
 from domains.telemetry.schedules import telemetry as telemetry_schedules

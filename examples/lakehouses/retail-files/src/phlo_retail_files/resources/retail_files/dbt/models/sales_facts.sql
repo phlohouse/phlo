@@ -1,3 +1,4 @@
+-- One row for each line of a sale.
 select
     line_id,
     transaction_id,

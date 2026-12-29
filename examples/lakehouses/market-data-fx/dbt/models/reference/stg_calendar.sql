@@ -1,3 +1,4 @@
+-- Trading days of each market.
 select
     calendar_key,
     market,

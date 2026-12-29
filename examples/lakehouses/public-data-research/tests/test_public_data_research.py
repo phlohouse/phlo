@@ -262,10 +262,10 @@ def test_rollup_reconciliation_holds_for_every_station_year() -> None:
 
 
 def test_ingestion_assets_carry_differentiated_contracts() -> None:
-    import domains.research.ingest.civic_api.geo  # noqa: F401 - registration side effect
-    import domains.research.ingest.civic_api.registry  # noqa: F401 - registration side effect
-    import domains.research.ingest.demographics.population  # noqa: F401 - registration side effect
-    import domains.research.ingest.weather_files.observations  # noqa: F401 - registration side effect
+    import domains.research.ingest.civic_api.geo  # noqa: F401  # reason: registration side effect
+    import domains.research.ingest.civic_api.registry  # noqa: F401  # reason: registration side effect
+    import domains.research.ingest.demographics.population  # noqa: F401  # reason: registration side effect
+    import domains.research.ingest.weather_files.observations  # noqa: F401  # reason: registration side effect
 
     assets = {asset.key: asset for asset in get_ingestion_assets()}
     assert set(assets) == {
@@ -304,10 +304,10 @@ def test_ingestion_assets_carry_differentiated_contracts() -> None:
 
 
 def test_partition_specs_declare_mixed_temporal_grains() -> None:
-    import domains.research.ingest.civic_api.geo  # noqa: F401 - registration side effect
-    import domains.research.ingest.civic_api.registry  # noqa: F401 - registration side effect
-    import domains.research.ingest.demographics.population  # noqa: F401 - registration side effect
-    import domains.research.ingest.weather_files.observations  # noqa: F401 - registration side effect
+    import domains.research.ingest.civic_api.geo  # noqa: F401  # reason: registration side effect
+    import domains.research.ingest.civic_api.registry  # noqa: F401  # reason: registration side effect
+    import domains.research.ingest.demographics.population  # noqa: F401  # reason: registration side effect
+    import domains.research.ingest.weather_files.observations  # noqa: F401  # reason: registration side effect
     from domains.research.ingest.civic_api.geo import places_geo
     from domains.research.ingest.civic_api.registry import places_registry
     from domains.research.ingest.demographics.population import region_demographics

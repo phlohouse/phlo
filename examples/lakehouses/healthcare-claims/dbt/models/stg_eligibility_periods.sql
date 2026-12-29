@@ -1,3 +1,4 @@
+-- When each member is covered, by plan and payer.
 select
     eligibility_key,
     member_id,

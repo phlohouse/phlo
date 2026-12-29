@@ -1,3 +1,4 @@
+-- Sites and their regions.
 select
     site_id,
     site_name,

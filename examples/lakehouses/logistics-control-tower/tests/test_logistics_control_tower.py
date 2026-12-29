@@ -410,8 +410,8 @@ def test_unified_carrier_asset_materializes_metadata_free_table(tmp_path, monkey
 
 
 def test_ingestion_assets_carry_differentiated_contracts() -> None:
-    import domains.carriers.ingest  # noqa: F401 - registration side effect
-    import domains.warehouses.ingest  # noqa: F401 - registration side effect
+    import domains.carriers.ingest  # noqa: F401  # reason: registration side effect
+    import domains.warehouses.ingest  # noqa: F401  # reason: registration side effect
 
     assets = {asset.key: asset for asset in get_ingestion_assets()}
     assert set(assets) == {
@@ -446,7 +446,7 @@ def test_ingestion_assets_carry_differentiated_contracts() -> None:
 
 
 def test_sling_orders_stream_is_incremental_on_updated_at() -> None:
-    import domains.orders.replication  # noqa: F401 - registration side effect
+    import domains.orders.replication  # noqa: F401  # reason: registration side effect
 
     assets = {asset.key: asset for asset in get_sling_assets()}
     assert set(assets) == {"sling_shipments_orders"}

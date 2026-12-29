@@ -1,3 +1,5 @@
+"""Checks each retail table against its schema, and the tables against each other."""
+
 from __future__ import annotations
 
 import pandas as pd

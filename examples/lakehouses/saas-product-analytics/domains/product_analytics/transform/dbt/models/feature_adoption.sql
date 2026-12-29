@@ -1,3 +1,4 @@
+-- How often each account uses each feature, by plan.
 select e.account_id, p.plan, e.feature, count(*) as feature_events,
     count(distinct e.actor_id) as adopting_users
 from {{ ref('flattened_events') }} e

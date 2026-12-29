@@ -18,7 +18,7 @@ import pandas as pd
 import pytest
 from phlo_dlt import get_ingestion_assets
 
-import domains.batches.ingest.batches  # noqa: F401 - import registers ingestion assets
+import domains.batches.ingest.batches  # noqa: F401  # reason: import registers ingestion assets
 from domains.batches.checks.validators import (
     STALENESS_MAX_DAYS,
     assert_batch_ids_unique,

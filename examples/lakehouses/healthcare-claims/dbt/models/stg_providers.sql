@@ -1,3 +1,4 @@
+-- Providers, with tidy names and specialties.
 select
     provider_id,
     trim(name) as provider_name,

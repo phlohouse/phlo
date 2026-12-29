@@ -1,3 +1,4 @@
+-- The newest copy of each stock count of the day that is loaded.
 with ranked_snapshots as (
     select
         *,

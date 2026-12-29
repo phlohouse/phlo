@@ -1,5 +1,3 @@
-{{ config(materialized='table', tags=['nightly']) }}
-
 -- Invoice aging against the fixed snapshot horizon 2026-08-31.
 --
 -- CROSS-DOMAIN NOTE: this model joins the SALES domain's raw deals table.
@@ -8,6 +6,8 @@
 -- ingestion asset. Resolving that reference requires BOTH manifests to be
 -- active at once, which the single-active-project runtime does not support
 -- (see FEDERATION_FINDINGS.md); under sales activation this model is inert.
+{{ config(materialized='table', tags=['nightly']) }}
+
 with invoices as (
 
     select *

@@ -1,3 +1,4 @@
+-- Marketing consent given and withdrawn, with one spelling of each email address.
 select
     event_key,
     email as observed_email,

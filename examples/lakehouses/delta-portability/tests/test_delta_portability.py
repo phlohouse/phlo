@@ -28,12 +28,12 @@ from domains.telemetry.checks.operational import (
     assert_sequence_monotonic,
 )
 from domains.telemetry.ingest import (
-    devices,  # noqa: F401 - registers assets
+    devices,  # noqa: F401  # reason: registers assets
     evolution,
-    regions,  # noqa: F401 - registers assets
+    regions,  # noqa: F401  # reason: registers assets
 )
 from domains.telemetry.ingest.corrections import read_corrections
-from domains.telemetry.ingest.postgres import streams  # noqa: F401 - registers sling asset
+from domains.telemetry.ingest.postgres import streams  # noqa: F401  # reason: registers sling asset
 from domains.telemetry.ingest.readings import read_readings
 from domains.telemetry.schedules import telemetry as telemetry_schedules
 from domains.telemetry.schemas import (

@@ -25,16 +25,16 @@ from phlo_dbt.discovery import find_dbt_projects, get_dbt_project_dir
 from phlo_dlt import get_ingestion_assets
 
 from domains.finance.checks import assert_amounts_positive, assert_known_deals_only
-from domains.finance.ingest import read_invoices  # noqa: F401 - registers assets
+from domains.finance.ingest import read_invoices  # noqa: F401  # reason: registers assets
 from domains.finance.schemas import InvoiceSchema
 from domains.operations.checks import (
     assert_resolution_consistency,
     assert_severity_vocabulary,
 )
-from domains.operations.ingest import read_incidents  # noqa: F401 - registers assets
+from domains.operations.ingest import read_incidents  # noqa: F401  # reason: registers assets
 from domains.operations.schemas import IncidentSchema
 from domains.sales.checks import assert_deal_ids_unique, assert_stage_in_pipeline
-from domains.sales.ingest import read_deals  # noqa: F401 - registers assets
+from domains.sales.ingest import read_deals  # noqa: F401  # reason: registers assets
 from domains.sales.schemas import DealSchema
 from scripts.generate_fixtures import AGING_HORIZON, generate
 

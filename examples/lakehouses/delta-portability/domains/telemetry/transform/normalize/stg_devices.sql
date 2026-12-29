@@ -1,3 +1,4 @@
+-- Devices and the site each one is installed at.
 select
     device_id,
     site_id,

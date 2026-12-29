@@ -1,3 +1,4 @@
+-- How many accounts of each sign-up day are active on later days.
 with cohorts as (
     select
         account_id,

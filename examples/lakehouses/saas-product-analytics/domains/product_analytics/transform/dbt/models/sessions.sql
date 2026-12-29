@@ -1,3 +1,4 @@
+-- Sessions of each user. A new one starts after 30 minutes without an event.
 with ordered as (
     select *, lag(occurred_at) over (partition by actor_id order by occurred_at, event_id) as prior_event_at
     from {{ ref('flattened_events') }}
