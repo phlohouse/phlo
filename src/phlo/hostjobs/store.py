@@ -19,6 +19,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from phlo.hostjobs import steps
 from phlo.hostjobs.kinds import KINDS, checked, shown, written
 from phlo.hostjobs.shared_folder import held_folder, read_file
 
@@ -28,10 +29,11 @@ LEAVE = "leave"
 _ALIVE_WITHIN = timedelta(seconds=15)
 _LOOK_AGAIN_AFTER = timedelta(seconds=60)
 _MAX_REQUEST_BYTES = 256 * 1024
+_STOP = ".stop"
 _ID = r"^[0-9a-f]{32}$"
 
-State = Literal["waiting", "running", "done", "failed", "refused", "interrupted"]
-OVER: frozenset[str] = frozenset({"done", "failed", "refused", "interrupted"})
+State = Literal["waiting", "running", "done", "failed", "refused", "stopped", "interrupted"]
+OVER: frozenset[str] = frozenset({"done", "failed", "refused", "stopped", "interrupted"})
 
 
 class Request(BaseModel):
@@ -110,6 +112,16 @@ def ask(root: Path, kind: str, details: dict[str, Any], asked_by: str) -> Job:
     return Job.model_validate({**request.model_dump(), "details": shown(fitting)})
 
 
+def ask_to_stop(root: Path, job_id: str) -> None:
+    """Ask the host to stop a job, or not to start one that waits."""
+    write_private(root / REQUESTS / f"{job_id}{_STOP}", "")
+
+
+def asked_to_stop(root: Path, job_id: str) -> bool:
+    """Whether someone asked for that, and the host has not done it yet."""
+    return (root / REQUESTS / f"{job_id}{_STOP}").exists()
+
+
 def helper_state(root: Path) -> HelperState | None:
     """What the process on the host last said about itself."""
     with contextlib.suppress(OSError, ValidationError):
@@ -126,6 +138,11 @@ def find(root: Path, job_id: str) -> Job | None:
     asked = root / REQUESTS / f"{job_id}.json"
     waiting = _waiting(asked)
     return _record(root / RECORDS / f"{job_id}.json") or waiting
+
+
+def progress(root: Path, job_id: str) -> steps.Progress:
+    """What the command of a job noted about how far it is."""
+    return steps.read(root / RECORDS / f"{job_id}.steps")
 
 
 def looks(kind: str) -> bool:
@@ -261,6 +278,22 @@ def requests(root: Path) -> Iterator[tuple[str, Request | None]]:
         ]
     epoch = datetime.min.replace(tzinfo=UTC)
     yield from sorted(found, key=lambda item: item[1].asked_at if item[1] else epoch)
+
+
+def stops(root: Path) -> set[str]:
+    """The jobs that someone wants stopped, by id."""
+    with (
+        contextlib.suppress(OSError),
+        held_folder(root, REQUESTS) as (base, folder),
+        os.scandir(base if folder is None else folder) as entries,
+    ):
+        return {entry.name.removesuffix(_STOP) for entry in entries if entry.name.endswith(_STOP)}
+    return set()
+
+
+def forget_stop(root: Path, job_id: str) -> None:
+    """Take away the word that a job is to stop."""
+    discard(root, f"{job_id}{_STOP}")
 
 
 def discard(root: Path, name: str) -> None:

@@ -149,7 +149,7 @@ function AllSettings() {
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {save.said}
           <div className="flex min-h-0 flex-1 flex-col @two/page:overflow-y-auto">
-            <Top busy={asking} />
+            <Top />
             {show === 'connections' ? (
               <Where />
             ) : (
@@ -207,12 +207,12 @@ function AllSettings() {
   )
 }
 
-/** What went wrong, and what the lakehouse's computer is doing. */
-function Top({ busy }: { busy: boolean }) {
+/** What went wrong, and whether what the page shows is old. */
+function Top() {
   const { app, look, host } = Route.useLoaderData()
   return (
     <>
-      {look ? <ListTop look={look} host={host} busy={busy} /> : null}
+      {look ? <ListTop look={look} host={host} /> : null}
       {app.state === 'unavailable' ? (
         <Notice tone="bad" strip>
           {app.error}

@@ -65,13 +65,18 @@ const noChecks = {
   definitions: [],
   executions: [],
 }
-const read = <T,>(value: T) => ({ value, error: null, pending: false })
+const read = <T,>(value: T) => ({
+  value,
+  error: null,
+  pending: false,
+  failing: false,
+})
 const parts = (more: Partial<TableParts> = {}): TableParts => ({
   rows: read(rows()),
   checks: read(noChecks),
   files: read(null),
   map: read(tableMap()),
-  access: { value: null, error: null, pending: false },
+  access: { value: null, error: null, pending: false, failing: false },
   ...more,
 })
 const props = {
@@ -101,6 +106,7 @@ describe('Overview', () => {
             value: null,
             error: 'The query engine is starting.',
             pending: false,
+            failing: false,
           },
         })}
       />,

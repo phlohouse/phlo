@@ -12,8 +12,9 @@ import {
   shareDone,
   stretchWords,
 } from '@/lib/backfills'
-import { cancelBackfill, getBackfill } from '@/lib/data/api/activity'
+import { getBackfill } from '@/lib/data/api/activity'
 import { moment, span, useTimeZone, whenWords } from '@/lib/time'
+import { stopLoad } from '@/lib/stop-work'
 import { useRead } from '@/lib/use-read'
 import {
   are,
@@ -146,7 +147,7 @@ export function BackfillView({
           bad={progress.failed / progress.total}
         />
       </div>
-      <FactStrip items={facts(load, zone)} />
+      <FactStrip items={loadFacts(load, zone)} />
       {load.goes_on_regardless ? (
         <Notice strip>
           This load was stopped, and the command that starts its {kind}s goes
@@ -243,7 +244,7 @@ function summary(
   return `${sentence(which)}. It ended ${ended}${run.reason ? `. ${sentence(run.reason)}` : ''}.`
 }
 
-function facts(load: Backfill, zone: string): Array<Fact> {
+export function loadFacts(load: Backfill, zone: string): Array<Fact> {
   const { env, run, progress, parts, launched_by, observed_at: now } = load
   // Between two of them it is on the next one.
   const on =
@@ -343,7 +344,7 @@ function rowsOf({ progress, parts }: Backfill, hrefOf: (id: string) => string) {
   })
 }
 
-function Days({ load }: { load: Backfill }) {
+export function Days({ load }: { load: Backfill }) {
   const router = useRouter()
   const { env, progress } = load
   const kind = partKind(progress)
@@ -413,24 +414,7 @@ function StopButton({ load: { env, run, progress } }: { load: Backfill }) {
     setBusy(true)
     setError(undefined)
     try {
-      const key = crypto.randomUUID()
-      // Hundreds of runs can take more than one request.
-      for (let left = Infinity; left > 0;) {
-        const answer = await cancelBackfill({
-          data: {
-            env,
-            backfill_id: progress.id,
-            idempotency_key: key,
-            confirmed: true,
-          },
-        })
-        if (answer.problem) throw new Error(answer.problem)
-        if (!answer.stopped && answer.left >= left)
-          throw new Error(
-            `${counted(answer.left, 'run')} could not be stopped yet. Try again.`,
-          )
-        left = answer.left
-      }
+      await stopLoad(env, progress.id)
       setOpen(false)
       await router.invalidate()
     } catch (caught) {

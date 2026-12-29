@@ -112,6 +112,24 @@ Look at a failed run next to its table, or keep a map open while you write a que
 - If the window gets too small, you see one page at a time, with the others as tabs above it. On a phone, pages do not open beside each other.
 - Your pages are still there when you reload the browser tab. If you change the environment, only one page stays open.
 
+## What you started
+
+Start something that takes a while, and a bar at the bottom of every page says how far it is: a table that is updated, older days that are loaded, a job, a backup, a service that restarts, a tool, an upgrade or a move. You can go to other pages meanwhile. When it is over, the bar says how it ended until you close it. When nothing goes on, there is no bar.
+
+| To | Do this |
+| --- | --- |
+| See its steps and its log | Press the arrow at the end of the bar |
+| See all of it | Choose **Open its page**. The page has every step with its time, the state of each service, the log, and the other times that this was done |
+| Stop it | Choose **Stop**. The question says what stays as it is. Some things cannot be stopped halfway, and then there is no button |
+| Do it once more after it failed | Choose **Try again**. The bar says why it failed |
+| Pick one, when several go on | Choose it in the bar |
+
+- The bar has what people start. What a schedule starts is on **Home** and under **Runs**.
+- You see what others started while it goes on, and only your own results.
+- Backups, services, tools and upgrades are there for administrators only.
+- An upgrade, a move and going back to a backup open their own page, because everything stops for them. The page says so when it cannot see the lakehouse for a moment, and then goes on by itself.
+- phlo says how long a step mostly takes once it has done the same before.
+
 ## On every page
 
 - **Ask phlo**, or `Ctrl+J` (`⌘J` on a Mac), opens a chat that can look things up in your lakehouse. It shows once you [choose a model](../guides/ask-phlo.md). It can also [have the whole page](../guides/ask-phlo.md#give-the-chat-the-whole-page).

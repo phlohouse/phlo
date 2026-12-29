@@ -14,6 +14,7 @@ from anyio.to_thread import run_sync
 from fastapi import APIRouter, Query, Request
 from phlo.runs import journal, why
 from phlo.runs.causes import Reason, reason_for
+from phlo.runs.index import TableResult
 from phlo.runs.lines import Line, tree_lines
 from phlo.runs.tree import RunTree, Step, build_run_tree
 from pydantic import AwareDatetime, Field
@@ -70,6 +71,12 @@ class RunTable(WireModel):
     attempts: int = Field(ge=0)
     stages: list[RunStage]
     reason: str | None = None
+    # When it was built or failed, which is the order that things went in.
+    finished_at: AwareDatetime | None = None
+    # How many rows it wrote, where the load said so, and how its checks went.
+    rows: int | None = Field(default=None, ge=0)
+    checks_passed: int = Field(default=0, ge=0)
+    checks_failed: int = Field(default=0, ge=0)
 
 
 class RunReason(WireModel):
@@ -181,7 +188,9 @@ def _stages(step: Step | None, doing: str | None) -> list[RunStage]:
     ]
 
 
-def _run_tables(known: Mapping[str, Table], run: Run, tree: RunTree) -> list[RunTable]:
+def _run_tables(
+    known: Mapping[str, Table], run: Run, tree: RunTree, results: Mapping[str, TableResult]
+) -> list[RunTable]:
     """Every table of a run, those that failed first."""
     selected = ["/".join(path) for path in run.selected_assets]
     parts = {
@@ -197,6 +206,9 @@ def _run_tables(known: Mapping[str, Table], run: Run, tree: RunTree) -> list[Run
     found = []
     for asset in dict.fromkeys([*parts, *selected]):
         part = parts.get(asset)
+        if not over and asset in begun:
+            # It did not work before, and phlo tries it once more.
+            part = None
         state: TableOutcome
         if part is not None:
             state = _PARTS[part.status]
@@ -205,6 +217,7 @@ def _run_tables(known: Mapping[str, Table], run: Run, tree: RunTree) -> list[Run
         else:
             state = "running" if asset in begun else "waiting"
         cause = tree.only({asset}).cause(asset) if state == "failed" else None
+        result = results.get(asset)
         found.append(
             RunTable(
                 asset_id=asset,
@@ -216,22 +229,30 @@ def _run_tables(known: Mapping[str, Table], run: Run, tree: RunTree) -> list[Run
                 attempts=len(part.attempts) if part else 0,
                 stages=_stages(part, doing),
                 reason=reason_for(cause, [asset]).title if cause is not None else None,
+                finished_at=moment_of(part.last.node.at) if part else None,
+                rows=result.rows if result else None,
+                checks_passed=result.checks_passed if result else 0,
+                checks_failed=result.checks_failed if result else 0,
             )
         )
     order = ["failed", "held", "running", "waiting", "cancelled", "worked"]
     return sorted(found, key=lambda table: (order.index(table.state), table.asset_id))
 
 
-def _read_story(root: Path | None, run_id: str) -> tuple[RunTree, why.Answer | None]:
+def _read_story(
+    root: Path | None, run_id: str
+) -> tuple[RunTree, why.Answer | None, Mapping[str, TableResult]]:
     if root is None:
-        return build_run_tree(run_id, []), None
+        return build_run_tree(run_id, []), None, {}
     index = journal_index(root)
-    index.runs(datetime.now(UTC) - timedelta(days=journal.DEFAULT_RETENTION_DAYS))
+    records = index.runs(datetime.now(UTC) - timedelta(days=journal.DEFAULT_RETENTION_DAYS))
+    record = records.get(run_id)
+    results = {table.asset: table for table in record.tables} if record else {}
     tree = build_run_tree(run_id, index.events(run_id))
     if not tree.failed:
-        return tree, None
+        return tree, None, results
     failed = next((step.failed_asset for step in tree.steps if step.failed), None)
-    return tree, why.explain(root, journal.RunSummary(run_id=run_id), failed)
+    return tree, why.explain(root, journal.RunSummary(run_id=run_id), failed), results
 
 
 @router.get("/runs/{run_id}/story", response_model=RunStory)
@@ -240,13 +261,13 @@ async def v1_run_story(request: Request, run_id: str, env: Environment = Query()
     allowed = frozenset({"env"})
     target = _target(request, env, allowed_query=allowed)
     run, _ = await v1_jobs._scoped_run(run_id, target.dagster_location, target.nessie_ref)
-    tables, (tree, answer), (past, _) = await asyncio.gather(
+    tables, (tree, answer, results), (past, _) = await asyncio.gather(
         inventory(request, env, target, allowed),
         run_sync(_read_story, journal_root(), run_id),
         history(target).since(datetime.now(UTC) - timedelta(hours=24)),
     )
 
-    listed = _run_tables(tables, run, tree)
+    listed = _run_tables(tables, run, tree, results)
     cause = tree.cause() if run.status == "FAILURE" else None
     failed = [table.asset_id for table in listed if table.state == "failed"]
     reason: Reason | None = None

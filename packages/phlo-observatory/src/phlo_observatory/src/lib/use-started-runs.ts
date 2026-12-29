@@ -2,6 +2,7 @@
 import * as React from 'react'
 import { useRouter } from '@tanstack/react-router'
 import { getRunPage } from '@/lib/data/api/activity'
+import { lookAtWork } from './use-work'
 import type { Env } from '@/lib/data/types'
 
 const EVERY = 3000
@@ -14,6 +15,7 @@ export function useStartedRuns(env: Env) {
   const [runs, setRuns] = React.useState<Array<string> | null>(null)
   React.useEffect(() => {
     if (!runs) return
+    lookAtWork()
     const last = runs.at(-1)
     let wanted = true
     let timer: number | undefined

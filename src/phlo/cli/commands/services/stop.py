@@ -36,6 +36,7 @@ from phlo.cli.infrastructure.container_backend import select_project_container_b
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import confirm_action, json_option, report
 from phlo.config.project import runs_without_containers
+from phlo.hostjobs import steps
 from phlo.logging import get_logger
 from phlo.plugins.compose.native import note_stopped
 from phlo.plugins.discovery.services import ServiceDiscovery
@@ -215,6 +216,7 @@ def _stop_compose_services(
         service_names=services_list,
     )
 
+    steps.step("Stop the services")
     if services_list:
         click.echo(f"Stopping services: {', '.join(services_list)}...")
     else:

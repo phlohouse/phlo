@@ -49,7 +49,7 @@ export function PlanPane({
   now: string
   disabled: boolean
   helperRuns: boolean
-  onStart: () => void
+  onStart: (from?: Element) => void
 }) {
   const blocked = plan.blockers.length > 0
   const { title, more } = newerWords(plan)
@@ -60,7 +60,10 @@ export function PlanPane({
         title={title}
         {...around}
         actions={
-          <Button disabled={disabled || blocked} onClick={onStart}>
+          <Button
+            disabled={disabled || blocked}
+            onClick={({ currentTarget }) => onStart(currentTarget)}
+          >
             Upgrade to {plan.to}
           </Button>
         }
@@ -106,7 +109,7 @@ export function PlanPane({
       <ByAdmins
         command={`phlo upgrade apply ${plan.token}`}
         helperRuns={helperRuns}
-        onRun={disabled || blocked ? null : onStart}
+        onRun={disabled || blocked ? null : () => onStart()}
       />
     </>
   )
@@ -126,7 +129,7 @@ export function NewerPane({
   now: string
   disabled: boolean
   helperRuns: boolean
-  onStart: () => void
+  onStart: (from?: Element) => void
 }) {
   const { title, more } = newerWords(newer)
   return (
@@ -135,7 +138,10 @@ export function NewerPane({
         mark={<StateMark tone="now" />}
         title={title}
         actions={
-          <Button disabled={disabled} onClick={onStart}>
+          <Button
+            disabled={disabled}
+            onClick={({ currentTarget }) => onStart(currentTarget)}
+          >
             Upgrade
           </Button>
         }
@@ -152,7 +158,7 @@ export function NewerPane({
       <ByAdmins
         command={`phlo upgrade packages ${newer.token}`}
         helperRuns={helperRuns}
-        onRun={disabled ? null : onStart}
+        onRun={disabled ? null : () => onStart()}
       />
     </>
   )
@@ -168,7 +174,7 @@ export function UpgradePane({
   upgrade: Upgrade
   zone: string
   now: string
-  onBackTo: () => void
+  onBackTo: (from: Element) => void
 }) {
   const { from, to, started_at: start, finished_at: end } = upgrade
   const { words, more, tone } = outcome(upgrade)
@@ -180,7 +186,10 @@ export function UpgradePane({
         {...around}
         actions={
           upgrade.can_go_back ? (
-            <Button variant="outline" onClick={onBackTo}>
+            <Button
+              variant="outline"
+              onClick={({ currentTarget }) => onBackTo(currentTarget)}
+            >
               Go back to {from}
             </Button>
           ) : null

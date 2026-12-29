@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import IO, Any
 
 from phlo.config.project_file import read_project_document
+from phlo.hostjobs import steps
 from phlo.infrastructure.container_backend import (
     ContainerBackend,
     select_container_backend,
@@ -30,6 +31,12 @@ POSTGRES_SERVICE = "postgres"
 _ALL_PROFILES = ("*",)
 _DEFAULT_TIMEOUT = 600
 HELPER_LABEL = "phlo.backup.helper"
+
+
+def _say(names: list[str], state: steps.ServiceState) -> None:
+    """Tell a page that follows how these services are. Without one it does nothing."""
+    for name in names:
+        steps.service(name, state)
 
 
 class StackError(RuntimeError):
@@ -268,13 +275,16 @@ class ComposeStack:
         """Stop the named services, leaving their containers and volumes."""
         names = list(services)
         if names:
+            _say(names, "stopping")
             with Asked("stop", names):
                 self.run(self.compose_cmd("stop", *names, all_profiles=True))
+            _say(names, "stopped")
 
     def start(self, services: Iterable[str]) -> None:
         """Start existing containers of the named services again, unchanged."""
         names = list(services)
         if names:
+            _say(names, "starting")
             with Asked("start", names):
                 self.run(self.compose_cmd("start", *names, all_profiles=True), timeout=1200)
 
@@ -295,6 +305,7 @@ class ComposeStack:
         args = ["up", "-d"]
         if wait:
             args.append("--wait")
+        _say(names, "starting")
         with Asked("start", names):
             self.run(self.compose_cmd(*args, *names, all_profiles=True), timeout=1800)
 

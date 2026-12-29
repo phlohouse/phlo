@@ -481,6 +481,8 @@ def test_which_parts_a_load_takes() -> None:
     assert take(_node(), [_node()], _payload()) == [None]
     assert take(_parted(), [_parted()], _payload()) == ["2026-01-04"]
     assert take(_parted(), [], _payload(mode="backfill", **range_)) == ["2026-01-02", "2026-01-03"]
+    # What is built from it can be tables that are always built whole.
+    assert take(_parted(), [_parted(), _node()], _payload()) == ["2026-01-04"]
 
 
 @pytest.mark.parametrize(
@@ -493,7 +495,8 @@ def test_which_parts_a_load_takes() -> None:
         (_node(), [], {"mode": "backfill"}, "requires a partitioned asset"),
         (_parted(), [], {"from_time": _day(1)}, "only valid in backfill mode"),
         (_parted(), [], {"to_time": _day(1)}, "only valid in backfill mode"),
-        (_parted(), [_node()], {}, "share a partition definition"),
+        (_parted(), [_parted(partitionDefinition={"type": "STATIC"})], {}, "in other parts"),
+        (_node(), [_parted()], {}, "in other parts"),
     ],
 )
 def test_a_load_whose_parts_cannot_be_chosen(root, nodes, payload, said) -> None:

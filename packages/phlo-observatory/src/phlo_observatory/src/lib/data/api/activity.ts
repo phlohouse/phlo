@@ -186,7 +186,7 @@ const reasonDetailSchema = failureReasonSchema.extend({
   downstream_count: count,
   downstream_files: count,
 })
-const activityRunSchema = z.object({
+export const activityRunSchema = z.object({
   run_id: z.string(),
   job_id: z.string(),
   state: runStateSchema,
@@ -290,6 +290,11 @@ const storySchema = z.object({
         }),
       ),
       reason: z.string().nullable(),
+      finished_at: z.string().nullable(),
+      /** How many it wrote, where the load said so. */
+      rows: count.nullable(),
+      checks_passed: count,
+      checks_failed: count,
     }),
   ),
   reason: failureReasonSchema

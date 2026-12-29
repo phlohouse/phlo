@@ -9,7 +9,6 @@ import { useRead } from '@/lib/use-read'
 import { useRefresh } from '@/lib/use-refresh'
 import { memory, number } from '@/lib/words'
 import { LogLines } from '@/components/activity/run-lines'
-import { GoingOn } from '@/components/host/going-on'
 import { HelperGone } from '@/components/host/not-seen'
 import { useServiceChange } from '@/components/host/service-change'
 import {
@@ -64,9 +63,9 @@ function ServicesPage() {
   const navigate = Route.useNavigate()
   const zone = useTimeZone()
   const listed = services ? servicesNow(services, seen) : []
-  const { onChange, dialog, going } = useServiceChange(env, host, listed)
+  const { onChange, question, asking } = useServiceChange(env, host, listed)
   // The first look asks the computer to look, and the next one has the answer.
-  useRefresh(host?.helper.running && !seen.seen_at ? 4 : 20, !going)
+  useRefresh(host?.helper.running && !seen.seen_at ? 4 : 20, !asking)
   const open = (id: string) =>
     void navigate({
       search: (previous) => ({ ...previous, pick: id }),
@@ -99,7 +98,6 @@ function ServicesPage() {
         picked={pick !== undefined}
         list={
           <>
-            {going ? null : <GoingOn jobs={jobs} strip />}
             {host && !host.helper.running ? <HelperGone /> : null}
             <DataTable
               label="Services"
@@ -149,7 +147,7 @@ function ServicesPage() {
           )
         }
       />
-      {dialog}
+      {question}
     </>
   )
 }

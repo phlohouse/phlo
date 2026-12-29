@@ -23,6 +23,7 @@ from phlo.cli.commands.services.utils import project_settings
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import confirm_action, user_error
 from phlo.config.project import runs_without_containers
+from phlo.hostjobs import steps
 from phlo.installed_packages import installed_packages
 from phlo.logging import get_logger
 from phlo.plugins import project_install
@@ -101,6 +102,8 @@ def add(tools: list[RegistryPlugin], *, restart: bool = True) -> dict[str, objec
         before = ProjectBefore.of(root)
         click.echo(f"Installing {', '.join(change.packages)}...")
         try:
+            steps.coming(["Install its package", *_restarting(restart, change)])
+            steps.step("Install its package")
             project_install.install_packages(change.packages)
         except (project_install.PluginInstallError, subprocess.CalledProcessError) as exc:
             before.put_back()
@@ -147,6 +150,8 @@ def remove(tool: RegistryPlugin, *, yes: bool, restart: bool = True) -> list[str
     confirm_action(f"Remove {tool.name}?", yes=yes, abort=True)
     before = ProjectBefore.of(root)
     try:
+        steps.coming(["Take its package out", *_restarting(restart, change)])
+        steps.step("Take its package out")
         project_install.drop_from_project(root, tool.package)
     except project_install.PluginInstallError as exc:
         before.put_back()
@@ -157,6 +162,14 @@ def remove(tool: RegistryPlugin, *, yes: bool, restart: bool = True) -> list[str
         _restart(root, change.restarts)
     logger.info("package_tool_removed", tool=tool.name, package=tool.package)
     return [tool.name]
+
+
+def _restarting(restart: bool, change: ServiceChange) -> list[str]:
+    """The steps that start the services again which read the project's packages."""
+    if not restart or not change.restarts:
+        return []
+    stops = ["Stop the services"] if runs_without_containers(Path.cwd()) else []
+    return [*stops, "Start the services"]
 
 
 def _refuse_no_use(tools: list[RegistryPlugin]) -> None:
@@ -214,6 +227,7 @@ def _restart(root: Path, parts: list[Part]) -> None:
         click.echo(f"Restarting {', '.join(names)} to load the change...")
         processes.restart(names)
         return
+    steps.step("Start the services")
     click.echo(f"Starting {', '.join(names)} again to load the change...")
     # Made again even when their settings are the same, since they read the packages at the start.
     restart_services(root / ".phlo", get_project_name(), names, always=True)

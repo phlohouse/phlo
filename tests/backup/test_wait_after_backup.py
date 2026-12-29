@@ -2,12 +2,14 @@
 
 from collections.abc import Generator
 from contextlib import contextmanager
+from pathlib import Path
 
 import pytest
 
 import phlo.backup.stack as stack_module
 from phlo.backup.engine import _serving, _wait_after_restore, _wait_until_serving
 from phlo.backup.stack import ComposeStack, StackError
+from phlo.hostjobs import steps
 
 
 class _Stack:
@@ -36,6 +38,22 @@ def test_a_backup_names_a_service_that_was_down_before_and_still_is() -> None:
     assert said.startswith("dashboards did not answer before the backup, and still does not")
     assert stack.waited[("dashboards",)] == 0
     assert _wait_until_serving(_Stack([]), ["api"], ["dashboards"], lambda _: None) == ()
+
+
+def test_the_services_a_backup_stops_and_starts_are_followed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    noted = tmp_path / "steps"
+    monkeypatch.setenv(steps.STEPS_ENV, str(noted))
+    monkeypatch.setattr(ComposeStack, "__init__", lambda self: None)
+    monkeypatch.setattr(ComposeStack, "compose_cmd", lambda self, *args, **_: args)
+    monkeypatch.setattr(ComposeStack, "run", lambda self, *_, **__: b"")
+    stack = ComposeStack()
+    seen = []
+    for act in (stack.stop, stack.start):
+        act(["api"])
+        seen += [service.state for service in steps.read(noted).services]
+    assert seen == ["stopped", "starting"]
 
 
 def test_a_restore_is_done_also_when_a_broken_service_stays_broken() -> None:

@@ -28,6 +28,7 @@ import { listed, number } from '@/lib/words'
 import { Mono } from '@/components/phlo/status'
 import { Said } from '@/components/ui/notice'
 import { JobName, useJobName } from '@/components/pipelines/job-name'
+import { lookAtWork } from '@/lib/use-work'
 import type { BranchRef } from '@/lib/data/api/branches'
 import type {
   MaterializationEstimate,
@@ -39,7 +40,11 @@ type State =
   | { kind: 'idle' }
   | { kind: 'pending' }
   | { kind: 'failed'; message: string }
-  | { kind: 'accepted'; response: Awaited<ReturnType<typeof materializeAsset>> }
+  /** Some of its runs did not start. */
+  | {
+      kind: 'incomplete'
+      response: Awaited<ReturnType<typeof materializeAsset>>
+    }
 type EstimateState =
   | { kind: 'idle' }
   | { kind: 'pending'; intent: string }
@@ -122,6 +127,7 @@ function useMaterialization({
   initialMode = 'latest',
   sendsTo,
   onStarted,
+  onClose,
 }: MaterializeDialogProps) {
   const [job, setJob] = React.useState('')
   const [mode, setMode] = React.useState(initialMode)
@@ -206,7 +212,7 @@ function useMaterialization({
     branchBusy ||
     key.current !== null ||
     state.kind === 'pending' ||
-    state.kind === 'accepted'
+    state.kind === 'incomplete'
   const confirmationIntent = React.useRef(intent)
   React.useEffect(() => {
     if (confirmationIntent.current !== intent) {
@@ -297,7 +303,7 @@ function useMaterialization({
     event.preventDefault()
     if (
       submitting.current ||
-      state.kind === 'accepted' ||
+      state.kind === 'incomplete' ||
       !input.success ||
       !ready?.plan_hash ||
       !confirmed ||
@@ -317,8 +323,13 @@ function useMaterialization({
           confirmed: true,
         },
       })
-      setState({ kind: 'accepted', response })
       onStarted?.(response.result.run_ids)
+      if (response.result.accepted) {
+        // The bar at the bottom follows it from here.
+        lookAtWork()
+        reset(true)
+        onClose()
+      } else setState({ kind: 'incomplete', response })
     } catch (error) {
       setState({
         kind: 'failed',
@@ -670,14 +681,11 @@ function OperationResult({
         </ActionButton>
       </Said>
     )
-  if (op.state.kind !== 'accepted') return null
+  if (op.state.kind !== 'incomplete') return null
   const result = op.state.response.result
   return (
-    <Said tone="info" as="div" className="flex flex-col gap-2">
-      {result.accepted
-        ? 'It has started.'
-        : 'Not every run started. Look at the ones that did before you try again.'}{' '}
-      It isn’t done yet: follow it in the run.
+    <Said tone="warn" as="div" className="flex flex-col gap-2">
+      Not every run started. Look at the ones that did before you try again.
       {result.run_ids.map((run) => (
         <Link
           key={run}
@@ -737,7 +745,7 @@ function OperationFooter({
         disabled={
           !op.canSubmit ||
           op.state.kind === 'pending' ||
-          op.state.kind === 'accepted'
+          op.state.kind === 'incomplete'
         }
       >
         {op.state.kind === 'pending'
@@ -762,7 +770,7 @@ export function MaterializeDialog(props: MaterializeDialogProps) {
   const close = () => {
     if (op.state.kind === 'pending' || op.branchBusy) return
     // What has started is over with here: opening this again asks anew.
-    if (op.state.kind === 'accepted') op.reset(true)
+    if (op.state.kind === 'incomplete') op.reset(true)
     onClose()
   }
   return (

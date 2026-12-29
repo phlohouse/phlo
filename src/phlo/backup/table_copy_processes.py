@@ -37,6 +37,7 @@ from phlo.backup.table_copy import (
     with_needs,
 )
 from phlo.backup.volumes import Progress
+from phlo.hostjobs import steps
 from phlo.infrastructure.container_backend import environment_of_the_shell, project_compose_paths
 from phlo.plugins.compose import beside_processes
 from phlo.plugins.discovery._service_definition import ServicePort
@@ -87,6 +88,7 @@ class FolderCopy:
 
     def open(self, set_dir: Path, parts: dict[str, Any], progress: Progress) -> None:
         """Unpack the backup's files and start what serves tables from them."""
+        steps.step("Open the backup beside the project")
         progress("Opening the backup beside the project")
         project = ProjectCopy(self.project_dir, parts["project"])
         project.unpack(set_dir / "project", parts["project"])

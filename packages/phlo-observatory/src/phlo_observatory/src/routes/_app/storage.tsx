@@ -73,7 +73,7 @@ function StoragePage() {
   const helperRuns = look?.helper.running ?? false
   useRefresh(look?.looking ? 2 : 60, look !== null && asked === null)
   const common = {
-    above: look && <ListTop look={look} host={host} busy={asked !== null} />,
+    above: look && <ListTop look={look} host={host} />,
     helperRuns,
   }
   return (

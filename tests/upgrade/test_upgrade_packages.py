@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -26,17 +25,17 @@ class Computer:
         self.fails: tuple[str, ...] = ()
         self.states = {"postgres": "running", "observatory": "stopped"}
 
-    def run(self, command: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
+    def run(self, command: list[str], _root: Path) -> tuple[int, str, str]:
         words = " ".join(command[1:]).removeprefix("-m ")
         self.ran.append(words)
         if words == "lock --upgrade":
             (self.root / "uv.lock").write_text(self.newest)
         if words in self.fails:
-            return subprocess.CompletedProcess(command, 1, "", "No room.\n")
+            return 1, "", "No room.\n"
         data: Any = {"backup_id": "monday"}
         if "status" in words:
             data = [{"service": name, "state": state} for name, state in self.states.items()]
-        return subprocess.CompletedProcess(command, 0, json.dumps({"data": data}), "")
+        return 0, json.dumps({"data": data}), ""
 
 
 @pytest.fixture
@@ -45,7 +44,7 @@ def computer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Computer:
     monkeypatch.setattr("phlo.upgrade.overview.runs_without_containers", lambda _root: True)
     computer = Computer(tmp_path)
     monkeypatch.setattr(packages, "require_uv_project", lambda _root: "uv")
-    monkeypatch.setattr(packages.subprocess, "run", computer.run)
+    monkeypatch.setattr(packages, "_finished", computer.run)
     return computer
 
 

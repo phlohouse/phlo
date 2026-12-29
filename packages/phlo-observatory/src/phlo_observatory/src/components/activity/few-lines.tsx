@@ -16,6 +16,7 @@ export function FewLines({
   title,
   otherwise,
   zone,
+  every,
 }: {
   env: Env
   runId: string
@@ -25,9 +26,14 @@ export function FewLines({
   /** What to show when no line of the run was kept. */
   otherwise: string
   zone: string
+  /** How often to look for new ones, in ms, where no page around it does. */
+  every?: number
 }) {
-  const read = useRead(['few-lines', env, runId, table], () =>
-    readFewLines(env, runId, table),
+  const read = useRead(
+    ['few-lines', env, runId, table],
+    () => readFewLines(env, runId, table),
+    true,
+    { every },
   )
   const items = read.value?.items ?? []
   const many = new Set(items.map(({ source }) => source)).size > 1

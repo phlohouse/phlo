@@ -1,9 +1,7 @@
 /** One tool: how it stands, what adding or removing it changes, and the button that does it. */
-import * as React from 'react'
-import { Link, useRouter } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { CommandLine } from '@/components/activity/command-line'
 import { ByAdmins } from '@/components/host/ask-block'
-import { HostProgress } from '@/components/host/change-dialog'
 import { NotSeen } from '@/components/host/not-seen'
 import { OpenTool, ToolDown, useWebPage } from '@/components/host/open-tool'
 import { ToolChanges } from '@/components/host/tool-change'
@@ -12,6 +10,7 @@ import { FactStrip } from '@/components/ui/facts'
 import { StateMark } from '@/components/ui/marks'
 import { Notice } from '@/components/ui/notice'
 import { Block, ListPad, PickHeader } from '@/components/ui/split'
+import { JobStrip, useJobAbout } from '@/components/work/strip'
 import { markOf } from '@/lib/marks'
 import {
   canChange,
@@ -21,34 +20,31 @@ import {
   state,
   wayTo,
 } from '@/lib/tools'
-import { useHostJob } from '@/lib/use-host-job'
+import { useStart } from '@/lib/use-work'
 import type { Steps } from '@/components/activity/cause'
 import type { Tool, ToolChangeLook } from '@/lib/data/api/tools'
 import type { Env } from '@/lib/data/types'
 
-type Asked = ReturnType<typeof useHostJob>
+type Starting = ReturnType<typeof useStart>
 
 export function ToolPane({
   env,
   tool,
   change,
   helperRuns,
-  onBusy,
   ...steps
 }: Steps & {
   env: Env
   tool: Tool
   change: ToolChangeLook | null
   helperRuns: boolean
-  /** The page keeps still while a change goes on. */
-  onBusy: (busy: boolean) => void
 }) {
-  const router = useRouter()
-  const work = useHostJob(env, () => void router.invalidate())
-  React.useEffect(() => {
-    onBusy(work.busy)
-    return () => onBusy(false)
-  }, [onBusy, work.busy])
+  const starting = useStart(env)
+  const going = useJobAbout(
+    env,
+    ({ kind, details }) =>
+      kind.startsWith('tools.') && details.name === tool.name,
+  )
   const less = caution(tool)
   return (
     <>
@@ -58,11 +54,11 @@ export function ToolPane({
         {...steps}
         actions={
           <>
-            {canChange(tool) && !work.busy ? (
+            {canChange(tool) && !going ? (
               <AddOrRemove
                 tool={tool}
                 change={change}
-                work={work}
+                starting={starting}
                 helperRuns={helperRuns}
               />
             ) : null}
@@ -73,16 +69,21 @@ export function ToolPane({
         {tool.does}
         {less ? ` ${less.label}: ${less.words}` : ''}
       </PickHeader>
+      {going ? <JobStrip env={env} {...going} /> : null}
+      {starting.error ? (
+        <Notice tone="bad" strip>
+          {starting.error}
+        </Notice>
+      ) : null}
       <Facts tool={tool} />
-      <ToolDown tool={tool} env={env} />
-      <Work tool={tool} work={work} />
+      {going ? null : <ToolDown tool={tool} env={env} />}
       {tool.no_use ? null : <Use tool={tool} />}
-      {work.busy ? null : (
+      {going ? null : (
         <Change
           env={env}
           tool={tool}
           change={change}
-          work={work}
+          starting={starting}
           helperRuns={helperRuns}
         />
       )}
@@ -123,13 +124,14 @@ function Facts({ tool }: { tool: Tool }) {
 function starter(
   tool: Tool,
   change: ToolChangeLook | null,
-  work: Asked,
+  starting: Starting,
   helperRuns: boolean,
 ) {
   const result = change?.result
-  if (!helperRuns || !result || obstacle(result) !== null) return null
+  if (!helperRuns || starting.busy || !result || obstacle(result) !== null)
+    return null
   return () =>
-    void work.ask({
+    void starting.start({
       kind: tool.added ? 'tools.remove' : 'tools.add',
       details: { name: tool.name },
     })
@@ -138,15 +140,15 @@ function starter(
 function AddOrRemove({
   tool,
   change,
-  work,
+  starting,
   helperRuns,
 }: {
   tool: Tool
   change: ToolChangeLook | null
-  work: Asked
+  starting: Starting
   helperRuns: boolean
 }) {
-  const start = starter(tool, change, work, helperRuns)
+  const start = starter(tool, change, starting, helperRuns)
   return (
     <Button
       variant={tool.added ? 'outline' : 'default'}
@@ -156,34 +158,6 @@ function AddOrRemove({
       {`${tool.added ? 'Remove' : 'Add'} ${tool.title}`}
     </Button>
   )
-}
-
-/** How the adding or removing goes that was started here. */
-function Work({
-  tool: { title },
-  work: { job, busy, away, error },
-}: {
-  tool: Tool
-  work: Asked
-}) {
-  const adds = React.useRef(true)
-  if (job) adds.current = job.kind === 'tools.add'
-  if (error)
-    return (
-      <Notice tone="bad" strip>
-        {error}
-      </Notice>
-    )
-  return busy || job ? (
-    <ListPad className="border-b border-line">
-      <HostProgress
-        job={job}
-        away={away}
-        doing={adds.current ? `Adding ${title}` : `Removing ${title}`}
-        done={adds.current ? `${title} is in.` : `${title} is out.`}
-      />
-    </ListPad>
-  ) : null
 }
 
 /** What someone gets from the tool, and what they do before it is of use. */
@@ -240,13 +214,13 @@ function Change({
   env,
   tool,
   change,
-  work,
+  starting,
   helperRuns,
 }: {
   env: Env
   tool: Tool
   change: ToolChangeLook | null
-  work: Asked
+  starting: Starting
   helperRuns: boolean
 }) {
   if (tool.comes_along)
@@ -285,7 +259,7 @@ function Change({
       <ByAdmins
         command={`phlo services ${tool.added ? 'remove' : 'add'} ${tool.name}`}
         helperRuns={helperRuns}
-        onRun={starter(tool, change, work, helperRuns)}
+        onRun={starter(tool, change, starting, helperRuns)}
       />
     </>
   )

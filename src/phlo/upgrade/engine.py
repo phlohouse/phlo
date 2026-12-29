@@ -47,6 +47,7 @@ from phlo.config.project_file import (
     read_project_document,
     read_project_files,
 )
+from phlo.hostjobs import steps
 from phlo.metadata_schema.ledger import overall_state
 from phlo.plugins.compose.runtime_dirs import prepare_runtime_directories
 from phlo.plugins.discovery._service_definition import ServiceUpgradePolicy
@@ -147,15 +148,20 @@ def subprocess_runner(
     env = dict(os.environ)
     env.pop("VIRTUAL_ENV", None)
     try:
-        completed = subprocess.run(
-            list(argv),
-            cwd=cwd,
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            check=False,
-        )
+        if steps.followed(argv):
+            completed = steps.run_followed(
+                argv, capture_output=True, timeout=timeout, cwd=cwd, env=env
+            )
+        else:
+            completed = subprocess.run(
+                list(argv),
+                cwd=cwd,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                check=False,
+            )
     except FileNotFoundError as exc:
         return CommandResult(127, "", f"{argv[0]}: not found ({exc})")
     except subprocess.TimeoutExpired as exc:
@@ -200,6 +206,10 @@ class Stack(Protocol):
 
 
 class Backups(Protocol):
+    def steps(self, *, running: bool) -> list[str]:
+        """What a page shows of making one, while the services run or not."""
+        ...
+
     def create(self, root: Path, reason: str) -> str: ...
 
     def restore(
@@ -661,6 +671,7 @@ def plan_upgrade(
         upgrade_args: list[str] = []
         for name in current:
             upgrade_args += ["--upgrade-package", f"phlo=={to}" if name == "phlo" and to else name]
+        steps.step("Look for the newest release")
         ctx.report(f"Resolving {'phlo ' + to if to else 'the latest phlo'} for this project")
         result = ctx.run(_uv(ctx, "lock", *upgrade_args), cwd=project, timeout=900)
         if result.returncode != 0:
@@ -679,6 +690,7 @@ def plan_upgrade(
         _require_driver(ctx, target)
 
         config, config_blockers = _plan_config(ctx, root)
+        steps.step("Work out what changes")
         ctx.report("Reviewing generated service files against the new release")
         stack_path = staging / "stack-plan.json"
         # Review generated files against phlo.yaml as apply will rewrite it.
@@ -891,6 +903,42 @@ def load_journal(root: Path, token: str) -> UpgradeJournal | None:
 # --------------------------------------------------------------------------- apply
 
 
+# What a page calls a step: the same words in every upgrade, so that it can tell how long it takes.
+_STEP_NAMES = {
+    "hold": "Hold scheduled runs",
+    "check": "Count the rows",
+    "backup": "Back up the lakehouse",
+    "stop": "Stop the services",
+    "packages": "Install the new packages",
+    "config": "Rewrite phlo.yaml",
+    "files": "Update the service files",
+    "migrate": "Update phlo's own records",
+    "start": "Start the services",
+    "verify": "Check services and data",
+    "rollback-stop": "Stop the services",
+    "rollback-files": "Put the project's files back",
+    "rollback-packages": "Install the packages of before",
+    "rollback-data": "Put the data of before back",
+    "rollback-start": "Start the services",
+}
+
+
+def _coming(ctx: UpgradeContext, plan: UpgradePlan, running: bool) -> list[str]:
+    """The steps of an apply that goes well, in their order."""
+    names = [
+        *(["hold"] if running and ctx.get_run_starters() else []),
+        *("check", "backup"),
+        *(["stop"] if running else []),
+        "packages",
+        *(["config"] if plan.config else []),
+        *("files", "migrate", "start", "verify"),
+    ]
+    assert ctx.backups is not None
+    found = [_STEP_NAMES[name] for name in names]
+    after = names.index("backup") + 1
+    return [*found[:after], *ctx.backups.steps(running=running), *found[after:]]
+
+
 class _Run:
     """One apply or rollback: journal bookkeeping and the project lock."""
 
@@ -904,6 +952,7 @@ class _Run:
         _write_json(self.directory / "journal.json", self.journal.to_dict())
 
     def step(self, name: str, detail: str | None = None) -> None:
+        steps.step(_STEP_NAMES.get(name) or detail or name)
         self.ctx.report(detail or name)
         self.journal.steps.append({"step": name, "at": _now()})
         self.save()
@@ -977,6 +1026,7 @@ def _apply_alone(run: _Run, candidate: Path, *, rollback_on_failure: bool) -> Up
         run.journal.running_services = sorted(ctx.stack.running_services())
         run.journal.broken_before = broken_services(ctx.stack)
         run.journal.profiles = list(ctx.stack.profiles_for(run.journal.running_services))
+        steps.coming(_coming(ctx, plan, bool(run.journal.running_services)))
         _snapshot(run)
         # What a scheduled run loads after the backup would be gone after a rollback, so
         # none starts from here until the new release does.
@@ -993,9 +1043,11 @@ def _apply_alone(run: _Run, candidate: Path, *, rollback_on_failure: bool) -> Up
             root, reason=f"before upgrade {plan.from_version} -> {plan.to_version}"
         )
         run.save()
-    except Exception as exc:
+        steps.no_way_back()
+    except (Exception, KeyboardInterrupt) as exc:
+        steps.went_wrong()
         run.journal.state = "aborted"
-        run.journal.error = str(exc)
+        run.journal.error = str(exc) or "stopped"
         run.save()
         outcome = "nothing was changed"
         if held:
@@ -1003,11 +1055,14 @@ def _apply_alone(run: _Run, candidate: Path, *, rollback_on_failure: bool) -> Up
                 ctx.stack.start_services(held, run.journal.profiles)
             except UpgradeError as start_exc:
                 outcome += f", but scheduled runs are still held: {start_exc}"
+        if isinstance(exc, KeyboardInterrupt):
+            raise UpgradeError(f"the upgrade was stopped ({outcome})") from exc
         raise _as_upgrade_error(exc, outcome) from exc
 
     try:
         _forward(run, candidate)
     except Exception as exc:
+        steps.went_wrong()
         run.journal.state = "failed"
         run.journal.error = str(exc)
         run.save()
@@ -1536,6 +1591,7 @@ def _rollback_upgrade(ctx: UpgradeContext, token: str, *, confirm: str) -> Upgra
 def _rollback(run: _Run) -> None:
     ctx, plan, journal = run.ctx, run.plan, run.journal
     assert ctx.stack is not None and ctx.backups is not None
+    steps.no_way_back()
     run.step("rollback-stop", "Stopping the stack")
     ctx.stack.stop_all()
     run.step("rollback-files", "Restoring the package lock and generated files")
@@ -1908,6 +1964,9 @@ class PhloBackups:
             progress=self.progress,
             **(options or {}),
         )
+
+    def steps(self, *, running: bool) -> list[str]:
+        return self._module().steps_of_backup(running=running)
 
     def reload(self, root: Path, backup_id: str, reload: DataReload) -> dict[str, Any]:
         return reload.reload(root, backup_id, self.progress)

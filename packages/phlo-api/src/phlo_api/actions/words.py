@@ -167,6 +167,7 @@ CHANGES: dict[str, About] = {
     "v1_report_delete": About("Delete a report", ends=True),
     # The lakehouse's computer
     "v1_host_helper_start": About("Start phlo's helper", always_asks=True),
+    "v1_host_job_stop": About("Stop what the lakehouse's computer is doing", ends=True),
 }
 
 #: Routes that take a body and still change nothing, so nobody has to approve them.

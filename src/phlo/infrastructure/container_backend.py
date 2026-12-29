@@ -41,6 +41,7 @@ from phlo.config.project_secrets import (
     secrets_form,
     service_secrets,
 )
+from phlo.hostjobs import steps
 from phlo.infrastructure.container_activity import (
     ContainerDetail,
     ContainerEvent,
@@ -994,15 +995,23 @@ def wait_for_healthy_services(
     exited successfully.
     """
     deadline = _monotonic() + timeout
+    said: set[str] = set()
     while True:
         statuses = backend.project_service_statuses(project_name, deadline=_monotonic() + 30)
-        ready = {
+        finished = {
             status.service
             for status in statuses
-            if (status.state == "running" and status.health in (None, "", "healthy"))
-            or (status.state == "exited" and status.exit_code == 0)
+            if status.state == "exited" and status.exit_code == 0
+        }
+        ready = finished | {
+            status.service
+            for status in statuses
+            if status.state == "running" and status.health in (None, "", "healthy")
         }
         pending = set(services) - ready
+        for name in sorted(set(services) & ready - said):
+            steps.service(name, "finished" if name in finished else "ready")
+        said |= ready
         if not pending or _monotonic() >= deadline:
             return sorted(pending)
         time.sleep(3)

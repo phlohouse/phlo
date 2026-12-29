@@ -15,13 +15,14 @@ import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 from fastapi import APIRouter, Query, Request
 from phlo.alerts import OBSERVATORY, alerts_by_hand, alerts_setting
 from phlo.config.env import load_project_env
 from phlo.hostjobs import health, store, usage
-from phlo.hostjobs.helper import JOB_ENV
+from phlo.hostjobs.going import Going, how_far
+from phlo.hostjobs.helper import JOB_ENV, can_stop
 from phlo.hostjobs.kinds import KINDS, UnknownHostJob, checked, kind_of, shown
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDiscovery
@@ -69,7 +70,7 @@ class HostJob(WireModel):
     details: dict[str, Any]
     asked_by: str
     asked_at: datetime
-    state: Literal["waiting", "running", "done", "failed", "refused", "interrupted"]
+    state: store.State
     started_at: datetime | None
     finished_at: datetime | None
     # It is not over, and nobody is there to finish it: the helper on the host is gone.
@@ -77,6 +78,8 @@ class HostJob(WireModel):
     # Why it did not work, in the command's own words.
     said: str | None
     result: Any
+    # Its steps and how far it is. In a list only for what is not over yet.
+    going: Going | None
 
 
 class HostJobs(WireModel):
@@ -211,7 +214,9 @@ class NewHostJob(WireModel):
     details: dict[str, Any] = Field(default_factory=dict)
 
 
-def job_wire(job: store.Job, helper: store.HelperState | None) -> dict[str, Any]:
+def job_wire(
+    job: store.Job, helper: store.HelperState | None, going: Going | None = None
+) -> dict[str, Any]:
     try:
         title = kind_of(job.kind).title
     except UnknownHostJob:
@@ -221,7 +226,17 @@ def job_wire(job: store.Job, helper: store.HelperState | None) -> dict[str, Any]
         **job.model_dump(exclude={"version"}),
         "title": title,
         "left_alone": job.state not in store.OVER and not there,
+        "going": going,
     }
+
+
+def jobs_wire(root: Path, limit: int) -> list[dict[str, Any]]:
+    """The latest requests, and how far those are that are not over."""
+    helper, jobs = store.helper_state(root), store.recent(root, max(limit, 50))
+    return [
+        job_wire(job, helper, None if job.state in store.OVER else how_far(root, job, jobs))
+        for job in jobs[:limit]
+    ]
 
 
 @router.get("/host-services", response_model=HostServices)
@@ -305,15 +320,13 @@ async def v1_host_jobs(
     require_scope(request, "admin")
     root = project_root()
     state, jobs = await asyncio.gather(
-        asyncio.to_thread(store.helper_state, root), asyncio.to_thread(store.recent, root, limit)
+        asyncio.to_thread(store.helper_state, root),
+        asyncio.to_thread(jobs_wire, root, limit),
     )
-    return {
-        "helper": _helper(state),
-        "items": [job_wire(job, state) for job in jobs],
-    }
+    return {"helper": helper_wire(state), "items": jobs}
 
 
-def _helper(state: store.HelperState | None) -> dict[str, Any]:
+def helper_wire(state: store.HelperState | None) -> dict[str, Any]:
     return {
         "running": bool(state and state.is_there),
         "version": state.version if state else None,
@@ -348,7 +361,7 @@ async def v1_host_look(
     except UnknownHostJob as exc:
         raise UnprocessableInputError(str(exc)) from exc
     return {
-        "helper": _helper(state),
+        "helper": helper_wire(state),
         "seen_at": answer.finished_at if answer else None,
         "looking": looking,
         "said": answer.said if answer else None,
@@ -417,7 +430,7 @@ async def v1_host_helper_start(request: Request) -> dict[str, Any]:
     )
     if why := await asyncio.to_thread(_start_helper, root):
         raise ConflictError(f"phlo's helper did not start. {why}")
-    return _helper(await asyncio.to_thread(store.helper_state, root))
+    return helper_wire(await asyncio.to_thread(store.helper_state, root))
 
 
 async def require_helper() -> None:
@@ -514,4 +527,35 @@ async def v1_host_job(
         await _require_this_computer(request, auth)
     helper = await asyncio.to_thread(store.helper_state, root)
     printed = await asyncio.to_thread(store.lines, root, job.id, last)
-    return {**job_wire(job, helper), "lines": printed}
+    going = await asyncio.to_thread(how_far, root, job)
+    return {**job_wire(job, helper, going), "lines": printed}
+
+
+@router.post("/host-jobs/{job_id}/stop", response_model=HostJob, status_code=202)
+async def v1_host_job_stop(request: Request, job_id: str) -> dict[str, Any]:
+    """Stop a request that waits, or one that can put right what it began.
+
+    The command hears it as Ctrl-C, and ends within some seconds.
+    """
+    auth = require_scope(request, "admin")
+    enforce_rate_limit(auth["subject"], "host_jobs.stop")
+    root = project_root()
+    job = await asyncio.to_thread(store.find, root, job_id) if _ID.fullmatch(job_id) else None
+    if job is None:
+        raise NotFoundError("There is no such request.")
+    if not await asyncio.to_thread(can_stop, root, job):
+        raise ConflictError(
+            "This is over already."
+            if job.state in store.OVER
+            else "This cannot be stopped half way. It ends by itself."
+        )
+    audit_operation(
+        operation="host_jobs.stop",
+        target=job.kind,
+        dry_run=False,
+        auth=auth,
+        payload={"id": job_id},
+    )
+    await asyncio.to_thread(store.ask_to_stop, root, job.id)
+    helper = await asyncio.to_thread(store.helper_state, root)
+    return job_wire(job, helper, await asyncio.to_thread(how_far, root, job))

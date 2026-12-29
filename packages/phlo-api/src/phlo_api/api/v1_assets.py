@@ -3015,8 +3015,8 @@ async def _queue_wap_launch(
             requested_by=actor,
             request_id=str(request["idempotency_key"]),
             partition_key=partition,
-            # Selected assets share one partition definition (checked by the plan).
-            partitioned_keys=assets if partition else (),
+            # The run refuses a table that builds another part than is written here.
+            partitioned_keys=request.get("partitioned_assets", assets) if partition else (),
             tags={key: tags[key] for key in _WAP_REQUEST_TAGS if key in tags},
             environment=request.get("environment"),
         )
@@ -3262,9 +3262,15 @@ def _materialization_partition_keys(
         payload.from_time is not None or payload.to_time is not None
     ):
         raise HTTPException(status_code=422, detail="Time ranges are only valid in backfill mode.")
-    if any(node.get("partitionDefinition") != root.get("partitionDefinition") for node in nodes):
+    # A table without parts is built whole after the part it reads, whichever part that is.
+    # One with other parts has none that belongs to the part asked for.
+    if any(
+        node.get("partitionDefinition") not in (None, root.get("partitionDefinition"))
+        for node in nodes
+    ):
         raise HTTPException(
-            status_code=422, detail="Selected assets must share a partition definition."
+            status_code=422,
+            detail="A table built from this one is loaded in other parts. Update it on its own.",
         )
     return keys
 
@@ -3416,6 +3422,11 @@ async def _materialization_plan(
         "write_ref": write_ref,
         "ref_hash": ref_hash,
         "selected_assets": selected,
+        "partitioned_assets": [
+            "/".join(node["assetKey"]["path"])
+            for node in nodes
+            if node.get("partitionDefinition") is not None
+        ],
         "job_name": job_name,
         "job_snapshot_id": job["pipelineSnapshotId"],
         "op_versions": [node.get("opVersion") for node in nodes],
@@ -3463,6 +3474,7 @@ async def _launch_plan_runs(
                     "partition_key": run["partition_key"],
                     "run_config": run["run_config"],
                     "asset_selection": plan["selected_assets"],
+                    "partitioned_assets": plan["partitioned_assets"],
                     "repository_location_name": plan["location"],
                     "repository_name": plan["repository"],
                     "idempotency_key": child_key,
@@ -3686,6 +3698,7 @@ async def v1_asset_backfill(
         "environment": env,
         "phlo/ref": target.nessie_ref,
         "phlo/job": payload.job_name,
+        "phlo/actor": auth["subject"],
         "phlo/selection": payload.selection,
     }
 

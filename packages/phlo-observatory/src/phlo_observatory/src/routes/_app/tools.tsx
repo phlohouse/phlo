@@ -65,11 +65,10 @@ function ToolsPage() {
   const { look, host, change } = Route.useLoaderData()
   const { env, pick } = Route.useSearch()
   const { open, back } = usePick(pick)
-  const [busy, setBusy] = React.useState(false)
   const tools = inOrder(look)
   const picking = usePicked(tools, ({ name }) => name, pick, open)
   const looking = look?.looking || change?.looking
-  useRefresh(looking ? 2 : 30, look !== null && !busy)
+  useRefresh(looking ? 2 : 30, look !== null)
   return (
     <>
       <PageHeader
@@ -82,7 +81,7 @@ function ToolsPage() {
           picked={pick !== undefined}
           list={
             <>
-              <ListTop look={look} host={host} busy={busy} />
+              <ListTop look={look} host={host} />
               <Listing look={look} picked={picking.id} onPick={open} />
               <Elsewhere env={env} />
             </>
@@ -95,7 +94,6 @@ function ToolsPage() {
                 tool={picking.row}
                 change={change}
                 helperRuns={look.helper.running}
-                onBusy={setBusy}
                 previous={picking.previous}
                 next={picking.next}
                 onBack={back}

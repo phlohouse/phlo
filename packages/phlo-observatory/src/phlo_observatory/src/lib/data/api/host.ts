@@ -6,6 +6,7 @@ import {
   aboutThePage,
   environmentSchema,
   optionalRead,
+  orNotFound,
   phloApi,
 } from './client'
 
@@ -16,6 +17,56 @@ export const fileChangeSchema = z.object({
   after: z.string(),
 })
 export type FileChange = z.infer<typeof fileChangeSchema>
+
+export const stepStateSchema = z.enum([
+  'worked',
+  'running',
+  'failed',
+  'stopped',
+  'coming',
+  'not_reached',
+])
+export type StepState = z.infer<typeof stepStateSchema>
+
+const goingSchema = z.object({
+  steps: z.array(
+    z.object({
+      name: z.string(),
+      about: z.string().nullable(),
+      state: stepStateSchema,
+      started_at: z.string().nullable(),
+      seconds: z.number().nullable(),
+      /** How long it took the last time. */
+      usual_seconds: z.number().nullable(),
+    }),
+  ),
+  services: z.array(
+    z.object({
+      name: z.string(),
+      state: z.enum([
+        'downloading',
+        'stopping',
+        'stopped',
+        'starting',
+        'ready',
+        'finished',
+        'failed',
+      ]),
+      at: z.string(),
+    }),
+  ),
+  fetched_bytes: z.number().nullable(),
+  fetching_bytes: z.number().nullable(),
+  /** Whether these are all its steps, so that they can be counted. */
+  all_known: z.boolean(),
+  /** From 0 to 1. Null when nothing says how much there is to do. */
+  share: z.number().nullable(),
+  usual_seconds: z.number().nullable(),
+  can_stop: z.boolean(),
+  /** Someone asked for that, and it is not over yet. */
+  stopping: z.boolean(),
+})
+export type Going = z.infer<typeof goingSchema>
 
 export const jobSchema = z.object({
   id: z.string(),
@@ -31,6 +82,7 @@ export const jobSchema = z.object({
     'failed',
     'refused',
     'interrupted',
+    'stopped',
   ]),
   started_at: z.string().nullable(),
   finished_at: z.string().nullable(),
@@ -38,6 +90,8 @@ export const jobSchema = z.object({
   left_alone: z.boolean(),
   said: z.string().nullable(),
   result: z.json(),
+  /** Left out in lists for what is over. */
+  going: goingSchema.nullable(),
 })
 export type HostJob = z.infer<typeof jobSchema>
 
@@ -46,7 +100,7 @@ export const jobWithLinesSchema = jobSchema.extend({
 })
 export type HostJobWithLines = z.infer<typeof jobWithLinesSchema>
 
-const helperSchema = z.object({
+export const helperSchema = z.object({
   running: z.boolean(),
   version: z.string().nullable(),
 })
@@ -237,8 +291,36 @@ export const startHelper = createServerFn({ method: 'POST' })
     phloApi('api/v1/host-helper', helperSchema, { env, body: {} }),
   )
 
+const oneJob = inEnv.extend({ id: z.string().regex(/^[0-9a-f]{32}$/) })
+
+/** Asks it to stop. It is over a moment later, and says then how it left things. */
+export const stopHostJob = createServerFn({ method: 'POST' })
+  .validator(oneJob)
+  .handler(({ data: { env, id } }) =>
+    phloApi(`api/v1/host-jobs/${id}/stop`, jobSchema, {
+      env,
+      body: {},
+      headers: aboutThePage(),
+    }),
+  )
+
+/** For the page of one request. Null for someone who may not see it. */
+export const getHostJobPage = createServerFn({ method: 'GET' })
+  .validator(inEnv.extend({ id: z.string() }))
+  .handler(({ data: { env, id } }) =>
+    forAdmins(
+      orNotFound(
+        phloApi(
+          `api/v1/host-jobs/${encodeURIComponent(id)}?last=1000`,
+          jobWithLinesSchema,
+          { env, headers: aboutThePage() },
+        ),
+      ),
+    ),
+  )
+
 export const getHostJob = createServerFn({ method: 'GET' })
-  .validator(inEnv.extend({ id: z.string().regex(/^[0-9a-f]{32}$/) }))
+  .validator(oneJob)
   .handler(({ data: { env, id } }) =>
     phloApi(`api/v1/host-jobs/${id}?last=1000`, jobWithLinesSchema, {
       env,

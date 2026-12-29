@@ -75,6 +75,7 @@ from phlo.config.project_secrets import (
     secrets_form,
     update_project_secrets,
 )
+from phlo.hostjobs import steps
 from phlo.logging import get_logger
 from phlo.plugins.compose.beside_processes import never_in_container
 from phlo.plugins.compose.env import missing_generated_secrets, update_env_settings
@@ -260,7 +261,9 @@ def _wait_for_services_ready(
     deadline = _readiness_monotonic() + timeout_seconds
     latest: list[ServiceStatus] = []
     waiting = service_names
+    ready: set[str] = set()
     has_observation = False
+    steps.step("Wait until they answer")
     while True:
         # Do not replace the last observed state with a no-budget inspection
         # after polling has already reached the readiness deadline.
@@ -286,6 +289,12 @@ def _wait_for_services_ready(
                 has_healthcheck=service in healthcheck_services,
             )
         ]
+        for name in sorted(set(service_names) - set(waiting) - ready):
+            job = name in completed_successfully_services
+            steps.service(name, "finished" if job else "ready")
+        ready = set(service_names) - set(waiting)
+        if waiting:
+            steps.part(f"Waiting for {', '.join(sorted(waiting))}")
         if not waiting:
             return sorted(service_names)
         if _readiness_monotonic() >= deadline:
@@ -915,6 +924,7 @@ def start_cmd(
     try:
         if not skip_docker_compose:
             # A start replaces the containers whose configuration changed.
+            steps.step("Start the services")
             with Asked("start", docker_service_names):
                 result = run_command(cmd, check=False, capture_output=False)
             if result.returncode != 0:

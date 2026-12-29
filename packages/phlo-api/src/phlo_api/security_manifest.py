@@ -265,6 +265,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         (
             "v1_host_helper_start",
             "v1_host_job_ask",
+            "v1_host_job_stop",
             "v1_terminal_open",
             "v1_terminal_output",
             "v1_terminal_input",
@@ -444,6 +445,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_activity_runs",
             "v1_activity_logs",
             "v1_activity_upcoming",
+            "v1_work",
             "v1_activity_tables",
         ),
         action=CanonicalAction.RUN_READ.value,

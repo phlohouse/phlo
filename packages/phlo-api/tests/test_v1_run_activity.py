@@ -456,6 +456,30 @@ def test_a_run_tells_its_story_and_its_lines(lakehouse) -> None:
     assert _get(http, "runs/s0/lines?q=asking")["matching"] == 1
 
 
+def test_a_table_that_is_tried_again_is_not_failed_while_that_goes_on(lakehouse) -> None:
+    http, house = lakehouse
+    house.ran("s0", "shop_0", 2, failed=DOWN.format("0"))
+    house.runs[-1] = replace(house.runs[-1], status="STARTED", ended_at=None)
+    # Between two tries it says what went wrong.
+    [table] = _get(http, "runs/s0/story")["tables"]
+    assert (table["state"], table["finished_at"] is None) == ("failed", False)
+    began = {
+        "event_id": "s0-again",
+        "event": "work.started",
+        "outcome": "success",
+        "severity": "info",
+        "started_at": _stamp(NOW),
+        "observed_at": _stamp(NOW),
+        "attributes": {"kind": "step", "name": "shop_0"},
+        "correlation": {"run_id": "s0", "span_id": "again", "asset_key": "shop_0"},
+    }
+    drain = journal.RunJournalDrain(house.root, session="s0-again")
+    drain.emit_raw([json.dumps(began).encode()])
+    drain.close()
+    [table] = _get(http, "runs/s0/story")["tables"]
+    assert (table["state"], table["finished_at"], table["reason"]) == ("running", None, None)
+
+
 @pytest.mark.parametrize(
     ("tags", "by"),
     [

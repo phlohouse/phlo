@@ -18,6 +18,7 @@ const usual = {
 
 const room = {
   lg: {
+    usual: '',
     first: '@two/page:grid-cols-[var(--sized)_0px_minmax(0,1fr)]',
     last: '@two/page:grid-cols-[minmax(0,1fr)_0px_var(--sized)]',
     line: '@two/page:border-r @two/page:border-line',
@@ -25,6 +26,7 @@ const room = {
     drags: '@two/page:block -translate-x-[0.5px]',
   },
   xl: {
+    usual: '@5xl/page:[--usual:340px] @7xl/page:[--usual:400px]',
     first: '@5xl/page:grid-cols-[var(--sized)_0px_minmax(0,1fr)]',
     last: '@5xl/page:grid-cols-[minmax(0,1fr)_0px_var(--sized)]',
     line: '@5xl/page:border-r @5xl/page:border-line',
@@ -33,12 +35,61 @@ const room = {
   },
 }
 
+/** On a small screen: one of the two at a time, or both below each other. */
+const small = {
+  one: {
+    both: 'grid',
+    list: 'min-h-0 overflow-y-auto',
+    detail: 'min-h-0 overflow-y-auto',
+  },
+  stacked: {
+    both: 'flex flex-col overflow-y-auto @two/page:grid @two/page:overflow-hidden',
+    list: 'shrink-0',
+    detail: 'shrink-0 border-line @max-two/page:border-t',
+  },
+}
+
+/** What was picked, after the line that sets how wide it is. */
+function Detail({
+  name,
+  last,
+  drags,
+  className,
+  children,
+}: {
+  name: string
+  last: boolean
+  drags: string
+  className: string
+  children: React.ReactNode
+}) {
+  return (
+    <>
+      <ResizeLine
+        name={`split-${name}`}
+        label={last ? 'Width of the details' : 'Width of the list'}
+        sizes={last ? 'after' : 'before'}
+        className={drags}
+      />
+      <div
+        className={cn(
+          '@container min-w-0 flex-col @two/page:min-h-0 @two/page:overflow-y-auto',
+          className,
+        )}
+      >
+        {children}
+      </div>
+    </>
+  )
+}
+
 /** The two panes. Each scrolls by itself, so the list stays where it was. */
 export function Split({
   name,
   list,
   detail,
   picked,
+  stacks = false,
   side = 'list',
   from = 'lg',
 }: {
@@ -49,6 +100,8 @@ export function Split({
   detail?: React.ReactNode
   /** Someone picked it, so a small screen shows it instead of the list. */
   picked: boolean
+  /** The two belong together, so a small screen shows them below each other. */
+  stacks?: boolean
   /**
    * Which of the two keeps its width while the other takes the rest. A `slim` list does not
    * grow on a wide screen, for a page with a lot to show beside it.
@@ -59,14 +112,14 @@ export function Split({
 }) {
   const both = room[from]
   const last = side === 'detail'
+  const parts = stacks ? small.stacked : small.one
   return (
     <div
       className={cn(
-        'grid min-h-0 flex-1',
+        'min-h-0 flex-1',
+        parts.both,
         detail && [usual[side], last ? both.last : both.first],
-        from === 'xl' &&
-          last &&
-          '@5xl/page:[--usual:340px] @7xl/page:[--usual:400px]',
+        last && both.usual,
       )}
       style={sized(`split-${name}`, {
         least: '260px',
@@ -76,30 +129,26 @@ export function Split({
     >
       <div
         className={cn(
-          'min-h-0 min-w-0 flex-col overflow-y-auto',
+          'min-w-0 flex-col @two/page:min-h-0 @two/page:overflow-y-auto',
+          parts.list,
           detail && both.line,
-          picked && detail ? cn('hidden', both.shows) : 'flex',
+          picked && detail && !stacks ? cn('hidden', both.shows) : 'flex',
         )}
       >
         {list}
       </div>
       {detail ? (
-        <ResizeLine
-          name={`split-${name}`}
-          label={last ? 'Width of the details' : 'Width of the list'}
-          sizes={last ? 'after' : 'before'}
-          className={both.drags}
-        />
-      ) : null}
-      {detail ? (
-        <div
+        <Detail
+          name={name}
+          last={last}
+          drags={both.drags}
           className={cn(
-            '@container min-h-0 min-w-0 flex-col overflow-y-auto',
-            picked ? 'flex' : cn('hidden', both.shows),
+            parts.detail,
+            picked || stacks ? 'flex' : cn('hidden', both.shows),
           )}
         >
           {detail}
-        </div>
+        </Detail>
       ) : null}
     </div>
   )
@@ -409,7 +458,7 @@ export function Line({
   children: React.ReactNode
 }) {
   return (
-    <li className="flex min-h-6 min-w-0 items-center gap-2 lg:min-h-5">
+    <li className="flex break-inside-avoid min-h-6 min-w-0 items-center gap-2 lg:min-h-5">
       {mark}
       {/* The name gives way first, down to a readable width. Then the value does. */}
       <span

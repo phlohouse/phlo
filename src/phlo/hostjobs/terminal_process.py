@@ -102,9 +102,11 @@ class _Said:
 
 def _environment(terminal: terminals.Terminal) -> dict[str, str]:
     from phlo.hostjobs.helper import JOB_ENV
+    from phlo.hostjobs.steps import STEPS_ENV
 
     # What someone types here is not a job of the helper.
-    kept = {name: value for name, value in os.environ.items() if name not in {JOB_ENV, "NO_COLOR"}}
+    left_out = {JOB_ENV, STEPS_ENV, "NO_COLOR"}
+    kept = {name: value for name, value in os.environ.items() if name not in left_out}
     here = str(Path(sys.executable).parent)
     path = kept.get("PATH", os.defpath)
     return {

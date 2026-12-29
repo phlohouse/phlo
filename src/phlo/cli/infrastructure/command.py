@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from subprocess import CompletedProcess
 
 from phlo.exceptions import redact_sensitive_text
+from phlo.hostjobs import steps
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
@@ -110,15 +111,19 @@ def run_command(
         capture_output=capture_output,
     )
 
-    result = subprocess.run(
-        list(cmd),
-        capture_output=capture_output,
-        text=capture_output,
-        timeout=timeout_seconds,
-        cwd=cwd,
-        env=None if env is None else dict(env),
-        check=False,
-    )
+    if not capture_output and steps.followed(cmd):
+        # Read only commands capture, and those say nothing about services.
+        result = steps.run_followed(cmd, timeout=timeout_seconds, cwd=cwd, env=env)
+    else:
+        result = subprocess.run(
+            list(cmd),
+            capture_output=capture_output,
+            text=capture_output,
+            timeout=timeout_seconds,
+            cwd=cwd,
+            env=None if env is None else dict(env),
+            check=False,
+        )
     stdout = result.stdout or ""
     stderr = result.stderr or ""
     if check and result.returncode != 0:
