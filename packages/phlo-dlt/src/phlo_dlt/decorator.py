@@ -23,7 +23,7 @@ See Also:
 Example:
     ```python
     from phlo_dlt import phlo_ingestion
-    from workflows.schemas.raw import UserSchema
+    from domains.raw.schemas import UserSchema
 
     @phlo_ingestion(
         table_name="users",
@@ -263,7 +263,7 @@ def _resolve_table_store_capability(context: RuntimeContext) -> tuple[Any, str]:
             message="Multiple table_store providers are installed but none was selected",
             suggestions=[
                 f'Set PHLO_DEFAULT_CAPABILITIES={{"table_store": "{available[0]}"}}',
-                "Or set workflow tag phlo/capability/table_store=<provider>",
+                "Or set pipeline tag phlo/capability/table_store=<provider>",
                 'Or set asset capability_overrides={"table_store": "<provider>"}',
             ],
         )
@@ -487,7 +487,7 @@ def phlo_ingestion(
         ```python
         from phlo_dlt import phlo_ingestion
         from dlt.sources.rest_api import rest_api
-        from workflows.schemas.raw import UserSchema
+        from domains.raw.schemas import UserSchema
 
         @phlo_ingestion(
             table_name="users",

@@ -9,7 +9,7 @@
   catalogue does not answer for a while
 - phlo: let `--wait` and `phlo backfill` wait on when the catalogue refuses a publication that phlo
   tries again
-- phlo: keep the place in line of a `phlo materialize` whose computer slept, and never start one
+- phlo: keep the place in line of a `phlo run` whose computer slept, and never start one
   queued launch twice
 - phlo: show in `phlo wap list` every run that was not published, with its reason, and let
   `phlo wap discard` delete a run whatever holds it

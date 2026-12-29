@@ -36,7 +36,7 @@ def _plan(project: Path, model: str = "trial_modalities", sql: str = SQL, about:
 
 @pytest.fixture
 def project(tmp_path: Path) -> Path:
-    dbt = tmp_path / "workflows/transforms/dbt"
+    dbt = tmp_path / "dbt"
     (dbt / "models/sources").mkdir(parents=True)
     (dbt / "dbt_project.yml").write_text("name: demo\n")
     (dbt / "models/stg_trials.sql").write_text("select 1")
@@ -89,13 +89,13 @@ def test_the_first_model_starts_a_dbt_project(tmp_path: Path) -> None:
     (tmp_path / "phlo.yaml").write_text("name: my-lake\n")
     provider = DbtTransformationProvider()
     paths = [file.path for file in _plan(tmp_path)]
-    assert provider.get_model_folders(tmp_path) == [tmp_path / "workflows/transforms/dbt/models"]
-    assert not (tmp_path / "workflows").exists()
+    assert provider.get_model_folders(tmp_path) == [tmp_path / "dbt/models"]
+    assert not (tmp_path / "domains").exists()
 
-    provider.before_models(tmp_path, ["transforms/gold/other.sql"])
-    assert not (tmp_path / "workflows").exists()
+    provider.before_models(tmp_path, ["domains/shared/transform/gold/other.sql"])
+    assert not (tmp_path / "domains").exists()
     provider.before_models(tmp_path, paths)
-    made = tmp_path / "workflows/transforms/dbt/dbt_project.yml"
+    made = tmp_path / "dbt/dbt_project.yml"
     assert "name: my_lake" in made.read_text()
     assert (made.parent / "models").is_dir()
 
@@ -105,15 +105,15 @@ def test_the_first_model_starts_a_dbt_project(tmp_path: Path) -> None:
 
 
 def test_a_dbt_project_in_another_place_gets_no_second_one_beside_it(tmp_path: Path) -> None:
-    other = tmp_path / "workflows/shop/transforms/dbt"
+    other = tmp_path / "domains/shop/transform/dbt"
     other.mkdir(parents=True)
     (other / "dbt_project.yml").write_text("name: shop\n")
-    with pytest.raises(ModelPromotionInvalid, match="workflows/shop/transforms/dbt"):
+    with pytest.raises(ModelPromotionInvalid, match="domains/shop/transform/dbt"):
         _plan(tmp_path)
 
 
 def test_only_tables_of_the_lakehouse_become_refs(project: Path) -> None:
-    (project / "workflows/transforms/dbt/models/orders.sql").write_text("select 1")
+    (project / "dbt/models/orders.sql").write_text("select 1")
 
     def body(sql: str) -> str:
         return " ".join(_plan(project, sql=sql)[0].content.split("\n\n", 1)[1].split())
@@ -151,7 +151,7 @@ def test_braces_in_a_query_are_no_template_of_dbt(project: Path) -> None:
 
 
 def test_only_what_dbt_builds_becomes_a_ref(project: Path) -> None:
-    dbt = project / "workflows/transforms/dbt"
+    dbt = project / "dbt"
     for name in ("orders", "dim_v2", "sales"):
         (dbt / f"models/{name}.sql").write_text("select 1")
 

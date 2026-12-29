@@ -29,25 +29,25 @@ def author_csv_table(project_root: Path, values: dict[str, Any]) -> dict[str, An
     """Write a new table's description and the module that loads it."""
     spec = CsvTable.model_validate(values["csv_table"])
     contract = contract_path(spec.table)
-    workflow = contract.with_suffix(".py")
+    pipeline = contract.with_suffix(".py")
     source = (
         f'"""{spec.table}: every CSV file in {spec.folder}. {contract.name} says how."""\n\n'
         "from phlo_dlt.csv_table import csv_table\n\n"
         "csv_table(__file__)\n"
     )
-    for relative in (contract, workflow):
+    for relative in (contract, pipeline):
         if (project_root / relative).exists():
             raise FileExistsError(f"{relative} is already there.")
     (project_root / contract).parent.mkdir(parents=True, exist_ok=True)
     # The module comes last: it is what the orchestrator loads, and it reads the other.
     (project_root / contract).write_text(contract_text(spec), encoding="utf-8")
-    (project_root / workflow).write_text(source, encoding="utf-8")
+    (project_root / pipeline).write_text(source, encoding="utf-8")
     return {
-        "workflow_type": "ingestion",
+        "pipeline_type": "ingestion",
         "provider": "dlt",
         "domain": "files",
         "table": spec.table,
-        "files": [str(contract), str(workflow)],
+        "files": [str(contract), str(pipeline)],
         "next_steps": [],
         "metadata": {"asset_id": f"dlt_{spec.table}"},
     }
@@ -66,7 +66,7 @@ def csv_table(module: str) -> None:
     from phlo_dlt.decorator import phlo_ingestion
 
     path = Path(module).with_suffix(".yml").resolve()
-    root = path.parents[2]
+    root = path.parents[3]  # domains/files/ingest/<name>.yml
     spec = read_contract(path)
     annotations: dict[str, Any] = {ROW_KEY: str}
     fields: dict[str, Any] = {"__annotations__": annotations}

@@ -124,7 +124,7 @@ hooks:
       environment: &connection
         SUPERSET_DATABASE_NAME: "{{sql_endpoint.database?}}"
         SUPERSET_DATABASE_URI: "{{sql_endpoint.uri}}"
-    # Datasets with the project's metrics, when it has a semantic/ folder.
+    # Datasets with the project's metrics, when it has any.
     - name: publish-semantic-models
       command:
         - python

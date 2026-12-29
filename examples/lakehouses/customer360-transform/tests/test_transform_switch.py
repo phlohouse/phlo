@@ -13,7 +13,7 @@ from phlo_transform.assets import has_dbt_project, provider_is_active
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
-# Asset keys selected by workflows/schedules/customer360.py. Both providers
+# Asset keys selected by domains/shared/schedules/customer360.py. Both providers
 # must emit these names, or switching engines would break the schedules.
 SCHEDULE_ASSET_KEYS = {
     "sling_c360_customers",
@@ -93,7 +93,7 @@ def test_schedule_keys_are_the_dbt_model_names() -> None:
 
     dbt_models = {
         path.stem
-        for path in (PROJECT_ROOT / "workflows").glob("*/models/*.sql")
+        for path in (PROJECT_ROOT / "domains").glob("*/transform/*.sql")
         if path.parent.name == "models"
     }
     scheduled_models = SCHEDULE_ASSET_KEYS - INGESTION_ASSET_KEYS

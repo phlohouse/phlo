@@ -1,6 +1,6 @@
 """Read ``${NAME}`` references from the environment, then the project's secrets.
 
-Credentials never sit in workflow code: a source names them as ``${NAME}``
+Credentials never sit in pipeline code: a source names them as ``${NAME}``
 and phlo reads them when the run starts. Inside a phlo container the
 project's secrets are mounted as a file that :func:`read_project_secrets`
 reads; on the host it reads the project's secrets store. A reference that

@@ -26,7 +26,7 @@ This package is **fully auto-configured**:
 
 | Feature                 | How It Works                                              |
 | ----------------------- | --------------------------------------------------------- |
-| **Check Discovery**     | Quality workflows auto-discovered in `workflows/quality/` |
+| **Check Discovery**     | Checks found in `domains/`                              |
 | **Event Emission**      | Emits `quality.result` events to HookBus                  |
 | **Adapter Integration** | Checks translate into orchestrator-native checks via adapters |
 | **Alerting**            | Failed checks auto-routed to alerting destinations        |
@@ -61,11 +61,11 @@ def validate_users():
 
 ```bash
 # Checks run with the asset they are about
-phlo materialize users
+phlo run users
 
 # See the schemas, and check one
 phlo schema list
-phlo schema validate workflows/schemas/users.py
+phlo schema validate domains/users/schemas.py
 ```
 
 ## Built-in Checks

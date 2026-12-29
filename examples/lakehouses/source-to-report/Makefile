@@ -16,7 +16,7 @@ stack:
 	uv run phlo services init --force --no-dev
 	uv run phlo services start --build
 	uv run phlo doctor
-	uv run phlo materialize --select "*" --partition 2025-12-31
+	uv run phlo run --select "*" --partition 2025-12-31
 
 verify-stack:
 	uv run python scripts/verify_stack.py

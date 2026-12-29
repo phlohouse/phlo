@@ -11,6 +11,6 @@
 ### Fixed
 - phlo-mcp: a refused environment points at `list_environments` instead of only saying "access denied"
 - phlo: `phlo services add phlo-api` on a puddle gives an API that answers, also without Observatory
-- phlo-api: a refused workflow, held-run decision, branch change or rollback no longer blocks the next attempt
+- phlo-api: a refused pipeline, held-run decision, branch change or rollback no longer blocks the next attempt
 - phlo-api: branch changes on a stack without branches are refused with the reason; a pond created branches that held nothing
 - phlo-api: when a backend fails, the API's log says what it answered

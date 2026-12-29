@@ -5,7 +5,7 @@ database through Sling and exercises every replication mode the platform
 supports. It exists to answer one question: do full-refresh, incremental, and
 snapshot replications coexist predictably when the source mutates under them?
 
-The project owns its uv environment, deterministic fixtures, workflow
+The project owns its uv environment, deterministic fixtures, pipeline
 configuration, and local source database. It does not depend on another
 example's runtime state.
 
@@ -24,12 +24,12 @@ example's runtime state.
 
 ```text
 scripts/                              deterministic fixtures and source seeding
-workflows/sources/commerce_postgres/  six Sling replication streams
-workflows/domains/customers/          customer snapshot contract checks
-workflows/domains/orders/             reconciliation and watermark checks
-workflows/schemas/                    Pandera contracts for replicated tables
-workflows/schedules/                  five Dagster jobs and schedules
-workflows/transforms/dbt/             central dbt models, sources, tests
+domains/commerce/ingest/commerce_postgres/  six Sling replication streams
+domains/customers/          customer snapshot contract checks
+domains/orders/             reconciliation and watermark checks
+domains/commerce/schemas.py                    Pandera contracts for replicated tables
+domains/commerce/schedules/                  five Dagster jobs and schedules
+dbt/             central dbt models, sources, tests
 tests/                                fast deterministic contract/failure tests
 ```
 
@@ -52,7 +52,7 @@ uv run ruff check .
 ```bash
 docker compose up -d commerce-postgres
 uv run python scripts/seed_postgres.py --stage base
-uv run phlo workflow check workflows/sources/commerce_postgres/__init__.py
+uv run phlo pipeline check domains/commerce/ingest/commerce_postgres/__init__.py
 ```
 
 Start the platform and replicate:
@@ -68,30 +68,30 @@ uv run phlo dbt compile
 Materialize the initial replication through Phlo — not Sling directly:
 
 ```bash
-uv run phlo materialize sling_commerce_products
-uv run phlo materialize sling_commerce_config
-uv run phlo materialize sling_commerce_orders
-uv run phlo materialize sling_commerce_order_lines
-uv run phlo materialize sling_commerce_payments
-uv run phlo materialize sling_commerce_customers
+uv run phlo run sling_commerce_products
+uv run phlo run sling_commerce_config
+uv run phlo run sling_commerce_orders
+uv run phlo run sling_commerce_order_lines
+uv run phlo run sling_commerce_payments
+uv run phlo run sling_commerce_customers
 ```
 
 Then prove that updates replicate without a reload:
 
 ```bash
 uv run python scripts/seed_postgres.py --stage update   # mutate the source
-uv run phlo materialize sling_commerce_orders           # picks up only newer rows
-uv run phlo materialize sling_commerce_payments
-uv run phlo materialize sling_commerce_customers        # snapshot keeps history
+uv run phlo run sling_commerce_orders           # picks up only newer rows
+uv run phlo run sling_commerce_payments
+uv run phlo run sling_commerce_customers        # snapshot keeps history
 ```
 
 And build the marts:
 
 ```bash
-uv run phlo materialize customer_dimension
-uv run phlo materialize order_lifecycle_facts
-uv run phlo materialize daily_revenue_mart
-uv run phlo materialize payment_reconciliation
+uv run phlo run customer_dimension
+uv run phlo run order_lifecycle_facts
+uv run phlo run daily_revenue_mart
+uv run phlo run payment_reconciliation
 ```
 
 The source connection defaults to

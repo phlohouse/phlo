@@ -12,7 +12,7 @@ The exact rules of the options you can give to `@phlo.ingest.dlt` and `@phlo.ing
 | [`pii`](#hide-personal-data-as-it-is-loaded) | Hide or drop personal data before it is stored. |
 | [`retention`](#delete-old-rows) | Delete rows after a time. |
 
-A wrong option raises `PhloConfigError` when Phlo reads your workflow, before anything is loaded. An option that your table format cannot do fails before the source is read. Phlo never ignores one silently.
+A wrong option raises `PhloConfigError` when Phlo reads your pipeline, before anything is loaded. An option that your table format cannot do fails before the source is read. Phlo never ignores one silently.
 
 | | dlt | Sling | Airbyte |
 | --- | --- | --- | --- |

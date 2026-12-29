@@ -21,28 +21,28 @@ import yaml
 from phlo_dlt import get_ingestion_assets
 from phlo_sling import get_sling_assets
 
-from scripts.generate_fixtures import generate
-from scripts.replay_server import serve
-from workflows.ingest import (  # noqa: F401 - registers regions asset
-    devices,  # noqa: F401 - import registers reference assets
-    evolution,
-    regions,
-)
-from workflows.ingest.corrections import read_corrections
-from workflows.ingest.readings import read_readings
-from workflows.quality.operational import (
+from domains.telemetry.checks.operational import (
     assert_duplicate_ratio_within_threshold,
     assert_event_date_matches_hour,
     assert_registered_devices_only,
     assert_sequence_monotonic,
 )
-from workflows.schedules import telemetry as telemetry_schedules
-from workflows.schemas.telemetry import (
+from domains.telemetry.ingest import (
+    devices,  # noqa: F401 - registers assets
+    evolution,
+    regions,  # noqa: F401 - registers assets
+)
+from domains.telemetry.ingest.corrections import read_corrections
+from domains.telemetry.ingest.postgres import streams  # noqa: F401 - registers sling asset
+from domains.telemetry.ingest.readings import read_readings
+from domains.telemetry.schedules import telemetry as telemetry_schedules
+from domains.telemetry.schemas import (
     RegionDirectorySchema,
     TelemetryCorrectionSchema,
     TelemetryReadingSchema,
 )
-from workflows.sources.postgres import streams  # noqa: F401 - registers sling asset
+from scripts.generate_fixtures import generate
+from scripts.replay_server import serve
 
 DAY = "2026-08-20"
 
@@ -271,36 +271,46 @@ def test_schedules_cover_four_cadences_and_default_to_stopped() -> None:
 
 
 def test_dbt_models_implement_dedup_repair_region_enrichment() -> None:
-    root = Path(__file__).resolve().parents[1] / "workflows"
+    root = Path(__file__).resolve().parents[1] / "domains"
 
-    dedup = (root / "normalize/models/telemetry_dedup.sql").read_text(encoding="utf-8")
+    dedup = (root / "telemetry/transform/normalize/telemetry_dedup.sql").read_text(encoding="utf-8")
     assert "row_number() over (" in dedup and "partition by r.message_id" in dedup
     assert "coalesce(c.corrected_temperature_c, v.temperature_c)" in dedup
     assert "v.ingested_from_hour > v.event_hour as arrived_late" in dedup
     assert "_phlo_ingested_at desc" in dedup
     assert "signal_quality_dbm" in dedup
 
-    stg_regions = (root / "normalize/models/stg_regions.sql").read_text(encoding="utf-8")
+    stg_regions = (root / "telemetry/transform/normalize/stg_regions.sql").read_text(
+        encoding="utf-8"
+    )
     assert "source('delta_raw', 'delta_regions')" in stg_regions
 
-    health = (root / "aggregate/models/device_health_hourly.sql").read_text(encoding="utf-8")
+    health = (root / "telemetry/transform/aggregate/device_health_hourly.sql").read_text(
+        encoding="utf-8"
+    )
     assert "group by device_id, site_id, event_hour" in health
-    fleet = (root / "aggregate/models/fleet_daily_summary.sql").read_text(encoding="utf-8")
+    fleet = (root / "telemetry/transform/aggregate/fleet_daily_summary.sql").read_text(
+        encoding="utf-8"
+    )
     assert "completeness_ratio" in fleet and "active_devices" in fleet
 
-    report = (root / "publish/models/site_daily_report.sql").read_text(encoding="utf-8")
+    report = (root / "telemetry/transform/publish/site_daily_report.sql").read_text(
+        encoding="utf-8"
+    )
     assert "ref('stg_sites')" in report and "ref('stg_regions')" in report
-    current = (root / "publish/models/device_health_current.sql").read_text(encoding="utf-8")
+    current = (root / "telemetry/transform/publish/device_health_current.sql").read_text(
+        encoding="utf-8"
+    )
     assert "row_number() over (partition by device_id order by event_hour desc)" in current
 
-    project = (root / "transforms/dbt/dbt_project.yml").read_text(encoding="utf-8")
-    assert '"../../normalize/models"' in project
-    assert '"../../aggregate/models"' in project
-    assert '"../../publish/models"' in project
-    sources = (root / "normalize/models/schema.yml").read_text(encoding="utf-8")
+    project = (root.parent / "dbt/dbt_project.yml").read_text(encoding="utf-8")
+    assert '"../domains/telemetry/transform/normalize"' in project
+    assert '"../domains/telemetry/transform/aggregate"' in project
+    assert '"../domains/telemetry/transform/publish"' in project
+    sources = (root / "telemetry/transform/normalize/schema.yml").read_text(encoding="utf-8")
     assert "phlo_asset_key: dlt_telemetry_readings" in sources
     assert "phlo_asset_key: dlt_delta_regions" in sources
-    profiles = (root / "transforms/dbt/profiles/profiles.yml").read_text(encoding="utf-8")
+    profiles = (root.parent / "dbt/profiles/profiles.yml").read_text(encoding="utf-8")
     # #783 shipped an optional Delta catalog in the dev-stack Trino; the
     # profile points at it so models read exactly what ingestion writes.
     assert "catalog: delta" in profiles

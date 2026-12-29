@@ -1,1 +1,0 @@
-"""Customer-domain quality checks."""

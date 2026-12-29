@@ -152,8 +152,8 @@ def test_log_routes_keep_auth_and_the_store_choice_is_not_identity() -> None:
 
 def test_authoring_writes_are_honestly_project_scoped() -> None:
     for name in (
-        "v1_create_workflow",
-        "v1_validate_workflow",
+        "v1_create_pipeline",
+        "v1_validate_pipeline",
         "v1_validate_schema",
         "v1_lint_project",
     ):
@@ -182,8 +182,8 @@ def test_path_resource_identity_includes_every_scoped_read_key() -> None:
     spec = OperationSpec(
         operation_name="row_journey",
         surface="http",
-        action="dataset.read",
-        resource_type="dataset",
+        action="table.read",
+        resource_type="table",
         resource_keys=("table_id", "row_id"),
     )
 
@@ -317,7 +317,7 @@ def test_authenticated_principal_without_permission_is_403(monkeypatch, tmp_path
         ("GET", "/api/v1/admin/roles"),
         (
             "GET",
-            "/api/v1/admin/permissions?action=dataset.query&resource_type=dataset&resource_id=orders",
+            "/api/v1/admin/permissions?action=table.query&resource_type=data product&resource_id=orders",
         ),
         ("POST", "/api/v1/admin/access"),
     ],
@@ -479,7 +479,7 @@ def test_path_body_identity_mismatch_is_rejected_before_authorization() -> None:
     async def receive():
         return {
             "type": "http.request",
-            "body": json.dumps({"dataset_id": "payments"}).encode(),
+            "body": json.dumps({"product_id": "payments"}).encode(),
             "more_body": False,
         }
 
@@ -487,7 +487,7 @@ def test_path_body_identity_mismatch_is_rejected_before_authorization() -> None:
         {
             "type": "http",
             "method": "POST",
-            "path": "/datasets/orders",
+            "path": "/tables/orders",
             "headers": [
                 (b"content-type", b"application/json"),
                 (b"content-length", b"25"),
@@ -502,14 +502,14 @@ def test_path_body_identity_mismatch_is_rejected_before_authorization() -> None:
     spec = OperationSpec(
         operation_name="test",
         surface="http",
-        action="dataset.read",
-        resource_type="dataset",
-        resource_keys=("dataset_id",),
-        resource_sources=(("dataset_id", "path_body"),),
+        action="table.read",
+        resource_type="table",
+        resource_keys=("product_id",),
+        resource_sources=(("product_id", "path_body"),),
     )
 
     with pytest.raises(Exception, match="ambiguous_resource"):
-        asyncio.run(resolve_resource(request, spec, {"dataset_id": "orders"}))
+        asyncio.run(resolve_resource(request, spec, {"product_id": "orders"}))
 
 
 def _production_enforcement(

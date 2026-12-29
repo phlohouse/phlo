@@ -131,15 +131,15 @@ def test_migrate_list_reads_default_directories(tmp_path: Path) -> None:
     runner = CliRunner()
     with contextlib.chdir(tmp_path):
         Path("migrations").mkdir(parents=True, exist_ok=True)
-        Path("workflows/migrations").mkdir(parents=True, exist_ok=True)
+        Path("domains/migrations").mkdir(parents=True, exist_ok=True)
         Path("migrations/a.yaml").write_text("name: a\n", encoding="utf-8")
-        Path("workflows/migrations/b.yml").write_text("name: b\n", encoding="utf-8")
+        Path("domains/migrations/b.yml").write_text("name: b\n", encoding="utf-8")
 
         result = runner.invoke(cli, ["migrate", "list"])
 
         assert result.exit_code == 0
         assert "migrations/a.yaml" in result.output
-        assert "workflows/migrations/b.yml" in result.output
+        assert "domains/migrations/b.yml" in result.output
 
 
 def test_migrate_status_reads_history_table(tmp_path: Path) -> None:
@@ -181,9 +181,9 @@ def test_migrate_decorators_2026_05_check_reports_needed_changes(tmp_path: Path)
     """Decorators 2026-05 check mode should report legacy provider-coupled API usage."""
     runner = CliRunner()
     with contextlib.chdir(tmp_path):
-        workflow_path = Path("workflows/events.py")
-        workflow_path.parent.mkdir(parents=True, exist_ok=True)
-        workflow_path.write_text(
+        pipeline_path = Path("domains/events.py")
+        pipeline_path.parent.mkdir(parents=True, exist_ok=True)
+        pipeline_path.write_text(
             "\n".join(
                 [
                     "from phlo_dlt import phlo_ingestion",
@@ -198,20 +198,20 @@ def test_migrate_decorators_2026_05_check_reports_needed_changes(tmp_path: Path)
             encoding="utf-8",
         )
 
-        result = runner.invoke(cli, ["migrate", "decorators-2026-05", "workflows", "--check"])
+        result = runner.invoke(cli, ["migrate", "decorators-2026-05", "domains", "--check"])
 
         assert result.exit_code == 1
         assert "Decorators 2026-05 migration needed" in result.output
-        assert "workflows/events.py" in result.output
-        assert "from phlo_dlt import phlo_ingestion" in workflow_path.read_text(encoding="utf-8")
+        assert "domains/events.py" in result.output
+        assert "from phlo_dlt import phlo_ingestion" in pipeline_path.read_text(encoding="utf-8")
 
 
 def test_migrate_decorators_2026_05_write_updates_files(tmp_path: Path) -> None:
     """Decorators 2026-05 write mode should update legacy imports and decorator calls."""
     runner = CliRunner()
     with contextlib.chdir(tmp_path):
-        workflow_path = Path("events.py")
-        workflow_path.write_text(
+        pipeline_path = Path("events.py")
+        pipeline_path.write_text(
             "\n".join(
                 [
                     "from phlo_dlt import phlo_ingestion",
@@ -230,15 +230,15 @@ def test_migrate_decorators_2026_05_write_updates_files(tmp_path: Path) -> None:
 
         assert result.exit_code == 0
         assert "Updated 1 file" in result.output
-        assert "@phlo.ingest.dlt" in workflow_path.read_text(encoding="utf-8")
+        assert "@phlo.ingest.dlt" in pipeline_path.read_text(encoding="utf-8")
 
 
 def test_migrate_decorators_2026_05_check_passes_when_no_changes_needed(tmp_path: Path) -> None:
     """Decorators 2026-05 check mode should pass when files already use the neutral API."""
     runner = CliRunner()
     with contextlib.chdir(tmp_path):
-        workflow_path = Path("events.py")
-        workflow_path.write_text(
+        pipeline_path = Path("events.py")
+        pipeline_path.write_text(
             "\n".join(
                 [
                     "import phlo",
@@ -265,8 +265,8 @@ def test_migrate_decorators_missing_codemod_dependency_is_clean_error(
 ) -> None:
     runner = CliRunner()
     with contextlib.chdir(tmp_path):
-        workflow_path = Path("events.py")
-        workflow_path.write_text(
+        pipeline_path = Path("events.py")
+        pipeline_path.write_text(
             'from phlo_dlt import phlo_ingestion\n\n@phlo_ingestion(table_name="events")\ndef events():\n    pass\n',
             encoding="utf-8",
         )
@@ -278,7 +278,7 @@ def test_migrate_decorators_missing_codemod_dependency_is_clean_error(
             ),
         )
 
-        result = runner.invoke(cli, ["migrate", "decorators-2026-05", str(workflow_path)])
+        result = runner.invoke(cli, ["migrate", "decorators-2026-05", str(pipeline_path)])
 
         assert result.exit_code == 1
         assert "Decorator codemods require the codemods extra." in result.output

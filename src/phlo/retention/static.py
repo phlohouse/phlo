@@ -1,8 +1,8 @@
 """Detect configured retention without importing project code.
 
 ``phlo doctor --security`` must stay read-only and fast, so it looks for a
-``retention`` argument in workflow source (and a ``phlo/retention`` key in dbt
-YAML) instead of loading the workflows.
+``retention`` argument in pipeline source (and a ``phlo/retention`` key in dbt
+YAML) instead of loading the pipelines.
 """
 
 from __future__ import annotations
@@ -12,9 +12,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from phlo.project_layout import DOMAINS
 from phlo.retention.policy import RETENTION_METADATA_KEY
-
-WORKFLOWS_DIR = "workflows"
 
 
 def _source_sets_retention(path: Path) -> bool:
@@ -33,17 +32,17 @@ def _source_sets_retention(path: Path) -> bool:
 
 
 def retention_declared(project_root: Path, project: Mapping[str, Any] | None = None) -> bool:
-    """Return whether phlo.yaml, workflow code or dbt YAML configures any retention."""
+    """Return whether phlo.yaml, pipeline code or dbt YAML configures any retention."""
     if (project or {}).get("retention"):
         return True
-    workflows = project_root / WORKFLOWS_DIR
-    if not workflows.is_dir():
+    pipelines = project_root / DOMAINS
+    if not pipelines.is_dir():
         return False
-    for path in workflows.rglob("*.py"):
+    for path in pipelines.rglob("*.py"):
         if _source_sets_retention(path):
             return True
     for pattern in ("*.yml", "*.yaml"):
-        for path in workflows.rglob(pattern):
+        for path in pipelines.rglob(pattern):
             try:
                 if RETENTION_METADATA_KEY in path.read_text(encoding="utf-8"):
                     return True

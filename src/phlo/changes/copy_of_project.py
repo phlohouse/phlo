@@ -13,6 +13,7 @@ from phlo.changes.model_files import checked_path, prepare
 from phlo.changes.records import Change
 from phlo.config.project_file import PROJECT_FILE, project_file_names
 from phlo.config.workspace_files import WORKSPACE_FILE, workspace_file_names
+from phlo.project_layout import DOMAINS
 
 _LEFT_BEHIND = shutil.ignore_patterns("__pycache__", ".git", "node_modules", ".venv")
 
@@ -21,14 +22,16 @@ _LEFT_BEHIND = shutil.ignore_patterns("__pycache__", ".git", "node_modules", ".v
 def with_change(root: Path, change: Change) -> Generator[Path]:
     """The project with ``change`` in it, in a folder that is gone afterwards.
 
-    Only the top folders that the change touches or that hold settings are copied, since
-    settings are not read through a link that leads out of the project. The rest are
+    Only ``domains/`` and the top folders that the change touches or that hold settings are
+    copied, since settings are not read through a link that leads out of the project. The rest are
     links, so the data, the secrets and the records of the project are its own.
     """
     root = root.resolve()
     for file in change.files:
         checked_path(root, file.path)
-    copied = {Path(name).parts[0] for name in [*_settings(root), *(f.path for f in change.files)]}
+    changed = (file.path for file in change.files)
+    # The project's code reads the files beside it, which a link would lead back to the real ones.
+    copied = {DOMAINS, *(Path(name).parts[0] for name in [*_settings(root), *changed])}
     scratch = Path(tempfile.mkdtemp(prefix="phlo-change-")).resolve()
     try:
         for entry in root.iterdir():

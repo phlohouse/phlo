@@ -189,7 +189,7 @@ def test_proposal_dry_run_scope_coverage_and_stale_publication(
     assert queried == [
         ('SELECT * FROM "test_catalog"."warehouse"."orders" LIMIT 101', "test_catalog", 100)
     ]
-    assert any(action == "dataset.query" for action, *_ in decisions)
+    assert any(action == "table.query" for action, *_ in decisions)
     connection.execute("DELETE FROM warehouse.orders WHERE id >= 4")
     connection.execute("UPDATE warehouse.orders SET amount = 24 WHERE id = 2")
     execution = http.post(url + "/test?env=prod", headers=headers).json()
@@ -199,7 +199,7 @@ def test_proposal_dry_run_scope_coverage_and_stale_publication(
         and execution["passed"] is False
     )
     assert execution["results"][2]["failure_count"] == 1
-    assert not (tmp_path / "workflows").exists()
+    assert not (tmp_path / "domains").exists()
     before = len(queried)
     asset.columns[1].type = "varchar"
     assert http.post(url + "/test?env=prod", headers=headers).status_code == 409

@@ -89,7 +89,7 @@ def test_no_runs_are_said_in_words(monkeypatch) -> None:
         shown(monkeypatch, found, "summary")
         == """\
 No runs recorded in the last 24 hours.
-Runs appear here once something is materialized.
+Runs appear here once something has run.
 The period starts before the first recorded day, 9999-01-01."""
     )
 

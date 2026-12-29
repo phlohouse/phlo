@@ -6,7 +6,7 @@ Dagster, Airflow or DBOS), adds a fixture that touches every kind of asset WAP
 publishes and starts the project's own stack with ``phlo init --wap``.
 Then it runs one scenario at a time:
 
-- a manual ``phlo materialize --wait`` of one partitioned table;
+- a manual ``phlo run --wait`` of one partitioned table;
 - a mixed selection (partitioned dlt table, unpartitioned dlt table, dbt
   seed, dbt table and incremental models, an export) as one run, checking
   that dbt and the export read the run's branch and that the export only
@@ -132,7 +132,7 @@ class Report:
 # The fixture ----------------------------------------------------------------
 
 FIXTURE: dict[str, str] = {
-    "workflows/ingestion/csv/regions.py": '''"""Unpartitioned reference table, rebuilt whole by every run that selects it."""
+    "domains/csv/ingest/regions.py": '''"""Unpartitioned reference table, rebuilt whole by every run that selects it."""
 
 from __future__ import annotations
 
@@ -157,7 +157,7 @@ def csv_regions() -> object:
     rows = [{"region_id": 1, "name": "north"}, {"region_id": 2, "name": "south"}]
     return dlt.resource(rows, name="regions")
 ''',
-    "workflows/ingestion/csv/gated.py": '''"""A table a person approves before WAP publishes it."""
+    "domains/csv/ingest/gated.py": '''"""A table a person approves before WAP publishes it."""
 
 from __future__ import annotations
 
@@ -182,7 +182,7 @@ def gated_orders(partition_date: str) -> object:
     rows = [{"order_id": f"{partition_date}-{n}", "amount": n * 10} for n in range(3)]
     return dlt.resource(rows, name="gated_orders")
 ''',
-    "workflows/ingestion/csv/bad.py": '''"""A table whose blocking quality check always fails, so WAP must not publish it."""
+    "domains/csv/ingest/bad.py": '''"""A table whose blocking quality check always fails, so WAP must not publish it."""
 
 from __future__ import annotations
 
@@ -215,7 +215,7 @@ def bad_rows(partition_date: str) -> object:
     rows = [{"row_id": f"{partition_date}-1", "value": -1}]
     return dlt.resource(rows, name="bad_rows")
 ''',
-    "workflows/ingestion/csv/numbered.py": '''"""A source read from where the last load stopped, in a table a person approves."""
+    "domains/csv/ingest/numbered.py": '''"""A source read from where the last load stopped, in a table a person approves."""
 
 from __future__ import annotations
 
@@ -248,7 +248,7 @@ def numbered_rows() -> object:
 
     return rows
 ''',
-    "workflows/ingestion/csv/flaky.py": '''"""A source that fails its first attempt per partition, then succeeds on retry."""
+    "domains/csv/ingest/flaky.py": '''"""A source that fails its first attempt per partition, then succeeds on retry."""
 
 from __future__ import annotations
 
@@ -281,7 +281,7 @@ def flaky_rows(partition_date: str) -> object:
     rows = [{"row_id": f"{partition_date}-1", "attempt": attempts + 1}]
     return dlt.resource(rows, name="flaky_rows")
 ''',
-    "workflows/ingestion/csv/slow.py": '''"""A source slow enough that a second launch of it waits in line."""
+    "domains/csv/ingest/slow.py": '''"""A source slow enough that a second launch of it waits in line."""
 
 from __future__ import annotations
 
@@ -307,7 +307,7 @@ def slow_rows(partition_date: str) -> object:
     time.sleep(60)
     return dlt.resource([{"row_id": f"{partition_date}-1", "value": 1}], name="slow_rows")
 ''',
-    "workflows/ingestion/csv/ticks.py": '''"""A partitioned table refreshed by cron every two minutes."""
+    "domains/csv/ingest/ticks.py": '''"""A partitioned table refreshed by cron every two minutes."""
 
 from __future__ import annotations
 
@@ -334,7 +334,7 @@ def ticks(partition_date: str) -> object:
     now = datetime.now(timezone.utc).isoformat()
     return dlt.resource([{"tick_id": now, "seen_at": now}], name="ticks")
 ''',
-    "workflows/ingestion/inbox.py": '''"""Files dropped into inbox/ are catalogued by a watch sensor."""
+    "domains/inbox/ingest/inbox.py": '''"""Files dropped into inbox/ are catalogued by a watch sensor."""
 
 from __future__ import annotations
 
@@ -345,8 +345,8 @@ import phlo
 def inbox() -> None:
     return None
 ''',
-    "workflows/exports/__init__.py": "",
-    "workflows/exports/events_export.py": '''"""An export downstream of a partitioned and an unpartitioned table.
+    "domains/shared/exports/__init__.py": "",
+    "domains/shared/exports/events_export.py": '''"""An export downstream of a partitioned and an unpartitioned table.
 
 It records the row counts it read at the run's ref, so the matrix can check it
 read the audit branch (new rows) and not the published target.
@@ -375,7 +375,7 @@ def events_export(context: ExportContext) -> None:
         json.dumps({"events": int(events), "regions": int(regions)}), encoding="utf-8"
     )
 ''',
-    "workflows/transforms/dbt/dbt_project.yml": """name: wapmatrix
+    "dbt/dbt_project.yml": """name: wapmatrix
 version: 1.0.0
 config-version: 2
 
@@ -393,7 +393,7 @@ models:
 """,
     # Sources name the lakehouse catalogue, as most dbt projects do; WAP runs
     # must still read them from the run's branch.
-    "workflows/transforms/dbt/models/sources.yml": """version: 2
+    "dbt/models/sources.yml": """version: 2
 
 sources:
   - name: raw
@@ -403,18 +403,18 @@ sources:
       - name: events
       - name: regions
 """,
-    "workflows/transforms/dbt/models/staging/stg_events.sql": """{{ config(materialized='table') }}
+    "dbt/models/staging/stg_events.sql": """{{ config(materialized='table') }}
 
 select event_id, name, cast(value as integer) as value
 from {{ source('raw', 'events') }}
 """,
-    "workflows/transforms/dbt/models/staging/region_names.sql": """{{ config(materialized='table') }}
+    "dbt/models/staging/region_names.sql": """{{ config(materialized='table') }}
 
 select r.region_id, r.name, c.code
 from {{ source('raw', 'regions') }} r
 left join {{ ref('region_codes') }} c on c.region_id = r.region_id
 """,
-    "workflows/transforms/dbt/models/staging/events_incremental.sql": """{{ config(
+    "dbt/models/staging/events_incremental.sql": """{{ config(
     materialized='incremental', unique_key='event_id', incremental_strategy='merge'
 ) }}
 
@@ -424,7 +424,7 @@ from {{ ref('stg_events') }}
 where event_id not in (select event_id from {{ this }})
 {% endif %}
 """,
-    "workflows/transforms/dbt/seeds/region_codes.csv": "region_id,code\n1,N\n2,S\n",
+    "dbt/seeds/region_codes.csv": "region_id,code\n1,N\n2,S\n",
     "inbox/.keep": "",
 }
 
@@ -563,7 +563,7 @@ class Lakehouse:
 
     @property
     def launcher_service(self) -> str:
-        """The stack service ``phlo materialize`` launches WAP runs from."""
+        """The stack service ``phlo run`` launches WAP runs from."""
         return LAUNCHER_SERVICES[self.orchestrator]
 
     def stack_python(self, code: str, *, timeout: int = 300) -> str:
@@ -1225,7 +1225,7 @@ class Scenarios:
         plan = self.lake.api("GET", f"/api/v1/assets/dlt_regions/materialization-estimate?{query}")
         result = self.lake.api(
             "POST",
-            f"/api/v1/assets/dlt_regions/materialize?env={env}",
+            f"/api/v1/assets/dlt_regions/run?env={env}",
             {
                 "mode": "latest",
                 "write_ref": "main",

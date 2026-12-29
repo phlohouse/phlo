@@ -123,8 +123,8 @@ def prepare(config: golden.RunConfig, binary: Path, digest: str) -> tuple[str, s
     golden.configure_non_dev_compose(config)
     root = config.project_dir
     example = config.repo_root / "examples/lakehouses/mission-control"
-    shutil.rmtree(root / "workflows")
-    for name in ("workflows", "transforms"):
+    shutil.rmtree(root / "domains")
+    for name in ("domains", "transforms"):
         shutil.copytree(example / name, root / name, ignore=shutil.ignore_patterns("__pycache__"))
     golden.run(
         [

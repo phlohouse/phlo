@@ -1,7 +1,7 @@
 /** Stops what someone started: a run, a load of many days, or what the computer does. */
 import { cancelBackfill, getRunPage } from '@/lib/data/api/activity'
 import { stopHostJob } from '@/lib/data/api/host'
-import { cancelRun, cancellableStatus } from '@/lib/data/api/pipelines'
+import { cancelRun, cancellableStatus } from '@/lib/data/api/jobs'
 import { counted } from './words'
 import type { WorkItem } from '@/lib/data/api/work'
 import type { Env } from '@/lib/data/types'

@@ -14,7 +14,7 @@ exists only when the project opts in, exactly as there:
 * ``phlo_platform_heartbeat`` (with ``schedules.heartbeat``): every 5 minutes,
   tells an outside service that schedules run;
 * ``phlo_platform_wap`` (with ``wap.enabled``): every minute, publishes staged
-  ``phlo materialize`` batches whose runs succeeded and whose blocking checks
+  ``phlo run`` batches whose runs succeeded and whose blocking checks
   passed, holding ``approve=`` assets for a person;
 * ``phlo_platform_wap_cleanup`` (with ``wap.enabled``): hourly, removes staging
   branches and candidate snapshots past retention.

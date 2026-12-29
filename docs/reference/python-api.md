@@ -1,6 +1,6 @@
 # Python API
 
-What you can import from `phlo` in your workflow files, with every option. `phlo workflow create` writes a first file for you, and the [how-to guides](../guides/index.md) use each of these in a full example.
+What you can import from `phlo` in your pipeline files, with every option. `phlo pipeline create` writes a first file for you, and the [how-to guides](../guides/index.md) use each of these in a full example.
 
 | To do this | Use |
 | --- | --- |
@@ -244,7 +244,7 @@ These say something about a table for other people. They do not write data, and 
 | `table` | `str` | required | Published table. |
 | `audience` | `list[str] \| None` | `None` | Intended audience. |
 | `owner` | `str \| None` | `None` | Owner. |
-| `freshness_hours` | `int \| None` | `None` | Freshness expectation, listed with the dataset. Nothing checks it; use [`observe`](#observe) for that. |
+| `freshness_hours` | `int \| None` | `None` | Freshness expectation, listed with the table. Nothing checks it; use [`observe`](#observe) for that. |
 | `depends_on` | `list[AssetDependency] \| None` | `None` | Asset dependencies. |
 | `group` | `str` | `"publish"` | Asset group. |
 | `consumers` | `list[Consumer \| str] \| None` | `None` | Consumers. |
@@ -375,7 +375,7 @@ What readers can expect:
 
 ### `settings`
 
-Returns [your own settings](configuration.md#settings-and-workflows) from `phlo.yaml`. A variable in the environment wins over the file.
+Returns [your own settings](configuration.md#settings-and-pipelines) from `phlo.yaml`. A variable in the environment wins over the file.
 
 ```python
 settings = phlo.settings("sales")

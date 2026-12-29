@@ -75,7 +75,7 @@ def test_installed_wheel_discovers_and_renders_template(clean_env: tuple[Path, P
     assert "Successfully initialized" in result
 
     assert (generated_dir / "phlo.yaml").exists()
-    assert (generated_dir / "workflows" / "ingestion" / "retail" / "files.py").exists()
+    assert (generated_dir / "domains" / "retail" / "ingest" / "files.py").exists()
     assert (generated_dir / "scripts" / "generate_fixtures.py").exists()
 
     rendered = (generated_dir / "pyproject.toml").read_text(encoding="utf-8")

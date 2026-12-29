@@ -260,7 +260,7 @@ async def test_an_asset_that_is_not_shown_says_why(says, launcher, answer, error
     assert await dagster.get_asset_details("orders") == {"error": error}
     # Nor is it run.
     live = dagster.MaterializeAssetRequest(dry_run=False, job_name="job")
-    assert await dagster.materialize_asset("orders", live) == {"error": error}
+    assert await dagster.run_asset("orders", live) == {"error": error}
     assert launcher.asked == []
 
 
@@ -268,7 +268,7 @@ async def test_no_asset_is_no_question(says) -> None:
     questions = says({})
     for call in (
         dagster.get_asset_details(""),
-        dagster.materialize_asset("", dagster.MaterializeAssetRequest()),
+        dagster.run_asset("", dagster.MaterializeAssetRequest()),
     ):
         assert await call == {"error": "Asset key is required"}
     assert questions == []
@@ -302,7 +302,7 @@ def _node(name: str, **changes: Any) -> dict[str, Any]:
 
 async def test_an_asset_is_run_by_the_job_of_its_own_repository(says, launcher) -> None:
     questions = says(_repository())
-    said = await dagster.materialize_asset(
+    said = await dagster.run_asset(
         "orders",
         dagster.MaterializeAssetRequest(
             dry_run=False, partition_key="p", idempotency_key="k", tags={"a": "b"}, **_PLACE
@@ -324,9 +324,7 @@ async def test_an_asset_is_run_by_the_job_of_its_own_repository(says, launcher) 
         "journal_store": "journal",
     }
 
-    await dagster.materialize_asset(
-        "orders", dagster.MaterializeAssetRequest(dry_run=False, **_PLACE)
-    )
+    await dagster.run_asset("orders", dagster.MaterializeAssetRequest(dry_run=False, **_PLACE))
     assert launcher.asked[1][1]["journal_store"] is None
 
 
@@ -354,7 +352,7 @@ async def test_an_asset_that_is_not_in_the_named_place_is_not_run(
     says(answer)
     request = dagster.MaterializeAssetRequest(dry_run=False, **_PLACE)
     with pytest.raises(HTTPException) as refused:
-        await dagster.materialize_asset("orders", request)
+        await dagster.run_asset("orders", request)
     assert refused.value.status_code == status
     assert launcher.asked == []
 
@@ -364,14 +362,14 @@ async def test_half_a_place_is_refused(says, missing) -> None:
     questions = says(_repository())
     request = dagster.MaterializeAssetRequest(**_PLACE | {missing: None})
     with pytest.raises(HTTPException) as refused:
-        await dagster.materialize_asset("orders", request)
+        await dagster.run_asset("orders", request)
     assert (refused.value.status_code, questions) == (422, [])
 
 
 async def test_an_asset_that_may_not_be_run_is_not(says, launcher) -> None:
     says(_repository(_node("orders", hasMaterializePermission=False)))
     for dry_run, status in ((True, "DRY_RUN"), (False, "NOT_MATERIALIZABLE")):
-        said = await dagster.materialize_asset(
+        said = await dagster.run_asset(
             "orders", dagster.MaterializeAssetRequest(dry_run=dry_run, **_PLACE)
         )
         assert (said.accepted, said.dry_run, said.status) == (False, dry_run, status)
@@ -382,9 +380,9 @@ async def test_an_asset_that_may_not_be_run_is_not(says, launcher) -> None:
 
 async def test_a_live_run_needs_its_job(says, launcher) -> None:
     says(_asset())
-    checked = await dagster.materialize_asset("orders", dagster.MaterializeAssetRequest())
+    checked = await dagster.run_asset("orders", dagster.MaterializeAssetRequest())
     assert (checked.accepted, checked.message) == (True, "Materialization request is valid.")
-    said = await dagster.materialize_asset("orders", dagster.MaterializeAssetRequest(dry_run=False))
+    said = await dagster.run_asset("orders", dagster.MaterializeAssetRequest(dry_run=False))
     assert (said.accepted, said.dry_run, said.status) == (False, False, "MISSING_JOB_NAME")
     assert launcher.asked == []
 
@@ -394,7 +392,7 @@ async def test_a_selection_names_each_asset_once_and_the_asked_one(says, selecti
     says(_repository())
     request = dagster.MaterializeAssetRequest(asset_selection=selection, **_PLACE)
     with pytest.raises(HTTPException) as refused:
-        await dagster.materialize_asset("orders", request)
+        await dagster.run_asset("orders", request)
     assert refused.value.status_code == 422
 
 
@@ -406,7 +404,7 @@ async def test_one_asset_that_may_not_be_run_stops_its_whole_selection(
     request = dagster.MaterializeAssetRequest(
         dry_run=False, asset_selection=["orders", "lines"], **_PLACE
     )
-    assert (await dagster.materialize_asset("orders", request)).accepted is allowed
+    assert (await dagster.run_asset("orders", request)).accepted is allowed
     assert len(launcher.asked) == allowed
 
 

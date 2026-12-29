@@ -118,10 +118,10 @@ def test_state_paths_follow_each_workspace(tmp_path, monkeypatch) -> None:
     # The engine's state store travels with the tables it describes in a backup.
     assert state_paths(tmp_path) == (".phlo/transform",)
     (tmp_path / "phlo.toml").unlink()
-    workspace = tmp_path / "workflows" / "transforms" / "native"
+    workspace = tmp_path / "domains" / "native"
     workspace.mkdir(parents=True)
     (workspace / "phlo.toml").write_text("[transform]\n")
-    assert state_paths(tmp_path) == ("workflows/transforms/native/.phlo/transform",)
+    assert state_paths(tmp_path) == ("domains/native/.phlo/transform",)
 
-    monkeypatch.setenv("PHLO_TRANSFORM_ROOT", "workflows/transforms/native")
-    assert state_paths(tmp_path) == ("workflows/transforms/native/.phlo/transform",)
+    monkeypatch.setenv("PHLO_TRANSFORM_ROOT", "domains/native")
+    assert state_paths(tmp_path) == ("domains/native/.phlo/transform",)

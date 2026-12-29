@@ -33,7 +33,7 @@ def project() -> Iterator[LiveProject]:
         "seaweedfs", template="csv-batch", dev=True, configure=_swap_object_store
     ) as project:
         project.start(ready_timeout=900)
-        project.phlo("materialize", "--select", "*", timeout=900)
+        project.phlo("run", "--select", "*", timeout=900)
         yield project
 
 
@@ -101,5 +101,5 @@ def test_tables_survive_the_store_being_killed(project: LiveProject) -> None:
     subprocess.run(["docker", "start", container], check=True, capture_output=True)
     project.phlo("services", "start", "--service", "seaweedfs", timeout=300)
     assert _count(project) == "2"
-    project.phlo("materialize", "--select", "*", timeout=900)
+    project.phlo("run", "--select", "*", timeout=900)
     assert _count(project) == "2"

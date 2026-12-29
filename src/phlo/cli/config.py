@@ -50,7 +50,7 @@ def _misspelled(document: Mapping[str, Any]) -> list[str]:
 
     Packages read blocks of their own, so an unknown name by itself is no error.
     """
-    known = [*ProjectConfig.model_fields, "settings", "workflows", *JOINED_LISTS]
+    known = [*ProjectConfig.model_fields, "settings", *JOINED_LISTS]
     warnings = []
     for name in document:
         if name not in known and (close := get_close_matches(str(name), known, 1, 0.8)):

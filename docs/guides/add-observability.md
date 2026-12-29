@@ -27,12 +27,12 @@ In your project's folder:
 uv run phlo services add clickstack
 ```
 
-Your runs and the Phlo API now send their data to it. This includes the runs that you start with `phlo materialize`. You do not have to set anything else.
+Your runs and the Phlo API now send their data to it. This includes the runs that you start with `phlo run`. You do not have to set anything else.
 
 Load something, so that there is data to see:
 
 ```bash
-uv run phlo materialize dlt_events --partition 2025-01-15
+uv run phlo run dlt_events --partition 2025-01-15
 ```
 
 Then open `http://localhost:18080`. The first time, it asks you to create an account. Search for `dlt_events` to find the run you just made.
@@ -78,7 +78,7 @@ Choose this only if you write a program that needs to know what happened in your
 
 ```bash
 uv run phlo services add phlo-observer
-uv run phlo materialize dlt_events --partition 2025-01-15
+uv run phlo run dlt_events --partition 2025-01-15
 curl http://localhost:10010/v1/runs
 ```
 
@@ -116,7 +116,7 @@ services:
       OTEL_LOGS_EXPORTER: otlp
 ```
 
-`dagster` does the runs you start with `phlo materialize`, and `dagster-code` does the ones started by a schedule or in the browser. The three lines ending in `otlp` choose what to send: timings (called traces), measurements (metrics) and logs. Leave one out if you do not want it. Apply the change:
+`dagster` does the runs you start with `phlo run`, and `dagster-code` does the ones started by a schedule or in the browser. The three lines ending in `otlp` choose what to send: timings (called traces), measurements (metrics) and logs. Leave one out if you do not want it. Apply the change:
 
 ```bash
 uv run phlo services init

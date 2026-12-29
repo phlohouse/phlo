@@ -73,7 +73,7 @@ def _start(project: LiveProject) -> None:
 
 
 def _materialize(project: LiveProject) -> None:
-    project.phlo("materialize", "--select", "*", "--partition", "2025-01-15")
+    project.phlo("run", "--select", "*", "--partition", "2025-01-15")
 
 
 def _count(project: LiveProject) -> str:

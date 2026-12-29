@@ -91,8 +91,8 @@ def test_rows_and_what_ran_as_json(engine: Engine) -> None:
 
 
 def test_semantic_sql_reads_the_projects_metrics(engine: Engine) -> None:
-    Path("semantic").mkdir()
-    Path("semantic/shop.yml").write_text(LAYER, encoding="utf-8")
+    Path("domains/shop/metrics").mkdir(parents=True)
+    Path("domains/shop/metrics/shop.yml").write_text(LAYER, encoding="utf-8")
 
     result = _run("-", input="SELECT revenue FROM semantic.metrics")
 
@@ -160,8 +160,8 @@ def test_numbers_that_json_does_not_have_are_text(engine: Engine, monkeypatch) -
     ],
 )
 def test_a_semantic_query_gives_as_many_rows_as_it_asks_for(engine: Engine, options) -> None:
-    Path("semantic").mkdir()
-    Path("semantic/shop.yml").write_text(LAYER, encoding="utf-8")
+    Path("domains/shop/metrics").mkdir(parents=True)
+    Path("domains/shop/metrics/shop.yml").write_text(LAYER, encoding="utf-8")
 
     result = CliRunner().invoke(cli, ["semantic", "query", *options])
 

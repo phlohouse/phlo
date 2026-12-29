@@ -19,7 +19,7 @@ Both keep tables in DuckLake: the rows are Parquet files, and a small database, 
 2. Load the example data for one day:
 
    ```bash
-   uv run phlo materialize dlt_events --partition 2025-01-15
+   uv run phlo run dlt_events --partition 2025-01-15
    ```
 
 3. Look at it:
@@ -84,7 +84,7 @@ To take Observatory out again, run `uv run phlo services remove observatory`. Yo
 | Something does not start | Read its log: `uv run phlo services logs phlo-api` |
 | You made the puddle with Phlo 0.20 or older | First put `container_backend: none` under `infrastructure:` in `phlo.yaml` |
 
-Observatory keeps its own records, such as incidents and settings, in `.phlo/postgres/`. The states of your [datasets](govern-a-dataset.md) and the snapshots of `phlo contracts` are in `.phlo/state/records.sqlite`, with or without Observatory. They stay in this project. If you move to another stack, they do not move with you.
+Observatory keeps its own records, such as incidents and settings, in `.phlo/postgres/`. The states of your [data products](govern-a-data-product.md) and the snapshots of `phlo contracts` are in `.phlo/state/records.sqlite`, with or without Observatory. They stay in this project. If you move to another stack, they do not move with you.
 
 ## Add notebooks or another tool to a puddle
 
@@ -118,7 +118,7 @@ When you remove the last tool of this kind, its container goes and the puddle ne
 3. Load the example data for one day:
 
    ```bash
-   uv run phlo materialize dlt_events --partition 2025-01-15
+   uv run phlo run dlt_events --partition 2025-01-15
    ```
 
 4. Open Observatory, Phlo's web page, at [localhost:3001](http://localhost:3001) to see the table and the run.
@@ -131,10 +131,10 @@ SeaweedFS support is a preview.
 
 ## Build SQL models
 
-Put each model in `transforms/` as a `.sql` file, for example `transforms/gold/by_name.sql`. Then build it, together with everything it reads from:
+Put each model in the `transform/` folder of its domain as a `.sql` file, for example `domains/names/transform/gold/by_name.sql`. Then build it, together with everything it reads from:
 
 ```bash
-uv run phlo materialize "+by_name"
+uv run phlo run "+by_name"
 ```
 
 [Transform with Phlo Transform](transform-with-phlo-transform.md) explains how to write them. If you created the project with `--transform dbt`, follow [Transform with dbt](transform-with-dbt.md) instead.

@@ -208,7 +208,7 @@ def _deliver_local(name: str, to: tuple[str, ...], output_json: bool) -> int:
     from phlo.orchestrators.selection import get_active_orchestrator
 
     discover_capabilities()
-    get_active_orchestrator().load_user_workflows()
+    get_active_orchestrator().load_user_pipelines()
     found = _find_export(name)
     if found is None:
         return _emit_error(f"no @phlo.export named {name!r} in this project", output_json)

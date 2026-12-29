@@ -22,9 +22,9 @@ def _create_request(manager: BreakGlassManager) -> BreakGlassRequest:
     return manager.create_request(
         principal_subject="alice@example.com",
         principal_type="user",
-        resource_type="dataset",
-        resource_id="dataset-emergency",
-        action="dataset.write",
+        resource_type="table",
+        resource_id="table-emergency",
+        action="table.write",
         justification="Emergency access needed for incident",
     )
 

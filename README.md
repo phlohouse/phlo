@@ -59,7 +59,7 @@ uv run phlo services init               # render the stack into .phlo/
 uv run phlo services start
 uv run phlo doctor                      # every check should pass
 
-uv run phlo materialize dlt_events --partition 2025-01-15
+uv run phlo run dlt_events --partition 2025-01-15
 uv run phlo tables list              # raw.events is there
 uv run phlo trino --catalog iceberg     # query it
 
@@ -75,7 +75,7 @@ While the stack is running, Observatory is at <http://localhost:3001> and Dagste
 ## What you get
 
 - **One decorator family per stage.** `phlo.ingest`, `phlo.quality`, `phlo.publish` and `phlo.export`, with behaviour set by arguments (merge strategy, schema policy, strictness, freshness) rather than by separate decorators.
-- **Write-audit-publish.** Set `wap.enabled: true` in `phlo.yaml` and every `phlo materialize` and `phlo backfill` runs on its own Nessie branch, which is merged only after its checks pass. `phlo branch` lets you list, diff and merge branches yourself.
+- **Write-audit-publish.** Set `wap.enabled: true` in `phlo.yaml` and every `phlo run` and `phlo backfill` runs on its own Nessie branch, which is merged only after its checks pass. `phlo branch` lets you list, diff and merge branches yourself.
 - **Generated runtime.** `phlo services` renders, starts, upgrades and inspects the Compose stack from the packages you have installed. You don't hand-write Compose files.
 - **Schema change control.** `phlo migrate schema` plans and applies table changes against your Pandera schemas; `phlo contracts` checks compatibility between snapshots.
 - **Backup and restore.** `phlo backup create` captures every database, volume and generated secret in one consistent set; `phlo restore` puts it back in place and checks it.
@@ -173,7 +173,7 @@ make setup    # Python env plus Observatory dependencies
 make check    # lint, types, tests, docs links, support manifest
 ```
 
-Issues and pull requests are welcome. Open an issue before a large change. [CONTRIBUTING.md](CONTRIBUTING.md) has the workflow and the contribution terms.
+Issues and pull requests are welcome. Open an issue before a large change. [CONTRIBUTING.md](CONTRIBUTING.md) has the pipeline and the contribution terms.
 
 ## Licence
 

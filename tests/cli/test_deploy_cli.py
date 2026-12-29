@@ -58,7 +58,7 @@ def test_deploy_status_and_back(repository: Repository) -> None:  # noqa: F811  
     refused = _phlo("v1")  # Nobody is there to say yes.
     assert refused.exit_code == 2 and repository.here == "v2"
     assert "v1 loads, with 1 asset. It replaces v2 and changes 1 file:" in refused.output
-    assert "changed  workflows/orders.py" in refused.output
+    assert "changed  domains/orders.py" in refused.output
 
     result = _phlo("v1", "--yes")
     assert result.exit_code == 0, result.output
@@ -206,7 +206,7 @@ def test_the_status_says_what_happened_since(
 ) -> None:
     assert _phlo("v1", "--yes").exit_code == 0
     assert "The folder was changed since" not in _phlo("--status").output
-    repository.write("workflows/orders.py", "# another\n")
+    repository.write("domains/orders.py", "# another\n")
     assert "The folder was changed since: it has v1" in _phlo("--status").output
     repository.git("checkout", "--quiet", "--", ".")
 

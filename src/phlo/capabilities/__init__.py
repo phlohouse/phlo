@@ -78,7 +78,7 @@ See Also:
     - :mod:`phlo.capabilities.interfaces`: Capability interfaces
 
 Aggregating package root of the capability subsystem: re-exports the interfaces,
-inventory, registry, resolver, runtime, specs, and workflow-wizard modules.
+inventory, registry, resolver, runtime, specs, and pipeline-wizard modules.
 """
 
 from typing import TYPE_CHECKING, Any
@@ -158,6 +158,8 @@ from phlo.capabilities.interfaces import (
     OrchestratorLauncherProvider,
     OrchestratorOperationsProvider,
     OutsideTableStore,
+    PipelineAuthoringProvider,
+    PipelineValidator,
     Principal,
     PrivateRunAsset,
     PrivateRunOrchestrator,
@@ -201,8 +203,6 @@ from phlo.capabilities.interfaces import (
     TraceSpan,
     TraceSpanFilter,
     WakeTime,
-    WorkflowAuthoringProvider,
-    WorkflowValidator,
 )
 from phlo.capabilities.inventory import InventoryObject, ObjectInventory
 from phlo.capabilities.maintenance import (
@@ -225,6 +225,20 @@ from phlo.capabilities.orchestrator_reads import (
     OrchestratorReadModelSpec,
     OrchestratorUnavailable,
     ProjectReadTimes,
+)
+from phlo.capabilities.pipeline_wizard import (
+    PipelineApplyAction,
+    PipelineContributionMode,
+    PipelineFilePreview,
+    PipelineProposal,
+    PipelineProposalRequest,
+    PipelineScaffold,
+    PipelineScaffoldContext,
+    PipelineStageSelection,
+    PipelineWizardContribution,
+    PipelineWizardField,
+    detect_file_conflicts,
+    validate_proposal_request,
 )
 from phlo.capabilities.read_only_query import (
     ReadOnlyCatalog,
@@ -282,8 +296,8 @@ from phlo.capabilities.specs import (
     ConnectionTypeSpec,
     CoordinationLockSpec,
     DataMigrationSourceSpec,
-    DatasetEvidenceSourceSpec,
-    DatasetStateStoreSpec,
+    DataProductEvidenceSourceSpec,
+    DataProductStateStoreSpec,
     EventSourceSpec,
     EvidenceProfileContributionSpec,
     ExportDestinationSpec,
@@ -306,6 +320,8 @@ from phlo.capabilities.specs import (
     OrchestratorLauncherSpec,
     OrchestratorOperationsSpec,
     PartitionSpec,
+    PipelineAuthoringSpec,
+    PipelineValidationSpec,
     PrivateNetworkSpec,
     ProjectHostSpec,
     PublishApprovalSpec,
@@ -332,8 +348,6 @@ from phlo.capabilities.specs import (
     TableStoreSpec,
     WatchSpec,
     WorkbookReaderSpec,
-    WorkflowAuthoringSpec,
-    WorkflowValidationSpec,
     is_blocking_severity,
 )
 from phlo.capabilities.sql_write import SqlChange, SqlChangeResult, SqlWriteEngine
@@ -343,20 +357,6 @@ from phlo.capabilities.support import (
     coerce_capability_support,
 )
 from phlo.capabilities.telemetry import TelemetryRecorder, get_telemetry_path, iter_telemetry_events
-from phlo.capabilities.workflow_wizard import (
-    WorkflowApplyAction,
-    WorkflowContributionMode,
-    WorkflowFilePreview,
-    WorkflowProposal,
-    WorkflowProposalRequest,
-    WorkflowScaffold,
-    WorkflowScaffoldContext,
-    WorkflowStageSelection,
-    WorkflowWizardContribution,
-    WorkflowWizardField,
-    detect_file_conflicts,
-    validate_proposal_request,
-)
 
 if TYPE_CHECKING:
     from phlo.application.observability import (
@@ -554,20 +554,20 @@ __all__ = [
     "RuntimeContext",
     "RuntimeRouting",
     "WorkbookReaderSpec",
-    "WorkflowApplyAction",
-    "WorkflowAuthoringProvider",
-    "WorkflowAuthoringSpec",
-    "WorkflowValidationSpec",
-    "WorkflowValidator",
-    "WorkflowContributionMode",
-    "WorkflowFilePreview",
-    "WorkflowProposal",
-    "WorkflowProposalRequest",
-    "WorkflowScaffold",
-    "WorkflowScaffoldContext",
-    "WorkflowStageSelection",
-    "WorkflowWizardContribution",
-    "WorkflowWizardField",
+    "PipelineApplyAction",
+    "PipelineAuthoringProvider",
+    "PipelineAuthoringSpec",
+    "PipelineValidationSpec",
+    "PipelineValidator",
+    "PipelineContributionMode",
+    "PipelineFilePreview",
+    "PipelineProposal",
+    "PipelineProposalRequest",
+    "PipelineScaffold",
+    "PipelineScaffoldContext",
+    "PipelineStageSelection",
+    "PipelineWizardContribution",
+    "PipelineWizardField",
     "SchemaChange",
     "SchemaDiscoveryProvider",
     "SchemaDiscoverySpec",
@@ -582,8 +582,8 @@ __all__ = [
     "RefProbe",
     "RunEventSource",
     "SettingsStoreSpec",
-    "DatasetEvidenceSourceSpec",
-    "DatasetStateStoreSpec",
+    "DataProductEvidenceSourceSpec",
+    "DataProductStateStoreSpec",
     "TableStoreSpec",
     "StaleTableRevision",
     "TableHistoryStore",

@@ -54,7 +54,6 @@ from phlo_api.api.page_origin import signed_in
 from phlo_api.api.v1 import _target, _targets
 from phlo_api.api.v1_query_looks import explained_query, look_sql, read_look
 from phlo_api.api.v1_query_sql import bound_workspace_query
-from phlo_api.api.v1_semantic import rewrite_query_sql
 from phlo_api.data_changes import (
     ChangeView,
     PlannedChange,
@@ -79,6 +78,7 @@ from phlo_api.security_manifest import (
     enforce_http_operation,
     may_http_operation,
 )
+from phlo_api.semantic_sql import rewrite_query_sql
 from phlo_api.settings import get_deployment_settings
 from phlo_api.sql_access import QueryDeniedError, access_of
 from phlo_api.sql_statements import StatementInvalid, refuse_own_statement, refuse_to_explain

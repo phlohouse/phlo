@@ -12,12 +12,12 @@ import pytest
 from fastapi import HTTPException
 from phlo.capabilities import AuthPrincipal
 from phlo.capabilities.orchestrator_reads import FEATURE_LAUNCH
-from test_v1_branch_workflows import _enable_branch_mutations, _passing_checks
-from test_v1_branch_workflows import branch_api as branch_api
+from test_v1_branches import _enable_branch_mutations, _passing_checks
+from test_v1_branches import branch_api as branch_api
 
 from phlo_api.api import v1_admin_identity, v1_jobs
-from phlo_api.api import v1_branch_workflows as branches
-from phlo_api.api.v1_branch_workflows import BranchCheck, BranchReference
+from phlo_api.api import v1_branches as branches
+from phlo_api.api.v1_branches import BranchCheck, BranchReference
 from phlo_api.errors import BackendUnavailableError, BadGatewayError
 from phlo_api.v1_contract import EnvironmentTarget
 

@@ -114,11 +114,11 @@ describe('metric preview', () => {
     expect(execute).not.toHaveBeenCalled()
     rendered.unmount()
     previewSql.mockResolvedValue({ version: 1, sql: 'SELECT1' })
-    execute.mockRejectedValue(new Error('Dataset query permission denied'))
+    execute.mockRejectedValue(new Error('Table query permission denied'))
     render(<MetricModelPreview model={model} env="sandbox" />)
     await user.click(screen.getByRole('button', { name: 'Run' }))
     expect((await screen.findByRole('alert')).textContent).toContain(
-      'Dataset query permission denied',
+      'Table query permission denied',
     )
   })
 })

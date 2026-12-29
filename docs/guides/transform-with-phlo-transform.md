@@ -29,22 +29,21 @@ uv run phlo services start
 
 ## 1. Write two models
 
-`phlo init` creates a `phlo.toml` file and a `transforms/` folder at the top of the project. The file says whether your models are saved as tables or views. Add the line `default_namespace`, which names the schema they are saved in:
+`phlo init` creates a `phlo.toml` file at the top of the project. It says whether your models are saved as tables or views:
 
 ```toml
 [transform]
-default_namespace = "analytics"
 default_materialization = "table"
 ```
 
-Each `.sql` file in `transforms/` is one model. The first reads a table that you load, here `raw.orders`. Create `transforms/stg_orders.sql`:
+Each `.sql` file in the `transform/` folder of a [domain](../reference/project-layout.md#the-folder-of-a-domain) is one model. The folder that it is in there is the schema that it is saved in. The first model reads a table that you load, here `raw.orders`. Create `domains/shop/transform/analytics/stg_orders.sql`:
 
 ```sql
 select order_id, customer_id, total_amount
 from raw.orders
 ```
 
-The second reads the result of the first. Create `transforms/orders.sql`:
+The second reads the result of the first. Create `domains/shop/transform/analytics/orders.sql`:
 
 ```sql
 select customer_id, count(*) as order_count, sum(total_amount) as revenue
@@ -53,13 +52,6 @@ group by customer_id
 ```
 
 You do not have to say which load writes `raw.orders`. Every load tells Phlo which table it writes, so the models run after it. If two loads write the table, the models run after both. Only a table that is written outside Phlo's own loads needs [a line of its own](#a-table-that-phlo-cannot-place).
-
-If you keep `phlo.toml` in another folder, name that folder in `phlo.yaml`:
-
-```yaml
-env:
-  PHLO_TRANSFORM_ROOT: workflows/transforms/native
-```
 
 ## 2. Check the models
 
@@ -78,11 +70,11 @@ This builds in your project's lakehouse. To build a model without changing its r
 ## 3. Run them in Dagster
 
 ```bash
-uv run phlo materialize stg_orders
-uv run phlo materialize orders
+uv run phlo run stg_orders
+uv run phlo run orders
 ```
 
-Each model is one asset, named after its file. Each file in the `tests/` folder becomes a check on the model it tests, or on the last one to be built if it reads several. The run fails when a model or a test fails.
+Each model is one asset, named after its file. Each SQL file in the domain's `checks/` folder becomes a check on the model it tests, or on the last one to be built if it reads several. The run fails when a model or a test fails.
 
 Not every problem has to stop the run. Put `-- @warn` at the top of a test, and the rows that it finds are a warning: the check shows them, and the models after it are built. A test that cannot run, for example because its SQL has a mistake, fails with that line or without. The models are still built, except the ones after a model that this test checks.
 
@@ -97,7 +89,7 @@ A model with a mistake in it stops only itself and the models that read it. Its 
 
 In Observatory, the **Models** page lists every model under its domain, with its SQL, its columns, its checks and what depends on it. You can [change a model there](change-a-model.md).
 
-To say which team owns a model, put `-- @owner sales` at the top of its file. Phlo records the owner on the asset. A model is in the [domain](govern-a-dataset.md#say-which-domain-a-table-is-in) of the tables it reads, unless the folder that it is in names a domain.
+To say which team owns a model, put `-- @owner sales` at the top of its file. Phlo records the owner on the asset. A model is in the [domain](govern-a-data-product.md#say-which-domain-a-table-is-in) whose folder it is in.
 
 ## A table that Phlo cannot place
 
@@ -201,7 +193,7 @@ uv run phlo transform translate --from dbt --check
 It marks every model, source and test as `CLEAN` (translated as it is), `REVIEW` (translated, but read it) or `UNSUPPORTED` (you have to write it yourself). Then write the translated files:
 
 ```bash
-uv run phlo transform translate --from dbt --out workflows/transforms/native
+uv run phlo transform translate --from dbt --out transforms
 ```
 
 Your dbt files are not changed. If a source in your dbt `sources.yml` has a `phlo_asset_key` line because Phlo cannot know what writes it, [name that asset in `phlo.toml`](#a-table-that-phlo-cannot-place) too.

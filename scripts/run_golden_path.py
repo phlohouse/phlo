@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the complete Phlo golden path workflow end-to-end with live output.
+"""Run the complete Phlo golden path pipeline end-to-end with live output.
 
 Script version of the golden path E2E test for easier debugging. Pass
 --test-api, --test-observability, --test-superset, --test-openmetadata,
@@ -273,11 +273,11 @@ class GoldenPathRun:
 def _build_parser() -> argparse.ArgumentParser:
     """Return the golden path CLI parser."""
     parser = argparse.ArgumentParser(
-        description="Run Golden Path E2E Workflow",
+        description="Run Golden Path E2E Pipeline",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=textwrap.dedent("""
             Examples:
-              # Run core workflow only
+              # Run core pipeline only
               python scripts/run_golden_path.py
 
               # Test with API layer (Hasura + PostgREST)
@@ -441,7 +441,7 @@ def _new_run(args: argparse.Namespace) -> GoldenPathRun:
 
 
 def _log_run_header(run: GoldenPathRun) -> None:
-    log_step("Golden Path E2E Workflow")
+    log_step("Golden Path E2E Pipeline")
     log_info(f"Mode: {run.args.mode}")
     log_info(f"Stack: {run.args.stack}")
     log_info(f"Project dir: {run.project_dir}")
@@ -584,16 +584,16 @@ def _resolve_ports(run: GoldenPathRun) -> None:
     log_info("Updated .phlo environment files with resolved ports")
 
 
-def _write_workflow_files(project_dir: Path, env_vars: dict[str, str]) -> None:
+def _write_pipeline_files(project_dir: Path, env_vars: dict[str, str]) -> None:
     """Write the ingestion asset, dbt profile, sources, mart model, and publishing asset."""
     # Update the asset with validate=False
-    asset_file = project_dir / "workflows" / "ingestion" / "jsonplaceholder" / "posts.py"
+    asset_file = project_dir / "domains" / "jsonplaceholder" / "ingest" / "posts.py"
     asset_content = textwrap.dedent('''
         """Jsonplaceholder posts ingestion asset."""
 
         from dlt.sources.rest_api import rest_api
         from phlo_dlt import phlo_ingestion
-        from workflows.schemas.jsonplaceholder import RawPosts
+        from domains.jsonplaceholder.schemas import RawPosts
 
 
         @phlo_ingestion(
@@ -616,7 +616,7 @@ def _write_workflow_files(project_dir: Path, env_vars: dict[str, str]) -> None:
 
     # Create dbt profiles and mart model
     write_file(
-        project_dir / "workflows" / "transforms" / "dbt" / "profiles" / "profiles.yml",
+        project_dir / "dbt" / "profiles" / "profiles.yml",
         textwrap.dedent(f"""
             phlo:
               target: dev
@@ -635,7 +635,7 @@ def _write_workflow_files(project_dir: Path, env_vars: dict[str, str]) -> None:
     )
 
     write_file(
-        project_dir / "workflows" / "transforms" / "dbt" / "models" / "sources" / "raw.yml",
+        project_dir / "dbt" / "models" / "sources" / "raw.yml",
         textwrap.dedent(f"""
             version: 2
 
@@ -654,7 +654,7 @@ def _write_workflow_files(project_dir: Path, env_vars: dict[str, str]) -> None:
     )
 
     write_file(
-        project_dir / "workflows" / "transforms" / "dbt" / "models" / "marts" / "posts_mart.sql",
+        project_dir / "dbt" / "models" / "marts" / "posts_mart.sql",
         textwrap.dedent("""
             {{ config(materialized='table', schema='marts') }}
             select
@@ -667,12 +667,12 @@ def _write_workflow_files(project_dir: Path, env_vars: dict[str, str]) -> None:
     )
 
     write_file(
-        project_dir / "workflows" / "publishing" / "__init__.py",
+        project_dir / "domains" / "jsonplaceholder" / "__init__.py",
         '"""Publishing assets."""\n',
     )
 
     write_file(
-        project_dir / "workflows" / "publishing" / "jsonplaceholder.py",
+        project_dir / "domains" / "jsonplaceholder" / "exports" / "posts.py",
         textwrap.dedent("""
             import dagster as dg
             import psycopg2
@@ -709,12 +709,12 @@ def _write_workflow_files(project_dir: Path, env_vars: dict[str, str]) -> None:
     )
 
 
-def _create_workflow(run: GoldenPathRun) -> None:
-    """Step 3: scaffold the ingestion workflow and its transform and publishing files."""
-    log_step("Step 3: Create Workflow")
+def _create_pipeline(run: GoldenPathRun) -> None:
+    """Step 3: scaffold the ingestion pipeline and its transform and publishing files."""
+    log_step("Step 3: Create Pipeline")
     run.phlo(
         [
-            "workflow",
+            "pipeline",
             "create",
             "--type",
             "ingestion",
@@ -737,8 +737,8 @@ def _create_workflow(run: GoldenPathRun) -> None:
         ],
         timeout=60,
     )
-    log_success("Workflow created")
-    _write_workflow_files(run.project_dir, run.env_vars)
+    log_success("Pipeline created")
+    _write_pipeline_files(run.project_dir, run.env_vars)
 
 
 @dataclass(frozen=True)
@@ -1543,7 +1543,7 @@ def _cleanup(run: GoldenPathRun) -> None:
 
 
 def _run_phases(run: GoldenPathRun) -> None:
-    """Run the core workflow, then each requested optional service test."""
+    """Run the core pipeline, then each requested optional service test."""
     if run.args.transform == "phlo-transform":
         from golden_path_transform import run_transform_phases
 
@@ -1560,7 +1560,7 @@ def _run_phases(run: GoldenPathRun) -> None:
         return
     _init_project(run)
     _resolve_ports(run)
-    _create_workflow(run)
+    _create_pipeline(run)
     _start_core_services(run)
     partition_date = (
         run.args.partition_date or (datetime.now(UTC).date() - timedelta(days=1)).isoformat()
@@ -1620,7 +1620,7 @@ def _stack_failures() -> tuple[type[Exception], ...]:
 
 
 def main() -> int:
-    """Run the full golden path workflow and return its exit code."""
+    """Run the full golden path pipeline and return its exit code."""
     run = _new_run(parse_args())
     # Steps that query the stack from this process (Trino, Postgres) load the
     # project's settings, including its secrets, from the project directory.

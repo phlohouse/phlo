@@ -5,7 +5,7 @@ Write-Audit-Publish run misbehaves - bad data, flaky sources, schema drift,
 racing partitions - what exactly happens to the branch, the report in
 `.phlo/wap-reports/`, and main?
 
-Six scripted scenarios each drive `phlo materialize`, inspect the WAP report
+Six scripted scenarios each drive `phlo run`, inspect the WAP report
 (schema `phlo.wap_report.v2`), query Trino counts, and inspect Nessie refs.
 Every intentional failure fixture breaks exactly one named invariant, and the
 container-free pytest suite proves it.
@@ -15,7 +15,7 @@ depend on another example's runtime state.
 
 ## Illustrated end-to-end guide
 
-Open [the annotated workflow guide](guide/index.html) in a browser to follow the complete pipeline, with actual input/output examples, check failures and recorded WAP reports. See [guide instructions](guide/README.md) for offline use and source files.
+Open [the annotated pipeline guide](guide/index.html) in a browser to follow the complete pipeline, with actual input/output examples, check failures and recorded WAP reports. See [guide instructions](guide/README.md) for offline use and source files.
 
 
 ## What it exercises
@@ -38,12 +38,12 @@ scripts/generate_fixtures.py    deterministic scenario batches under generated-d
 scripts/run_scenario.py         drives one scenario end to end and asserts outcomes
 scripts/inspect_branches.py     lists pipeline-run-* refs older than N minutes
 scenarios/<name>/SCENARIO.md    steps + expected outcome per scenario
-workflows/ingest/batches.py     strict + relaxed ingestion assets over the inbound staging dir
-workflows/schemas/contracts.py  SensorBatchSchema incl. optional reading_quality_score
-workflows/quality/validators.py domain checks following the quality_checks protocol
-workflows/retry/transient.py    transient failure injection + attempt counter
-workflows/schedules/lab.py      three stopped schedules
-workflows/transforms/dbt/       single-model dbt project (batch_summary)
+domains/batches/ingest/batches.py     strict + relaxed ingestion assets over the inbound staging dir
+domains/batches/schemas.py  SensorBatchSchema incl. optional reading_quality_score
+domains/batches/checks/validators.py domain checks following the quality_checks protocol
+domains/batches/transient.py    transient failure injection + attempt counter
+domains/batches/schedules/lab.py      three stopped schedules
+dbt/       single-model dbt project (batch_summary)
 tests/                          fast deterministic container-free suite
 ```
 
@@ -200,7 +200,7 @@ staging); batch_date becomes a timestamptz daily identity partition.
 ### Evidence boundaries
 
 The runner correlates each WAP report to the exact logical run ID returned by
-`phlo materialize --json`. Missing and unfinished reports fail the scenario.
+`phlo run --json`. Missing and unfinished reports fail the scenario.
 The happy path exports the exact logical run's durable ingestion report to
 `.phlo/lab-run-evidence/` and requires input, staged, output, lineage, artifact,
 snapshot, quality, and catalog evidence. Runner and worker must share the
@@ -217,7 +217,7 @@ Reference inspection uses `NessieResource` because the Iceberg REST catalog
 interface does not enumerate branches. CLI launches submit work to the Dagster
 service, so fixtures and retry markers must be visible to that worker.
 
-## Dataset constraint demonstration
+## Data product rules
 
 Run the separate [constraint demonstration](scripts/constraints_demo.py) from
 the **Phlo repository root**, not this example directory. It uses the root
@@ -273,7 +273,7 @@ def revenue_quality():
 
 The runnable script also resolves logical asset references with `phlo.ref`,
 records quality evidence in SQLite, and binds the exact project, run, attempt,
-and check identities to Dataset policy. It rereads publication state and audit
+and check identities to data product policy. It rereads publication state and audit
 records through a new PostgreSQL store instance. Expected observations are:
 
 - Correct main data passes. The multiplied candidate fails reconciliation
@@ -293,8 +293,8 @@ null checks. That baseline permits the multiplied total and publishes it.
 Each JSON output includes source revision, implementation-module hashes, and
 the procedure hash for comparison. Every container is removed on exit.
 
-This demonstrates **Dataset policy publication**, not a physical Nessie merge
-or a `phlo materialize` WAP launch. The script deliberately permits workflow
+This demonstrates **data product policy publication**, not a physical Nessie merge
+or a `phlo run` WAP launch. The script deliberately permits pipeline
 promotion before it tests the separate publication policy. Main is never merged
 or overwritten. It invokes the registered public quality checks directly with
 a runtime context; it does not exercise Dagster scheduling. The

@@ -37,11 +37,11 @@ def step(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
     """A process set up as a step is: a journal, a run in flight, WARNING logging."""
     root = tmp_path / ".phlo" / "runs" / "journal"
     drain = journal.RunJournalDrain(root, session="t")
-    module_file = tmp_path / "workflows" / "orders.py"
+    module_file = tmp_path / "domains" / "orders.py"
     module_file.parent.mkdir()
     module_file.write_text("")
     monkeypatch.setitem(
-        sys.modules, "workflows_held_test", SimpleNamespace(__file__=str(module_file))
+        sys.modules, "pipelines_held_test", SimpleNamespace(__file__=str(module_file))
     )
     correlation = {"run_id": RUN, "asset_key": ASSET, "span_id": "stage-span"}
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
@@ -59,7 +59,7 @@ def step(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
     monkeypatch.setattr(root_logger, "handlers", [console])
     monkeypatch.setattr(root_logger, "level", logging.WARNING)
     monkeypatch.setattr(root_logger, "disabled", False)
-    for name in ("phlo", "phlo.held_test", "phlo_dlt", "workflows_held_test", "botocore_held"):
+    for name in ("phlo", "phlo.held_test", "phlo_dlt", "pipelines_held_test", "botocore_held"):
         monkeypatch.setattr(logging.getLogger(name), "level", logging.NOTSET)
         monkeypatch.setattr(logging.getLogger(name), "disabled", False)
     tokens = [(flag, flag.set(False)) for flag in (capture._CAPTURING, capture._EMITTING)]
@@ -68,7 +68,7 @@ def step(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
         root=root,
         drain=drain,
         console=seen,
-        user=logging.getLogger("workflows_held_test"),
+        user=logging.getLogger("pipelines_held_test"),
         user_file=str(module_file),
         correlation=correlation,
     )
@@ -127,7 +127,7 @@ def test_a_step_that_fails_keeps_its_debug_detail(step: Any) -> None:
     assert kept[0]["attributes"]["logger"] == "phlo.held_test"
     assert "origin" not in kept[0]["attributes"]
     assert kept[2]["attributes"]["origin"] == "user"
-    assert kept[2]["attributes"]["file"] == "workflows/orders.py"
+    assert kept[2]["attributes"]["file"] == "domains/orders.py"
     # Still nothing extra on the console.
     assert [record.getMessage() for record in step.console] == ["vendor answered slowly"]
 

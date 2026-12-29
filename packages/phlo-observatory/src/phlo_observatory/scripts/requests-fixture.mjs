@@ -60,7 +60,7 @@ const asked = () => [
     'Load the missing days and tidy up',
     4,
     [
-      step('asset_materialize', 'Load a table', {
+      step('asset_run', 'Load a table', {
         target: 'bronze/orders',
         area: 'Tables',
         arguments: { env: 'staging', partitions: ['2026-10-08', '2026-10-09'] },
@@ -182,7 +182,7 @@ const action = (name, title, does, area, more = {}) => ({
 
 const actions = [
   action(
-    'asset_materialize',
+    'asset_run',
     'Load a table',
     'Loads a table, or some days of it.',
     'Tables',

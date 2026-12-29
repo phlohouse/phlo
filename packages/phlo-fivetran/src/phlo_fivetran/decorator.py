@@ -5,7 +5,7 @@ writes to its destination; phlo never changes the connection. Each declared
 connection becomes one asset, ``fivetran_<name>``, that either
 
 - starts a sync and waits for it to finish (``schedule="phlo"``, the default:
-  ``cron=``, ``phlo materialize`` or a downstream run starts it), or
+  ``cron=``, ``phlo run`` or a downstream run starts it), or
 - records each sync Fivetran ran on its own schedule (``schedule="fivetran"``:
   a sensor sees the connection's last sync time change and starts a run that
   records that sync; a manual materialize still starts one).
@@ -147,7 +147,7 @@ def _validate(
             raise PhloConfigError(
                 message=f"fivetran {name}: {label} must be a secret reference such as "
                 f"{DEFAULT_API_KEY if label == 'api_key' else DEFAULT_API_SECRET}",
-                suggestions=["Never put Fivetran credentials in workflow code"],
+                suggestions=["Never put Fivetran credentials in pipeline code"],
             )
     if max_runtime_seconds < 1:
         raise PhloConfigError(message=f"fivetran {name}: max_runtime_seconds must be positive")
@@ -160,7 +160,7 @@ def _check_tables(source: FivetranSource, landed: list[str]) -> None:
         raise FivetranError(
             f"Fivetran connection {source.connection_id} does not land "
             f"{', '.join(missing)} (it lands {', '.join(landed) or 'no enabled tables'}). "
-            "Enable the tables in Fivetran or update tables= in the workflow."
+            "Enable the tables in Fivetran or update tables= in the pipeline."
         )
 
 
@@ -281,7 +281,7 @@ def fivetran(
     enabled.
 
     ``schedule="phlo"`` (default): phlo starts syncs, from ``cron=``,
-    ``phlo materialize`` or a downstream run. ``schedule="fivetran"``: Fivetran
+    ``phlo run`` or a downstream run. ``schedule="fivetran"``: Fivetran
     keeps its own schedule and a sensor records each sync it finishes, checking
     every ``watch_interval_seconds``.
 

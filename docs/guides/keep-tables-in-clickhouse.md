@@ -51,7 +51,7 @@ uv run phlo services start
 ## 3. Load and look
 
 ```bash
-uv run phlo materialize dlt_events --partition 2025-01-15
+uv run phlo run dlt_events --partition 2025-01-15
 uv run phlo query "SELECT * FROM raw.events LIMIT 5"
 ```
 

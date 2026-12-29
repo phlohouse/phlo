@@ -5,12 +5,12 @@ import { ShieldCheckIcon } from 'lucide-react'
 import { decideWapApproval, getWapRuns } from '@/lib/data/api/branches'
 import { dayAndClock, useTimeZone } from '@/lib/time'
 import { useRead } from '@/lib/use-read'
-import { JobName } from '@/components/pipelines/job-name'
+import { JobName } from '@/components/jobs/job-name'
 import { counted, listed, number, sentence, tableName } from '@/lib/words'
 import { stateLabel } from '@/components/activity/run-list'
 import { ActionButton } from '@/components/phlo/action-button'
 import { Mono } from '@/components/phlo/status'
-import { stateOf } from '@/components/pipelines/jobs'
+import { stateOf } from '@/components/jobs/jobs'
 import { ActionGroup } from '@/components/ui/action-group'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
@@ -429,7 +429,7 @@ function RunPane({
               'Made by',
               <Link
                 key="job"
-                to="/pipelines/$jobName"
+                to="/jobs/$jobName"
                 params={{ jobName: run.job_id }}
                 search={{ env }}
                 className="font-mono text-[12.5px]"

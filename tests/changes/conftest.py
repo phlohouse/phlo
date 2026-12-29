@@ -9,7 +9,7 @@ import pytest
 from phlo.changes import model_files, records
 from phlo.changes.records import Change, ChangedFile
 
-MODEL = "workflows/transforms/dbt/models/silver/orders.sql"
+MODEL = "dbt/models/silver/orders.sql"
 BEFORE = "select 1 as id\n"
 AFTER = "select 2 as id\n"
 
@@ -26,7 +26,7 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(
         model_files,
         "model_folders",
-        lambda root: [(root / "workflows/transforms/dbt/models").resolve()],
+        lambda root: [(root / "dbt/models").resolve()],
     )
     return tmp_path
 

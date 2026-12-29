@@ -15,7 +15,7 @@ You need a project with at least one load in it. The examples check the table `r
 
 ## 1. Constrain the columns
 
-Open the file with your table's schema, here `workflows/schemas/csv.py`, and add constraints to the fields:
+Open the file with your table's schema, here `domains/csv/schemas.py`, and add constraints to the fields:
 
 ```python
 from __future__ import annotations
@@ -38,15 +38,15 @@ If your table has no such file yet, Phlo can write a first version. It loads up 
 
 ```bash
 uv run phlo schema generate --dry-run \
-  --from workflows.ingestion.csv.events:csv_events \
+  --from domains.csv.ingest.events:csv_events \
   --domain csv
 ```
 
-Without `--dry-run`, it writes `workflows/schemas/csv.py`. `uv run phlo schema list` shows the schemas of the project.
+Without `--dry-run`, it writes `domains/csv/schemas.py`. `uv run phlo schema list` shows the schemas of the project.
 
 ## 2. Check the batch as a whole
 
-A rule that needs several rows, or your own logic, is a function. It receives the batch as a pandas DataFrame and returns `None` to pass or a message to fail. Add it to the file with the load, here `workflows/ingestion/csv/events.py`, and name it in the decorator:
+A rule that needs several rows, or your own logic, is a function. It receives the batch as a pandas DataFrame and returns `None` to pass or a message to fail. Add it to the file with the load, here `domains/csv/ingest/events.py`, and name it in the decorator:
 
 ```python
 def total_is_plausible(frame: pd.DataFrame) -> str | None:
@@ -71,7 +71,7 @@ The check appears in Dagster as `quality_total_is_plausible`.
 
 ## 3. Check the stored table
 
-Rules query the table after the write. Create `workflows/quality/events.py`:
+Rules query the table after the write. Create `domains/events/checks/events.py`:
 
 ```python
 import phlo
@@ -106,11 +106,11 @@ The function only gives the check its name, so its body stays empty. Phlo finds 
 ## 4. Run them
 
 ```bash
-uv run phlo materialize dlt_events --partition 2025-01-15
+uv run phlo run dlt_events --partition 2025-01-15
 uv run phlo logs --run RUN_ID
 ```
 
-`phlo materialize` prints the run id. The run's log has a line for each check:
+`phlo run` prints the run id. The run's log has a line for each check:
 
 ```text
 ├─ validate  ok

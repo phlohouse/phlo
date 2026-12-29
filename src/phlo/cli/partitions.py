@@ -1,4 +1,4 @@
-"""Parse the partitions ``phlo materialize`` should build, for any orchestrator."""
+"""Parse the partitions ``phlo run`` should build, for any orchestrator."""
 
 from __future__ import annotations
 

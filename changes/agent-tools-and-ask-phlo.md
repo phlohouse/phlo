@@ -9,6 +9,6 @@
 - phlo-mcp: the server finds the API on the project's `PHLO_API_PORT`.
 - phlo-api: a refused request says which field is wrong and why.
 - phlo-api: a run for a partition that the table does not have is refused, not started.
-- phlo-dlt: checking a workflow no longer asks a load without partitions for `partition_date`.
+- phlo-dlt: checking a pipeline no longer asks a load without partitions for `partition_date`.
 - `phlo authz validate` also says when the query engine cannot enforce `access_policies`.
 - `phlo env export` in a project without containers says so instead of failing with a traceback.

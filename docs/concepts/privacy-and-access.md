@@ -94,5 +94,5 @@ When you delete a row, it leaves the table. It can still be in older versions of
 
 - [Retain data](../guides/retain-data.md)
 - [Control how rows are written](../guides/control-how-rows-are-written.md#hide-personal-data-before-it-is-stored)
-- [Governance and datasets](governance-and-datasets.md)
+- [Governance and data products](governance-and-data-products.md)
 - [Evidence, audit, and compliance](evidence-audit-and-compliance.md) to show afterwards what happened

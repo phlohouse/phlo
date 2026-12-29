@@ -170,9 +170,9 @@ def _project_root(args: argparse.Namespace, repo_root: Path) -> Path:
 
 
 def _seed_smoke_asset(project_root: Path) -> None:
-    workflows_dir = project_root / "workflows"
-    workflows_dir.mkdir(parents=True, exist_ok=True)
-    asset_path = workflows_dir / _SMOKE_ASSET_FILENAME
+    domains_dir = project_root / "domains"
+    domains_dir.mkdir(parents=True, exist_ok=True)
+    asset_path = domains_dir / _SMOKE_ASSET_FILENAME
     asset_path.write_text(_SMOKE_ASSET_SOURCE, encoding="utf-8")
 
 
@@ -372,7 +372,7 @@ async def _check_mcp_stdio(args: argparse.Namespace, repo_root: Path) -> None:
                     session,
                     "do_action",
                     {
-                        "action": "asset_materialize",
+                        "action": "asset_run",
                         "arguments": {
                             "asset_id": args.asset_key,
                             "env": args.env,

@@ -11,8 +11,8 @@ Example:
     >>> transformer = DbtTransformer(
     ...     context=dagster_context,
     ...     logger=logger,
-    ...     project_dir=Path("workflows/transforms/dbt"),
-    ...     profiles_dir=Path("workflows/transforms/dbt/profiles"),
+    ...     project_dir=Path("dbt"),
+    ...     profiles_dir=Path("dbt/profiles"),
     ...     target="prod"
     ... )
     >>>
@@ -410,7 +410,7 @@ class DbtTransformer(BaseTransformer):
         >>> transformer = DbtTransformer(
         ...     context=dagster_context,
         ...     logger=logger,
-        ...     project_dir=Path("/app/workflows/transforms/dbt"),
+        ...     project_dir=Path("/app/dbt"),
         ...     profiles_dir=Path("/app/profiles"),
         ...     target="prod"
         ... )

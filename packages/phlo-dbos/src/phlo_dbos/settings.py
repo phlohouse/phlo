@@ -59,7 +59,7 @@ class DbosProcessSettings(ProcessOverrides):
     phlo_dbos_launched_by: str | None = Field(
         None,
         validation_alias="PHLO_DBOS_LAUNCHED_BY",
-        description="Set by Phlo: who typed `phlo materialize`.",
+        description="Set by Phlo: who typed `phlo run`.",
     )
 
 

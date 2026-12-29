@@ -85,7 +85,7 @@ def test_materialize_expired_unsubmitted_claim_returns_a_durable_rejection(
         OperationJournal(FileOperationJournalStore(directory)).claim(
             operation_id="unrelated",
             subject="another endpoint",
-            action="materialize_asset",
+            action="run_asset",
             target="another target",
             plan_token="another request",
         )
@@ -597,7 +597,7 @@ def test_wap_materialize_reconciles_a_lost_response_without_a_duplicate_launch(
     assert reconciled.status == "STARTED"
     assert reconciled.details["reconciled"] is True
     lookup_tags = {tag["key"]: tag["value"] for tag in lookup_filters[-1]["tags"]}
-    assert lookup_tags["phlo/operation"] == "materialize_asset"
+    assert lookup_tags["phlo/operation"] == "run_asset"
     assert lookup_tags["phlo/idempotency_key"] == "request-42"
     assert len(lookup_tags["phlo/launch_request"]) == 64
 

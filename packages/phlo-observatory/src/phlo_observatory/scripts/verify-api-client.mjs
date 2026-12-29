@@ -197,7 +197,7 @@ try {
       browser('get', 'text', 'table[aria-label="Jobs"]').text,
       /Selected tables/,
     )
-    browser('open', `${base}/pipelines/timeline?env=${env}`)
+    browser('open', `${base}/jobs/timeline?env=${env}`)
     browser('wait', '[aria-label="Timeline for Selected tables"]')
     const runLinks = browser(
       'eval',

@@ -5,7 +5,9 @@ import { runSemanticQuery } from '@/lib/data/api/semantic'
 import { ResultsGrid } from '@/components/query/result-views'
 import { ActionButton } from '@/components/phlo/action-button'
 import { useActionPermission } from '@/components/phlo/action-availability'
+import { useDomains } from '@/components/phlo/domain'
 import { Line, Lines, ListStrip } from '@/components/ui/split'
+import { NO_DOMAIN } from '@/lib/domains'
 import { counted } from '@/lib/words'
 import { cn } from '@/lib/utils'
 import { SideList } from '@/components/ui/side'
@@ -72,6 +74,11 @@ export function SemanticLayerView({
   const [error, setError] = React.useState<string>()
   const [busy, setBusy] = React.useState(false)
   const permission = useActionPermission('v1_semantic_query')
+  const placed = useDomains(
+    catalog.metrics,
+    ({ domain }) => domain ?? NO_DOMAIN,
+    { noun: 'metric' },
+  )
   const usable = sharedDimensions(catalog, metrics)
   const kinds = Object.fromEntries(
     catalog.dimensions.map((item) => [item.name, item]),
@@ -129,29 +136,40 @@ export function SemanticLayerView({
         className="flex flex-col p-0"
       >
         <ListStrip title="Metrics">{catalog.metrics.length}</ListStrip>
-        {catalog.metrics.map((metric) => {
-          const on = metrics.includes(metric.name)
-          return (
-            <CheckLine
-              key={metric.name}
-              checked={on}
-              onCheckedChange={() => toggle(metrics, setMetrics, metric.name)}
-              className={cn(
-                'gap-2 border-b border-line-soft px-3 py-1.5 text-[13px] hover:bg-soft',
-                on && 'bg-primary-soft hover:bg-primary-soft',
-              )}
-            >
-              <span className="block font-mono text-[12.5px]">
-                {metric.name}
-              </span>
-              <span className="line-clamp-2 text-[12.5px] text-muted-foreground">
-                {metric.label ??
-                  metric.description ??
-                  `From ${metric.models.join(', ')}`}
-              </span>
-            </CheckLine>
-          )
-        })}
+        {placed.groups.map(({ key, title, rows }) => (
+          <React.Fragment key={key}>
+            {title ? (
+              <div className="border-b border-line-soft bg-soft px-3 py-1">
+                {title}
+              </div>
+            ) : null}
+            {rows.map((metric) => {
+              const on = metrics.includes(metric.name)
+              return (
+                <CheckLine
+                  key={metric.name}
+                  checked={on}
+                  onCheckedChange={() =>
+                    toggle(metrics, setMetrics, metric.name)
+                  }
+                  className={cn(
+                    'gap-2 border-b border-line-soft px-3 py-1.5 text-[13px] hover:bg-soft',
+                    on && 'bg-primary-soft hover:bg-primary-soft',
+                  )}
+                >
+                  <span className="block font-mono text-[12.5px]">
+                    {metric.name}
+                  </span>
+                  <span className="line-clamp-2 text-[12.5px] text-muted-foreground">
+                    {metric.label ??
+                      metric.description ??
+                      `From ${metric.models.join(', ')}`}
+                  </span>
+                </CheckLine>
+              )
+            })}
+          </React.Fragment>
+        ))}
         <ListStrip title="Where they come from">
           {catalog.models.length}
         </ListStrip>

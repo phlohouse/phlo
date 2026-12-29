@@ -21,7 +21,7 @@ from security_test_support import authenticated_client
 
 from phlo_api.api import v1_upload_ingestion as ingestion
 from phlo_api.observatory_api import dagster
-from phlo_api.observatory_api.observatory_workflow_wizard import file_upload_source_kind
+from phlo_api.observatory_api.observatory_pipeline_wizard import file_upload_source_kind
 from phlo_api.sql_access import QueryDeniedError
 
 # The real answer about the installed packages, asked once: asking discovers every plugin,
@@ -92,7 +92,7 @@ def candidate(monkeypatch, tmp_path):
         result = author_csv_upload(kwargs["project_root"], kwargs["values"])
         return SimpleNamespace(**result)
 
-    monkeypatch.setattr(ingestion, "create_workflow_with_provider", author)
+    monkeypatch.setattr(ingestion, "create_pipeline_with_provider", author)
     return client, path, upload, tmp_path
 
 
@@ -119,7 +119,7 @@ def test_reload_timeout_is_unavailable_and_preserves_incomplete_registration(
         and receipt["run_id"] is None
     )
     contract = root / f"contracts/uploads/{upload['upload_id']}.json"
-    source = root / f"workflows/uploads/{upload['upload_id']}.py"
+    source = root / f"domains/uploads/ingest/{upload['upload_id']}.py"
     retained = (contract.read_bytes(), source.read_bytes())
     assert len(list((root / "contracts/uploads").iterdir())) == 1
     reload.side_effect = None
@@ -737,7 +737,7 @@ def test_upload_scoped_assets_allow_same_destination_without_identity_collisions
     assert client.get(path + f"/candidate?env={env}").json() == receipt
     contract = json.loads((root / f"contracts/uploads/{uploaded['upload_id']}.json").read_text())
     assert contract["asset_id"] == receipt["asset_id"]
-    assert (root / f"workflows/uploads/{uploaded['upload_id']}.py").exists()
+    assert (root / f"domains/uploads/ingest/{uploaded['upload_id']}.py").exists()
     if occupied != "declared_asset":
         assert original["asset_id"] != receipt["asset_id"]
         first_path = f"/api/v1/uploads/csv/{original['upload_id']}/candidate?env=sandbox"
@@ -907,7 +907,7 @@ def ready_to_load(candidate, monkeypatch):
     materialize = AsyncMock(
         return_value=SimpleNamespace(result={"accepted": True, "run_ids": ["actual-run"]})
     )
-    monkeypatch.setattr(ingestion.v1_assets, "v1_asset_materialize", materialize)
+    monkeypatch.setattr(ingestion.v1_assets, "v1_asset_run", materialize)
     payload = {
         "expected_version": 2,
         "recipe_digest": receipt["recipe_digest"],
@@ -979,7 +979,7 @@ def successful_run(receipt, monkeypatch) -> tuple[dict, AsyncMock]:
     return run, preview
 
 
-@pytest.mark.parametrize("changed", ["plan", "recipe", "contracts", "workflows", "archived"])
+@pytest.mark.parametrize("changed", ["plan", "recipe", "contracts", "domains", "archived"])
 def test_a_load_starts_only_what_was_reviewed(candidate, monkeypatch, changed):
     _, materialize, payload = ready_to_load(candidate, monkeypatch)
     client, path, _, root = candidate
@@ -991,7 +991,7 @@ def test_a_load_starts_only_what_was_reviewed(candidate, monkeypatch, changed):
         body = {"archived": True, "reason": "Not needed"}
         assert client.post(path + "/archive?env=sandbox", json=body).status_code == 200
     else:
-        (file,) = (root / changed / "uploads").iterdir()
+        (file,) = (root / changed / "uploads").rglob("*.*")
         file.write_text(file.read_text() + "\n")
 
     refused = client.post(path + "/candidate/load?env=sandbox", json=payload)
@@ -1152,7 +1152,7 @@ def test_failed_before_write_requires_verified_retry_plan_and_explicit_failed_ru
             SimpleNamespace(result={"accepted": True, "run_ids": ["retry-run"]}),
         ]
     )
-    monkeypatch.setattr(ingestion.v1_assets, "v1_asset_materialize", launches)
+    monkeypatch.setattr(ingestion.v1_assets, "v1_asset_run", launches)
     body = {
         "expected_version": 2,
         "recipe_digest": receipt["recipe_digest"],
@@ -1262,7 +1262,7 @@ def test_csv_reconciliation_historical_review_and_handoff_never_launch_or_promot
     )
     monkeypatch.setattr(
         ingestion.v1_assets,
-        "v1_asset_materialize",
+        "v1_asset_run",
         AsyncMock(side_effect=AssertionError("must not launch")),
     )
     unresolved = client.post(path + "/candidate/reconcile?env=sandbox")

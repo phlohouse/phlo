@@ -125,9 +125,9 @@ def _setup_venv(run: GoldenPathRun) -> Path:
     return python
 
 
-def _write_workflow_files(project_dir: Path) -> None:
+def _write_domain_files(project_dir: Path) -> None:
     """Add a dbt mart with dbt tests and neutral quality rules on the raw table."""
-    dbt = project_dir / "workflows" / "transforms" / "dbt"
+    dbt = project_dir / "dbt"
     write_file(
         dbt / "dbt_project.yml",
         'name: golden_path\nversion: "1.0.0"\nconfig-version: 2\nprofile: phlo\n'
@@ -157,9 +157,9 @@ def _write_workflow_files(project_dir: Path) -> None:
                     data_tests: [not_null, unique]
         """).lstrip(),
     )
-    write_file(project_dir / "workflows" / "quality" / "__init__.py", '"""Quality rules."""\n')
+    write_file(project_dir / "domains" / "events" / "__init__.py", '"""Quality rules."""\n')
     write_file(
-        project_dir / "workflows" / "quality" / "events.py",
+        project_dir / "domains" / "events" / "checks" / "events.py",
         textwrap.dedent('''
             """Neutral quality rules on the ingested events, run on the project query engine."""
 
@@ -224,7 +224,7 @@ def _init_project(run: GoldenPathRun) -> None:
         {"postgres", "dagster", "phlo-api", "observatory"} <= services,
         f"Puddle on Dagster is missing core services: {sorted(services)}",
     )
-    _write_workflow_files(run.project_dir)
+    _write_domain_files(run.project_dir)
     if _bucket_mode(run):
         _point_lake_at_bucket(run)
     run.reload_env()

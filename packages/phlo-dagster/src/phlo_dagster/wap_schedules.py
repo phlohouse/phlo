@@ -4,7 +4,7 @@ A WAP run must be prepared before Dagster starts it: a staging ref, a sealed
 launch manifest naming its assets, a journal claim and the routing tags.
 Dagster's own automation sensors and ``RunRequest`` start runs that have none
 of these, so under WAP each schedule and watch sensor prepares the launch
-itself and submits it through the same GraphQL path as ``phlo materialize``.
+itself and submits it through the same GraphQL path as ``phlo run``.
 
 - Assets that share a ``cron`` form one schedule; at each tick it launches
   them as one WAP run, so a scheduled refresh publishes as one commit. The
@@ -429,7 +429,7 @@ def _start_queued_launches(context: dg.SensorEvaluationContext) -> Any:
     for queued in line.queued:
         launch = queued.launch
         if "kind" not in launch:
-            # A launch a person is waiting on (phlo materialize, a backfill
+            # A launch a person is waiting on (phlo run, a backfill
             # partition): their command launches it, not this sensor.
             continue
         if line.blockers(queued):

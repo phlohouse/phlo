@@ -42,20 +42,20 @@ imported directly.
 from __future__ import annotations
 
 from phlo.capabilities import (
-    WorkflowContributionMode,
-    WorkflowWizardContribution,
-    WorkflowWizardField,
+    PipelineContributionMode,
+    PipelineWizardContribution,
+    PipelineWizardField,
 )
 from phlo.plugins import service_plugin_class
 
 from phlo_dagster.service_config import validate_service_file
 
 
-def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
-    """Return provider-neutral workflow wizard contributions for Dagster."""
+def get_pipeline_wizard_contributions() -> list[PipelineWizardContribution]:
+    """Return provider-neutral pipeline wizard contributions for Dagster."""
 
     return [
-        WorkflowWizardContribution(
+        PipelineWizardContribution(
             id="dagster.orchestration",
             package="phlo-dagster",
             stage="publish",
@@ -64,26 +64,26 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
             required_capabilities=["orchestrator"],
             optional_capabilities=["asset_observability"],
             fields=[
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="job_name",
                     label="Job name",
                     required=True,
-                    description="Dagster job name for this workflow.",
+                    description="Dagster job name for this pipeline.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="asset_group",
                     label="Asset group",
                     required=True,
-                    description="Group name for generated workflow assets.",
+                    description="Group name for generated pipeline assets.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="schedule",
                     label="Schedule",
                     required=True,
                     default="0 2 * * *",
                     description="Cron schedule for the generated Dagster schedule.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="include_sensor",
                     label="Include sensor",
                     field_type="select",
@@ -93,8 +93,8 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
                     description="Whether to scaffold a placeholder sensor for external events.",
                 ),
             ],
-            modes={WorkflowContributionMode.PROPOSAL, WorkflowContributionMode.APPLY},
-            metadata={"generator": "phlo-api workflow wizard Dagster scaffold"},
+            modes={PipelineContributionMode.PROPOSAL, PipelineContributionMode.APPLY},
+            metadata={"generator": "phlo-api pipeline wizard Dagster scaffold"},
         )
     ]
 
@@ -104,7 +104,7 @@ DagsterServicePlugin = service_plugin_class(
     name="dagster",
     version="0.1.0",
     plugin_api=">=1.0,<2",
-    description="Data orchestration platform for workflows and pipelines",
+    description="Data orchestration platform for pipelines and pipelines",
     author="Phlo Team",
     tags=["orchestration", "core"],
     file_validator=validate_service_file,
@@ -128,7 +128,7 @@ DagsterCodeServicePlugin = service_plugin_class(
     name="dagster-code",
     version="0.1.0",
     plugin_api=">=1.0,<2",
-    description="Dagster workflow code server",
+    description="Dagster pipeline code server",
     author="Phlo Team",
     tags=["orchestration", "core"],
     service_definition_file="dagster-code.yaml",

@@ -3,7 +3,7 @@
 Loads scripts/release_golden_path.py directly and pins its invariants:
 project-scoped compose commands with unique project names, per-OS
 virtualenv executable layouts, wheelhouse-based (non-editable) operator
-installs, fixture workflows, and WAP/materialization behavior including
+installs, fixture pipelines, and WAP/materialization behavior including
 partition preservation and rejection of single-run WAP.
 """
 
@@ -196,7 +196,7 @@ def test_transform_fixture_has_a_raw_events_mart(tmp_path: Path) -> None:
 
     release_golden_path.write_transform_fixture(config)
 
-    dbt_dir = config.project_dir / "workflows" / "transforms" / "dbt"
+    dbt_dir = config.project_dir / "dbt"
     assert "profile: phlo" in (dbt_dir / "dbt_project.yml").read_text(encoding="utf-8")
     assert "name: events" in (dbt_dir / "models" / "sources" / "raw.yml").read_text(
         encoding="utf-8"
@@ -213,7 +213,7 @@ def test_wap_fixture_rejects_one_run_and_preserves_the_happy_path(
     tmp_path: Path, monkeypatch
 ) -> None:
     config = _config(tmp_path)
-    fixture_dir = config.project_dir / "workflows" / "ingestion" / "csv"
+    fixture_dir = config.project_dir / "domains" / "csv" / "ingest"
     fixture_dir.mkdir(parents=True)
 
     release_golden_path.write_wap_fixture(config, "rejected-run")
@@ -417,8 +417,8 @@ def test_wap_materialization_runs_as_dagster_user_in_local_container(
     )
     assert str(candidate_layer) in commands[0][0]
     args, kwargs = commands[1]
-    assert args[-4:] == ["materialize", "dlt_events", "--partition", config.partition]
-    assert args[args.index("dagster") + 1 : args.index("dagster") + 3] == ["phlo", "materialize"]
+    assert args[-4:] == ["run", "dlt_events", "--partition", config.partition]
+    assert args[args.index("dagster") + 1 : args.index("dagster") + 3] == ["phlo", "run"]
     assert args[args.index("--workdir") + 1] == "/app"
     assert args[args.index("--user") + 1] == "1001:1234"
     assert args.count("--env") == 3
@@ -1641,7 +1641,7 @@ def test_negative_security_requires_an_authorization_denial(tmp_path: Path, monk
 
 def test_quality_gate_fixture_reads_an_owned_directive_file(tmp_path: Path, monkeypatch) -> None:
     config = _config(tmp_path)
-    fixture_dir = config.project_dir / "workflows" / "ingestion" / "csv"
+    fixture_dir = config.project_dir / "domains" / "csv" / "ingest"
     fixture_dir.mkdir(parents=True, exist_ok=True)
     directive_path = tmp_path / "quality_gate.json"
     monkeypatch.setattr(
@@ -1672,7 +1672,7 @@ def test_quality_gate_fixture_reads_an_owned_directive_file(tmp_path: Path, monk
 def test_quality_gate_fixture_escapes_windows_directive_paths(tmp_path, monkeypatch) -> None:
     """A Windows directive path must not become a unicode escape in generated code."""
     config = _config(tmp_path)
-    fixture_dir = config.project_dir / "workflows" / "ingestion" / "csv"
+    fixture_dir = config.project_dir / "domains" / "csv" / "ingest"
     fixture_dir.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(
         release_golden_path,

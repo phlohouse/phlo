@@ -1,4 +1,4 @@
-"""Definitions load from semantic/*.yml and are cross-checked before use."""
+"""Definitions load from domains/*/metrics/*.yml and are cross-checked before use."""
 
 from __future__ import annotations
 
@@ -14,8 +14,8 @@ from phlo.semantic import (
 
 
 def _project(tmp_path: Path, text: str) -> Path:
-    (tmp_path / "semantic").mkdir(exist_ok=True)
-    (tmp_path / "semantic" / "layer.yml").write_text(text)
+    (tmp_path / "domains/shop/metrics").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "domains/shop/metrics" / "layer.yml").write_text(text)
     return tmp_path
 
 
@@ -31,7 +31,7 @@ def test_dbt_shaped_definitions_load(shop) -> None:
     assert revenue.measure.name == "order_total"
     ordered_at = shop.model("orders").dimension("ordered_at")
     assert ordered_at is not None and ordered_at.time_granularity == "day"
-    assert shop.sources == ("semantic/shop.yml",)
+    assert shop.sources == ("domains/shop/metrics/shop.yml",)
 
 
 @pytest.mark.parametrize(
@@ -110,7 +110,7 @@ def test_invalid_definitions_name_the_problem(tmp_path: Path, text: str, message
 def test_project_layer_reloads_when_a_file_changes(shop_project: Path) -> None:
     first = project_semantic_layer(shop_project)
     assert project_semantic_layer(shop_project) is first
-    path = shop_project / "semantic" / "shop.yml"
+    path = shop_project / "domains/shop/metrics" / "shop.yml"
     path.write_text(path.read_text() + "\n# changed\n")
     assert project_semantic_layer(shop_project) is not first
 

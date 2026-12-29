@@ -1,7 +1,7 @@
 /** One notification: loads that fail for one reason, an alert, or what happened to an incident. */
 import { Link } from '@tanstack/react-router'
 import { CheckIcon } from 'lucide-react'
-import { useJobName } from '@/components/pipelines/job-name'
+import { useJobName } from '@/components/jobs/job-name'
 import { isRetrying, isStanding, overWords } from '@/lib/reasons'
 import { dayAndClock, useTimeZone, whenWords } from '@/lib/time'
 import { counted } from '@/lib/words'

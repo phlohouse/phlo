@@ -37,7 +37,7 @@ Two more things to look for before you move to a lake:
 - **dbt incremental models with a `unique_key`**: set `incremental_strategy='merge'` on them. Without it, DuckDB replaces matching rows but Trino adds them a second time. This command finds them:
 
   ```bash
-  uv run phlo duckdb portability workflows/transforms/dbt/models
+  uv run phlo duckdb portability dbt/models
   ```
 
 ## 2. Move

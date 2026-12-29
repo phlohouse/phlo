@@ -3,19 +3,19 @@
 from typing import Any, Literal
 
 from fastapi import APIRouter, Request
-from phlo.capabilities.workflow_wizard import WorkflowFieldType
+from phlo.capabilities.pipeline_wizard import PipelineFieldType
 from pydantic import field_validator
 
 from phlo_api.api import authoring
-from phlo_api.api.authoring import CreateWorkflowRequest, PathValidationRequest
-from phlo_api.observatory_api.observatory_workflow_wizard import list_source_kinds
+from phlo_api.api.authoring import CreatePipelineRequest, PathValidationRequest
+from phlo_api.observatory_api.observatory_pipeline_wizard import list_source_kinds
 from phlo_api.v1_contract import WireModel
 
 router = APIRouter(tags=["v1 authoring"])
 
 
-class WorkflowCreationView(WireModel):
-    workflow_type: str
+class PipelineCreationView(WireModel):
+    pipeline_type: str
     provider: str
     domain: str
     table: str
@@ -30,14 +30,14 @@ class ValidationView(WireModel):
     warnings: list[str] = []
     providers: list[str] = []
     asset_keys: list[str] = []
-    workflow_path: str | None = None
+    pipeline_path: str | None = None
     schema_path: str | None = None
 
 
 class SourceKindField(WireModel):
     name: str
     label: str
-    field_type: WorkflowFieldType
+    field_type: PipelineFieldType
     required: bool
     description: str | None = None
     default: str | int | float | bool | None = None
@@ -71,16 +71,16 @@ def v1_source_kinds() -> dict[str, Any]:
     return {"items": list_source_kinds()}
 
 
-@router.post("/authoring/workflows", response_model=WorkflowCreationView)
-def v1_create_workflow(payload: CreateWorkflowRequest, request: Request) -> dict[str, Any]:
-    """Write the files of a new workflow."""
-    return authoring.create_workflow(payload, request)
+@router.post("/authoring/pipelines", response_model=PipelineCreationView)
+def v1_create_pipeline(payload: CreatePipelineRequest, request: Request) -> dict[str, Any]:
+    """Write the files of a new pipeline."""
+    return authoring.create_pipeline(payload, request)
 
 
-@router.post("/authoring/workflows/validate", response_model=ValidationView)
-def v1_validate_workflow(payload: PathValidationRequest, request: Request) -> dict[str, Any]:
-    """Check a workflow file."""
-    return authoring.validate_workflow(payload, request)
+@router.post("/authoring/pipelines/validate", response_model=ValidationView)
+def v1_validate_pipeline(payload: PathValidationRequest, request: Request) -> dict[str, Any]:
+    """Check a pipeline file."""
+    return authoring.validate_pipeline(payload, request)
 
 
 @router.post("/authoring/schemas/validate", response_model=ValidationView)

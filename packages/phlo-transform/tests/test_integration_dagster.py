@@ -37,7 +37,7 @@ def test_dagster_groups_workspace_assets_and_preserves_outcomes(
     dg = pytest.importorskip("dagster")
     from phlo_dagster.adapter import DagsterOrchestratorAdapter
 
-    workspace = tmp_path / "workflows" / "transforms" / "native"
+    workspace = tmp_path / "domains" / "native"
     (workspace / "transforms").mkdir(parents=True)
     (workspace / "phlo.toml").write_text(
         '[transform]\ndefault_namespace = "main"\ndefault_materialization = "table"\n'
@@ -155,7 +155,7 @@ def test_partition_models_run_one_day_at_a_time(
             "create table raw.orders as select * from (values "
             "(1, 10, date '2026-09-09'), (2, 20, date '2026-09-10')) t(id, amount, d)"
         )
-    workspace = tmp_path / "workflows" / "transforms" / "native"
+    workspace = tmp_path / "domains" / "native"
     (workspace / "transforms").mkdir(parents=True)
     (workspace / "phlo.toml").write_text('[transform]\ndefault_namespace = "main"\n')
     (workspace / "transforms" / "daily.sql").write_text(

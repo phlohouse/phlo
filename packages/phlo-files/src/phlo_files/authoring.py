@@ -1,7 +1,7 @@
-"""Add a files source from the Observatory Sources page or `phlo workflow create`.
+"""Add a files source from the Observatory Sources page or `phlo pipeline create`.
 
 The contribution describes the form; the authoring provider writes one
-workflow module that declares the source with ``phlo.ingest.files``. Values
+pipeline module that declares the source with ``phlo.ingest.files``. Values
 come from people, so they are written as Python literals and never spliced
 into code, and credentials must be ``${NAME}`` references to project secrets.
 """
@@ -14,11 +14,12 @@ from pathlib import Path
 from typing import Any
 
 from phlo.capabilities import (
-    WorkflowContributionMode,
-    WorkflowWizardContribution,
-    WorkflowWizardField,
+    PipelineContributionMode,
+    PipelineWizardContribution,
+    PipelineWizardField,
 )
-from phlo.capabilities.specs import WorkflowAuthoringSpec
+from phlo.capabilities.specs import PipelineAuthoringSpec
+from phlo.project_layout import INGEST, part_of
 
 from phlo_files.decorator import NAME_PATTERN
 from phlo_files.locations import validate_location
@@ -28,10 +29,10 @@ _REFERENCE = re.compile(r"^\$\{[A-Za-z_][A-Za-z0-9_]*\}$")
 _DOMAIN = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
-def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
+def get_pipeline_wizard_contributions() -> list[PipelineWizardContribution]:
     """Return the Sources page form for a files source."""
     return [
-        WorkflowWizardContribution(
+        PipelineWizardContribution(
             id=CONTRIBUTION_ID,
             package="phlo-files",
             stage="source",
@@ -42,19 +43,19 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
             ),
             required_capabilities=["table_store"],
             fields=[
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="domain",
                     label="Domain",
                     required=True,
-                    description="Folder under workflows/ingestion for the new source.",
+                    description="What the data is about. Its folder is domains/<domain>.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="table_name",
                     label="Source name",
                     required=True,
                     description="Tables are <name>_files and <name>_file_content.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="location",
                     label="Location",
                     required=True,
@@ -63,7 +64,7 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
                         "imaps:// address."
                     ),
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="credentials",
                     label="Credentials",
                     field_type="textarea",
@@ -72,12 +73,12 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
                         "password=${PARTNER_SFTP_PASSWORD}. Set each secret with phlo secrets set."
                     ),
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="include",
                     label="Include",
                     description="Comma-separated globs, such as **/*.pdf, **/*.xlsx. Empty reads every file.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="unique_key",
                     label="Row key",
                     field_type="select",
@@ -86,7 +87,7 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
                     options=["file_id"],
                     description="Files are keyed by their path in the source.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="schedule",
                     label="Schedule",
                     description=(
@@ -94,18 +95,18 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
                     ),
                 ),
             ],
-            modes={WorkflowContributionMode.APPLY},
-            metadata={"generator": "phlo-files workflow authoring"},
+            modes={PipelineContributionMode.APPLY},
+            metadata={"generator": "phlo-files pipeline authoring"},
         )
     ]
 
 
-def get_workflow_authoring_providers() -> list[WorkflowAuthoringSpec]:
+def get_pipeline_authoring_providers() -> list[PipelineAuthoringSpec]:
     """Return the provider that writes files sources."""
     return [
-        WorkflowAuthoringSpec(
+        PipelineAuthoringSpec(
             name="files",
-            provider=FilesWorkflowAuthoringProvider(),
+            provider=FilesPipelineAuthoringProvider(),
             metadata={"contribution_id": CONTRIBUTION_ID},
         )
     ]
@@ -124,17 +125,17 @@ def _credentials(text: str) -> dict[str, str]:
         if not _REFERENCE.match(value):
             raise ValueError(
                 f"Credential {key!r} must be a secret reference such as ${{MY_SECRET}}, "
-                "set with phlo secrets set; values are never written into workflow files."
+                "set with phlo secrets set; values are never written into pipeline files."
             )
         credentials[key] = value
     return credentials
 
 
-class FilesWorkflowAuthoringProvider:
-    """Write a workflow module that declares one files source."""
+class FilesPipelineAuthoringProvider:
+    """Write a pipeline module that declares one files source."""
 
-    def create_workflow(self, *, project_root: Path, request: Mapping[str, Any]) -> dict[str, Any]:
-        """Write ``workflows/ingestion/<domain>/<name>_files.py`` and return it.
+    def create_pipeline(self, *, project_root: Path, request: Mapping[str, Any]) -> dict[str, Any]:
+        """Write ``domains/<domain>/ingest/<name>_files.py`` and return it.
 
         Raises: ValueError for missing or invalid values or another
         contribution; FileExistsError when the module already exists.
@@ -159,26 +160,26 @@ class FilesWorkflowAuthoringProvider:
         ]
         cron = str(values.get("schedule") or "").strip()
 
-        path = project_root / "workflows" / "ingestion" / domain / f"{name}_files.py"
+        path = project_root / part_of(domain, INGEST) / f"{name}_files.py"
         if path.exists():
             raise FileExistsError(f"Files already exist:\n  - {path}")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(_render(name, location, credentials, include, cron), encoding="utf-8")
         module = str(path.relative_to(project_root))
         return {
-            "workflow_type": "ingestion",
+            "pipeline_type": "ingestion",
             "provider": "files",
             "domain": domain,
             "table": name,
             "files": [module],
             "next_steps": [
-                f"Review workflow: {module}",
+                f"Review pipeline: {module}",
                 *(f"Set secret: phlo secrets set {value[2:-1]}" for value in credentials.values()),
                 "Restart active services if needed: phlo services restart",
-                f"Materialize: phlo materialize --select files_{name}+",
+                f"Run: phlo run --select files_{name}+",
             ],
-            # The workflow file is checked by phlo's shared workflow validation.
-            "metadata": {"validate": {"workflows": [module]}},
+            # The pipeline file is checked by phlo's shared pipeline validation.
+            "metadata": {"validate": {"pipelines": [module]}},
         }
 
 

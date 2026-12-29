@@ -177,7 +177,7 @@ def restore_tables(
 
 _LOADED_SINCE = (
     "What was loaded into it after the backup is gone, but those loads still count as done. "
-    "To load them again, run: phlo backfill, or phlo materialize with --full-refresh."
+    "To load them again, run: phlo backfill, or phlo run with --full-refresh."
 )
 
 

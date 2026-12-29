@@ -32,7 +32,7 @@ def project() -> Iterator[LiveProject]:
         "rustfs", template="csv-batch", dev=True, configure=_swap_object_store
     ) as project:
         project.start(ready_timeout=900)
-        project.phlo("materialize", "--select", "*", timeout=900)
+        project.phlo("run", "--select", "*", timeout=900)
         yield project
 
 

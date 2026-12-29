@@ -8,7 +8,7 @@ test.each([
   ['phlo logs --run 4e09d3ba --verbose', 'runs.debug', { run: '4e09d3ba' }],
   ['phlo try inspect orders-1', 'tries.show', { name: 'orders-1' }],
   [
-    'phlo materialize shop/orders --partition 2025-03-10',
+    'phlo run shop/orders --partition 2025-03-10',
     'runs.again',
     { asset: 'shop/orders', partition: '2025-03-10' },
   ],

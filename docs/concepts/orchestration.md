@@ -62,7 +62,7 @@ Phlo then runs the loads, the models and the exports in order, and leaves out wh
 To build a model and everything it needs yourself, in order:
 
 ```bash
-uv run phlo materialize --select "+event_summary" --partition 2025-01-15
+uv run phlo run --select "+event_summary" --partition 2025-01-15
 ```
 
 The program that does the work is Dagster on a lake, and DBOS on a puddle or a pond. If your company already has Airflow, [use that](../guides/run-phlo-on-airflow.md). Your code is the same with all three.

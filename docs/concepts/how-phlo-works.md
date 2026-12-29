@@ -6,10 +6,28 @@ You write short Python functions and SQL files that say what data you want. Phlo
 
 | Part | What it is for |
 | --- | --- |
-| `workflows/` | Your code: what to load, how to check it, and how to turn it into other tables. |
+| `domains/` | Your code: what to load, how to check it, and how to turn it into other tables. |
 | `phlo.yaml` | Settings for the project and its services. |
 | `pyproject.toml` | The Python packages the project uses. |
 | `.phlo/` | Files that Phlo generates. You do not edit them. |
+
+## One folder for each domain
+
+A **domain** is everything about one topic, such as sales. It has a folder in `domains/`, with a part for each step:
+
+```text
+domains/sales/
+├── ingest/      loads the data
+├── transform/   turns it into other tables
+├── checks/      says what must be true of them
+├── metrics/     says how to count
+├── reports/     shows the results
+└── exports/     sends them to others
+```
+
+To see all there is about sales, open one folder. Make only the parts that you need. What is in the folder belongs to that domain, so Observatory lists its tables, reports and metrics under Sales. The code that loads and transforms is the domain's **pipeline**.
+
+[Project files and templates](../reference/project-layout.md#the-folder-of-a-domain) says what goes in each part.
 
 ## What each service does
 
@@ -28,7 +46,7 @@ This is the default set. You can [choose others](../guides/choose-your-stack.md)
 
 ## From code to table
 
-![Your code and phlo materialize start a run in Dagster. The run fetches the rows, checks them and writes them. Bad rows stop at the check. Trino answers queries on the table, and Observatory shows it.](../images/how-phlo-works.svg)
+![Your code and phlo run start a run in Dagster. The run fetches the rows, checks them and writes them. Bad rows stop at the check. Trino answers queries on the table, and Observatory shows it.](../images/how-phlo-works.svg)
 
 Say your project has this function:
 
@@ -42,8 +60,8 @@ Say your project has this function:
 def csv_events(partition_date: str): ...
 ```
 
-1. **Phlo reads your code.** It finds the function in `workflows/` because of the line that starts with `@phlo`. It now knows of an *asset* called `dlt_events`. An asset is something Phlo can build, usually one table. Nothing has run yet.
-2. **You start a run**, with `phlo materialize dlt_events --partition 2025-01-15`, a click in Dagster or a schedule. *Materialise* means build. A *partition* is one slice of the data, here one day.
+1. **Phlo reads your code.** It finds the function in `domains/` because of the line that starts with `@phlo`. It now knows of an *asset* called `dlt_events`. An asset is something Phlo can build, usually one table. Nothing has run yet.
+2. **You start a run**, with `phlo run dlt_events --partition 2025-01-15`, a click in Dagster or a schedule. *Materialise* means build. A *partition* is one slice of the data, here one day.
 3. **Your function fetches the rows** for that day.
 4. **Phlo checks them** against `EventsSchema`. If they do not fit, the run stops and the table is not changed.
 5. **Phlo writes them** to the table `raw.events`. Rows with an `event_id` that is already there are updated, not added twice.
@@ -59,7 +77,7 @@ A dbt model that reads `raw.events` is an asset too. Dagster knows that it depen
 
 ## Which commands to use
 
-Use `phlo materialize` to build things. It goes through Dagster, so the run is recorded.
+Use `phlo run` to build things. It goes through Dagster, so the run is recorded.
 
 Commands such as `phlo dbt run` and `phlo sling run` skip Dagster. They are useful when you debug a query, but they leave no record.
 

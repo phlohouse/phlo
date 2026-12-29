@@ -629,13 +629,13 @@ def _tidy(details: TablesToTidy) -> Command:
 
 def _build_again(details: ALoad) -> Command:
     partition = ["--partition", details.partition] if details.partition else []
-    return Command(["materialize", details.asset, *partition])
+    return Command(["run", details.asset, *partition])
 
 
 def _load_many(details: ManyLoads) -> Command:
     chosen = ",".join(f"{table}+" if details.onwards else table for table in details.tables)
     if details.first_day is None or details.last_day is None:
-        return Command(["materialize", "--select", chosen])
+        return Command(["run", "--select", chosen])
     days = ["--start-date", details.first_day, "--end-date", details.last_day]
     return Command(["backfill", "--select", chosen, *days])
 

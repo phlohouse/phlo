@@ -15,7 +15,7 @@ dlt_events has failed since 2026-12-22 12:22 (1 attempt in the last run, 1 run).
   Effect    dlt_events: no table commit was recorded in this run
 
   Next      phlo logs --run b38799ab       the full run
-            phlo materialize dlt_events    try again
+            phlo run dlt_events    try again
 ```
 
 **Effect** tells you whether the run changed a table before it stopped. [Monitor and debug](monitor-and-debug.md) explains how to read the full run.
@@ -36,13 +36,13 @@ See [Control how rows are written](control-how-rows-are-written.md) for how each
 Run the asset for the partition that failed. If you changed the code, the run uses the new version:
 
 ```bash
-uv run phlo materialize dlt_events --partition 2025-01-15
+uv run phlo run dlt_events --partition 2025-01-15
 ```
 
 To run the assets that depend on it too, add `+` after the name:
 
 ```bash
-uv run phlo materialize --select "dlt_events+" --partition 2025-01-15
+uv run phlo run --select "dlt_events+" --partition 2025-01-15
 ```
 
 A day that failed stays on **Home** in Observatory until that same day has loaded. If the table loads another day meanwhile, the problem says which days are **Still missing**.

@@ -27,7 +27,7 @@ monitoring stations, and the network's twelve published monthly notes.
 
 Everything runs on DuckDB with no services and no API keys. The same fixtures,
 ingestion assets and dbt project run on the full stack (Trino, Iceberg,
-Dagster) with `phlo materialize`.
+Dagster) with `phlo run`.
 
 ## What you get
 
@@ -94,7 +94,7 @@ same dbt project the orchestrator does.
 uv run phlo services init --force --no-dev
 uv run phlo services start --build
 uv run phlo doctor
-uv run phlo materialize --select "*" --partition 2025-12-31
+uv run phlo run --select "*" --partition 2025-12-31
 uv run python scripts/verify_stack.py
 ```
 
@@ -132,7 +132,7 @@ place per layer, and [DOMAIN.md](DOMAIN.md) is the checklist for replacing it.
 The short version:
 
 1. `src/source_to_report/domain/` — vocabulary, extraction, analysis, report template.
-2. `workflows/` — ingestion assets, Pandera contracts, dbt models.
+2. `domains/` — ingestion assets, Pandera contracts, dbt models.
 3. `data/` and `scripts/generate_fixtures.py` — the deterministic pull.
 4. `scripts/verify.py` — the ground-truth checks for your domain.
 
@@ -185,7 +185,7 @@ src/source_to_report/
   report.py                   Jinja renderer and the self-contained check
   domain/                     the domain pack: vocabulary, sources, extraction,
                               analysis and report.html.j2
-workflows/
+domains/
   ingestion/monitoring.py     three Phlo dlt assets
   ingestion/youtube.py        the channel export asset
   schemas/monitoring.py       Pandera contracts

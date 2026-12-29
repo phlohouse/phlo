@@ -136,7 +136,7 @@ def test_flattened_dataset_reproduces_the_metrics(shop, shop_db) -> None:
 
 
 def test_a_count_is_zero_where_one_of_two_models_has_no_rows(shop_project, shop_db) -> None:
-    file = shop_project / "semantic" / "shop.yml"
+    file = shop_project / "domains/shop/metrics" / "shop.yml"
     layer_text = file.read_text().replace(
         "agg: sum, expr: amount}\nmetrics:",
         "agg: sum, expr: amount}\n      - {name: refund_rows, agg: count}\nmetrics:",
@@ -157,7 +157,7 @@ def test_a_count_is_zero_where_one_of_two_models_has_no_rows(shop_project, shop_
 
 
 def test_a_division_by_zero_in_a_derived_metric_is_null(shop_project, shop_db) -> None:
-    file = shop_project / "semantic" / "shop.yml"
+    file = shop_project / "domains/shop/metrics" / "shop.yml"
     file.write_text(
         file.read_text()
         + '  - {name: per_order, type: derived, expr: "1 / done", '
@@ -174,7 +174,7 @@ def test_a_division_by_zero_in_a_derived_metric_is_null(shop_project, shop_db) -
 
 @pytest.mark.parametrize("zero", ["0", "0.0"])
 def test_a_division_by_a_written_zero_is_null(shop_project, shop_db, zero) -> None:
-    file = shop_project / "semantic" / "shop.yml"
+    file = shop_project / "domains/shop/metrics" / "shop.yml"
     file.write_text(
         file.read_text()
         + f'  - {{name: odd, type: derived, expr: "order_volume / {zero}", '
@@ -194,7 +194,7 @@ def test_a_foreign_key_keeps_the_values_its_table_does_not_know(shop, shop_db) -
 
 
 def test_a_dimension_named_like_an_entity_is_listed_under_its_own_name(shop_project) -> None:
-    file = shop_project / "semantic" / "shop.yml"
+    file = shop_project / "domains/shop/metrics" / "shop.yml"
     file.write_text(
         file.read_text().replace("- {name: region}", "- {name: region}\n      - {name: order}")
     )

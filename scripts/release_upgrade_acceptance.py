@@ -309,7 +309,7 @@ def _materialize(project: Path, env: dict[str, str], partition: str) -> None:
             "--frozen",
             "--no-sync",
             "phlo",
-            "materialize",
+            "run",
             "dlt_events",
             "--partition",
             partition,

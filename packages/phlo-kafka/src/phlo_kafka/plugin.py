@@ -55,7 +55,7 @@ class KafkaAssetProvider(AssetProviderPlugin):
 
 
 class KafkaIngestionProvider(IngestionProviderPlugin):
-    """Expose the Kafka consumer decorator to workflow authoring."""
+    """Expose the Kafka consumer decorator to pipeline authoring."""
 
     @property
     def metadata(self) -> PluginMetadata:

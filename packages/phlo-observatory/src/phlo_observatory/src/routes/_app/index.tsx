@@ -891,7 +891,7 @@ function ComingUp({
             {upcoming?.paused ? (
               <>
                 {' '}
-                <Link to="/pipelines" search={{ env }}>
+                <Link to="/jobs" search={{ env }}>
                   {counted(upcoming.paused, 'schedule')} {are(upcoming.paused)}{' '}
                   switched off
                 </Link>

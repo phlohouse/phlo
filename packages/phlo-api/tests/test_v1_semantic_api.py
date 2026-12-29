@@ -140,8 +140,8 @@ def semantic_api(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, data_access):
 
 
 def _define(project: Path, text: str = LAYER) -> None:
-    (project / "semantic").mkdir(exist_ok=True)
-    (project / "semantic" / "shop.yml").write_text(text)
+    (project / "domains/shop/metrics").mkdir(parents=True, exist_ok=True)
+    (project / "domains/shop/metrics" / "shop.yml").write_text(text)
 
 
 def test_without_definitions_the_layer_is_off(semantic_api) -> None:
@@ -159,7 +159,7 @@ def test_catalogue_lists_metrics_and_their_dimensions(semantic_api) -> None:
     _define(project)
     body = client.get("/api/v1/semantic?env=prod").json()
     assert body["configured"] is True
-    assert body["files"] == ["semantic/shop.yml"]
+    assert body["files"] == ["domains/shop/metrics/shop.yml"]
     assert [metric["name"] for metric in body["metrics"]] == ["revenue", "order_volume", "aov"]
     revenue = body["metrics"][0]
     assert revenue["models"] == ["orders"]

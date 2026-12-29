@@ -141,7 +141,7 @@ class LakehouseApi:
         return items
 
     def jobs(self) -> list[dict[str, Any]]:
-        """Every pipeline (job) in the environment."""
+        """Every job in the environment."""
         return list(self._get("/api/v1/jobs").get("items") or [])
 
     def schedules(self) -> list[dict[str, Any]]:
@@ -172,10 +172,10 @@ class LakehouseApi:
         }
         if plan.get("job_name") and plan.get("job_selection") == "explicit":
             body["job_name"] = plan["job_name"]
-        return dict(self._post(f"{_asset_path(asset_id)}/materialize", body))
+        return dict(self._post(f"{_asset_path(asset_id)}/run", body))
 
     def launch_plan(self, job_id: str) -> dict[str, Any]:
-        """Validate launching a pipeline without starting it."""
+        """Validate launching a job without starting it."""
         return dict(
             self._post(
                 f"/api/v1/jobs/{quote(job_id, safe='')}/launch",
@@ -184,7 +184,7 @@ class LakehouseApi:
         )
 
     def launch(self, job_id: str, partition: str | None = None) -> dict[str, Any]:
-        """Start a run of a pipeline, of one partition when its assets are partitioned."""
+        """Start a run of a job, of one partition when its assets are partitioned."""
         body: dict[str, Any] = {
             "idempotency_key": str(uuid4()),
             "dry_run": False,
@@ -268,7 +268,7 @@ def resolve_target(
         raise ApiError(f"Could not read the stack's Compose configuration: {exc}") from exc
     if "phlo-api" not in services:
         raise ApiError(
-            "This stack has no phlo-api, so assets and pipelines cannot be read."
+            "This stack has no phlo-api, so assets and jobs cannot be read."
             " Add it with `phlo services add api`, or pass --api-url."
         )
     try:

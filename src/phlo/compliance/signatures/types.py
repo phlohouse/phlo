@@ -69,7 +69,7 @@ class SignatureRequest:
     """The meaning of the signature."""
 
     record_type: str
-    """Type of the record being signed (e.g., "dataset", "config", "policy")."""
+    """Type of the record being signed (e.g., "table", "config", "policy")."""
 
     record_id: str
     """Unique identifier of the record being signed."""

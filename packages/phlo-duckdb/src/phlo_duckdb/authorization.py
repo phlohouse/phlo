@@ -1,6 +1,6 @@
 """CLI authorization table for the phlo-duckdb surface.
 
-``duckdb.query`` with mutating SQL writes datasets; reads and the portability
+``duckdb.query`` with mutating SQL writes tables; reads and the portability
 check are read-only.
 """
 
@@ -12,8 +12,8 @@ SURFACE_NAME = "phlo-duckdb"
 FRAMEWORK_TYPE = "cli"
 MUTATION_COMMANDS: frozenset[str] = frozenset(["duckdb.query"])
 READ_COMMANDS: frozenset[str] = frozenset(["duckdb.tables", "duckdb.portability"])
-COMMAND_RESOURCE_MAP: dict[str, str] = {"duckdb.query": "dataset"}
-COMMAND_ACTION_MAP: dict[str, str] = {"duckdb.query": "dataset.write"}
+COMMAND_RESOURCE_MAP: dict[str, str] = {"duckdb.query": "table"}
+COMMAND_ACTION_MAP: dict[str, str] = {"duckdb.query": "table.write"}
 
 DuckDBSurfaceAdapter = cli_surface_adapter_class(
     "DuckDBSurfaceAdapter",

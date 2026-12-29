@@ -24,6 +24,7 @@ const settingsSchema = z.object({
 const summarySchema = z.object({
   name: z.string(),
   title: z.string(),
+  domain: z.string().nullish(),
   author: z.string().nullable(),
   built_at: z.string().nullable(),
   tables: z.array(z.string()),

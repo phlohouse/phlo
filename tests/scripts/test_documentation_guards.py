@@ -19,6 +19,7 @@ def load_script(name: str):
 
 check_adr_index = load_script("check_adr_index")
 check_markdown_links = load_script("check_markdown_links")
+check_vocabulary = load_script("check_vocabulary")
 
 
 def write_adr(directory: Path, number: str, status: str | None = "Accepted", slug="test") -> None:
@@ -170,3 +171,22 @@ def test_every_reference_page_is_in_the_menu_and_on_the_front_page() -> None:
     assert pages == set(json.loads((reference / "meta.json").read_text())["pages"])
     front = (reference / "index.md").read_text()
     assert not {page for page in pages - {"index"} if f"({page}.md)" not in front}
+
+
+def test_a_retired_word_is_named_with_what_replaced_it() -> None:
+    found = check_vocabulary.retired_words(
+        "Run `phlo materialize orders`.\nPut it in `workflows/ingestion/orders.py`.\n"
+    )
+    assert found == [
+        (1, "phlo materialize", "phlo run"),
+        (2, "workflows/", "domains/<name>/"),
+    ]
+
+
+def test_another_tools_own_word_is_not_a_retired_one() -> None:
+    text = "A BigQuery dataset.\nSee .github/workflows/ci.yml.\nDagster materializations.\n"
+    assert check_vocabulary.retired_words(text) == []
+
+
+def test_no_retired_word_is_in_the_repository(capsys) -> None:
+    assert check_vocabulary.main() == 0, capsys.readouterr().err

@@ -45,10 +45,10 @@ from phlo.config.transformation import active_transformation_provider
 from phlo.dbt_manifest import node_table
 from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError
 from phlo.logging import get_logger
+from phlo.pipeline_validation import cron_problems
 from phlo.run_evidence.declared import evidence_providers_tag
 from phlo.table_checks import table_checks_metadata
 from phlo.wap_approval import model_approval
-from phlo.workflow_validation import cron_problems
 
 from phlo_dbt.asset_checks import (
     dbt_asset_check_index,

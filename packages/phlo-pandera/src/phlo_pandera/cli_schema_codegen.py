@@ -19,7 +19,7 @@ from phlo.logging import get_logger
 
 from phlo_pandera.authorization import get_pandera_adapter
 
-_DEFAULT_SCHEMA_OUT_DIR = Path("workflows/schemas")
+_DOMAINS = Path("domains")
 logger = get_logger(__name__)
 
 
@@ -31,7 +31,7 @@ def _import_object(ref: str) -> Any:
     if ":" not in ref:
         raise click.ClickException(
             "Invalid reference. Expected 'module:attr' "
-            "(e.g. workflows.ingestion.github.user_events:user_events)."
+            "(e.g. domains.github.ingest.user_events:user_events)."
         )
 
     module_name, attr = ref.split(":", 1)
@@ -460,7 +460,7 @@ def _write_schema_module(
     "--out",
     "out_path",
     default=None,
-    help="Output schema file path (default: workflows/schemas/<domain>.py).",
+    help="Output schema file path (default: domains/<domain>/schemas.py).",
 )
 @click.option(
     "--update",
@@ -490,7 +490,7 @@ def generate(
 
     Runs a small DLT sample locally (filesystem destination) to infer the
     schema, then emits a PhloSchema-based DataFrameModel into your lakehouse
-    code (default: workflows/schemas/). With --dry-run the schema is printed
+    code (default: domains/<domain>/schemas.py). With --dry-run the schema is printed
     instead of written.
 
     """
@@ -535,9 +535,7 @@ def generate(
     )
     module_code = _add_annotation_imports(module_code, imports)
 
-    output_path = (
-        Path(out_path) if out_path else (_DEFAULT_SCHEMA_OUT_DIR / f"{_snake_case(domain)}.py")
-    )
+    output_path = Path(out_path) if out_path else (_DOMAINS / _snake_case(domain) / "schemas.py")
 
     if dry_run:
         if output_json:

@@ -45,7 +45,7 @@ def _global_time_patches(source: str) -> list[int]:
         'monkeypatch.setattr(\nregistry_client.time, "time", fake)',
         'monkeypatch.setattr(\ntime, "sleep", fake)',
         'monkeypatch.setattr("phlo_dagster.cli_backfill.time.sleep", fake)',
-        'monkeypatch.setattr("phlo_dagster.cli_materialize.time.monotonic", fake)',
+        'monkeypatch.setattr("phlo_dagster.cli_run.time.monotonic", fake)',
     ],
 )
 def test_guard_detects_global_time_patches(source: str) -> None:

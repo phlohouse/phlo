@@ -39,14 +39,14 @@ def _register_project_tools(client: PhloApiClient, mcp: MCPServer) -> None:
 
     @mcp.tool()
     @trace_tool
-    def list_workflows(
+    def list_pipelines(
         search: str | None = None,
         group: str | None = None,
         limit: int = 100,
         cursor: str | None = None,
     ) -> dict[str, Any]:
-        """List workflows discovered in the Phlo project."""
-        payload = client.list_workflows(search=search, group=group, limit=limit, cursor=cursor)
+        """List pipelines discovered in the Phlo project."""
+        payload = client.list_pipelines(search=search, group=group, limit=limit, cursor=cursor)
         return {"api_base_url": client.api_base_url, "payload": payload}
 
     @mcp.tool()

@@ -40,7 +40,7 @@ class OPAAuthorizationPolicyBackend:
     Expected OPA input format:
     {
         "principal": {"subject": "...", "type": "...", "roles": [...]},
-        "action": "dataset.read",
+        "action": "table.read",
         "resource": {"type": "...", "id": "..."},
         "context": {"environment": "...", ...}
     }
@@ -52,8 +52,8 @@ class OPAAuthorizationPolicyBackend:
 
     allow {
         input.principal.roles[_] == "analyst"
-        input.action == "dataset.read"
-        input.resource.type == "dataset"
+        input.action == "table.read"
+        input.resource.type == "table"
     }
     """
 

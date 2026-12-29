@@ -7,7 +7,7 @@ and cost marts publish only privacy-safe aggregates. It exists to answer one
 question: do valid claims promote end to end while invalid partitions stay
 isolated with useful but non-sensitive diagnostics?
 
-The project owns its uv environment, deterministic fixtures, workflow
+The project owns its uv environment, deterministic fixtures, pipeline
 configuration, and quality rules. It does not depend on another example's
 runtime state.
 
@@ -27,12 +27,12 @@ runtime state.
 
 ```text
 scripts/generate_fixtures.py   deterministic claims, eligibility, providers, labeled failures
-workflows/claims/              claim ingestion + version/reconciliation/validity checks
-workflows/eligibility/         pipe-delimited eligibility ingestion + overlap checks
-workflows/providers/           JSON provider directory ingestion
-workflows/shared/contracts/    Pandera models and the curated privacy rule
-workflows/schedules/           three stopped Dagster schedules
-workflows/transforms/dbt/      central dbt models
+domains/claims/              claim ingestion + version/reconciliation/validity checks
+domains/eligibility/         pipe-delimited eligibility ingestion + overlap checks
+domains/providers/           JSON provider directory ingestion
+domains/shared/contracts/    Pandera models and the curated privacy rule
+domains/shared/schedules/           three stopped Dagster schedules
+dbt/      central dbt models
 tests/                         fast deterministic contract/failure tests
 ```
 
@@ -60,19 +60,19 @@ uv run phlo services start --build
 uv run phlo services start --profile observability
 uv run phlo doctor
 
-uv run phlo materialize dlt_providers
-uv run phlo materialize dlt_eligibility_periods
+uv run phlo run dlt_providers
+uv run phlo run dlt_eligibility_periods
 uv run phlo backfill dlt_claims \
   --partitions 2026-08-17,2026-08-18,2026-08-19,2026-08-20,2026-08-21 \
   --parallel 5
 
-uv run phlo materialize stg_providers --partition 2026-08-17
-uv run phlo materialize stg_eligibility_periods --partition 2026-08-17
-uv run phlo materialize claims_latest --partition 2026-08-17
-uv run phlo materialize claim_codes --partition 2026-08-17
-uv run phlo materialize valid_claims --partition 2026-08-17
-uv run phlo materialize provider_utilization_monthly --partition 2026-08-17
-uv run phlo materialize claim_cost_summary --partition 2026-08-17
+uv run phlo run stg_providers --partition 2026-08-17
+uv run phlo run stg_eligibility_periods --partition 2026-08-17
+uv run phlo run claims_latest --partition 2026-08-17
+uv run phlo run claim_codes --partition 2026-08-17
+uv run phlo run valid_claims --partition 2026-08-17
+uv run phlo run provider_utilization_monthly --partition 2026-08-17
+uv run phlo run claim_cost_summary --partition 2026-08-17
 ```
 
 ## Expected results (verified end to end)

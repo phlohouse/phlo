@@ -1,6 +1,6 @@
 """Keys of phlo's default daily partition, shared by every orchestrator adapter.
 
-``phlo materialize`` runs on the host and only needs the newest partition key
+``phlo run`` runs on the host and only needs the newest partition key
 to pass to the container. Building an orchestrator's own partition definition
 for that imports the orchestrator, about 0.5 s of every command. The adapters
 build theirs from the same start date and time zone, and tests check that both

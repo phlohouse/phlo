@@ -21,7 +21,7 @@ service's `environment`, so `docker inspect` and `docker compose config
   The values then exist only in that process's environment.
 - Dagster and the Phlo API run project code, so they also receive every
   project secret as a file Compose copies in, read by the same wrapper. A source
-  credential such as `GITHUB_TOKEN` reaches workflows without extra steps.
+  credential such as `GITHUB_TOKEN` reaches pipelines without extra steps.
 - As with a Compose `env_file`, neither file replaces a variable the container
   already sets, so a value from one of your override layers still wins.
 

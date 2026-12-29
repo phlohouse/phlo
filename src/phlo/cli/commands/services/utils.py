@@ -1344,15 +1344,15 @@ def apply_preview_defaults(services: list, env_overrides: dict, environments: An
 
 # The loopback-only development identity written by `--observatory-dev`.
 _DEV_IDENTITY_POLICY = "observatory-dev-discovery"
-_NOTEBOOK_ACTIONS = ("dataset.query", "object.write", "run.execute", "run.manage", "asset.manage")
+_NOTEBOOK_ACTIONS = ("table.query", "object.write", "run.execute", "run.manage", "asset.manage")
 # What a developer does on their own local lakehouse from Observatory. Admin
 # and settings management stay with explicit `phlo authz` grants.
 _OPERATE_ACTIONS = (
     "asset.execute",
     "asset.manage",
     "catalog.manage",
-    "dataset.query",
-    "dataset.write",
+    "table.query",
+    "table.write",
     "object.write",
     "run.manage",
 )
@@ -1371,13 +1371,13 @@ DEV_PLATFORM_READS = (
     ("audit.read", "audit", ("project", "run_id=*", "asset_key=*")),
     # Durable run reports (Observatory /reports), keyed by project, run and attempt.
     ("run.read", "run", ("project_id=*",)),
-    # Writing reviewed source workflow files into the local project (Sources page).
+    # Writing reviewed source pipeline files into the local project (Sources page).
     ("object.write", "project", ("project",)),
     # The data catalogue (descriptions, owners, tags, terms) has no environments.
     ("data_catalog.read", "data_catalog", ("*",)),
     ("data_catalog.edit", "data_catalog", ("*",)),
-    # Governed Datasets lists the platform's datasets, whatever their environment.
-    ("dataset.read", "project", ("project",)),
+    # Governed data products lists the platform's data products, whatever their environment.
+    ("table.read", "project", ("project",)),
     # What installing a package would change, shown before anything is installed.
     ("admin.read", "package", ("package_name=*",)),
     # Restarting and changing the services of this lakehouse from its pages.
@@ -1430,7 +1430,7 @@ _DEV_GRANTS = (
     (
         "phlo-api",
         "query",
-        ("dataset.query", "object.write"),
+        ("table.query", "object.write"),
         "Query page queries and saved queries",
     ),
     ("phlo-notebook-kernels", "notebooks", _NOTEBOOK_ACTIONS, "notebook editing and runs"),
@@ -1438,7 +1438,7 @@ _DEV_GRANTS = (
         "phlo-api",
         "operate",
         _OPERATE_ACTIONS,
-        "materialize, runs, branches, uploads, data products and drafts",
+        "runs, branches, uploads, data products and drafts",
     ),
 )
 

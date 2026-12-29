@@ -423,7 +423,7 @@ def _latest_runs(dagster_url: str, paths: list[list[str]]) -> dict[str, AssetRun
     """Ask Dagster for each asset's latest run and materialization.
 
     Dagster records every run, whichever way it was started (``phlo
-    materialize``, a schedule, a sensor or the UI), so it is the evidence
+    run``, a schedule, a sensor or the UI), so it is the evidence
     behind the status report. An asset Dagster gives no answer for, or a
     query that fails, leaves the asset unknown.
     """

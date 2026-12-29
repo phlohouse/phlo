@@ -28,7 +28,7 @@ from phlo_api import security_manifest
 from phlo_api.api import operation_controls, v1_assets, v1_changes
 
 MODEL = "customer_dimension"
-FILE = "workflows/transforms/native/transforms/customer_dimension.sql"
+FILE = "domains/customer360/transform/customer360/customer_dimension.sql"
 BEFORE = "select 1 as id\n"
 AFTER = "select 2 as id\n"
 
@@ -41,7 +41,7 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     node = copy.deepcopy(_node())
     for entry in node["metadataEntries"]:
         if entry["label"] == "transform_workspace":
-            entry["text"] = str(tmp_path / "workflows/transforms/native")
+            entry["text"] = str(tmp_path)
 
     async def nodes(request, env, **kwargs):
         return [node]
@@ -303,7 +303,7 @@ def test_a_try_is_shown_with_its_change(
     emitter = SimpleNamespace(emit_authorization=lambda **what: recorded.append(what))
     monkeypatch.setattr(security_manifest, "audit_enabled", lambda: True)
     monkeypatch.setattr(EnforcementContext.get_instance(), "_audit_emitter", emitter)
-    access = data_access(("analyst", "dataset.query", "raw.*"), env="dev")
+    access = data_access(("analyst", "table.query", "raw.*"), env="dev")
     monkeypatch.setattr(v1_changes, "access_of", lambda _request, _env: access)
     assert client.get(url).status_code == 403
     assert [(item["decision"], item["reason_code"]) for item in recorded] == [
@@ -316,7 +316,7 @@ def _queries_become_models(monkeypatch: pytest.MonkeyPatch) -> None:
         def plan(self, project, *, origin, sql, model, catalog, dialect, about, columns):
             if "nonsense" in sql:
                 raise ModelPromotionInvalid("That is not a query.")
-            path = f"workflows/transforms/native/transforms/{model}.sql"
+            path = f"domains/customer360/transform/customer360/{model}.sql"
             return [PromotedFile(path=path, content=f"-- {origin}\n{sql}\n", exists=False)]
 
     engine = SimpleNamespace(display_name="Trino", sql_dialect="trino")
@@ -327,7 +327,7 @@ def _queries_become_models(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_a_query_becomes_a_new_model_in_a_change(
     root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    path = "workflows/transforms/native/transforms/top.sql"
+    path = "domains/customer360/transform/customer360/top.sql"
     _queries_become_models(monkeypatch)
     client = authenticated_client("operator")
     url = "/api/v1/changes/new-model?env=dev"

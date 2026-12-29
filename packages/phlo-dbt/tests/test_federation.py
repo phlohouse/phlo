@@ -24,7 +24,7 @@ from phlo_dbt.translator import DbtSpecTranslator
 
 
 def _write_project(root, name: str, *, models: list[str], source_key: str | None = None) -> None:
-    project_path = root / "workflows" / name / "transforms" / "dbt"
+    project_path = root / "domains" / name / "transform" / "dbt"
     (project_path / "target").mkdir(parents=True)
     (project_path / "dbt_project.yml").write_text(
         f"name: {name}\nversion: '1.0'\nprofile: {name}\n", encoding="utf-8"
@@ -108,8 +108,8 @@ def test_multi_project_build_merges_namespaced_specs(monkeypatch, tmp_path) -> N
     _stub_settings(
         monkeypatch,
         [
-            tmp_path / "workflows" / "finance_domain" / "transforms" / "dbt",
-            tmp_path / "workflows" / "sales_domain" / "transforms" / "dbt",
+            tmp_path / "domains" / "finance_domain" / "transform" / "dbt",
+            tmp_path / "domains" / "sales_domain" / "transform" / "dbt",
         ],
         namespaced=True,
     )
@@ -134,7 +134,7 @@ def test_discovery_binds_owned_tests_and_reloads_per_project(monkeypatch, tmp_pa
     paths = []
     for project in ("sales", "finance"):
         _write_project(tmp_path, project, models=["empty", "one", "three", "seven"])
-        path = tmp_path / "workflows" / project / "transforms" / "dbt"
+        path = tmp_path / "domains" / project / "transform" / "dbt"
         paths.append(path)
         manifest_path = path / "target" / "manifest.json"
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -255,8 +255,8 @@ def test_multi_project_cross_reference_resolves_to_foreign_model(monkeypatch, tm
     _stub_settings(
         monkeypatch,
         [
-            tmp_path / "workflows" / "finance_domain" / "transforms" / "dbt",
-            tmp_path / "workflows" / "sales_domain" / "transforms" / "dbt",
+            tmp_path / "domains" / "finance_domain" / "transform" / "dbt",
+            tmp_path / "domains" / "sales_domain" / "transform" / "dbt",
         ],
         namespaced=True,
     )
@@ -275,8 +275,8 @@ def test_multi_project_collision_raises_without_namespacing(monkeypatch, tmp_pat
     _stub_settings(
         monkeypatch,
         [
-            tmp_path / "workflows" / "finance_domain" / "transforms" / "dbt",
-            tmp_path / "workflows" / "sales_domain" / "transforms" / "dbt",
+            tmp_path / "domains" / "finance_domain" / "transform" / "dbt",
+            tmp_path / "domains" / "sales_domain" / "transform" / "dbt",
         ],
         namespaced=False,
     )
@@ -294,7 +294,7 @@ def test_multi_project_missing_project_degrades_to_empty(monkeypatch, tmp_path) 
 def test_multi_project_duplicate_project_name_raises(monkeypatch, tmp_path) -> None:
     """Two directories declaring the same dbt project name must fail loudly."""
     _write_project(tmp_path, "sales_domain", models=["deal_pipeline"])
-    finance_dir = tmp_path / "workflows" / "finance_domain" / "transforms" / "dbt"
+    finance_dir = tmp_path / "domains" / "finance_domain" / "transform" / "dbt"
     (finance_dir / "target").mkdir(parents=True)
     (finance_dir / "dbt_project.yml").write_text(
         "name: sales_domain\nversion: '1.0'\nprofile: sales_domain\n", encoding="utf-8"
@@ -305,8 +305,8 @@ def test_multi_project_duplicate_project_name_raises(monkeypatch, tmp_path) -> N
     _stub_settings(
         monkeypatch,
         [
-            tmp_path / "workflows" / "finance_domain" / "transforms" / "dbt",
-            tmp_path / "workflows" / "sales_domain" / "transforms" / "dbt",
+            tmp_path / "domains" / "finance_domain" / "transform" / "dbt",
+            tmp_path / "domains" / "sales_domain" / "transform" / "dbt",
         ],
         namespaced=True,
     )
@@ -317,7 +317,7 @@ def test_multi_project_duplicate_project_name_raises(monkeypatch, tmp_path) -> N
 
 def test_multi_project_duplicate_directory_raises(monkeypatch, tmp_path) -> None:
     _write_project(tmp_path, "sales_domain", models=["deal_pipeline"])
-    sales_dir = tmp_path / "workflows" / "sales_domain" / "transforms" / "dbt"
+    sales_dir = tmp_path / "domains" / "sales_domain" / "transform" / "dbt"
     _stub_settings(monkeypatch, [sales_dir, sales_dir], namespaced=True)
 
     with pytest.raises(PhloCapabilitySetupError, match="more than once"):
@@ -360,7 +360,7 @@ def test_external_deps_recorded_for_cross_provider_references(monkeypatch, tmp_p
     the aggregation-point validator."""
     from phlo.capabilities.asset_roles import EXTERNAL_DEPS_METADATA_KEY
 
-    project_path = tmp_path / "workflows" / "sales_domain" / "transforms" / "dbt"
+    project_path = tmp_path / "domains" / "sales_domain" / "transform" / "dbt"
     (project_path / "target").mkdir(parents=True)
     (project_path / "dbt_project.yml").write_text(
         "name: sales_domain\nversion: '1.0'\nprofile: sales_domain\n", encoding="utf-8"
@@ -460,7 +460,7 @@ def test_plain_source_binding_is_recorded_as_external(monkeypatch, tmp_path) -> 
         validate_external_asset_references,
     )
 
-    project_path = tmp_path / "workflows" / "sales_domain" / "transforms" / "dbt"
+    project_path = tmp_path / "domains" / "sales_domain" / "transform" / "dbt"
     (project_path / "target").mkdir(parents=True)
     (project_path / "dbt_project.yml").write_text(
         "name: sales_domain\nversion: '1.0'\nprofile: sales_domain\n", encoding="utf-8"
@@ -532,7 +532,7 @@ def test_single_and_grouped_results_require_owned_test_evidence(
     from phlo_dbt.transformer import DbtTransformer
 
     _write_project(tmp_path, "sales", models=["orders", "customers"])
-    project = tmp_path / "workflows/sales/transforms/dbt"
+    project = tmp_path / "domains/sales/transform/dbt"
     manifest_path = project / "target/manifest.json"
     manifest = json.loads(manifest_path.read_text())
     manifest["nodes"]["test.sales.not_null_orders_id"] = {
@@ -662,13 +662,13 @@ def test_single_and_grouped_results_require_owned_test_evidence(
 
 def test_models_ask_for_approval_by_tag_or_meta(monkeypatch, tmp_path) -> None:
     _write_project(tmp_path, "sales", models=["orders", "refunds", "leads"])
-    manifest_path = tmp_path / "workflows" / "sales" / "transforms" / "dbt" / "target"
+    manifest_path = tmp_path / "domains" / "sales" / "transform" / "dbt" / "target"
     manifest = json.loads((manifest_path / "manifest.json").read_text())
     manifest["nodes"]["model.sales.orders"]["tags"] = ["phlo:approve"]
     manifest["nodes"]["model.sales.refunds"]["config"] = {"meta": {"phlo": {"approve": True}}}
     (manifest_path / "manifest.json").write_text(json.dumps(manifest))
     _stub_settings(
-        monkeypatch, [tmp_path / "workflows" / "sales" / "transforms" / "dbt"], namespaced=False
+        monkeypatch, [tmp_path / "domains" / "sales" / "transform" / "dbt"], namespaced=False
     )
 
     tags = {spec.key: spec.tags.get("phlo/approve") for spec in build_dbt_asset_specs()}
@@ -679,14 +679,14 @@ def test_models_ask_for_approval_by_tag_or_meta(monkeypatch, tmp_path) -> None:
 def test_models_take_their_schedule_from_meta(monkeypatch, tmp_path) -> None:
     _write_project(tmp_path, "sales", models=["orders", "refunds"])
     manifest_file = (
-        tmp_path / "workflows" / "sales" / "transforms" / "dbt" / "target" / "manifest.json"
+        tmp_path / "domains" / "sales" / "transform" / "dbt" / "target" / "manifest.json"
     )
     manifest = json.loads(manifest_file.read_text())
     config = {"meta": {"phlo": {"cron": "0 6 * * *"}}}
     manifest["nodes"]["model.sales.orders"]["config"] = config
     manifest_file.write_text(json.dumps(manifest))
     _stub_settings(
-        monkeypatch, [tmp_path / "workflows" / "sales" / "transforms" / "dbt"], namespaced=False
+        monkeypatch, [tmp_path / "domains" / "sales" / "transform" / "dbt"], namespaced=False
     )
 
     crons = {spec.key: spec.run.cron for spec in build_dbt_asset_specs()}

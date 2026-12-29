@@ -1187,17 +1187,17 @@ def test_host_wap_backfill_runs_its_launcher_inside_the_stack(monkeypatch):
     from click.testing import CliRunner
     from phlo.config_schema import WapConfig
 
-    from phlo_dagster import cli_backfill, cli_materialize
+    from phlo_dagster import cli_backfill, cli_run
 
     forwarded: list[list[str]] = []
-    monkeypatch.setattr(cli_materialize, "in_stack_network", lambda: False)
+    monkeypatch.setattr(cli_run, "in_stack_network", lambda: False)
     monkeypatch.setattr(cli_backfill, "load_wap_config", lambda: WapConfig(enabled=True))
 
     def run(command, **_kwargs):
         forwarded.append(command)
         click.echo('{"status": "success", "data": {"promoted": true}}')
 
-    monkeypatch.setattr(cli_materialize, "run_in_stack", run)
+    monkeypatch.setattr(cli_run, "run_in_stack", run)
     monkeypatch.setattr(
         cli_backfill,
         "wap_lifecycle_lock",

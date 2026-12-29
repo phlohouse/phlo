@@ -1,6 +1,6 @@
 """Authorization surface table for the phlo-postgres CLI.
 
-Declares which postgres commands mutate state plus their dataset resources and
+Declares which postgres commands mutate state plus their table resources and
 required actions; the shared CLI surface adapter enforces these mappings.
 """
 
@@ -15,18 +15,18 @@ MUTATION_COMMANDS: frozenset[str] = frozenset(
 )
 READ_COMMANDS: frozenset[str] = frozenset([])
 COMMAND_RESOURCE_MAP: dict[str, str] = {
-    "postgres.query": "dataset",
-    "postgres.dump": "dataset",
-    "postgres.restore": "dataset",
-    "postgres.vacuum": "dataset",
-    "postgres": "dataset",
+    "postgres.query": "table",
+    "postgres.dump": "table",
+    "postgres.restore": "table",
+    "postgres.vacuum": "table",
+    "postgres": "table",
 }
 COMMAND_ACTION_MAP: dict[str, str] = {
-    "postgres.query": "dataset.query",
-    "postgres.dump": "dataset.manage",
-    "postgres.restore": "dataset.manage",
-    "postgres.vacuum": "dataset.manage",
-    "postgres": "dataset.query",
+    "postgres.query": "table.query",
+    "postgres.dump": "table.manage",
+    "postgres.restore": "table.manage",
+    "postgres.vacuum": "table.manage",
+    "postgres": "table.query",
 }
 
 PostgresCliSurfaceAdapter = cli_surface_adapter_class(

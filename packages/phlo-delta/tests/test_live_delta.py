@@ -30,7 +30,7 @@ def project() -> Iterator[LiveProject]:
         packages=["phlo-delta"],
     ) as project:
         project.start(ready_timeout=900)
-        project.phlo("materialize", "--select", "*", timeout=900)
+        project.phlo("run", "--select", "*", timeout=900)
         yield project
 
 
@@ -49,5 +49,5 @@ def test_table_is_stored_in_delta_format(project: LiveProject) -> None:
 
 
 def test_a_second_run_keeps_the_table_queryable(project: LiveProject) -> None:
-    project.phlo("materialize", "--select", "*", timeout=900)
+    project.phlo("run", "--select", "*", timeout=900)
     assert int(_query(project, "select count(*) from delta.raw.events")) >= 2

@@ -42,10 +42,10 @@ def test_a_version_is_loaded_in_a_copy_before_anything_changes(
     plan = engine.plan_deploy(deployment, "v1")
     assert plan is not None
     assert (plan.target.label, plan.current.label, plan.assets) == ("v1", "v2", 1)
-    assert plan.changed == (("changed", "workflows/orders.py"),)
+    assert plan.changed == (("changed", "domains/orders.py"),)
     assert not plan.packages and not plan.settings
 
-    repository.version("broken", workflows__orders="import nothing_here\n")
+    repository.version("broken", domains__orders="import nothing_here\n")
     repository.git("checkout", "--quiet", "v2")
     with pytest.raises(
         DeployError, match=r"broken does not load, so nothing was changed(.|\n)*nothing_here"
@@ -205,15 +205,15 @@ def test_services_come_and_go_with_the_version_that_has_them(
 def test_what_a_deploy_would_lose_or_cannot_do_is_refused(
     repository: Repository, deployment: Deployment, tmp_path: Path
 ) -> None:
-    repository.write("workflows/new.py", "")
-    with pytest.raises(DeployError, match=r"uncommitted changes(.|\n)*workflows/new.py"):
+    repository.write("domains/new.py", "")
+    with pytest.raises(DeployError, match=r"uncommitted changes(.|\n)*domains/new.py"):
         engine.plan_deploy(deployment, "v1")
-    (repository.root / "workflows/new.py").unlink()
+    (repository.root / "domains/new.py").unlink()
     for version in ("v9", "--force"):
         with pytest.raises(DeployError, match="There is no version"):
             engine.plan_deploy(deployment, version)
 
-    inside = tmp_path / "workflows"
+    inside = tmp_path / "domains"
     with pytest.raises(DeployError, match="inside the git repository"):
         engine.plan_deploy(Deployment(inside, deployment.services, deployment.orchestrator), "v1")
     plan = engine.plan_deploy(deployment, "v1")
@@ -307,8 +307,8 @@ def test_the_hold_of_a_killed_deploy_is_dropped(
 
 def test_commands_and_deploys_wait_for_each_other(repository: Repository) -> None:
     root = repository.root
-    with starting_runs(root, "phlo materialize orders"):
-        assert running_commands(root) == ["phlo materialize orders"]
+    with starting_runs(root, "phlo run orders"):
+        assert running_commands(root) == ["phlo run orders"]
         with starting_runs(root, "phlo backfill"):  # Part of the first, so not one more.
             assert len(running_commands(root)) == 1
     assert running_commands(root) == []
@@ -316,7 +316,7 @@ def test_commands_and_deploys_wait_for_each_other(repository: Repository) -> Non
     with (
         only_deploy(root),
         pytest.raises(DeployUnderWay, match="is being put live"),
-        starting_runs(root, "phlo materialize orders"),
+        starting_runs(root, "phlo run orders"),
     ):
         pass
 
@@ -368,13 +368,13 @@ ROLES = "access/roles.yaml"
 
 def _with_roles(repository: Repository) -> None:
     repository.write(ROLES, "ana: admin\n")
-    repository.version("v3", workflows__orders="THREE = 3\n")
-    repository.version("v4", workflows__orders="FOUR = 4\n")
+    repository.version("v3", domains__orders="THREE = 3\n")
+    repository.version("v4", domains__orders="FOUR = 4\n")
     repository.write(ROLES, "ana: admin\n")
     repository.write("access/policies.yaml", "p: 1\n")
-    repository.version("v5", workflows__orders="FIVE = 5\n")
+    repository.version("v5", domains__orders="FIVE = 5\n")
     repository.write(ROLES, "ana: admin\nbob: viewer\n")
-    repository.version("v6", workflows__orders="SIX = 6\n")
+    repository.version("v6", domains__orders="SIX = 6\n")
     repository.git("checkout", "--quiet", "--detach", "v3")
 
 

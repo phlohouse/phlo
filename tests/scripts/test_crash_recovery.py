@@ -32,9 +32,9 @@ def _complete(partition: str = PARTITION) -> tuple[int, int, int, int]:
 
 def test_generated_project_declares_both_assets(tmp_path) -> None:
     crash.write_workload(tmp_path, ROWS)
-    workflows = tmp_path / "workflows"
-    module = workflows / "ingestion" / "crash" / f"{crash.TABLE}.py"
-    for path in [module, workflows / "schemas" / "crash.py", tmp_path / crash.envelope.PROBE_PATH]:
+    pipelines = tmp_path / "domains"
+    module = pipelines / "crash" / "ingest" / f"{crash.TABLE}.py"
+    for path in [module, pipelines / "crash" / "schemas.py", tmp_path / crash.envelope.PROBE_PATH]:
         ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     source = module.read_text(encoding="utf-8")
     assert f'table_name="{crash.TABLE}"' in source
@@ -49,11 +49,11 @@ def test_generated_rows_match_the_expected_key_range(tmp_path) -> None:
     spec = importlib.util.spec_from_file_location("crash_events_fixture", module)
     assert spec is not None and spec.loader is not None
     events = importlib.util.module_from_spec(spec)
-    sys.modules["workflows.schemas.crash"] = SimpleNamespace(CrashEventSchema=object)
+    sys.modules["domains.crash.schemas"] = SimpleNamespace(CrashEventSchema=object)
     try:
         spec.loader.exec_module(events)
     finally:
-        sys.modules.pop("workflows.schemas.crash")
+        sys.modules.pop("domains.crash.schemas")
     ids = [i for batch in events._batches(PARTITION) for i in batch.column("event_id").to_pylist()]
     assert len(ids) == len(set(ids)) == ROWS
     assert (min(ids), max(ids)) == crash.expected_range(PARTITION, ROWS)

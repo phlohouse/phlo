@@ -253,11 +253,11 @@ def take_requests(store: Store, project: Project, say: Callable[[str], None]) ->
                 )
             except Exception as exc:  # noqa: BLE001  # reason: recorded as the request's outcome
                 record_failed_request(name, exc)
-                say(f"materialize: could not start what the Observatory asked for: {exc}")
+                say(f"run: could not start what the Observatory asked for: {exc}")
             else:
                 plan |= {"wap_run_id": name, "environment": asked.get("environment")}
                 if store.add_launch(launch_id, plan, origin="observatory"):
-                    say(f"materialize: starting {', '.join(queued.assets)}")
+                    say(f"run: starting {', '.join(queued.assets)}")
             queue.dequeue(name)
 
 

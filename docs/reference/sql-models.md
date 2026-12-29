@@ -6,12 +6,14 @@ This page lists what you can write in the SQL files and settings of [Phlo Transf
 
 | File | Model |
 | --- | --- |
-| `transforms/orders.sql` | `analytics.orders` |
-| `transforms/finance/orders.sql` | `finance.orders` |
-| `transforms/finance/daily/orders.sql` | `finance.daily.orders` |
-| `workflows/shop/transforms/orders.sql` | `shop.orders` |
+| `domains/shop/transform/orders.sql` | `shop.orders` |
+| `domains/shop/transform/gold/orders.sql` | `gold.orders` |
+| `domains/shop/transform/gold/daily/orders.sql` | `gold.daily.orders` |
+| `transforms/gold/orders.sql` | `gold.orders` |
 
-The first folder inside `transforms/` is the *namespace*, which becomes the schema. A file placed directly in `transforms/` gets the `default_namespace` set in `phlo.toml`, here `analytics`. The table has the same name as the model, except that a further folder becomes part of it: `finance.daily.orders` is kept in the table `finance.daily__orders`.
+A model is in the `transform/` folder of its [domain](project-layout.md#the-folder-of-a-domain). The first folder in there is the *namespace*, which becomes the schema. A file placed directly in `transform/` gets the name of the domain. Several domains can have models in the same namespace, such as `gold`. The table has the same name as the model, except that a further folder becomes part of it: `gold.daily.orders` is kept in the table `gold.daily__orders`.
+
+Models that belong to no domain can be in `transforms/`, at the top of the project. The folders work the same there. A file placed directly in it gets the `default_namespace` set in `phlo.toml`.
 
 Inside a model, refer to another model by name, as if it were a table. Phlo Transform works out which to build first.
 
@@ -74,27 +76,29 @@ A model then reads `seeds/labels.csv` as `ref.labels`.
 
 ## Settings for a folder
 
-A `transform.toml` file holds settings for all models in one namespace. This example is `transforms/finance/transform.toml`:
+A `transform.toml` file in a domain's `transform/` folder holds settings for all of its models. This example is `domains/finance/transform/transform.toml`:
 
 ```toml
 owner = "finance"
 tags = ["month-end"]
 materialized = "view"
 
-[folder."finance/daily"]
+[folder."gold/daily"]
 materialized = "table"
-schema = "fin_daily"
+schema = "gold_daily"
 ```
 
 | Setting | Meaning |
 | --- | --- |
 | `materialized` | `table`, `view` or `ephemeral` |
 | `owner`, `tags` | The same as the lines in a model |
-| `schema` | The schema of the tables. Their names then begin with the namespace, such as `fin_daily.finance__daily__orders`. |
+| `schema` | The schema of the tables. Their names then begin with the namespace, such as `gold_daily.gold__daily__orders`. |
 
-In a `[folder."..."]` heading, the folder's name starts with the namespace. The exception is `workflows/shop/transforms/transform.toml`, where you leave the namespace out and write `[folder.daily]`.
+A `[folder."..."]` heading names a folder below `transform/`.
 
-The file has to be in a namespace's folder. In `transforms/` itself it has no effect. Put settings for the whole project in `phlo.toml`. A line in a model wins over the folder's settings, and these win over `phlo.toml`.
+With the line `namespace = "finance"`, every model of the domain is in that namespace, and the folders become part of the tables' names.
+
+In `transforms/`, the file belongs in a namespace's folder, such as `transforms/gold/`. Put settings for the whole project in `phlo.toml`. A line in a model wins over the folder's settings, and these win over `phlo.toml`.
 
 ## Settings for the project
 
@@ -109,7 +113,7 @@ These go in `phlo.toml`:
 | `[transform]` `default_catalog` | The catalogue of the tables, where the engine has more than one |
 | `[seeds]` `schema` | The schema of the tables from CSV files |
 | `[seed."labels"]` `schema` | The same, for one file |
-| `[dependencies]` `cross_workflow` | Whether a workflow may read another's models: `allow`, `warn` or `error` |
+| `[dependencies]` `cross_pipeline` | Whether a pipeline may read another's models: `allow`, `warn` or `error` |
 | `[phlo_transform.sources]` | [Which asset writes a table](../guides/transform-with-phlo-transform.md#a-table-that-phlo-cannot-place) |
 | `[phlo_transform.schedules]` | [When models are built again](../guides/transform-with-phlo-transform.md#rebuild-models-on-a-schedule) |
 

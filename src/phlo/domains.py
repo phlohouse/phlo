@@ -1,13 +1,13 @@
 """Which domain each table is about, such as Shop or Diabetes.
 
-Nobody has to say it. An asset belongs to the domain that its ``group`` names, which
-``phlo workflow create --domain`` writes, or the folder that a SQL model is in. A group that
-only names a stage, such as gold, says nothing: such a table is in the domain of the tables
-that it is made from. A tag ``domain`` on the asset says it in code, and ``domain`` in
-``descriptions/<table>.yml`` (:mod:`phlo.descriptions`) wins over all.
+A domain is everything about one topic: its pipeline, tables, metrics, reports and exports.
+Who looks after a table is its owner, and one team can own tables in several domains.
 
-A domain is what a table is about. Who looks after it is its owner, and one team can own
-tables in several domains.
+Nobody has to say which domain a table is in. It is the one whose folder in ``domains/`` holds
+its code (:mod:`phlo.project_layout`), or else the one that its ``group`` names. A name that only
+says how far a table is, such as gold, says nothing: such a table is in the domain of the
+tables that it is made from. A tag ``domain`` on the asset says it in code, and ``domain`` in
+``descriptions/<table>.yml`` (:mod:`phlo.descriptions`) wins over all.
 """
 
 from __future__ import annotations
@@ -17,15 +17,16 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from phlo.capabilities.specs import AssetSpec
+from phlo.capabilities.specs import DOMAIN_FOLDER_METADATA, AssetSpec
 from phlo.descriptions import described
 
 #: What lists call the tables that have none.
 NO_DOMAIN = "No domain"
 
-# Groups that say how far a table is, or how it got here, and not what it is about.
+# Folders and groups that say how far a table is, or how it got here, and not what it is about.
 _STAGES = frozenset(
     {
+        "aggregate",
         "analytics",
         "base",
         "bronze",
@@ -46,14 +47,19 @@ _STAGES = frozenset(
         "mart",
         "marts",
         "models",
+        "normalize",
         "observe",
         "public",
         "publish",
         "raw",
+        "quality",
+        "queries",
         "refined",
         "reporting",
         "reports",
+        "schedules",
         "seeds",
+        "shared",
         "silver",
         "snapshots",
         "source",
@@ -64,6 +70,7 @@ _STAGES = frozenset(
         "transforms",
         "uploads",
         "warehouse",
+        "workbooks",
     }
 )
 
@@ -77,6 +84,8 @@ class Placed:
     said: str | None = None
     # What its own code says, as a tag or in its metadata.
     declared: str | None = None
+    # The folder in domains/ that its code is in.
+    folder: str | None = None
     group: str | None = None
     inputs: Sequence[str] = ()
     # What it is made with. A group that is only the name of a tool is no domain.
@@ -111,7 +120,7 @@ def domains(assets: Iterable[Placed]) -> dict[str, str]:
         names.setdefault(_key(said), said)
     found: dict[str, frozenset[str]] = {}
     for key, asset in sorted(known.items()):
-        if own := asset.said or asset.declared or _domain_of_group(asset):
+        if own := _own_domain(asset):
             names.setdefault(_key(own), domain_name(own))
             found[key] = frozenset({_key(own)})
     _follow(known, found)
@@ -139,17 +148,32 @@ def _follow(known: Mapping[str, Placed], found: dict[str, frozenset[str]]) -> No
             waiting.pop()
 
 
-def _domain_of_group(asset: Placed) -> str | None:
+def _own_domain(asset: Placed) -> str | None:
+    """What the asset itself says, whatever it is made from."""
+    if said := asset.said or asset.declared:
+        return said
     # A folder in a folder, such as gold.finance, has a part that says what it is about.
-    parts = (part.strip() for part in re.split(r"[./]", asset.group or ""))
+    named = [asset.folder or "", *re.split(r"[./]", asset.group or "")]
+    parts = (part.strip() for part in named)
     skipped = _STAGES | asset.tools
     return next((part for part in parts if part and part.lower() not in skipped), None)
+
+
+def names_a_stage(name: str) -> bool:
+    """Whether a folder or a group only says how far its tables are, such as gold."""
+    return name.lower() in _STAGES
 
 
 def declared_domain(*places: Mapping[str, object]) -> str | None:
     """What an asset's code says, in its tags or its metadata."""
     found = (place.get("domain") for place in places)
     return next((text.strip() for text in found if isinstance(text, str) and text.strip()), None)
+
+
+def declared_folder(metadata: Mapping[str, object]) -> str | None:
+    """The folder in ``domains/`` that the asset's code is in."""
+    folder = metadata.get(DOMAIN_FOLDER_METADATA)
+    return folder if isinstance(folder, str) else None
 
 
 def domains_of_specs(root: Path, specs: Iterable[AssetSpec]) -> dict[str, str]:
@@ -162,6 +186,7 @@ def domains_of_specs(root: Path, specs: Iterable[AssetSpec]) -> dict[str, str]:
             key=spec.key,
             said=said.domain if said else None,
             declared=declared_domain(spec.tags, spec.metadata),
+            folder=declared_folder(spec.metadata),
             group=spec.group,
             inputs=tuple(spec.deps),
             tools=frozenset(kind.lower() for kind in spec.kinds),
@@ -174,8 +199,10 @@ __all__ = [
     "NO_DOMAIN",
     "Placed",
     "declared_domain",
+    "declared_folder",
     "domain_name",
     "domains",
     "domains_of_specs",
+    "names_a_stage",
     "same_domain",
 ]

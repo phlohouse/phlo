@@ -14,7 +14,7 @@ from phlo_dbt.cli_adopt import _print_report
 def test_everything_that_adopting_did_is_printed(capsys: pytest.CaptureFixture[str]) -> None:
     report = AdoptReport(
         source=Path("/old/shop"),
-        destination=Path("/lake/workflows/dbt"),
+        destination=Path("/lake/domains/dbt"),
         read="snowflake",
         write="trino",
         files=7,
@@ -34,7 +34,7 @@ def test_everything_that_adopting_did_is_printed(capsys: pytest.CaptureFixture[s
     assert (
         shown(capsys.readouterr().out)
         == """\
-Adopted /old/shop into workflows/dbt (Snowflake SQL, run on Trino).
+Adopted /old/shop into domains/dbt (Snowflake SQL, run on Trino).
   Copied 7 file(s); left out target/, dbt_packages/, logs/ and profiles.
   dbt_project.yml: profile set to phlo
   Rewrote 2 SQL file(s) for Trino:
@@ -49,7 +49,7 @@ Notes:
   Take care.
 The project reads these source tables; load each into the lakehouse under the same schema (with an ingestion asset, for example Sling or dlt), and the models run after the load:
   raw.orders
-Next: phlo dbt compile, then phlo dbt portability --compiled, then phlo materialize."""
+Next: phlo dbt compile, then phlo dbt portability --compiled, then phlo run."""
     )
 
 
@@ -64,7 +64,7 @@ def test_a_dry_run_outside_the_lakehouse_says_so(capsys: pytest.CaptureFixture[s
 Would adopt /old into /elsewhere (DuckDB SQL, run on DuckDB).
   Copied 0 file(s); left out target/, dbt_packages/, logs/ and profiles.
   0 SQL file(s) already run unchanged.
-Next: phlo dbt compile, then phlo dbt portability --compiled, then phlo materialize."""
+Next: phlo dbt compile, then phlo dbt portability --compiled, then phlo run."""
     )
 
 

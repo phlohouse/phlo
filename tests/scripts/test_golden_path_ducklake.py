@@ -2,7 +2,7 @@
 
 The live run needs Docker and a browser, so these cover its pure parts:
 argument handling, the packages installed for ``phlo[puddle]``, the
-generated workflow files and the result normalisation.
+generated pipeline files and the result normalisation.
 """
 
 from __future__ import annotations
@@ -66,16 +66,16 @@ def test_stack_extra_packages_refuses_a_package_outside_the_workspace(tmp_path: 
         ducklake.stack_extra_packages(tmp_path)
 
 
-def test_workflow_files_add_a_dbt_mart_and_quality_rules(tmp_path: Path) -> None:
-    ducklake._write_workflow_files(tmp_path)
+def test_pipeline_files_add_a_dbt_mart_and_quality_rules(tmp_path: Path) -> None:
+    ducklake._write_domain_files(tmp_path)
 
-    dbt = tmp_path / "workflows" / "transforms" / "dbt"
+    dbt = tmp_path / "dbt"
     assert "profile: phlo" in (dbt / "dbt_project.yml").read_text()
     assert (
         "source('raw', 'events')" in (dbt / "models" / "marts" / "events_summary.sql").read_text()
     )
     assert "data_tests: [not_null, unique]" in (dbt / "models" / "marts" / "schema.yml").read_text()
-    rules = (tmp_path / "workflows" / "quality" / "events.py").read_text()
+    rules = (tmp_path / "domains" / "events" / "checks" / "events.py").read_text()
     assert 'asset_key="dlt_events"' in rules
     compile(rules, "events.py", "exec")
 

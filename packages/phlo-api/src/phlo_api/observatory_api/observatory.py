@@ -20,7 +20,7 @@ from typing import Any
 
 from fastapi import HTTPException
 from phlo.config.process import get_process_settings as get_core_process_settings
-from phlo.orchestrators.workflows import workflows_folder
+from phlo.orchestrators.pipelines import domains_folder
 
 from phlo_api.observatory_api.observatory_cache import ReadModelCache
 from phlo_api.observatory_api.observatory_metadata import safe_metadata as _safe_metadata
@@ -77,25 +77,25 @@ def _observatory_state_dir() -> Path:
     return state_dir
 
 
-def _import_project_workflows(project_root: Path) -> None:
-    """Import project workflow files so Phlo-native specs enter the registry."""
-    workflows_path = workflows_folder(project_root)
-    if not workflows_path.is_dir():
+def _import_project_pipelines(project_root: Path) -> None:
+    """Import project pipeline files so Phlo-native specs enter the registry."""
+    domains_path = domains_folder(project_root)
+    if not domains_path.is_dir():
         return
 
-    parent_dir = workflows_path.parent.resolve()
+    parent_dir = domains_path.parent.resolve()
     if str(parent_dir) not in sys.path:
         sys.path.insert(0, str(parent_dir))
 
-    # Workflows load under synthetic "phlo_observatory_..." module names so a
+    # Pipelines load under synthetic "phlo_observatory_..." module names so a
     # project file can never shadow a real package. A file that raises during
     # exec is removed from sys.modules again, leaving no half-initialized
     # import behind.
-    for py_file in sorted(workflows_path.rglob("*.py")):
+    for py_file in sorted(domains_path.rglob("*.py")):
         if py_file.name == "__init__.py" or py_file.name.startswith("_"):
             continue
-        module_name = "phlo_observatory_observatory_workflow_" + "_".join(
-            py_file.relative_to(workflows_path).with_suffix("").parts
+        module_name = "phlo_observatory_observatory_pipeline_" + "_".join(
+            py_file.relative_to(domains_path).with_suffix("").parts
         )
         spec = importlib.util.spec_from_file_location(module_name, py_file)
         if spec is None or spec.loader is None:
@@ -117,7 +117,7 @@ def _load_capability_registry_uncached() -> Any | None:
 
         registry = get_capability_registry()
         with registry.rebuilding():
-            _import_project_workflows(_project_root())
+            _import_project_pipelines(_project_root())
             discover_capabilities()
         return registry
     except Exception:

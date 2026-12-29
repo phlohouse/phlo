@@ -175,10 +175,10 @@ class RawGlucoseEntries(PhloSchema):
 
     def test_schema_diff_generated_series_schema_exact_copy_is_safe(self, tmp_path):
         """Diffs generated Series annotations without runtime string false positives."""
-        workflows = tmp_path / "workflows"
-        schemas_dir = workflows / "schemas"
+        pipelines = tmp_path / "domains"
+        schemas_dir = pipelines / "schemas"
         schemas_dir.mkdir(parents=True)
-        (workflows / "__init__.py").write_text("")
+        (pipelines / "__init__.py").write_text("")
         (schemas_dir / "__init__.py").write_text("")
         schema_file = schemas_dir / "weather.py"
         schema_file.write_text(
@@ -209,7 +209,7 @@ class RawObservations(PhloSchema):
                 str(old_schema_file),
                 "--json",
             ],
-            env={"PHLO_SCHEMA_SEARCH_PATHS": str(workflows)},
+            env={"PHLO_SCHEMA_SEARCH_PATHS": str(pipelines)},
         )
 
         assert result.exit_code == 0, result.output
@@ -270,14 +270,14 @@ class TestDiscoverPanderaSchemas:
         assert hasattr(raw_glucose, "__annotations__")
         assert len(raw_glucose.__annotations__) > 0
 
-    def test_discovery_imports_workflows_from_project_root(
+    def test_discovery_imports_pipelines_from_project_root(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ):
         """Discovers generated project schemas even when cwd is not already importable."""
-        workflows = tmp_path / "workflows"
-        schemas_dir = workflows / "schemas"
+        pipelines = tmp_path / "domains"
+        schemas_dir = pipelines / "schemas"
         schemas_dir.mkdir(parents=True)
-        (workflows / "__init__.py").write_text("")
+        (pipelines / "__init__.py").write_text("")
         (schemas_dir / "__init__.py").write_text("")
         (schemas_dir / "commerce.py").write_text(
             "from phlo_pandera.schemas import PhloSchema\n\n"
@@ -286,11 +286,11 @@ class TestDiscoverPanderaSchemas:
         )
         monkeypatch.chdir(tmp_path.parent)
 
-        schemas = discover_pandera_schemas(search_paths=[str(workflows)])
+        schemas = discover_pandera_schemas(search_paths=[str(pipelines)])
 
         assert "RawProducts" in schemas
 
-    @pytest.mark.parametrize("layout", ["workflows", "standalone.schemas"])
+    @pytest.mark.parametrize("layout", ["pipelines", "standalone.schemas"])
     def test_cli_and_provider_discover_each_schema_once(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, layout: str
     ):

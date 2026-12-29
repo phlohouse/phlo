@@ -72,9 +72,9 @@ class TestTamperEvidentPipeline:
             event = CanonicalAuditEvent(
                 event_type="authorization",
                 surface=surface,
-                action="dataset.read",
-                resource_type="dataset",
-                resource_id=f"dataset-{i}",
+                action="table.read",
+                resource_type="table",
+                resource_id=f"table-{i}",
                 actor_subject="alice@example.com",
                 actor_type="user",
                 actor_roles=("data_read",),
@@ -102,9 +102,9 @@ class TestTamperEvidentPipeline:
             event = CanonicalAuditEvent(
                 event_type="authorization",
                 surface=surface,
-                action="dataset.write",
-                resource_type="dataset",
-                resource_id=f"dataset-{i}",
+                action="table.write",
+                resource_type="table",
+                resource_id=f"table-{i}",
                 actor_subject="alice@example.com",
                 actor_type="user",
                 actor_roles=("data_write",),
@@ -164,8 +164,8 @@ class TestTamperEvidentPipeline:
                         f"Chain broken at {i} for {surface}"
                     )
 
-    def test_verify_and_export_workflow(self, tmp_path) -> None:
-        """Chain verification and export workflow works correctly."""
+    def test_verify_and_export_pipeline(self, tmp_path) -> None:
+        """Chain verification and export pipeline works correctly."""
         from phlo.compliance.audit.export import verify_and_export
 
         store = InMemoryAuditStore()

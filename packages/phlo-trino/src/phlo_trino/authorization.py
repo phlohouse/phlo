@@ -1,6 +1,6 @@
 """Authorization surface table for the phlo-trino CLI.
 
-Declares the trino query commands as mutations on dataset resources; the shared
+Declares the trino query commands as mutations on table resources; the shared
 CLI surface adapter enforces these mappings.
 """
 
@@ -12,8 +12,8 @@ SURFACE_NAME = "phlo-trino-cli"
 FRAMEWORK_TYPE = "cli"
 MUTATION_COMMANDS: frozenset[str] = frozenset(["trino", "trino.query"])
 READ_COMMANDS: frozenset[str] = frozenset([])
-COMMAND_RESOURCE_MAP: dict[str, str] = {"trino.query": "dataset", "trino": "dataset"}
-COMMAND_ACTION_MAP: dict[str, str] = {"trino.query": "dataset.query", "trino": "dataset.query"}
+COMMAND_RESOURCE_MAP: dict[str, str] = {"trino.query": "table", "trino": "table"}
+COMMAND_ACTION_MAP: dict[str, str] = {"trino.query": "table.query", "trino": "table.query"}
 
 TrinoCliSurfaceAdapter = cli_surface_adapter_class(
     "TrinoCliSurfaceAdapter",

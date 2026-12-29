@@ -19,12 +19,12 @@ It exists to answer two questions with runnable evidence:
 ## Layout
 
 ```text
-workflows/commerce/models/        dbt staging, identity resolution, dimension
-workflows/support/models/         dbt ticket staging and engagement
-workflows/marketing/models/       dbt consent staging and gated publication
-workflows/transforms/dbt/         dbt project (source of truth, model-paths
+domains/commerce/transform/        dbt staging, identity resolution, dimension
+domains/support/transform/         dbt ticket staging and engagement
+domains/marketing/transform/       dbt consent staging and gated publication
+dbt/         dbt project (source of truth, model-paths
                                   point at the three domain folders)
-workflows/transforms/native/      generated Phlo Transform workspace
+transforms/native/      generated Phlo Transform workspace
   phlo.toml                       namespace, materialisation
   transforms/*.sql                one native model per dbt model
   tests/generated/*.sql           generated singular tests
@@ -148,7 +148,7 @@ What changes: the ten SQL asset definitions and their execution path.
 What does not: ingestion assets, asset keys, dependency edges, schedules,
 quality contracts, and WAP policy.
 
-The schedules in `workflows/schedules/customer360.py` select asset keys such as
+The schedules in `domains/shared/schedules/customer360.py` select asset keys such as
 `stg_commerce_customers` and `customer_dimension`; both providers emit those
 exact keys.
 
@@ -186,7 +186,7 @@ uv run --project ../.. python scripts/seed_postgres.py
 uv run --project ../.. python scripts/support_api.py            # port 8093
 ```
 
-With dbt active, materialize the models with `phlo materialize <key>` as in
+With dbt active, materialize the models with `phlo run <key>` as in
 the Customer 360 example. With Phlo Transform active, the same command
 materializes the native models: the provider shells out to
 `phlo-transform run --select <model>` and maps its run report and tests into

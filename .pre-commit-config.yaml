@@ -12,7 +12,7 @@ repos:
       - id: check-ast
       - id: check-docstring-first
         # Existing misplaced string literals in these five files predate this gate.
-        exclude: ^(src/phlo/dataset/service\.py|src/phlo/dataset/models\.py|src/phlo/dataset_projection\.py|tests/unit/phlo/dataset/conftest\.py|packages/phlo-postgres/src/phlo_postgres/dataset_state_store\.py)$
+        exclude: ^(src/phlo/data_product/service\.py|src/phlo/data_product/models\.py|src/phlo/data_product_projection\.py|tests/unit/phlo/data_product/conftest\.py|packages/phlo-postgres/src/phlo_postgres/data_product_state_store\.py)$
       - id: check-yaml
       - id: check-toml
       - id: check-json
@@ -107,10 +107,10 @@ repos:
         name: sqlfluff (dbt models)
         entry: uv run --locked sqlfluff lint
         language: system
-        files: ^workflows/transforms/dbt/.*\.sql$
+        files: ^dbt/.*\.sql$
       - id: sqlfluff-dbt-fix
         name: sqlfluff fix (dbt models)
-        entry: uv run --locked sqlfluff fix workflows/transforms/dbt
+        entry: uv run --locked sqlfluff fix dbt
         language: system
         pass_filenames: false
         stages: [manual]

@@ -22,7 +22,7 @@ from phlo_dbt.scaffold import write_dbt_scaffold
     ],
 )
 def test_scaffold_ignores_only_what_dbt_generates(tmp_path: Path, path: str, ignored: bool) -> None:
-    dbt = tmp_path / "workflows" / "transforms" / "dbt"
+    dbt = tmp_path / "dbt"
     write_dbt_scaffold("shop", dbt, tmp_path)
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
 

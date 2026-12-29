@@ -49,7 +49,7 @@ To set one for the project, add it to [`env` in `phlo.yaml`](configuration.md#en
 | `PHLO_AUTH_TYPE` | What you are when you use the phlo command: user (the default) or service. |
 | `PHLO_CATALOG_URL` | Base URL of the phlo-catalog service used by Phlo hooks, CLI, and phlo-api proxy. |
 | `PHLO_CONTAINER_BACKEND` | What runs the containers. Wins over phlo.yaml. Without either, it is docker. |
-| `PHLO_DATASET_STATE_STORE` | Where Phlo keeps the state of datasets. Without it, durable storage. |
+| `PHLO_DATA_PRODUCT_STATE_STORE` | Where Phlo keeps the state of data products. Without it, durable storage. |
 | `PHLO_DEFAULT_CAPABILITIES` | Which package does each job, when several can, as JSON. For example {"table_store": "iceberg"}. |
 | `PHLO_DEV_MODE` | With true, the phlo command may use a development user when it does not know who you are. Production still checks. |
 | `PHLO_DEV_SOURCE` | Folder with a copy of Phlo's own code to run the services from, for people who work on Phlo. |
@@ -306,11 +306,12 @@ To set one for the project, add it to [`env` in `phlo.yaml`](configuration.md#en
 | `PHLO_DAGSTER_OIDC_REQUIRED` | With true, Dagster refuses anyone without a token. Default: `false`. |
 | `PHLO_DAGSTER_VERSION` | phlo-dagster version to install in the service image. |
 | `PHLO_DBT_VERSION` | phlo-dbt version to install in the service image. |
+| `PHLO_DOMAINS_PATH`, `DOMAINS_PATH` | Folder with your pipelines. Default: `domains`. |
 | `PHLO_FORCE_IN_PROCESS_EXECUTOR` | With true, all the steps of a run share one process. Default: `false`. |
 | `PHLO_FORCE_MULTIPROCESS_EXECUTOR` | With true, each step of a run has its own process. Default: `false`. |
 | `PHLO_HOST_PLATFORM` | The system that the stack runs on: Darwin (macOS), Linux or Windows. Phlo usually works it out. |
 | `PHLO_INCIDENT_API_URL` | Address to which Dagster reports failed runs, so that they become incidents. |
-| `PHLO_LAUNCHED_BY` | Set by Phlo: who typed `phlo materialize`. |
+| `PHLO_LAUNCHED_BY` | Set by Phlo: who typed `phlo run`. |
 | `PHLO_OBSERVATORY_MAINTENANCE_EXECUTE` | With 1, planned maintenance changes the tables. Otherwise it only says what it would do. Default: `false`. |
 | `PHLO_PII_HASH_KEY` | HMAC key for opt-in PII hashing at ingest (the `pii` argument of the ingestion decorator). Generated per project and never given a default. |
 | `PHLO_UV_LOCKED` | Build the image from the project's staged uv.lock instead of resolving dependencies at build time (staged by phlo services init). |
@@ -319,7 +320,6 @@ To set one for the project, add it to [`env` in `phlo.yaml`](configuration.md#en
 | `PHLO_WAP_BACKFILL_TIMEOUT_SECONDS` | How long a backfill waits for each partition to be published, in seconds. Default: `3600`. |
 | `PHLO_WAP_CLEANUP_INTERVAL_SECONDS` | How often Phlo looks for old branches to delete, in seconds. Default: `3600`. |
 | `PHLO_WAP_PROMOTION_INTERVAL_SECONDS` | How often Phlo looks for runs to publish, in seconds. Default: `60`. |
-| `PHLO_WORKFLOWS_PATH`, `WORKFLOWS_PATH` | Folder with your workflows. Default: `workflows`. |
 
 ## `phlo-dbos`
 
@@ -329,7 +329,7 @@ To set one for the project, add it to [`env` in `phlo.yaml`](configuration.md#en
 | `PHLO_DBOS_DATABASE_URL` | Database that keeps runs and schedules, for example postgresql://user:password@host/phlo_runs. Without it, a file in the project: .phlo/dbos/runs.sqlite. |
 | `PHLO_DBOS_HISTORY_DAYS` | How many days finished runs are kept. Default: `90`. |
 | `PHLO_DBOS_IN_WORKER` | Set by Phlo inside the container that runs your assets. Default: `false`. |
-| `PHLO_DBOS_LAUNCHED_BY` | Set by Phlo: who typed `phlo materialize`. |
+| `PHLO_DBOS_LAUNCHED_BY` | Set by Phlo: who typed `phlo run`. |
 | `PHLO_DBOS_MAX_CONCURRENCY` | How many assets one run builds at the same time. Default: `8`. |
 | `PHLO_DBOS_MAX_LAUNCHES` | How many runs go at the same time. Default: `4`. |
 | `PHLO_DBOS_VERSION` | phlo-dbos version to install in the service image. |
@@ -346,7 +346,7 @@ To set one for the project, add it to [`env` in `phlo.yaml`](configuration.md#en
 | `DBT_KEEP_BUILD_SNAPSHOTS` | With true, keeps the versions of the lake that a dbt build makes halfway. By default they are removed once the build works. Only a lake with one shared history, such as DuckLake, has them. Default: `false`. |
 | `DBT_MANIFEST_PATH` | Path to dbt manifest.json after running dbt docs generate. |
 | `DBT_NAMESPACED_ASSET_KEYS` | With true, puts the dbt project's name in front of each asset, such as sales.deal_pipeline. Use it when you have several dbt projects. Default: `false`. |
-| `DBT_PROJECT_DIR` | Folder of the dbt project. Default: `workflows/transforms/dbt`. |
+| `DBT_PROJECT_DIR` | Folder of the dbt project. Default: `dbt`. |
 | `DBT_PROJECT_DIRS` | Folders of several dbt projects to use together, separated by commas. Wins over DBT_PROJECT_DIR. |
 | `DBT_QUERY_AUTH_METHOD` | Auth method for generated dbt profiles. Default: `none`. |
 | `DBT_QUERY_CATALOG` | Base query engine catalog for generated dbt profiles. Default: `iceberg`. |
@@ -591,8 +591,8 @@ To set one for the project, add it to [`env` in `phlo.yaml`](configuration.md#en
 | `OPENMETADATA_ADMIN_PORT` | OpenMetadata admin port. Default: `8586`. |
 | `OPENMETADATA_CATALOG_SCANNER` | Catalog scanner capability name to use for sync operations. |
 | `OPENMETADATA_DATABASE_NAME` | OpenMetadata database name (required unless a query_engine capability declares catalog metadata). |
-| `OPENMETADATA_DBT_CATALOG_PATH` | Path to dbt catalog.json for metadata sync. Default: `workflows/transforms/dbt/target/catalog.json`. |
-| `OPENMETADATA_DBT_MANIFEST_PATH` | Path to dbt manifest.json for metadata sync. Default: `workflows/transforms/dbt/target/manifest.json`. |
+| `OPENMETADATA_DBT_CATALOG_PATH` | Path to dbt catalog.json for metadata sync. Default: `dbt/target/catalog.json`. |
+| `OPENMETADATA_DBT_MANIFEST_PATH` | Path to dbt manifest.json for metadata sync. Default: `dbt/target/manifest.json`. |
 | `OPENMETADATA_DB_PASSWORD` | OpenMetadata MySQL application password. |
 | `OPENMETADATA_DB_ROOT_PASSWORD` | OpenMetadata MySQL root password. |
 | `OPENMETADATA_ES_JAVA_OPTS` | JVM heap settings for the bundled OpenMetadata Elasticsearch service. Default: `-Xms256m -Xmx256m`. |
@@ -612,7 +612,7 @@ To set one for the project, add it to [`env` in `phlo.yaml`](configuration.md#en
 
 | Variable | What it does |
 | --- | --- |
-| `PHLO_SCHEMA_SEARCH_PATHS` | Folders to look for schemas in, separated by commas. Without it, examples and workflows in the project. |
+| `PHLO_SCHEMA_SEARCH_PATHS` | Folders to look for schemas in, separated by commas. Without it, examples and pipelines in the project. |
 
 ## `phlo-pgweb`
 
@@ -652,7 +652,7 @@ To set one for the project, add it to [`env` in `phlo.yaml`](configuration.md#en
 | Variable | What it does |
 | --- | --- |
 | `DBT_API_SOURCE_SCHEMA` | dbt schema to expose through generated PostgREST views. |
-| `DBT_MANIFEST_PATH` | Path to dbt's manifest.json, which has the project's models. Default: `workflows/transforms/dbt/target/manifest.json`. |
+| `DBT_MANIFEST_PATH` | Path to dbt's manifest.json, which has the project's models. Default: `dbt/target/manifest.json`. |
 | `POSTGREST_PORT` | PostgREST API port. Default: `3002`. |
 | `POSTGRES_DB` | PostgreSQL database name. Default: `phlo`. |
 | `POSTGRES_HOST` | PostgreSQL host. Default: `postgres`. |

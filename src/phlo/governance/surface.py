@@ -390,7 +390,7 @@ _CLASSIFICATION_METADATA_KEYS = ("classification", "classifications", "sensitivi
 def _metadata_classifications(metadata: dict[str, Any]) -> list[str]:
     """Extract classification strings from declaration metadata.
 
-    Reads the same metadata keys the Observatory Dataset surface reads, so
+    Reads the same metadata keys the Observatory data product surface reads, so
     every surface derives classifications from one canonical rule.
     """
     values: list[str] = []

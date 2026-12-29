@@ -102,8 +102,8 @@ class _FakeSuperset:
 
 @pytest.fixture
 def layer(tmp_path: Path):
-    (tmp_path / "semantic").mkdir()
-    (tmp_path / "semantic" / "shop.yml").write_text(LAYER)
+    (tmp_path / "domains/shop/metrics").mkdir(parents=True)
+    (tmp_path / "domains/shop/metrics/shop.yml").write_text(LAYER)
     return load_semantic_layer(tmp_path)
 
 
@@ -181,8 +181,8 @@ def test_start_hook_publishes_nothing_without_a_semantic_layer(
 
     monkeypatch.chdir(tmp_path)
     assert hooks.publish_semantic_models() is True
-    (tmp_path / "semantic").mkdir()
-    (tmp_path / "semantic" / "bad.yml").write_text("metrics: [{name: m, type: simple}]\n")
+    (tmp_path / "domains/shop/metrics").mkdir(parents=True)
+    (tmp_path / "domains/shop/metrics/bad.yml").write_text("metrics: [{name: m, type: simple}]\n")
     assert hooks.publish_semantic_models() is False
 
 
@@ -209,7 +209,9 @@ def test_metrics_made_in_superset_survive_a_publish(layer, tmp_path: Path) -> No
     }
 
     # A metric phlo wrote goes when the semantic layer drops it; the hand-made one stays.
-    (tmp_path / "semantic" / "shop.yml").write_text(LAYER.replace("name: revenue", "name: takings"))
+    (tmp_path / "domains/shop/metrics/shop.yml").write_text(
+        LAYER.replace("name: revenue", "name: takings")
+    )
     sink.publish(load_semantic_layer(tmp_path))
     assert _metric_names(superset) == ["by_hand", "takings"]
     assert json.loads(superset.datasets[1]["extra"])[METRICS_MARKER] == ["takings"]

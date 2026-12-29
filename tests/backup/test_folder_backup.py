@@ -44,7 +44,7 @@ class _Services:
         self.calls.append(f"stop {' '.join(services)}")
         self.up = [name for name in self.up if name not in services]
         try:
-            with starting_runs(self.project, "phlo materialize orders"):
+            with starting_runs(self.project, "phlo run orders"):
                 self.started_a_run = True
         except DeployUnderWay:
             self.started_a_run = False
@@ -385,7 +385,7 @@ def test_a_restore_brings_back_the_settings_and_who_may_do_what(project: Path) -
     (project / "access" / "tables").mkdir()
     (project / "access" / "tables" / "orders.yaml").write_text("access_policies: {}\n")
     (project / "settings" / "later.yaml").write_text("api: {}\n")
-    (project / "workflows").mkdir()
+    (project / "domains").mkdir()
 
     restore_backup(project, backup.path, confirm=backup.path.name, services=services)
 
@@ -393,7 +393,7 @@ def test_a_restore_brings_back_the_settings_and_who_may_do_what(project: Path) -
     assert not (project / "access" / "tables").exists()
     # Both would count again, because the settings include the whole folder.
     assert [path.name for path in (project / "settings").iterdir()] == ["alerts.yaml"]
-    assert (project / "workflows").is_dir()
+    assert (project / "domains").is_dir()
 
 
 def test_a_backup_without_settings_leaves_those_of_now_alone(

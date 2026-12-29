@@ -10,7 +10,7 @@ from phlo_dbos.settings import get_settings
 from phlo_dbos.stack import handed_to_worker
 from phlo_dbos.store import UNFINISHED, Store, has_database
 
-RESUME = "phlo materialize --resume"
+RESUME = "phlo run --resume"
 
 
 def interrupted_launches(store: Store, locks: Locks) -> list[dict[str, Any]]:

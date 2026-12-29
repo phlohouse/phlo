@@ -9,7 +9,7 @@
 - phlo-api: count the runs of a backfill as one in `/api/v1/run-activity` and list them as one in `/api/v1/run-activity/runs`
 
 - phlo: `phlo backfill --resume` goes on with the same load in Observatory
-- phlo-airflow: name a run `<dag>~<run>` in the journal, alerts, `_phlo_run_id` and `phlo materialize`, as Observatory does
+- phlo-airflow: name a run `<dag>~<run>` in the journal, alerts, `_phlo_run_id` and `phlo run`, as Observatory does
 
 ### Fixed
 - phlo-airflow: show the log and the cause of a run in Observatory, which looked for them under another name and found none

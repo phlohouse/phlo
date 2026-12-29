@@ -18,7 +18,15 @@ import pandas as pd
 import pytest
 from phlo_dlt import get_ingestion_assets
 
-import workflows.ingest.batches  # noqa: F401 - import registers ingestion assets
+import domains.batches.ingest.batches  # noqa: F401 - import registers ingestion assets
+from domains.batches.checks.validators import (
+    STALENESS_MAX_DAYS,
+    assert_batch_ids_unique,
+    assert_recordings_near_partition,
+)
+from domains.batches.schedules import lab as lab_schedules
+from domains.batches.schemas import BASE_COLUMNS, SensorBatchSchema
+from domains.batches.transient import TransientSourceError, raise_if_first_attempt, read_attempts
 from scripts.generate_fixtures import (
     CONCURRENT_A_ROWS,
     CONCURRENT_B_ROWS,
@@ -40,14 +48,6 @@ from scripts.run_scenario import (
     load_report,
     report_ids_for_branch,
 )
-from workflows.quality.validators import (
-    STALENESS_MAX_DAYS,
-    assert_batch_ids_unique,
-    assert_recordings_near_partition,
-)
-from workflows.retry.transient import TransientSourceError, raise_if_first_attempt, read_attempts
-from workflows.schedules import lab as lab_schedules
-from workflows.schemas.contracts import BASE_COLUMNS, SensorBatchSchema
 
 PROMOTED_REPORT = {
     "schema_version": REPORT_SCHEMA_VERSION,
@@ -286,20 +286,20 @@ def test_schedules_are_distinct_and_stopped() -> None:
 
 
 def test_dbt_model_aggregates_only_published_rows() -> None:
-    root = Path(__file__).resolve().parents[1] / "workflows"
+    root = Path(__file__).resolve().parents[1]
 
-    summary = (root / "transforms/dbt/models/batch_summary.sql").read_text(encoding="utf-8")
+    summary = (root / "dbt/models/batch_summary.sql").read_text(encoding="utf-8")
     assert "source('raw', 'sensor_batches')" in summary
     assert "group by sensor_id" in summary
     assert "count(distinct batch_id)" in summary
 
-    sources = (root / "transforms/dbt/models/schema.yml").read_text(encoding="utf-8")
+    sources = (root / "dbt/models/schema.yml").read_text(encoding="utf-8")
     assert "phlo_asset_key: dlt_sensor_batches" in sources
 
-    project = (root / "transforms/dbt/dbt_project.yml").read_text(encoding="utf-8")
+    project = (root / "dbt/dbt_project.yml").read_text(encoding="utf-8")
     assert 'model-paths: ["models"]' in project
 
-    profiles = (root / "transforms/dbt/profiles/profiles.yml").read_text(encoding="utf-8")
+    profiles = (root / "dbt/profiles/profiles.yml").read_text(encoding="utf-8")
     assert "type: trino" in profiles and "catalog: iceberg" in profiles
 
 

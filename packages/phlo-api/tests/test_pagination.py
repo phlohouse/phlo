@@ -2,7 +2,7 @@
 
 Pins the cursor round-trip and the (page, next_cursor) contract of
 paginate_items, plus next_cursor emission from list endpoints such as the
-workflow authoring view.
+pipeline authoring view.
 """
 
 from __future__ import annotations
@@ -24,17 +24,17 @@ def test_cursor_round_trip_and_page_contract() -> None:
     assert decode_cursor(next_cursor) == 4
 
 
-def test_authoring_workflow_list_returns_next_cursor(monkeypatch, tmp_path) -> None:
+def test_authoring_pipeline_list_returns_next_cursor(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
-    workflows = tmp_path / "workflows" / "ingestion" / "demo"
-    workflows.mkdir(parents=True)
+    pipelines = tmp_path / "domains" / "demo" / "ingest"
+    pipelines.mkdir(parents=True)
     for name in ("alpha", "beta", "gamma"):
-        (workflows / f"{name}.py").write_text("# workflow\n", encoding="utf-8")
+        (pipelines / f"{name}.py").write_text("# pipeline\n", encoding="utf-8")
 
     client = authenticated_client("analyst")
-    first = client.get("/api/v1/authoring/workflows?limit=2")
+    first = client.get("/api/v1/authoring/pipelines?limit=2")
     second = client.get(
-        "/api/v1/authoring/workflows",
+        "/api/v1/authoring/pipelines",
         params={"limit": 2, "cursor": first.json()["next_cursor"]},
     )
 

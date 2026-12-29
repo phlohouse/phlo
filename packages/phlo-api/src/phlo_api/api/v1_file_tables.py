@@ -51,7 +51,7 @@ from phlo.operations.csv_table import (
     suggest_checks,
 )
 from phlo.operations.csv_upload import parse_csv
-from phlo.workflow_authoring import WorkflowAuthoringError, create_workflow_with_provider
+from phlo.pipeline_authoring import PipelineAuthoringError, create_pipeline_with_provider
 from pydantic import AwareDatetime, Field, ValidationError, model_validator
 
 from phlo_api import activity, engine_columns, sample_orders
@@ -73,7 +73,7 @@ from phlo_api.errors import (
     NotFoundError,
     UnprocessableInputError,
 )
-from phlo_api.observatory_api.observatory_workflow_wizard import source_kind_for_flow
+from phlo_api.observatory_api.observatory_pipeline_wizard import source_kind_for_flow
 from phlo_api.orchestrator_reads import active_read_model, call
 from phlo_api.sql_access import hidden_from, reader_of
 from phlo_api.v1_contract import Environment, EnvironmentTarget, WireModel
@@ -339,7 +339,7 @@ def _suggested(idea: CheckIdea) -> SuggestedCheck:
 def _may_read_rows(request: Request, env: Environment) -> bool:
     """Whether someone may see what is in the files: those who may ask questions of the data."""
     if get_authorization_backend() is not None:
-        return is_allowed(request, env, "dataset.query", "project")
+        return is_allowed(request, env, "table.query", "project")
     try:
         require_scope(request, "project:write")
     except HTTPException:
@@ -592,7 +592,7 @@ async def v1_file_table_create(
     target = _target(request, env)
     auth = uploads._upload_auth(request)
     require_scope(request, "lakehouse:operate")
-    enforce_rate_limit(auth["subject"], "create_workflow")
+    enforce_rate_limit(auth["subject"], "create_pipeline")
     kind = source_kind_for_flow("csv-table")
     if kind is None:
         raise BackendUnavailableError(
@@ -643,9 +643,9 @@ async def v1_file_table_create(
             if contents.problem_count:
                 raise UnprocessableInputError(contents.problems[0].message)
             await asyncio.to_thread(
-                create_workflow_with_provider,
+                create_pipeline_with_provider,
                 project_root=project_root(),
-                workflow_type="ingestion",
+                pipeline_type="ingestion",
                 domain="files",
                 table=spec.table,
                 unique_key="",
@@ -661,7 +661,7 @@ async def v1_file_table_create(
             _forget(spec.table)
             if isinstance(exc, FileExistsError):
                 raise ConflictError(taken) from exc
-            if isinstance(exc, WorkflowAuthoringError):
+            if isinstance(exc, PipelineAuthoringError):
                 raise UnprocessableInputError(str(exc)) from exc
             raise
     view = await _shown(request, env, spec)
@@ -697,7 +697,7 @@ async def v1_file_table_load(
     _, _, jobs = await v1_assets._action_context(request, env, asset_id)
     if not jobs:
         return LoadStarted(state="getting_ready", run_id=None)
-    answer = await v1_assets.v1_asset_materialize(
+    answer = await v1_assets.v1_asset_run(
         request,
         asset_id,
         v1_assets.MaterializeAssetAction(

@@ -56,8 +56,8 @@ def lifecycle() -> Diagram:
 @drawing("how-phlo-works")
 def how_phlo_works() -> Diagram:
     d = Diagram("What happens to a table called raw.events when Phlo runs your code")
-    d.box(20, 20, 180, 60, "Your code", "workflows/", tone="violet")
-    d.box(240, 20, 180, 60, "phlo materialize", "or a schedule", tone="violet")
+    d.box(20, 20, 180, 60, "Your code", "domains/", tone="violet")
+    d.box(240, 20, 180, 60, "phlo run", "or a schedule", tone="violet")
     d.path((110, 80), (110, 107))
     d.path((330, 80), (330, 107))
     d.box(20, 110, 400, 50, "Dagster starts a run", "and records every step below", tone="plain")
@@ -833,7 +833,7 @@ def laptop_to_live() -> Diagram:
         400,
         74,
         "CI",
-        "phlo test, phlo workflow check",
+        "phlo test, phlo pipeline check",
         "and somebody reads the change",
         tone="violet",
     )
@@ -859,7 +859,7 @@ def alert_to_cause() -> Diagram:
         ("What is wrong?", "which tables and runs", "phlo status", "amber"),
         ("Why?", "the error and what it stopped", "phlo why last-failed", "amber"),
         ("What did it do?", "each step, its time and its rows", "phlo logs --run last", "blue"),
-        ("Fix it and run it again", "only the part that failed", "phlo materialize", "green"),
+        ("Fix it and run it again", "only the part that failed", "phlo run", "green"),
     ]
     for number, (name, note, command, tone) in enumerate(steps):
         y = 20 + number * 82
@@ -981,8 +981,8 @@ def data_product() -> Diagram:
     return d
 
 
-@drawing("life-of-a-dataset")
-def life_of_a_dataset() -> Diagram:
+@drawing("life-of-a-data-product")
+def life_of_a_data_product() -> Diagram:
     d = Diagram("A table is proposed and reviewed, then published and one day retired")
 
     def chain(y: float, title: str, names: tuple[str, ...], tones: tuple[str, ...]) -> None:
@@ -1045,7 +1045,7 @@ def records_you_can_prove() -> Diagram:
 @drawing("swap-a-part")
 def swap_a_part() -> Diagram:
     d = Diagram("Your code names a job, and any package that does the job can fill it")
-    d.box(20, 20, 400, 46, "Your workflows", "the same code on every stack", tone="violet")
+    d.box(20, 20, 400, 46, "Your pipelines", "the same code on every stack", tone="violet")
     rows = [
         ("Store tables", "Iceberg", "DuckLake, Delta"),
         ("Run queries", "Trino", "DuckDB, ClickHouse"),
@@ -1069,25 +1069,26 @@ def swap_a_part() -> Diagram:
 
 @drawing("words-that-fit-together")
 def words() -> Diagram:
-    d = Diagram("How project, workflow, asset, table, Dataset, job and run fit together")
-    d.rect(20, 20, 400, 150, tone="ghost", dashed=True)
-    d.text(34, 44, "Project", bold=True, color=INK)
-    d.box(34, 58, 160, 96, "Workflow", "a Python file", "that you write", tone="violet")
-    d.path((194, 106), (243, 106))
-    d.text(218, 97, "has", size=13, anchor="middle")
-    d.box(246, 58, 160, 96, "Asset", "something Phlo", "can build", tone="blue")
-    d.path((366, 154), (366, 213))
-    d.text(376, 196, "writes", size=13)
-    d.box(300, 216, 120, 54, "Table", "stored rows", tone="green")
-    d.path((360, 270), (360, 311))
-    d.text(350, 296, "offered to others as", size=13, anchor="end")
-    d.box(300, 314, 120, 54, "Dataset", "has an owner", tone="green")
-    d.path((93, 216), (252, 157))
-    d.text(120, 194, "picks", size=13, anchor="end")
-    d.box(20, 216, 146, 54, "Job", "a set of assets", tone="plain")
-    d.path((93, 270), (93, 311))
-    d.text(103, 296, "starts", size=13)
-    d.box(20, 314, 146, 54, "Run", "one time it ran", tone="plain")
+    d = Diagram("How domain, pipeline, asset, table, data product, job and run fit together")
+    d.rect(20, 20, 400, 176, tone="ghost", dashed=True)
+    d.text(34, 44, "Domain", bold=True, color=INK)
+    d.text(94, 44, "one topic, such as sales", size=13)
+    d.box(34, 62, 160, 96, "Pipeline", "code that loads", "and changes data", tone="violet")
+    d.path((194, 110), (243, 110))
+    d.text(218, 101, "has", size=13, anchor="middle")
+    d.box(246, 62, 160, 96, "Asset", "something Phlo", "can build", tone="blue")
+    d.path((366, 158), (366, 239))
+    d.text(376, 224, "writes", size=13)
+    d.box(300, 242, 120, 54, "Table", "stored rows", tone="green")
+    d.path((360, 296), (360, 337))
+    d.text(350, 322, "offered to others as", size=13, anchor="end")
+    d.box(282, 340, 138, 54, "Data product", "has an owner", tone="green")
+    d.path((93, 242), (252, 161))
+    d.text(120, 220, "picks", size=13, anchor="end")
+    d.box(20, 242, 146, 54, "Job", "a set of assets", tone="plain")
+    d.path((93, 296), (93, 337))
+    d.text(103, 322, "starts", size=13)
+    d.box(20, 340, 146, 54, "Run", "one time it ran", tone="plain")
     return d
 
 
@@ -1095,7 +1096,7 @@ def words() -> Diagram:
 def project_and_services() -> Diagram:
     d = Diagram("The files you write and the services that use them")
     d.heading(34, "Your files", tone="violet")
-    for number, name in enumerate(("data/events.csv", "ingestion/events.py", "schemas/csv.py")):
+    for number, name in enumerate(("data/events.csv", "ingest/events.py", "transform/days.sql")):
         d.box(20, 46 + number * 48, 184, 38, name, mono=True, tone="violet", size=13)
     d.heading(34, "Services", x=240, tone="blue")
     d.box(240, 46, 180, 86, "Dagster", "runs your code", "and keeps the record", tone="blue")

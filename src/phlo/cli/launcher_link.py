@@ -1,7 +1,7 @@
 """Stop a command forwarded into the stack when the command that started it goes away.
 
 Some commands run inside a container of the project's stack (a WAP launch
-binds the catalog and engine routes it sees, so ``phlo materialize`` launches
+binds the catalog and engine routes it sees, so ``phlo run`` launches
 from there). ``docker exec`` and ``compose exec`` do not pass signals on: a
 person who presses Ctrl-C stops the command in their terminal, while the one
 in the container carries on and would still launch the run.

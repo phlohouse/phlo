@@ -16,7 +16,7 @@ and promotion merges it to main atomically and removes the branch.
    ```
 
 The runner stages `generated-data/scenarios/valid_publish/batches-2026-08-20.ndjson.gz`
-into `generated-data/inbound/`, launches `phlo materialize dlt_sensor_batches --partition 2026-08-20`,
+into `generated-data/inbound/`, launches `phlo run dlt_sensor_batches --partition 2026-08-20`,
 then polls `.phlo/wap-reports/` for terminal evidence.
 
 ## Expected outcome

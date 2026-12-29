@@ -1,4 +1,4 @@
-"""Tests for the public workflow observability helpers."""
+"""Tests for the public pipeline observability helpers."""
 
 from __future__ import annotations
 

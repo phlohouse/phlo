@@ -49,10 +49,10 @@ def validate_schema(
     Example:
         ```bash
         # Validate a schema
-        phlo schema validate workflows/schemas/weather.py
+        phlo schema validate domains/weather/schemas.py
 
         # Validate without checking descriptions
-        phlo schema validate workflows/schemas/weather.py --no-check-descriptions
+        phlo schema validate domains/weather/schemas.py --no-check-descriptions
         ```
 
     """
@@ -60,7 +60,7 @@ def validate_schema(
     if not schema_path.exists():
         raise user_error(
             f"Schema file not found: {schema_path}",
-            run="phlo workflow create",
+            run="phlo pipeline create",
             reason_code="schema_file_missing",
         )
 
@@ -125,7 +125,7 @@ def _load_module_from_file(file_path: Path) -> Any:
     import_root = _project_import_root(file_path)
     import_root_str = str(import_root)
     # The project root goes on sys.path only while the module executes so
-    # workflow-local imports resolve; it is removed afterwards to avoid
+    # pipeline-local imports resolve; it is removed afterwards to avoid
     # polluting the CLI process for later loads.
     inserted_import_root = import_root_str not in sys.path
     try:
@@ -151,16 +151,16 @@ def _load_module_from_file(file_path: Path) -> Any:
 
 
 def _project_import_root(file_path: Path) -> Path:
-    """Return the project root needed for workflow-local imports."""
+    """Return the project root needed for pipeline-local imports."""
     path = file_path.resolve()
     parts = path.parts
-    if "workflows" not in parts:
+    if "domains" not in parts:
         return Path.cwd().resolve()
 
-    workflows_index = parts.index("workflows")
-    if workflows_index == 0:
+    domains_index = parts.index("domains")
+    if domains_index == 0:
         return Path.cwd().resolve()
-    return Path(*parts[:workflows_index])
+    return Path(*parts[:domains_index])
 
 
 def _find_pandera_schemas(module: Any) -> list[Any]:

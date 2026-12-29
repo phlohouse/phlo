@@ -1,0 +1,105 @@
+/** A data product that the project's code declares: one table with a promise and an owner. */
+import { Link } from '@tanstack/react-router'
+import { TableOwner } from '@/components/assets/table-owner'
+import { productQuery } from '@/lib/data/api/data-products'
+import { counted, sentence } from '@/lib/words'
+import { buttonVariants } from '@/components/ui/button'
+import { FactStrip } from '@/components/ui/facts'
+import { Said } from '@/components/ui/notice'
+import { Block, PickHeader } from '@/components/ui/split'
+import type { Steps } from '@/components/activity/cause'
+import type { DeclaredProduct } from '@/lib/data/api/data-products'
+import type { ListedTable } from '@/lib/data/api/tables'
+
+/** How far a table has come on its way to the people who use it. */
+export const productState = ({
+  publication_state: published,
+  review_state: reviewed,
+}: DeclaredProduct) => sentence(published ?? reviewed ?? 'not published')
+
+export function DeclaredView({
+  env,
+  product,
+  table,
+  ...steps
+}: Steps & {
+  env: string
+  product: DeclaredProduct
+  table?: ListedTable
+}) {
+  const { table_id: id, asset_id: asset, owner, readiness } = product
+  const quiet = buttonVariants({ variant: 'outline' })
+  return (
+    <>
+      <PickHeader
+        title={id}
+        {...steps}
+        actions={
+          <>
+            {table ? (
+              <Link
+                to="/assets/$assetId"
+                params={{ assetId: table.asset_id }}
+                search={{ env }}
+                className={quiet}
+              >
+                Open the table
+              </Link>
+            ) : null}
+            <Link
+              to="/query"
+              search={{ env, sql: productQuery(id) }}
+              className={quiet}
+            >
+              Query it
+            </Link>
+          </>
+        }
+      >
+        {table?.description ??
+          'The project’s code says what this table promises and who looks after it.'}
+      </PickHeader>
+      <FactStrip
+        items={[
+          ['State', productState(product)],
+          ['Approval', sentence(product.approval_state ?? 'not asked for')],
+          [
+            'Owner',
+            asset ? (
+              <TableOwner key="owner" env={env} table={asset} owner={owner} />
+            ) : (
+              (owner ?? 'Nobody yet')
+            ),
+          ],
+          ['Data class', product.classifications.join(', ') || 'Not said'],
+        ]}
+      />
+      <Block
+        title={
+          readiness.ready
+            ? `Ready to ${readiness.action}`
+            : `Not ready to ${readiness.action}`
+        }
+        aside={
+          readiness.reasons.length
+            ? counted(readiness.reasons.length, 'reason')
+            : undefined
+        }
+      >
+        {readiness.reasons.length ? (
+          <ul className="m-0 list-disc space-y-0.5 pl-4 text-[13px]">
+            {readiness.reasons.map((why) => (
+              <li key={why}>{sentence(why)}</li>
+            ))}
+          </ul>
+        ) : (
+          <Said>Nothing stands in the way.</Said>
+        )}
+      </Block>
+      <Said className="px-3 py-2">
+        This is the same in every environment. Loading the table does not
+        publish it. Change its state with <code>phlo products transition</code>.
+      </Said>
+    </>
+  )
+}

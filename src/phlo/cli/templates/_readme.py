@@ -40,6 +40,7 @@ DAGSTER_README_LINE = (
 )
 
 # The line of the project's tree about its SQL models, for each transformation engine.
-DBT_README_LINE = "│   └── transforms/dbt/ # dbt transformation models when enabled"
-TRANSFORM_README_LINE = """│   └── NAME/transforms/ # SQL models of one workflow
-├── transforms/        # SQL models"""
+DBT_README_LINE = "├── dbt/               # The dbt project, when the project uses dbt"
+TRANSFORM_README_LINE = (
+    "├── phlo.toml          # Settings of the SQL models in domains/*/transform/"
+)

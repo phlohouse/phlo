@@ -2,7 +2,7 @@
 
 Serves ``generated-data/evolved/readings_v2.csv`` as JSON so the live path
 exercises an HTTP extraction while staying fully deterministic. Without the
-server the same rows are read offline by ``workflows.ingest.evolution``.
+server the same rows are read offline by ``domains.telemetry.ingest.evolution``.
 """
 
 from __future__ import annotations

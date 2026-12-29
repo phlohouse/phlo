@@ -269,7 +269,7 @@ class MockTrinoResource:
 
         Example:
             >>> from phlo_testing import MockTrinoResource
-            >>> from workflows.schemas.orders import FactOrders
+            >>> from domains.orders.schemas import FactOrders
             >>> trino = MockTrinoResource()
             >>> df = trino.query_with_schema(
             ...     "SELECT * FROM gold.fct_orders",

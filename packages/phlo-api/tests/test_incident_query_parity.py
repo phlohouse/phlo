@@ -76,7 +76,7 @@ def incident_db(database, monkeypatch, tmp_path):
             "action": action,
             "resource": {"type": "*", "id_pattern": "*"},
         }
-        for action in ("dataset.query", "asset.manage", "run.manage", "service.manage")
+        for action in ("table.query", "asset.manage", "run.manage", "service.manage")
     ]
     register_capability(
         "authentication_provider", AuthenticationProviderSpec(name="parity", provider=HeaderAuth())

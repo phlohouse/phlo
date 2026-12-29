@@ -1,7 +1,7 @@
 """Tests for phlo_dagster.framework.definitions.
 
 Executor selection (platform-derived vs forced flags), definition assembly with
-user-workflow discovery, capability setup errors, and WAP sensors that honour
+user-pipeline discovery, capability setup errors, and WAP sensors that honour
 the current project policy on every tick.
 """
 
@@ -73,7 +73,7 @@ def test_build_definitions_raises_required_capability_setup_error() -> None:
     with (
         patch("phlo_dagster.framework.definitions.get_settings", return_value=_Settings()),
         patch(
-            "phlo_dagster.framework.definitions.discover_user_workflows",
+            "phlo_dagster.framework.definitions.discover_user_pipelines",
             side_effect=PhloCapabilitySetupError(
                 capability="dbt",
                 required=True,
@@ -85,7 +85,7 @@ def test_build_definitions_raises_required_capability_setup_error() -> None:
         from phlo_dagster.framework.definitions import build_definitions
 
         with pytest.raises(PhloCapabilitySetupError, match="manifest_unavailable"):
-            build_definitions(workflows_path="workflows")
+            build_definitions(domains_path="domains")
 
 
 def test_build_definitions_merges_wap_sensors_when_versioned_catalog_present() -> None:
@@ -107,7 +107,7 @@ def test_build_definitions_merges_wap_sensors_when_versioned_catalog_present() -
     with (
         patch("phlo_dagster.framework.definitions.get_settings", return_value=_Settings()),
         patch(
-            "phlo_dagster.framework.definitions.discover_user_workflows", return_value=empty_defs
+            "phlo_dagster.framework.definitions.discover_user_pipelines", return_value=empty_defs
         ),
         patch("phlo_dagster.framework.definitions._default_executor", return_value=None),
         patch(
@@ -128,7 +128,7 @@ def test_build_definitions_merges_wap_sensors_when_versioned_catalog_present() -
     ):
         from phlo_dagster.framework.definitions import build_definitions
 
-        result = build_definitions(workflows_path="workflows")
+        result = build_definitions(domains_path="domains")
         assert isinstance(result, dg.Definitions)
         collect_wap.assert_called_once()
         assert [sensor.name for sensor in result.sensors].count("wap_sensor") == 1

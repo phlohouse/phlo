@@ -119,13 +119,13 @@ def test_giving_up_reports_only_the_runs_it_ended(shop, launcher, monkeypatch, a
 @pytest.mark.parametrize("folder", ["shop", "logs/target"])
 def test_only_the_projects_own_files_count_as_a_change(tmp_path, folder):
     tmp_path = tmp_path / folder
-    (tmp_path / "workflows" / "dbt" / "target").mkdir(parents=True)
-    (tmp_path / "workflows" / "a.py").write_text("x = 1", encoding="utf-8")
+    (tmp_path / "domains" / "dbt" / "target").mkdir(parents=True)
+    (tmp_path / "domains" / "a.py").write_text("x = 1", encoding="utf-8")
     before = project_files(tmp_path)
-    (tmp_path / "workflows" / "dbt" / "target" / "manifest.json").write_text("{}", encoding="utf-8")
-    (tmp_path / "workflows" / "dbt" / "profiles.yml").write_text("{}", encoding="utf-8")
+    (tmp_path / "domains" / "dbt" / "target" / "manifest.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "domains" / "dbt" / "profiles.yml").write_text("{}", encoding="utf-8")
     assert project_files(tmp_path) == before
-    (tmp_path / "workflows" / "a.py").write_text("x = 22", encoding="utf-8")
+    (tmp_path / "domains" / "a.py").write_text("x = 22", encoding="utf-8")
     assert project_files(tmp_path) != before
 
 
@@ -148,7 +148,7 @@ def test_a_worker_whose_command_was_killed_while_it_started_ends(monkeypatch):
     assert stopping.wait(5)
 
 
-def test_a_workflows_folder_with_another_name_is_watched(tmp_path):
+def test_a_pipelines_folder_with_another_name_is_watched(tmp_path):
     folder = tmp_path / "flows"
     folder.mkdir()
     before = project_files(tmp_path, folder)

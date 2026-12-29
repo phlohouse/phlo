@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 from phlo_dagster import event_source as dagster_events
-from test_v1_branch_workflows import branch_api as branch_api
+from test_v1_branches import branch_api as branch_api
 
-from phlo_api.api import v1_branch_workflows, v1_jobs, v1_wap
+from phlo_api.api import v1_branches, v1_jobs, v1_wap
 from phlo_api.errors import BackendUnavailableError
 
 
@@ -41,7 +41,7 @@ def _run(logical_id: str, location: str = "prod_loc", **overrides):
 def wap_api(branch_api, monkeypatch, tmp_path):
     client, calls = branch_api
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
-    monkeypatch.setattr(v1_wap, "require_scope", v1_branch_workflows.require_scope)
+    monkeypatch.setattr(v1_wap, "require_scope", v1_branches.require_scope)
     runs = [_run("prod-one"), _run("stage-one", "stage_loc")]
     references = {
         "references": [

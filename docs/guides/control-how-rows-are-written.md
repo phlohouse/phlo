@@ -69,7 +69,7 @@ def countries():
 Run it without `--partition`:
 
 ```bash
-uv run phlo materialize dlt_countries
+uv run phlo run dlt_countries
 ```
 
 ## Days with no data

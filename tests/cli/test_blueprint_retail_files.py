@@ -163,12 +163,12 @@ def test_render_creates_complete_project(
         "pyproject.toml",
         "README.md",
         ".gitignore",
-        "workflows/ingestion/retail/files.py",
-        "workflows/schemas/retail.py",
-        "workflows/quality/retail.py",
-        "workflows/schedules/retail.py",
-        "workflows/transforms/dbt/dbt_project.yml",
-        "workflows/transforms/dbt/models/sales_facts.sql",
+        "domains/retail/ingest/files.py",
+        "domains/retail/schemas.py",
+        "domains/retail/checks/retail.py",
+        "domains/retail/schedules/retail.py",
+        "dbt/dbt_project.yml",
+        "dbt/models/sales_facts.sql",
         "scripts/generate_fixtures.py",
         "scripts/materialize.py",
         "tests/test_retail_files.py",
@@ -202,7 +202,7 @@ def test_rendered_python_files_parse(tmp_path: Path, phlo_retail_files: ModuleTy
     )
 
     python_files = list(project_dir.rglob("*.py"))
-    assert python_files, "rendered project must contain workflow python files"
+    assert python_files, "rendered project must contain pipeline python files"
     for path in python_files:
         ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 

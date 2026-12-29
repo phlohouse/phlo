@@ -32,7 +32,7 @@ You need the connection's id and its table names, such as `salesforce.account`, 
 
 ## 2. Add it to your project
 
-Create `workflows/ingestion/crm/salesforce_fivetran.py`:
+Create `domains/crm/ingest/salesforce_fivetran.py`:
 
 ```python
 import phlo
@@ -52,7 +52,7 @@ You can also fill in a form that writes this file for you: in Observatory, open 
 Phlo names the asset `fivetran_salesforce`, after your function. Run it once:
 
 ```bash
-uv run phlo materialize --select fivetran_salesforce
+uv run phlo run --select fivetran_salesforce
 ```
 
 The run starts a sync and waits for Fivetran to finish. In Dagster, the run then shows when the sync ran, which tables it wrote, and a link to it in Fivetran.
@@ -61,12 +61,12 @@ The run starts a sync and waits for Fivetran to finish. In Dagster, the run then
 
 | `schedule=` | Who starts syncs | What phlo records |
 | --- | --- | --- |
-| `"phlo"` (default) | phlo: `cron=`, `phlo materialize`, or a downstream run | Each sync it starts |
+| `"phlo"` (default) | phlo: `cron=`, `phlo run`, or a downstream run | Each sync it starts |
 | `"fivetran"` | Fivetran, on the connection's own schedule | Each sync Fivetran finishes. Phlo checks every `watch_interval_seconds` (default 300) |
 
 With `schedule="phlo"`, also set the connection's schedule to manual in Fivetran. Otherwise Fivetran keeps syncing on its own as well, and Phlo knows only about the syncs it started.
 
-With `schedule="fivetran"`, leave out `cron=`. You can still start a sync yourself with `phlo materialize`.
+With `schedule="fivetran"`, leave out `cron=`. You can still start a sync yourself with `phlo run`.
 
 If a sync is already running, Phlo waits for that one instead of starting another. Set `force=True` to restart it.
 

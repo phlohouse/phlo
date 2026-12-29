@@ -389,13 +389,13 @@ def test_each_reason_to_refuse_a_version(
     note("v9")
     note()  # Its jobs run with another orchestrator.
     for number in range(12):
-        repository.write(f"workflows/new_{number:02}.py", "")
+        repository.write(f"domains/new_{number:02}.py", "")
     note()
     repository.git("add", "--all")
     repository.git("reset", "--quiet", "--hard")
-    repository.write("workflows/new.py", "")
+    repository.write("domains/new.py", "")
     note()
-    (root / "workflows/new.py").unlink()
+    (root / "domains/new.py").unlink()
     hold.place_hold(root, "v1")
     with hold_lock(hold.deploy_dir(root) / "pause.lock"):
         note()
@@ -403,7 +403,7 @@ def test_each_reason_to_refuse_a_version(
     note(of=Deployment(empty, deployment.services, deployment.orchestrator))
     subprocess.run(["git", "init", "--quiet", str(empty)], check=True)
     note(of=Deployment(empty, deployment.services, deployment.orchestrator))
-    note(of=Deployment(root / "workflows", deployment.services, deployment.orchestrator))
+    note(of=Deployment(root / "domains", deployment.services, deployment.orchestrator))
     note(of=Deployment(root, deployment.services, SimpleNamespace()))
     said.append(refused(lambda: engine.plan_back(deployment)))
     assert (
@@ -414,20 +414,20 @@ hint: get the newest ones with git fetch --tags, or list them with git tag
 v1 runs its jobs with dagster and this project with fake. Each keeps its own runs and schedules, which a deploy does not move
 hint: stop the services, check the version out with git, and start them again
 The project has uncommitted changes, which a deploy would lose:
-  ?? workflows/new_00.py
-  ?? workflows/new_01.py
-  ?? workflows/new_02.py
-  ?? workflows/new_03.py
-  ?? workflows/new_04.py
-  ?? workflows/new_05.py
-  ?? workflows/new_06.py
-  ?? workflows/new_07.py
-  ?? workflows/new_08.py
-  ?? workflows/new_09.py
+  ?? domains/new_00.py
+  ?? domains/new_01.py
+  ?? domains/new_02.py
+  ?? domains/new_03.py
+  ?? domains/new_04.py
+  ?? domains/new_05.py
+  ?? domains/new_06.py
+  ?? domains/new_07.py
+  ?? domains/new_08.py
+  ?? domains/new_09.py
   and 2 more
 hint: commit them or put them away with git stash, then run this again
 The project has uncommitted changes, which a deploy would lose:
-  ?? workflows/new.py
+  ?? domains/new.py
 hint: commit them or put them away with git stash, then run this again
 A backup or restore is at work
 hint: run this again when it is done
@@ -626,7 +626,7 @@ def test_the_first_version_is_kept_with_who_put_it_live(repository: Repository) 
         (".phlo/overrides/compose.yaml", True),
         ("access/roles.yaml", True),
         ("accessories/a.py", False),
-        ("workflows/orders.py", False),
+        ("domains/orders.py", False),
     ],
 )
 def test_a_change_of_settings_is_told_from_one_of_code(path: str, settings: bool) -> None:
@@ -639,15 +639,15 @@ def test_a_change_of_settings_is_told_from_one_of_code(path: str, settings: bool
 
 
 def test_the_files_that_differ_are_named_with_how(repository: Repository) -> None:
-    repository.write("workflows/new one.py", "")
-    repository.write("workflows/orders.py", "")
+    repository.write("domains/new one.py", "")
+    repository.write("domains/orders.py", "")
     repository.git("rm", "--quiet", "--cached", "pyproject.toml")
     (repository.root / "pyproject.toml").unlink()
     repository.version("v3")
     assert engine._changed_files(repository.root, "v2", "v3") == (
+        ("added", "domains/new one.py"),
+        ("changed", "domains/orders.py"),
         ("deleted", "pyproject.toml"),
-        ("added", "workflows/new one.py"),
-        ("changed", "workflows/orders.py"),
     )
 
 
@@ -676,7 +676,7 @@ def test_a_hold_that_was_left_behind_starts_what_it_stopped(
 def refusal(root: Path) -> str:
     with (
         pytest.raises(hold.DeployUnderWay) as caught,
-        hold.starting_runs(root, "phlo materialize orders"),
+        hold.starting_runs(root, "phlo run orders"),
     ):
         pass
     assert isinstance(caught.value, PhloConfigError)
@@ -720,7 +720,7 @@ def test_a_command_that_begins_runs_is_seen_until_it_ends(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("UNDER_PHLO_COMMAND", raising=False)
-    with hold.starting_runs(tmp_path, "phlo materialize"):
+    with hold.starting_runs(tmp_path, "phlo run"):
         assert not (tmp_path / ".phlo").exists()  # Not a project, so nothing is kept.
     (tmp_path / ".phlo").mkdir()
     with hold.starting_runs(tmp_path, ""):
@@ -828,7 +828,7 @@ def test_ten_changed_files_are_named(
     repository: Repository, deployment: Deployment, files: int, more: bool
 ) -> None:
     for number in range(files):
-        repository.write(f"workflows/new_{number:02}.py", "")
+        repository.write(f"domains/new_{number:02}.py", "")
     said = refused(lambda: engine.plan_deploy(deployment, "v1"))
     assert "new_09.py" in said and ("\n  and 1 more\n" in said) is more
 

@@ -64,7 +64,7 @@ process repeats, are not exported.
 
 Trace and metric export activate when you configure an OTLP endpoint or set the
 standard exporter env vars. OTLP log export is supported but stays opt-in.
-Failure statuses across workflow events also increment `phlo.errors`.
+Failure statuses across pipeline events also increment `phlo.errors`.
 Spans and OTLP log records carry shared correlation fields when hook producers
 provide them, including `run_id`, `asset_key`, `partition_key`, `job_name`,
 and trace/span identifiers.
@@ -155,7 +155,7 @@ and logs rather than metric labels.
 
 ### Maintenance metric promotion
 
-Known Iceberg maintenance telemetry is promoted into bounded workflow metrics:
+Known Iceberg maintenance telemetry is promoted into bounded pipeline metrics:
 
 - `iceberg.maintenance.run` -> `phlo.maintenance.runs`
 - `iceberg.maintenance.duration_seconds` -> `phlo.maintenance.duration`

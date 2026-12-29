@@ -3,7 +3,7 @@
 A WAP launch stages a whole selection on one staging ref and publishes it as
 one commit, so the selection must name concrete asset keys before the branch
 is created and the launch manifest is sealed. Selections use the same syntax
-as ``phlo materialize --select`` without WAP (``group:``, ``tag:``,
+as ``phlo run --select`` without WAP (``group:``, ``tag:``,
 ``+asset``, ``asset+``, comma-separated lists) and are resolved against the
 asset graph of the Dagster endpoint that will run the launch, so what is
 sealed is exactly what that code location can execute.

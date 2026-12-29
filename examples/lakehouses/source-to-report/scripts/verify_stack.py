@@ -1,6 +1,6 @@
 """Prove the full-stack build matches the same ground truth as the local one.
 
-Run this after ``phlo materialize --select "*" --partition 2025-12-31``. It
+Run this after ``phlo run --select "*" --partition 2025-12-31``. It
 queries the Trino marts directly and compares them with the generator's
 manifest, then checks that the report on disk came from that stack build.
 

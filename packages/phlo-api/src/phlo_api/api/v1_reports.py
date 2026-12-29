@@ -17,6 +17,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Query, Request, Response
 from phlo.capabilities.report_renderers import ReportInvalid, ReportOutline, ReportRenderer
 from phlo.exceptions import PhloConfigError
+from phlo.project_layout import REPORTS, part_of
 from phlo.rbac.config import RBACConfigLoader
 from phlo.rbac.models import CanonicalAction
 from phlo.reports import builds as built
@@ -39,6 +40,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError
 
 from phlo_api.api import v1_assets
 from phlo_api.api.authentication import get_request_principal
+from phlo_api.api.known_domains import KnownDomains, known_domains
 from phlo_api.api.operation_controls import audit_operation, project_root
 from phlo_api.api.v1 import _target, is_allowed
 from phlo_api.api.v1_file_tables import LoadStarted, reload_project
@@ -97,6 +99,8 @@ class ReportBuildView(WireModel):
 class ReportSummary(WireModel):
     name: str
     title: str
+    # The domain that it belongs to, or null when its tables are in several.
+    domain: str | None = None
     author: str | None
     built_at: str | None
     tables: list[str]
@@ -211,7 +215,8 @@ class ReportPeople(WireModel):
 async def v1_reports(request: Request, env: Environment) -> ReportList:
     """The reports that you may open."""
     _target(request, env)
-    items = await asyncio.to_thread(_listed, request)
+    known = await known_domains(request, env)
+    items = await asyncio.to_thread(_listed, request, known)
     return ReportList(
         env=env,
         unavailable=await asyncio.to_thread(_unavailable),
@@ -283,19 +288,21 @@ async def v1_report_preview(
 async def v1_report(request: Request, name: str, env: Environment) -> ReportView:
     """One report, with the builds of it that you may open."""
     _target(request, env)
-    return await asyncio.to_thread(_view, request, env, name)
+    known = await known_domains(request, env)
+    return await asyncio.to_thread(_view, request, env, name, known)
 
 
 @router.put("/reports/{name}", response_model=ReportView)
 async def v1_report_save(
     request: Request, name: str, env: Environment, payload: ReportWrite
 ) -> ReportView:
-    """Save a report as reports/<name>.md. It is then built with your access to its tables."""
+    """Save a report, in the folder of the domain that its tables are in. It is then built with your access to its tables."""
     target = _target(request, env)
     loop = asyncio.get_running_loop()
+    known = await known_domains(request, env)
 
     def save() -> bool:
-        return _save(request, env, target.nessie_ref, name, payload, loop)
+        return _save(request, env, target.nessie_ref, name, payload, loop, known)
 
     try:
         reads_again = await _answered(save)
@@ -304,7 +311,8 @@ async def v1_report_save(
         raise
     if reads_again:
         await reload_project(target.dagster_location)
-    return await asyncio.to_thread(_view, request, env, name)
+    known = await known_domains(request, env)
+    return await asyncio.to_thread(_view, request, env, name, known)
 
 
 @router.delete("/reports/{name}", status_code=204)
@@ -399,7 +407,7 @@ async def v1_report_build(request: Request, name: str, env: Environment) -> Load
         jobs = []
     if not jobs:
         return LoadStarted(state="getting_ready", run_id=None)
-    answer = await v1_assets.v1_asset_materialize(
+    answer = await v1_assets.v1_asset_run(
         request,
         asset,
         v1_assets.MaterializeAssetAction(
@@ -429,7 +437,7 @@ async def _answered[Answered](work: Callable[[], Answered]) -> Answered:
         raise UnprocessableInputError(str(exc), code="report_invalid") from exc
 
 
-def _listed(request: Request) -> list[ReportSummary]:
+def _listed(request: Request, known: KnownDomains) -> list[ReportSummary]:
     root = project_root()
     found = []
     for name in files.report_names(root):
@@ -438,7 +446,7 @@ def _listed(request: Request) -> list[ReportSummary]:
         except NotFoundError:
             continue
         found.append(
-            _summary(name, file, access, save, outline, _seen(name, access, file, outline))
+            _summary(name, file, access, save, outline, _seen(name, access, file, outline), known)
         )
     return sorted(found, key=lambda item: item.title.lower())
 
@@ -503,6 +511,7 @@ def _summary(
     save: Save | None,
     outline: ReportOutline | None,
     seen: list[built.Build],
+    known: KnownDomains,
 ) -> ReportSummary:
     current = next((one for one in seen if one.current), None)
     title = outline.title if outline is not None else current.title if current else name
@@ -512,6 +521,7 @@ def _summary(
     return ReportSummary(
         name=name,
         title=title,
+        domain=known.by_asset.get(built.asset_name(name)) or _folder_domain(name, known),
         author=_called(save.author) if save is not None else None,
         built_at=current.built_at if current else None,
         tables=list(current.tables) if current and access.edit else [],
@@ -519,6 +529,11 @@ def _summary(
         can_manage=access.manage,
         problem=problem,
     )
+
+
+def _folder_domain(name: str, known: KnownDomains) -> str | None:
+    root = project_root()
+    return known.of_file(files.report_path(root, name).relative_to(root).as_posix(), [])
 
 
 def _problem(file: files.ReportFile | str) -> str | None:
@@ -532,7 +547,7 @@ def _problem(file: files.ReportFile | str) -> str | None:
     return None
 
 
-def _view(request: Request, env: Environment, name: str) -> ReportView:
+def _view(request: Request, env: Environment, name: str, known: KnownDomains) -> ReportView:
     file, access, save, outline = _opened(request, name)
     seen = _seen(name, access, file, outline)
     current = next((one for one in seen if one.current), None)
@@ -540,7 +555,7 @@ def _view(request: Request, env: Environment, name: str) -> ReportView:
     names = {one.subject: _called(one) for one in ((save.author, save.saved_by) if save else ())}
     view = ReportView(
         env=env,
-        summary=_summary(name, file, access, save, outline, seen),
+        summary=_summary(name, file, access, save, outline, seen, known),
         asset=built.asset_name(name),
         waiting_for_build=False,
         warnings=list(current.warnings) if current and access.edit else [],
@@ -590,6 +605,7 @@ def _save(
     name: str,
     payload: ReportWrite,
     loop: asyncio.AbstractEventLoop,
+    known: KnownDomains,
 ) -> bool:
     """Write the report, and say whether the orchestrator has to read the project again."""
     root = project_root()
@@ -634,11 +650,18 @@ def _save(
                 "Giving a report a time or a destination takes the right to manage runs."
             )
         _check_destinations(settings.deliver_to)
-    _folder(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
     draft = files.ReportFile(name, path, payload.text, settings, "")
     outline = built.outline_of(root, draft)
     tables = _check_tables(_queries(env, ref, access_of(request, env).require_read, loop), outline)
-    saved = files.write_report(root, name, payload.text, settings, expected=payload.expected_digest)
+    saved = files.write_report(
+        root,
+        name,
+        payload.text,
+        settings,
+        expected=payload.expected_digest,
+        domain=known.of_tables(tables),
+    )
     # As it is on disk now, which its builds compare it with.
     record_save(root, saved, built.outline_of(root, saved), author=author, saved_by=me)
     _audit(
@@ -652,9 +675,9 @@ def _save(
 
 
 def _folder(root: Path) -> Path:
-    """Where reports are, which a renderer wants to be there also before the first one is."""
-    folder = files.reports_folder(root)
-    folder.mkdir(exist_ok=True)
+    """Where a preview is drawn, which a renderer wants to be there also before any report is."""
+    folder = root / part_of(None, REPORTS)
+    folder.mkdir(parents=True, exist_ok=True)
     return folder
 
 

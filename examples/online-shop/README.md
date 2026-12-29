@@ -4,10 +4,10 @@ The finished project of the course [Build a lakehouse for a shop](../../docs/lea
 
 | Path | What it is |
 | --- | --- |
-| `workflows/ingestion/shop.py` | Five loads, from the shop's database and the payment company's files, and what each row must look like |
-| `transforms/` | The silver and gold tables |
-| `tests/payments_match_orders.sql` | The check that the payments agree with the orders |
-| `semantic/shop.yml` | What revenue means |
+| `domains/shop/ingest/shop.py` | Five loads, from the shop's database and the payment company's files, and what each row must look like |
+| `domains/shop/transform/` | The silver and gold tables |
+| `domains/shop/checks/payments_match_orders.sql` | The check that the payments agree with the orders |
+| `domains/shop/metrics/shop.yml` | What revenue means |
 | `contracts/gold.daily_sales.toml` | What is promised about `daily_sales` |
 
 `phlo.yaml` and `phlo.toml` are not here, because `phlo init` writes them. The course adds to `phlo.yaml` when everything runs, and the file that finance gets each morning.
@@ -28,7 +28,7 @@ exports:
     daily_sales_file: {table: gold.daily_sales, to: finance_folder}
 END
 uv run python shop.py trouble new-column 2025-03-09
-uv run phlo materialize --select "*" --partition-range 2025-03-03..2025-03-09
+uv run phlo run --select "*" --partition-range 2025-03-03..2025-03-09
 uv run phlo semantic query --metric revenue --by category
 ```
 

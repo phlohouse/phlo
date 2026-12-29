@@ -3576,517 +3576,6 @@
       ]
     },
     {
-      "command": "phlo dataset",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "non_interactive",
-          "nargs": 1,
-          "options": [
-            "--non-interactive"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "command": "phlo dataset inspect",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "dataset_id",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "text"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "action",
-          "nargs": 1,
-          "options": [
-            "--action"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "choices": [
-            "durable",
-            "memory"
-          ],
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "store_mode",
-          "nargs": 1,
-          "options": [
-            "--store-mode"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "command": "phlo dataset list",
-      "package": "phlo",
-      "parameters": [
-        {
-          "choices": [
-            "durable",
-            "memory"
-          ],
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "store_mode",
-          "nargs": 1,
-          "options": [
-            "--store-mode"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "command": "phlo dataset migrate-overlay",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "non_interactive",
-          "nargs": 1,
-          "options": [
-            "--non-interactive"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "command": "phlo dataset migrate-overlay apply",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "source",
-          "nargs": 1,
-          "options": [
-            "--source"
-          ],
-          "required": true,
-          "secondary_options": [],
-          "type": "file"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "plan_path",
-          "nargs": 1,
-          "options": [
-            "--plan"
-          ],
-          "required": true,
-          "secondary_options": [],
-          "type": "file"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "digest",
-          "nargs": 1,
-          "options": [
-            "--digest"
-          ],
-          "required": true,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "choices": [
-            "durable",
-            "memory"
-          ],
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "store_mode",
-          "nargs": 1,
-          "options": [
-            "--store-mode"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "command": "phlo dataset migrate-overlay discard",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "source",
-          "nargs": 1,
-          "options": [
-            "--source"
-          ],
-          "required": true,
-          "secondary_options": [],
-          "type": "file"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "plan_path",
-          "nargs": 1,
-          "options": [
-            "--plan"
-          ],
-          "required": true,
-          "secondary_options": [],
-          "type": "file"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "digest",
-          "nargs": 1,
-          "options": [
-            "--digest"
-          ],
-          "required": true,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "choices": [
-            "durable",
-            "memory"
-          ],
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "store_mode",
-          "nargs": 1,
-          "options": [
-            "--store-mode"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "command": "phlo dataset migrate-overlay plan",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "source",
-          "nargs": 1,
-          "options": [
-            "--source"
-          ],
-          "required": true,
-          "secondary_options": [],
-          "type": "file"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "output",
-          "nargs": 1,
-          "options": [
-            "--output"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "file"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "command": "phlo dataset transition",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "dataset_id",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "text"
-        },
-        {
-          "choices": [
-            "claim",
-            "promote",
-            "publish",
-            "reject",
-            "retire",
-            "review"
-          ],
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "action",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "choice"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "action_id",
-          "nargs": 1,
-          "options": [
-            "--action-id"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "expected_state",
-          "nargs": 1,
-          "options": [
-            "--expected-state"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "owner",
-          "nargs": 1,
-          "options": [
-            "--owner"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "choices": [
-            "durable",
-            "memory"
-          ],
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "store_mode",
-          "nargs": 1,
-          "options": [
-            "--store-mode"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
       "command": "phlo dbt",
       "package": "phlo-dbt",
       "parameters": []
@@ -4628,15 +4117,15 @@
           "type": "integer"
         },
         {
-          "default": "workflows",
+          "default": "domains",
           "envvar": null,
           "is_flag": false,
           "kind": "option",
           "multiple": false,
-          "name": "workflows_path",
+          "name": "domains_path",
           "nargs": 1,
           "options": [
-            "--workflows-path"
+            "--domains-path"
           ],
           "required": false,
           "secondary_options": [],
@@ -6030,203 +5519,6 @@
       ]
     },
     {
-      "command": "phlo materialize",
-      "package": "phlo-dagster",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "asset_name",
-          "nargs": 1,
-          "options": [],
-          "required": false,
-          "type": "text"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "partition",
-          "nargs": 1,
-          "options": [
-            "-p",
-            "--partition"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "partition_range",
-          "nargs": 1,
-          "options": [
-            "--partition-range"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "keep_going",
-          "nargs": 1,
-          "options": [
-            "--keep-going"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "no_default_partition",
-          "nargs": 1,
-          "options": [
-            "--no-default-partition"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "select",
-          "nargs": 1,
-          "options": [
-            "--select"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "no_contract_refresh",
-          "nargs": 1,
-          "options": [
-            "--no-contract-refresh"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "full_refresh",
-          "nargs": 1,
-          "options": [
-            "--full-refresh"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "dry_run",
-          "nargs": 1,
-          "options": [
-            "--dry-run"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "environment",
-          "nargs": 1,
-          "options": [
-            "--environment"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "wait",
-          "nargs": 1,
-          "options": [
-            "--wait"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "timeout",
-          "nargs": 1,
-          "options": [
-            "--timeout"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "float range"
-        }
-      ]
-    },
-    {
       "command": "phlo metrics",
       "package": "phlo",
       "parameters": []
@@ -6515,6 +5807,72 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "write",
+          "nargs": 1,
+          "options": [
+            "--write"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "show_diff",
+          "nargs": 1,
+          "options": [
+            "--diff"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo migrate domains",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "domain",
+          "nargs": 1,
+          "options": [
+            "--domain"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
         },
         {
           "default": false,
@@ -8041,6 +7399,205 @@
       ]
     },
     {
+      "command": "phlo pipeline",
+      "package": "phlo",
+      "parameters": []
+    },
+    {
+      "command": "phlo pipeline check",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "pipeline_file",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "path"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo pipeline create",
+      "package": "phlo",
+      "parameters": [
+        {
+          "choices": [
+            "ingestion"
+          ],
+          "default": "ingestion",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "pipeline_type",
+          "nargs": 1,
+          "options": [
+            "--type"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "domain",
+          "nargs": 1,
+          "options": [
+            "--domain"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "table",
+          "nargs": 1,
+          "options": [
+            "--table"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "unique_key",
+          "nargs": 1,
+          "options": [
+            "--unique-key"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "0 */1 * * *",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "cron",
+          "nargs": 1,
+          "options": [
+            "--cron"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "api_base_url",
+          "nargs": 1,
+          "options": [
+            "--api-base-url"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": true,
+          "name": "fields",
+          "nargs": 1,
+          "options": [
+            "--field"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "provider",
+          "nargs": 1,
+          "options": [
+            "--provider"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "choices": [
+            "rest-api",
+            "partitioned-sql"
+          ],
+          "default": "rest-api",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "source_kind",
+          "nargs": 1,
+          "options": [
+            "--source-kind"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
       "command": "phlo plugin",
       "package": "phlo",
       "parameters": [
@@ -8553,6 +8110,260 @@
       ]
     },
     {
+      "command": "phlo products",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "non_interactive",
+          "nargs": 1,
+          "options": [
+            "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo products inspect",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "product_id",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "action",
+          "nargs": 1,
+          "options": [
+            "--action"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "choices": [
+            "durable",
+            "memory"
+          ],
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "store_mode",
+          "nargs": 1,
+          "options": [
+            "--store-mode"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo products list",
+      "package": "phlo",
+      "parameters": [
+        {
+          "choices": [
+            "durable",
+            "memory"
+          ],
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "store_mode",
+          "nargs": 1,
+          "options": [
+            "--store-mode"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo products transition",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "product_id",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "choices": [
+            "claim",
+            "promote",
+            "publish",
+            "reject",
+            "retire",
+            "review"
+          ],
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "action",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "action_id",
+          "nargs": 1,
+          "options": [
+            "--action-id"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "expected_state",
+          "nargs": 1,
+          "options": [
+            "--expected-state"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "owner",
+          "nargs": 1,
+          "options": [
+            "--owner"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "choices": [
+            "durable",
+            "memory"
+          ],
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "store_mode",
+          "nargs": 1,
+          "options": [
+            "--store-mode"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
       "command": "phlo query",
       "package": "phlo",
       "parameters": [
@@ -8893,6 +8704,203 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo run",
+      "package": "phlo-dagster",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "asset_name",
+          "nargs": 1,
+          "options": [],
+          "required": false,
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "partition",
+          "nargs": 1,
+          "options": [
+            "-p",
+            "--partition"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "partition_range",
+          "nargs": 1,
+          "options": [
+            "--partition-range"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "keep_going",
+          "nargs": 1,
+          "options": [
+            "--keep-going"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "no_default_partition",
+          "nargs": 1,
+          "options": [
+            "--no-default-partition"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "select",
+          "nargs": 1,
+          "options": [
+            "--select"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "no_contract_refresh",
+          "nargs": 1,
+          "options": [
+            "--no-contract-refresh"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "full_refresh",
+          "nargs": 1,
+          "options": [
+            "--full-refresh"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "dry_run",
+          "nargs": 1,
+          "options": [
+            "--dry-run"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "environment",
+          "nargs": 1,
+          "options": [
+            "--environment"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "wait",
+          "nargs": 1,
+          "options": [
+            "--wait"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "timeout",
+          "nargs": 1,
+          "options": [
+            "--timeout"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "float range"
         }
       ]
     },
@@ -15544,209 +15552,10 @@
           "type": "boolean"
         }
       ]
-    },
-    {
-      "command": "phlo workflow",
-      "package": "phlo",
-      "parameters": []
-    },
-    {
-      "command": "phlo workflow check",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "workflow_file",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "path"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "command": "phlo workflow create",
-      "package": "phlo",
-      "parameters": [
-        {
-          "choices": [
-            "ingestion"
-          ],
-          "default": "ingestion",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "workflow_type",
-          "nargs": 1,
-          "options": [
-            "--type"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "domain",
-          "nargs": 1,
-          "options": [
-            "--domain"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "table",
-          "nargs": 1,
-          "options": [
-            "--table"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "unique_key",
-          "nargs": 1,
-          "options": [
-            "--unique-key"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": "0 */1 * * *",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "cron",
-          "nargs": 1,
-          "options": [
-            "--cron"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": "",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "api_base_url",
-          "nargs": 1,
-          "options": [
-            "--api-base-url"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": true,
-          "name": "fields",
-          "nargs": 1,
-          "options": [
-            "--field"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "provider",
-          "nargs": 1,
-          "options": [
-            "--provider"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "choices": [
-            "rest-api",
-            "partitioned-sql"
-          ],
-          "default": "rest-api",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "source_kind",
-          "nargs": 1,
-          "options": [
-            "--source-kind"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
     }
   ],
   "counts": {
-    "cli_commands": 282,
+    "cli_commands": 279,
     "entry_point_groups": 14,
     "entry_points": 70,
     "hook_event_types": 12,
@@ -15911,12 +15720,12 @@
     "PUT /api/v1/assets/{asset_id}/incident-policy",
     "GET /api/v1/assets/{asset_id}/materialization-estimate",
     "GET /api/v1/assets/{asset_id}/materializations",
-    "POST /api/v1/assets/{asset_id}/materialize",
     "GET /api/v1/assets/{asset_id}/neighbors",
     "GET /api/v1/assets/{asset_id}/partitions",
     "GET /api/v1/assets/{asset_id}/preview",
     "GET /api/v1/assets/{asset_id}/query-usage",
     "POST /api/v1/assets/{asset_id}/row-count",
+    "POST /api/v1/assets/{asset_id}/run",
     "GET /api/v1/assets/{asset_id}/runs",
     "GET /api/v1/assets/{asset_id}/schema-diff",
     "GET /api/v1/assets/{asset_id}/usage",
@@ -15935,13 +15744,13 @@
     "GET /api/v1/assistant/suggestions",
     "POST /api/v1/assistant/test",
     "GET /api/v1/authoring/doctor",
+    "GET /api/v1/authoring/pipelines",
+    "POST /api/v1/authoring/pipelines",
+    "POST /api/v1/authoring/pipelines/validate",
     "POST /api/v1/authoring/project/lint",
     "POST /api/v1/authoring/schemas/validate",
     "GET /api/v1/authoring/source-kinds",
     "GET /api/v1/authoring/templates",
-    "GET /api/v1/authoring/workflows",
-    "POST /api/v1/authoring/workflows",
-    "POST /api/v1/authoring/workflows/validate",
     "GET /api/v1/backends",
     "GET /api/v1/backends/{name}",
     "GET /api/v1/branches",
@@ -15995,13 +15804,13 @@
     "GET /api/v1/contracts/{table_name}",
     "GET /api/v1/data-products",
     "POST /api/v1/data-products",
+    "GET /api/v1/data-products/declared",
     "GET /api/v1/data-products/{product_id}",
     "PUT /api/v1/data-products/{product_id}",
     "POST /api/v1/data-products/{product_id}/archive",
     "GET /api/v1/data-products/{product_id}/export",
     "POST /api/v1/data-products/{product_id}/reclaim",
     "POST /api/v1/data-products/{product_id}/restore",
-    "GET /api/v1/datasets",
     "POST /api/v1/descriptions",
     "GET /api/v1/dropped-tables",
     "POST /api/v1/dropped-tables/restore",

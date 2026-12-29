@@ -32,7 +32,7 @@ class StageDiff:
 
 
 def branch_for_run(asset_key: str, run_id: str | None, *, prefix: str = "phlo") -> str:
-    """Return a deterministic branch name for a workflow run."""
+    """Return a deterministic branch name for a pipeline run."""
     safe_asset = asset_key.replace("/", "_").replace(".", "_")
     safe_run = (run_id or "manual").replace("/", "_")
     return f"{prefix}/{safe_asset}/{safe_run}"

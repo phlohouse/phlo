@@ -1,1 +1,0 @@
-"""Retail file ingestion assets."""

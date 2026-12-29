@@ -33,7 +33,7 @@ const whole = {
   terminal: '/terminal',
   runs: '/runs',
   incidents: '/incidents',
-  jobs: '/pipelines',
+  jobs: '/jobs',
   logs: '/logs',
   services: '/services',
   system_health: '/system-health',
@@ -74,7 +74,7 @@ const at = {
       search,
     }),
   jobs: (of: string, search: Look) =>
-    linkOptions({ to: '/pipelines/$jobName', params: { jobName: of }, search }),
+    linkOptions({ to: '/jobs/$jobName', params: { jobName: of }, search }),
 }
 const opensAtOne = (page: string): page is keyof typeof at => page in at
 

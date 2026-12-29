@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import phlo
-from phlo.plugins.base import IngestionWorkflow
+from phlo.plugins.base import IngestionPipeline
 
 from phlo_fivetran.decorator import clear_fivetran_assets, fivetran, get_fivetran_assets
 from phlo_fivetran.plugin import FivetranAssetProvider, FivetranIngestionProvider
@@ -33,7 +33,7 @@ def test_phlo_ingest_fivetran_resolves_from_the_installed_plugin():
     assert phlo.ingest.fivetran is not None
 
 
-def test_workflow_check_warns_about_unset_secrets(tmp_path, monkeypatch):
+def test_pipeline_check_warns_about_unset_secrets(tmp_path, monkeypatch):
     monkeypatch.delenv("FIVETRAN_API_KEY", raising=False)
     monkeypatch.setenv("FIVETRAN_API_SECRET", "set")
     clear_fivetran_assets()
@@ -42,16 +42,16 @@ def test_workflow_check_warns_about_unset_secrets(tmp_path, monkeypatch):
     def crm():
         pass
 
-    workflow = IngestionWorkflow(
-        path=tmp_path / "workflows" / "ingestion" / "crm" / "crm.py",
+    pipeline = IngestionPipeline(
+        path=tmp_path / "domains" / "crm" / "ingest" / "crm.py",
         provider="fivetran",
         module=SimpleNamespace(crm=crm),
         assets=tuple(get_fivetran_assets()),
     )
-    [finding] = FivetranIngestionProvider().check_workflow(workflow)
+    [finding] = FivetranIngestionProvider().check_pipeline(pipeline)
     assert finding.severity == "warning"
     assert "phlo secrets set FIVETRAN_API_KEY" in finding.message
     monkeypatch.setenv("FIVETRAN_API_KEY", "set")
-    assert list(FivetranIngestionProvider().check_workflow(workflow)) == []
+    assert list(FivetranIngestionProvider().check_pipeline(pipeline)) == []
     clear_fivetran_assets()
     assert Path(tmp_path).exists()

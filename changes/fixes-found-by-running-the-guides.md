@@ -7,7 +7,7 @@
 - phlo-trino: a query whose row count Trino does not report is no longer recorded as -1 rows, which `phlo logs` listed as a change in row count
 - phlo-iceberg: `phlo migrate schema apply` can rename a column and change whether it accepts nulls. Both used to stop with a Python error. A plan now applies completely or not at all, and a column that holds nulls is refused before it is made required
 - phlo-dlt: running a partition again after a column was renamed or removed from its schema no longer fails with `Unexpected columns`. dlt remembered the old column and wrote it into every later load of that partition
-- phlo: `phlo test --coverage` works in a new project, which does not declare `pytest-cov`, and measures `workflows/` rather than phlo itself
+- phlo: `phlo test --coverage` works in a new project, which does not declare `pytest-cov`, and measures `domains/` rather than phlo itself
 - phlo-testing: pytest no longer collects `test_asset_execution` and its siblings as tests when a test module imports them
 - phlo: `phlo services add` now finishes setting up what it adds. PostgREST, Hasura, Superset and Kafka each need a step once they are ready, which only `phlo services start` ran, so a newly added PostgREST could not find any published table
 - phlo-postgrest: adding another service, or running `phlo services init` again, no longer hides the published tables. PostgREST now reads the schemas to serve from the database, not from a file that both commands overwrite

@@ -2,7 +2,7 @@
 
 A dbt model is a SQL query that dbt saves as a table or view. This guide adds a first model to a project, runs it and reads the result.
 
-In Phlo you run models with `phlo materialize`, not with dbt's own commands. Each model appears in Dagster next to the table it reads, and dbt tests run as checks after it.
+In Phlo you run models with `phlo run`, not with dbt's own commands. Each model appears in Dagster next to the table it reads, and dbt tests run as checks after it.
 
 ## Before you start
 
@@ -23,10 +23,10 @@ uv add phlo-dbt
 Create a folder for the models:
 
 ```bash
-mkdir -p workflows/transforms/dbt/models/silver
+mkdir -p dbt/models/silver
 ```
 
-Create `workflows/transforms/dbt/dbt_project.yml`. Phlo looks for it there:
+Create `dbt/dbt_project.yml`. Phlo looks for it there:
 
 ```yaml
 name: my_lakehouse
@@ -40,7 +40,7 @@ models:
     +materialized: table
 ```
 
-dbt writes files on each run that do not belong in git. List them in `workflows/transforms/dbt/.gitignore`:
+dbt writes files on each run that do not belong in git. List them in `dbt/.gitignore`:
 
 ```text
 target/
@@ -53,7 +53,7 @@ dbt normally needs a `profiles.yml` with the connection details. Phlo writes tha
 
 ## 2. Tell dbt about the table it reads
 
-Create `workflows/transforms/dbt/models/sources.yml`. It names the table that your model reads:
+Create `dbt/models/sources.yml`. It names the table that your model reads:
 
 ```yaml
 version: 2
@@ -72,7 +72,7 @@ Phlo knows that `dlt_events` writes this table, so the model runs after it. If s
 
 ## 3. Write a model
 
-Create `workflows/transforms/dbt/models/silver/event_summary.sql`:
+Create `dbt/models/silver/event_summary.sql`:
 
 ```sql
 {{ config(materialized='table') }}
@@ -98,7 +98,7 @@ In Dagster the asset has the model's name, `event_summary`. Its group is the fol
 
 ## 4. Add a dbt test
 
-Create `workflows/transforms/dbt/models/silver/schema.yml`. These two tests check that every row has an `event_id` and that none appears twice:
+Create `dbt/models/silver/schema.yml`. These two tests check that every row has an `event_id` and that none appears twice:
 
 ```yaml
 version: 2
@@ -114,7 +114,7 @@ models:
 
 ## 5. Load the model into Dagster
 
-`phlo dbt compile` checks that dbt can read your files and works out how the models depend on each other. `phlo materialize` uses the result by itself. To see the models on Dagster's own pages too, and to use them in schedules, restart `dagster-code`:
+`phlo dbt compile` checks that dbt can read your files and works out how the models depend on each other. `phlo run` uses the result by itself. To see the models on Dagster's own pages too, and to use them in schedules, restart `dagster-code`:
 
 ```bash
 uv run phlo dbt compile
@@ -128,7 +128,7 @@ Open `http://localhost:10006` and search for `event_summary`. You should see `dl
 Models run for one day at a time, like the load does. Use the same day:
 
 ```bash
-uv run phlo materialize event_summary --partition 2025-01-15
+uv run phlo run event_summary --partition 2025-01-15
 ```
 
 This builds the table and then runs the two tests.
@@ -138,7 +138,7 @@ Tests on a table in `sources.yml` run as checks of the asset that loads the tabl
 After you change the columns of a seed file, or the SQL of an incremental model, rebuild the table from scratch. This replaces the whole table, so it takes no `--partition`:
 
 ```bash
-uv run phlo materialize countries --full-refresh
+uv run phlo run countries --full-refresh
 ```
 
 Add `--dry-run` to see which tables it would replace. phlo refuses the rebuild if a selected asset does not support it. Loads from most sources do not, because their old rows may be gone at the source.

@@ -39,7 +39,7 @@ _MOST = 60
 _STARTS_RUNS = frozenset({"runs.again", "runs.many", "commands.run"})
 # And these run something themselves, on the way to what someone asked for.
 _RUNS_ON_THE_WAY = "changes."
-_ASKED_FOR = frozenset({"v1_job_launch", "materialize_asset", "retry_failed_run"})
+_ASKED_FOR = frozenset({"v1_job_launch", "run_asset", "retry_failed_run"})
 
 
 class WorkItem(WireModel):

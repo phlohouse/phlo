@@ -22,7 +22,7 @@ from phlo.config.project import ProjectConfigError, clear_config_cache, load_sch
 from phlo.exceptions import PhloConfigError
 from phlo.orchestrators import platform_jobs
 from phlo.orchestrators.asset_schedules import built_before, missed_partition_keys
-from phlo.workflow_validation import cron_problems
+from phlo.pipeline_validation import cron_problems
 
 DAILY = PartitionSpec(kind="daily")
 NOW = datetime(2026, 3, 10, 9, tzinfo=UTC)

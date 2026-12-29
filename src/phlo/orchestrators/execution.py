@@ -95,7 +95,7 @@ def refuse_unapproved_publish(spec: AssetSpec) -> None:
             "after a person approves its WAP candidate, and this run is not a WAP run."
         ),
         suggestions=[
-            "Set wap.enabled: true in phlo.yaml and launch with phlo materialize",
+            "Set wap.enabled: true in phlo.yaml and launch with phlo run",
             "Or remove approve=True from this asset",
         ],
     )

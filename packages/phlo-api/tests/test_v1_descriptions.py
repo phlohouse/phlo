@@ -239,8 +239,8 @@ def test_naming_a_job_needs_the_job_and_the_right_to_write(host: Path, job: str)
 
 
 def test_metrics_get_words_and_new_ones_wait(host: Path) -> None:
-    (host / "semantic").mkdir()
-    (host / "semantic/shop.yml").write_text(SHOP)
+    (host / "domains/shop/metrics").mkdir(parents=True, exist_ok=True)
+    (host / "domains/shop/metrics/shop.yml").write_text(SHOP)
     client = authenticated_client("admin")
     items = [{"part": "measure", "model": "customers", "name": "people", "description": "Rows."}]
     saved = client.post("/api/v1/semantic/descriptions?env=dev", json={"items": items})
@@ -258,9 +258,9 @@ def test_metrics_get_words_and_new_ones_wait(host: Path) -> None:
     change = client.post(url, json=new)
     assert change.status_code == 201, change.text
     (file,) = change.json()["contents"]
-    assert file["path"] == "semantic/shop.yml"
+    assert file["path"] == "domains/shop/metrics/shop.yml"
     assert "cities" in file["content"]
-    assert "cities" not in (host / "semantic/shop.yml").read_text()
+    assert "cities" not in (host / "domains/shop/metrics/shop.yml").read_text()
     wrong = client.post(url, json={**new, "metrics": [{"name": "Not a name"}]})
     assert wrong.status_code == 422
 

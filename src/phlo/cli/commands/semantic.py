@@ -1,6 +1,6 @@
 """``phlo semantic``: check, explore, query and publish the project's semantic layer.
 
-Definitions live in ``semantic/*.yml``. ``validate`` and ``list`` read them;
+Definitions live in ``domains/*/metrics/*.yml``. ``validate`` and ``list`` read them;
 ``compile`` prints the SQL a query becomes on the selected query engine;
 ``query`` runs it through that engine's read-only path (inside the
 service that declares ``client_of: [query_engine]``, where the engine's
@@ -26,7 +26,7 @@ from phlo.cli.output import json_envelope, only_looks
 
 @click.group("semantic", cls=PhloGroup)
 def semantic_group() -> None:
-    """Metrics and dimensions defined once in semantic/*.yml, served everywhere."""
+    """Metrics and dimensions defined once in domains/*/metrics/*.yml, served everywhere."""
 
 
 def _layer(output_json: bool) -> Any:
@@ -39,7 +39,7 @@ def _layer(output_json: bool) -> Any:
         _fail(str(exc), output_json, "invalid_definition")
     if layer is None:
         _fail(
-            "This project has no semantic layer: add semantic models and metrics in semantic/*.yml.",
+            "This project has no semantic layer: add semantic models and metrics in domains/*/metrics/*.yml.",
             output_json,
             "not_configured",
         )
@@ -57,7 +57,7 @@ def _fail(message: str, output_json: bool, reason: str) -> None:
 @semantic_group.command("validate", cls=PhloCommand)
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
 def validate_cmd(output_json: bool = False) -> None:
-    """Check every definition in semantic/ and that each metric compiles."""
+    """Check every definition and that each metric compiles."""
     from phlo.semantic.compiler import check_metrics
     from phlo.semantic.errors import SemanticError
 

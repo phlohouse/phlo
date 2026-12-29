@@ -57,7 +57,7 @@ def test_live_builds_what_the_change_reaches_and_undo_builds_it_again(
     result = _change("live", "orders-1", "--yes")
     assert result.exit_code == 0, result.output
     assert (root / MODEL).read_text() == AFTER
-    assert other.asked[-1] == ("materialize", "--select", "orders,daily")
+    assert other.asked[-1] == ("run", "--select", "orders,daily")
     done = records.outcome(root, "orders-1")
     assert done and (done.live.build, done.live.left_out) == ("done", ["send_orders"])
 
@@ -68,7 +68,7 @@ def test_live_builds_what_the_change_reaches_and_undo_builds_it_again(
     result = _change("undo", "orders-1", "--yes", "--json")
     assert json.loads(result.stdout)["data"]["undone"]["build"] == "done"
     assert (root / MODEL).read_text() == BEFORE
-    assert other.asked[-1] == ("materialize", "--select", "orders,daily")
+    assert other.asked[-1] == ("run", "--select", "orders,daily")
 
 
 def test_a_project_that_does_not_load_stops_it_before_a_file_is_written(
@@ -89,12 +89,12 @@ def test_a_failed_build_is_said_and_can_be_undone(
     other: _Phlo,
 ) -> None:
     a_change(root)
-    other.answers["materialize"] = (1, {"errors": ["Trino is not there"]})
+    other.answers["run"] = (1, {"errors": ["Trino is not there"]})
     result = _change("live", "orders-1", "--yes", "--json")
     answer = json.loads(result.stdout)
     assert (result.exit_code, answer["reason_code"]) == (1, "build_failed")
     assert answer["errors"] == ["Trino is not there"]
-    other.answers.pop("materialize")
+    other.answers.pop("run")
     assert _change("undo", "orders-1", "--yes").exit_code == 0
 
 
@@ -137,7 +137,7 @@ def test_a_table_that_is_turned_off_waits_with_its_build(
     result = _change("live", "orders-1", "--yes")
     assert result.exit_code == 0, result.output
     assert "Not built, because turned off: daily" in result.output
-    assert other.asked[-1] == ("materialize", "--select", "orders")
+    assert other.asked[-1] == ("run", "--select", "orders")
     done = records.outcome(root, "orders-1")
     assert done and done.live.left_out == ["send_orders", "daily"]
 
@@ -164,7 +164,7 @@ def test_one_new_model_is_undone_alone_unless_something_reads_it(
     other: _Phlo,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    folder = "workflows/transforms/dbt/models/queries"
+    folder = "dbt/models/queries"
     change = a_change(
         root,
         ChangedFile(path=f"{folder}/refunds.sql", before=None, content="x\n"),

@@ -270,10 +270,10 @@ class CoreProcessSettings(ProjectRootProcessSettings):
         validation_alias="PHLO_SIGNATURE_HMAC_KEY",
         description="Secret key that seals electronic signatures. Without it, Phlo uses PHLO_AUDIT_HMAC_KEY.",
     )
-    phlo_dataset_state_store: str | None = Field(
+    phlo_data_product_state_store: str | None = Field(
         None,
-        validation_alias="PHLO_DATASET_STATE_STORE",
-        description="Where Phlo keeps the state of datasets. Without it, durable storage.",
+        validation_alias="PHLO_DATA_PRODUCT_STATE_STORE",
+        description="Where Phlo keeps the state of data products. Without it, durable storage.",
     )
     phlo_identity_authority_enabled: bool = Field(
         False,

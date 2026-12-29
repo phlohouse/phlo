@@ -72,7 +72,7 @@ def ingest_github_events(partition_date: str):
 Ingestion assets are automatically discovered and can be materialized via the active orchestrator:
 
 ```bash
-phlo materialize dlt_github_events
+phlo run dlt_github_events
 ```
 
 ### Reviewed CSV identity and retention
@@ -88,7 +88,7 @@ Archive preserves CSV bytes and does not free quota. The authorised
 `POST /api/v1/uploads/csv/{upload_id}/reclaim` action requires confirmation,
 a reason, and `expected_checksum`. Reclamation deletes only the archived local
 `source.csv`, then frees its retained-file and byte quota. The durable upload
-record, immutable contract, generated workflow, receipts, checksums, candidate
+record, immutable contract, generated pipeline, receipts, checksums, candidate
 evidence, and operation claims remain. Source detail returns HTTP 410 after
 reclamation starts; inventory and source handoff remain available.
 Reclaimed uploads cannot be restored or loaded again.

@@ -15,7 +15,7 @@ from typing import Any
 
 @dataclass(frozen=True, slots=True)
 class ReferenceContract:
-    """Descriptor for a reference table used by workflow facts."""
+    """Descriptor for a reference table used by pipeline facts."""
 
     name: str
     key_fields: list[str]

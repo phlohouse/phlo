@@ -35,7 +35,7 @@ class TestSignatureServiceConfig:
     def test_default_critical_actions(self) -> None:
         """Default config has expected critical actions."""
         config = SignatureServiceConfig()
-        assert "dataset.publish" in config.critical_actions
+        assert "table.publish" in config.critical_actions
         assert "asset.approve" in config.critical_actions
         assert "admin.manage" in config.critical_actions
 
@@ -54,18 +54,18 @@ class TestSignatureRecord:
         request = SignatureRequest(
             signer_subject="alice@example.com",
             meaning=SignatureMeaning.APPROVED,
-            record_type="dataset",
-            record_id="dataset-123",
+            record_type="table",
+            record_id="table-123",
             record_version="abc123",
-            action="dataset.publish",
+            action="table.publish",
         )
 
         record = SignatureRecord.from_request(request)
 
         assert record.signer_subject == "alice@example.com"
         assert record.meaning == SignatureMeaning.APPROVED
-        assert record.record_type == "dataset"
-        assert record.record_id == "dataset-123"
+        assert record.record_type == "table"
+        assert record.record_id == "table-123"
         assert record.record_version == "abc123"
         assert record.signature_id is not None
         assert record.signed_at is not None
@@ -80,10 +80,10 @@ class TestSignatureRecord:
         request = SignatureRequest(
             signer_subject="alice@example.com",
             meaning=SignatureMeaning.APPROVED,
-            record_type="dataset",
-            record_id="dataset-123",
+            record_type="table",
+            record_id="table-123",
             record_version="abc123",
-            action="dataset.publish",
+            action="table.publish",
         )
 
         with pytest.raises(RuntimeError, match="PHLO_SIGNATURE_HMAC_KEY or PHLO_AUDIT_HMAC_KEY"):
@@ -97,8 +97,8 @@ class TestSignatureRecord:
         request = SignatureRequest(
             signer_subject="alice@example.com",
             meaning=SignatureMeaning.APPROVED,
-            record_type="dataset",
-            record_id="dataset-123",
+            record_type="table",
+            record_id="table-123",
             record_version="abc123",
         )
 
@@ -111,8 +111,8 @@ class TestSignatureRecord:
         request = SignatureRequest(
             signer_subject="alice@example.com",
             meaning=SignatureMeaning.APPROVED,
-            record_type="dataset",
-            record_id="dataset-123",
+            record_type="table",
+            record_id="table-123",
             record_version="abc123",
         )
 
@@ -125,15 +125,15 @@ class TestSignatureRecord:
         request1 = SignatureRequest(
             signer_subject="alice@example.com",
             meaning=SignatureMeaning.APPROVED,
-            record_type="dataset",
-            record_id="dataset-123",
+            record_type="table",
+            record_id="table-123",
             record_version="abc123",
         )
         request2 = SignatureRequest(
             signer_subject="bob@example.com",
             meaning=SignatureMeaning.APPROVED,
-            record_type="dataset",
-            record_id="dataset-123",
+            record_type="table",
+            record_id="table-123",
             record_version="abc123",
         )
 
@@ -171,20 +171,20 @@ class TestSignatureService:
     def test_require_signature_for_critical_action(self) -> None:
         """Critical actions require signatures."""
         service = SignatureService()
-        assert service.require_signature("dataset.publish", "dataset") is True
+        assert service.require_signature("table.publish", "table") is True
         assert service.require_signature("asset.approve", "asset") is True
 
     def test_require_signature_for_non_critical_action(self) -> None:
         """Non-critical actions do not require signatures."""
         service = SignatureService()
-        assert service.require_signature("dataset.read", "dataset") is False
-        assert service.require_signature("dataset.write", "dataset") is False
+        assert service.require_signature("table.read", "table") is False
+        assert service.require_signature("table.write", "table") is False
 
     def test_sign_creates_signature_record(self) -> None:
         """sign() creates a SignatureRecord with audit event."""
         service = SignatureService(
             config=SignatureServiceConfig(
-                critical_actions=frozenset(["dataset.publish"]),
+                critical_actions=frozenset(["table.publish"]),
                 step_up_challenge=MockStepUpChallenge(success=True),
             ),
             audit_emitter=None,
@@ -194,10 +194,10 @@ class TestSignatureService:
         request = SignatureRequest(
             signer_subject="alice@example.com",
             meaning=SignatureMeaning.APPROVED,
-            record_type="dataset",
-            record_id="dataset-123",
+            record_type="table",
+            record_id="table-123",
             record_version="abc123",
-            action="dataset.publish",
+            action="table.publish",
         )
 
         record = service.sign(request, session)
@@ -213,8 +213,8 @@ class TestSignatureService:
         request = SignatureRequest(
             signer_subject="bob@example.com",
             meaning=SignatureMeaning.APPROVED,
-            record_type="dataset",
-            record_id="dataset-123",
+            record_type="table",
+            record_id="table-123",
             record_version="abc123",
         )
 
@@ -225,7 +225,7 @@ class TestSignatureService:
         """sign() fails when step-up authentication fails."""
         service = SignatureService(
             config=SignatureServiceConfig(
-                critical_actions=frozenset(["dataset.publish"]),
+                critical_actions=frozenset(["table.publish"]),
                 step_up_challenge=MockStepUpChallenge(success=False),
             ),
             signature_repository=self._repository(),
@@ -234,10 +234,10 @@ class TestSignatureService:
         request = SignatureRequest(
             signer_subject="alice@example.com",
             meaning=SignatureMeaning.APPROVED,
-            record_type="dataset",
-            record_id="dataset-123",
+            record_type="table",
+            record_id="table-123",
             record_version="abc123",
-            action="dataset.publish",
+            action="table.publish",
         )
 
         with pytest.raises(PermissionError, match="Step-up authentication failed"):
@@ -247,7 +247,7 @@ class TestSignatureService:
         """sign() records the assurance level from step-up challenge."""
         service = SignatureService(
             config=SignatureServiceConfig(
-                critical_actions=frozenset(["dataset.publish"]),
+                critical_actions=frozenset(["table.publish"]),
                 step_up_challenge=MockStepUpChallenge(success=True, assurance="re-authenticated"),
             ),
             signature_repository=self._repository(),
@@ -256,10 +256,10 @@ class TestSignatureService:
         request = SignatureRequest(
             signer_subject="alice@example.com",
             meaning=SignatureMeaning.APPROVED,
-            record_type="dataset",
-            record_id="dataset-123",
+            record_type="table",
+            record_id="table-123",
             record_version="abc123",
-            action="dataset.publish",
+            action="table.publish",
         )
 
         record = service.sign(request, session)
@@ -274,10 +274,10 @@ class TestSignatureService:
         expected = SignatureRequest(
             signer_subject="alice@example.com",
             meaning=SignatureMeaning.APPROVED,
-            record_type="dataset",
-            record_id="dataset-123",
+            record_type="table",
+            record_id="table-123",
             record_version=record_version,
-            action="dataset.publish",
+            action="table.publish",
         )
         assert service.verify_signature("missing-signature", expected) is False
 

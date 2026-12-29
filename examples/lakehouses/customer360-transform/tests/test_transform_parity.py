@@ -21,8 +21,8 @@ from phlo_transform.workspace import load_workspace
 pytestmark = pytest.mark.integration
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DBT_ROOT = PROJECT_ROOT / "workflows" / "transforms" / "dbt"
-NATIVE_ROOT = PROJECT_ROOT / "workflows" / "transforms" / "native"
+DBT_ROOT = PROJECT_ROOT / "dbt"
+NATIVE_ROOT = PROJECT_ROOT / "transforms" / "native"
 
 
 @pytest.fixture(scope="module")
@@ -177,5 +177,5 @@ def test_phlo_asset_graph_is_identical_under_either_provider(
 
     assert native_specs == dbt_specs
     assert set(native_specs) == {
-        path.stem for path in (PROJECT_ROOT / "workflows").glob("*/models/*.sql")
+        path.stem for path in (PROJECT_ROOT / "domains").glob("*/transform/*.sql")
     }

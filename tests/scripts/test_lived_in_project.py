@@ -75,7 +75,7 @@ class FakeHost:
             (project / POLICIES).write_text("policies: []\n", encoding="utf-8")
         elif args[:2] == ["dbt", "compile"]:
             self.compiles += 1
-            profile = project / "workflows/transforms/dbt/profiles/profiles.yml"
+            profile = project / "dbt/profiles/profiles.yml"
             if self.compiles == 1 or "profile" in self.faults:
                 profile.parent.mkdir(parents=True, exist_ok=True)
                 profile.write_text(f"{MARKER}\nphlo:\n  target: dev\n", encoding="utf-8")

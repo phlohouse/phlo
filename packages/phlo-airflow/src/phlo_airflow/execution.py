@@ -4,7 +4,7 @@ Each function here is the ``python_callable`` of one task. It builds the phlo
 runtime context from Airflow's task context, applies phlo's run-time rules
 (shared with every adapter in :mod:`phlo.orchestrators.execution`), runs the
 spec's function inside phlo's run telemetry and turns the results into the
-task's outcome. The XCom it returns is a JSON summary that ``phlo materialize``
+task's outcome. The XCom it returns is a JSON summary that ``phlo run``
 and the Observatory read.
 """
 
@@ -98,7 +98,7 @@ def _wap_run(runtime: AirflowRuntime) -> Any:
 def _gate_run(spec: AssetSpec, runtime: AirflowRuntime) -> None:
     """Apply phlo's run rules before the asset writes anything.
 
-    A WAP run must belong to a verified launch (``phlo materialize`` prepares
+    A WAP run must belong to a verified launch (``phlo run`` prepares
     it); outside WAP, an ``approve=True`` asset is refused because its write
     would publish directly.
     """
@@ -338,7 +338,7 @@ def run_asset(spec: AssetSpec, resources: Mapping[str, Any], **context: Any) -> 
 def _requested_members(members: list[AssetSpec], runtime: AirflowRuntime) -> list[AssetSpec]:
     """The group's assets this DAG run builds: those its conf names, else all of them.
 
-    ``phlo materialize`` and WAP batches name them, so a selection of some of a
+    ``phlo run`` and WAP batches name them, so a selection of some of a
     group's assets (one dbt model of a project) builds only those.
     """
     requested = runtime.requested_assets

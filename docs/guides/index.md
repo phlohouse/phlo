@@ -85,7 +85,7 @@ If you have not used Phlo before, these pages are the wrong place to start. Take
 | --- | --- |
 | Add sign-in, hide columns, open it to other machines | [Secure the stack](secure-the-stack.md) |
 | Share passwords with my team safely | [Manage secrets](manage-secrets.md) |
-| Say who owns a table, or group tables into a data product | [Govern a dataset](govern-a-dataset.md) |
+| Say who owns a table, or group tables into a data product | [Govern a data product](govern-a-data-product.md) |
 | Give everyone a website to look tables up | [Fill a data catalogue](fill-a-data-catalogue.md) |
 | Delete old rows | [Delete data past its retention window](retain-data.md) |
 | Show an auditor what happened | [Collect and verify evidence](collect-evidence.md) |

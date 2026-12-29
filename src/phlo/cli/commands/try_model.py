@@ -271,7 +271,7 @@ def _run_local(
             click.echo(text, err=True)
 
     _discover()
-    get_active_orchestrator().load_user_workflows()
+    get_active_orchestrator().load_user_pipelines()
     assets = get_capability_registry().list("asset")
     plan = plan_try(assets, *models)
     if dry_run:

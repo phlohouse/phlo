@@ -1,4 +1,4 @@
-"""`phlo materialize` runs carry the ref they write, so Observatory can show them."""
+"""`phlo run` runs carry the ref they write, so Observatory can show them."""
 
 from __future__ import annotations
 

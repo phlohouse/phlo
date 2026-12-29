@@ -1,7 +1,7 @@
 """
 Phlo CLI Main Entry Point
 
-Provides command-line interface for Phlo workflows.
+Provides command-line interface for Phlo pipelines.
 Entry module for the phlo console script; imported by the phlo-mcp server and
 covered extensively by the CLI and integration test suites.
 """
@@ -48,7 +48,7 @@ def cli(ctx: click.Context, no_color: bool) -> None:
     """
     Phlo - Modern Data Lakehouse Framework
 
-    Build and inspect lakehouse workflows locally with minimal boilerplate.
+    Build and inspect lakehouse pipelines locally with minimal boilerplate.
 
     Documentation: https://phlohouse.com/docs
     """
@@ -154,7 +154,10 @@ _BUILTIN_COMMANDS = {
         "phlo.cli.commands.change:change_group",
         "Put a change to a model live, or undo it.",
     ),
-    "dataset": ("phlo.cli.commands.dataset:dataset_group", "Dataset workflow commands."),
+    "products": (
+        "phlo.cli.commands.products:products_group",
+        "The data products you offer, and their review.",
+    ),
     "deploy": (
         "phlo.cli.commands.deploy:deploy_cmd",
         "Put one version of this project live, or go back to the one before it.",
@@ -199,7 +202,7 @@ _BUILTIN_COMMANDS = {
     ),
     "semantic": (
         "phlo.cli.commands.semantic:semantic_group",
-        "Metrics and dimensions defined once in semantic/*.yml, served everywhere.",
+        "Metrics and dimensions defined once in domains/*/metrics/*.yml, served everywhere.",
     ),
     "secrets": (
         "phlo.cli.commands.secrets:secrets_group",
@@ -253,7 +256,7 @@ _BUILTIN_COMMANDS = {
         "phlo.cli.commands.wap:wap_group",
         "Review Write-Audit-Publish runs that were not published.",
     ),
-    "workflow": ("phlo.cli.commands.workflow:workflow_group", "Manage workflows."),
+    "pipeline": ("phlo.cli.commands.pipeline:pipeline_group", "Manage pipelines."),
     "config": ("phlo.cli.config:config", "Manage infrastructure configuration."),
     "env": ("phlo.cli.env:env", "Manage environment configuration."),
 }
@@ -379,7 +382,7 @@ def _run_tests_json(command: list[str], *, allow_empty: bool) -> None:
 @cli.command()
 @click.argument("asset_name", required=False)
 @click.option("--local", is_flag=True, help="Run tests locally without Docker")
-@click.option("--coverage", is_flag=True, help="Report which lines of workflows/ the tests ran")
+@click.option("--coverage", is_flag=True, help="Report which lines of domains/ the tests ran")
 @click.option("-v", "--verbose", is_flag=True, help="Verbose output")
 @click.option("-m", "--marker", help="Run tests with specific pytest marker")
 @json_option
@@ -392,7 +395,7 @@ def test(
     output_json: bool,
 ):
     """
-    Run tests for Phlo workflows.
+    Run tests for Phlo pipelines.
 
     Examples:
         phlo test                          # Run all tests
@@ -430,7 +433,7 @@ def test(
         pytest_args.append("-v")
 
     if coverage:
-        pytest_args.extend(["--cov=workflows", "--cov-report=html", "--cov-report=term"])
+        pytest_args.extend(["--cov=domains", "--cov-report=html", "--cov-report=term"])
 
     command = pytest_args
     if shutil.which("uv") and Path("pyproject.toml").exists():
@@ -461,15 +464,15 @@ def _display_created_structure(project_dir: Path, selected_template, notes: list
     click.echo("  ├── .env.example         # Local secrets template")
     click.echo("  ├── .gitignore")
     click.echo("  ├── README.md")
-    click.echo("  ├── workflows/           # Workflow definitions")
-    click.echo("  └── tests/               # Workflow tests")
+    click.echo("  ├── domains/             # One folder for each topic")
+    click.echo("  └── tests/               # Pipeline tests")
     common_paths = {
         "phlo.yaml",
         "pyproject.toml",
         ".env.example",
         ".gitignore",
         "README.md",
-        "workflows/__init__.py",
+        "domains/__init__.py",
         "tests/__init__.py",
     }
     extra_paths = tuple(
@@ -619,7 +622,7 @@ def init(
     Initialize a new Phlo project.
 
     Creates a minimal project structure for using Phlo as an installable package.
-    Users only need to maintain workflow files, not the entire framework.
+    Users only need to maintain pipeline files, not the entire framework.
 
     Examples:
         phlo init my-data-project          # Create new project directory
@@ -790,7 +793,7 @@ def _wap_note(wap: bool | None) -> str:
     if wap:
         return (
             "\nWrite-audit-publish is on: new data goes live when its checks pass.\n"
-            "Start runs with `phlo materialize`, a schedule or Observatory.\n"
+            "Start runs with `phlo run`, a schedule or Observatory.\n"
         )
     return f"\n{WAP_OFFER}\n"
 

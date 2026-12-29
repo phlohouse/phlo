@@ -218,19 +218,19 @@ def test_the_definitions_of_a_project_are_loaded_once_each_and_a_broken_one_leav
     project, monkeypatch
 ):
     monkeypatch.setattr(sys, "path", list(sys.path))
-    observatory._import_project_workflows(project)
-    folder = project / "workflows"
+    observatory._import_project_pipelines(project)
+    folder = project / "domains"
     (folder / "sales").mkdir(parents=True)
     for name in ("good", "sales/deep", "_private", "sales/__init__"):
         (folder / f"{name}.py").write_text("import builtins\nvalue = __name__\n")
     (folder / "broken.py").write_text("raise RuntimeError('no')\n")
     before = set(sys.modules)
     try:
-        observatory._import_project_workflows(project)
-        prefix = "phlo_observatory_observatory_workflow_"
+        observatory._import_project_pipelines(project)
+        prefix = "phlo_observatory_observatory_pipeline_"
         assert set(sys.modules) - before == {f"{prefix}good", f"{prefix}sales_deep"}
         assert sys.modules[f"{prefix}good"].value == f"{prefix}good"
-        observatory._import_project_workflows(project)
+        observatory._import_project_pipelines(project)
         assert sys.path.count(str(project)) == 1
     finally:
         for name in set(sys.modules) - before:

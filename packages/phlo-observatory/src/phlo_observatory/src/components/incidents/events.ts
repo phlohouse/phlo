@@ -1,8 +1,8 @@
 /** What the things that happen to an incident are called. */
 import { formatJobLabel } from '@/lib/utils'
-import { quotedName } from '@/components/pipelines/job-name'
+import { quotedName } from '@/components/jobs/job-name'
 import { listed, sentence } from '@/lib/words'
-import type { NameOfJob } from '@/components/pipelines/job-name'
+import type { NameOfJob } from '@/components/jobs/job-name'
 
 const names: Record<string, string> = {
   signal: 'Noticed',

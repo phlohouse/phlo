@@ -1,1 +1,0 @@
-"""Retail quality checks."""

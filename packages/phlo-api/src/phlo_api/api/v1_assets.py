@@ -35,7 +35,7 @@ from phlo.capabilities.orchestrator_reads import (
 from phlo.capabilities.sql_write import person_of
 from phlo.config.project import load_project_model
 from phlo.descriptions import described, project_descriptions
-from phlo.domains import Placed, declared_domain, domains
+from phlo.domains import Placed, declared_domain, declared_folder, domains
 from phlo.logging import get_logger
 from phlo.orchestrators.backfills import BACKFILL_TAGS, backfill_tags
 from phlo.orchestrators.turned_off import refusal
@@ -1560,12 +1560,9 @@ def _with_domains(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
             key=key,
             said=node.get(_SAID_DOMAIN),
             declared=declared_domain(
-                {tag["key"]: tag.get("value") for tag in node.get("tags") or []},
-                {
-                    entry.get("label"): entry.get("text")
-                    for entry in node.get("metadataEntries") or []
-                },
+                {tag["key"]: tag.get("value") for tag in node.get("tags") or []}, metadata
             ),
+            folder=declared_folder(metadata),
             group=node.get("groupName"),
             inputs=tuple("/".join(_key_path(item)) for item in node.get("dependencyKeys") or []),
             tools=frozenset(
@@ -1575,6 +1572,9 @@ def _with_domains(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
             ),
         )
         for key, node in zip(keys, nodes, strict=True)
+        for metadata in [
+            {entry.get("label"): entry.get("text") for entry in node.get("metadataEntries") or []}
+        ]
     )
     return [{**node, _DOMAIN: found.get(key)} for key, node in zip(keys, nodes, strict=True)]
 
@@ -2317,6 +2317,7 @@ async def v1_asset_audit_proposal(
             payload.rules,
             failure_policy=payload.failure_policy,
             table_relation=detail.relation,
+            domain=detail.domain,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -2365,6 +2366,7 @@ async def v1_asset_audit_proposal(
                 failure_policy=payload.failure_policy,
                 schema_digest=schema_digest,
                 table_relation=detail.relation,
+                domain=detail.domain,
                 previous_source=previous_source,
             )
         except (OSError, RuntimeError, TypeError, ValueError) as exc:
@@ -3077,7 +3079,7 @@ async def _queue_wap_launch(
     if start and model is not None and FEATURE_WAP_QUEUE in model.features:
         await orchestrator_call(_start_queued(model, queue, queued.logical_run_id))
     return {
-        "operation": "materialize_asset",
+        "operation": "run_asset",
         "asset_key_path": asset_id,
         "partition_key": partition,
         "dry_run": False,
@@ -3119,7 +3121,7 @@ async def _read_model_launch(model: Any, asset_id: str, request: dict[str, Any])
         raise MutationDeferred(status_code=422, detail="Name the job that runs this asset.")
     partition = request.get("partition_key")
     base = {
-        "operation": "materialize_asset",
+        "operation": "run_asset",
         "asset_key_path": asset_id,
         "partition_key": partition,
         "dry_run": bool(request.get("dry_run")),
@@ -3234,7 +3236,7 @@ async def _materialization_nodes(
             # The root route authorization does not authorize its descendants.
             await enforce_http_operation(
                 request=request,
-                spec=HTTP_ROUTE_MANIFEST["v1_asset_materialize"],
+                spec=HTTP_ROUTE_MANIFEST["v1_asset_run"],
                 path_params={"asset_id": key},
             )
         node = await _scoped_operation_node(
@@ -3370,7 +3372,7 @@ async def _write_target(
     """The ref a launch writes to and its head, or a refusal."""
     from phlo.security import is_regulated
 
-    from phlo_api.api.v1_branch_workflows import _scoped_reference, tables_have_branches
+    from phlo_api.api.v1_branches import _scoped_reference, tables_have_branches
 
     if not tables_have_branches():
         if name != target.nessie_ref:
@@ -3388,7 +3390,7 @@ async def _write_target(
     if ref.protected and (full or is_regulated()):
         raise HTTPException(
             status_code=403,
-            detail="Use an environment-scoped work branch and the signed merge workflow for this write.",
+            detail="Use an environment-scoped work branch and the signed merge for this write.",
         )
     return ref.name, ref.hash
 
@@ -3548,8 +3550,8 @@ async def _launch_plan_runs(
     return results
 
 
-@router.post("/assets/{asset_id:path}/materialize", response_model=MaterializationResponse)
-async def v1_asset_materialize(
+@router.post("/assets/{asset_id:path}/run", response_model=MaterializationResponse)
+async def v1_asset_run(
     request: Request,
     asset_id: str,
     payload: MaterializeAssetAction,
@@ -3575,7 +3577,7 @@ async def v1_asset_materialize(
         payload = payload.model_copy(update={"job_name": automatic})
     if payload.job_name is not None and payload.job_name not in job_names:
         raise NotFoundError("Job was not found for this asset.")
-    enforce_rate_limit(auth["subject"], "materialize_asset")
+    enforce_rate_limit(auth["subject"], "run_asset")
     require_idempotency_key(payload.idempotency_key)
     model = active_read_model()
     provider = resolve_orchestrator_operations() if model is None else None
@@ -3604,7 +3606,7 @@ async def v1_asset_materialize(
         if model is not None:
             return await _read_model_launch(model, asset_id, request)
         assert provider is not None  # Checked before the first run starts.
-        return _action_result(await provider.materialize_asset(asset_id, request))
+        return _action_result(await provider.run_asset(asset_id, request))
 
     write_ref = payload.write_ref or target.nessie_ref
     if payload.mode is None and (
@@ -3673,12 +3675,12 @@ async def v1_asset_materialize(
     action_target = f"{auth['subject']}:{env}:{asset_id}@{write_ref}:materialize:{intent_digest}"
     result = await replay_or_execute_async(
         idempotency_key=payload.idempotency_key,
-        operation="v1_materialize_asset",
+        operation="v1_run_asset",
         target=action_target,
         exclusion_target=f"{env}:{asset_id}@{target.nessie_ref}",
         execute=execute,
         audit=lambda value: audit_operation(
-            operation="v1_materialize_asset",
+            operation="v1_run_asset",
             target=action_target,
             dry_run=payload.dry_run,
             auth=auth,

@@ -100,7 +100,7 @@ def test_postgres_audit_store_verify_chain_detects_payload_tampering() -> None:
         event_type="authorization",
         surface="phlo-api",
         actor_subject="alice@example.com",
-        action="dataset.read",
+        action="table.read",
         decision="allow",
     )
     first_record = SealedAuditRecord.seal(
@@ -111,7 +111,7 @@ def test_postgres_audit_store_verify_chain_detects_payload_tampering() -> None:
         event_type="authorization",
         surface="phlo-api",
         actor_subject="bob@example.com",
-        action="dataset.read",
+        action="table.read",
         decision="allow",
     )
     second_record = SealedAuditRecord.seal(
@@ -124,7 +124,7 @@ def test_postgres_audit_store_verify_chain_detects_payload_tampering() -> None:
         event_type="authorization",
         surface="phlo-api",
         actor_subject="mallory@example.com",
-        action="dataset.read",
+        action="table.read",
         decision="allow",
     )
 

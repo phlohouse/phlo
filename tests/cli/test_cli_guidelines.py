@@ -36,7 +36,7 @@ def _envelope(result):
 
 
 def _command_paths() -> list[tuple[tuple[str, ...], click.Command]]:
-    cli.materialize_commands()
+    cli.load_commands()
     found: list[tuple[tuple[str, ...], click.Command]] = []
 
     def walk(path: tuple[str, ...], command: click.Command) -> None:
@@ -361,14 +361,14 @@ def test_error_text_does_not_repeat_click_prefix() -> None:
 
 
 @pytest.mark.parametrize("extra", [[], ["--json"]])
-def test_workflow_create_names_missing_options_without_a_terminal(
+def test_pipeline_create_names_missing_options_without_a_terminal(
     tmp_path, monkeypatch, extra: list[str]
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    result = CliRunner().invoke(cli, ["workflow", "create", *extra, "--table", "events"])
+    result = CliRunner().invoke(cli, ["pipeline", "create", *extra, "--table", "events"])
     assert result.exit_code == 2, result.output
     assert "--domain and --unique-key" in result.stderr + result.output
-    assert not (tmp_path / "workflows").exists()
+    assert not (tmp_path / "domains").exists()
 
 
 DESTRUCTIVE = [

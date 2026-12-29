@@ -10,7 +10,7 @@ You need a project with its services running. If you have none, [create one](../
 
 ## 1. Declare the schema
 
-The schema lists the columns your data must have. Phlo creates the table from it, and checks every load against it. Create `workflows/schemas/users.py`:
+The schema lists the columns your data must have. Phlo creates the table from it, and checks every load against it. Create `domains/users/schemas.py`:
 
 ```python
 from __future__ import annotations
@@ -33,7 +33,7 @@ By default, if any row breaks the schema, the run fails and the table is left as
 
 ## 2. Write the asset
 
-Create `workflows/ingestion/api/users.py`. The function receives the date to load and returns anything dlt can read: here, a REST API source.
+Create `domains/api/ingest/users.py`. The function receives the date to load and returns anything dlt can read: here, a REST API source.
 
 ```python
 from __future__ import annotations
@@ -41,7 +41,7 @@ from __future__ import annotations
 import phlo
 from dlt.sources.rest_api import rest_api
 
-from workflows.schemas.users import UserSchema
+from domains.users.schemas import UserSchema
 
 
 @phlo.ingest.dlt(
@@ -68,7 +68,7 @@ def api_users(partition_date: str):
 | --- | --- |
 | `table_name="users"` | Names the table `raw.users` and the asset `dlt_users`. |
 | `unique_key="id"` | Updates a row that has the same `id`, so a retry never duplicates it. |
-| `group="api"` | Says which [domain](govern-a-dataset.md#say-which-domain-a-table-is-in) the table is in. Here it is Api. Dagster groups assets by it too. |
+| `group="api"` | Says which [domain](govern-a-data-product.md#say-which-domain-a-table-is-in) the table is in. Here it is Api. Dagster groups assets by it too. |
 | `validation_schema=UserSchema` | Checks each batch and defines the table. |
 | `cron="0 */6 * * *"` | Runs the asset every six hours while the stack is up. |
 | `freshness_hours=(8, 24)` | Warns when the table is over 8 hours old, and fails its freshness check after 24. |
@@ -80,10 +80,10 @@ Tables land in the `raw` namespace. Set `DLT_DEFAULT_NAMESPACE` in `.phlo/overri
 Load one day:
 
 ```bash
-uv run phlo materialize dlt_users --partition 2025-01-15
+uv run phlo run dlt_users --partition 2025-01-15
 ```
 
-The command streams the run and ends with `Successfully materialized dlt_users`. If it fails, the output names the step, the cause, and the command that shows more.
+The command streams the run and ends with `Successfully ran dlt_users`. If it fails, the output names the step, the cause, and the command that shows more.
 
 `--partition` is the day to load. It must have ended. If you leave it out, Phlo loads the latest complete day.
 
@@ -149,7 +149,7 @@ schedules:
 
 If the computer was off, or a day failed, the next scheduled run loads the missed days too. It looks back [seven days](../reference/configuration.md#schedules).
 
-If your project uses [write-audit-publish](../concepts/write-audit-publish.md) (`wap.enabled` in `phlo.yaml`), assets with the same `cron` and partitioning run and publish together, from a schedule named `phlo_wap_cron_<hash>`. See [scheduled and watched runs](../reference/write-audit-publish.md#scheduled-and-watched-runs). Assets with `isolated_write` have no schedule there, and start only from `phlo materialize`.
+If your project uses [write-audit-publish](../concepts/write-audit-publish.md) (`wap.enabled` in `phlo.yaml`), assets with the same `cron` and partitioning run and publish together, from a schedule named `phlo_wap_cron_<hash>`. See [scheduled and watched runs](../reference/write-audit-publish.md#scheduled-and-watched-runs). Assets with `isolated_write` have no schedule there, and start only from `phlo run`.
 
 ## Next
 

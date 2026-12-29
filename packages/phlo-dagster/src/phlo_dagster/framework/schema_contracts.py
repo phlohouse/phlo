@@ -11,7 +11,7 @@ Environment Variables:
     PHLO_CONTRACT_REFRESH_SELECTION: Asset selection for contract refresh
 
 Integration Point:
-    Called during framework definitions building, before user workflows
+    Called during framework definitions building, before user pipelines
     are discovered. This ensures contracts are fresh before any
     materialization occurs.
 
@@ -26,7 +26,7 @@ Example:
         export PHLO_AUTO_REFRESH_CONTRACTS=1
         export PHLO_CONTRACT_REFRESH_SELECTION="tag:bronze"
 
-        phlo materialize my_asset
+        phlo run my_asset
         # Contracts will be refreshed before materialization
 
 Sits at the materialization boundary: refreshes contracts ahead of asset runs,
@@ -42,10 +42,10 @@ from typing import Any
 from phlo_dagster.settings import get_process_settings
 
 
-def maybe_refresh_contracts(workflows_path: Path, logger: Any) -> None:
+def maybe_refresh_contracts(domains_path: Path, logger: Any) -> None:
     """Refresh schema contracts when explicitly enabled via env vars.
 
-    Resolves contracts against workflows_path; failures are logged as warnings
+    Resolves contracts against domains_path; failures are logged as warnings
     rather than raised.
     """
     if not get_process_settings().phlo_auto_refresh_contracts:
@@ -62,7 +62,7 @@ def maybe_refresh_contracts(workflows_path: Path, logger: Any) -> None:
     except Exception:
         logger.warning(
             "schema_contract_refresh_unavailable",
-            workflows_path=str(workflows_path),
+            domains_path=str(domains_path),
             selection=selection,
             exc_info=True,
         )
@@ -73,7 +73,7 @@ def maybe_refresh_contracts(workflows_path: Path, logger: Any) -> None:
     except Exception:
         logger.warning(
             "schema_contract_refresh_failed",
-            workflows_path=str(workflows_path),
+            domains_path=str(domains_path),
             selection=selection,
             exc_info=True,
         )
@@ -81,7 +81,7 @@ def maybe_refresh_contracts(workflows_path: Path, logger: Any) -> None:
 
     logger.info(
         "schema_contract_refresh_completed",
-        workflows_path=str(workflows_path),
+        domains_path=str(domains_path),
         selection=selection,
         refreshed_count=refreshed_count,
     )

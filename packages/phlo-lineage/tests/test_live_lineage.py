@@ -22,7 +22,7 @@ def project() -> Iterator[LiveProject]:
         "lineage", template="csv-batch", dev=True, packages=["phlo-lineage"]
     ) as project:
         project.start(ready_timeout=900)
-        project.phlo("materialize", "--select", "*", timeout=900)
+        project.phlo("run", "--select", "*", timeout=900)
         yield project
 
 

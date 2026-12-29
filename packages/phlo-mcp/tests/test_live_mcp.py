@@ -53,10 +53,10 @@ def project() -> Iterator[LiveProject]:
     from phlo_testing.live import live_project
 
     with live_project("mcp", template="csv-batch", dev=True) as project:
-        project.write("workflows/ingestion/csv/broken.py", BROKEN)
+        project.write("domains/csv/ingest/broken.py", BROKEN)
         project.start(ready_timeout=900)
-        project.phlo("materialize", "dlt_events", timeout=900)
-        project.write("semantic/events.yml", METRICS)
+        project.phlo("run", "dlt_events", timeout=900)
+        project.write("domains/shop/metrics/events.yml", METRICS)
         yield project
 
 
@@ -172,7 +172,7 @@ def test_an_agent_finds_the_environment_it_must_name(project: LiveProject) -> No
 
 
 def test_an_agent_finds_out_why_a_run_failed(project: LiveProject) -> None:
-    project.phlo("materialize", "dlt_broken", timeout=900, check=False)
+    project.phlo("run", "dlt_broken", timeout=900, check=False)
 
     def failed() -> dict[str, Any] | None:
         page = _call(project, "list_runs", {"env": ENVIRONMENT, "status": "FAILURE"})
@@ -190,11 +190,11 @@ def test_an_agent_finds_out_why_a_run_failed(project: LiveProject) -> None:
 def test_nothing_runs_until_a_person_approves_it(project: LiveProject) -> None:
     asked = {"env": ENVIRONMENT, "asset_id": "dlt_events", "partition_key": "2025-01-16"}
     before = _call(project, "list_runs", {"env": ENVIRONMENT})["payload"]["items"]
-    waiting = _ask(project, "asset_materialize", **asked)
+    waiting = _ask(project, "asset_run", **asked)
     assert waiting["state"] == "pending"
     assert _call(project, "list_runs", {"env": ENVIRONMENT})["payload"]["items"] == before
 
-    done = _change(project, "asset_materialize", **asked)
+    done = _change(project, "asset_run", **asked)
     assert done["id"] == waiting["id"]
     assert done["state"] == "done", done
     (run,) = done["steps"][0]["result"]["run_ids"]
@@ -203,12 +203,12 @@ def test_nothing_runs_until_a_person_approves_it(project: LiveProject) -> None:
 
 
 def test_an_agent_finds_what_it_can_do(project: LiveProject) -> None:
-    found = _call(project, "find_actions", {"search": "scaffold workflow"})["payload"]
-    assert "create_workflow" in [item["name"] for item in found["items"]]
-    takes = _call(project, "describe_action", {"action": "create_workflow"})["payload"]["takes"]
+    found = _call(project, "find_actions", {"search": "scaffold pipeline"})["payload"]
+    assert "create_pipeline" in [item["name"] for item in found["items"]]
+    takes = _call(project, "describe_action", {"action": "create_pipeline"})["payload"]["takes"]
     assert {"domain", "table", "unique_key"} <= set(takes["required"])
     asked = {"domain": "csv", "table": "gears", "unique_key": "id", "provider": "dlt"}
-    made = _change(project, "create_workflow", **asked)
+    made = _change(project, "create_pipeline", **asked)
     assert made["state"] == "done", made
 
 

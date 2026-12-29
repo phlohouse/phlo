@@ -22,7 +22,7 @@ def allows(
     action: str,
     context: DecisionContext,
     *resource_ids: str,
-    resource_type: str = "dataset",
+    resource_type: str = "table",
 ) -> bool:
     """Whether a rule allows ``action`` on one of the names, and no rule denies any."""
     from phlo.capabilities.interfaces import ResourceRef

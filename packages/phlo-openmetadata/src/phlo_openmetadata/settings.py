@@ -87,11 +87,11 @@ class OpenMetadataSettings(BaseConfig):
         description="OpenMetadata database name (required unless a query_engine capability declares catalog metadata)",
     )
     openmetadata_dbt_manifest_path: str = Field(
-        default="workflows/transforms/dbt/target/manifest.json",
+        default="dbt/target/manifest.json",
         description="Path to dbt manifest.json for metadata sync",
     )
     openmetadata_dbt_catalog_path: str = Field(
-        default="workflows/transforms/dbt/target/catalog.json",
+        default="dbt/target/catalog.json",
         description="Path to dbt catalog.json for metadata sync",
     )
     openmetadata_sync_enabled: bool = Field(

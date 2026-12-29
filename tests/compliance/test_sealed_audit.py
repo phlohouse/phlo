@@ -40,7 +40,7 @@ class TestSealedAuditRecord:
             event_type="authorization",
             surface="phlo-api",
             actor_subject="alice@example.com",
-            action="dataset.read",
+            action="table.read",
             decision="allow",
         )
 
@@ -60,7 +60,7 @@ class TestSealedAuditRecord:
             event_type="authorization",
             surface="phlo-api",
             actor_subject="alice@example.com",
-            action="dataset.read",
+            action="table.read",
             decision="allow",
         )
 
@@ -75,7 +75,7 @@ class TestSealedAuditRecord:
             event_type="authorization",
             surface="phlo-api",
             actor_subject="alice@example.com",
-            action="dataset.read",
+            action="table.read",
             decision="allow",
         )
 
@@ -94,14 +94,14 @@ class TestSealedAuditRecord:
             event_type="authorization",
             surface="phlo-api",
             actor_subject="alice@example.com",
-            action="dataset.read",
+            action="table.read",
             decision="allow",
         )
         event2 = CanonicalAuditEvent(
             event_type="authorization",
             surface="phlo-api",
             actor_subject="bob@example.com",
-            action="dataset.read",
+            action="table.read",
             decision="allow",
         )
 
@@ -116,7 +116,7 @@ class TestSealedAuditRecord:
             event_type="authorization",
             surface="phlo-api",
             actor_subject="alice@example.com",
-            action="dataset.read",
+            action="table.read",
             decision="allow",
         )
 
@@ -131,7 +131,7 @@ class TestSealedAuditRecord:
             event_type="authorization",
             surface="phlo-api",
             actor_subject="alice@example.com",
-            action="dataset.read",
+            action="table.read",
             decision="allow",
         )
 
@@ -156,7 +156,7 @@ class TestInMemoryAuditStore:
             event_type="authorization",
             surface="phlo-api",
             actor_subject="alice@example.com",
-            action="dataset.read",
+            action="table.read",
             decision="allow",
         )
         record = SealedAuditRecord.seal(event, sequence_number=1, previous_hash=GENESIS_HASH)
@@ -183,7 +183,7 @@ class TestInMemoryAuditStore:
                 event_type="authorization",
                 surface="phlo-api",
                 actor_subject=f"user{i}@example.com",
-                action="dataset.read",
+                action="table.read",
                 decision="allow",
             )
             record = SealedAuditRecord.seal(event, sequence_number=i, previous_hash=GENESIS_HASH)
@@ -207,7 +207,7 @@ class TestInMemoryAuditStore:
                 event_type="authorization",
                 surface="phlo-api",
                 actor_subject=f"user{i}@example.com",
-                action="dataset.read",
+                action="table.read",
                 decision="allow",
             )
             record = SealedAuditRecord.seal(event, sequence_number=i, previous_hash=prev_hash)
@@ -231,7 +231,7 @@ class TestInMemoryAuditStore:
                 event_type="authorization",
                 surface="phlo-api",
                 actor_subject=f"user{i}@example.com",
-                action="dataset.read",
+                action="table.read",
                 decision="allow",
             )
             record = SealedAuditRecord.seal(event, sequence_number=i, previous_hash=prev_hash)
@@ -243,7 +243,7 @@ class TestInMemoryAuditStore:
                 event_type="authorization",
                 surface="phlo-api",
                 actor_subject="TAMPERED",
-                action="dataset.read",
+                action="table.read",
                 decision="allow",
             ),
             sequence_number=2,
@@ -269,7 +269,7 @@ class TestInMemoryAuditStore:
                     event_type="authorization",
                     surface="phlo-api",
                     actor_subject=f"user{i}@example.com",
-                    action="dataset.read",
+                    action="table.read",
                     decision="allow",
                 )
             )
@@ -311,7 +311,7 @@ class TestTamperEvidentAuditSink:
                 event_type="authorization",
                 surface="phlo-api",
                 actor_subject=f"user{i}@example.com",
-                action="dataset.read",
+                action="table.read",
                 decision="allow",
             )
             sink.write(event)
@@ -331,7 +331,7 @@ class TestTamperEvidentAuditSink:
                 event_type="authorization",
                 surface="phlo-api",
                 actor_subject=f"user{i}@example.com",
-                action="dataset.read",
+                action="table.read",
                 decision="allow",
             )
             events.append(event)
@@ -352,7 +352,7 @@ class TestTamperEvidentAuditSink:
                     event_type="authorization",
                     surface=surface,
                     actor_subject=f"user{i}@example.com",
-                    action="dataset.read",
+                    action="table.read",
                     decision="allow",
                 )
                 sink.write(event)

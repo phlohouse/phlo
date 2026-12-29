@@ -69,7 +69,7 @@ Observatory shows the owner on the table's page, next to whether the table is up
 
 ![A table's page in Observatory: its last load worked and all 4 checks pass. It is in the domain Shop, and Finance looks after it. Below are its columns and its checks.](../images/observatory-table.png)
 
-You can also [name the owner there](../guides/govern-a-dataset.md#name-an-owner-in-observatory), without opening the code, and [say which domain the table is in](../guides/govern-a-dataset.md#say-which-domain-a-table-is-in).
+You can also [name the owner there](../guides/govern-a-data-product.md#name-an-owner-in-observatory), without opening the code, and [say which domain the table is in](../guides/govern-a-data-product.md#say-which-domain-a-table-is-in).
 
 This finds products without an owner:
 
@@ -77,7 +77,7 @@ This finds products without an owner:
 uv run phlo governance check
 ```
 
-[Govern a dataset](../guides/govern-a-dataset.md) goes through the steps, and [Governance and datasets](governance-and-datasets.md) explains the states that a dataset goes through. If a product is more than one table, you can [group them](../guides/govern-a-dataset.md#group-tables-into-a-data-product) in Observatory.
+[Govern a data product](../guides/govern-a-data-product.md) goes through the steps, and [Governance and data products](governance-and-data-products.md) explains the states that a data product goes through. If a product is more than one table, you can [group them](../guides/govern-a-data-product.md#group-tables-into-a-data-product) in Observatory.
 
 ## Keep it small
 

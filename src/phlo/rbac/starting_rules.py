@@ -25,7 +25,7 @@ _SEE: tuple[_Rule, ...] = (
     ("observability.read", "observability", ("project", "run_id=*")),
     ("run.read", "run", ("project_id=*",)),
     ("data_catalog.read", "data_catalog", ("*",)),
-    ("dataset.read", "project", ("project",)),
+    ("table.read", "project", ("project",)),
 )
 # What services print can hold values from the data, so only those who fix things read it.
 _LOOK_INSIDE: tuple[_Rule, ...] = (
@@ -51,14 +51,14 @@ _IN_ENVIRONMENT: Mapping[BuiltInRole, tuple[tuple[str, str], ...]] = {
     # run.execute on the project runs notebooks. Pipelines take asset.execute.
     "analyst": (
         ("*.read", "*"),
-        ("dataset.query", "*"),
+        ("table.query", "*"),
         ("object.write", "project"),
         ("run.execute", "project"),
     ),
     "developer": (
         ("*.read", "*"),
-        ("dataset.query", "*"),
-        ("dataset.write", "*"),
+        ("table.query", "*"),
+        ("table.write", "*"),
         ("object.write", "*"),
         ("asset.execute", "*"),
         ("asset.manage", "*"),

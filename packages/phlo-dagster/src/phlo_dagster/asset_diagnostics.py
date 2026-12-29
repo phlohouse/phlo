@@ -96,7 +96,7 @@ def _duplicate_asset_error(
         message=message,
         suggestions=[
             "Rely on Phlo auto-discovery for this asset, or keep it only in explicit Dagster Definitions.",
-            "Do not include the same asset through both imported workflow modules and Definitions.merge.",
+            "Do not include the same asset through both imported pipeline modules and Definitions.merge.",
         ],
         cause=cause,
     )

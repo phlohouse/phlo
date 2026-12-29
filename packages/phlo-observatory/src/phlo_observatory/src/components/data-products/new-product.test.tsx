@@ -35,7 +35,7 @@ describe('new product review', () => {
       purpose: 'Original purpose',
       owner: 'Old owner',
       classifications: ['internal'],
-      member_dataset_ids: ['gold.batch_release_metrics'],
+      member_table_ids: ['gold.batch_release_metrics'],
       version: 4,
       status: 'draft',
       created_at: '',
@@ -86,7 +86,7 @@ describe('new product review', () => {
         purpose: 'Original purpose',
         owner: 'New owner',
         classifications: ['internal'],
-        member_dataset_ids: ['gold.batch_release_metrics'],
+        member_table_ids: ['gold.batch_release_metrics'],
         expected_version: 4,
       },
     })
@@ -135,7 +135,7 @@ describe('new product review', () => {
         purpose: 'Synthetic fixture scope.',
         owner: 'QC Analytics',
         classifications: ['internal'],
-        member_dataset_ids: ['gold.batch_release_metrics'],
+        member_table_ids: ['gold.batch_release_metrics'],
       },
     })
   })

@@ -105,18 +105,18 @@ def test_writes_a_source_once_for_a_stencil_of_the_project(project: Path) -> Non
     provider = WorkbooksAuthoringProvider()
     request = {"contribution_id": CONTRIBUTION_ID, "table": "lab_report"}
 
-    written = provider.create_workflow(project_root=project, request=request)
+    written = provider.create_pipeline(project_root=project, request=request)
 
-    assert written["files"] == ["workflows/ingestion/workbooks/lab_report.py"]
+    assert written["files"] == ["domains/workbooks/ingest/lab_report.py"]
     module = (project / written["files"][0]).read_text()
     compile(module, "lab_report.py", "exec")
     assert '"stencil:lab_report"' in module
     assert 'location="inbox/lab_report"' in module
     with pytest.raises(FileExistsError):
-        provider.create_workflow(project_root=project, request=request)
+        provider.create_pipeline(project_root=project, request=request)
 
 
 @pytest.mark.parametrize("name", ["", "../lab_report", "missing"])
 def test_writes_no_source_without_a_stencil(project: Path, name: str) -> None:
     with pytest.raises(ValueError, match="does not have"):
-        WorkbooksAuthoringProvider().create_workflow(project_root=project, request={"table": name})
+        WorkbooksAuthoringProvider().create_pipeline(project_root=project, request={"table": name})

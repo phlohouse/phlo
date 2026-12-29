@@ -5,6 +5,6 @@
 __pycache__/
 generated-data/
 *.duckdb
-workflows/transforms/dbt/profiles/.user.yml
-workflows/transforms/dbt/logs/
-workflows/transforms/dbt/target/
+dbt/profiles/.user.yml
+dbt/logs/
+dbt/target/

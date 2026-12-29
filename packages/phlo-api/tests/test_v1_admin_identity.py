@@ -271,10 +271,10 @@ def test_role_catalog_reports_loaded_rules_without_condition_values(monkeypatch)
             {
                 "policy_id": "conditional-query",
                 "effect": "allow",
-                "action": "dataset.query",
+                "action": "table.query",
                 "principal": {"roles": ["analyst"], "attributes": {"tenant": "private-tenant"}},
                 "resource": {
-                    "type": "dataset",
+                    "type": "table",
                     "id_pattern": "sales.*",
                     "attributes": {"class": "private-class"},
                 },
@@ -282,8 +282,8 @@ def test_role_catalog_reports_loaded_rules_without_condition_values(monkeypatch)
             {
                 "policy_id": "public-read",
                 "effect": "allow",
-                "action": "dataset.read",
-                "resource": {"type": "dataset", "id_pattern": "public.*"},
+                "action": "table.read",
+                "resource": {"type": "table", "id_pattern": "public.*"},
             },
         ]
     )

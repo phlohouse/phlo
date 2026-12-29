@@ -335,21 +335,21 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
     *_specs(
         ("v1_asset_preview",),
         # Rows of a table, as a query gives them. The operation checks the table itself.
-        action=CanonicalAction.DATASET_QUERY.value,
+        action=CanonicalAction.TABLE_QUERY.value,
         resource_type="project",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
-        enough_on_a_table=(CanonicalAction.DATASET_QUERY.value,),
+        enough_on_a_table=(CanonicalAction.TABLE_QUERY.value,),
     ),
     *_specs(
         ("v1_asset_exact_row_count",),
-        action=CanonicalAction.DATASET_QUERY.value,
+        action=CanonicalAction.TABLE_QUERY.value,
         resource_type="asset",
         resource_keys=("env", "asset_id"),
         resource_sources=(("env", "query"), ("asset_id", "path")),
     ),
     *_specs(
-        ("v1_asset_materialize", "v1_asset_backfill"),
+        ("v1_asset_run", "v1_asset_backfill"),
         action=CanonicalAction.ASSET_MANAGE.value,
         resource_type="asset",
         resource_keys=("env", "asset_id"),
@@ -409,8 +409,8 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
     ),
     *_specs(
         ("v1_table_rollback",),
-        action=CanonicalAction.DATASET_WRITE.value,
-        resource_type="dataset",
+        action=CanonicalAction.TABLE_WRITE.value,
+        resource_type="table",
         resource_keys=("env", "table_name"),
         resource_sources=(("env", "query"), ("table_name", "path")),
     ),
@@ -663,12 +663,12 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
     ),
     *_specs(
         ("v1_change_try_rows",),
-        action=CanonicalAction.DATASET_QUERY.value,
+        action=CanonicalAction.TABLE_QUERY.value,
         resource_type="project",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
         # The route itself asks about the table.
-        enough_on_a_table=(CanonicalAction.DATASET_QUERY.value,),
+        enough_on_a_table=(CanonicalAction.TABLE_QUERY.value,),
     ),
     *_specs(
         (
@@ -680,7 +680,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_semantic_compile",
             "v1_connect_plan",
         ),
-        action=CanonicalAction.DATASET_READ.value,
+        action=CanonicalAction.TABLE_READ.value,
         resource_type="project",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
@@ -693,7 +693,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_metric_model_restore",
             "v1_metric_model_reclaim",
         ),
-        action=CanonicalAction.DATASET_WRITE.value,
+        action=CanonicalAction.TABLE_WRITE.value,
         resource_type="project",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
@@ -736,7 +736,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_workbook_layouts",
             "v1_workbook_layout",
         ),
-        action=CanonicalAction.DATASET_READ.value,
+        action=CanonicalAction.TABLE_READ.value,
         resource_type="project",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
@@ -759,7 +759,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_csv_candidate_plan",
             "v1_csv_candidate_load",
         ),
-        action=CanonicalAction.DATASET_WRITE.value,
+        action=CanonicalAction.TABLE_WRITE.value,
         resource_type="project",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
@@ -774,15 +774,20 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_workbook_set_aside",
             "v1_workbooks_leave_out",
         ),
-        action=CanonicalAction.DATASET_WRITE.value,
+        action=CanonicalAction.TABLE_WRITE.value,
         resource_type="project",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
         scope="project:write",
     ),
     *_specs(
-        ("v1_data_products", "v1_data_product", "v1_data_product_export"),
-        action=CanonicalAction.DATASET_READ.value,
+        (
+            "v1_data_products",
+            "v1_data_products_declared",
+            "v1_data_product",
+            "v1_data_product_export",
+        ),
+        action=CanonicalAction.TABLE_READ.value,
         resource_type="project",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
@@ -795,7 +800,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_data_product_restore",
             "v1_data_product_reclaim",
         ),
-        action=CanonicalAction.DATASET_WRITE.value,
+        action=CanonicalAction.TABLE_WRITE.value,
         resource_type="project",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
@@ -808,7 +813,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
     *_specs(
         # Only the page itself, whose scripts cannot say which environment they are for.
         ("v1_workbook_editor",),
-        action=CanonicalAction.DATASET_READ.value,
+        action=CanonicalAction.TABLE_READ.value,
         resource_type="project",
     ),
     *_specs(
@@ -864,8 +869,8 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
     ),
     *_specs(
         ("v1_quality_checks",),
-        action=CanonicalAction.DATASET_READ.value,
-        resource_type="dataset",
+        action=CanonicalAction.TABLE_READ.value,
+        resource_type="table",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
     ),
@@ -880,11 +885,6 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_type="asset",
         resource_keys=("env", "asset_id"),
         resource_sources=(("env", "query"), ("asset_id", "path")),
-    ),
-    *_specs(
-        ("v1_datasets",),
-        action=CanonicalAction.DATASET_READ.value,
-        resource_type="project",
     ),
     *_specs(
         (
@@ -904,7 +904,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_assistant_chat_delete",
             "v1_dropped_tables",
         ),
-        action=CanonicalAction.DATASET_READ.value,
+        action=CanonicalAction.TABLE_READ.value,
         resource_type="project",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
@@ -912,12 +912,12 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
     ),
     *_specs(
         ("v1_dropped_table_restore",),
-        action=CanonicalAction.DATASET_WRITE.value,
+        action=CanonicalAction.TABLE_WRITE.value,
         resource_type="project",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
         # The route checks the table itself, and the new name when it gets one.
-        enough_on_a_table=(CanonicalAction.DATASET_WRITE.value,),
+        enough_on_a_table=(CanonicalAction.TABLE_WRITE.value,),
     ),
     *_specs(
         (
@@ -928,19 +928,19 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_query_cancel",
             "v1_query_catalog_sample",
         ),
-        action=CanonicalAction.DATASET_QUERY.value,
+        action=CanonicalAction.TABLE_QUERY.value,
         resource_type="project",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
         # Each table is checked, whether the SQL reads it or changes it.
         enough_on_a_table=(
-            CanonicalAction.DATASET_QUERY.value,
-            CanonicalAction.DATASET_WRITE.value,
+            CanonicalAction.TABLE_QUERY.value,
+            CanonicalAction.TABLE_WRITE.value,
         ),
     ),
     *_specs(
         ("v1_semantic_query", "v1_semantic_by_day"),
-        action=CanonicalAction.DATASET_QUERY.value,
+        action=CanonicalAction.TABLE_QUERY.value,
         resource_type="project",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
@@ -949,13 +949,13 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         # A query of one's own takes no more than running it does. The routes check the right to
         # write where it is one of the workspace.
         ("v1_saved_query_create", "v1_saved_query_update", "v1_saved_query_delete"),
-        action=CanonicalAction.DATASET_QUERY.value,
+        action=CanonicalAction.TABLE_QUERY.value,
         resource_type="project",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
         enough_on_a_table=(
-            CanonicalAction.DATASET_QUERY.value,
-            CanonicalAction.DATASET_WRITE.value,
+            CanonicalAction.TABLE_QUERY.value,
+            CanonicalAction.TABLE_WRITE.value,
         ),
         # A token that names its scopes is not a person at the Query page. One for reading must
         # not change what its owner saved.
@@ -1047,7 +1047,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "get_api_backends",
             "get_contracts",
             "list_templates",
-            "list_workflows",
+            "list_pipelines",
             "run_doctor",
         ),
         action=CanonicalAction.PLATFORM_METADATA_READ.value,
@@ -1080,8 +1080,8 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
     *_specs(
         (
             "lint_project",
-            "v1_create_workflow",
-            "v1_validate_workflow",
+            "v1_create_pipeline",
+            "v1_validate_pipeline",
             "v1_validate_schema",
         ),
         action=CanonicalAction.OBJECT_WRITE.value,
@@ -1223,7 +1223,7 @@ _V1_ALIASED_LEGACY_OPERATIONS = frozenset(
         "lint_project",
         "list_continuity_operations",
         "list_templates",
-        "list_workflows",
+        "list_pipelines",
         "post_continuity_apply",
         "post_continuity_plan",
         "query_asset_logs",
@@ -1673,7 +1673,7 @@ def audit_table_refusal(request: Request, code: str) -> None:
         else resolve_request_principal(request, require_auth=True),
         spec,
         ResourceRef(
-            resource_type="dataset", resource_id=f"env={request.query_params.get('env', '')}"
+            resource_type="table", resource_id=f"env={request.query_params.get('env', '')}"
         ),
         allowed=False,
         reason_code=code,

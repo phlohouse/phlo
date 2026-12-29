@@ -92,7 +92,7 @@ def _failed_attempt(second: int, retry: int) -> list[dict[str, Any]]:
             outcome="failure",
             retry=retry,
             attributes={
-                "error_file": "workflows/ingestion/orders.py",
+                "error_file": "domains/orders/ingest/orders.py",
                 "error_line": 22,
                 "error_function": "orders",
                 "error_type": "ConnectionError",
@@ -189,7 +189,7 @@ def test_a_failed_run_names_the_cause_and_every_attempt() -> None:
     assert cause.stage == "extract"
     assert cause.error_type == "ConnectionError"
     assert (cause.file, cause.line, cause.function) == (
-        "workflows/ingestion/orders.py",
+        "domains/orders/ingest/orders.py",
         22,
         "orders",
     )
@@ -203,7 +203,7 @@ def test_a_failed_run_names_the_cause_and_every_attempt() -> None:
     assert text.count("calling the vendor") == 1
     assert "auth_dev_mode_active" not in text
     assert "Cause  ConnectionError: vendor API refused the connection: HTTP 503" in text
-    assert "raised at workflows/ingestion/orders.py:22 in orders during extract" in text
+    assert "raised at domains/orders/ingest/orders.py:22 in orders during extract" in text
     assert "the same error on all 3 attempts" in text
     assert "did not run: validate, write" in text
 
@@ -437,12 +437,12 @@ def test_user_output_is_captured_inside_a_step(
     monkeypatch.setattr(
         telemetry, "emit", lambda name, **kw: sent.append({"event": name, **kw["attributes"]})
     )
-    module_file = tmp_path / "workflows" / "orders.py"
+    module_file = tmp_path / "domains" / "orders.py"
     module_file.parent.mkdir()
     module_file.write_text("")
     module = SimpleNamespace(__file__=str(module_file))
-    monkeypatch.setitem(sys.modules, "workflows_orders_test", module)
-    user_logger = logging.getLogger("workflows_orders_test")
+    monkeypatch.setitem(sys.modules, "pipelines_orders_test", module)
+    user_logger = logging.getLogger("pipelines_orders_test")
     library_logger = logging.getLogger("some_library_test")
     record = user_logger.makeRecord(
         user_logger.name, logging.INFO, str(module_file), 7, "fetched %s rows", (500,), None
@@ -475,7 +475,7 @@ def test_user_output_is_captured_inside_a_step(
         ("page 3 done", "user", "stdout"),
         ("checkpoint  page=3", "user", None),
     ]
-    assert sent[0]["file"] == "workflows/orders.py" and sent[0]["line"] == 7
+    assert sent[0]["file"] == "domains/orders.py" and sent[0]["line"] == 7
 
 
 def test_phlo_logs_run_reads_the_journal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

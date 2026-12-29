@@ -18,8 +18,8 @@ from phlo.identity.authority import IdentityAuthority
 from phlo.plugins.observatory_settings import InMemorySettingsService
 from security_test_support import authenticated_client
 
-from phlo_api.api import v1_admin_identity, v1_branch_workflows, v1_staging
-from phlo_api.api.v1_branch_workflows import BranchCheck
+from phlo_api.api import v1_admin_identity, v1_branches, v1_staging
+from phlo_api.api.v1_branches import BranchCheck
 from phlo_api.errors import BackendUnavailableError
 
 
@@ -397,7 +397,7 @@ def test_check_launch_pins_all_evidence_and_replays_without_running_twice(
         calls.append(kwargs)
         return BranchCheck(name=kwargs["check_name"], status="passed", run_id="run", message=None)
 
-    monkeypatch.setattr(v1_branch_workflows, "_run_check_job", launch)
+    monkeypatch.setattr(v1_branches, "_run_check_job", launch)
     headers = {"Idempotency-Key": "checks-once"}
     body = {"candidate_id": state["candidate_id"]}
     first = client.post(
@@ -447,7 +447,7 @@ def test_a_check_that_is_lost_sight_of_is_not_started_again_by_a_retry(
             raise BackendUnavailableError("Dagster did not answer.")
         return BranchCheck(name=kwargs["check_name"], status="passed", run_id="run", message=None)
 
-    monkeypatch.setattr(v1_branch_workflows, "_run_check_job", launch)
+    monkeypatch.setattr(v1_branches, "_run_check_job", launch)
     answers = [
         client.post(
             "/api/v1/staging/promotions/candidate/checks?env=staging",

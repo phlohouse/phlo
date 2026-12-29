@@ -19,7 +19,7 @@ uv pip install -e packages/phlo-mcp
 
 | To | Tools |
 |---|---|
-| Find your way around | `list_environments`, `list_assets`, `get_asset`, `search_assets`, `list_jobs`, `list_workflows`, `list_templates`, `list_plugins` |
+| Find your way around | `list_environments`, `list_assets`, `get_asset`, `search_assets`, `list_jobs`, `list_pipelines`, `list_templates`, `list_plugins` |
 | Find out why something failed | `list_failures`, `explain_run`, `get_run_logs`, `list_runs`, `get_run`, `search_runs` |
 | Look at what was loaded | `list_loads`, `list_partitions`, `get_materialization_history`, `inspect_materialization`, `get_table_history` |
 | Check quality and contracts | `get_quality_results`, `search_contracts`, `diff_schema`, `get_lineage` |

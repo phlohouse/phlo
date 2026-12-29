@@ -262,9 +262,9 @@ class NessieGovernanceBackend:
 
 _ACTION_TO_OP: dict[str, str] = {
     "catalog.read": "READ_ENTITY_VALUE",
-    "dataset.read": "READ_ENTITY_VALUE",
-    "dataset.query": "READ_ENTITY_VALUE",
-    "dataset.write": "UPDATE_ENTITY_VALUE",
-    "dataset.publish": "UPDATE_REFERENCE",
+    "table.read": "READ_ENTITY_VALUE",
+    "table.query": "READ_ENTITY_VALUE",
+    "table.write": "UPDATE_ENTITY_VALUE",
+    "table.publish": "UPDATE_REFERENCE",
     "catalog.manage": "UPDATE_REFERENCE",
 }

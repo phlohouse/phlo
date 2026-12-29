@@ -72,7 +72,7 @@ def _require_workspace(settings: TransformSettings) -> TransformWorkspace:
             "no phlo-transform workspace found",
             missing=project_root / "phlo.toml",
             details=[
-                "Create phlo.toml with the line [transform] in it, and put models in transforms/",
+                "Create phlo.toml with the line [transform] in it, and put models in domains/<domain>/transform/",
                 "Or set PHLO_TRANSFORM_ROOT to the folder that has one",
             ],
         )
@@ -416,7 +416,7 @@ def contract_cmd(output_json: bool, model: str, dry_run: bool) -> None:
     if not columns:
         raise user_error(
             f"nothing tells which columns {found.name} has yet",
-            run=f"phlo materialize {found.leaf_name}",
+            run=f"phlo run {found.leaf_name}",
         )
     text = contract_text(found.name, columns)
     path = None if dry_run else add_contract(workspace.root, found.name, text)

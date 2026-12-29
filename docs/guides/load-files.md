@@ -17,7 +17,7 @@ This guide adds a files source to a project, queries the result, and shows how t
 
 ## 1. Tell Phlo where the files are
 
-Create `workflows/ingestion/documents.py`:
+Create `domains/documents/ingest/documents.py`:
 
 ```python
 import phlo
@@ -34,7 +34,7 @@ You can also fill in a form that writes this file for you: in Observatory, open 
 
 ```bash
 mkdir -p inbox && cp ~/Downloads/*.pdf ~/Downloads/*.xlsx inbox/
-uv run phlo materialize --select "files_documents+"
+uv run phlo run --select "files_documents+"
 ```
 
 From now on Phlo checks the folder every minute and loads whatever changed. You do not need to run the command again.
@@ -224,8 +224,8 @@ Phlo remembers each file's size, modified time and content in `.phlo/state/files
 If the record is lost, run a full refresh. It reads every file again without creating duplicates. Refresh both tables, one after the other, with the names of your own assets:
 
 ```bash
-uv run phlo materialize files_documents --full-refresh
-uv run phlo materialize files_documents_content --full-refresh
+uv run phlo run files_documents --full-refresh
+uv run phlo run files_documents_content --full-refresh
 ```
 
 With [write-audit-publish](../concepts/write-audit-publish.md), both tables are published together. If a run is not published, the next one reads the same files again. See [scheduled and watched runs](../reference/write-audit-publish.md#scheduled-and-watched-runs).

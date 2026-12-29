@@ -7,7 +7,7 @@ The scrolling guide explains inputs, outputs, checks, failures, publication and 
 ## Files
 
 - `index.html`: the complete guide, explanatory text and embedded diagram definition.
-- `workflow.mmd`: editable source for the continuous Mermaid workflow. Keep the embedded `diagram` constant in `index.html` in sync when editing it.
+- `pipeline.mmd`: editable source for the continuous Mermaid diagram. Keep the embedded `diagram` constant in `index.html` in sync when editing it.
 - `records/`: original WAP report JSON and the before/after failed-merge regression record.
 - `mermaid.min.js`: pinned Mermaid 11.4.1 browser bundle, gzip-packed for the repository file-size limit, with bundled dependency notices retained. Uses the modern browser `DecompressionStream` API.
 

@@ -2,7 +2,7 @@
 
 Builds the generated Dagster image the way `phlo services init` produces it for
 a uv-managed project: project lock metadata staged into the build context and
-the PHLO_UV_LOCKED build arg set. Inside the container, a user workflow asset
+the PHLO_UV_LOCKED build arg set. Inside the container, a user pipeline asset
 importing a locked project dependency must be present in Definitions.
 
 The failure-oriented paths are also covered: a missing staged lockfile and a
@@ -45,7 +45,7 @@ dependencies = [
 where = ["src"]
 """
 
-WORKFLOW_MODULE = """\
+PIPELINE_MODULE = """\
 from dagster import asset
 from packaging.version import Version
 
@@ -56,9 +56,9 @@ def locked_dependency_probe():
 """
 
 DISCOVERY_SCRIPT = """\\
-from phlo_dagster.framework.discovery import discover_user_workflows
+from phlo_dagster.framework.discovery import discover_user_pipelines
 
-defs = discover_user_workflows("/app/workflows", clear_registries=True)
+defs = discover_user_pipelines("/app/domains", clear_registries=True)
 keys = sorted(key.to_user_string() for key in defs.resolve_all_asset_keys())
 print("ASSET_KEYS:", keys)
 assert "locked_dependency_probe" in keys, keys
@@ -93,13 +93,13 @@ def _copy_runtime_files(context: Path) -> None:
 
 @pytest.fixture(scope="module")
 def locked_project(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """A uv-locked demo project with a workflow asset importing a locked dep."""
+    """A uv-locked demo project with a pipeline asset importing a locked dep."""
     _require_docker_and_uv()
     project = tmp_path_factory.mktemp("uvlock-demo-project")
     (project / "src" / "uvlock_demo").mkdir(parents=True)
     (project / "src" / "uvlock_demo" / "__init__.py").write_text("")
-    (project / "workflows").mkdir()
-    (project / "workflows" / "assets.py").write_text(WORKFLOW_MODULE)
+    (project / "domains").mkdir()
+    (project / "domains" / "assets.py").write_text(PIPELINE_MODULE)
     (project / "pyproject.toml").write_text(PROJECT_PYPROJECT)
 
     lock = subprocess.run(

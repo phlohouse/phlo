@@ -34,7 +34,7 @@ SERVICES_SECONDS = 1.0
 RUNS_SECONDS = 2.0
 LAKEHOUSE_SECONDS = 5.0
 
-_ACTIONS = ("restart", "materialize", "launch", "schedule", "cancel", "retry")
+_ACTIONS = ("restart", "run", "launch", "schedule", "cancel", "retry")
 
 
 @dataclass
@@ -82,7 +82,7 @@ _RUN_STATUS_WORDS = {
 
 
 def job_label(job_id: str) -> str:
-    """What to call a pipeline that phlo-api gives no name."""
+    """What to call a job that phlo-api gives no name."""
     if job_id == "__ASSET_JOB" or job_id.startswith("__ASSET_JOB_"):
         return SELECTED_TABLES
     return job_id
@@ -244,10 +244,10 @@ class Feed:
                     self.event(item.text, "warning", item.subject)
         self._first_runs = False
 
-    # -- assets and pipelines ----------------------------------------------------------
+    # -- assets and jobs ----------------------------------------------------------
 
     def lakehouse(self) -> None:
-        """Read assets, pipelines, schedules and the orchestrator's runs from phlo-api."""
+        """Read assets, jobs, schedules and the orchestrator's runs from phlo-api."""
         api = self.sources.api
         if api is None:
             return
@@ -351,7 +351,7 @@ class Feed:
     def _plan(self, action: str, target: str) -> dict[str, Any]:
         return {
             "restart": self._plan_restart,
-            "materialize": self._plan_materialize,
+            "run": self._plan_run,
             "launch": self._plan_launch,
             "schedule": self._plan_schedule,
             "cancel": lambda t: self._plan_run_action(t, "cancel"),
@@ -384,14 +384,12 @@ class Feed:
             danger=True,
         )
 
-    def _plan_materialize(
-        self, asset_id: str, plan: dict[str, Any] | None = None
-    ) -> dict[str, Any]:
+    def _plan_run(self, asset_id: str, plan: dict[str, Any] | None = None) -> dict[str, Any]:
         api = self._api()
         if plan is None:
             plan = api.materialize_plan(asset_id)
         lines = [
-            f"pipeline    {self._job_name(str(plan.get('job_name') or '-'))}",
+            f"job         {self._job_name(str(plan.get('job_name') or '-'))}",
             "assets      " + (", ".join(plan.get("selected_assets") or []) or asset_id),
         ]
         if plan.get("partition_keys"):
@@ -418,22 +416,20 @@ class Feed:
                 if now.get("plan_hash") == plan.get("plan_hash"):
                     raise
                 raise _AskAgain(
-                    self._plan_materialize(asset_id, now),
+                    self._plan_run(asset_id, now),
                     "The lakehouse changed since that plan was shown. Check it again.",
                 ) from exc
             result = response.get("result") or {}
             ids = result.get("run_ids") or ([result["run_id"]] if result.get("run_id") else [])
             started = ", ".join(short_run_id(str(run_id)) for run_id in ids)
-            self.event(
-                f"materialize started{': run ' + started if started else ''}", "ok", asset_id
-            )
+            self.event(f"started{': run ' + started if started else ''}", "ok", asset_id)
             self._refresh_lakehouse()
-            return f"materializing {asset_id}" + (f" · run {started}" if started else "")
+            return f"running {asset_id}" + (f" · run {started}" if started else "")
 
-        return self._confirm(f"Materialize {asset_id}", lines, "materialize", run)
+        return self._confirm(f"Run {asset_id}", lines, "run", run)
 
     def _job_name(self, job_id: str) -> str:
-        """The name phlo-api gives a pipeline, which its id only stands in for."""
+        """The name phlo-api gives a job, which its id only stands in for."""
         jobs = self._lakehouse.jobs
         named = next((job.get("name") for job in jobs if str(job.get("id")) == job_id), None)
         return str(named or job_label(job_id))
@@ -441,7 +437,7 @@ class Feed:
     def _job(self, job_id: str) -> dict[str, Any]:
         job = next((j for j in self._lakehouse.jobs if str(j.get("id")) == job_id), None)
         if job is None:
-            raise _Refused(f"No pipeline {job_id}.")
+            raise _Refused(f"No job {job_id}.")
         return job
 
     def _plan_launch(self, job_id: str) -> dict[str, Any]:
@@ -450,10 +446,10 @@ class Feed:
         api.launch_plan(job_id)
         assets = ["/".join(key) for key in job.get("selected_assets") or []]
         more = f" and {len(assets) - 8} more" if len(assets) > 8 else ""
-        # A pipeline of partitioned assets runs one partition at a time: the
+        # A job of partitioned assets runs one partition at a time: the
         # latest, as materializing one of its assets would.
         partition = self._latest_partition(api, assets)
-        lines = ["Starts a run of every asset in the pipeline:", ", ".join(assets[:8]) + more]
+        lines = ["Starts a run of every asset in the job:", ", ".join(assets[:8]) + more]
         if partition:
             lines.append(f"partition {partition} (the latest)")
 
@@ -656,16 +652,16 @@ def _asset(asset: Mapping[str, Any], readers: Mapping[str, list[str]]) -> dict[s
 
 def _lakehouse_message(state: _Lakehouse) -> dict[str, Any]:
     if state.error:
-        return {"error": state.error, "assets": [], "pipelines": []}
+        return {"error": state.error, "assets": [], "jobs": []}
     readers: dict[str, list[str]] = {}
     for asset in state.assets:
         for dep in asset.get("dependencies") or []:
             readers.setdefault("/".join(dep), []).append(_asset_id(asset))
-    pipelines = []
+    jobs = []
     for job in state.jobs:
         job_id = str(job.get("id"))
         runs = [run for run in state.runs if run.get("job_id") == job_id]
-        pipelines.append(
+        jobs.append(
             {
                 "id": job_id,
                 "name": str(job.get("name") or job_label(job_id)),
@@ -691,7 +687,7 @@ def _lakehouse_message(state: _Lakehouse) -> dict[str, Any]:
     return {
         "error": "",
         "assets": [_asset(asset, readers) for asset in state.assets],
-        "pipelines": pipelines,
+        "jobs": jobs,
     }
 
 

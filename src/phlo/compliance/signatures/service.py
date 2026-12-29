@@ -40,7 +40,7 @@ class SignatureRepository(Protocol):
 
 DEFAULT_CRITICAL_ACTIONS = frozenset(
     [
-        "dataset.publish",
+        "table.publish",
         "asset.approve",
         "admin.manage",
         "settings.manage",

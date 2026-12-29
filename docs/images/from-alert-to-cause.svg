@@ -26,7 +26,7 @@
 <rect x="20" y="348" width="400" height="60" rx="8" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
 <text x="34" y="373" font-size="15" fill="#93dcb3" text-anchor="start" font-weight="600">Fix it and run it again</text>
 <text x="34" y="393" font-size="13" fill="#aeb2ba" text-anchor="start">only the part that failed</text>
-<text x="408" y="373" font-size="12" fill="#eceef1" text-anchor="end" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">phlo materialize</text>
+<text x="408" y="373" font-size="12" fill="#eceef1" text-anchor="end" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">phlo run</text>
 <path d="M220 326 L220 345" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
 <polygon points="220.0,347.0 214.5,337.0 225.5,337.0" fill="#aeb2ba"/>
 </svg>

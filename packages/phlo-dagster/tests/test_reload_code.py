@@ -29,8 +29,8 @@ def servers(tmp_path, monkeypatch):
     workspace.write_text("load_from: [{grpc_server: {host: dagster-code, port: 4266}}]\n", "utf-8")
     monkeypatch.setenv("DAGSTER_WORKSPACE", str(workspace))
     monkeypatch.setattr("dagster._grpc.client.DagsterGrpcClient", Client)
-    (tmp_path / "workflows").mkdir()
-    (tmp_path / "workflows" / "orders.py").write_text("x = 1", encoding="utf-8")
+    (tmp_path / "domains").mkdir()
+    (tmp_path / "domains" / "orders.py").write_text("x = 1", encoding="utf-8")
     return tmp_path, asked, broken
 
 
@@ -38,7 +38,7 @@ def test_only_changed_files_are_loaded_again(servers):
     root, asked, _ = servers
     assert reload_code.load_changed_code(root)
     assert not reload_code.load_changed_code(root)
-    (root / "workflows" / "orders.py").write_text("x = 22", encoding="utf-8")
+    (root / "domains" / "orders.py").write_text("x = 22", encoding="utf-8")
     assert reload_code.load_changed_code(root)
     assert asked == [("dagster-code", 4266)] * 2
 

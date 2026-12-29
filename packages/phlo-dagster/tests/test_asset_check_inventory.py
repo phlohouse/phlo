@@ -225,14 +225,14 @@ def test_definitions_builder_resolves_assets_with_shared_resources(monkeypatch, 
 
     user_definitions = dg.Definitions(assets=[example_asset], resources={"query": query_resource})
     monkeypatch.setattr(builder, "setup_logging", lambda: None)
-    monkeypatch.setattr(builder, "get_settings", lambda: SimpleNamespace(workflows_path=tmp_path))
+    monkeypatch.setattr(builder, "get_settings", lambda: SimpleNamespace(domains_path=tmp_path))
     monkeypatch.setattr(
         builder,
         "get_process_settings",
         lambda: SimpleNamespace(phlo_observatory_environment=None),
     )
     monkeypatch.setattr(
-        builder, "discover_user_workflows", lambda *_args, **_kwargs: user_definitions
+        builder, "discover_user_pipelines", lambda *_args, **_kwargs: user_definitions
     )
     monkeypatch.setattr(builder, "maybe_refresh_contracts", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(builder.assembly, "collect_dagster_extension_definitions", lambda: None)

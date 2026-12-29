@@ -5,7 +5,7 @@ Phlo consumer. It ingests four file formats, validates five independently
 configured assets, builds seven dbt models, and promotes successful writes from
 isolated Nessie branches through WAP.
 
-The project owns its uv environment, deterministic fixtures, workflow
+The project owns its uv environment, deterministic fixtures, pipeline
 configuration, and local lakehouse services. It does not depend on another
 example's runtime state.
 
@@ -31,11 +31,11 @@ snapshots. `--scale test` is deliberately small and is used only by pytest.
 
 ```text
 scripts/                         deterministic fixtures and optional diagnostics
-workflows/ingestion/retail/      five decorated file-ingestion assets
-workflows/schemas/               Pandera data contracts
-workflows/quality/               cross-file business checks
-workflows/schedules/             five Dagster jobs and schedules
-workflows/transforms/dbt/        seven models and fifteen dbt tests
+domains/retail/ingest/      five decorated file-ingestion assets
+domains/retail/schemas.py               Pandera data contracts
+domains/retail/checks/               cross-file business checks
+domains/retail/schedules/             five Dagster jobs and schedules
+dbt/        seven models and fifteen dbt tests
 tests/                           fast deterministic contract/failure tests
 ```
 
@@ -48,7 +48,7 @@ uv sync --group dev
 uv run python scripts/generate_fixtures.py --scale default
 uv run --with pytest pytest -q tests
 uv run --with ruff ruff check .
-uv run phlo workflow check workflows/ingestion/retail/files.py
+uv run phlo pipeline check domains/retail/ingest/files.py
 
 uv run phlo services init --force --no-dev --profile observability
 uv run phlo services start --build
@@ -60,19 +60,19 @@ uv run phlo dbt compile
 Materialize the first daily partition through Phlo—not DLT or dbt directly:
 
 ```bash
-uv run phlo materialize dlt_retail_products --partition 2025-01-01
-uv run phlo materialize dlt_retail_stores --partition 2025-01-01
-uv run phlo materialize dlt_retail_promotions --partition 2025-01-01
-uv run phlo materialize dlt_retail_inventory --partition 2025-01-01
-uv run phlo materialize dlt_retail_sales_lines --partition 2025-01-01
+uv run phlo run dlt_retail_products --partition 2025-01-01
+uv run phlo run dlt_retail_stores --partition 2025-01-01
+uv run phlo run dlt_retail_promotions --partition 2025-01-01
+uv run phlo run dlt_retail_inventory --partition 2025-01-01
+uv run phlo run dlt_retail_sales_lines --partition 2025-01-01
 
-uv run phlo materialize product_dimension --partition 2025-01-01
-uv run phlo materialize store_dimension --partition 2025-01-01
-uv run phlo materialize sales_facts --partition 2025-01-01
-uv run phlo materialize inventory_balances --partition 2025-01-01
-uv run phlo materialize daily_store_mart --partition 2025-01-01
-uv run phlo materialize product_category_performance --partition 2025-01-01
-uv run phlo materialize stockout_reorder --partition 2025-01-01
+uv run phlo run product_dimension --partition 2025-01-01
+uv run phlo run store_dimension --partition 2025-01-01
+uv run phlo run sales_facts --partition 2025-01-01
+uv run phlo run inventory_balances --partition 2025-01-01
+uv run phlo run daily_store_mart --partition 2025-01-01
+uv run phlo run product_category_performance --partition 2025-01-01
+uv run phlo run stockout_reorder --partition 2025-01-01
 ```
 
 Each command returns a logical run ID and Dagster run ID. A successful run has

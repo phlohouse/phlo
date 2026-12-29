@@ -30,7 +30,7 @@ _HELP = {
     },
     "phlo_sling.cli_plugin:SlingCliPlugin": {"sling": "Sling replication commands."},
     "phlo_monitor.cli_plugin:MonitorCliPlugin": {
-        "monitor": "Watch the lakehouse live: services, assets, pipelines and runs."
+        "monitor": "Watch the lakehouse live: services, assets, jobs and runs."
     },
     "phlo_airbyte.cli_plugin:AirbyteCliPlugin": {
         "airbyte": "Check your Airbyte, list its connections, or run one sync."
@@ -49,19 +49,19 @@ _HELP = {
         "branch": "Manage Nessie branches for data versioning.",
     },
     "phlo_dagster.cli_plugin:DagsterCliPlugin": {
-        "dev": "Start the Dagster development server for your workflows.",
+        "dev": "Start the Dagster development server for your pipelines.",
         "status": "Show the state of assets and services.",
         "backfill": "Run asset materialization across a date range with parallel execution.",
-        "materialize": "Materialize Dagster assets via the configured container backend.",
+        "run": "Run assets, and the checks on them.",
     },
     "phlo_airflow.cli_plugin:AirflowCliPlugin": {
         "backfill": "Build assets for every day in a range, oldest first.",
-        "materialize": "Materialize assets by running their Airflow DAGs.",
+        "run": "Run assets, each in its Airflow DAG.",
         "status": "Show the latest Airflow run of each phlo asset.",
     },
     "phlo_dbos.cli_plugin:DbosCliPlugin": {
         "backfill": "Build assets for every day in a range, oldest first.",
-        "materialize": "Materialize assets in this process, with DBOS checkpoints.",
+        "run": "Run assets in this process, and carry on after an interruption.",
         "status": "Show the latest run of each asset and what is unfinished.",
         "worker": "Run the project's schedules, watches, alerts and retention.",
     },

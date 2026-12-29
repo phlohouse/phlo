@@ -62,7 +62,7 @@ class TestSignatureEnforcement:
                 events_emitted.append(event)
 
         service = SignatureService(
-            config=_signature_config(frozenset(["dataset.publish", "config.update"])),
+            config=_signature_config(frozenset(["table.publish", "config.update"])),
             audit_emitter=MockAuditEmitter(),
             signature_repository=signature_repository,
         )
@@ -79,18 +79,18 @@ class TestSignatureEnforcement:
         request = SignatureRequest(
             signer_subject="alice@example.com",
             meaning=SignatureMeaning.APPROVED,
-            record_type="dataset",
-            record_id="dataset-123",
+            record_type="table",
+            record_id="table-123",
             record_version="v1",
-            action="dataset.publish",
+            action="table.publish",
             justification="Approved for release",
         )
 
         result = service.sign(request, session)
         assert result.signature_hash != ""
         assert result.meaning == SignatureMeaning.APPROVED
-        assert result.action == "dataset.publish"
-        assert result.record_id == "dataset-123"
+        assert result.action == "table.publish"
+        assert result.record_id == "table-123"
         assert result.record_version == "v1"
         assert signature_repository.signatures("alice@example.com")[0].record == result
 
@@ -104,22 +104,22 @@ class TestSignatureEnforcement:
 
         service = SignatureService(
             config=SignatureServiceConfig(
-                critical_actions=frozenset(["dataset.publish", "config.update"])
+                critical_actions=frozenset(["table.publish", "config.update"])
             ),
             audit_emitter=MockAuditEmitter(),
         )
 
-        assert service.require_signature("dataset.publish", "dataset") is True
+        assert service.require_signature("table.publish", "table") is True
         assert service.require_signature("config.update", "config") is True
         assert events_emitted == []
 
     def test_non_critical_action_no_signature_required(self) -> None:
         """Non-critical actions do not require a signature."""
         service = SignatureService(
-            config=_signature_config(frozenset(["dataset.publish"])),
+            config=_signature_config(frozenset(["table.publish"])),
         )
 
-        result = service.require_signature("dataset.read", "dataset")
+        result = service.require_signature("table.read", "table")
         assert result is False
 
     def test_signature_creates_audit_event(self, signature_repository) -> None:
@@ -131,7 +131,7 @@ class TestSignatureEnforcement:
                 events_emitted.append(event)
 
         service = SignatureService(
-            config=_signature_config(frozenset(["dataset.publish"])),
+            config=_signature_config(frozenset(["table.publish"])),
             audit_emitter=MockAuditEmitter(),
             signature_repository=signature_repository,
         )
@@ -148,10 +148,10 @@ class TestSignatureEnforcement:
         request = SignatureRequest(
             signer_subject="alice@example.com",
             meaning=SignatureMeaning.APPROVED,
-            record_type="dataset",
-            record_id="dataset-456",
+            record_type="table",
+            record_id="table-456",
             record_version="v1",
-            action="dataset.publish",
+            action="table.publish",
             justification="Approved for production",
         )
 
@@ -164,7 +164,7 @@ class TestSignatureEnforcement:
     def test_signature_with_wrong_signer_fails(self) -> None:
         """Signature fails if signer doesn't match request."""
         service = SignatureService(
-            config=_signature_config(frozenset(["dataset.publish"])),
+            config=_signature_config(frozenset(["table.publish"])),
         )
 
         session = AuthenticatedSession(
@@ -179,10 +179,10 @@ class TestSignatureEnforcement:
         request = SignatureRequest(
             signer_subject="bob@example.com",
             meaning=SignatureMeaning.APPROVED,
-            record_type="dataset",
-            record_id="dataset-789",
+            record_type="table",
+            record_id="table-789",
             record_version="v1",
-            action="dataset.publish",
+            action="table.publish",
             justification="Approved",
         )
 
@@ -192,7 +192,7 @@ class TestSignatureEnforcement:
     def test_signature_record_contains_required_fields(self, signature_repository) -> None:
         """Signature record captures all required fields."""
         service = SignatureService(
-            config=_signature_config(frozenset(["dataset.publish"])),
+            config=_signature_config(frozenset(["table.publish"])),
             signature_repository=signature_repository,
         )
 
@@ -208,10 +208,10 @@ class TestSignatureEnforcement:
         request = SignatureRequest(
             signer_subject="alice@example.com",
             meaning=SignatureMeaning.RELEASED,
-            record_type="dataset",
-            record_id="dataset-release",
+            record_type="table",
+            record_id="table-release",
             record_version="v2.0.0",
-            action="dataset.publish",
+            action="table.publish",
             justification="Released to production",
         )
 
@@ -219,10 +219,10 @@ class TestSignatureEnforcement:
 
         assert record.signer_subject == "alice@example.com"
         assert record.meaning == SignatureMeaning.RELEASED
-        assert record.record_type == "dataset"
-        assert record.record_id == "dataset-release"
+        assert record.record_type == "table"
+        assert record.record_id == "table-release"
         assert record.record_version == "v2.0.0"
-        assert record.action == "dataset.publish"
+        assert record.action == "table.publish"
         assert record.signature_hash != ""
         assert record.signed_at != ""
         assert signature_repository.signatures("alice@example.com")[0].record == record
@@ -237,7 +237,7 @@ class TestSignatureEnforcement:
                 sink.write(event)
 
         service = SignatureService(
-            config=_signature_config(frozenset(["dataset.publish"])),
+            config=_signature_config(frozenset(["table.publish"])),
             audit_emitter=ChainEmitter(),
             signature_repository=signature_repository,
         )
@@ -255,10 +255,10 @@ class TestSignatureEnforcement:
             request = SignatureRequest(
                 signer_subject="alice@example.com",
                 meaning=SignatureMeaning.APPROVED,
-                record_type="dataset",
-                record_id=f"dataset-{i}",
+                record_type="table",
+                record_id=f"table-{i}",
                 record_version="v1",
-                action="dataset.publish",
+                action="table.publish",
                 justification="Approved",
             )
             service.sign(request, session)
@@ -281,9 +281,9 @@ class TestSignatureEnforcement:
         request = manager.create_request(
             principal_subject="alice@example.com",
             principal_type="user",
-            resource_type="dataset",
-            resource_id="dataset-emergency",
-            action="dataset.write",
+            resource_type="table",
+            resource_id="table-emergency",
+            action="table.write",
             justification="Emergency access needed for incident",
             urgency="critical",
         )

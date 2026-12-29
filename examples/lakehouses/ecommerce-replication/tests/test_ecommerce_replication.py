@@ -10,19 +10,19 @@ import pandas as pd
 import pytest
 from phlo_sling import get_sling_assets
 
-from scripts.generate_fixtures import build_update_set, generate, write_failure_fixtures
-from workflows.domains.customers.checks import (
+from domains.commerce.ingest.commerce_postgres import streams
+from domains.commerce.schedules import commerce as commerce_schedules
+from domains.customers.checks import (
     assert_watermark_never_regresses,
     current_customers,
     validate_customers,
 )
-from workflows.domains.orders.checks import (
+from domains.orders.checks import (
     assert_order_line_integrity,
     assert_payment_reconciliation,
     assert_watermark_advances,
 )
-from workflows.schedules import commerce as commerce_schedules
-from workflows.sources.commerce_postgres import streams
+from scripts.generate_fixtures import build_update_set, generate, write_failure_fixtures
 
 
 @pytest.fixture(scope="module")
@@ -159,7 +159,7 @@ def test_schedules_have_distinct_cadences_and_default_to_stopped() -> None:
 
 
 def test_dbt_models_carry_the_expected_evidence() -> None:
-    models_dir = Path(__file__).resolve().parents[1] / "workflows/transforms/dbt/models"
+    models_dir = Path(__file__).resolve().parents[1] / "dbt/models"
     facts = (models_dir / "order_lifecycle_facts.sql").read_text(encoding="utf-8")
     assert "raw_order_lines" in facts and "group by order_id" in facts
     assert "row_number() over (partition by order_id order by updated_at desc)" in facts

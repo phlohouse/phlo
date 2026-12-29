@@ -50,9 +50,9 @@ class MockRegulatedSurfaceAdapter:
     def list_operations(self) -> list[SurfaceOperation]:
         return [
             SurfaceOperation(
-                action="dataset.read",
-                resource_type="dataset",
-                operation_name="dataset.read",
+                action="table.read",
+                resource_type="table",
+                operation_name="table.read",
             ),
         ]
 
@@ -194,14 +194,14 @@ class TestEnforceFunction:
             groups=("developers",),
             attributes={},
         )
-        resource = ResourceRef(resource_type="dataset", resource_id="test-ds")
+        resource = ResourceRef(resource_type="table", resource_id="test-ds")
 
         clear_capabilities("authorization_policy_backend")
         discover_capabilities()
 
         normal_result = enforce(
             principal=auth_principal,
-            action="dataset.read",
+            action="table.read",
             resource=resource,
             surface="test",
         )
@@ -225,7 +225,7 @@ class TestEnforceFunction:
             } == other_family_specs
             isolated_result = enforce(
                 principal=auth_principal,
-                action="dataset.read",
+                action="table.read",
                 resource=resource,
                 surface="test",
             )
@@ -241,7 +241,7 @@ class TestEnforceFunction:
         } == other_family_specs
         restored_result = enforce(
             principal=auth_principal,
-            action="dataset.read",
+            action="table.read",
             resource=resource,
             surface="test",
         )
@@ -264,8 +264,8 @@ class TestEnforceFunction:
         try:
             result = enforce(
                 principal=AuthPrincipal(subject="ann", principal_type="user"),
-                action="dataset.read",
-                resource=ResourceRef(resource_type="dataset", resource_id="sales"),
+                action="table.read",
+                resource=ResourceRef(resource_type="table", resource_id="sales"),
                 otherwise=lambda _backend, _who: lets_in,
             )
         finally:
@@ -400,11 +400,11 @@ class TestCanonicalAuditEvents:
                     groups=("developers",),
                     attributes={},
                 )
-                resource = ResourceRef(resource_type="dataset", resource_id="test-ds")
+                resource = ResourceRef(resource_type="table", resource_id="test-ds")
 
                 enforce(
                     principal=auth_principal,
-                    action="dataset.read",
+                    action="table.read",
                     resource=resource,
                     surface="test-surface",
                 )
@@ -453,7 +453,7 @@ class TestPhloAPIAdapterOperations:
             f"http.{name}" for name in HTTP_ROUTE_MANIFEST
         }
         actions = {op["action"] for op in ops}
-        assert "dataset.read" in actions
+        assert "table.read" in actions
         assert "asset.read" in actions
         assert "asset.manage" in actions
         assert "run.execute" in actions
@@ -470,7 +470,7 @@ class TestPhloAPIAdapterOperations:
         assert "run.read" in actions
         assert "run.manage" in actions
         assert "audit.read" in actions
-        assert "dataset.query" in actions
+        assert "table.query" in actions
 
     def test_phlo_api_adapter_is_active_requires_exact_runtime(self) -> None:
         """phlo-api adapter is_active(runtime) only True when runtime matches installed app."""

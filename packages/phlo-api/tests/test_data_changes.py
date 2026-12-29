@@ -117,7 +117,7 @@ def writer(monkeypatch, tmp_path) -> _Writer:
 @pytest.fixture
 def client(writer, monkeypatch, data_access):
     """The Query page's API, for an analyst who may read all and change ``gold``."""
-    rules = (("analyst", "dataset.query", "*"), ("analyst", "dataset.write", "gold.*"))
+    rules = (("analyst", "table.query", "*"), ("analyst", "table.write", "gold.*"))
     who = AuthPrincipal(subject="alice", principal_type="user", groups=())
     monkeypatch.setattr(v1_query, "get_request_principal", lambda _request: who)
     monkeypatch.setattr(v1_query, "access_of", lambda _request, env: data_access(*rules, env=env))
@@ -324,7 +324,7 @@ def test_what_is_refused_never_reaches_the_engine(client, writer, sql, status, w
 
 
 def test_a_change_needs_to_read_what_it_reads(client, writer, monkeypatch, data_access):
-    access = data_access(("analyst", "dataset.write", "gold.*"))
+    access = data_access(("analyst", "table.write", "gold.*"))
     monkeypatch.setattr(v1_query, "access_of", lambda _request, _env: access)
     assert _submit(client, "INSERT INTO gold.a SELECT * FROM hr.pay").status_code == 403
     # Which rows to change is read from the table itself.
@@ -457,7 +457,7 @@ def test_a_notebook_cell_changes_tables_without_a_result_name(writer, monkeypatc
         v1_notebooks, "query_engine", lambda _env, _name=None: ("example", _Engine(), "lake")
     )
     access = data_access(
-        ("analyst", "dataset.query", "*"),
+        ("analyst", "table.query", "*"),
         ("editor", "*", "gold.*"),
         roles=("analyst", "editor"),
     )

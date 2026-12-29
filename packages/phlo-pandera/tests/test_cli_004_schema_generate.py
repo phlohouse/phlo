@@ -28,7 +28,7 @@ def _add_cwd_to_syspath() -> None:
         sys.path.insert(0, cwd)
 
     for name in list(sys.modules):
-        if name == "workflows" or name.startswith("workflows."):
+        if name == "domains" or name.startswith("domains."):
             sys.modules.pop(name, None)
 
 
@@ -37,12 +37,12 @@ def test_schema_generate_dry_run_from_ingestion_asset(tmp_path: Path) -> None:
     runner = CliRunner()
     with contextlib.chdir(tmp_path):
         _add_cwd_to_syspath()
-        _write(Path("workflows/__init__.py"), "")
-        _write(Path("workflows/ingestion/__init__.py"), "")
-        _write(Path("workflows/ingestion/github/__init__.py"), "")
+        _write(Path("domains/__init__.py"), "")
+        _write(Path("domains/__init__/ingest/__init__.py"), "")
+        _write(Path("domains/github/ingest/__init__.py"), "")
 
         _write(
-            Path("workflows/ingestion/github/user_events.py"),
+            Path("domains/github/ingest/user_events.py"),
             """
 from __future__ import annotations
 
@@ -71,7 +71,7 @@ def user_events(partition_date: str):
                 "schema",
                 "generate",
                 "--from",
-                "workflows.ingestion.github.user_events:user_events",
+                "domains.github.ingest.user_events:user_events",
                 "--domain",
                 "github",
                 "--dry-run",
@@ -89,12 +89,12 @@ def test_schema_generate_write_new_file_default_location(tmp_path: Path) -> None
     runner = CliRunner()
     with contextlib.chdir(tmp_path):
         _add_cwd_to_syspath()
-        _write(Path("workflows/__init__.py"), "")
-        _write(Path("workflows/ingestion/__init__.py"), "")
-        _write(Path("workflows/ingestion/github/__init__.py"), "")
+        _write(Path("domains/__init__.py"), "")
+        _write(Path("domains/__init__/ingest/__init__.py"), "")
+        _write(Path("domains/github/ingest/__init__.py"), "")
 
         _write(
-            Path("workflows/ingestion/github/user_events.py"),
+            Path("domains/github/ingest/user_events.py"),
             """
 from __future__ import annotations
 
@@ -114,7 +114,7 @@ def user_events(partition_date: str):
 """.lstrip(),
         )
 
-        out_file = Path("workflows/schemas/github.py")
+        out_file = Path("domains/github/schemas.py")
         assert not out_file.exists()
 
         result = runner.invoke(
@@ -123,7 +123,7 @@ def user_events(partition_date: str):
                 "schema",
                 "generate",
                 "--from",
-                "workflows.ingestion.github.user_events:user_events",
+                "domains.github.ingest.user_events:user_events",
                 "--domain",
                 "github",
             ],
@@ -140,12 +140,12 @@ def test_schema_generate_refuses_overwrite_by_default(tmp_path: Path) -> None:
     runner = CliRunner()
     with contextlib.chdir(tmp_path):
         _add_cwd_to_syspath()
-        _write(Path("workflows/__init__.py"), "")
-        _write(Path("workflows/ingestion/__init__.py"), "")
-        _write(Path("workflows/ingestion/github/__init__.py"), "")
+        _write(Path("domains/__init__.py"), "")
+        _write(Path("domains/__init__/ingest/__init__.py"), "")
+        _write(Path("domains/github/ingest/__init__.py"), "")
 
         _write(
-            Path("workflows/ingestion/github/user_events.py"),
+            Path("domains/github/ingest/user_events.py"),
             """
 from __future__ import annotations
 
@@ -165,7 +165,7 @@ def user_events(partition_date: str):
 """.lstrip(),
         )
 
-        out_file = Path("workflows/schemas/github.py")
+        out_file = Path("domains/github/schemas.py")
         _write(out_file, "existing = True\n")
 
         result = runner.invoke(
@@ -174,7 +174,7 @@ def user_events(partition_date: str):
                 "schema",
                 "generate",
                 "--from",
-                "workflows.ingestion.github.user_events:user_events",
+                "domains.github.ingest.user_events:user_events",
                 "--domain",
                 "github",
             ],
@@ -189,12 +189,12 @@ def test_schema_generate_update_in_place(tmp_path: Path) -> None:
     runner = CliRunner()
     with contextlib.chdir(tmp_path):
         _add_cwd_to_syspath()
-        _write(Path("workflows/__init__.py"), "")
-        _write(Path("workflows/ingestion/__init__.py"), "")
-        _write(Path("workflows/ingestion/github/__init__.py"), "")
+        _write(Path("domains/__init__.py"), "")
+        _write(Path("domains/__init__/ingest/__init__.py"), "")
+        _write(Path("domains/github/ingest/__init__.py"), "")
 
         _write(
-            Path("workflows/ingestion/github/user_events.py"),
+            Path("domains/github/ingest/user_events.py"),
             """
 from __future__ import annotations
 
@@ -214,7 +214,7 @@ def user_events(partition_date: str):
 """.lstrip(),
         )
 
-        out_file = Path("workflows/schemas/github.py")
+        out_file = Path("domains/github/schemas.py")
         _write(
             out_file,
             """
@@ -238,7 +238,7 @@ class RawUserEvents(PhloSchema):
                 "schema",
                 "generate",
                 "--from",
-                "workflows.ingestion.github.user_events:user_events",
+                "domains.github.ingest.user_events:user_events",
                 "--domain",
                 "github",
                 "--update",

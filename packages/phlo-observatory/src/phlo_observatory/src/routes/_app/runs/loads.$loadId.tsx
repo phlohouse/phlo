@@ -1,6 +1,6 @@
 /** One load of many days, on a page of its own. */
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { useJobName } from '@/components/pipelines/job-name'
+import { useJobName } from '@/components/jobs/job-name'
 import { getBackfill } from '@/lib/data/api/activity'
 import { partsWords } from '@/lib/backfills'
 import { useRefresh } from '@/lib/use-refresh'

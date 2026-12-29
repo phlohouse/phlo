@@ -12,9 +12,9 @@ Three structurally independent domain projects live in ONE phlo project:
 
 | Domain | Ingestion | Own dbt project |
 |---|---|---|
-| sales | CRM deal snapshot, merge by `deal_id` | `workflows/sales/transforms/dbt` (`sales_domain`) |
-| finance | invoice stream, append, day-partitioned | `workflows/finance/transforms/dbt` (`finance_domain`) |
-| operations | incident upserts, merge by `incident_id` | `workflows/operations/transforms/dbt` (`operations_domain`) |
+| sales | CRM deal snapshot, merge by `deal_id` | `domains/sales/transform/dbt` (`sales_domain`) |
+| finance | invoice stream, append, day-partitioned | `domains/finance/transform/dbt` (`finance_domain`) |
+| operations | incident upserts, merge by `incident_id` | `domains/operations/transform/dbt` (`operations_domain`) |
 
 Each project has a unique project name, its own `profiles/profiles.yml`
 (trino/iceberg/raw), its own `selectors.yml`, and one model. All three parse
@@ -31,13 +31,13 @@ Observed output (abridged, deterministic):
 
 ```text
 Discovered dbt projects (3):
-  - workflows/finance/transforms/dbt (project: finance_domain)
-  - workflows/operations/transforms/dbt (project: operations_domain)
-  - workflows/sales/transforms/dbt (project: sales_domain)
+  - domains/finance/transform/dbt (project: finance_domain)
+  - domains/operations/transform/dbt (project: operations_domain)
+  - domains/sales/transform/dbt (project: sales_domain)
 
-Default activation (no DBT_PROJECT_DIR): workflows/finance/transforms/dbt ACTIVE
+Default activation (no DBT_PROJECT_DIR): domains/finance/transform/dbt ACTIVE
 Explicit activation via DBT_PROJECT_DIR (one at a time only):
-  - DBT_PROJECT_DIR=workflows/sales/transforms/dbt -> ACTIVE
+  - DBT_PROJECT_DIR=domains/sales/transform/dbt -> ACTIVE
 Verdict: single-active-project runtime; 2 of 3 discovered projects remain inert.
 
 Note: the excerpt above is abridged for readability; run the probe script for
@@ -51,15 +51,15 @@ operations, sales.
    not the limitation.
 2. **Activation picks exactly one.** `get_dbt_project_dir()` resolves:
    (a) `DBT_PROJECT_DIR` env var if set; (b) otherwise the FIRST element of
-   the discovered list; (c) otherwise the default `workflows/transforms/dbt`.
+   the discovered list; (c) otherwise the default `dbt`.
    With no env var, this example defaults to
-   `workflows/finance/transforms/dbt` purely because it sorts first.
+   `domains/finance/transform/dbt` purely because it sorts first.
 3. **There is no shallowest-path rule in discovery.**
    `find_dbt_projects` orders `rglob("dbt_project.yml")` hits lexicographically.
    The separate runtime path (`phlo_dbt.settings.DbtSettings.dbt_project_path`)
    sorts by `(len(parts), str(path))`, i.e. shallowest-then-alphabetical. The
    two implementations agree here only because all three candidates sit at
-   equal depth; nested layouts (e.g. `workflows/teams/east/sales/...`) would
+   equal depth; nested layouts (e.g. `domains/teams/east/sales/...`) would
    make them disagree. Two tie-breaking rules for one concept is itself a
    federation hazard.
 4. **The inactive projects stay valid but inert.** `finance_domain` and
@@ -133,6 +133,6 @@ operations, sales.
   which both halves compile together. Revisit after items 1 and 3 ship.
 - End-to-end build evidence for finance/operations models: they remain
   valid-but-inactive artifacts; the integrator can build sales end to end via
-  `DBT_PROJECT_DIR=workflows/sales/transforms/dbt`, but no container-free
+  `DBT_PROJECT_DIR=domains/sales/transform/dbt`, but no container-free
   harness exists here to build all three without running the platform twice
   with different activation settings.

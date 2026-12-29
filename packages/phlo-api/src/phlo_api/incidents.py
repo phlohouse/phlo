@@ -630,7 +630,7 @@ def _authorize(
 def _pin_query(
     cur: Any, request: Request, incident_id: str, env: Environment, query_id: str
 ) -> bool:
-    _authorize(request, "dataset.query", "project")
+    _authorize(request, "table.query", "project")
     cur.execute(
         """SELECT nessie_ref,engine,statement_sha256,result_sha256,provider_query_id
            FROM phlo.query_execution WHERE query_id=%s AND env=%s AND actor=%s""",

@@ -7,4 +7,4 @@
 ### Fixed
 - observatory: a table whose limit comes from an incident policy or the settings shows that limit
 - observatory: Query shows a table as late by the limit of its own
-- phlo: `phlo governance`, `phlo dataset` and the Datasets page know the owner that a SQL model names, for a table whose declaration names none
+- phlo: `phlo governance`, `phlo products` and the Data products page know the owner that a SQL model names, for a table whose declaration names none

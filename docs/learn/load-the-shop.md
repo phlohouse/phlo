@@ -47,9 +47,9 @@ One row is one payment. `payment_id` tells them apart. That is all you need to k
 
 ## 2. Load the first file
 
-Your own code goes in the folder `workflows`. The file you make now is also called `shop.py`, but it is another file than the script in the top folder: this one holds your loads.
+Your own code goes in the folder `pipelines`. The file you make now is also called `shop.py`, but it is another file than the script in the top folder: this one holds your loads.
 
-Create `workflows/ingestion/shop.py`:
+Create `domains/shop/ingest/shop.py`:
 
 ```python
 """Loads from the shop's database and from the payment company's files."""
@@ -83,7 +83,7 @@ def payments(partition_date: str):
 Now load the file of 3 March:
 
 ```bash
-uv run phlo materialize dlt_payments --partition 2025-03-03
+uv run phlo run dlt_payments --partition 2025-03-03
 ```
 
 ```text
@@ -91,7 +91,7 @@ Run 06224b03 for 2025-03-03: 1 asset
   dlt_payments: started
   dlt_payments: done (17 rows, 1 check)
 
-Successfully materialized dlt_payments
+Successfully ran dlt_payments
 ```
 
 And ask the table a question:
@@ -112,14 +112,14 @@ You have a lakehouse with one table in it. Look at the code again, now that you 
 - **`Payment`** says what a row looks like: its columns and their types.
 - **`@phlo.ingest.dlt(...)`** makes it something that Phlo can run. It saves the rows in the table `raw.payments`. `group` says which domain the table is in, here the shop, and `owner` says which team to ask about it.
 
-A function like this is called an *asset*. Phlo names this one `dlt_payments`, after dlt, the library that saves the rows. To *materialise* an asset is to run it and save the result.
+A function like this is called an *asset*. Phlo names this one `dlt_payments`, after dlt, the library that saves the rows. To *run* an asset is to do what it says and save the result.
 
 ## 3. Load it again
 
 The table has 17 payments. Load the same day once more. Before you count, think about what you expect:
 
 ```bash
-uv run phlo materialize dlt_payments --partition 2025-03-03
+uv run phlo run dlt_payments --partition 2025-03-03
 uv run phlo duckdb query "select count(*) as payments from raw.payments"
 ```
 
@@ -137,7 +137,7 @@ This matters more than it seems. One day a load will fail at night, and you want
 Now cause a problem. Open `source/payments/2025-03-04.csv` in your editor, put a minus sign in front of the first amount, and save it. Then load that day:
 
 ```bash
-uv run phlo materialize dlt_payments --partition 2025-03-04
+uv run phlo run dlt_payments --partition 2025-03-04
 uv run phlo duckdb query "select payment_id, amount from raw.payments where amount < 0"
 ```
 
@@ -148,7 +148,7 @@ PAY-6201    -52.0
 
 Nothing failed. You now have a payment of less than nothing, and it makes your total too low. Phlo did what you asked: you said that an amount is a number, and this is a number.
 
-So say what you really mean. Change `Payment` in `workflows/ingestion/shop.py` to:
+So say what you really mean. Change `Payment` in `domains/shop/ingest/shop.py` to:
 
 ```python
 class Payment(pa.DataFrameModel):
@@ -162,11 +162,11 @@ class Payment(pa.DataFrameModel):
 `gt=0` means greater than zero, and `isin` lists the values that are allowed. Load the day again:
 
 ```bash
-uv run phlo materialize dlt_payments --partition 2025-03-04
+uv run phlo run dlt_payments --partition 2025-03-04
 ```
 
 ```text
-Did not materialize dlt_payments
+Did not finish dlt_payments
   dlt_payments: PanderaContractValidationError: Pandera contract validation failed: 1 of 22 rows failed: amount is not more than 0 (1) (not retried: the same input fails the same way on every attempt)
 ```
 
@@ -175,7 +175,7 @@ This time the load fails and tells you why. It does so *before* it saves anythin
 Take the minus sign out again and load the day once more. The right row replaces the wrong one, because it has the same id:
 
 ```bash
-uv run phlo materialize dlt_payments --partition 2025-03-04
+uv run phlo run dlt_payments --partition 2025-03-04
 uv run phlo duckdb query "select count(*) as payments, min(amount) as smallest from raw.payments"
 ```
 
@@ -191,7 +191,7 @@ Write a rule only for what must *always* be true. "An amount is above zero" is s
 You do not have to type each day:
 
 ```bash
-uv run phlo materialize dlt_payments --partition-range 2025-03-03..2025-03-09
+uv run phlo run dlt_payments --partition-range 2025-03-03..2025-03-09
 uv run phlo duckdb query "select count(*) as payments, sum(amount) as amount from raw.payments"
 ```
 
@@ -206,7 +206,7 @@ Loading days that are in the past is called a *backfill*. Two of these days were
 
 The other source is the shop's own database. The function has to run a query now, and not read a file. Everything around it stays the same.
 
-Replace the top of `workflows/ingestion/shop.py` with:
+Replace the top of `domains/shop/ingest/shop.py` with:
 
 ```python
 """Loads from the shop's database and from the payment company's files."""
@@ -233,7 +233,7 @@ Before you write the next one, there is a question to answer. Which orders belon
 - On Tuesday a customer orders a kettle. You load Tuesday.
 - On Friday the kettle comes back. The shop changes the status of *Tuesday's* order to `returned`.
 
-If you load by the day an order was *placed*, you never look at Tuesday again, and your revenue stays too high for ever. So load by the day an order was last *changed*. The shop keeps that in `updated_at`. Add to `workflows/ingestion/shop.py`:
+If you load by the day an order was *placed*, you never look at Tuesday again, and your revenue stays too high for ever. So load by the day an order was last *changed*. The shop keeps that in `updated_at`. Add to `domains/shop/ingest/shop.py`:
 
 ```python
 class Order(pa.DataFrameModel):
@@ -259,7 +259,7 @@ def orders(partition_date: str):
 Load one day and look at it:
 
 ```bash
-uv run phlo materialize dlt_orders --partition 2025-03-05
+uv run phlo run dlt_orders --partition 2025-03-05
 uv run phlo duckdb query "select order_id, status, ordered_at, updated_at from raw.orders order by order_id limit 3"
 ```
 
@@ -278,7 +278,7 @@ Phlo calls such a day a *partition*. [Partitioning and small files](../concepts/
 
 The database has one row per customer. When Ada moves from Leeds to York, the shop overwrites her city. After that, nobody can tell that her orders in March came from Leeds, unless you kept it.
 
-So do not save *customers*. Save *versions of customers*. Add to `workflows/ingestion/shop.py`:
+So do not save *customers*. Save *versions of customers*. Add to `domains/shop/ingest/shop.py`:
 
 ```python
 class Customer(pa.DataFrameModel):
@@ -313,7 +313,7 @@ Three things are new here:
 Load the customers and look:
 
 ```bash
-uv run phlo materialize dlt_customers
+uv run phlo run dlt_customers
 uv run phlo duckdb query "select customer_id, name, email, city from raw.customers limit 3"
 ```
 
@@ -328,7 +328,7 @@ Your codes will differ. They are made with a secret key, so that nobody can find
 
 ## 8. Load the last two tables
 
-The products and the items in each order are left. You have seen everything in this code before, so read it and check that you know what each line does. Add to `workflows/ingestion/shop.py`:
+The products and the items in each order are left. You have seen everything in this code before, so read it and check that you know what each line does. Add to `domains/shop/ingest/shop.py`:
 
 ```python
 class Product(pa.DataFrameModel):
@@ -380,7 +380,7 @@ def order_items(partition_date: str):
 All five loads are in the group `shop`, so you can run them together. First ask what the command would do, without doing it:
 
 ```bash
-uv run phlo materialize --select group:shop --partition-range 2025-03-03..2025-03-09 --dry-run
+uv run phlo run --select group:shop --partition-range 2025-03-03..2025-03-09 --dry-run
 ```
 
 ```text
@@ -396,7 +396,7 @@ Dry run - would build:
 Customers and products have no days, so they are loaded once. The rest is loaded once for each day. Run it:
 
 ```bash
-uv run phlo materialize --select group:shop --partition-range 2025-03-03..2025-03-09
+uv run phlo run --select group:shop --partition-range 2025-03-03..2025-03-09
 ```
 
 It takes less than a minute. Then check the result against the source:
@@ -420,9 +420,10 @@ The shop has 136 orders and so do you. Always do a check like this after a first
 shop/
 ├── shop.py          makes up the data
 ├── source/          the data it made
-└── workflows/
-    └── ingestion/
-        └── shop.py  your five loads
+└── domains/
+    └── shop/
+        └── ingest/
+            └── shop.py  your five loads
 ```
 
 You wrote about 130 lines, and most of them say what a row looks like. You did not write how to save a table, how to replace a row, or how to check a value.

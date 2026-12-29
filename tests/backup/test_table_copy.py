@@ -220,7 +220,7 @@ def _setup_stack(
     _write(proj / "phlo.yaml", "name: shop\n")
     _write(proj / ".phlo/.env", "POSTGRES_PASSWORD=live-pg\n")
     _write(proj / ".phlo/.gitignore", ".env\n")
-    _write(proj / "workflows/orders.py", "rows = 1\n")
+    _write(proj / "domains/orders.py", "rows = 1\n")
 
     deps = {
         "tls-setup": {"condition": "service_completed_successfully"},
@@ -612,7 +612,7 @@ def test_open_keeps_env_refs_mode_0600_and_drops_personal_compose(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     proj = tmp_path / "shop"
-    env_p, orders = str(proj / ".phlo/.env"), str(proj / "workflows/orders.py")
+    env_p, orders = str(proj / ".phlo/.env"), str(proj / "domains/orders.py")
     pg_env = {"PG": "${POSTGRES_PASSWORD}", "EX": "${STORE_SECRET:?x}"}
     svc = {
         "postgres": {

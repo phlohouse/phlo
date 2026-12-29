@@ -52,10 +52,10 @@ class RowAssetRequest:
 
 
 @dataclass(frozen=True)
-class WorkflowFinding:
-    """One problem or suggestion from checking an ingestion workflow file.
+class PipelineFinding:
+    """One problem or suggestion from checking an ingestion pipeline file.
 
-    ``error`` makes the workflow invalid; ``warning`` is worth a look but does
+    ``error`` makes the pipeline invalid; ``warning`` is worth a look but does
     not block it.
     """
 
@@ -69,11 +69,11 @@ class WorkflowFinding:
 
 
 @dataclass(frozen=True)
-class IngestionWorkflow:
-    """The assets one workflow file defined with one ingestion provider.
+class IngestionPipeline:
+    """The assets one pipeline file defined with one ingestion provider.
 
     Shared validation imports the file once and hands each provider only the
-    assets it registered, so a provider can check its own workflows without
+    assets it registered, so a provider can check its own pipelines without
     importing the file again.
     """
 
@@ -171,8 +171,8 @@ class IngestionProviderPlugin(Plugin, ABC):
         """
         raise NotImplementedError(f"{self.metadata.name} cannot load rows from Python")
 
-    def check_workflow(self, workflow: IngestionWorkflow) -> Iterable[WorkflowFinding]:
-        """Check the assets a workflow file defined with this provider.
+    def check_pipeline(self, pipeline: IngestionPipeline) -> Iterable[PipelineFinding]:
+        """Check the assets a pipeline file defined with this provider.
 
         Optional. Shared validation has already imported the file, found these
         assets and checked what every provider has in common (cron

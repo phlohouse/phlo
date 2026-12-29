@@ -15,6 +15,6 @@ MonitorCliPlugin = cli_command_plugin_class(
     name="monitor",
     version="0.1.0",
     plugin_api=">=1.0,<2",
-    description="phlo monitor: watch services, assets, pipelines and runs live",
+    description="phlo monitor: watch services, assets, jobs and runs live",
     commands=[monitor_cmd],
 )

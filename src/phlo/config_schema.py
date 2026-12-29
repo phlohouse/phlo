@@ -133,14 +133,14 @@ class WapConfig(BaseModel):
     """Project-level Write-Audit-Publish launch configuration.
 
     WAP is deliberately a project policy rather than a per-invocation switch:
-    enabling it makes every Phlo materialize or backfill launch branch-first.
+    enabling it makes every phlo run or backfill branch-first.
     """
 
     model_config = ConfigDict(extra="forbid")
 
     enabled: bool = Field(
         default=False,
-        description="Launch materialize and backfill runs through the WAP GraphQL lifecycle.",
+        description="Launch runs and backfills through the WAP GraphQL lifecycle.",
     )
     require_candidate_bound_checks: bool = Field(
         default=False,

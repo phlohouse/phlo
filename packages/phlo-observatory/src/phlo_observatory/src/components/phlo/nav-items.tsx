@@ -30,7 +30,7 @@ export type NavPage = {
     | '/terminal'
     | '/runs'
     | '/incidents'
-    | '/pipelines'
+    | '/jobs'
     | '/logs'
     | '/services'
     | '/system-health'
@@ -76,7 +76,7 @@ const areas: Array<NavArea> = [
     label: 'Data',
     Icon: DatabaseIcon,
     pages: [
-      { label: 'Tables', to: '/assets', covers: ['/datasets', '/file-tables'] },
+      { label: 'Tables', to: '/assets', covers: ['/file-tables'] },
       { label: 'Sources', to: '/sources', covers: ['/workbooks'] },
       {
         label: 'Data products',
@@ -109,7 +109,7 @@ const areas: Array<NavArea> = [
     pages: [
       { label: 'All runs', to: '/runs' },
       { label: 'Incidents', to: '/incidents' },
-      { label: 'Jobs and schedules', to: '/pipelines' },
+      { label: 'Jobs and schedules', to: '/jobs' },
       { label: 'Logs', to: '/logs' },
     ],
   },

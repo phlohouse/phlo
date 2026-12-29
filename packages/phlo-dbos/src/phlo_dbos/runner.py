@@ -15,7 +15,7 @@ def _could_not_load(store: Store, launch_id: str, job: str, error: Exception) ->
     """End a launch whose project cannot be imported, which no resume would mend."""
     from phlo_dbos import reporting
 
-    message = f"The workflows could not be loaded: {error}"
+    message = f"The pipelines could not be loaded: {error}"
     click.echo(f"[{job}] {message}", err=True)
     reporting.launch_given_up(store, launch_id, message)
     return 1

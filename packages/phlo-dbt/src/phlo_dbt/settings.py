@@ -92,7 +92,7 @@ def _resolve_project_path(value: str) -> Path:
 
 
 def _discover_dbt_project_paths(root: Path) -> list[Path]:
-    """Return discovered dbt projects under workflows/ in canonical order.
+    """Return discovered dbt projects under domains/ in canonical order.
 
     Delegates to ``phlo_dbt.discovery.find_dbt_projects`` so settings and
     discovery share one ordering rule (shallowest-then-alphabetical).
@@ -197,7 +197,7 @@ class DbtSettings(BaseConfig):
     )
 
     dbt_project_dir: str = Field(
-        default="workflows/transforms/dbt",
+        default="dbt",
         description="Folder of the dbt project.",
     )
     dbt_project_dirs: str = Field(
@@ -260,7 +260,7 @@ class DbtSettings(BaseConfig):
         The first configured multi-project dir wins when ``dbt_project_dirs``
         is set. Otherwise, auto-discovery only applies when the default
         directory is configured and does not exist on disk: the shallowest
-        dbt project under workflows/ wins, while an explicitly configured
+        dbt project under domains/ wins, while an explicitly configured
         custom path is returned as-is even if missing. When discovery finds
         several projects, the first is activated and the rest logged loudly.
         """
@@ -268,7 +268,7 @@ class DbtSettings(BaseConfig):
         if configured_dirs:
             return _resolve_project_path(configured_dirs[0])
         configured_path = _resolve_project_path(self.dbt_project_dir)
-        if self.dbt_project_dir != "workflows/transforms/dbt" or configured_path.exists():
+        if self.dbt_project_dir != "dbt" or configured_path.exists():
             return configured_path
         discovered = _discover_dbt_project_paths(_project_root())
         activated = discovered[0] if discovered else configured_path
@@ -298,7 +298,7 @@ class DbtSettings(BaseConfig):
         differs from the configured default directory, its own profiles/
         subdirectory is used instead of the default location.
         """
-        if self.dbt_project_dir == "workflows/transforms/dbt":
+        if self.dbt_project_dir == "dbt":
             discovered_project = self.dbt_project_path
             if discovered_project != _resolve_project_path(self.dbt_project_dir):
                 return discovered_project / "profiles"

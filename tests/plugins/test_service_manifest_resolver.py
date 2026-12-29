@@ -92,7 +92,7 @@ def test_resolver_loads_plugin_manifest_and_companion_files(
         encoding="utf-8",
     )
     (package_dir / "worker-code.yaml").write_text(
-        "name: worker-code\ndescription: Workflow code\nimage: busybox\ndefault: true\n",
+        "name: worker-code\ndescription: Pipeline code\nimage: busybox\ndefault: true\n",
         encoding="utf-8",
     )
 

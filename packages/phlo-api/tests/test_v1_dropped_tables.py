@@ -43,9 +43,9 @@ def undone(monkeypatch) -> list[dict]:
 def client(monkeypatch, tmp_path, data_access, undone):
     """For an analyst who may query ``gold`` and ``raw``, and change ``gold``."""
     rules = (
-        ("analyst", "dataset.query", "gold.*"),
-        ("analyst", "dataset.query", "raw.*"),
-        ("analyst", "dataset.write", "gold.*"),
+        ("analyst", "table.query", "gold.*"),
+        ("analyst", "table.query", "raw.*"),
+        ("analyst", "table.write", "gold.*"),
     )
     monkeypatch.setenv(
         "PHLO_V1_ENVIRONMENTS",

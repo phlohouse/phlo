@@ -154,7 +154,7 @@ Everything else stays as it was. Make one more day and load it:
 
 ```bash
 uv run python shop.py trade 2025-03-21
-uv run phlo materialize --select "*" --partition 2025-03-21
+uv run phlo run --select "*" --partition 2025-03-21
 ```
 
 This takes a minute or two, where it took seconds before. For each table, Phlo asks MotherDuck several times what is there and what changed, and every question travels over the internet. In our test, a day took 90 to 150 seconds instead of 20, and a query took 3 to 8 seconds longer. The extra time depends much more on how many tables you have than on how big they are.

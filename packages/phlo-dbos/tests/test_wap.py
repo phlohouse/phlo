@@ -253,7 +253,7 @@ def test_the_worker_takes_what_the_observatory_asked_for(shop, lake, asset, writ
     [launch] = shop.store.unfinished()
     assert launch["origin"] == "observatory" and wap.logical_run_id(launch) == name
     assert launch["plan"]["tags"]["team"] == "sales"
-    assert said == ["materialize: starting a"]
+    assert said == ["run: starting a"]
     wap.take_requests(shop.store, shop.project, said.append)
     assert len(shop.store.unfinished()) == 1
 
@@ -317,7 +317,7 @@ def commands(shop, monkeypatch):
     before = {number: signal.getsignal(number) for number in (signal.SIGINT, signal.SIGTERM)}
 
     def phlo(*arguments):
-        return CliRunner().invoke(cli.materialize, list(arguments))
+        return CliRunner().invoke(cli.run_assets, list(arguments))
 
     yield phlo
     for number, handler in before.items():

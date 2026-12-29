@@ -2,7 +2,7 @@
 #
 # This directory is owned by the local runner (`source_to_report.dbt`). It is
 # deliberately outside the dbt project: Phlo generates its own Trino profile in
-# `workflows/transforms/dbt/profiles` on the full stack, and the two must not
+# `dbt/profiles` on the full stack, and the two must not
 # overwrite each other.
 phlo:
   target: duckdb_local

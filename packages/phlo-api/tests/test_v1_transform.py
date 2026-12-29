@@ -54,12 +54,12 @@ def _node() -> dict[str, Any]:
             {
                 "__typename": "TextMetadataEntry",
                 "label": "transform_path",
-                "text": "transforms/customer_dimension.sql",
+                "text": "domains/customer360/transform/customer360/customer_dimension.sql",
             },
             {
                 "__typename": "TextMetadataEntry",
                 "label": "transform_workspace",
-                "text": "/app/project/workflows/transforms/native",
+                "text": "/app/project/analytics/native",
             },
             {"__typename": "JsonMetadataEntry", "label": "transform_tags", "jsonString": "[]"},
             {"__typename": "JsonMetadataEntry", "label": "transform_sources", "jsonString": "[]"},
@@ -241,7 +241,7 @@ def test_transform_endpoint_aggregates_models(monkeypatch: pytest.MonkeyPatch) -
     assert payload["model_count"] == 1
     assert payload["test_count"] == 1
     assert payload["source_count"] == 0
-    assert payload["workspace"] == "/app/project/workflows/transforms/native"
+    assert payload["workspace"] == "/app/project/analytics/native"
     assert payload["models"][0]["asset_id"] == "customer_dimension"
     assert payload["models"][0]["tests"] == [
         "customer360.customer_dimension.generated.not_null_canonical_email"

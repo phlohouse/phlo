@@ -82,12 +82,12 @@ dlt_events
       └─ error ConnectionError: vendor API refused the connection: HTTP 503
 
 Cause  ConnectionError: vendor API refused the connection: HTTP 503
-       raised at workflows/ingestion/events.py:22 in events during extract
+       raised at domains/events/ingest/events.py:22 in events during extract
        the same error on all 2 attempts
        did not run: validate, write
 ```
 
-`phlo materialize` prints the same lines while the run is going, and the tree when it fails.
+`phlo run` prints the same lines while the run is going, and the tree when it fails.
 
 To add lines of your own, call `print` or `phlo.log("fetched page", page=3)` in your code. They appear under the stage that wrote them.
 
@@ -137,7 +137,7 @@ dlt_events has failed since 2026-12-10 02:00 (1 attempt in the last run, 1 run).
 
   Next      phlo logs --run 0f67cf3f         the full run
             phlo logs --run 0f67cf3f --diff  against the last good run
-            phlo materialize dlt_events      try again
+            phlo run dlt_events      try again
 ```
 
 **Cause** is the error itself. **Probably** is a guess, from what was different compared with earlier good runs. If there are no good runs yet, there is no guess.
@@ -269,10 +269,10 @@ uv run phlo lineage inspect dlt_events --direction downstream
 Run the failed asset again for its exact partition:
 
 ```bash
-uv run phlo materialize dlt_events --partition 2025-01-15
+uv run phlo run dlt_events --partition 2025-01-15
 ```
 
-The run prints each stage as it happens, and the full tree if it fails. A run that works ends with `Successfully materialized dlt_events`. [Recover a failed run](recover-a-failed-run.md) covers when it is safe to repeat a run, and how to repeat many days.
+The run prints each stage as it happens, and the full tree if it fails. A run that works ends with `Successfully ran dlt_events`. [Recover a failed run](recover-a-failed-run.md) covers when it is safe to repeat a run, and how to repeat many days.
 
 ## 7. Look in the browser
 
@@ -392,7 +392,7 @@ The list covers the last 7 days. [Turn alerts on](send-alerts.md#in-observatory)
 | A partition is refused | Use `--partition YYYY-MM-DD`, with a date the asset covers. Leave it out for an asset that has no partitions. |
 | Validation failed | `phlo why` names the column and the rule. Fix the data or [the rule](add-quality-checks.md). |
 | `Catalog ... not found` in a query | Name the catalog: `iceberg.raw.events`, not `raw.events`. |
-| A schedule, or Dagster's own page, still uses the old code | `phlo services restart --service dagster-code`. `phlo materialize` always uses the new code. |
+| A schedule, or Dagster's own page, still uses the old code | `phlo services restart --service dagster-code`. `phlo run` always uses the new code. |
 | A new asset does not appear | `phlo doctor`, then `phlo logs --all dagster-code --lines 50` for an import error. |
 
 ## Related
@@ -400,7 +400,7 @@ The list covers the last 7 days. [Turn alerts on](send-alerts.md#in-observatory)
 - [Pages of Observatory](../reference/observatory-pages.md).
 - [Recover a failed run](recover-a-failed-run.md).
 - [Send alerts](send-alerts.md) to hear about a failure without looking.
-- [Test a project](test-a-project.md) for repeatable workflow checks.
+- [Test a project](test-a-project.md) for repeatable pipeline checks.
 - [Add quality checks](add-quality-checks.md) for validation failures.
 - [Evidence, audit, and compliance](../concepts/evidence-audit-and-compliance.md) for run records and evidence packs.
 - [Add observability](add-observability.md) for telemetry, logs, metrics, and alerts.

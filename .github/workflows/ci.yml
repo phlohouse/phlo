@@ -52,6 +52,7 @@ jobs:
           python3 scripts/check_markdown_links.py
           python3 -m scripts.docs_diagrams --check
           python3 scripts/check_adr_index.py
+          python3 scripts/check_vocabulary.py
 
       - name: Lint workflows with actionlint
         run: make actionlint

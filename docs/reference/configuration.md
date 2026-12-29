@@ -95,7 +95,7 @@ Files in `access/tables/` need no `include`. They hold only the rules about [who
 | Choose what agents may do without a person | [`agents`](#agents) | [Let an agent work](../guides/let-agents-ask.md) |
 | Let notebooks reach the network | [`notebooks`](#notebooks) | [Use notebooks](../guides/use-notebooks.md) |
 | Open a terminal from Observatory | [`terminal`](#terminal) | [Monitor and debug](../guides/monitor-and-debug.md#open-a-terminal-in-the-browser) |
-| Give your own workflows settings | [`settings`, `workflows`](#settings-and-workflows) | |
+| Give your own pipelines settings | [`settings`, `pipelines`](#settings-and-pipelines) | |
 | Name several environments, such as staging and production | [`environments`](#environments) | |
 
 ## Project
@@ -136,15 +136,15 @@ capabilities:
 
 `phlo init` writes this for the stack you chose. See [Plugins and capabilities](../concepts/plugins-and-capabilities.md).
 
-### `settings` and `workflows`
+### `settings` and `pipelines`
 
-Settings of your own, for your workflow code to read:
+Settings of your own, for your pipeline code to read:
 
 | Key | Who gets it |
 | --- | --- |
-| `settings` | Every workflow. |
-| `settings.<name>` | Workflows that ask for the name `<name>`. |
-| `workflows.<name>.settings` | The same workflows. It wins over the two above. |
+| `settings` | Every pipeline. |
+| `settings.<name>` | Pipelines that ask for the name `<name>`. |
+| `pipelines.<name>.settings` | The same pipelines. It wins over the two above. |
 
 An environment variable called `PHLO_SETTINGS__<SETTING>` or `PHLO_SETTINGS__<NAME>__<SETTING>` wins over `phlo.yaml`. The project's own environment files and secrets can also use the plain name of the setting. A shell cannot, because it has names such as `PATH` and `USER` of its own.
 
@@ -443,7 +443,7 @@ What an agent may do without a person, when it asks over MCP or the API. [Let an
 ```yaml
 agents:
   actions:
-    asset_materialize: auto
+    asset_run: auto
     branch_delete: never
 ```
 

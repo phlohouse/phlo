@@ -5,7 +5,7 @@
 ### Fixed
 - phlo: `phlo authz plan`, `sync` and `verify` accept the rules that phlo writes
 - phlo: a check that passed no longer shows as an error in a run's log
-- phlo-api: requests no longer fail now and then while the API reads the project's workflows again
+- phlo-api: requests no longer fail now and then while the API reads the project's pipelines again
 - phlo-api: a project that moved off containers no longer lists the ones it had
 - phlo-observatory: pages for administrators say so to everyone else, and no longer show an error
 - phlo-api: a token that names a scope is held to it also when its owner is in a group called `admin`

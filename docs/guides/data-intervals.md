@@ -18,7 +18,7 @@ id,updated_at,amount
 103,2025-01-15T00:00:00+00:00,15
 ```
 
-Describe the rows in `workflows/schemas/orders.py`. `PhloSchema` stores a `datetime` as a UTC timestamp:
+Describe the rows in `domains/orders/schemas.py`. `PhloSchema` stores a `datetime` as a UTC timestamp:
 
 ```python
 from datetime import datetime
@@ -34,7 +34,7 @@ class OrdersSchema(PhloSchema):
 
 ## 2. Load one interval at a time
 
-Save this as `workflows/ingestion/orders.py`:
+Save this as `domains/orders/ingest/orders.py`:
 
 ```python
 from datetime import timedelta
@@ -44,7 +44,7 @@ import pandas as pd
 import phlo
 from phlo.capabilities import DataInterval
 
-from workflows.schemas.orders import OrdersSchema
+from domains.orders.schemas import OrdersSchema
 
 
 @phlo.ingest.dlt(
@@ -73,8 +73,8 @@ Against a real source, put both times in the request: `?updated_from=...&updated
 ## 3. Run two days
 
 ```bash
-uv run phlo materialize dlt_orders --partition 2025-01-14
-uv run phlo materialize dlt_orders --partition 2025-01-15
+uv run phlo run dlt_orders --partition 2025-01-14
+uv run phlo run dlt_orders --partition 2025-01-15
 ```
 
 The output shows each interval, two hours longer than the day because of the lookback:
@@ -108,7 +108,7 @@ Add an order that belongs to the 14th but reaches the source only now:
 Run the 15th again. Its interval starts at 22:00 on the 14th, so the order is picked up:
 
 ```bash
-uv run phlo materialize dlt_orders --partition 2025-01-15
+uv run phlo run dlt_orders --partition 2025-01-15
 ```
 
 Choose a lookback longer than your source is usually late. Records that arrive later than that need the older day to be run again:

@@ -143,7 +143,7 @@ func short(id string) string {
 	return id
 }
 
-// pipelineLabel writes a pipeline's orchestrator status as people read it.
+// jobStateLabel writes a job's orchestrator status as people read it.
 func statusWord(s string) string {
 	if s == "CANCELED" {
 		return "cancelled"

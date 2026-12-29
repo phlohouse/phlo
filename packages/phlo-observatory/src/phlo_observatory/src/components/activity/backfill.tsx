@@ -1,7 +1,7 @@
 /** A load of many days: how far it is, how each day went, and stopping all of it. */
 import * as React from 'react'
 import { Link, useRouter } from '@tanstack/react-router'
-import { useJobName } from '@/components/pipelines/job-name'
+import { useJobName } from '@/components/jobs/job-name'
 import {
   doneWords,
   leftWords,

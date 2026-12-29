@@ -188,7 +188,7 @@ import numpy as np
 import phlo
 import pyarrow as pa
 
-from workflows.schemas.crash import CrashEventSchema
+from domains.crash.schemas import CrashEventSchema
 
 ROWS_PER_PARTITION = {rows}
 BATCH_ROWS = 100_000
@@ -242,10 +242,10 @@ def {APPROVED_TABLE}(partition_date: str) -> object:
 
 def write_workload(project_dir: Path, rows: int) -> None:
     """Write the schema, the ingestion assets and the query probe into a project."""
-    workflows = project_dir / "workflows"
+    pipelines = project_dir / "domains"
     write = envelope._write_text
-    write(workflows / "schemas" / "crash.py", schema_module())
-    package = workflows / "ingestion" / "crash"
+    write(pipelines / "crash" / "schemas.py", schema_module())
+    package = pipelines / "crash" / "ingest"
     write(package / "__init__.py", '"""Crash test ingestion assets."""\n')
     write(package / f"{TABLE}.py", events_module(rows))
     write(project_dir / envelope.PROBE_PATH, envelope.PROBE)
@@ -419,7 +419,7 @@ class Stack:
                 time.sleep(5)
 
     def ingest_argv(self, table: str, partition: str) -> list[str]:
-        """Return the exact command ``phlo materialize`` runs, with file rotation on."""
+        """Return the exact command ``phlo run`` runs, with file rotation on."""
         result = self.phlo(
             ["materialize", f"dlt_{table}", "--partition", partition, "--dry-run", "--json"],
             timeout=120,
@@ -495,7 +495,7 @@ class Stack:
         return f"{uid}:{gid}" if uid and gid else None
 
     def launch_wap(self, table: str, partition: str) -> tuple[str, str]:
-        """Launch a WAP run as ``phlo materialize`` does in the orchestration container.
+        """Launch a WAP run as ``phlo run`` does in the orchestration container.
 
         Returns its logical run ID and audit branch.
         """
@@ -511,7 +511,7 @@ class Stack:
                 f"DATA_WRITER__FILE_MAX_ITEMS={FILE_MAX_ITEMS}",
                 self.container("dagster"),
                 "phlo",
-                "materialize",
+                "run",
                 f"dlt_{table}",
                 "--partition",
                 partition,

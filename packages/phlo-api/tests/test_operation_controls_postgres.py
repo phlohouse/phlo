@@ -172,15 +172,15 @@ def test_process_death_keeps_target_fenced_until_evidence_resolution(apps, postg
         conn.close()
 
 
-def test_workflow_advisory_lock_and_rate_limit_cross_api_instances(apps):
+def test_pipeline_advisory_lock_and_rate_limit_cross_api_instances(apps):
     _, requests, results, entered, release = apps
-    requests[0].put(("/workflow", {"hold": True}))
+    requests[0].put(("/pipeline", {"hold": True}))
     assert entered.wait(10)
-    requests[1].put(("/workflow", {}))
+    requests[1].put(("/pipeline", {}))
     assert results[1].get(timeout=10) == (409, {"detail": {"error": "operation_in_progress"}})
     release.set()
     assert results[0].get(timeout=10)[0] == 200
-    requests[1].put(("/workflow", {}))
+    requests[1].put(("/pipeline", {}))
     assert results[1].get(timeout=10)[0] == 200
     for index in range(2):
         requests[index].put(("/rate", {"subject": "shared-principal"}))
@@ -459,12 +459,12 @@ def test_shared_claim_resolution_and_namespace_isolation(postgres_dsn):
     claimed, state, response = replica.claim_idempotency("resolved", "restore", "second")
     assert (claimed, state) == (False, "completed")
     assert json.loads(response) == {"restored": True}
-    with store.exclusion("workflow", "resource"):
-        with pytest.raises(OperationExclusionConflict), replica.exclusion("workflow", "resource"):
+    with store.exclusion("pipeline", "resource"):
+        with pytest.raises(OperationExclusionConflict), replica.exclusion("pipeline", "resource"):
             pytest.fail("independent connection bypassed the exclusion")
-        with other.exclusion("workflow", "resource"):
+        with other.exclusion("pipeline", "resource"):
             pass
-    with replica.exclusion("workflow", "resource"):
+    with replica.exclusion("pipeline", "resource"):
         pass
 
 

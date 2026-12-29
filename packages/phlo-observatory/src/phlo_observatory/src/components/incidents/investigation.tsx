@@ -1,7 +1,7 @@
 /** What phlo recorded when it noticed an incident, beside how the table is doing now. */
 import { Link } from '@tanstack/react-router'
 import { dayAndClock } from '@/lib/time'
-import { JobName } from '@/components/pipelines/job-name'
+import { JobName } from '@/components/jobs/job-name'
 import { sentence } from '@/lib/words'
 import { SchemaDecisions } from '@/components/incidents/schema-decisions'
 import { Facts } from '@/components/ui/facts'
@@ -227,7 +227,7 @@ export function Investigation({
             {jobs.map((job) => (
               <Link
                 key={job.id}
-                to="/pipelines/$jobName"
+                to="/jobs/$jobName"
                 params={{ jobName: job.id }}
                 search={{ env }}
                 className="font-mono text-[12.5px]"

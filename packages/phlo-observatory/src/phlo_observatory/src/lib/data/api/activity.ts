@@ -8,7 +8,7 @@ import {
   phloApi,
   query,
 } from './client'
-import { maintenanceSchema } from './pipelines'
+import { maintenanceSchema } from './jobs'
 
 const count = z.number().int().nonnegative()
 const seconds = z.number().nonnegative()

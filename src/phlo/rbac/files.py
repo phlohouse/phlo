@@ -51,8 +51,8 @@ from phlo.rbac.statements import (
 from phlo.yaml_reader import load_yaml
 
 ACTIONS: Mapping[Privilege, str] = {
-    "select": CanonicalAction.DATASET_QUERY.value,
-    "write": CanonicalAction.DATASET_WRITE.value,
+    "select": CanonicalAction.TABLE_QUERY.value,
+    "write": CanonicalAction.TABLE_WRITE.value,
 }
 _MAY: Mapping[Privilege, str] = {"select": "read", "write": "change"}
 _SUBJECTS = {"user": "users", "service": "services"}
@@ -158,7 +158,7 @@ def table_rules(
         for rule in rbac.policies.policies
         if held.intersection(rule.principal_roles)
         and fnmatch.fnmatch(ACTIONS[privilege], rule.action)
-        and fnmatch.fnmatch("dataset", rule.resource_type)
+        and fnmatch.fnmatch("table", rule.resource_type)
         and _covers(rule.resource_id_pattern, tables.pattern)
     ]
 
@@ -381,7 +381,7 @@ class _Editor:
                 "effect": "allow",
                 "principal": {"roles": [role]},
                 "action": ACTIONS[privilege],
-                "resource": {"type": "dataset", "id_pattern": tables.pattern},
+                "resource": {"type": "table", "id_pattern": tables.pattern},
             }
         )
         self.did.append(f"{role} may {_MAY[privilege]} {tables} now.")
@@ -391,7 +391,7 @@ class _Editor:
             resource = rule.get("resource") or {}
             return (
                 rule.get("action") == ACTIONS[privilege]
-                and resource.get("type", "*") in {"dataset", "*"}
+                and resource.get("type", "*") in {"table", "*"}
                 and _covers(tables.pattern, _tables_of(str(resource.get("id_pattern", "*"))))
             )
 

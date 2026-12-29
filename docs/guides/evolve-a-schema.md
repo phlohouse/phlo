@@ -2,7 +2,7 @@
 
 When your data gains, loses or renames a column, two things have to change: the schema file in your project, and the table. You edit the schema file. Phlo shows how the table differs and changes it when you say so.
 
-You need a project and a table. If the project has services, they have to run. This works for tables in Iceberg, DuckLake, ClickHouse and Delta, so on a lake, a puddle and a pond alike. The examples add and then rename a column of `raw.events`, whose schema is `EventsSchema` in `workflows/schemas/csv.py`. Put your own names in their place.
+You need a project and a table. If the project has services, they have to run. This works for tables in Iceberg, DuckLake, ClickHouse and Delta, so on a lake, a puddle and a pond alike. The examples add and then rename a column of `raw.events`, whose schema is `EventsSchema` in `domains/csv/schemas.py`. Put your own names in their place.
 
 ## Know which changes are safe
 
@@ -60,7 +60,7 @@ Nothing has changed yet.
 
 ```bash
 uv run phlo migrate schema apply raw.events
-uv run phlo materialize dlt_events --partition 2025-01-15
+uv run phlo run dlt_events --partition 2025-01-15
 ```
 
 The first command changes the table. The run uses the edited schema, and proves that the two agree. `phlo tables inspect raw.events` now lists `source`.

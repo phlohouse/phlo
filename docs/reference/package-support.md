@@ -29,7 +29,7 @@ Phlo intends to keep these working across 1.x releases. The release gates, golde
 | `phlo-dlt` | DLT ingestion engine capability plugin for Phlo | yes | core | 0.19.0 |
 | `phlo-iceberg` | Iceberg table-store capability plugin for Phlo | yes | core | 0.19.0 |
 | `phlo-minio` | MinIO service plugin for Phlo | yes | core | 0.19.0 |
-| `phlo-monitor` | The screen of `phlo monitor`: a live terminal view of a phlo lakehouse's services, assets, pipelines and runs | yes | core | 0.1.0 |
+| `phlo-monitor` | The screen of `phlo monitor`: a live terminal view of a phlo lakehouse's services, assets, jobs and runs | yes | core | 0.1.0 |
 | `phlo-nessie` | Nessie service plugin for Phlo | yes | core | 0.19.0 |
 | `phlo-oauth2-proxy` | oauth2-proxy service plugin for Phlo | yes | core | 0.19.0 |
 | `phlo-observatory` | Phlo Observatory - Data platform UI (bundled with phlo core) | yes | core | 0.20.0 |

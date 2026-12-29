@@ -55,27 +55,27 @@ from urllib.parse import urlsplit
 from phlo.capabilities import (
     EvidenceProfileContributionSpec,
     NamespaceResolverSpec,
-    WorkflowContributionMode,
-    WorkflowWizardContribution,
-    WorkflowWizardField,
+    PipelineContributionMode,
+    PipelineWizardContribution,
+    PipelineWizardField,
 )
-from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, WorkflowAuthoringSpec
+from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, PipelineAuthoringSpec
 from phlo.capabilities.support import IngestionSupport
 from phlo.plugins.base import (
     AssetProviderPlugin,
+    IngestionPipeline,
     IngestionProviderPlugin,
-    IngestionWorkflow,
+    PipelineFinding,
     PluginMetadata,
     RowAssetRequest,
-    WorkflowFinding,
 )
 
 
-def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
-    """Return provider-neutral workflow wizard contributions for DLT."""
+def get_pipeline_wizard_contributions() -> list[PipelineWizardContribution]:
+    """Return provider-neutral pipeline wizard contributions for DLT."""
 
     return [
-        WorkflowWizardContribution(
+        PipelineWizardContribution(
             id="dlt.rest-api-source",
             package="phlo-dlt",
             stage="source",
@@ -84,39 +84,39 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
             required_capabilities=["table_store"],
             optional_capabilities=["quality_backend"],
             fields=[
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="domain",
                     label="Domain",
                     required=True,
-                    description="Workflow domain, such as customers or billing.",
+                    description="Pipeline domain, such as customers or billing.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="table_name",
                     label="Table name",
                     required=True,
                     description="Destination table and generated asset name.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="unique_key",
                     label="Unique key",
                     required=True,
                     default="id",
                     description="Column used for merge/deduplication.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="api_base_url",
                     label="API base URL",
                     required=False,
                     secret=True,
                     description="Optional base URL; omit to leave a runtime placeholder.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="response_path",
                     label="Response path",
                     default="",
                     description="Optional JSON list path, such as recipes or data.items.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="pagination",
                     label="Pagination",
                     field_type="select",
@@ -124,7 +124,7 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
                     options=["none", "offset-limit", "page-number"],
                     description="Pagination strategy for list endpoints.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="auth",
                     label="Auth",
                     field_type="select",
@@ -132,41 +132,41 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
                     options=["none", "bearer-token", "api-key-header"],
                     description="Authentication shape to leave as a runtime placeholder.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="cron",
                     label="Schedule",
                     default="0 */1 * * *",
                     description="Cron schedule stored in the generated asset.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="fields",
                     label="Schema fields",
                     field_type="fields",
                     description="Additional fields as name:type entries.",
                 ),
             ],
-            modes={WorkflowContributionMode.PROPOSAL, WorkflowContributionMode.APPLY},
-            metadata={"generator": "phlo_dlt.scaffold.create_ingestion_workflow"},
+            modes={PipelineContributionMode.PROPOSAL, PipelineContributionMode.APPLY},
+            metadata={"generator": "phlo_dlt.scaffold.create_ingestion_pipeline"},
         ),
-        WorkflowWizardContribution(
+        PipelineWizardContribution(
             id="dlt.csv-table",
             package="phlo-dlt",
             stage="source",
             label="Upload a CSV file",
             description="A CSV file from your computer becomes a table. Up to 10 MB.",
             required_capabilities=["table_store"],
-            modes={WorkflowContributionMode.APPLY},
+            modes={PipelineContributionMode.APPLY},
             # Observatory works out the columns from the file instead of showing a form.
             metadata={"browser_flow": "csv-table"},
         ),
-        WorkflowWizardContribution(
+        PipelineWizardContribution(
             id="dlt.reviewed-csv-upload",
             package="phlo-dlt",
             stage="source",
             label="CSV file on a branch of its own",
             description="Load a CSV file where only you see it, for someone to review and merge.",
             required_capabilities=["table_store"],
-            modes={WorkflowContributionMode.APPLY},
+            modes={PipelineContributionMode.APPLY},
             # Observatory runs its upload and review flow instead of a field form.
             metadata={"browser_flow": "file-upload", "needs_branches": True},
         ),
@@ -279,11 +279,11 @@ class DLTIngestionProvider(IngestionProviderPlugin):
 
         return phlo_ingestion
 
-    def check_workflow(self, workflow: IngestionWorkflow) -> Iterable[WorkflowFinding]:
-        """Check the DLT functions a workflow file defines."""
-        from phlo_dlt.workflow_checks import check_dlt_workflow
+    def check_pipeline(self, pipeline: IngestionPipeline) -> Iterable[PipelineFinding]:
+        """Check the DLT functions a pipeline file defines."""
+        from phlo_dlt.pipeline_checks import check_dlt_pipeline
 
-        return check_dlt_workflow(workflow)
+        return check_dlt_pipeline(pipeline)
 
     def get_asset_retriever(self) -> Callable[[], list[Any]]:
         """Return the callable that lists registered ingestion assets."""
@@ -314,16 +314,16 @@ class DLTIngestionProvider(IngestionProviderPlugin):
             **dict(request.options),
         )
 
-    def get_workflow_wizard_contributions(self) -> list[WorkflowWizardContribution]:
-        """Return workflow wizard contributions exposed by DLT."""
-        return get_workflow_wizard_contributions()
+    def get_pipeline_wizard_contributions(self) -> list[PipelineWizardContribution]:
+        """Return pipeline wizard contributions exposed by DLT."""
+        return get_pipeline_wizard_contributions()
 
-    def get_workflow_authoring_providers(self) -> list[WorkflowAuthoringSpec]:
-        """Return workflow authoring capabilities exposed by DLT."""
+    def get_pipeline_authoring_providers(self) -> list[PipelineAuthoringSpec]:
+        """Return pipeline authoring capabilities exposed by DLT."""
         return [
-            WorkflowAuthoringSpec(
+            PipelineAuthoringSpec(
                 name="dlt",
-                provider=DltWorkflowAuthoringProvider(),
+                provider=DltPipelineAuthoringProvider(),
                 metadata={
                     "contribution_id": "dlt.rest-api-source",
                     "contribution_ids": [
@@ -347,17 +347,17 @@ def with_load_columns(schema: Any) -> Any:
     return add_load_columns(schema)
 
 
-class DltWorkflowAuthoringProvider:
-    """Create DLT-backed ingestion workflow files."""
+class DltPipelineAuthoringProvider:
+    """Create DLT-backed ingestion pipeline files."""
 
-    def create_workflow(self, *, project_root: Path, request: Mapping[str, Any]) -> dict[str, Any]:
-        """Create a DLT ingestion workflow from an authoring request and return its files."""
-        from phlo_dlt.scaffold import create_ingestion_workflow
+    def create_pipeline(self, *, project_root: Path, request: Mapping[str, Any]) -> dict[str, Any]:
+        """Create a DLT ingestion pipeline from an authoring request and return its files."""
+        from phlo_dlt.scaffold import create_ingestion_pipeline
 
         values = dict(request.get("values") or {})
-        workflow_type = str(request.get("workflow_type") or "ingestion")
-        if workflow_type != "ingestion":
-            raise ValueError(f"Unsupported DLT workflow type: {workflow_type}")
+        pipeline_type = str(request.get("pipeline_type") or "ingestion")
+        if pipeline_type != "ingestion":
+            raise ValueError(f"Unsupported DLT pipeline type: {pipeline_type}")
 
         contribution_id = request.get("contribution_id")
         if contribution_id == "dlt.reviewed-csv-upload":
@@ -384,14 +384,14 @@ class DltWorkflowAuthoringProvider:
         source_kind = str(values.get("source_kind") or request.get("source_kind") or "rest-api")
 
         if not domain or not table or not unique_key:
-            raise ValueError("DLT workflow creation requires domain, table, and unique_key.")
+            raise ValueError("DLT pipeline creation requires domain, table, and unique_key.")
         if api_base_url:
             _require_plain_http_url(str(api_base_url))
 
         project_root.mkdir(parents=True, exist_ok=True)
         unmet: list[str] = []
         with _cwd(project_root):
-            files = create_ingestion_workflow(
+            files = create_ingestion_pipeline(
                 domain=domain,
                 table_name=table,
                 unique_key=unique_key,
@@ -410,15 +410,15 @@ class DltWorkflowAuthoringProvider:
                 "(the project is read-only here).",
             )
         return {
-            "workflow_type": workflow_type,
+            "pipeline_type": pipeline_type,
             "provider": "dlt",
             "domain": domain,
             "table": table,
             "files": files,
             "next_steps": next_steps,
-            # The files a schema/workflow validator understands; callers check
+            # The files a schema/pipeline validator understands; callers check
             # only these rather than guessing from paths.
-            "metadata": {"validate": {"schemas": files[:1], "workflows": files[1:2]}},
+            "metadata": {"validate": {"schemas": files[:1], "pipelines": files[1:2]}},
         }
 
 
@@ -461,18 +461,18 @@ def _cwd(path: Path):
 def _ingestion_next_steps(files: list[str], *, table: str) -> list[str]:
     if len(files) < 2:
         raise ValueError(
-            "create_ingestion_workflow returned fewer than two files; cannot build next steps"
+            "create_ingestion_pipeline returned fewer than two files; cannot build next steps"
         )
     schema_file = files[0]
-    workflow_file = files[1]
+    pipeline_file = files[1]
     test_file = files[2] if len(files) > 2 else None
-    steps = [f"Review schema: {schema_file}", f"Review workflow: {workflow_file}"]
+    steps = [f"Review schema: {schema_file}", f"Review pipeline: {pipeline_file}"]
     if test_file:
         steps.append(f"Run generated tests: uv run pytest {test_file} -q")
     steps.extend(
         [
             "Restart active services if needed: phlo services restart",
-            f"Materialize: phlo materialize dlt_{table}",
+            f"Run: phlo run dlt_{table}",
             "Inspect status: phlo status",
         ]
     )

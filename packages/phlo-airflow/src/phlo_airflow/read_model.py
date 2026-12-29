@@ -742,7 +742,7 @@ class AirflowReadModel:
             raise OrchestratorActionRefused("Airflow has no such run.")
         if run.tags.get("phlo/wap_branch") or run.tags.get(BATCH_TAG):
             raise OrchestratorActionRefused(
-                "A Write-Audit-Publish run is retried with a new phlo materialize, "
+                "A Write-Audit-Publish run is retried with a new phlo run, "
                 "which stages a fresh branch."
             )
         if run.status not in {"FAILURE", "CANCELED"}:

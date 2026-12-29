@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 from click.testing import CliRunner
 
-from phlo_dagster import cli_backfill, cli_materialize, cli_status
+from phlo_dagster import cli_backfill, cli_run, cli_status
 
 
 def _envelope(result):
@@ -83,7 +83,7 @@ def test_backfill_partial_json_preserves_resume_history(monkeypatch, tmp_path):
 
 def test_materialize_wap_json_is_submitted_not_completed(monkeypatch):
     monkeypatch.setattr(
-        cli_materialize,
+        cli_run,
         "load_wap_config",
         lambda: SimpleNamespace(
             enabled=True,
@@ -93,12 +93,10 @@ def test_materialize_wap_json_is_submitted_not_completed(monkeypatch):
             dagster_url=None,
         ),
     )
+    monkeypatch.setattr(cli_run, "resolve_wap_dagster_url", lambda _: "http://localhost:3000")
+    monkeypatch.setattr(cli_run, "discover_capabilities", lambda: None)
     monkeypatch.setattr(
-        cli_materialize, "resolve_wap_dagster_url", lambda _: "http://localhost:3000"
-    )
-    monkeypatch.setattr(cli_materialize, "discover_capabilities", lambda: None)
-    monkeypatch.setattr(
-        cli_materialize,
+        cli_run,
         "prepare_wap_launch",
         lambda **kw: SimpleNamespace(
             context=None,
@@ -113,8 +111,8 @@ def test_materialize_wap_json_is_submitted_not_completed(monkeypatch):
         return SimpleNamespace(accepted=True, run_id="run-123")
 
     monkeypatch.setattr("phlo_dagster.wap_launch.launch_materialize", launch)
-    monkeypatch.setattr(cli_materialize, "wait_for_dagster_http", _ready)
-    result = CliRunner().invoke(cli_materialize.materialize, ["orders", "--json"])
+    monkeypatch.setattr(cli_run, "wait_for_dagster_http", _ready)
+    result = CliRunner().invoke(cli_run.run_assets, ["orders", "--json"])
     assert result.exit_code == 0, result.output
     payload = json.loads(result.stdout)
     assert payload["status"] == "submitted"
@@ -153,7 +151,7 @@ def test_materialize_wap_without_durable_binding_is_not_submitted(
     monkeypatch, run_id, persisted, status, error
 ):
     monkeypatch.setattr(
-        cli_materialize,
+        cli_run,
         "load_wap_config",
         lambda: SimpleNamespace(
             enabled=True,
@@ -163,12 +161,10 @@ def test_materialize_wap_without_durable_binding_is_not_submitted(
             dagster_url=None,
         ),
     )
+    monkeypatch.setattr(cli_run, "resolve_wap_dagster_url", lambda _: "http://localhost:3000")
+    monkeypatch.setattr(cli_run, "discover_capabilities", lambda: None)
     monkeypatch.setattr(
-        cli_materialize, "resolve_wap_dagster_url", lambda _: "http://localhost:3000"
-    )
-    monkeypatch.setattr(cli_materialize, "discover_capabilities", lambda: None)
-    monkeypatch.setattr(
-        cli_materialize,
+        cli_run,
         "prepare_wap_launch",
         lambda **kw: SimpleNamespace(
             context=None,
@@ -183,8 +179,8 @@ def test_materialize_wap_without_durable_binding_is_not_submitted(
         return SimpleNamespace(accepted=True, run_id=run_id)
 
     monkeypatch.setattr("phlo_dagster.wap_launch.launch_materialize", launch)
-    monkeypatch.setattr(cli_materialize, "wait_for_dagster_http", _ready)
-    result = CliRunner().invoke(cli_materialize.materialize, ["orders", "--json"])
+    monkeypatch.setattr(cli_run, "wait_for_dagster_http", _ready)
+    result = CliRunner().invoke(cli_run.run_assets, ["orders", "--json"])
     assert result.exit_code != 0
     payload = _envelope(result)
     assert payload["status"] == status

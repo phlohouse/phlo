@@ -960,7 +960,7 @@ def _scope_values(value: Any) -> list[str]:
 
 def _operation_limit(operation: str) -> int:
     settings = get_api_settings()
-    if operation in {"materialize_asset", "backfill_asset"}:
+    if operation in {"run_asset", "backfill_asset"}:
         return settings.phlo_api_rate_limit_materialize
     if operation == "retry_failed_run":
         return settings.phlo_api_rate_limit_retry

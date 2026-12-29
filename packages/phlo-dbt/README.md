@@ -18,10 +18,10 @@ phlo plugin install dbt
 
 | Variable            | Default                               | Description                   |
 | ------------------- | ------------------------------------- | ----------------------------- |
-| `DBT_PROJECT_DIR`   | `workflows/transforms/dbt`                      | Path to dbt project directory |
-| `DBT_PROFILES_DIR`  | `workflows/transforms/dbt/profiles`             | Path to dbt profiles          |
-| `DBT_MANIFEST_PATH` | `workflows/transforms/dbt/target/manifest.json` | Path to dbt manifest          |
-| `DBT_CATALOG_PATH`  | `workflows/transforms/dbt/target/catalog.json`  | Path to dbt catalog           |
+| `DBT_PROJECT_DIR`   | `dbt`                      | Path to dbt project directory |
+| `DBT_PROFILES_DIR`  | `dbt/profiles`             | Path to dbt profiles          |
+| `DBT_MANIFEST_PATH` | `dbt/target/manifest.json` | Path to dbt manifest          |
+| `DBT_CATALOG_PATH`  | `dbt/target/catalog.json`  | Path to dbt catalog           |
 | `DBT_GROUP_EXECUTION` | `true` | Build compatible assets in one dbt invocation |
 
 ### Grouped execution
@@ -63,7 +63,7 @@ If `DBT_PROJECT_DIR` is set, it is used before discovery.
 
 The discovery module searches these paths in order:
 
-1. `workflows/transforms/dbt/`
+1. `dbt/`
 
 ## Usage
 

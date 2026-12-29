@@ -98,7 +98,7 @@ def with_addresses_here(
 def telemetry_environment(root: Path) -> dict[str, str]:
     """What a command of this project needs to send its telemetry where the services do.
 
-    Without containers, `phlo materialize` runs the assets itself, and not in a service that got
+    Without containers, `phlo run` runs the assets itself, and not in a service that got
     these settings when it started. Empty when no tool of the project takes telemetry, and when
     that tool is not running: a command would wait for it before it ends.
     """

@@ -290,10 +290,10 @@ class PhloApiClient:
         return self._get_json(f"/api/v1/contracts/{table_name}")
 
     def list_templates(self) -> dict[str, Any] | list[dict[str, Any]]:
-        """List the authoring templates available for workflow creation."""
+        """List the authoring templates available for pipeline creation."""
         return self._get_json("/api/v1/authoring/templates")
 
-    def list_workflows(
+    def list_pipelines(
         self,
         *,
         search: str | None = None,
@@ -301,7 +301,7 @@ class PhloApiClient:
         limit: int = 100,
         cursor: str | None = None,
     ) -> dict[str, Any] | list[dict[str, Any]]:
-        """Page through workflows, optionally narrowed by search text or group."""
+        """Page through pipelines, optionally narrowed by search text or group."""
         params = {
             key: value
             for key, value in {
@@ -312,7 +312,7 @@ class PhloApiClient:
             }.items()
             if value
         }
-        return self._get_json("/api/v1/authoring/workflows", params=params or None)
+        return self._get_json("/api/v1/authoring/pipelines", params=params or None)
 
     def lint_project(self) -> dict[str, Any] | list[dict[str, Any]]:
         """Run the authoring linter over the current project."""

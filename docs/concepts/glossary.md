@@ -2,7 +2,7 @@
 
 The words that you meet in these pages, each in a sentence or two. A link leads to the page that explains it with an example.
 
-![A project holds workflows, and a workflow has assets. An asset writes a table, and a table offered to others is a Dataset. A job picks assets and starts runs.](../images/words-that-fit-together.svg)
+![A domain holds pipelines and their assets. An asset writes a table, and a table offered to others is a data product. A job picks assets and starts runs.](../images/words-that-fit-together.svg)
 
 ## Words that Phlo uses in its own way
 
@@ -11,18 +11,19 @@ The words that you meet in these pages, each in a sentence or two. A link leads 
 | Asset | Something Phlo can build, usually one table. `@phlo.ingest.dlt(table_name="orders")` makes the asset `dlt_orders`, which writes the table `raw.orders`. See [Assets, partitions, and schedules](assets-partitions-and-schedules.md). |
 | Blocking check | A check that stops what comes next when it fails. The others only warn. |
 | Capability | A job that some package has to do, such as storing tables or running queries. See [Plugins and capabilities](plugins-and-capabilities.md). |
-| Dataset | With a capital D: a table that somebody owns and offers to others. See [Governance and datasets](governance-and-datasets.md). |
+| Data product | What you offer to others: a table with an owner and a promise, or several such tables under one name. See [Governance and data products](governance-and-data-products.md). |
+| Domain | Everything about one topic, such as sales: its loads, models, checks, metrics and reports. Each domain has a folder in `domains/`. See [One folder for each domain](how-phlo-works.md#one-folder-for-each-domain). |
 | Evidence pack | One signed ZIP file with the audit log, the approvals and a description of the system. See [Evidence, audit, and compliance](evidence-audit-and-compliance.md). |
 | Export | An asset that writes files, and can send them to someone. See [Export and send files](../guides/export-files.md). |
 | Job | A set of assets that run together. |
 | Lake, pond, puddle | The three stacks, from big to small. See [Choose your stack](../guides/choose-your-stack.md). |
 | Materialise | To run an asset and save the result. |
 | Observatory | Phlo's web page, with your tables, runs and checks. |
+| Pipeline | The code that loads data and changes it: the files in a domain's `ingest/` and `transform/`. |
 | Project | The folder with your code and `phlo.yaml`. |
 | Provider, plugin | A package that does the job of a capability. Trino is the provider of `query_engine` on a lake. |
 | Run | One time that Phlo built one or more assets. It has a number, a start, an end and a result. |
 | Stack | The set of programs that store your tables, run your queries and start your loads. |
-| Workflow | A Python file in `workflows/` that defines assets. |
 
 ## Words from data engineering
 

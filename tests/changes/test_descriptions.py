@@ -83,7 +83,7 @@ def _change(path: str, before: str | None, content: str) -> Change:
     ("path", "before", "content", "builds"),
     [
         ("descriptions/a.yml", None, "table: a\n", False),
-        ("semantic/a.yml", None, "metrics: []\n", False),
+        ("domains/shop/metrics/a.yml", None, "metrics: []\n", False),
         ("models/a.sql", "select 1", "select 2", True),
         (
             "models/a.yml",
@@ -113,7 +113,11 @@ def test_words_that_cannot_be_read_do_not_go_live(tmp_path: Path) -> None:
     with pytest.raises(PhloConfigError, match="cannot go live"):
         words.check(
             tmp_path,
-            _change("semantic/a.yml", None, "metrics: [{name: a, type: simple, measure: b}]\n"),
+            _change(
+                "domains/shop/metrics/a.yml",
+                None,
+                "metrics: [{name: a, type: simple, measure: b}]\n",
+            ),
         )
     # It loads, and every page that lists the metrics would still break on it.
     model = "{name: m, table: s.m, measures: [{name: b, agg: count}]}"
@@ -121,7 +125,11 @@ def test_words_that_cannot_be_read_do_not_go_live(tmp_path: Path) -> None:
     with pytest.raises(PhloConfigError, match="metric 'a': unknown dimension 'gone'"):
         words.check(
             tmp_path,
-            _change("semantic/a.yml", None, f"semantic_models: [{model}]\nmetrics: [{metric}]\n"),
+            _change(
+                "domains/shop/metrics/a.yml",
+                None,
+                f"semantic_models: [{model}]\nmetrics: [{metric}]\n",
+            ),
         )
 
 

@@ -2,12 +2,12 @@
 import * as React from 'react'
 import { getActivityRuns } from '@/lib/data/api/activity'
 import { formatJobLabel } from '@/lib/utils'
-import { useJobName } from '@/components/pipelines/job-name'
+import { useJobName } from '@/components/jobs/job-name'
 import { errorWords, listed, tableName } from '@/lib/words'
 import { Badge } from '@/components/ui/badge'
 import type { MarkTone } from '@/components/ui/marks'
 import type { ActivityRun, RunState } from '@/lib/data/api/activity'
-import type { NameOfJob } from '@/components/pipelines/job-name'
+import type { NameOfJob } from '@/components/jobs/job-name'
 
 export const stateLabel: Record<RunState, string> = {
   worked: 'Worked',

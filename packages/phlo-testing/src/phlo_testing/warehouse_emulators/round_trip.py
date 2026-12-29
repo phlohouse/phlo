@@ -185,9 +185,9 @@ def warehouse_project(case: WarehouseCase) -> Generator[LiveProject]:
     ) as project:
         for name, value in case.secrets.items():
             project.phlo("secrets", "set", name, "--stdin", stdin=f"{value}\n")
-        project.write("workflows/ingestion/warehouse_orders.py", SLING_ASSET)
-        project.write("workflows/ingestion/warehouse_orders_dlt.py", DLT_ASSET)
-        project.write("workflows/exports/monthly_orders.py", EXPORT_ASSET)
+        project.write("domains/warehouse_orders/ingest/warehouse_orders.py", SLING_ASSET)
+        project.write("domains/warehouse_orders_dlt/ingest/warehouse_orders_dlt.py", DLT_ASSET)
+        project.write("domains/shared/exports/monthly_orders.py", EXPORT_ASSET)
         project.start(ready_timeout=900)
         with warehouse_emulators(project, [case.kind], bigquery_datasets=case.bigquery_datasets):
             integer, string, number = case.types
@@ -223,13 +223,13 @@ class WarehouseRoundTrip:
         assert "reachable" in project.phlo("exports", "test", DESTINATION).stdout
 
     def test_sling_copies_the_table_into_the_lakehouse(self, project: LiveProject) -> None:
-        project.phlo("materialize", "--select", "sling_warehouse_orders", timeout=900)
+        project.phlo("run", "--select", "sling_warehouse_orders", timeout=900)
         assert _lakehouse(
             project, "select customer from iceberg.raw.warehouse_orders order by id"
         ) == [name for _, name, _ in ORDERS]
 
     def test_dlt_reads_the_table_through_the_connection(self, project: LiveProject) -> None:
-        project.phlo("materialize", "--select", "dlt_warehouse_orders_dlt", timeout=900)
+        project.phlo("run", "--select", "dlt_warehouse_orders_dlt", timeout=900)
         cents = _lakehouse(
             project,
             "select cast(sum(amount) * 100 as bigint) from iceberg.raw.warehouse_orders_dlt",
@@ -237,7 +237,7 @@ class WarehouseRoundTrip:
         assert cents == [str(round(sum(amount for *_, amount in ORDERS) * 100))]
 
     def test_export_lands_in_warehouse_tables(self, project: LiveProject) -> None:
-        project.phlo("materialize", "--select", "monthly_orders", timeout=900)
+        project.phlo("run", "--select", "monthly_orders", timeout=900)
         summary = self._name("monthly_orders_summary")
         assert warehouse_sql(
             project, f"SELECT customer, total FROM {EXPORT_SCHEMA}.{summary} ORDER BY customer"
@@ -246,7 +246,7 @@ class WarehouseRoundTrip:
         assert lines == [[3]]
 
     def test_delivering_the_run_again_changes_nothing(self, project: LiveProject) -> None:
-        project.phlo("materialize", "--select", "monthly_orders", timeout=900)
+        project.phlo("run", "--select", "monthly_orders", timeout=900)
         result = project.phlo_json("exports", "deliver", "monthly_orders")
         assert [row["destination"] for row in result["deliveries"]] == [DESTINATION]
         lines = warehouse_sql(project, f"SELECT COUNT(*) FROM {EXPORT_SCHEMA}.order_lines")

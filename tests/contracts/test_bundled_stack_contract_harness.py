@@ -1,7 +1,7 @@
 """Smoke entry point for bundled-stack profile contract tests.
 
 Boots the real core services through BundledStackHarness and asserts
-project wiring (.phlo env, workflows) plus a live Trino endpoint.
+project wiring (.phlo env, pipelines) plus a live Trino endpoint.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ def test_bundled_stack_harness_boots_core_services(
     """The bundled-stack harness should boot the real core services and project wiring."""
     assert bundled_stack_harness.project_dir.exists()
     assert (bundled_stack_harness.project_dir / ".phlo" / ".env").exists()
-    assert (bundled_stack_harness.project_dir / "workflows" / "publishing").exists()
+    assert (bundled_stack_harness.project_dir / "domains" / "publishing").exists()
 
     with urllib.request.urlopen(
         f"http://127.0.0.1:{bundled_stack_harness.ports.trino}/v1/info",

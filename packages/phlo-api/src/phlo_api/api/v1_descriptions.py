@@ -104,7 +104,7 @@ class NewSemanticDescriptions(WireModel):
 
 
 class NewSemanticMetrics(WireModel):
-    """Metrics for one table, written the way ``semantic/*.yml`` has them."""
+    """Metrics for one table, written the way ``domains/*/metrics/*.yml`` has them."""
 
     asset_id: str = Field(min_length=1, max_length=512)
     dimensions: list[dict[str, Any]] = Field(default_factory=list, max_length=50)
@@ -241,6 +241,7 @@ async def v1_semantic_metrics_add(
             table=table.relation,
             model=table.id.replace("/", ".").split(".")[-1].lower(),
             description=table.description,
+            domain=table.domain,
             dimensions=[Dimension.model_validate(item) for item in body.dimensions],
             measures=[Measure.model_validate(item) for item in body.measures],
             metrics=[Metric.model_validate(item) for item in body.metrics],

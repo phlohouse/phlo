@@ -175,16 +175,14 @@ def _print_report(report: AdoptReport, root: Path) -> None:
         )
         for table in report.sources:
             click.echo(f"  {table}")
-    click.echo(
-        "Next: phlo dbt compile, then phlo dbt portability --compiled, then phlo materialize."
-    )
+    click.echo("Next: phlo dbt compile, then phlo dbt portability --compiled, then phlo run.")
 
 
 def _will_run(destination: Path, root: Path) -> bool:
     """Whether phlo's dbt settings pick up a project at ``destination`` once it exists.
 
-    Called only when no other dbt project is under workflows/: the configured
-    project directories, the default folder, or discovery under workflows/.
+    Called only when no other dbt project is under domains/: the configured
+    project directories, the default folder, or discovery under domains/.
     """
     from phlo_dbt.settings import get_settings
 
@@ -198,7 +196,7 @@ def _will_run(destination: Path, root: Path) -> bool:
         return True
     if settings.dbt_project_dir != DEFAULT_DBT_PROJECT_DIR.as_posix() or configured_dir.exists():
         return False
-    return (root / "workflows").resolve() in target.parents
+    return (root / "domains").resolve() in target.parents
 
 
 def _shown_path(path: Path, root: Path) -> str:
@@ -299,7 +297,7 @@ def adopt_cmd(
         report.notes.append(
             "phlo will not find a dbt project there on its own; set "
             f"DBT_PROJECT_DIR={_shown_path(destination, root)} (in phlo.yaml env: or the "
-            "environment), or adopt into workflows/transforms/dbt."
+            "environment), or adopt into dbt."
         )
     if output_json:
         click.echo(json_envelope(data=report.to_dict()))

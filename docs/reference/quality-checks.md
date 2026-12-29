@@ -211,7 +211,7 @@ These checks run after the rows are written. To keep bad rows from your readers,
 
 Every result is kept with the run: `uv run phlo logs --run RUN_ID` shows it, and so do Observatory and Dagster. A result says whether the check passed, the number it measured, and a message if it failed.
 
-The [failure lab](../../examples/lakehouses/wap-failure-lab/README.md#dataset-constraint-demonstration) is a project whose checks fail on purpose.
+The [failure lab](../../examples/lakehouses/wap-failure-lab/README.md#data-product-rules) is a project whose checks fail on purpose.
 
 ## Write your own
 

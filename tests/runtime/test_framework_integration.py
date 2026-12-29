@@ -1,5 +1,5 @@
 """
-End-to-end tests for workflow discovery and definitions building.
+End-to-end tests for pipeline discovery and definitions building.
 
 Builds real definitions from user-project layouts using temporary directories;
 no external services are required.
@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from dagster import Definitions
 from phlo_dagster.framework.definitions import build_definitions
-from phlo_dagster.framework.discovery import discover_user_workflows
+from phlo_dagster.framework.discovery import discover_user_pipelines
 
 from phlo.exceptions import PhloConfigError
 
@@ -25,45 +25,45 @@ def _collect_asset_names(defs: Definitions) -> list[str]:
     return names
 
 
-def test_discover_empty_workflows_directory(tmp_path):
-    """Test discovering workflows from empty directory."""
-    workflows_path = Path(tmp_path) / "workflows"
-    workflows_path.mkdir()
+def test_discover_empty_pipelines_directory(tmp_path):
+    """Test discovering pipelines from empty directory."""
+    domains_path = Path(tmp_path) / "domains"
+    domains_path.mkdir()
 
     # Should return Definitions (may have dbt/publishing assets from config)
-    defs = discover_user_workflows(workflows_path, clear_registries=True)
+    defs = discover_user_pipelines(domains_path, clear_registries=True)
 
     assert isinstance(defs, Definitions)
     # Assets may include auto-discovered dbt/publishing assets from project config
 
 
-def test_discover_workflows_falls_back_when_orchestrator_plugin_missing(tmp_path):
+def test_discover_pipelines_falls_back_when_orchestrator_plugin_missing(tmp_path):
     """Test discovery falls back to local Dagster adapter when entry-point lookup fails."""
-    workflows_path = Path(tmp_path) / "workflows"
-    workflows_path.mkdir()
+    domains_path = Path(tmp_path) / "domains"
+    domains_path.mkdir()
 
     with patch(
         "phlo_dagster.framework.assembly.get_active_orchestrator",
         side_effect=PhloConfigError("Orchestrator adapter 'dagster' is not installed."),
     ):
-        defs = discover_user_workflows(workflows_path, clear_registries=True)
+        defs = discover_user_pipelines(domains_path, clear_registries=True)
 
     assert isinstance(defs, Definitions)
 
 
-def test_discover_workflows_with_simple_asset(tmp_path):
-    """Test discovering a simple ingestion workflow."""
-    workflows_path = Path(tmp_path) / "workflows"
-    workflows_path.mkdir()
+def test_discover_pipelines_with_simple_asset(tmp_path):
+    """Test discovering a simple ingestion pipeline."""
+    domains_path = Path(tmp_path) / "domains"
+    domains_path.mkdir()
 
-    # Create a simple workflow file
-    ingestion_dir = workflows_path / "ingestion"
+    # Create a simple pipeline file
+    ingestion_dir = domains_path / "ingestion"
     ingestion_dir.mkdir()
     (ingestion_dir / "__init__.py").write_text("")
 
-    # Create a simple ingestion workflow
-    workflow_content = '''"""
-Simple test workflow.
+    # Create a simple ingestion pipeline
+    pipeline_content = '''"""
+Simple test pipeline.
 """
 
 from phlo_dlt import phlo_ingestion
@@ -81,8 +81,8 @@ class TestSchema(DataFrameModel):
     group="test",
     validation_schema=TestSchema,
 )
-def test_workflow(partition_date: str):
-    """Test workflow for discovery."""
+def test_pipeline(partition_date: str):
+    """Test pipeline for discovery."""
     source = rest_api(
         client={
             "base_url": "https://api.example.com",
@@ -96,10 +96,10 @@ def test_workflow(partition_date: str):
     )
     return source
 '''
-    (ingestion_dir / "test_workflow.py").write_text(workflow_content)
+    (ingestion_dir / "test_pipeline.py").write_text(pipeline_content)
 
-    # Discover workflows
-    defs = discover_user_workflows(workflows_path, clear_registries=True)
+    # Discover pipelines
+    defs = discover_user_pipelines(domains_path, clear_registries=True)
 
     # Should find the asset
     assert isinstance(defs, Definitions)
@@ -112,28 +112,28 @@ def test_workflow(partition_date: str):
     assert any("dlt_test_data" in name for name in asset_names)
 
 
-def test_build_definitions_with_user_workflows(tmp_path):
-    """Test building complete definitions with user workflows."""
-    workflows_path = Path(tmp_path) / "workflows"
-    workflows_path.mkdir()
+def test_build_definitions_with_user_pipelines(tmp_path):
+    """Test building complete definitions with user pipelines."""
+    domains_path = Path(tmp_path) / "domains"
+    domains_path.mkdir()
 
-    # Create minimal workflow structure
-    (workflows_path / "__init__.py").write_text("")
+    # Create minimal pipeline structure
+    (domains_path / "__init__.py").write_text("")
 
-    # Build definitions (should work even with empty workflows)
-    defs = build_definitions(workflows_path=workflows_path)
+    # Build definitions (should work even with empty pipelines)
+    defs = build_definitions(domains_path=domains_path)
 
     assert isinstance(defs, Definitions)
     # Should at least have resources
     assert defs.resources is not None
 
 
-def test_discover_workflows_collects_plain_dagster_assets(tmp_path):
-    """Test workflow discovery includes module-level Dagster @asset definitions."""
-    workflows_path = Path(tmp_path) / "workflows"
-    publishing_dir = workflows_path / "publishing"
+def test_discover_pipelines_collects_plain_dagster_assets(tmp_path):
+    """Test pipeline discovery includes module-level Dagster @asset definitions."""
+    domains_path = Path(tmp_path) / "domains"
+    publishing_dir = domains_path / "publishing"
     publishing_dir.mkdir(parents=True)
-    (workflows_path / "__init__.py").write_text("")
+    (domains_path / "__init__.py").write_text("")
     (publishing_dir / "__init__.py").write_text("")
     (publishing_dir / "events.py").write_text(
         """
@@ -145,19 +145,19 @@ def publish_demo_marts():
 """
     )
 
-    defs = discover_user_workflows(workflows_path, clear_registries=True)
+    defs = discover_user_pipelines(domains_path, clear_registries=True)
 
     assert isinstance(defs, Definitions)
     asset_names = _collect_asset_names(defs)
     assert any("publish_demo_marts" in name for name in asset_names)
 
 
-def test_discover_workflows_collects_asset_jobs_and_partitioned_schedules(tmp_path):
+def test_discover_pipelines_collects_asset_jobs_and_partitioned_schedules(tmp_path):
     """Jobs from define_asset_job and partitioned schedules load like assets do."""
-    workflows_path = Path(tmp_path) / "workflows"
-    publishing_dir = workflows_path / "publishing"
+    domains_path = Path(tmp_path) / "domains"
+    publishing_dir = domains_path / "publishing"
     publishing_dir.mkdir(parents=True)
-    (workflows_path / "__init__.py").write_text("")
+    (domains_path / "__init__.py").write_text("")
     (publishing_dir / "__init__.py").write_text("")
     (publishing_dir / "daily.py").write_text(
         """
@@ -174,19 +174,19 @@ daily_schedule = dg.build_schedule_from_partitioned_job(daily_job)
 """
     )
 
-    defs = discover_user_workflows(workflows_path, clear_registries=True)
+    defs = discover_user_pipelines(domains_path, clear_registries=True)
 
     repository = defs.get_repository_def()
     assert repository.has_job("daily_job")
     assert [schedule.job_name for schedule in repository.schedule_defs] == ["daily_job"]
 
 
-def test_build_definitions_without_workflows_path(tmp_path):
-    """Test that build_definitions handles missing workflows gracefully."""
+def test_build_definitions_without_domains_path(tmp_path):
+    """Test that build_definitions handles missing pipelines gracefully."""
     non_existent = Path(tmp_path) / "nonexistent"
 
     # Should not raise, just log warning
-    defs = build_definitions(workflows_path=non_existent)
+    defs = build_definitions(domains_path=non_existent)
 
     assert isinstance(defs, Definitions)
 
@@ -200,12 +200,10 @@ def test_cli_init_command_structure(tmp_path):
     _create_project_structure(project_dir, "test-project", "basic")
 
     # Check that all expected files/directories exist
-    assert (project_dir / "workflows").is_dir()
-    assert (project_dir / "workflows" / "__init__.py").exists()
-    assert (project_dir / "workflows" / "ingestion").is_dir()
-    assert (project_dir / "workflows" / "schemas").is_dir()
-    assert (project_dir / "workflows" / "transforms" / "dbt").is_dir()
-    assert (project_dir / "workflows" / "transforms" / "dbt" / "dbt_project.yml").exists()
+    assert (project_dir / "domains").is_dir()
+    assert (project_dir / "domains" / "__init__.py").exists()
+    assert (project_dir / "dbt").is_dir()
+    assert (project_dir / "dbt" / "dbt_project.yml").exists()
     assert (project_dir / "tests").is_dir()
     assert (project_dir / "pyproject.toml").exists()
     assert (project_dir / ".env.example").exists()
@@ -226,6 +224,6 @@ def test_cli_init_minimal_template(tmp_path):
 
     _create_project_structure(project_dir, "minimal-project", "minimal")
 
-    # Should have workflows but not transforms
-    assert (project_dir / "workflows").is_dir()
-    assert not (project_dir / "workflows" / "transforms").exists()
+    # It has a place for domains, and no dbt project
+    assert (project_dir / "domains").is_dir()
+    assert not (project_dir / "dbt").exists()

@@ -10,7 +10,7 @@ import {
   query,
 } from './client'
 import { getDroppedTables } from './dropped-tables'
-import { jobsSchema } from './pipelines'
+import { jobsSchema } from './jobs'
 import { readTableAbout, readTableMap } from './tables'
 import type { DroppedTable } from './dropped-tables'
 
@@ -776,7 +776,7 @@ export const getMaterializationEstimate = createServerFn({ method: 'GET' })
     ),
   )
 
-export const materializeAsset = createServerFn({ method: 'POST' })
+export const runAsset = createServerFn({ method: 'POST' })
   .validator(
     materializationInputSchema.safeExtend({
       idempotency_key: z.string().uuid(),
@@ -786,7 +786,7 @@ export const materializeAsset = createServerFn({ method: 'POST' })
   )
   .handler(async ({ data: { env, id, ...body } }) => {
     const response = await phloApi(
-      `api/v1/assets/${encodeURIComponent(id)}/materialize?env=${env}`,
+      `api/v1/assets/${encodeURIComponent(id)}/run?env=${env}`,
       z.object({
         env: environmentSchema,
         nessie_ref: z.string(),

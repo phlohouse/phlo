@@ -5,7 +5,7 @@ Usage (from this directory, platform stack running):
     uv run python scripts/run_scenario.py <scenario> [--timeout 900]
 
 The runner stages the scenario's fixture files into ``generated-data/inbound``,
-launches ``phlo materialize`` per step, polls ``.phlo/wap-reports/*.json``
+launches ``phlo run`` per step, polls ``.phlo/wap-reports/*.json``
 (schema ``phlo.wap_report.v2``) for terminal evidence, and asserts catalog
 branch state via ``phlo_nessie`` plus row counts via Trino.
 
@@ -321,7 +321,7 @@ def export_and_check_run_evidence(run_id: str, reports_dir: Path) -> None:
 
 def build_and_check_dbt() -> None:
     """Build/test the downstream model, then compare all aggregates with main."""
-    project = ROOT / "workflows" / "transforms" / "dbt"
+    project = ROOT / "dbt"
     subprocess.run(
         [
             os.getenv("DBT_EXECUTABLE", "dbt"),
@@ -414,7 +414,7 @@ def run_quality_failure(ctx: LabContext) -> dict:
 
 def run_retry_recovery(ctx: LabContext) -> dict:
     """Armed transient failure recovers on attempt two and promotes."""
-    from workflows.retry.transient import (  # noqa: PLC0415
+    from domains.batches.transient import (  # noqa: PLC0415
         attempt_counter_path,
         read_attempts,
         reset_retry_state,

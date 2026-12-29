@@ -60,7 +60,7 @@ def test_no_orchestrator_container_skips_compile(monkeypatch) -> None:
 
 def _compile_commands(tmp_path: Path, monkeypatch, packages: str | None) -> list[list[str]]:
     """Run compile_dbt against a nested project and return the commands it ran."""
-    dbt_project = tmp_path / "workflows" / "client_exports" / "transforms" / "dbt"
+    dbt_project = tmp_path / "domains" / "client_exports" / "transform" / "dbt"
     profiles_dir = tmp_path / ".phlo" / "dbt-profiles"
     dbt_project.mkdir(parents=True)
     (dbt_project / "dbt_project.yml").write_text("name: client_exports\n")
@@ -112,7 +112,7 @@ def test_compile_dbt_uses_discovered_nested_project_path(tmp_path: Path, monkeyp
     )
 
     workdir, deps_argv = _parsed_remote_command(commands[0][-1])
-    assert workdir == "/app/workflows/client_exports/transforms/dbt"
+    assert workdir == "/app/domains/client_exports/transform/dbt"
     assert deps_argv[:2] == ["dbt", "deps"]
     assert deps_argv[deps_argv.index("--profiles-dir") + 1] == "/app/.phlo/dbt-profiles"
 

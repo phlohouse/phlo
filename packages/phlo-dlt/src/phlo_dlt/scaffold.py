@@ -1,11 +1,11 @@
-"""Workflow Scaffolding.
+"""Pipeline Scaffolding.
 
-Generates Phlo workflow files from templates for DLT-based ingestion.
+Generates Phlo pipeline files from templates for DLT-based ingestion.
 This module provides the scaffolding logic used by the CLI to create
 initial file structures for new data pipelines.
 
 Key Functions:
-    - :func:`create_ingestion_workflow`: Main scaffolding function
+    - :func:`create_ingestion_pipeline`: Main scaffolding function
     - :func:`parse_field_specs`: Parse CLI field specifications
 
 Helper Functions:
@@ -31,23 +31,23 @@ Field Specification Syntax:
     - ``name:type!``: Required field (explicit)
 
 Generated Files:
-    1. Schema file (``workflows/schemas/{domain}.py``):
+    1. Schema file (``domains/{domain}/schemas.py``):
        Pandera DataFrameModel with field definitions
-    2. Asset file (``workflows/ingestion/{domain}/{table}.py``):
+    2. Asset file (``domains/{domain}/ingest/{table}.py``):
        DLT ingestion asset with REST API source template
     3. Test file (``tests/test_{domain}_{table}.py``):
        Unit tests for schema validation
 
 See Also:
-    - :mod:`phlo_dlt.cli_workflow`: CLI command that uses this module
+    - :mod:`phlo_dlt.cli_pipeline`: CLI command that uses this module
     - :mod:`phlo_dlt.decorator`: The @phlo_ingestion decorator used in templates
     - Pandera documentation: https://pandera.readthedocs.io/
 
 Example:
     ```python
-    from phlo_dlt.scaffold import create_ingestion_workflow
+    from phlo_dlt.scaffold import create_ingestion_pipeline
 
-    files = create_ingestion_workflow(
+    files = create_ingestion_pipeline(
         domain="weather",
         table_name="observations",
         unique_key="station_id",
@@ -55,7 +55,7 @@ Example:
         api_base_url="https://api.weather.com/v1",
         fields=["temperature:float", "humidity:float?", "recorded_at:datetime!"],
     )
-    # Returns: ["workflows/schemas/weather.py", "workflows/ingestion/weather/observations.py", ...]
+    # Returns: ["domains/weather/schemas.py", "domains/weather/ingest/observations.py", ...]
     ```
 
 """
@@ -69,6 +69,8 @@ from dataclasses import dataclass
 from importlib.metadata import entry_points
 from pathlib import Path
 from typing import Any
+
+from phlo.project_layout import DOMAINS, INGEST, SCHEMAS, part_of
 
 
 def _to_snake_case(name: str) -> str:
@@ -534,9 +536,8 @@ def {table_snake}(partition_date: str):
         end=partition_end,
     )
 
-    sql_dir = Path(__file__).resolve().parents[2] / "sql" / "{domain_snake}"
     config = PartitionedSqlConfig(
-        sql_template_path=str(sql_dir / "{table_snake}.sql"),
+        sql_template_path=str(Path(__file__).with_name("{table_snake}.sql")),
         row_defaults={{"source_system": "{domain_snake}"}},
         fetch_size=1000,
     )
@@ -625,7 +626,7 @@ def parse_field_specs(raw_specs: list[str] | None) -> list[FieldSpec]:
     return fields
 
 
-def create_ingestion_workflow(
+def create_ingestion_pipeline(
     domain: str,
     table_name: str,
     unique_key: str,
@@ -635,12 +636,12 @@ def create_ingestion_workflow(
     source_kind: str = "rest-api",
     unmet_dependencies: list[str] | None = None,
 ) -> list[str]:
-    """Create ingestion workflow files.
+    """Create ingestion pipeline files.
 
     ``unmet_dependencies``, when given, receives the packages the project's
     pyproject.toml lacks but that could not be added because it is read-only.
 
-    Generates a complete ingestion workflow scaffold: a Pandera schema
+    Generates a complete ingestion pipeline scaffold: a Pandera schema
     file, a DLT ingestion asset file, and a unit test, created relative to
     the current working directory. ``api_base_url`` left unset produces an
     asset that raises RuntimeError until configured. Returns the created
@@ -648,9 +649,9 @@ def create_ingestion_workflow(
 
     Example:
         ```python
-        from phlo_dlt.scaffold import create_ingestion_workflow
+        from phlo_dlt.scaffold import create_ingestion_pipeline
 
-        files = create_ingestion_workflow(
+        files = create_ingestion_pipeline(
             domain="weather",
             table_name="observations",
             unique_key="station_id",
@@ -671,15 +672,14 @@ def create_ingestion_workflow(
 
     project_root = Path.cwd()
 
-    schema_dir = project_root / "workflows" / "schemas"
-    asset_dir = project_root / "workflows" / "ingestion" / domain_snake
-    sql_dir = project_root / "workflows" / "sql" / domain_snake
+    asset_dir = project_root / part_of(domain_snake, INGEST)
+    domain_dir = asset_dir.parent
     test_dir = project_root / "tests"
-    schema_import_path = f"workflows.schemas.{domain_snake}"
+    schema_import_path = f"{DOMAINS}.{domain_dir.name}.schemas"
 
-    schema_file = schema_dir / f"{domain_snake}.py"
+    schema_file = domain_dir / SCHEMAS
     asset_file = asset_dir / f"{table_snake}.py"
-    sql_file = sql_dir / f"{table_snake}.sql"
+    sql_file = asset_dir / f"{table_snake}.sql"
     test_file = test_dir / f"test_{domain_snake}_{table_snake}.py"
 
     candidate_files = (
@@ -693,10 +693,8 @@ def create_ingestion_workflow(
 
     asset_dir.mkdir(parents=True, exist_ok=True)
     test_dir.mkdir(parents=True, exist_ok=True)
-    if source_kind == "partitioned-sql":
-        sql_dir.mkdir(parents=True, exist_ok=True)
 
-    domain_init = asset_dir / "__init__.py"
+    domain_init = domain_dir / "__init__.py"
     if not domain_init.exists():
         domain_init.write_text(f'"""Domain: {domain}"""\n')
 
@@ -816,7 +814,7 @@ def create_ingestion_workflow(
     other_fields = "\n".join(["", *other_fields_lines])
 
     test_content = f'''"""
-Tests for {domain} {table_name} scaffolded workflow.
+Tests for {domain} {table_name} scaffolded pipeline.
 """
 
 import pandas as pd

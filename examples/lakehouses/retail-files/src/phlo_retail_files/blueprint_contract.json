@@ -53,7 +53,7 @@
       "stockout_reorder": 12500
     }
   },
-  "resources_digest": "sha256:aa058d2d9860ba0b82cbad53e0aae7b8c0e827218497f83cae487d07e510fb7e",
+  "resources_digest": "sha256:2465fc3ed3431792444752d6895a12c93f8cd2d62028e3c21e702e4522192cd4",
   "rendered_dependencies": {
     "runtime": [
       "phlo[defaults]==0.20.0",

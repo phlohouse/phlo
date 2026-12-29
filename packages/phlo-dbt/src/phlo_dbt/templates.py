@@ -1,7 +1,7 @@
 """dbt-owned project templates.
 
 Both templates build on the CLI's MinimalTemplate and add a dbt
-scaffold under workflows/transforms/dbt; DbtMedallionTemplate layers
+scaffold under dbt; DbtMedallionTemplate layers
 bronze/silver/gold sample models on top of BasicTemplate. templates()
 is the discovery entry point consumed by the template registry.
 """
@@ -22,9 +22,9 @@ class BasicTemplate:
         generated_paths=(
             "phlo.yaml",
             "pyproject.toml",
-            "workflows/transforms/dbt/dbt_project.yml",
+            "dbt/dbt_project.yml",
         ),
-        next_steps=("phlo services init", "phlo workflow create"),
+        next_steps=("phlo services init", "phlo pipeline create"),
     )
 
     def render(self, context: TemplateRenderContext) -> None:
@@ -41,14 +41,14 @@ class DbtMedallionTemplate:
         name="dbt-medallion",
         description="Bronze/silver/gold dbt project",
         required_packages=("phlo", "phlo-dbt"),
-        generated_paths=("workflows/transforms/dbt/models/silver/stg_events.sql",),
-        next_steps=("phlo dbt compile", "phlo materialize stg_events"),
+        generated_paths=("dbt/models/silver/stg_events.sql",),
+        next_steps=("phlo dbt compile", "phlo run stg_events"),
     )
 
     def render(self, context: TemplateRenderContext) -> None:
         """Scaffold a basic project plus bronze/silver/gold sample models."""
         BasicTemplate().render(context)
-        base = context.project_dir / "workflows" / "transforms" / "dbt" / "models"
+        base = context.project_dir / "dbt" / "models"
         _write_text(base / "bronze" / "source_events.sql", "select 1 as id, 'sample' as name\n")
         _write_text(
             base / "silver" / "stg_events.sql",

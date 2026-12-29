@@ -30,7 +30,7 @@ def agents_group() -> None:
 
     Examples:
         phlo agents list
-        phlo agents set asset_materialize=auto branch_delete=never
+        phlo agents set asset_run=auto branch_delete=never
     """
 
 
@@ -71,7 +71,7 @@ def set_levels(levels: tuple[str, ...], output_json: bool) -> None:
     has to sign, always waits for one, also when it says `auto` here.
 
     Examples:
-        phlo agents set asset_materialize=auto
+        phlo agents set asset_run=auto
         phlo agents set branch_delete=never run_cancel=ask
     """
     asked = dict(_asked(text) for text in levels)

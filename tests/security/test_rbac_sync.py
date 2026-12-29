@@ -35,8 +35,8 @@ def _make_rbac() -> CanonicalRBAC:
                     "policy_id": "p1",
                     "effect": "allow",
                     "principal": {"roles": ["admin"]},
-                    "action": "dataset.read",
-                    "resource": {"type": "dataset", "id_pattern": "*"},
+                    "action": "table.read",
+                    "resource": {"type": "table", "id_pattern": "*"},
                 },
             ],
         }

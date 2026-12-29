@@ -35,7 +35,7 @@ def project(fill_events: Callable[[Path], int]) -> Iterator[LiveProject]:
     ) as project:
         fill_events(project.directory)
         project.start("seaweedfs", "dagster", "dagster-daemon", ready_timeout=900)
-        project.phlo("materialize", "--select", "*", timeout=900)
+        project.phlo("run", "--select", "*", timeout=900)
         yield project
 
 

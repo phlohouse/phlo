@@ -10,7 +10,7 @@ So when you do not name a day, Phlo takes the last complete one. Days are counte
 
 ```bash
 uv run python shop.py trade yesterday
-uv run phlo materialize --select "*"
+uv run phlo run --select "*"
 ```
 
 The first line that Phlo prints names the day, such as `Run 49f52e9b for 2026-12-22: 10 assets`. That is the whole daily job. Now let something else type it.

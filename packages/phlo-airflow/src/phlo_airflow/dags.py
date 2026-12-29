@@ -8,7 +8,7 @@ Mapping (ADR 0123):
 * each declared asset check -> a task after ``materialize``; a failed blocking
   check fails the run;
 * ``cron`` -> a cron trigger in the project's time zone; no cron -> the
-  DAG runs only when launched (``phlo materialize``, the Observatory, Airflow).
+  DAG runs only when launched (``phlo run``, the Observatory, Airflow).
   Assets on one cron that read each other are started in order by a
   ``phlo_cron_<hash>`` DAG instead, so a model waits for the load it reads;
 * a day that such a schedule missed is loaded before today's

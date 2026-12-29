@@ -3,7 +3,7 @@
 Every command signs in with the project secrets ``FIVETRAN_API_KEY`` and
 ``FIVETRAN_API_SECRET`` (``phlo secrets set``), or the environment variables
 of the same names. ``phlo fivetran tables`` prints the ``tables=`` list for a
-workflow and, with ``--dbt-source``, a dbt sources block whose tables point at
+pipeline and, with ``--dbt-source``, a dbt sources block whose tables point at
 the Fivetran asset, so dbt models show the connection as their upstream.
 """
 
@@ -189,7 +189,7 @@ def status_command(connection_id: str, output_json: bool) -> None:
 def sync_command(connection_id: str, force: bool, timeout_seconds: int, output_json: bool) -> None:
     """Start a sync, wait for it to finish, and report how it went.
 
-    This does not record a materialization; use ``phlo materialize`` on the
+    This does not record a materialization; use ``phlo run`` on the
     ``fivetran_<name>`` asset for that.
     """
     enforce_surface_mutation_authorization("fivetran.sync", get_adapter, connection_id)

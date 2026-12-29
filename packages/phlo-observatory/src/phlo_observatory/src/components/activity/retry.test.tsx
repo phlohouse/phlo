@@ -4,10 +4,10 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getRunPage, retryReason } from '@/lib/data/api/activity'
-import { retryRun } from '@/lib/data/api/pipelines'
+import { retryRun } from '@/lib/data/api/jobs'
 import { RetryButtons, RetryProgress, useRetries } from './retry'
 import type * as ActivityApi from '@/lib/data/api/activity'
-import type * as PipelinesApi from '@/lib/data/api/pipelines'
+import type * as JobsApi from '@/lib/data/api/jobs'
 import type * as React from 'react'
 
 vi.mock('@tanstack/react-router', () => ({
@@ -24,8 +24,8 @@ vi.mock('@/lib/data/api/activity', async (importOriginal) => ({
   getRunPage: vi.fn(),
   retryReason: vi.fn(),
 }))
-vi.mock('@/lib/data/api/pipelines', async (importOriginal) => ({
-  ...(await importOriginal<typeof PipelinesApi>()),
+vi.mock('@/lib/data/api/jobs', async (importOriginal) => ({
+  ...(await importOriginal<typeof JobsApi>()),
   retryRun: vi.fn(),
 }))
 

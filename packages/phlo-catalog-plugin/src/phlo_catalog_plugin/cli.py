@@ -50,7 +50,7 @@ def _asking(client: CatalogClient) -> Generator[None]:
 
 
 def _load_project_assets() -> dict[str, AssetFacts]:
-    """Register the installed capabilities and the project's workflows; return their facts."""
+    """Register the installed capabilities and the project's pipelines; return their facts."""
     try:
         from phlo.application.discovery import discover_capabilities
 
@@ -60,9 +60,9 @@ def _load_project_assets() -> dict[str, AssetFacts]:
     try:
         from phlo.orchestrators.selection import get_active_orchestrator
 
-        get_active_orchestrator().load_user_workflows()
+        get_active_orchestrator().load_user_pipelines()
     except Exception as exc:
-        click.echo(f"Project workflows not loaded ({exc}); declared metadata is skipped.", err=True)
+        click.echo(f"Project pipelines not loaded ({exc}); declared metadata is skipped.", err=True)
     return registered_asset_facts()
 
 

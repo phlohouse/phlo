@@ -22,7 +22,7 @@ from phlo.config.source_files import project_files
 from phlo.exceptions import PhloConfigError
 from phlo.hostjobs import store
 from phlo.hostjobs.kinds import KINDS
-from phlo.orchestrators.workflows import workflows_folder
+from phlo.orchestrators.pipelines import domains_folder
 from phlo.project_files import NEW, digest
 
 from phlo_api.actions.catalogue import Action, Call, call_of, the_action
@@ -46,7 +46,7 @@ _STARTS_RUNS = frozenset(
     {
         "activity_retry",
         "asset_backfill",
-        "asset_materialize",
+        "asset_run",
         "csv_candidate_load",
         "file_table_load",
         "job_launch",
@@ -199,7 +199,7 @@ def _written_at(path: Path) -> datetime:
 
 def _files() -> Mapping[str, Any]:
     root = project_root()
-    return project_files(root, workflows_folder(root))
+    return project_files(root, domains_folder(root))
 
 
 async def _job_over(action: Action, job_id: str, tell: Tell) -> Outcome:

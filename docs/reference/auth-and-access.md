@@ -119,7 +119,7 @@ Two files say who may do what. Edit them, or [use SQL or Observatory](#change-wh
 | `access/roles.yaml` | The roles, and who has each one. |
 | `access/policies.yaml` | What each role may do. |
 
-A rule names an action, such as `dataset.query`, and what it applies to. `*` stands for anything:
+A rule names an action, such as `table.query`, and what it applies to. `*` stands for anything:
 
 ```yaml
 policies:
@@ -127,9 +127,9 @@ policies:
     effect: allow
     principal:
       roles: [analyst]
-    action: dataset.query
+    action: table.query
     resource:
-      type: dataset
+      type: table
       id_pattern: sales.*
 ```
 
@@ -161,7 +161,7 @@ The Query page and notebooks check every table that a query names. A rule for `s
 
 Whoever may query a view sees what the view selects, also when it reads tables that they may not query.
 
-To change a table with SQL, a person needs `dataset.write` for it. See [Change tables with SQL](../guides/change-tables-with-sql.md).
+To change a table with SQL, a person needs `table.write` for it. See [Change tables with SQL](../guides/change-tables-with-sql.md).
 
 ### Work in one role
 
@@ -300,7 +300,7 @@ A *scope* says how much the token may do. Give the least that works:
 | --- | --- |
 | `lakehouse:read` | Looking: status, logs, tables, queries. |
 | `lakehouse:operate` | Running things: loads, retries, backfills, schedules, branches, approvals. |
-| `project:write` | Changing the project's files: new workflows and models. |
+| `project:write` | Changing the project's files: new pipelines and models. |
 | `admin` | All of the above. |
 
 Such a token works beside your sign-in service, but not in regulated mode. Its subject has the roles that `roles.yaml` gives it. Without one there, `admin` counts as the role admin, `lakehouse:operate` and `project:write` as developer, and `lakehouse:read` as analyst. Your rules for that role then decide, and the scope is the most that the token may do.

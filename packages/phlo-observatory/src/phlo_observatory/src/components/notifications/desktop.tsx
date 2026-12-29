@@ -9,7 +9,7 @@ import { useChosenDomains } from '@/lib/domains'
 import { readAgain, useRead } from '@/lib/use-read'
 import { counted } from '@/lib/words'
 import { CheckLine } from '@/components/ui/checkbox'
-import { useJobName } from '@/components/pipelines/job-name'
+import { useJobName } from '@/components/jobs/job-name'
 import { noticeLink, noticeWords } from '@/components/notifications/words'
 import type { Env } from '@/lib/data/types'
 

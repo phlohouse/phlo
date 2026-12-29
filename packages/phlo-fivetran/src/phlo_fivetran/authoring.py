@@ -1,7 +1,7 @@
-"""Add a Fivetran connection from the Observatory Sources page or `phlo workflow create`.
+"""Add a Fivetran connection from the Observatory Sources page or `phlo pipeline create`.
 
 The contribution describes the form; the authoring provider writes one
-workflow module that declares the connection with ``phlo.ingest.fivetran``.
+pipeline module that declares the connection with ``phlo.ingest.fivetran``.
 Values come from people, so they are written as Python literals and never
 spliced into code. When the project's Fivetran secrets are set, the tables the
 connection lands are read from Fivetran and written into the module, so the
@@ -16,13 +16,14 @@ from pathlib import Path
 from typing import Any
 
 from phlo.capabilities import (
-    WorkflowContributionMode,
-    WorkflowWizardContribution,
-    WorkflowWizardField,
+    PipelineContributionMode,
+    PipelineWizardContribution,
+    PipelineWizardField,
 )
-from phlo.capabilities.specs import WorkflowAuthoringSpec
+from phlo.capabilities.specs import PipelineAuthoringSpec
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
+from phlo.project_layout import INGEST, part_of
 
 from phlo_fivetran.decorator import (
     DEFAULT_API_KEY,
@@ -41,10 +42,10 @@ _CONNECTION_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 _KEY_OPTION = "fivetran_primary_key"
 
 
-def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
+def get_pipeline_wizard_contributions() -> list[PipelineWizardContribution]:
     """Return the Sources page form for a Fivetran connection."""
     return [
-        WorkflowWizardContribution(
+        PipelineWizardContribution(
             id=CONTRIBUTION_ID,
             package="phlo-fivetran",
             stage="source",
@@ -55,19 +56,19 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
             ),
             required_capabilities=[],
             fields=[
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="domain",
                     label="Domain",
                     required=True,
-                    description="Folder under workflows/ingestion for the new source.",
+                    description="What the data is about. Its folder is domains/<domain>.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="table_name",
                     label="Source name",
                     required=True,
                     description="The asset is fivetran_<name>.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="connection_id",
                     label="Connection id",
                     required=True,
@@ -75,7 +76,7 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
                         "From the connection's Setup tab in Fivetran, or phlo fivetran connections."
                     ),
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="tables",
                     label="Tables",
                     field_type="textarea",
@@ -84,7 +85,7 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
                         "Fivetran when FIVETRAN_API_KEY and FIVETRAN_API_SECRET are set."
                     ),
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="schedule_owner",
                     label="Who starts syncs",
                     field_type="select",
@@ -96,12 +97,12 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
                         "and phlo records each sync it finishes."
                     ),
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="schedule",
                     label="Schedule",
                     description="Optional cron schedule when phlo starts syncs.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="unique_key",
                     label="Row key",
                     field_type="select",
@@ -111,18 +112,18 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
                     description="Fivetran keeps each table's primary key.",
                 ),
             ],
-            modes={WorkflowContributionMode.APPLY},
-            metadata={"generator": "phlo-fivetran workflow authoring"},
+            modes={PipelineContributionMode.APPLY},
+            metadata={"generator": "phlo-fivetran pipeline authoring"},
         )
     ]
 
 
-def get_workflow_authoring_providers() -> list[WorkflowAuthoringSpec]:
+def get_pipeline_authoring_providers() -> list[PipelineAuthoringSpec]:
     """Return the provider that writes Fivetran sources."""
     return [
-        WorkflowAuthoringSpec(
+        PipelineAuthoringSpec(
             name="fivetran",
-            provider=FivetranWorkflowAuthoringProvider(),
+            provider=FivetranPipelineAuthoringProvider(),
             metadata={"contribution_id": CONTRIBUTION_ID},
         )
     ]
@@ -169,11 +170,11 @@ def _missing_secrets(project_root: Path) -> list[str]:
     return missing
 
 
-class FivetranWorkflowAuthoringProvider:
-    """Write a workflow module that declares one Fivetran connection."""
+class FivetranPipelineAuthoringProvider:
+    """Write a pipeline module that declares one Fivetran connection."""
 
-    def create_workflow(self, *, project_root: Path, request: Mapping[str, Any]) -> dict[str, Any]:
-        """Write ``workflows/ingestion/<domain>/<name>_fivetran.py`` and return it.
+    def create_pipeline(self, *, project_root: Path, request: Mapping[str, Any]) -> dict[str, Any]:
+        """Write ``domains/<domain>/ingest/<name>_fivetran.py`` and return it.
 
         Raises: ValueError for missing or invalid values or another
         contribution; FileExistsError when the module already exists.
@@ -204,13 +205,13 @@ class FivetranWorkflowAuthoringProvider:
         if not tables:
             tables, discovery_problem = discover_tables(project_root, connection_id)
 
-        path = project_root / "workflows" / "ingestion" / domain / f"{name}_fivetran.py"
+        path = project_root / part_of(domain, INGEST) / f"{name}_fivetran.py"
         if path.exists():
             raise FileExistsError(f"Files already exist:\n  - {path}")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(_render(name, connection_id, tables, schedule, cron), encoding="utf-8")
         module = str(path.relative_to(project_root))
-        next_steps = [f"Review workflow: {module}"]
+        next_steps = [f"Review pipeline: {module}"]
         missing = _missing_secrets(project_root)
         if missing:
             next_steps.append(
@@ -223,17 +224,17 @@ class FivetranWorkflowAuthoringProvider:
             )
         next_steps += [
             "Restart active services if needed: phlo services restart",
-            f"Materialize: phlo materialize --select fivetran_{name}",
+            f"Run: phlo run --select fivetran_{name}",
         ]
         return {
-            "workflow_type": "ingestion",
+            "pipeline_type": "ingestion",
             "provider": "fivetran",
             "domain": domain,
             "table": name,
             "files": [module],
             "next_steps": next_steps,
-            # The workflow file is checked by phlo's shared workflow validation.
-            "metadata": {"validate": {"workflows": [module]}},
+            # The pipeline file is checked by phlo's shared pipeline validation.
+            "metadata": {"validate": {"pipelines": [module]}},
         }
 
 

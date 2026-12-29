@@ -72,8 +72,8 @@ def test_help_metadata_matches_loaded_commands() -> None:
             continue
         commands = entry_point.load()().get_cli_commands()
         advertised = set(_HELP[entry_point.value])
-        # Core-owned logs/workflow intentionally win over package contributions.
-        assert advertised == {command.name for command in commands} - {"logs", "workflow"}
+        # Core-owned logs/pipeline intentionally win over package contributions.
+        assert advertised == {command.name for command in commands} - {"logs", "pipeline"}
 
 
 def test_unknown_extension_resolution_preserves_local_json_option() -> None:
@@ -202,8 +202,8 @@ def test_a_known_extension_command_loads_only_its_extension() -> None:
     assert loads == ["for:external"]
 
 
-def test_plugins_providing_names_the_dagster_extension_for_materialize() -> None:
+def test_plugins_providing_names_the_dagster_extension_for_run() -> None:
     from phlo.cli._plugin_help import plugins_providing
 
-    assert plugins_providing("materialize") == {"dagster"}
+    assert plugins_providing("run") == {"dagster"}
     assert plugins_providing("no-such-command") == set()

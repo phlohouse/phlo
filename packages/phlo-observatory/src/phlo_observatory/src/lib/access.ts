@@ -17,9 +17,9 @@ const jobs: ReadonlyArray<{
 }> = [
   {
     what: 'See the tables, runs and logs',
-    actions: ['dataset.read', 'asset.read', 'run.read', 'observability.read'],
+    actions: ['table.read', 'asset.read', 'run.read', 'observability.read'],
   },
-  { what: 'Ask questions of the data', actions: ['dataset.query'] },
+  { what: 'Ask questions of the data', actions: ['table.query'] },
   { what: 'Run notebooks', actions: ['run.execute'] },
   {
     what: 'Run pipelines, and stop them',
@@ -29,10 +29,10 @@ const jobs: ReadonlyArray<{
     what: 'Save queries, bring files and suggest changes',
     actions: ['object.write'],
   },
-  { what: 'Change data', actions: ['dataset.write'] },
+  { what: 'Change data', actions: ['table.write'] },
   {
     what: 'Approve and publish tables',
-    actions: ['dataset.publish', 'asset.approve'],
+    actions: ['table.publish', 'asset.approve'],
   },
   {
     what: 'Describe tables and set their checks',

@@ -19,6 +19,7 @@ const metricSchema = z.object({
   description: z.string().nullable(),
   models: z.array(z.string()),
   dimensions: z.array(z.string()),
+  domain: z.string().nullish(),
 })
 const modelSchema = z.object({
   name: z.string(),

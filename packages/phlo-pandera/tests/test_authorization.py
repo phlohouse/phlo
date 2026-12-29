@@ -1,7 +1,7 @@
 """Tests for the Pandera authorization surface adapter.
 
 Pandera declares ``schema generate`` as its sole durable mutation and treats
-its other schema and workflow-validation commands as reads. Shared
+its other schema and pipeline-validation commands as reads. Shared
 surface-adapter contract checks come from ``phlo_testing.authorization_surface``.
 """
 

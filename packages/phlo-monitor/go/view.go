@@ -180,7 +180,7 @@ func (m *model) counts() [nTabs]string {
 	}
 	if m.lake != nil && m.lake.Error == "" {
 		n[assetsTab] = fmt.Sprint(len(m.lake.Assets))
-		n[pipelinesTab] = fmt.Sprint(len(m.lake.Pipelines))
+		n[jobsTab] = fmt.Sprint(len(m.lake.Jobs))
 	}
 	if m.svc != nil && m.svc.Available {
 		n[servicesTab] = fmt.Sprint(len(m.svc.Rows))
@@ -256,8 +256,8 @@ func (m *model) empty() (string, string) {
 		if m.rn != nil && !m.rn.Available {
 			return "Runs cannot be read.", m.rn.Note
 		}
-		return "No runs in the last day.", "Start one with r on an asset or a pipeline, or `phlo materialize`."
-	case assetsTab, pipelinesTab:
+		return "No runs in the last day.", "Start one with r on an asset or a job, or `phlo run`."
+	case assetsTab, jobsTab:
 		if m.lake == nil {
 			if m.hello.APINote != "" {
 				return "phlo-api is not reachable.", m.hello.APINote
@@ -268,9 +268,9 @@ func (m *model) empty() (string, string) {
 			return "phlo-api did not answer.", m.lake.Error
 		}
 		if m.tab == assetsTab {
-			return "No assets yet.", "Add one with `phlo workflow create`."
+			return "No assets yet.", "Add one with `phlo pipeline create`."
 		}
-		return "No pipelines yet.", "Pipelines are the orchestrator's jobs; define one in your workflows."
+		return "No jobs yet.", "A job runs a set of assets on a schedule. Give an asset a cron to get one."
 	case servicesTab:
 		if m.svc != nil && !m.svc.Available {
 			return "Services cannot be read.", m.svc.Note
@@ -673,15 +673,15 @@ func (m *model) drawAssetRow(c *canvas, x, y, w int, it *item, sel bool) {
 	})
 }
 
-func pipelineHeader(m *model, c *canvas, x, y, w int) {
+func jobHeader(m *model, c *canvas, x, y, w int) {
 	h := headerStyle(m)
-	m.columns(c, x, y, w, []column{{"", h, 2, false}, {"PIPELINE", h, pipeNameWidth(w), false}, {"SCHEDULE", h, 11, false},
+	m.columns(c, x, y, w, []column{{"", h, 2, false}, {"JOB", h, pipeNameWidth(w), false}, {"SCHEDULE", h, 11, false},
 		{"LAST RUN", h, 20, false}, {"RECENT", h, 0, false}})
 }
 
 func pipeNameWidth(w int) int { return max(16, min(40, w/3)) }
 
-func (m *model) drawPipelineRow(c *canvas, x, y, w int, it *item, sel bool) {
+func (m *model) drawJobRow(c *canvas, x, y, w int, it *item, sel bool) {
 	p := m.p
 	pl := it.pipe
 	mark, col := "·", p.dim
@@ -874,7 +874,7 @@ func (m *model) drawPanel(c *canvas, r rect) {
 		body = m.assetPage(it.ast)
 	case it.pipe != nil:
 		title = it.pipe.Name
-		body = m.pipelinePage(it.pipe)
+		body = m.jobPage(it.pipe)
 	}
 	y := in.y
 	n := c.text(in.x, y, title, fg(p.fg).strong(), in.w)
@@ -944,7 +944,7 @@ func (m *model) assetPage(a *asset) []string {
 	return out
 }
 
-func (m *model) pipelinePage(pl *pipeline) []string {
+func (m *model) jobPage(pl *job) []string {
 	var out []string
 	if pl.Description != "" {
 		out = append(out, pl.Description, "")
@@ -1093,13 +1093,13 @@ func (m *model) drawHelp(c *canvas) {
 	p := m.p
 	keys := [][2]string{
 		{"↑ ↓  j k", "move"},
-		{"1 – 5", "overview, runs, assets, pipelines, services"},
+		{"1 – 5", "overview, runs, assets, jobs, services"},
 		{"← →  tab", "previous, next tab"},
 		{"pgup pgdn", "half a screen   home end  first, last"},
 		{"enter", "open: a run's steps, a service's output, details"},
-		{"r", "run again: materialize, launch, retry, restart"},
+		{"r", "run, launch, retry, restart"},
 		{"c", "cancel a running run"},
-		{"p", "pause or resume a pipeline's schedule"},
+		{"p", "pause or resume a job's schedule"},
 		{"/", "filter the list   esc clears"},
 		{"q", "quit"},
 	}

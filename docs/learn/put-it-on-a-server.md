@@ -18,7 +18,7 @@ Three things make up your lakehouse, and they travel in different ways:
 
 | What | How it gets to the server |
 | --- | --- |
-| The code: `workflows/`, `transforms/`, `phlo.yaml` and the rest | In git |
+| The code: `domains/`, `phlo.yaml` and the rest | In git |
 | The secrets, such as the key that hides email addresses | In git, encrypted |
 | The tables | As a copy of a folder. They are too large for git, and they change every day |
 
@@ -102,7 +102,7 @@ It lists the names of the secrets, and no values. No password was ever sent in r
 You could leave the tables behind. Everything in the lakehouse comes from the sources and your code, so the server could load all days again. It is worth trying in an empty folder, because it does *not* work here:
 
 ```text
-Did not materialize *
+Did not finish *
   fct_sales: fct_sales: gold_fct_sales_generated_not_null_customer_version_id failed (test returned 18 row(s))
 ```
 
@@ -266,7 +266,7 @@ uv run phlo deploy v2
 Checking v2 in a separate copy
 
 v2 loads, with 10 assets. It replaces 6c457f9f65 and changes 1 file:
-  changed  transforms/silver/orders.sql
+  changed  domains/shop/transform/silver/orders.sql
 Running jobs finish first. New ones wait until the version is live.
 
 Put v2 live? [y/N]: y

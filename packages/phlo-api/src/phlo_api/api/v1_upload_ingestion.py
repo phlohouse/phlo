@@ -11,11 +11,11 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Query, Request
 from phlo.operations.csv_upload import csv_output_columns
-from phlo.workflow_authoring import create_workflow_with_provider
+from phlo.pipeline_authoring import create_pipeline_with_provider
 from pydantic import Field
 
 from phlo_api.api import v1_assets
-from phlo_api.api import v1_branch_workflows as branches
+from phlo_api.api import v1_branches as branches
 from phlo_api.api import v1_uploads as uploads
 from phlo_api.api.operation_controls import (
     audit_operation,
@@ -43,7 +43,7 @@ from phlo_api.observatory_api.dagster import (
     resolve_dagster_url,
 )
 from phlo_api.observatory_api.observatory_durable_state import load_collection, mutate_collection
-from phlo_api.observatory_api.observatory_workflow_wizard import file_upload_source_kind
+from phlo_api.observatory_api.observatory_pipeline_wizard import file_upload_source_kind
 from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, enforce_http_operation
 from phlo_api.sql_access import access_of
 from phlo_api.v1_contract import Environment, WireModel
@@ -197,7 +197,7 @@ def reclamation_targets(record: uploads.CsvUpload) -> list[tuple[str, str]]:
         raise ConflictError("Unresolved candidate mutations must retain their local inputs.")
     return [
         (operation, f"{record.env}:{receipt.asset_id}@{receipt.base_ref}")
-        for operation in ("v1_materialize_asset", "v1_backfill_asset")
+        for operation in ("v1_run_asset", "v1_backfill_asset")
     ]
 
 
@@ -223,12 +223,12 @@ def _receipt(
     if receipt.contract_digest and receipt.source_digest:
         expected = (
             (f"contracts/uploads/{upload_id}.json", receipt.contract_digest),
-            (f"workflows/uploads/{upload_id}.py", receipt.source_digest),
+            (f"domains/uploads/ingest/{upload_id}.py", receipt.source_digest),
         )
         for relative, digest in expected:
             path = project_root() / relative
             if not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
-                raise ConflictError("An immutable CSV workflow artifact changed.")
+                raise ConflictError("An immutable CSV pipeline artifact changed.")
     return record, receipt
 
 
@@ -424,9 +424,9 @@ async def v1_csv_destination(
         if receipt.asset_id != f"{source['provider']}_{receipt.table}":
             manifest["asset_id"] = receipt.asset_id
         result = await asyncio.to_thread(
-            create_workflow_with_provider,
+            create_pipeline_with_provider,
             project_root=project_root(),
-            workflow_type="ingestion",
+            pipeline_type="ingestion",
             domain="uploads",
             table=receipt.table,
             unique_key=record_key,
@@ -484,7 +484,7 @@ async def v1_csv_candidate_plan(
         _, receipt = _receipt(request, env, upload_id, require_active=True)
         if receipt.status not in {"prepared", "planned", "failed", "queued", "running"}:
             raise ConflictError("Prepare the destination before estimating its one-off load.")
-        await _permission(request, "v1_asset_materialize", asset_id=receipt.asset_id)
+        await _permission(request, "v1_asset_run", asset_id=receipt.asset_id)
         await _assert_head(receipt)
         attempts = list(receipt.attempts)
         if receipt.run_id:
@@ -541,7 +541,7 @@ async def v1_csv_candidate_load(
     require_scope(request, "lakehouse:operate")
     async with candidate_lock(env, upload_id):
         _, receipt = _receipt(request, env, upload_id, require_active=True)
-        await _permission(request, "v1_asset_materialize", asset_id=receipt.asset_id)
+        await _permission(request, "v1_asset_run", asset_id=receipt.asset_id)
         if (
             payload.expected_version != receipt.review_version
             or payload.recipe_digest != receipt.recipe_digest
@@ -557,7 +557,7 @@ async def v1_csv_candidate_load(
             raise ConflictError("Estimate the candidate load before confirming.")
         _require_load_runtime()
         await _assert_head(receipt)
-        result = await v1_assets.v1_asset_materialize(
+        result = await v1_assets.v1_asset_run(
             request,
             receipt.asset_id,
             v1_assets.MaterializeAssetAction(
@@ -766,7 +766,7 @@ async def v1_csv_candidate_reconcile(
     require_scope(request, "lakehouse:operate")
     async with candidate_lock(env, upload_id):
         record, receipt = _receipt(request, env, upload_id)
-        await _permission(request, "v1_asset_materialize", asset_id=receipt.asset_id)
+        await _permission(request, "v1_asset_run", asset_id=receipt.asset_id)
         resolution = {
             "resolution": "unresolved",
             "reason": "No confirmed run is recorded; do not retry an uncertain launch.",
@@ -842,7 +842,7 @@ async def v1_csv_candidate_handoff(
         if receipt.contract_digest and receipt.source_digest:
             for path in (
                 f"contracts/uploads/{upload_id}.json",
-                f"workflows/uploads/{upload_id}.py",
+                f"domains/uploads/ingest/{upload_id}.py",
             ):
                 content = (project_root() / path).read_bytes()
                 files.append(

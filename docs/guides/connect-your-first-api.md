@@ -29,7 +29,7 @@ Here, the field `unique_key` identifies a record, `$where` selects a day, and `$
 Tell Phlo what to call the table, which field identifies a record, how often to run, and which columns to expect:
 
 ```bash
-uv run phlo workflow create \
+uv run phlo pipeline create \
   --provider dlt \
   --domain nyc \
   --table service_requests \
@@ -44,14 +44,14 @@ uv run phlo workflow create \
 The `?` marks a column that may be null. The command creates three files:
 
 ```text
-workflows/schemas/nyc.py                    the columns a batch must have
-workflows/ingestion/nyc/service_requests.py the asset that calls the API
+domains/nyc/schemas.py                    the columns a batch must have
+domains/nyc/ingest/service_requests.py the asset that calls the API
 tests/test_nyc_service_requests.py          a test of the schema
 ```
 
 ## 3. Match the asset to the API
 
-The generated code cannot know this API's path, parameter names or paging rule. Open `workflows/ingestion/nyc/service_requests.py` and replace the function body:
+The generated code cannot know this API's path, parameter names or paging rule. Open `domains/nyc/ingest/service_requests.py` and replace the function body:
 
 ```python
 def service_requests(partition_date: str):
@@ -94,15 +94,15 @@ These two commands test the schema and check the code for mistakes. Neither call
 
 ```bash
 uv run pytest tests/test_nyc_service_requests.py -q
-uv run phlo workflow check workflows/ingestion/nyc/service_requests.py
+uv run phlo pipeline check domains/nyc/ingest/service_requests.py
 ```
 
 The check ends with the command to run next:
 
 ```text
-Workflow valid: workflows/ingestion/nyc/service_requests.py (dlt)
-Schema valid: workflows/schemas/nyc.py
-Next: phlo materialize dlt_service_requests
+Pipeline valid: domains/nyc/ingest/service_requests.py (dlt)
+Schema valid: domains/nyc/schemas.py
+Next: phlo run dlt_service_requests
 ```
 
 ## 5. Load one day
@@ -110,7 +110,7 @@ Next: phlo materialize dlt_service_requests
 Load 15 January:
 
 ```bash
-uv run phlo materialize dlt_service_requests --partition 2025-01-15
+uv run phlo run dlt_service_requests --partition 2025-01-15
 ```
 
 ```text
@@ -139,7 +139,7 @@ The city corrects old records from time to time, so your counts can differ sligh
 Load the same day a second time:
 
 ```bash
-uv run phlo materialize dlt_service_requests --partition 2025-01-15
+uv run phlo run dlt_service_requests --partition 2025-01-15
 ```
 
 The commit line now reads `+10,110 -10,110 rows`: each row replaced itself, because `unique_key` identifies it. The table still holds 10,110 rows. Do this check for every new source before you let its schedule run.
@@ -166,7 +166,7 @@ client = {
 }
 ```
 
-Never put a token in `phlo.yaml`, a workflow, or a test. [Manage secrets](manage-secrets.md) covers rotation and encryption.
+Never put a token in `phlo.yaml`, a pipeline, or a test. [Manage secrets](manage-secrets.md) covers rotation and encryption.
 
 **The records are inside another object.** For a response such as `{"data": [...], "next": "..."}`, add `"data_selector": "data"` to the endpoint, and choose the paginator that follows its links. dlt documents [every paginator and selector](https://dlthub.com/docs/dlt-ecosystem/verified-sources/rest_api/basic).
 

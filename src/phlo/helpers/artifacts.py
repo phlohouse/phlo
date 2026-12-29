@@ -28,7 +28,7 @@ class ArtifactEntry:
 
 @dataclass(frozen=True, slots=True)
 class ArtifactManifest:
-    """Collection of artifact entries for a workflow output or source extract."""
+    """Collection of artifact entries for a pipeline output or source extract."""
 
     name: str
     artifacts: list[ArtifactEntry]

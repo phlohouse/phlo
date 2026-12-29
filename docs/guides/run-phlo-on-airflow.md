@@ -50,16 +50,16 @@ Two runs never write the same table at once. An error that would happen again ev
 
 ```bash
 # One asset
-uv run phlo materialize dlt_orders
+uv run phlo run dlt_orders
 
 # One asset and everything it reads from
-uv run phlo materialize "+daily_revenue"
+uv run phlo run "+daily_revenue"
 
 # One asset and everything that reads it
-uv run phlo materialize "dlt_orders+" -p 2026-12-01,2026-12-02
+uv run phlo run "dlt_orders+" -p 2026-12-01,2026-12-02
 
 # A group of assets, for a week, carrying on if a day fails
-uv run phlo materialize --select group:shop --partition-range 2026-12-01..2026-12-07 --keep-going
+uv run phlo run --select group:shop --partition-range 2026-12-01..2026-12-07 --keep-going
 
 # Latest run of each asset
 uv run phlo status
@@ -72,7 +72,7 @@ A failed run prints the cause:
 ```text
 phlo_dlt_refunds failed (tasks: materialize)
   Cause: ConnectionError: refunds API is down
-  Raised at workflows/ingestion/shop/refunds.py:17 in refunds
+  Raised at domains/shop/ingest/refunds.py:17 in refunds
   More: phlo logs --run 17b17440
 ```
 
@@ -109,7 +109,7 @@ To let Observatory show these runs, set `AIRFLOW_API_URL` to your Airflow's addr
 [Write-audit-publish](../concepts/write-audit-publish.md) writes new data to a private copy and publishes it only when the checks pass. It works on Airflow too. Turn it on with `wap.enabled: true` in `phlo.yaml`. Everything you name in one command is then published together:
 
 ```text
-$ phlo materialize --select raw_orders+
+$ phlo run --select raw_orders+
 Staging on pipeline-run-airflow-3f0c... (Write-Audit-Publish)
 ...
 Staged; phlo publishes once the runs succeeded and blocking checks passed.
@@ -117,11 +117,11 @@ Staged; phlo publishes once the runs succeeded and blocking checks passed.
 
 The data is published about a minute later, once every run has succeeded and no check has failed. To make a command wait for that, add `--wait`. In a script, it exits with status 0 only when the data is published.
 
-- Start these runs with `phlo materialize`, not from Airflow's page. A run started there is refused.
+- Start these runs with `phlo run`, not from Airflow's page. A run started there is refused.
 - Assets with the same `cron` run and are published together.
 - Assets with `approve=True` wait until someone runs `phlo wap approve`.
-- Assets with `isolated_write` run only from `phlo materialize`, never from a schedule.
-- A failed run cannot be repeated with Retry. Run `phlo materialize` again.
+- Assets with `isolated_write` run only from `phlo run`, never from a schedule.
+- A failed run cannot be repeated with Retry. Run `phlo run` again.
 - On your own Airflow, all workers must use the same project folder, on a shared disk. Separate copies do not work.
 
 ## Move a project from Dagster

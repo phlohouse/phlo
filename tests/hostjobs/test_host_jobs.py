@@ -621,7 +621,7 @@ def test_what_a_person_reads_is_the_answer(root: Path, monkeypatch: pytest.Monke
         ("runs.log", {"run": "4e09d3ba"}, "logs --run 4e09d3ba --no-color"),
         ("runs.diff", {"run": "4e09d3ba"}, "logs --run 4e09d3ba --diff --no-color"),
         ("runs.debug", {"run": "4e09d3ba"}, "logs --run 4e09d3ba --verbose --no-color"),
-        ("runs.again", {"asset": "shop/orders"}, "materialize shop/orders"),
+        ("runs.again", {"asset": "shop/orders"}, "run shop/orders"),
         ("tries.show", {"name": "orders-1"}, "try inspect orders-1"),
         ("runs.why", {"subject": "shop/orders"}, "why shop/orders --no-color"),
         ("changes.show", {"change": "orders-1"}, "change show orders-1"),
@@ -769,7 +769,7 @@ def test_tables_are_loaded_for_a_range_of_days_and_never_as_an_option() -> None:
         *("--start-date", "2026-12-20", "--end-date", "2026-12-23"),
     ]
     whole = entry.command(entry.details(tables=["products"])).arguments
-    assert whole == ["materialize", "--select", "products"]
+    assert whole == ["run", "--select", "products"]
     for refused in (
         {"tables": []},
         {"tables": ["--all"]},
@@ -783,11 +783,11 @@ def test_tables_are_loaded_for_a_range_of_days_and_never_as_an_option() -> None:
 
 def test_a_file_and_a_command_reach_the_host_but_not_its_command_line() -> None:
     kind, details = kinds.checked(
-        "files.write", {"path": "workflows/shop.py", "was": "new", "content": "x = 1\n"}
+        "files.write", {"path": "domains/shop.py", "was": "new", "content": "x = 1\n"}
     )
     command = kind.command(details)
     assert command.arguments == [
-        *("approved", "write", "--was", "new", "--json", "--", "workflows/shop.py")
+        *("approved", "write", "--was", "new", "--json", "--", "domains/shop.py")
     ]
     assert command.secret_input == "x = 1\n"
     gone = kind.command(kind.details(path="a.py", was="0" * 64, content=None))

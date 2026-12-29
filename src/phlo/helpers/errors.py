@@ -1,4 +1,4 @@
-"""Error handling helpers for workflow code.
+"""Error handling helpers for pipeline code.
 
 Classifies exceptions into coarse categories (authorization, network, schema,
 not_found) that drive failure hints; with_phlo_errors wraps unexpected errors
@@ -38,7 +38,7 @@ def failure_hint(exc: Exception, *, operation: str | None = None) -> list[str]:
     if category == "authorization":
         return ["Check credentials, service identity, and authorization policy for this operation."]
     if category == "network":
-        return ["Check that the target service is running and reachable from the workflow runtime."]
+        return ["Check that the target service is running and reachable from the pipeline runtime."]
     if category == "schema":
         return ["Compare the source and target schemas before writing data."]
     if category == "not_found":

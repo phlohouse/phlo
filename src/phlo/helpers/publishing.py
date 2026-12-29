@@ -137,7 +137,7 @@ def publish_eligibility_report(
     policy_results: list[Mapping[str, Any]] | None = None,
     reference_reports: list[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Summarize whether a workflow output is eligible to publish."""
+    """Summarize whether a pipeline output is eligible to publish."""
     check_list = list(checks or [])
     policy_list = list(policy_results or [])
     reference_list = list(reference_reports or [])

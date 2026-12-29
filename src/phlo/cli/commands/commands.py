@@ -59,7 +59,7 @@ def describe_commands(root: click.Group, path: tuple[str, ...] = ()) -> list[dic
     from phlo.cli.lazy import LazyPhloGroup
 
     if isinstance(root, LazyPhloGroup) and not path:
-        root.materialize_commands()
+        root.load_commands()
     command: click.Command = root
     prefix = ["phlo"]
     for part in path:

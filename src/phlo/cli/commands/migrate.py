@@ -31,6 +31,7 @@ from phlo.migrations.executor import (
 from phlo.migrations.parser import MigrationSpecError, load_migration_spec
 
 if TYPE_CHECKING:
+    from phlo.codemods import domains as codemod_domains
     from phlo.config.migrations import ConfigMigration
 
 console = Console()
@@ -140,6 +141,87 @@ def decorators_2026_05(
     console.print("[green]No decorators 2026-05 migrations needed.[/green]")
 
 
+@migrate_group.command("domains")
+@click.option("--domain", help="Where to put files that are in no folder for a topic.")
+@click.option("--write", is_flag=True, help="Move the files and change what names them.")
+@click.option("--diff", "show_diff", is_flag=True, help="Print every changed line.")
+@json_option
+@require_mutation_authorization("migrate.domains", when=lambda params: bool(params.get("write")))
+def domains(domain: str | None, write: bool, show_diff: bool, output_json: bool) -> None:
+    """Give a project one folder for each domain, in place of workflows/.
+
+    Moves loads, models, checks, metrics and reports into domains/<domain>/, and changes the
+    imports, paths, settings and commands that named the old places. No table gets another name.
+    Without --write this only shows what would change.
+
+    \b
+    Examples:
+        phlo migrate domains
+        phlo migrate domains --diff
+        phlo migrate domains --domain shop
+        phlo migrate domains --write
+    """
+    from phlo.codemods import domains as codemod
+    from phlo.config.env import resolve_project_root
+    from phlo.project_layout import folder_name
+
+    planned = codemod.plan(resolve_project_root(), folder_name(domain) if domain else None)
+    if write and planned.needed:
+        codemod.apply(planned)
+    if output_json:
+        echo_json(
+            {
+                "needed": planned.needed,
+                "written": write and planned.needed,
+                "moves": planned.moves,
+                "created": sorted(planned.created),
+                "removed": planned.dropped,
+                "changed": [
+                    {"path": edit.path, **({"diff": edit.diff()} if show_diff else {})}
+                    for edit in planned.edits
+                ],
+                "notes": planned.notes,
+            }
+        )
+        return
+    if not planned.needed:
+        click.echo("This project has a folder for each domain already.")
+        return
+    _show_domains_plan(planned, show_diff=show_diff)
+    if write:
+        click.echo("\nDone. Next steps:")
+        click.echo("  1. Look at the changes: git status")
+        click.echo("  2. Check the project: phlo test")
+        click.echo("  3. Restart services that are running: phlo services restart")
+    else:
+        click.echo("\nNothing has changed yet. Do it with: phlo migrate domains --write")
+        if any(new.startswith("domains/shared/") for new in planned.moves.values()):
+            click.echo("Give files in domains/shared/ a domain with: --domain NAME")
+
+
+def _show_domains_plan(planned: codemod_domains.Plan, *, show_diff: bool) -> None:
+    if planned.moves:
+        click.echo(f"Files to move ({len(planned.moves)}):")
+        for old, new in planned.moves.items():
+            click.echo(f"  {old} -> {new}")
+    for title, paths in (
+        ("Files to add", sorted(planned.created)),
+        ("Empty package files to remove", planned.dropped),
+        ("Files that name the old places or commands", [edit.path for edit in planned.edits]),
+    ):
+        if paths:
+            click.echo(f"\n{title} ({len(paths)}):")
+            for path in paths:
+                click.echo(f"  {path}")
+    if show_diff:
+        for edit in planned.edits:
+            click.echo(f"\n{edit.diff()}", nl=False)
+    if planned.notes:
+        click.echo("\nLook at these yourself:")
+        for note in planned.notes:
+            click.echo(f"  {note}")
+
+
 def _migrated_files(path: Path) -> list[tuple[Path, str, str]]:
     """Each file that needs the migration, with its source before and after."""
     changed: list[tuple[Path, str, str]] = []
@@ -239,12 +321,12 @@ def run(spec_file: Path, dry_run: bool, fmt: str) -> None:
     "directory",
     type=click.Path(path_type=Path, file_okay=False),
     default=None,
-    help="Directory to scan (defaults: migrations/, workflows/migrations/)",
+    help="Directory to scan (defaults: migrations/, domains/migrations/)",
 )
 @json_option
 def list_specs(directory: Path | None, output_json: bool) -> None:
     """List available migration spec files."""
-    candidates = [directory] if directory else [Path("migrations"), Path("workflows/migrations")]
+    candidates = [directory] if directory else [Path("migrations"), Path("domains/migrations")]
     files: list[Path] = []
 
     for root in candidates:

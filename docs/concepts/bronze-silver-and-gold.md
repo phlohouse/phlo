@@ -67,7 +67,7 @@ With the returned orders, that day would show 999.50. If somebody asks where the
 Loads write to the schema `raw`, which is your bronze. Silver and gold are SQL models. Each is a file, and folders keep the stages apart:
 
 ```text
-workflows/transforms/dbt/models/
+dbt/models/
 ├── silver/
 │   └── orders_clean.sql
 └── gold/

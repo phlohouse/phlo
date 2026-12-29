@@ -49,7 +49,7 @@ If this shows your tables, the address is right. Sling calls a table that it rea
 
 ## 3. Describe the copy
 
-Save this as `workflows/ingestion/customers.py`:
+Save this as `domains/customers/ingest/customers.py`:
 
 ```python
 import phlo
@@ -78,7 +78,7 @@ The function can stay empty, because the decorator above it says everything.
 ## 4. Run it
 
 ```bash
-uv run phlo materialize sling_customers
+uv run phlo run sling_customers
 uv run phlo query "SELECT * FROM raw.customers LIMIT 5"
 ```
 

@@ -1,7 +1,7 @@
 /** One run on a page of its own, with all of its log. */
 import * as React from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { useJobName } from '@/components/pipelines/job-name'
+import { useJobName } from '@/components/jobs/job-name'
 import { getRunPage } from '@/lib/data/api/activity'
 import { moment, useTimeZone } from '@/lib/time'
 import { useRefresh } from '@/lib/use-refresh'

@@ -1,8 +1,8 @@
 """Framework definitions builder for Phlo-Dagster projects.
 
 Primary entry point for building Dagster Definitions in Phlo projects: loads
-configuration and logging, discovers user workflows from the configured
-``workflows/`` directory, merges in Dagster extensions collected from plugins
+configuration and logging, discovers user pipelines from the configured
+``domains/`` directory, merges in Dagster extensions collected from plugins
 (via the ``phlo.plugins.dagster`` entry point group), adds WAP sensors when
 the catalog capability supports a WAP strategy (each tick honours the current
 ``wap`` policy), and ensures core resources such as Trino. WAP sensors require
@@ -26,9 +26,9 @@ Example:
 
         defs = build_definitions()
 
-    Custom workflows path::
+    Custom pipelines path::
 
-        defs = build_definitions(workflows_path="custom_workflows")
+        defs = build_definitions(domains_path="custom_domains")
 """
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ from phlo_dagster import startup_gc
 from phlo_dagster.asset_diagnostics import merge_definitions_with_duplicate_diagnostics
 from phlo_dagster.framework import assembly
 from phlo_dagster.framework.asset_check_inventory import add_asset_check_inventory
-from phlo_dagster.framework.discovery import discover_user_workflows
+from phlo_dagster.framework.discovery import discover_user_pipelines
 from phlo_dagster.framework.schema_contracts import maybe_refresh_contracts
 from phlo_dagster.incident_sensor import phlo_incident_signal_sensor
 from phlo_dagster.run_end import noting_run_end
@@ -217,13 +217,13 @@ def _cede_cron_assets_to_project_sensors(merged: dg.Definitions) -> list[Any]:
 
 
 def build_definitions(
-    workflows_path: Path | str | None = None,
+    domains_path: Path | str | None = None,
 ) -> Any:
-    """Build Dagster definitions by merging user workflows with framework resources.
+    """Build Dagster definitions by merging user pipelines with framework resources.
 
     Main entry point for user projects: loads configuration, discovers user
-    workflows from ``workflows_path`` (falling back to the configured default
-    of "workflows"), loads core Phlo resources, and merges everything together.
+    pipelines from ``domains_path`` (falling back to the configured default
+    of "domains"), loads core Phlo resources, and merges everything together.
 
     Example:
         ```python
@@ -232,11 +232,11 @@ def build_definitions(
         #   - python_module:
         #       module_name: phlo_dagster.framework.definitions
 
-        # Basic usage (loads workflows from ./workflows)
+        # Basic usage (loads pipelines from ./domains)
         defs = build_definitions()
 
-        # Custom workflows path
-        defs = build_definitions(workflows_path="custom_workflows")
+        # Another folder
+        defs = build_definitions(domains_path="custom_domains")
 
         defs = build_definitions()
         ```
@@ -244,18 +244,18 @@ def build_definitions(
     setup_logging()
     settings = get_settings()
 
-    # Determine workflows path
-    if workflows_path is None:
-        workflows_path = resolve_project_root() / settings.workflows_path
+    # Determine pipelines path
+    if domains_path is None:
+        domains_path = resolve_project_root() / settings.domains_path
     else:
-        workflows_path = Path(workflows_path)
+        domains_path = Path(domains_path)
 
-    logger.info("building_phlo_definitions", workflows_path=str(workflows_path))
+    logger.info("building_phlo_definitions", domains_path=str(domains_path))
 
-    # Discover user workflows
+    # Discover user pipelines
     try:
-        user_defs = discover_user_workflows(workflows_path, clear_registries=True)
-        maybe_refresh_contracts(workflows_path, logger)
+        user_defs = discover_user_pipelines(domains_path, clear_registries=True)
+        maybe_refresh_contracts(domains_path, logger)
         user_assets = list(getattr(user_defs, "assets", []) or [])
         user_checks = list(getattr(user_defs, "asset_checks", []) or [])
         logger.info("Discovered %d user assets, %d checks", len(user_assets), len(user_checks))
@@ -265,7 +265,7 @@ def build_definitions(
                 "required_capability_setup_failed",
                 capability=exc.capability,
                 error=str(exc),
-                workflows_path=str(workflows_path),
+                domains_path=str(domains_path),
                 exc_info=True,
             )
             raise
@@ -273,7 +273,7 @@ def build_definitions(
             "optional_capability_degraded",
             capability=exc.capability,
             error=str(exc),
-            workflows_path=str(workflows_path),
+            domains_path=str(domains_path),
         )
         user_defs = dg.Definitions()
     dagster_defs = assembly.collect_dagster_extension_definitions()

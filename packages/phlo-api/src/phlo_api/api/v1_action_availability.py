@@ -21,12 +21,12 @@ from phlo.compliance.signatures.step_up import project_challenge, what_signing_n
 from phlo_api.api.authentication import authenticate_request
 from phlo_api.api.operation_controls import require_scope
 from phlo_api.api.v1 import _target
-from phlo_api.api.v1_branch_workflows import _check_job_names, _require_branch_actions
+from phlo_api.api.v1_branches import _check_job_names, _require_branch_actions
 from phlo_api.api.v1_jobs import _require_single_replica_actions
 from phlo_api.api.v1_query import _workspace
 from phlo_api.api.v1_upload_ingestion import _require_load_runtime
 from phlo_api.errors import BackendUnavailableError, UnprocessableInputError
-from phlo_api.observatory_api.observatory_workflow_wizard import file_upload_source_kind
+from phlo_api.observatory_api.observatory_pipeline_wizard import file_upload_source_kind
 from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, may_http_operation
 from phlo_api.v1_contract import Environment, EnvironmentTarget, WireModel
 

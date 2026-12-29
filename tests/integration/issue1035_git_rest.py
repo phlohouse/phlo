@@ -32,7 +32,7 @@ class LocalGitRest:
         )
 
     def commit(self):
-        self.git("add", "workflows")
+        self.git("add", "domains")
         self.git("commit", "-m", "Existing reviewed contract")
         return self.git("rev-parse", "HEAD")
 

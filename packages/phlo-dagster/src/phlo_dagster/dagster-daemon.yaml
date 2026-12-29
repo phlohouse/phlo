@@ -105,7 +105,7 @@ compose:
     POSTGRES_USER: ${POSTGRES_USER:-phlo}
     POSTGRES_DB: ${POSTGRES_DB:-phlo}
     # Relative to PHLO_PROJECT_PATH.
-    PHLO_WORKFLOWS_PATH: ${PHLO_WORKFLOWS_PATH:-${WORKFLOWS_PATH:-workflows}}
+    PHLO_DOMAINS_PATH: ${PHLO_DOMAINS_PATH:-${DOMAINS_PATH:-domains}}
     PHLO_PROJECT_PATH: /app
     # What this container calls the computer it runs on, for a language model there.
     PHLO_HOST_ADDRESS: host.docker.internal

@@ -3,7 +3,7 @@
 This module provides the ``IcebergSchemaMigrator`` class which implements
 Phlo's schema migration capability for Iceberg tables. It supports detecting
 schema changes, classifying their impact (safe/warning/breaking), and
-applying migrations with approval workflows.
+applying migrations with approval pipelines.
 
 Supported change types:
     - ``add``: Add new columns (safe if nullable, breaking if required without default)
@@ -141,13 +141,13 @@ class IcebergSchemaMigrator:
     """SchemaMigrator implementation for Iceberg-backed tables.
     Detects schema differences between a desired state and current table schema,
     classifies changes by impact level, and applies migrations with optional
-    approval workflows.
+    approval pipelines.
 
     Iceberg's native capabilities allow safe operations like column rename
     and time-travel recovery for dropped columns.
 
     Example:
-        Basic migration workflow::
+        Basic migration pipeline::
 
             migrator = IcebergSchemaMigrator(ref="main")
 

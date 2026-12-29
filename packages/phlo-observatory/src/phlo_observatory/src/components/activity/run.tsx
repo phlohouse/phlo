@@ -7,7 +7,7 @@ import {
   useExplain,
 } from '@/components/ask/explained'
 import { getActivityRuns, getReason, getRunPage } from '@/lib/data/api/activity'
-import { cancellableStatus } from '@/lib/data/api/pipelines'
+import { cancellableStatus } from '@/lib/data/api/jobs'
 import { runReportIdentity } from '@/lib/data/api/run-report'
 import { getTableAbout } from '@/lib/data/api/tables'
 import { partsWords } from '@/lib/backfills'
@@ -17,7 +17,7 @@ import { moment, span, useTimeZone, whenWords } from '@/lib/time'
 import { stopRun } from '@/lib/stop-work'
 import { useRead } from '@/lib/use-read'
 import { describeCron } from '@/lib/notebook'
-import { JobName, useJobName } from '@/components/pipelines/job-name'
+import { JobName, useJobName } from '@/components/jobs/job-name'
 import {
   are,
   counted,
@@ -42,7 +42,7 @@ import { RunLink } from '@/components/activity/run-link'
 import { LoadMarks } from '@/components/assets/parts'
 import { FixRowLink } from '@/components/file-tables/fix-link'
 import { ActionButton } from '@/components/phlo/action-button'
-import { overlappingMaintenance } from '@/components/pipelines/evidence'
+import { overlappingMaintenance } from '@/components/jobs/evidence'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Dialog,
@@ -73,7 +73,7 @@ import type { Fact } from '@/components/ui/facts'
 import type { SpanBar } from '@/components/ui/marks'
 import type { RunStory } from '@/lib/data/api/activity'
 import type { Env } from '@/lib/data/types'
-import type { NameOfJob } from '@/components/pipelines/job-name'
+import type { NameOfJob } from '@/components/jobs/job-name'
 
 type RunTable = RunStory['tables'][number]
 type RunPage = Awaited<ReturnType<typeof getRunPage>>
@@ -650,7 +650,7 @@ function Settings({ env, story }: { env: Env; story: RunStory }) {
       'Job',
       <Link
         key="job"
-        to="/pipelines/$jobName"
+        to="/jobs/$jobName"
         params={{ jobName: run.job_id }}
         search={{ env }}
       >

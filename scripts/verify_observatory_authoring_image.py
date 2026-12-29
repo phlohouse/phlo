@@ -1,7 +1,7 @@
 """Exercise installed authoring providers with generated container mount boundaries.
 
 Only disposable local files and containers are created. This proves retained CSV,
-generated workflow visibility and a kept change to a model, not remote Dagster
+generated pipeline visibility and a kept change to a model, not remote Dagster
 reload, candidate materialisation, authenticated HTTP or Trino readback.
 """
 
@@ -48,7 +48,7 @@ records.write(root, change)
 saved = records.get(root, change.id)
 assert saved.files[0].content == 'SELECT 19 AS id'
 assert (root / model).read_text() == 'SELECT 7 AS id\\n'
-for path in ['phlo.yaml', model, 'workflows/unrelated.py', 'contracts/unrelated.json']:
+for path in ['phlo.yaml', model, 'domains/unrelated.py', 'contracts/unrelated.json']:
     try:
         (root / path).write_text('must not write')
     except OSError:
@@ -68,7 +68,7 @@ root = Path('/app')
 contract = root / 'contracts/uploads' / ('a' * 32 + '.json')
 manifest = json.loads(contract.read_text())
 assert [r['id'] for r in reviewed_rows(root, manifest)] == [7, 19]
-runpy.run_path(str(root / 'workflows/uploads' / ('a' * 32 + '.py')))
+runpy.run_path(str(root / 'domains/uploads/ingest' / ('a' * 32 + '.py')))
 assert len(get_ingestion_assets()) == 1
 print('Shared worker: retained CSV read and generated ingestion asset registered')
 """

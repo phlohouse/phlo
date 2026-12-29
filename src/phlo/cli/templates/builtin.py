@@ -115,7 +115,7 @@ def _pyproject_toml(project_name: str, required_packages: tuple[str, ...]) -> st
     return f"""[project]
 name = "{package_name(project_name)}"
 version = "0.1.0"
-description = "Phlo data workflows"
+description = "Phlo data pipelines"
 requires-python = "{PROJECT_REQUIRES_PYTHON}"
 dependencies = [
 {dependencies}
@@ -136,7 +136,7 @@ extend-exclude = [".phlo"]
 select = ["E", "F", "I"]
 
 [tool.setuptools.packages.find]
-include = ["workflows*"]
+include = ["domains*"]
 exclude = ["contracts*", "data*", "plugins*", "tests*"]
 """
 
@@ -166,7 +166,7 @@ def _write_project_readme(
             f"   uv run {command}" for command in template_commands
         )
         template_section = f"""
-5. **Run the starter workflow:**
+5. **Run the starter pipeline:**
    ```bash
 {rendered_template_commands}
    ```
@@ -178,7 +178,7 @@ def _write_project_readme(
         project_dir / "README.md",
         f"""# {project_name}
 
-Phlo data workflows for {project_name}.
+Phlo data pipelines for {project_name}.
 
 ## Getting Started
 
@@ -199,13 +199,19 @@ Phlo data workflows for {project_name}.
 ```
 {project_name}/
 ├── data/              # Local source data or examples
-├── workflows/         # Workflow definitions
-│   ├── ingestion/     # Data ingestion workflows
-│   ├── schemas/       # Pandera validation schemas
+├── domains/           # One folder for each topic, such as shop
+│   └── shop/
+│       ├── schemas.py # What the loaded tables must look like
+│       ├── ingest/    # Loads
+│       ├── transform/ # SQL models
+│       ├── checks/    # Checks on the tables
+│       ├── metrics/   # Metrics and dimensions
+│       ├── reports/   # Reports
+│       └── exports/   # Files sent to others
 {DBT_README_LINE}
 ├── plugins/           # Project-local plugin modules
 ├── contracts/         # Promises about tables that others use
-└── tests/             # Workflow tests
+└── tests/             # Pipeline tests
 ```
 
 ## Commands
@@ -266,14 +272,15 @@ This is a phlo lakehouse project. phlo is alpha software, so read the docs inste
 
 ## Where things are
 
-- `workflows/` holds the assets and schemas; edit these.
+- `domains/<domain>/` holds everything about one topic: `schemas.py`, `ingest/`, `transform/`, `checks/`, `metrics/`, `reports/` and `exports/`. Edit these.
+- `domains/shared/` holds what belongs to no single domain.
 - `phlo.yaml` configures the stack. `.phlo/` is generated from it and the installed packages.
 - Credentials are in `.phlo/secrets/.env`; read one with `uv run phlo secrets get NAME`.
 
 ## Working safely
 
 - Check the stack with `uv run phlo doctor` and `uv run phlo status`.
-- Preview a run with `uv run phlo materialize ASSET --dry-run` before launching it.
+- Preview a run with `uv run phlo run ASSET --dry-run` before launching it.
 - Look at the data with `uv run phlo query --tables` and `uv run phlo query "SELECT ..."`; it only reads.
 - Use the project's own metrics when it has any: `uv run phlo semantic list`.
 - Debug a run with `uv run phlo logs --run RUN_ID` or `uv run phlo why ASSET`.
@@ -287,7 +294,7 @@ If the Phlo MCP server (`phlo-mcp`) is connected, prefer its tools for inspectin
 
     _write_text(
         project_dir / "phlo.yaml",
-        project_config(project_name, f"{project_name} data workflows"),
+        project_config(project_name, f"{project_name} data pipelines"),
     )
 
 
@@ -305,21 +312,18 @@ class MinimalTemplate:
             ".gitignore",
             ".phlo/.gitignore",
             "README.md",
-            "workflows/__init__.py",
+            "domains/__init__.py",
             "tests/__init__.py",
         ),
-        next_steps=("phlo services init", "phlo workflow create"),
+        next_steps=("phlo services init", "phlo pipeline create"),
     )
 
     def render(self, context: TemplateRenderContext) -> None:
-        """Write the workflow/test package skeletons and common project files."""
+        """Write the pipeline/test package skeletons and common project files."""
         context.project_dir.mkdir(parents=True, exist_ok=True)
-        workflows_dir = context.project_dir / "workflows"
-        _write_text(workflows_dir / "__init__.py", '"""User workflows."""\n')
-        _write_text(workflows_dir / "ingestion" / "__init__.py", '"""Ingestion workflows."""\n')
+        domains_dir = context.project_dir / "domains"
         _write_text(
-            workflows_dir / "schemas" / "__init__.py",
-            '"""Pandera validation schemas."""\n',
+            domains_dir / "__init__.py", '"""One folder for each domain of the project."""\n'
         )
         _write_text(context.project_dir / "tests" / "__init__.py", "")
         _write_common_project_files(

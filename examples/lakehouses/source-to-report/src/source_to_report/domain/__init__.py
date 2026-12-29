@@ -1,7 +1,7 @@
 """The reference domain: a small air-quality monitoring network.
 
 This module is the domain pack's vocabulary. Along with ``extraction.py``,
-``analysis.py``, ``report.html.j2``, ``workflows/`` and ``data/``, it is the
+``analysis.py``, ``report.html.j2``, ``domains/`` and ``data/``, it is the
 part of the preset you replace for a new domain. Everything else in
 ``source_to_report`` is the generic spine and should not need to know what a
 pollutant is.

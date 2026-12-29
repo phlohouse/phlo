@@ -127,8 +127,8 @@ def test_validate_rejects_deny_rules(runner, tmp_path):
                         "policy_id": "deny_admin_read",
                         "effect": "deny",
                         "principal": {"roles": ["admin"]},
-                        "action": "dataset.read",
-                        "resource": {"type": "dataset", "id_pattern": "analytics.*"},
+                        "action": "table.read",
+                        "resource": {"type": "table", "id_pattern": "analytics.*"},
                     }
                 ],
             }

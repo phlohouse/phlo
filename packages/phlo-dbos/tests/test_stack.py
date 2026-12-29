@@ -65,11 +65,11 @@ def _phlo(command, *arguments):
 
 def test_a_command_is_repeated_in_the_container(worker):
     result = _phlo(
-        cli.materialize, "a+", "--partition", "2026-01-01", "--tag", "x=1", "--tag", "y=2", "--wait"
+        cli.run_assets, "a+", "--partition", "2026-01-01", "--tag", "x=1", "--tag", "y=2", "--wait"
     )
     assert result.exit_code == 0, result.output
     [asked] = worker["asked"]
-    assert asked[:2] == ["phlo", "materialize"] and asked[-2:] == ["--", "a+"]
+    assert asked[:2] == ["phlo", "run"] and asked[-2:] == ["--", "a+"]
     assert {"--partition=2026-01-01", "--tag=x=1", "--tag=y=2", "--wait"} <= set(asked)
     assert "-T" in worker["command"] and "dbos-worker" in worker["command"]
 
@@ -80,16 +80,16 @@ def test_a_worker_that_is_a_process_here_gets_the_command_too(worker, tmp_path):
         json.dumps({"dbos-worker": {"pid": os.getpid()}}), encoding="utf-8"
     )
     worker["running"] = ""
-    result = _phlo(cli.materialize, "orders", "--partition", "2026-12-01")
+    result = _phlo(cli.run_assets, "orders", "--partition", "2026-12-01")
     assert result.exit_code == 0, result.output
-    assert worker["asked"][0][:3] == ["phlo", "materialize", "--partition=2026-12-01"]
+    assert worker["asked"][0][:3] == ["phlo", "run", "--partition=2026-12-01"]
     assert "docker" not in worker["command"]
     assert worker["options"]["env"]["PHLO_STOP_WITH_LAUNCHER"] == "1"
 
 
 def test_the_exit_code_and_the_json_answer_come_back(worker):
     worker["code"] = 3
-    assert _phlo(cli.materialize, "a").exit_code == 3
+    assert _phlo(cli.run_assets, "a").exit_code == 3
     worker.update(code=0, stdout='{"assets": []}\n')
     result = _phlo(cli.status, "--json")
     assert json.loads(result.stdout)["data"] == {"assets": []}
@@ -97,19 +97,19 @@ def test_the_exit_code_and_the_json_answer_come_back(worker):
 
 def test_a_stopped_stack_is_named(worker):
     worker["running"] = "postgres\n"
-    result = _phlo(cli.materialize, "a")
+    result = _phlo(cli.run_assets, "a")
     assert result.exit_code != 0 and worker["asked"] == []
     assert "dbos-worker" in f"{result.output}{result.exception}"
 
 
 def test_a_command_waits_until_the_container_installed_the_project(worker, monkeypatch):
     worker["installs"] = 3
-    result = _phlo(cli.materialize, "a")
+    result = _phlo(cli.run_assets, "a")
     assert result.exit_code == 0 and len(worker["asked"]) == 1
     assert result.stderr.count("Waiting for dbos-worker") == 1
     worker["installs"] = 3
     monkeypatch.setattr(stack, "READY_WITHIN_SECONDS", -1)
-    assert _phlo(cli.materialize, "a").exit_code != 0 and len(worker["asked"]) == 1
+    assert _phlo(cli.run_assets, "a").exit_code != 0 and len(worker["asked"]) == 1
 
 
 def test_in_the_container_the_command_runs_there(worker, monkeypatch):
@@ -134,7 +134,7 @@ def test_the_service_is_off_until_a_project_enables_it():
 
 
 def test_a_worker_beside_the_project_leaves_commands_where_they_are(worker, tmp_path):
-    """Without containers `phlo materialize` runs here, whether or not the worker is up."""
+    """Without containers `phlo run` runs here, whether or not the worker is up."""
     with (tmp_path / "phlo.yaml").open("a", encoding="utf-8") as settings:
         settings.write("infrastructure:\n  container_backend: none\n")
     assert stack.worker_service() is None and not stack.handed_to_worker()

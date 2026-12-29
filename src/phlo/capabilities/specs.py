@@ -40,6 +40,8 @@ from phlo.capabilities.interfaces import (
     OperationControlStoreProvider,
     OrchestratorLauncherProvider,
     OrchestratorOperationsProvider,
+    PipelineAuthoringProvider,
+    PipelineValidator,
     PublishTarget,
     QualityBackend,
     QueryEngine,
@@ -49,8 +51,6 @@ from phlo.capabilities.interfaces import (
     SnapshotPromotionCatalog,
     TableStore,
     VersionedCatalog,
-    WorkflowAuthoringProvider,
-    WorkflowValidator,
 )
 from phlo.capabilities.model_providers import ModelProvider
 from phlo.capabilities.model_servers import ModelServer
@@ -63,11 +63,12 @@ from phlo.capabilities.secrets import SecretBackend
 from phlo.capabilities.sql_write import SqlWriteEngine
 from phlo.capabilities.support import CapabilitySupport
 from phlo.capabilities.workbook_readers import WorkbookReader
+from phlo.project_layout import folder_being_imported
 
 if TYPE_CHECKING:
     from phlo.capabilities.settings import SettingsStore
-    from phlo.dataset.evidence import DatasetEvidenceSource
-    from phlo.dataset.store import DatasetStateStore, DatasetStateStoreProvider
+    from phlo.data_product.evidence import DataProductEvidenceSource
+    from phlo.data_product.store import DataProductStateStore, DataProductStateStoreProvider
     from phlo.migrations.specs import SourceAdapter
     from phlo.run_evidence.contracts import (
         EvidenceProfileContribution,
@@ -77,6 +78,10 @@ if TYPE_CHECKING:
     from phlo.security.adapters import RegulatedSurfaceAdapter
     from phlo.security.advisor import SecurityAdvisorProvider
     from phlo.security.readiness import BackendReadinessProvider
+
+
+#: Which folder in ``domains/`` an asset's code is in (:mod:`phlo.project_layout`).
+DOMAIN_FOLDER_METADATA = "phlo/domain_folder"
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,7 +106,7 @@ class ObservabilityBackendSpec:
 
 @dataclass(frozen=True, slots=True)
 class SemanticSinkSpec:
-    """A BI tool that takes the project's semantic models as its own datasets.
+    """A BI tool that takes the project's semantic models as datasets of its own.
 
     The provider implements ``phlo.semantic.sinks.SemanticSink``.
     """
@@ -314,6 +319,11 @@ class AssetSpec:
     depend on nothing.
     """
 
+    def __post_init__(self) -> None:
+        """Keep which domain's folder it is declared in."""
+        if folder := folder_being_imported():
+            self.metadata.setdefault(DOMAIN_FOLDER_METADATA, folder)
+
 
 @dataclass(frozen=True, slots=True)
 class ResourceSpec:
@@ -423,7 +433,7 @@ class EvidenceProfileContributionSpec:
     """Declarative run-evidence contribution capability.
 
     The provider payload is declarative contribution data (or a read-only
-    provider returning it); it must not execute a workflow or inspect another
+    provider returning it); it must not execute a pipeline or inspect another
     provider.
     """
 
@@ -748,15 +758,15 @@ class SchemaMigrationSpec:
 
 
 @dataclass(frozen=True, slots=True)
-class WorkflowValidationSpec:
+class PipelineValidationSpec:
     """Schema file validation capability (registered provider).
 
-    Workflow files are validated by their ingestion provider; see
-    ``phlo.workflow_validation``.
+    Pipeline files are validated by their ingestion provider; see
+    ``phlo.pipeline_validation``.
     """
 
     name: str
-    provider: WorkflowValidator
+    provider: PipelineValidator
     metadata: dict[str, Any] = field(default_factory=dict)
     support: CapabilitySupport = field(default_factory=CapabilitySupport)
 
@@ -782,11 +792,11 @@ class NamespaceResolverSpec:
 
 
 @dataclass(frozen=True, slots=True)
-class WorkflowAuthoringSpec:
-    """Workflow authoring capability (registered provider)."""
+class PipelineAuthoringSpec:
+    """Pipeline authoring capability (registered provider)."""
 
     name: str
-    provider: WorkflowAuthoringProvider
+    provider: PipelineAuthoringProvider
     metadata: dict[str, Any] = field(default_factory=dict)
     support: CapabilitySupport = field(default_factory=CapabilitySupport)
 
@@ -937,21 +947,21 @@ class SettingsStoreSpec:
 
 
 @dataclass(frozen=True, slots=True)
-class DatasetEvidenceSourceSpec:
-    """Dataset evidence source capability with neutral evidence inputs."""
+class DataProductEvidenceSourceSpec:
+    """data product evidence source capability with neutral evidence inputs."""
 
     name: str
-    provider: DatasetEvidenceSource
+    provider: DataProductEvidenceSource
     metadata: dict[str, Any] = field(default_factory=dict)
     support: CapabilitySupport = field(default_factory=CapabilitySupport)
 
 
 @dataclass(frozen=True, slots=True)
-class DatasetStateStoreSpec:
-    """Dataset state store capability with durable compare-and-set semantics."""
+class DataProductStateStoreSpec:
+    """data product state store capability with durable compare-and-set semantics."""
 
     name: str
-    provider: DatasetStateStore | DatasetStateStoreProvider
+    provider: DataProductStateStore | DataProductStateStoreProvider
     metadata: dict[str, Any] = field(default_factory=dict)
     support: CapabilitySupport = field(default_factory=CapabilitySupport)
 

@@ -831,7 +831,7 @@ def test_ensure_compiled_strips_colliding_project_dir_env(tmp_path, monkeypatch)
         return SimpleNamespace(returncode=0)
 
     monkeypatch.setattr("phlo_dbt.transformer.subprocess.run", fake_run)
-    monkeypatch.setenv("DBT_PROJECT_DIR", "workflows/operational_marts/dbt")
+    monkeypatch.setenv("DBT_PROJECT_DIR", "domains/operational_marts/dbt")
 
     assert ensure_compiled(project, project / "profiles") is True
     assert "--project-dir" in captured["cmd"]
@@ -863,7 +863,7 @@ def test_run_command_strips_colliding_project_dir_env(tmp_path, monkeypatch) -> 
         profiles_dir=project / "profiles",
     )
     monkeypatch_env = {
-        "DBT_PROJECT_DIR": "workflows/operational_marts/dbt",
+        "DBT_PROJECT_DIR": "domains/operational_marts/dbt",
         "PATH": "/custom/test-bin",
     }
 

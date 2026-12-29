@@ -84,7 +84,7 @@ export function ProductView({
             {members.length ? (
               <Link
                 to="/query"
-                search={{ env, sql: productQuery(members[0].dataset_id) }}
+                search={{ env, sql: productQuery(members[0].table_id) }}
                 className={quiet}
               >
                 Query it
@@ -116,11 +116,11 @@ export function ProductView({
         <ul aria-label="Its tables" className="m-0 list-none p-0">
           {members.map((member) => (
             <Member
-              key={member.dataset_id}
+              key={member.table_id}
               member={member}
               env={env}
               table={tables.find(
-                ({ relation }) => relation === member.dataset_id,
+                ({ relation }) => relation === member.table_id,
               )}
             />
           ))}
@@ -162,7 +162,7 @@ function Member({
   table: ListedTable | undefined
   env: string
 }) {
-  const { dataset_id: id, canonical, reason } = member
+  const { table_id: id, canonical, reason } = member
   const state = table ? standing[table.state] : null
   const held = canonical?.readiness.reasons ?? []
   return (

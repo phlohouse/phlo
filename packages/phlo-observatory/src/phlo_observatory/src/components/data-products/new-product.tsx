@@ -23,7 +23,7 @@ const advice: Record<string, string> = {
   owner: 'Say who looks after it.',
   classifications: 'Say what kind of data it is, such as Internal.',
   purpose: 'Say what it is for.',
-  member_dataset_ids: 'Choose at least one table, and at most 50.',
+  member_table_ids: 'Choose at least one table, and at most 50.',
 }
 
 export function NewProduct({
@@ -55,11 +55,11 @@ export function NewProduct({
       owner: '',
       classifications: [],
       purpose: '',
-      member_dataset_ids: [] as Array<string>,
+      member_table_ids: [] as Array<string>,
     }
   const relations = [
     ...new Set([
-      ...(product?.member_dataset_ids ?? []),
+      ...(product?.member_table_ids ?? []),
       ...tables
         .map((table) => table.relation)
         .filter((relation): relation is string => Boolean(relation)),
@@ -112,7 +112,7 @@ export function NewProduct({
               [
                 'Tables',
                 <ul key="tables" className="m-0 list-none p-0">
-                  {review.member_dataset_ids.map((id) => (
+                  {review.member_table_ids.map((id) => (
                     <li key={id} className="font-mono text-[12.5px]">
                       {id}
                     </li>
@@ -156,7 +156,7 @@ export function NewProduct({
                 .split(',')
                 .map((item) => item.trim())
                 .filter(Boolean),
-              member_dataset_ids: form.getAll('member'),
+              member_table_ids: form.getAll('member'),
             })
             setError('')
             setWrong(
@@ -231,7 +231,7 @@ export function NewProduct({
                   key={relation}
                   name="member"
                   value={relation}
-                  defaultChecked={values.member_dataset_ids.includes(relation)}
+                  defaultChecked={values.member_table_ids.includes(relation)}
                 >
                   {relation}
                 </CheckLine>
@@ -241,7 +241,7 @@ export function NewProduct({
                 There are no tables here yet.
               </p>
             )}
-            {problem('member_dataset_ids')}
+            {problem('member_table_ids')}
           </fieldset>
           <div className="flex gap-2 @min-[40rem]/page:col-span-2">
             <ActionButton type="submit" disabled={!relations.length}>

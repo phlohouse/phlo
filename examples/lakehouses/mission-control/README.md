@@ -118,7 +118,7 @@ Run `ingest_bioreactor` and `ingest_plate_readers` explicitly in Dagster. They f
 before committing an Iceberg write. `set_scenario.py baseline` restores only the
 input flags; it does not launch a recovery run or change existing snapshots.
 
-## Exercise candidate workflows
+## Exercise candidate pipelines
 
 1. In Sources, upload `data/stability_CGT-04_T6M.csv`. Review the day-first date
    choice and retain original `result` text with derived numeric/flag columns.
@@ -135,7 +135,7 @@ input flags; it does not launch a recovery run or change existing snapshots.
    alongside authorized baseline ingestion-run observations. Different grains
    are not summed; absent file/package identity, bytes or timestamps stay unknown.
 
-Candidate contracts and workflow files are authored by the current API from the
+Candidate contracts and pipeline files are authored by the current API from the
 new upload/review identity. Never copy an old UUID-bound contract or candidate
 catalog from another deployment. Actual candidate operations require the existing
 canonical dataset/object/asset/branch permissions and project/operate scopes.
@@ -144,6 +144,6 @@ and never promote or merge automatically. Do not relax policy or signature/MFA
 requirements to reproduce a screenshot.
 
 XLSX sheets, watched folders, append-to-existing loads, provider-wide load-package
-history/policy/replay, native downstream/test/Git-commit workflows and publication
+history/policy/replay, native downstream/test/Git-commit work and publication
 remain outside this example. [ACCEPTANCE.md](ACCEPTANCE.md) separates the prior
 live acceptance from the portability checks performed on this curated project.

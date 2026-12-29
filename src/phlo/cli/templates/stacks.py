@@ -1,6 +1,6 @@
 """Data stacks a new project can start on: which providers it installs and selects.
 
-A stack is orthogonal to the template: the template writes workflows, the
+A stack is orthogonal to the template: the template writes pipelines, the
 stack decides which ``phlo`` extra the project depends on, which capability
 providers and services its phlo.yaml selects, and which orchestrator and SQL
 transformation engine it starts with. Both of those can be swapped on any stack.
@@ -282,8 +282,8 @@ def apply_stack(project_dir: Path, stack: ProjectStack, orchestrator: str | None
 # transformation provider and writes an empty workspace.
 TRANSFORMS = ("dbt", "phlo-transform")
 
-PHLO_TRANSFORM_WORKSPACE = """# Phlo Transform workspace. SQL models live in transforms/ or
-# workflows/NAME/transforms/; each file is one model named after its path.
+PHLO_TRANSFORM_WORKSPACE = """# Phlo Transform workspace. SQL models live in
+# domains/<domain>/transform/<schema>/<table>.sql, one model in each file.
 [transform]
 default_materialization = "table"
 """
@@ -309,9 +309,6 @@ def apply_transform(project_dir: Path, transform: str) -> None:
         readme.read_text(encoding="utf-8").replace(DBT_README_LINE, TRANSFORM_README_LINE),
         encoding="utf-8",
     )
-    models = project_dir / "transforms"
-    models.mkdir(exist_ok=True)
-    (models / ".gitkeep").write_text("", encoding="utf-8")
 
 
 # Orchestrators a new project can start on, each with a phlo extra of its name, so
@@ -394,7 +391,7 @@ def _rewrite_readme(readme: Path, orchestrator: str, stack: str) -> None:
     text = text.replace("4. **Verify", "2. **Verify").replace("5. **Run the", "3. **Run the")
     text = text.replace(
         "\n".join(SERVICES_README_COMMANDS),
-        "- `phlo materialize ASSET` - Build an asset now\n"
+        "- `phlo run ASSET` - Build an asset now\n"
         "- `phlo worker` - Run the project's schedules\n"
         "- `phlo status` - Show the latest run of each asset",
     )
@@ -419,7 +416,7 @@ def apply_orchestrator(project_dir: Path, orchestrator: str, stack: str = DEFAUL
 
 _WRITE_AUDIT_PUBLISH = """
 # Every run writes to a private copy first, and publishes it when its checks pass.
-# Start runs with `phlo materialize`, a schedule or Observatory.
+# Start runs with `phlo run`, a schedule or Observatory.
 wap:
   enabled: true
 """

@@ -102,13 +102,13 @@ def test_scaled_workload_keeps_its_shape() -> None:
 
 def test_generated_project_declares_the_expected_workload(tmp_path) -> None:
     bench.write_workload(tmp_path, SMALL)
-    workflows = tmp_path / "workflows"
+    pipelines = tmp_path / "domains"
 
-    assets = sorted((workflows / "ingestion" / "scale").glob("scale_*.py"))
-    models = sorted((workflows / "transforms" / "dbt" / "models" / "scale").glob("*.sql"))
+    assets = sorted((pipelines / "scale" / "ingest").glob("scale_*.py"))
+    models = sorted((pipelines / "transforms" / "dbt" / "models" / "scale").glob("*.sql"))
     assert len(assets) == 1 + SMALL.ingestion_assets
     assert len(models) == SMALL.dbt_models
-    for path in [*assets, workflows / "schemas" / "scale.py", tmp_path / bench.PROBE_PATH]:
+    for path in [*assets, pipelines / "scale" / "schemas.py", tmp_path / bench.PROBE_PATH]:
         ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
     tables = [p for p in models if "materialized='table'" in p.read_text(encoding="utf-8")]
@@ -128,11 +128,11 @@ def test_generated_events_are_deterministic_and_unique_per_partition(tmp_path) -
     spec = importlib.util.spec_from_file_location("scale_events_fixture", module)
     assert spec is not None and spec.loader is not None
     events = importlib.util.module_from_spec(spec)
-    sys.modules["workflows.schemas.scale"] = SimpleNamespace(ScaleEventSchema=object)
+    sys.modules["domains.scale.schemas"] = SimpleNamespace(ScaleEventSchema=object)
     try:
         spec.loader.exec_module(events)
     finally:
-        sys.modules.pop("workflows.schemas.scale")
+        sys.modules.pop("domains.scale.schemas")
 
     day = list(events._batches("2026-12-07"))
     replay = list(events._batches("2026-12-07"))
@@ -193,13 +193,13 @@ def test_failed_steps_report_the_errors_in_the_project_logs(tmp_path) -> None:
     logs = tmp_path / ".phlo" / "logs"
     logs.mkdir(parents=True)
     events = [
-        {"event": "dagster_materialize_command_started", "level": "info"},
+        {"event": "dagster_run_command_started", "level": "info"},
         {
             "event": "iceberg_table_merge_failed",
             "level": "error",
             "exception": "Traceback (most recent call last):\n  ...\nValueError: Incompatible type",
         },
-        {"event": "dagster_materialize_command_failed", "level": "error"},
+        {"event": "dagster_run_command_failed", "level": "error"},
     ]
     (logs / "20261208.log").write_text(
         "not json\n" + "\n".join(json.dumps(event) for event in events) + "\n", encoding="utf-8"
@@ -207,9 +207,9 @@ def test_failed_steps_report_the_errors_in_the_project_logs(tmp_path) -> None:
 
     assert bench.recent_errors(tmp_path) == [
         "iceberg_table_merge_failed: ValueError: Incompatible type",
-        "dagster_materialize_command_failed",
+        "dagster_run_command_failed",
     ]
-    assert bench.recent_errors(tmp_path, limit=1) == ["dagster_materialize_command_failed"]
+    assert bench.recent_errors(tmp_path, limit=1) == ["dagster_run_command_failed"]
     assert bench.recent_errors(tmp_path / "missing") == []
 
 

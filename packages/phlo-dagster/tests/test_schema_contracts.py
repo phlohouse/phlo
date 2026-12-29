@@ -42,7 +42,7 @@ def test_maybe_refresh_contracts_runs_when_enabled(monkeypatch) -> None:
         _fake_refresh,
     )
 
-    schema_contracts.maybe_refresh_contracts(Path("workflows"), logger)
+    schema_contracts.maybe_refresh_contracts(Path("domains"), logger)
     assert calls == ["dlt_orders"]
     assert any(name == "schema_contract_refresh_completed" for name, _ in logger.events)
     # Step processes spawned by this run inherit the environment and skip it.
@@ -54,5 +54,5 @@ def test_maybe_refresh_contracts_skips_when_disabled(monkeypatch) -> None:
     logger = _LoggerStub()
     monkeypatch.delenv("PHLO_AUTO_REFRESH_CONTRACTS", raising=False)
 
-    schema_contracts.maybe_refresh_contracts(Path("workflows"), logger)
+    schema_contracts.maybe_refresh_contracts(Path("domains"), logger)
     assert logger.events == []

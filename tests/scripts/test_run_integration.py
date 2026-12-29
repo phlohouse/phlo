@@ -33,7 +33,7 @@ FIXTURE_MODULES = {
     "api": "packages/phlo-api/tests/test_new_contract.py",
     "preview": "packages/phlo-api/tests/test_preview_provision_integration.py",
     "trino": "packages/phlo-api/tests/test_usage_trino_integration.py",
-    "dataset": "tests/integration/test_issue1035_dataset_journey.py",
+    "data_product": "tests/integration/test_issue1035_data_product_journey.py",
     "branch": "tests/integration/test_issue1035_signed_branch_journey.py",
     "minio-migration": "packages/phlo-minio/tests/test_minio_migration.py",
     "dbt-quality": "packages/phlo-dbt/tests/test_quality_asset_checks.py",
@@ -183,7 +183,12 @@ def test_api_groups_execute_only_owned_modules_without_shared_docker(workspace, 
 
 def test_groups_named_together_run_every_suite_of_each(workspace, docker_services):
     assert run_integration.main(["--group", "storage", "--group", "api-query"]) == 0
-    assert _executed(workspace) == set(FIXTURE_MODULES) - {"api", "preview", "dataset", "branch"}
+    assert _executed(workspace) == set(FIXTURE_MODULES) - {
+        "api",
+        "preview",
+        "data_product",
+        "branch",
+    }
     assert "api-query" in _reports(workspace)
     assert all(service.closed for service in docker_services)
 
@@ -221,9 +226,9 @@ def test_default_and_storage_keep_complete_contracts_and_owned_service_lifecycle
     assert run_integration.main([] if group == "all" else ["--group", group]) == 0
     expected = set(FIXTURE_MODULES)
     if group == "storage":
-        expected -= {"api", "preview", "trino", "dataset", "branch"}
+        expected -= {"api", "preview", "trino", "data_product", "branch"}
     assert _executed(workspace) == expected
-    assert set(_reports(workspace)) == expected - {"preview", "trino", "dataset", "branch"}
+    assert set(_reports(workspace)) == expected - {"preview", "trino", "data_product", "branch"}
     assert len(docker_services) == 2
     assert all(service.closed and not service.active for service in docker_services)
 
@@ -275,7 +280,7 @@ def test_api_contracts_leave_postgres_modules_to_the_coverage_job(workspace):
     postgres = postgres[: postgres.index("test-coverage-combine:")]
     for module in (
         *run_integration.POSTGRES_COVERAGE_MODULES,
-        "tests/integration/test_issue1035_dataset_journey.py",
+        "tests/integration/test_issue1035_data_product_journey.py",
         "tests/integration/test_issue1035_signed_branch_journey.py",
     ):
         assert module in postgres

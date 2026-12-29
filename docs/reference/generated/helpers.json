@@ -468,7 +468,7 @@
           "call": "ReferenceContract(name, key_fields, required_fields=<factory>, effective_start_field=None, effective_end_field=None, metadata=<factory>)",
           "kind": "class",
           "name": "ReferenceContract",
-          "summary": "Descriptor for a reference table used by workflow facts."
+          "summary": "Descriptor for a reference table used by pipeline facts."
         }
       ],
       "module": "phlo.helpers.references",
@@ -756,7 +756,7 @@
           "call": "run_timer(name, *, logger=None, metric_name=None, **metadata)",
           "kind": "function",
           "name": "run_timer",
-          "summary": "Time a workflow block and emit logs/metrics."
+          "summary": "Time a pipeline block and emit logs/metrics."
         }
       ],
       "module": "phlo.helpers.observability",
@@ -786,7 +786,7 @@
           "call": "LineageCollector(inputs=<factory>, outputs=<factory>)",
           "kind": "class",
           "name": "LineageCollector",
-          "summary": "Collect input/output table edges for a workflow block."
+          "summary": "Collect input/output table edges for a pipeline block."
         },
         {
           "call": "row_id_columns()",
@@ -801,10 +801,10 @@
     {
       "helpers": [
         {
-          "call": "collect_workflow_evidence(*, name, inputs=None, outputs=None, checks=None, lineage_edges=None, artifacts=None, decisions=None, metadata=None)",
+          "call": "collect_pipeline_evidence(*, name, inputs=None, outputs=None, checks=None, lineage_edges=None, artifacts=None, decisions=None, metadata=None)",
           "kind": "function",
-          "name": "collect_workflow_evidence",
-          "summary": "Build an evidence summary for a workflow action."
+          "name": "collect_pipeline_evidence",
+          "summary": "Build an evidence summary for a pipeline action."
         },
         {
           "call": "evidence_passed(summary)",
@@ -816,7 +816,7 @@
           "call": "EvidenceSummary(name, generated_at=<factory>, inputs=<factory>, outputs=<factory>, checks=<factory>, lineage_edges=<factory>, artifacts=<factory>, decisions=<factory>, metadata=<factory>)",
           "kind": "class",
           "name": "EvidenceSummary",
-          "summary": "Serializable evidence summary for a workflow or publish action."
+          "summary": "Serializable evidence summary for a pipeline or publish action."
         },
         {
           "call": "render_evidence_table(summary)",
@@ -846,7 +846,7 @@
           "call": "publish_eligibility_report(*, checks=None, required_states=(), current_state=None, policy_results=None, reference_reports=None)",
           "kind": "function",
           "name": "publish_eligibility_report",
-          "summary": "Summarize whether a workflow output is eligible to publish."
+          "summary": "Summarize whether a pipeline output is eligible to publish."
         },
         {
           "call": "publish_many(tables, *, target=None, mode='replace', require_governance=False)",
@@ -918,7 +918,7 @@
           "call": "branch_for_run(asset_key, run_id, *, prefix='phlo')",
           "kind": "function",
           "name": "branch_for_run",
-          "summary": "Return a deterministic branch name for a workflow run."
+          "summary": "Return a deterministic branch name for a pipeline run."
         },
         {
           "call": "candidate_namespace_for_run(logical_run_id, *, prefix='phlo_candidates')",
@@ -1074,13 +1074,13 @@
           "call": "stage_path_for_run(asset_key, *, run_id=None, partition_key=None, layout=None)",
           "kind": "function",
           "name": "stage_path_for_run",
-          "summary": "Return a deterministic stage path for a workflow run."
+          "summary": "Return a deterministic stage path for a pipeline run."
         },
         {
           "call": "temporary_staging_path(asset_key, *, run_id=None, root='.phlo/tmp')",
           "kind": "function",
           "name": "temporary_staging_path",
-          "summary": "Create a local temporary staging directory for a workflow block."
+          "summary": "Create a local temporary staging directory for a pipeline block."
         }
       ],
       "module": "phlo.helpers.storage",
@@ -1104,7 +1104,7 @@
           "call": "ArtifactManifest(name, artifacts, metadata=<factory>)",
           "kind": "class",
           "name": "ArtifactManifest",
-          "summary": "Collection of artifact entries for a workflow output or source extract."
+          "summary": "Collection of artifact entries for a pipeline output or source extract."
         },
         {
           "call": "file_checksum(path, *, algorithm='sha256')",
@@ -1164,7 +1164,7 @@
           "call": "ConnectionConfig(name, kind, config=<factory>)",
           "kind": "class",
           "name": "ConnectionConfig",
-          "summary": "Normalized connection configuration for workflow helpers."
+          "summary": "Normalized connection configuration for pipeline helpers."
         },
         {
           "call": "redact_connection_config(config)",

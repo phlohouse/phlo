@@ -2,7 +2,7 @@
 
 This module provides a lightweight, context-managed PostgreSQL resource that handles
 connection pooling, transaction management, and health checks. It is designed for
-operational writes and data publishing workflows.
+operational writes and data publishing pipelines.
 
 Example:
     >>> from phlo_postgres import PostgresResource

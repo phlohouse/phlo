@@ -1,8 +1,8 @@
 /** Renders an installed source kind's declared fields and writes reviewed project files. */
 import * as React from 'react'
 import {
-  createSourceWorkflow,
-  sourceWorkflowInputSchema,
+  createSourcePipeline,
+  sourcePipelineInputSchema,
 } from '@/lib/data/api/sources'
 import { CommandsIn } from '@/components/activity/command-line'
 import { Button } from '@/components/ui/button'
@@ -16,7 +16,7 @@ import { Labelled } from '@/components/ui/field'
 import type {
   SourceKind,
   SourceKindField,
-  SourceWorkflowInput,
+  SourcePipelineInput,
 } from '@/lib/data/api/sources'
 
 type FieldValue = string | boolean | Array<string>
@@ -84,18 +84,18 @@ function FieldControl({ field }: { field: SourceKindField }) {
 }
 
 export function SourceKindForm({ kind }: { kind: SourceKind }) {
-  const [review, setReview] = React.useState<SourceWorkflowInput | null>(null)
+  const [review, setReview] = React.useState<SourcePipelineInput | null>(null)
   const [error, setError] = React.useState('')
   const [busy, setBusy] = React.useState(false)
   const [result, setResult] = React.useState<Awaited<
-    ReturnType<typeof createSourceWorkflow>
+    ReturnType<typeof createSourcePipeline>
   > | null>(null)
   async function create() {
     if (!review) return
     setBusy(true)
     setError('')
     try {
-      setResult(await createSourceWorkflow({ data: review }))
+      setResult(await createSourcePipeline({ data: review }))
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -188,7 +188,7 @@ export function SourceKindForm({ kind }: { kind: SourceKind }) {
           onSubmit={(event) => {
             event.preventDefault()
             const form = new FormData(event.currentTarget)
-            const parsed = sourceWorkflowInputSchema.safeParse({
+            const parsed = sourcePipelineInputSchema.safeParse({
               contribution_id: kind.id,
               provider: kind.provider,
               values: Object.fromEntries(

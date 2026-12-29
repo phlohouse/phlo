@@ -29,7 +29,7 @@ const known: Array<
     }),
   ],
   [
-    `materialize ${ASSET}(?: --partition ${NAME})?`,
+    `run ${ASSET}(?: --partition ${NAME})?`,
     (asset, partition) => ({
       kind: 'runs.again',
       details: { asset, partition: partition || null },

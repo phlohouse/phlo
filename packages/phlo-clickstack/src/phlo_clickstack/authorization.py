@@ -12,8 +12,8 @@ SURFACE_NAME = "phlo-clickstack"
 FRAMEWORK_TYPE = "cli"
 MUTATION_COMMANDS: frozenset[str] = frozenset(["clickstack.query"])
 READ_COMMANDS: frozenset[str] = frozenset([])
-COMMAND_RESOURCE_MAP: dict[str, str] = {"clickstack.query": "dataset"}
-COMMAND_ACTION_MAP: dict[str, str] = {"clickstack.query": "dataset.write"}
+COMMAND_RESOURCE_MAP: dict[str, str] = {"clickstack.query": "table"}
+COMMAND_ACTION_MAP: dict[str, str] = {"clickstack.query": "table.write"}
 
 ClickStackSurfaceAdapter = cli_surface_adapter_class(
     "ClickStackSurfaceAdapter",

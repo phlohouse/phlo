@@ -46,7 +46,7 @@ def stage_path_for_run(
     partition_key: str | None = None,
     layout: ObjectStoreLayout | None = None,
 ) -> str:
-    """Return a deterministic stage path for a workflow run."""
+    """Return a deterministic stage path for a pipeline run."""
     layout = layout or default_object_store_layout()
     safe_asset = asset_key.replace("/", "_").replace(".", "_")
     parts = [layout.stage_prefix, safe_asset]
@@ -81,7 +81,7 @@ def temporary_staging_path(
     run_id: str | None = None,
     root: str | Path = ".phlo/tmp",
 ):
-    """Create a local temporary staging directory for a workflow block."""
+    """Create a local temporary staging directory for a pipeline block."""
     safe_asset = asset_key.replace("/", "_").replace(".", "_")
     path = Path(root) / safe_asset / (run_id or "manual")
     path.mkdir(parents=True, exist_ok=True)

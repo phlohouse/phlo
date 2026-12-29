@@ -2,7 +2,7 @@
 
 Monitoring tells you that something is wrong. Observability is being able to find out why, also when nobody thought of this problem before. For data you need both for two things: the programs that run, and the data they make.
 
-![Five steps from an alert to a repair: something is wrong, what is wrong with phlo status, why with phlo why last-failed, what it did with phlo logs --run last, and then phlo materialize to run it again.](../images/from-alert-to-cause.svg)
+![Five steps from an alert to a repair: something is wrong, what is wrong with phlo status, why with phlo why last-failed, what it did with phlo logs --run last, and then phlo run to run it again.](../images/from-alert-to-cause.svg)
 
 ## What to watch
 

@@ -16,17 +16,22 @@ from phlo_transform.binary import Invocation, require_binary, run_cli
 from phlo_transform.settings import TransformSettings
 
 
-def find_dbt_project(project_root: Path) -> Path | None:
-    """Return the shallowest dbt project below ``workflows/``, if any."""
+def dbt_projects(project_root: Path) -> list[Path]:
+    """Return ``dbt/`` and the dbt projects in domains, the least nested ones first."""
 
     markers = [
         marker
-        for marker in project_root.glob("workflows/**/dbt_project.yml")
+        for pattern in ("dbt/dbt_project.yml", "domains/**/dbt_project.yml")
+        for marker in project_root.glob(pattern)
         if "dbt_packages" not in marker.parts
     ]
-    if not markers:
-        return None
-    return min(markers, key=lambda path: (len(path.parts), str(path))).parent
+    return [path.parent for path in sorted(markers, key=lambda path: (len(path.parts), str(path)))]
+
+
+def find_dbt_project(project_root: Path) -> Path | None:
+    """Return the project's first dbt project, if any."""
+
+    return next(iter(dbt_projects(project_root)), None)
 
 
 def translate_dbt_project(
@@ -51,7 +56,7 @@ def translate_dbt_project(
             required=True,
             message="no dbt project found to translate",
             suggestions=[
-                "Create workflows/transforms/dbt/dbt_project.yml",
+                "Create dbt/dbt_project.yml",
                 "Pass --source-root explicitly",
             ],
         )
@@ -71,4 +76,4 @@ def translate_dbt_project(
     return run_cli(binary, args, settings=settings, root=source)
 
 
-__all__ = ["find_dbt_project", "translate_dbt_project"]
+__all__ = ["dbt_projects", "find_dbt_project", "translate_dbt_project"]

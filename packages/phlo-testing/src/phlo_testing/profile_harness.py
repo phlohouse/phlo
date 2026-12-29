@@ -1103,7 +1103,7 @@ QualityResultEventEmitter(
         stream_output: bool = True,
     ) -> subprocess.CompletedProcess[str]:
         """Materialize asset_name via Dagster, optionally pinned to partition_date."""
-        args = ["materialize", asset_name]
+        args = ["run", asset_name]
         if partition_date is not None:
             args.extend(["--partition", partition_date])
         return self.run_phlo(args, timeout=timeout, stream_output=stream_output)
@@ -1386,20 +1386,20 @@ QualityResultEventEmitter(
             force_remove_directory(self.project_dir)
 
 
-def _write_bundled_stack_workflow(
+def _write_bundled_stack_pipeline(
     *,
     project_dir: Path,
     python_executable: Path,
     stream_output: bool,
 ) -> None:
-    """Write default workflow files for bundled stack testing: sample ingestion,
+    """Write default pipeline files for bundled stack testing: sample ingestion,
     transformation, and publishing assets.
     """
     env_vars = read_env_file(env_defaults_path(project_dir / ".phlo"))
 
     run_phlo(
         [
-            "workflow",
+            "pipeline",
             "create",
             "--type",
             "ingestion",
@@ -1427,12 +1427,12 @@ def _write_bundled_stack_workflow(
     )
 
     write_file(
-        project_dir / "workflows" / "ingestion" / "jsonplaceholder" / "posts.py",
-        '''"""Jsonplaceholder posts ingestion asset."""\n\nimport time\n\nfrom dlt.sources.rest_api import rest_api\nfrom phlo_dlt import phlo_ingestion\nfrom workflows.schemas.jsonplaceholder import RawPosts\n\n\n@phlo_ingestion(\n    table_name="posts",\n    unique_key="id",\n    validation_schema=RawPosts,\n    group="jsonplaceholder",\n    cron="0 */1 * * *",\n    freshness_hours=(1, 24),\n    validate=True,\n)\ndef posts(partition_date: str):\n    time.sleep(2)\n    base_url = "https://jsonplaceholder.typicode.com"\n    return rest_api(\n        client={"base_url": base_url},\n        resources=[{"name": "posts", "endpoint": {"path": "posts"}}],\n    )\n''',
+        project_dir / "domains" / "jsonplaceholder" / "ingest" / "posts.py",
+        '''"""Jsonplaceholder posts ingestion asset."""\n\nimport time\n\nfrom dlt.sources.rest_api import rest_api\nfrom phlo_dlt import phlo_ingestion\nfrom domains.jsonplaceholder.schemas import RawPosts\n\n\n@phlo_ingestion(\n    table_name="posts",\n    unique_key="id",\n    validation_schema=RawPosts,\n    group="jsonplaceholder",\n    cron="0 */1 * * *",\n    freshness_hours=(1, 24),\n    validate=True,\n)\ndef posts(partition_date: str):\n    time.sleep(2)\n    base_url = "https://jsonplaceholder.typicode.com"\n    return rest_api(\n        client={"base_url": base_url},\n        resources=[{"name": "posts", "endpoint": {"path": "posts"}}],\n    )\n''',
     )
 
     write_file(
-        project_dir / "workflows" / "transforms" / "dbt" / "profiles" / "profiles.yml",
+        project_dir / "dbt" / "profiles" / "profiles.yml",
         f"""phlo:
   target: dev
   outputs:
@@ -1449,7 +1449,7 @@ def _write_bundled_stack_workflow(
 """,
     )
     write_file(
-        project_dir / "workflows" / "transforms" / "dbt" / "models" / "sources" / "raw.yml",
+        project_dir / "dbt" / "models" / "sources" / "raw.yml",
         f"""version: 2\n\nsources:
   - name: raw
     database: {env_vars.get("TRINO_CATALOG", "iceberg")}
@@ -1464,15 +1464,15 @@ def _write_bundled_stack_workflow(
 """,
     )
     write_file(
-        project_dir / "workflows" / "transforms" / "dbt" / "models" / "marts" / "posts_mart.sql",
+        project_dir / "dbt" / "models" / "marts" / "posts_mart.sql",
         "{{ config(materialized='table', schema='marts') }}\nselect\n  cast(src.id as varchar) as id,\n  src.user_id,\n  src.title,\n  src.body\nfrom {{ source('raw', 'posts') }} as src\n",
     )
     write_file(
-        project_dir / "workflows" / "publishing" / "__init__.py",
+        project_dir / "domains" / "jsonplaceholder" / "__init__.py",
         '"""Publishing assets."""\n',
     )
     write_file(
-        project_dir / "workflows" / "publishing" / "jsonplaceholder.py",
+        project_dir / "domains" / "jsonplaceholder" / "exports" / "posts.py",
         """import dagster as dg
 import psycopg2
 from phlo_postgres.settings import get_settings
@@ -1624,7 +1624,7 @@ def bootstrap_bundled_stack_harness(
             target_project_dir / ".phlo",
             build_bundled_stack_env_updates(resolve_port, project_name=project_name),
         )
-        _write_bundled_stack_workflow(
+        _write_bundled_stack_pipeline(
             project_dir=target_project_dir,
             python_executable=python_executable,
             stream_output=stream_output,

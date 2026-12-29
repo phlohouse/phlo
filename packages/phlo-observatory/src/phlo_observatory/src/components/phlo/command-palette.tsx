@@ -19,7 +19,7 @@ import {
 import { getAllTables } from '@/lib/data/api/tables'
 import { getNotebookPaths } from '@/lib/data/api/notebooks'
 import { getSavedQueries } from '@/lib/data/api/query'
-import { getPipelineList } from '@/lib/data/api/pipelines'
+import { getJobs } from '@/lib/data/api/jobs'
 import { getIncidentList } from '@/lib/data/api/incidents'
 import { useAssistant } from '@/components/ask/assistant'
 import { NO_DOMAIN } from '@/lib/domains'
@@ -358,10 +358,10 @@ function CommandPalette({
     let stopped = false
     void Promise.all([
       getAllTables({ data: { env, sort: 'used' } }),
-      getPipelineList({ data: env }),
+      getJobs({ data: env }),
       getIncidentList({ data: env }),
     ])
-      .then(([tables, pipelines, incidents]) => {
+      .then(([tables, { jobs }, incidents]) => {
         if (stopped) return
         const commands: Array<Cmd> = [
           ...[
@@ -389,7 +389,7 @@ function CommandPalette({
                 search: { env },
               }),
           })),
-          ...pipelines.jobs.map((job): Cmd => ({
+          ...jobs.map((job): Cmd => ({
             id: `job:${job.id}`,
             group: 'Jobs',
             label: job.name,
@@ -401,7 +401,7 @@ function CommandPalette({
             ),
             run: (nav) =>
               nav({
-                to: '/pipelines/$jobName',
+                to: '/jobs/$jobName',
                 params: { jobName: job.id },
                 search: { env },
               }),

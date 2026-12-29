@@ -279,7 +279,7 @@ def _request_context(logical):
 
 
 def test_a_requested_launch_is_prepared_and_handed_its_dag_run(launches, tmp_path):
-    """The Observatory queued it; the requests DAG prepares it like phlo materialize."""
+    """The Observatory queued it; the requests DAG prepares it like phlo run."""
     from phlo.orchestrators.wap.serial import WapLaunchQueue, request_launch
 
     queue = WapLaunchQueue(tmp_path)

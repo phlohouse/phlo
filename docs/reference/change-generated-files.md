@@ -13,7 +13,7 @@ This works for YAML and JSON. Put only the parts you want to change in a file of
 run_coordinator:
   config:
     tag_concurrency_limits:
-      - key: workflow
+      - key: pipeline
         value: library_catalogue
         limit: 1
 sensors:

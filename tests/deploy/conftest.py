@@ -142,8 +142,8 @@ def repository(tmp_path: Path) -> Repository:
     made.write("phlo.yaml", "name: shop\nformat_version: 2\n")
     made.write("pyproject.toml", '[project]\nname = "shop"\nversion = "1"\ndependencies = []\n')
     made.write(".phlo/.gitignore", "*\n!/.gitignore\n!/docker-compose.yml\n")
-    made.version("v1", workflows__orders=ASSET)
-    made.version("v2", workflows__orders=ASSET + "# two\n")
+    made.version("v1", domains__orders=ASSET)
+    made.version("v2", domains__orders=ASSET + "# two\n")
     return made
 
 

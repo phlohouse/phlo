@@ -104,7 +104,7 @@ The candidate endpoints below use the same upload path and environment:
   run receipt, an uncertain launch remains unresolved. A partially prepared
   catalog can recover only from a complete recorded binding with no later
   branch writes. Reconciliation never adopts an unrecorded catalog.
-- `GET .../candidate/handoff` exports the attested contract and workflow files
+- `GET .../candidate/handoff` exports the attested contract and pipeline files
   with checksums and candidate evidence. The generated files remain
   candidate-specific until a source review adapts and commits them. Existing
   branch checks, trial merge, and signed merge remain separate authorised POST

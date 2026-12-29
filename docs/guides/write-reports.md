@@ -68,8 +68,8 @@ Anyone who can open a report can choose **PDF** to download it. **Details** show
 
 A report is two files in your project:
 
-- `reports/<name>.md` is the text.
-- `reports/<name>.yml` says who it is for. A report that you never shared has none.
+- `domains/<domain>/reports/<name>.md` is the text.
+- `domains/<domain>/reports/<name>.yml` says who it is for. A report that you never shared has none.
 
 ```yaml
 readers: {users: [ana@example.com], roles: [sales]}
@@ -81,7 +81,7 @@ pdf: true
 
 You can write both by hand. Phlo then does not know whose access to use, so it builds the report as a person with no role: hidden columns stay hidden, and tables with limited access cannot be read. Open the report in Observatory and choose **Edit**, then **Save**, so that Phlo builds it with your access. Only its author and administrators can do this.
 
-Each report is also an asset, called `report_<name>`. To build one from a terminal, run `uv run phlo materialize report_<name>`.
+Each report is also an asset, called `report_<name>`. To build one from a terminal, run `uv run phlo run report_<name>`.
 
 ## Who can do what
 
@@ -90,7 +90,7 @@ If you [decide yourself who may do what](secure-the-stack.md#decide-who-may-do-w
 | To | A person needs |
 | --- | --- |
 | Open a report that was shared with them | To be signed in |
-| Write reports | `object.write`, and `dataset.query` on the tables |
+| Write reports | `object.write`, and `table.query` on the tables |
 | Build one now | `asset.execute`, for a report that they can change |
 | Set when one is built, or where it goes | `run.manage` |
 

@@ -45,8 +45,8 @@ from phlo.capabilities.specs import (
     ConnectionTypeSpec,
     CoordinationLockSpec,
     DataMigrationSourceSpec,
-    DatasetEvidenceSourceSpec,
-    DatasetStateStoreSpec,
+    DataProductEvidenceSourceSpec,
+    DataProductStateStoreSpec,
     EventSourceSpec,
     EvidenceProfileContributionSpec,
     ExportDestinationSpec,
@@ -65,6 +65,8 @@ from phlo.capabilities.specs import (
     OperationControlStoreSpec,
     OrchestratorLauncherSpec,
     OrchestratorOperationsSpec,
+    PipelineAuthoringSpec,
+    PipelineValidationSpec,
     PrivateNetworkSpec,
     ProjectHostSpec,
     PublishApprovalSpec,
@@ -86,8 +88,6 @@ from phlo.capabilities.specs import (
     TableStoreSpec,
     UiContributionSpec,
     WorkbookReaderSpec,
-    WorkflowAuthoringSpec,
-    WorkflowValidationSpec,
 )
 
 CAPABILITY_FAMILIES: dict[str, CapabilityFamilyDefinition[Any, Any]] = {
@@ -329,11 +329,11 @@ CAPABILITY_FAMILIES: dict[str, CapabilityFamilyDefinition[Any, Any]] = {
         key=lambda spec: spec.name,
         provider_method="get_schema_migrators",
     ),
-    "workflow_validation": CapabilityFamilyDefinition(
-        name="workflow_validation",
-        spec_type=WorkflowValidationSpec,
+    "pipeline_validation": CapabilityFamilyDefinition(
+        name="pipeline_validation",
+        spec_type=PipelineValidationSpec,
         key=lambda spec: spec.name,
-        provider_method="get_workflow_validators",
+        provider_method="get_pipeline_validators",
     ),
     "schema_discovery": CapabilityFamilyDefinition(
         name="schema_discovery",
@@ -347,11 +347,11 @@ CAPABILITY_FAMILIES: dict[str, CapabilityFamilyDefinition[Any, Any]] = {
         key=lambda spec: spec.name,
         provider_method="get_namespace_resolvers",
     ),
-    "workflow_authoring": CapabilityFamilyDefinition(
-        name="workflow_authoring",
-        spec_type=WorkflowAuthoringSpec,
+    "pipeline_authoring": CapabilityFamilyDefinition(
+        name="pipeline_authoring",
+        spec_type=PipelineAuthoringSpec,
         key=lambda spec: spec.name,
-        provider_method="get_workflow_authoring_providers",
+        provider_method="get_pipeline_authoring_providers",
     ),
     "orchestrator_operations": CapabilityFamilyDefinition(
         name="orchestrator_operations",
@@ -441,17 +441,17 @@ CAPABILITY_FAMILIES: dict[str, CapabilityFamilyDefinition[Any, Any]] = {
         key=lambda spec: spec.name,
         provider_method="get_settings_stores",
     ),
-    "dataset_evidence": CapabilityFamilyDefinition(
-        name="dataset_evidence",
-        spec_type=DatasetEvidenceSourceSpec,
+    "data_product_evidence": CapabilityFamilyDefinition(
+        name="data_product_evidence",
+        spec_type=DataProductEvidenceSourceSpec,
         key=lambda spec: spec.name,
-        provider_method="get_dataset_evidence_sources",
+        provider_method="get_data_product_evidence_sources",
     ),
-    "dataset_state_store": CapabilityFamilyDefinition(
-        name="dataset_state_store",
-        spec_type=DatasetStateStoreSpec,
+    "data_product_state_store": CapabilityFamilyDefinition(
+        name="data_product_state_store",
+        spec_type=DataProductStateStoreSpec,
         key=lambda spec: spec.name,
-        provider_method="get_dataset_state_stores",
+        provider_method="get_data_product_state_stores",
     ),
 }
 
@@ -663,7 +663,7 @@ class CapabilityRegistry:
 
         Everyone else keeps reading the old specs until then, and for good when
         this fails: a server must not lose its sign-in rules while it reads a
-        project's workflows again.
+        project's pipelines again.
         """
         draft = _Specs(revision=next(_revisions))
         token = self._draft.set(draft)

@@ -1,4 +1,4 @@
-"""Reading assets, pipelines and runs from phlo-api, and its two-step actions."""
+"""Reading assets, jobs and runs from phlo-api, and its two-step actions."""
 
 from __future__ import annotations
 
@@ -101,7 +101,7 @@ def test_materialize_confirms_exactly_the_shown_plan() -> None:
     api, recorder = _api(
         {
             ("GET", "/api/v1/assets/dlt_events/materialization-estimate"): plan,
-            ("POST", "/api/v1/assets/dlt_events/materialize"): {"result": {"run_ids": ["r1"]}},
+            ("POST", "/api/v1/assets/dlt_events/run"): {"result": {"run_ids": ["r1"]}},
         }
     )
     shown = api.materialize_plan("dlt_events")

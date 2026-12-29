@@ -1,7 +1,7 @@
 """Excel workbooks that share a layout: mark where the values are, and keep them loaded.
 
 A layout is a file of the project that an installed ``workbook_reader`` understands.
-Its workbooks are a folder, which one written workflow loads into the layout's tables.
+Its workbooks are a folder, which one written pipeline loads into the layout's tables.
 Everything here shows or changes what is in the project's files, so it is for people
 who may change the project.
 """
@@ -31,7 +31,8 @@ from phlo.capabilities.workbook_readers import (
     WorkbookReading,
 )
 from phlo.logging import get_logger
-from phlo.workflow_authoring import WorkflowAuthoringError, create_workflow_with_provider
+from phlo.pipeline_authoring import PipelineAuthoringError, create_pipeline_with_provider
+from phlo.project_layout import INGEST, part_of
 from pydantic import AwareDatetime, Base64Bytes, Field
 
 from phlo_api import activity, engine_columns
@@ -53,7 +54,7 @@ from phlo_api.errors import (
     NotFoundError,
     UnprocessableInputError,
 )
-from phlo_api.observatory_api.observatory_workflow_wizard import source_kind_for_flow
+from phlo_api.observatory_api.observatory_pipeline_wizard import source_kind_for_flow
 from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, may_http_operation
 from phlo_api.sql_access import hidden_from, reader_of
 from phlo_api.v1_contract import Environment, WireModel
@@ -171,7 +172,7 @@ class LayoutName(WireModel):
     name: str
     description: str
     problem: str | None
-    # Whether phlo's own folder and workflow load it, or a workflow that someone wrote.
+    # Whether phlo's own folder and pipeline load it, or a pipeline that someone wrote.
     loaded: bool
     workbook_count: int = Field(ge=0)
 
@@ -234,7 +235,7 @@ def _folder(name: str) -> Path:
 
 
 def _module(name: str) -> Path:
-    return project_root() / "workflows" / "ingestion" / "workbooks" / f"{name}.py"
+    return project_root() / part_of("workbooks", INGEST) / f"{name}.py"
 
 
 def _source_asset(name: str) -> str:
@@ -524,11 +525,11 @@ async def v1_workbook_layout(request: Request, name: str, env: Environment = Que
 async def v1_workbook_layout_create(
     request: Request, name: Name, payload: NewLayout, env: Environment = Query()
 ) -> Layout:
-    """Keep a new layout and its first workbook, and write the workflow that loads them."""
+    """Keep a new layout and its first workbook, and write the pipeline that loads them."""
     _target(request, env)
     auth = uploads._upload_auth(request)
     require_scope(request, "lakehouse:operate")
-    enforce_rate_limit(auth["subject"], "create_workflow")
+    enforce_rate_limit(auth["subject"], "create_pipeline")
     data = _sent(payload.workbook)
     layout = _reader().layout_path(project_root(), name)
     async with _change(env, name):
@@ -585,7 +586,7 @@ async def _require_free(
 async def _start_loading(
     request: Request, env: Environment, name: str, filename: str, data: bytes
 ) -> None:
-    """Put the first workbook in a folder of its own, with the workflow that loads the folder."""
+    """Put the first workbook in a folder of its own, with the pipeline that loads the folder."""
     target = _target(request, env)
     kind = source_kind_for_flow("workbooks")
     if kind is None:
@@ -599,9 +600,9 @@ async def _start_loading(
     before = await tables.tables_of_project()
     try:
         await asyncio.to_thread(
-            create_workflow_with_provider,
+            create_pipeline_with_provider,
             project_root=project_root(),
-            workflow_type="ingestion",
+            pipeline_type="ingestion",
             domain="workbooks",
             table=name,
             unique_key="",
@@ -617,7 +618,7 @@ async def _start_loading(
         if isinstance(exc, FileExistsError):
             raise ConflictError(f"{_module(name).name} is there already.") from exc
         _module(name).unlink(missing_ok=True)
-        if isinstance(exc, WorkflowAuthoringError):
+        if isinstance(exc, PipelineAuthoringError):
             raise UnprocessableInputError(str(exc)) from exc
         raise
 
@@ -669,7 +670,7 @@ async def v1_workbook_add(
     async with _change(env, name):
         await _require_fit(name, data, _text(_found(name)))
         if not _module(name).is_file():
-            # It writes the workflow, as making a new layout does.
+            # It writes the pipeline, as making a new layout does.
             require_scope(request, "lakehouse:operate")
             await _start_loading(request, env, name, payload.filename, data)
         else:
@@ -803,7 +804,7 @@ async def v1_workbook_load(
     )
     plan = await v1_assets._materialization_plan(request, env, asset, asked)
     asked = asked.model_copy(update={"plan_hash": v1_assets._plan_hash(plan)})
-    answer = await v1_assets.v1_asset_materialize(request, asset, asked, env)
+    answer = await v1_assets.v1_asset_run(request, asset, asked, env)
     activity.forget_tables()
     run_ids = answer.result.get("run_ids") or []
     if not run_ids:
@@ -815,7 +816,7 @@ async def v1_workbook_load(
 async def v1_workbook_layout_undo(
     request: Request, name: Name, env: Environment = Query()
 ) -> LayoutTakenBack:
-    """Take the tables back, with the layout and the workflow. The workbooks are kept."""
+    """Take the tables back, with the layout and the pipeline. The workbooks are kept."""
     target = _target(request, env)
     require_scope(request, "lakehouse:operate")
     auth = uploads._upload_auth(request)

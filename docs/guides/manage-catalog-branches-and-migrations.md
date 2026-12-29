@@ -91,7 +91,7 @@ Use this for data that arrives once, such as a spreadsheet a team kept by hand. 
 
 ### 1. Describe the data
 
-Save the columns and rules as `workflows/schemas/targets.py`:
+Save the columns and rules as `domains/targets/schemas.py`:
 
 ```python
 import pandera.pandas as pa
@@ -129,7 +129,7 @@ destination:
 column_mapping:
   label: name
 options:
-  quality_schema: workflows/schemas/targets.py::Targets
+  quality_schema: domains/targets/schemas.py::Targets
 ```
 
 `column_mapping` renames columns, from the name in the file to the name in the table. Columns you leave out keep their names.

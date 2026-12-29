@@ -46,10 +46,10 @@ export function CheckAccess() {
       onSubmit={(event) => void check(event)}
     >
       <Labelled label="May I do">
-        <Input name="action" required placeholder="dataset.query" />
+        <Input name="action" required placeholder="table.query" />
       </Labelled>
       <Labelled label="to a">
-        <Input name="type" required placeholder="dataset" />
+        <Input name="type" required placeholder="table" />
       </Labelled>
       <Labelled label="called">
         <Input name="id" required placeholder="sales.orders" />

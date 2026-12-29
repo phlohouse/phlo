@@ -10,15 +10,15 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from typing import Any
 
-from phlo.capabilities import WorkflowWizardContribution
-from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, WorkflowAuthoringSpec
+from phlo.capabilities import PipelineWizardContribution
+from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, PipelineAuthoringSpec
 from phlo.capabilities.support import IngestionSupport
 from phlo.plugins.base import (
     AssetProviderPlugin,
+    IngestionPipeline,
     IngestionProviderPlugin,
-    IngestionWorkflow,
+    PipelineFinding,
     PluginMetadata,
-    WorkflowFinding,
 )
 
 _METADATA = PluginMetadata(
@@ -48,11 +48,11 @@ class FilesIngestionProvider(IngestionProviderPlugin):
 
         return files
 
-    def check_workflow(self, workflow: IngestionWorkflow) -> Iterable[WorkflowFinding]:
+    def check_pipeline(self, pipeline: IngestionPipeline) -> Iterable[PipelineFinding]:
         """Warn about missing secrets or folders a files source needs."""
-        from phlo_files.workflow_checks import check_files_workflow
+        from phlo_files.pipeline_checks import check_files_pipeline
 
-        return check_files_workflow(workflow)
+        return check_files_pipeline(pipeline)
 
     def get_asset_retriever(self) -> Callable[[], list[Any]]:
         """Return the callable that lists registered file assets."""
@@ -60,17 +60,17 @@ class FilesIngestionProvider(IngestionProviderPlugin):
 
         return get_file_assets
 
-    def get_workflow_wizard_contributions(self) -> list[WorkflowWizardContribution]:
+    def get_pipeline_wizard_contributions(self) -> list[PipelineWizardContribution]:
         """Return the Sources page form for a files source."""
-        from phlo_files.authoring import get_workflow_wizard_contributions
+        from phlo_files.authoring import get_pipeline_wizard_contributions
 
-        return get_workflow_wizard_contributions()
+        return get_pipeline_wizard_contributions()
 
-    def get_workflow_authoring_providers(self) -> list[WorkflowAuthoringSpec]:
+    def get_pipeline_authoring_providers(self) -> list[PipelineAuthoringSpec]:
         """Return the provider that writes files sources."""
-        from phlo_files.authoring import get_workflow_authoring_providers
+        from phlo_files.authoring import get_pipeline_authoring_providers
 
-        return get_workflow_authoring_providers()
+        return get_pipeline_authoring_providers()
 
 
 class FilesAssetProvider(AssetProviderPlugin):

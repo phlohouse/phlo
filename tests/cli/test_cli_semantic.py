@@ -1,4 +1,4 @@
-"""``phlo semantic``: validate, list, compile and publish from the project's semantic/."""
+"""``phlo semantic``: validate, list, compile and publish from the project's domains."""
 
 from __future__ import annotations
 
@@ -28,8 +28,8 @@ metrics:
 @pytest.fixture
 def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.chdir(tmp_path)
-    (tmp_path / "semantic").mkdir()
-    (tmp_path / "semantic" / "shop.yml").write_text(LAYER)
+    (tmp_path / "domains/shop/metrics").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "domains/shop/metrics" / "shop.yml").write_text(LAYER)
     return tmp_path
 
 
@@ -61,7 +61,7 @@ def test_errors_fail_with_a_reason(project: Path, tmp_path: Path) -> None:
     unknown = _run("compile", "--dialect", "trino", "-m", "nope", "--json")
     assert unknown.exit_code == 1
     assert json.loads(unknown.output)["reason_code"] == "invalid_query"
-    (tmp_path / "semantic" / "shop.yml").unlink()
+    (tmp_path / "domains/shop/metrics" / "shop.yml").unlink()
     missing = _run("validate")
     assert missing.exit_code == 1 and "no semantic layer" in missing.output
 

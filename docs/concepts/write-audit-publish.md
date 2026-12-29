@@ -54,17 +54,17 @@ Then restart Dagster's code:
 uv run phlo services restart --service dagster-code
 ```
 
-Your workflows stay the same. Schedules now use it too.
+Your pipelines stay the same. Schedules now use it too.
 
 ## Run something
 
 ```bash
-uv run phlo materialize --select "+event_summary" --partition 2025-01-15 --wait
+uv run phlo run --select "+event_summary" --partition 2025-01-15 --wait
 ```
 
 This loads `event_summary` and everything it reads, checks all of it, and publishes it together. `--wait` makes the command wait until the data is published. Without it, the command returns earlier and Phlo publishes in the background, usually within a minute.
 
-Start runs with `phlo materialize`, a schedule or Observatory. A run that you start with Dagster's own **Materialize** button is refused, because it has no private copy to write to.
+Start runs with `phlo run`, a schedule or Observatory. A run that you start with Dagster's own **Materialize** button is refused, because it has no private copy to write to.
 
 ## Which checks stop publishing
 
@@ -118,7 +118,7 @@ Each time a run is published, the catalog records who started it, which schedule
 
 ## Two meanings of "publish"
 
-On this page, to publish is to make a run's data visible in the real tables. In [governance](governance-and-datasets.md), a published dataset is one that its owner says is ready for others. They are separate: you can use either without the other.
+On this page, to publish is to make a run's data visible in the real tables. In [governance](governance-and-data-products.md), a published data product is one that its owner says is ready for others. They are separate: you can use either without the other.
 
 ## Related
 

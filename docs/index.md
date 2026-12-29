@@ -29,7 +29,7 @@ Each page explains one idea of data engineering with a diagram, and then how Phl
 | Modelling | [Bronze, silver and gold](concepts/bronze-silver-and-gold.md), [star schemas](concepts/star-schemas.md), [slowly changing dimensions](concepts/slowly-changing-dimensions.md), [metrics](concepts/metrics-and-the-semantic-layer.md) |
 | Trusting data | [Data quality](concepts/data-quality.md), [write-audit-publish](concepts/write-audit-publish.md), [schema changes and contracts](concepts/schema-changes-and-contracts.md), [lineage](concepts/lineage.md), [freshness](concepts/freshness-and-service-levels.md) |
 | Running it | [Orchestration](concepts/orchestration.md), [assets, partitions, and schedules](concepts/assets-partitions-and-schedules.md), [environments and deployment](concepts/environments-and-deployment.md), [observability](concepts/observability.md), [backups](concepts/backups-and-recovery.md) |
-| Sharing and protecting | [Ways to serve data](concepts/ways-to-serve-data.md), [data products](concepts/data-products-and-ownership.md), [governance](concepts/governance-and-datasets.md), [privacy and access](concepts/privacy-and-access.md), [evidence and audit](concepts/evidence-audit-and-compliance.md) |
+| Sharing and protecting | [Ways to serve data](concepts/ways-to-serve-data.md), [data products](concepts/data-products-and-ownership.md), [governance](concepts/governance-and-data-products.md), [privacy and access](concepts/privacy-and-access.md), [evidence and audit](concepts/evidence-audit-and-compliance.md) |
 
 ## Reference
 

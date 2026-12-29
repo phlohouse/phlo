@@ -37,7 +37,7 @@ def replicate_users(context):
 @pytest.fixture(scope="module")
 def project() -> Iterator[LiveProject]:
     with live_project("sling", template="sling-replication", dev=True) as project:
-        project.write("workflows/ingestion/users.py", USERS_ASSET)
+        project.write("domains/users/ingest/users.py", USERS_ASSET)
         project.start(ready_timeout=900)
         project.psql(
             "create table public.live_users (id integer primary key, email text not null);"
@@ -63,13 +63,13 @@ def test_connections_cover_the_project_database_and_object_store(project: LivePr
 
 
 def test_replication_asset_lands_in_the_lakehouse(project: LiveProject) -> None:
-    project.phlo("materialize", "--select", "*", timeout=900)
+    project.phlo("run", "--select", "*", timeout=900)
     assert _lakehouse_count(project) == "2"
 
 
 def test_a_later_run_picks_up_new_source_rows(project: LiveProject) -> None:
     project.psql("insert into public.live_users values (3, 'c@example.com')")
-    project.phlo("materialize", "--select", "*", timeout=900)
+    project.phlo("run", "--select", "*", timeout=900)
     assert _lakehouse_count(project) == "3"
 
 

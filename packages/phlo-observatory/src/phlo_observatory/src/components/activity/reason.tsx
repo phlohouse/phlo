@@ -1,10 +1,10 @@
 /** Says in words why loads failed. */
 import { missingWords, standingJobs } from '@/lib/reasons'
 import { formatJobLabel } from '@/lib/utils'
-import { quotedName } from '@/components/pipelines/job-name'
+import { quotedName } from '@/components/jobs/job-name'
 import { are, counted, listed, tableName, tablesAndFiles } from '@/lib/words'
 import type { FailureReason } from '@/lib/data/api/activity'
-import type { NameOfJob } from '@/components/pipelines/job-name'
+import type { NameOfJob } from '@/components/jobs/job-name'
 
 /** How many exported files a reason stops. */
 export const filesIn = ({ domains }: Pick<FailureReason, 'domains'>) =>

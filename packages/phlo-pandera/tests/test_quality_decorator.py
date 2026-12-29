@@ -1327,8 +1327,8 @@ def test_two_files_cannot_give_one_check_name_to_a_table():
         return namespace["checks"]
 
     declare = phlo_pandera("raw.orders", [CountCheck(min_rows=1)])
-    declare(checks_of("workflows/a.py"))
-    declare(checks_of("workflows/a.py"))
+    declare(checks_of("domains/a.py"))
+    declare(checks_of("domains/a.py"))
 
-    with pytest.raises(PhloConfigError, match=r"named 'checks', in workflows/a.py and"):
-        declare(checks_of("workflows/b.py"))
+    with pytest.raises(PhloConfigError, match=r"named 'checks', in domains/a.py and"):
+        declare(checks_of("domains/b.py"))

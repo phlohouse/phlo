@@ -31,15 +31,15 @@ def test_what_someone_wrote_in_the_folder_is_not_lost(tmp_path: Path, monkeypatc
     (tmp_path / ".gitignore").write_text("mine/\n.venv/")
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "mine"\n')
     (tmp_path / "pyproject.toml.bak").write_text("older")
-    (tmp_path / "workflows").mkdir()
-    (tmp_path / "workflows" / "__init__.py").write_text("MINE = 1\n")
+    (tmp_path / "domains").mkdir()
+    (tmp_path / "domains" / "__init__.py").write_text("MINE = 1\n")
     monkeypatch.chdir(tmp_path)
 
     result = CliRunner().invoke(cli, ["init", ".", "--force", "--stack", "puddle"])
 
     assert result.exit_code == 0, result.output
     assert (tmp_path / "README.md").read_text() == "# Mine\n"
-    assert (tmp_path / "workflows" / "__init__.py").read_text() == "MINE = 1\n"
+    assert (tmp_path / "domains" / "__init__.py").read_text() == "MINE = 1\n"
     ignored = (tmp_path / ".gitignore").read_text().splitlines()
     assert ignored[:3] == ["mine/", ".venv/", ".env"] and ignored.count(".venv/") == 1
     assert "phlo[" in (tmp_path / "pyproject.toml").read_text()

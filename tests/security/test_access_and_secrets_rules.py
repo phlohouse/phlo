@@ -168,10 +168,10 @@ def test_rbac_compilers_backend_names_statements_unquote_and_starting_rules() ->
     assert rbac_statements._unquoted('"orders"') == "orders"
 
     # Starting rule policy_id omits kind when "*".
-    star = rbac_starting_rules._rule("analyst", "trino", "dataset.read", "*", "orders", 0)
-    typed = rbac_starting_rules._rule("analyst", "trino", "dataset.read", "table", "orders", 0)
-    assert star["policy_id"] == "starting-analyst-trino-dataset-read-0"
-    assert typed["policy_id"] == "starting-analyst-trino-dataset-read-table-0"
+    star = rbac_starting_rules._rule("analyst", "trino", "table.read", "*", "orders", 0)
+    typed = rbac_starting_rules._rule("analyst", "trino", "table.read", "table", "orders", 0)
+    assert star["policy_id"] == "starting-analyst-trino-table-read-0"
+    assert typed["policy_id"] == "starting-analyst-trino-table-read-table-0"
 
 
 def test_project_secrets_missing_key_raises_and_cli_hides_secret_input(
@@ -515,7 +515,7 @@ def test_rbac_minio_bucket_validation_config_errors_and_person_token_validation(
         effect=PolicyEffect.ALLOW,
         principal_roles=("analyst",),
         principal_attributes={},
-        action="dataset.read",
+        action="table.read",
         resource_type="object",
         resource_id_pattern="../evil/prefix",
         resource_attributes={},
@@ -529,8 +529,8 @@ def test_rbac_minio_bucket_validation_config_errors_and_person_token_validation(
     (rbac_dir / "roles.yaml").write_text("version: 1\nroles:\n  analyst:\n    description: ok\n")
     (rbac_dir / "policies.yaml").write_text(
         "version: 1\npolicies:\n"
-        "  - policy_id: p1\n    effect: allow\n    action: dataset.read\n"
-        "    resource:\n      type: dataset\n      id_pattern: '*'\n"
+        "  - policy_id: p1\n    effect: allow\n    action: table.read\n"
+        "    resource:\n      type: table\n      id_pattern: '*'\n"
         "    principal:\n      roles: [ghost_role]\n"
     )
     with pytest.raises(ValueError, match="Invalid RBAC configuration"):

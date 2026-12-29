@@ -1,6 +1,6 @@
 """CLI authorization table for the phlo-dlt surface.
 
-workflow.create is the only declared command, a mutation on the
+pipeline.create is the only declared command, a mutation on the
 "project" resource (action project.create).
 """
 
@@ -10,10 +10,10 @@ from phlo.cli.authorization import cli_surface_adapter_class
 
 SURFACE_NAME = "phlo-dlt"
 FRAMEWORK_TYPE = "cli"
-MUTATION_COMMANDS: frozenset[str] = frozenset(["workflow.create"])
+MUTATION_COMMANDS: frozenset[str] = frozenset(["pipeline.create"])
 READ_COMMANDS: frozenset[str] = frozenset([])
-COMMAND_RESOURCE_MAP: dict[str, str] = {"workflow.create": "project"}
-COMMAND_ACTION_MAP: dict[str, str] = {"workflow.create": "project.create"}
+COMMAND_RESOURCE_MAP: dict[str, str] = {"pipeline.create": "project"}
+COMMAND_ACTION_MAP: dict[str, str] = {"pipeline.create": "project.create"}
 
 DltSurfaceAdapter = cli_surface_adapter_class(
     "DltSurfaceAdapter",

@@ -9,7 +9,7 @@ requires = [
 dependencies = [
     "phlo>=0.20.0,<0.21",
 ]
-description = "The screen of `phlo monitor`: a live terminal view of a phlo lakehouse's services, assets, pipelines and runs"
+description = "The screen of `phlo monitor`: a live terminal view of a phlo lakehouse's services, assets, jobs and runs"
 name = "phlo-monitor"
 license = "AGPL-3.0-or-later AND MIT"
 license-files = ["LICENSE", "NOTICE-rex-stack.txt"]

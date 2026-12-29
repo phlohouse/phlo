@@ -972,7 +972,7 @@ class TrinoResource:
                 cursor.execute(sql, params_list)
                 columns = _columns_from_description(cursor.description)
                 rows = [] if cursor.description is None else cursor.fetchall()
-        except Exception as exc:  # noqa: BLE001 - attach query context for workflow authors
+        except Exception as exc:  # noqa: BLE001 - attach query context for pipeline authors
             raise RuntimeError(f"Trino query failed for {context}: {exc}") from exc
 
         try:
@@ -980,7 +980,7 @@ class TrinoResource:
             if schema_class is not None:
                 frame = apply_schema_types(frame, schema_class)
             return frame
-        except Exception as exc:  # noqa: BLE001 - attach query context for workflow authors
+        except Exception as exc:  # noqa: BLE001 - attach query context for pipeline authors
             schema_context = (
                 f" with schema {schema_class.__name__}" if schema_class is not None else ""
             )

@@ -570,7 +570,7 @@ const elsewhere = [
   { label: 'Backups', to: '/backups' },
   { label: 'People and access', to: '/people' },
   { label: 'Passwords and keys', to: '/passwords' },
-  { label: 'Jobs and schedules', to: '/pipelines' },
+  { label: 'Jobs and schedules', to: '/jobs' },
   { label: 'What agents may do', to: '/requests', show: 'permissions' },
 ] as const
 

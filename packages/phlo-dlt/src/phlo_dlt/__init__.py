@@ -25,9 +25,9 @@ Internal Modules:
     - :mod:`phlo_dlt.registry`: Table configuration and registration
     - :mod:`phlo_dlt.settings`: Package configuration settings
     - :mod:`phlo_dlt.plugin`: Plugin interface for Phlo integration
-    - :mod:`phlo_dlt.scaffold`: Workflow scaffolding utilities
+    - :mod:`phlo_dlt.scaffold`: Pipeline scaffolding utilities
     - :mod:`phlo_dlt.cli_plugin`: CLI command plugin
-    - :mod:`phlo_dlt.cli_workflow`: Workflow management CLI commands
+    - :mod:`phlo_dlt.cli_pipeline`: Pipeline management CLI commands
 
 Dependencies:
     - dlt: Data Load Tool for extraction

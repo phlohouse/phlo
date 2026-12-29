@@ -1,6 +1,6 @@
 """Run ``dagster asset materialize`` as a run Observatory can attribute.
 
-``phlo materialize`` executes the Dagster CLI inside the code-location
+``phlo run`` executes the Dagster CLI inside the code-location
 container. That CLI accepts no run tags and records no code location, so its
 runs carried neither ``phlo/ref`` nor a location identity, and phlo-api, which
 attributes runs to environments by both, could not show them. This entry point
@@ -16,14 +16,14 @@ So a watcher thread looks every second for this process's runs that are
 being cancelled and interrupts the process, as a launcher would, and the run
 ends cancelled.
 
-``--default-partition KEY`` is the partition ``phlo materialize`` picks when the
+``--default-partition KEY`` is the partition ``phlo run`` picks when the
 user names none. It applies only when the selected assets are partitioned, so an
 unpartitioned asset still runs (Dagster refuses ``--partition`` for those).
 
 ``--partitions K1,K2,...`` runs one run per partition, in the order given, in
 this one process, so the definitions load once. It stops at the first failed
 partition unless ``--keep-going`` is given, and prints one
-``PARTITION_RESULT_PREFIX`` line per partition for ``phlo materialize`` to read.
+``PARTITION_RESULT_PREFIX`` line per partition for ``phlo run`` to read.
 
 ``--full-refresh`` rebuilds the selected assets' whole tables in one run without
 a partition, which Dagster's own command refuses for partitioned assets. An asset
@@ -247,7 +247,7 @@ def _fail_orphaned_runs(fail: Any) -> None:
 
 CANCEL_POLL_SECONDS = 1.0
 CANCEL_GRACE_SECONDS = 10.0
-# phlo materialize reads this exit code as a cancelled run (as a shell does SIGINT).
+# phlo run reads this exit code as a cancelled run (as a shell does SIGINT).
 CANCELLED_EXIT_CODE = 130
 
 
@@ -345,7 +345,7 @@ def cancel_with_launcher(instance: Any, worker: str, *, stop: threading.Event) -
         while True:
             try:
                 for run in instance.get_runs(started):
-                    instance.report_run_canceling(run, message="phlo materialize was stopped.")
+                    instance.report_run_canceling(run, message="phlo run was stopped.")
             except Exception as error:
                 # The run storage did not answer: ask again next time.
                 print(f"phlo: could not cancel the run yet ({_error_text(error)})", file=sys.stderr)

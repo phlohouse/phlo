@@ -10,7 +10,7 @@ import type {
 const rule = (over: Partial<AdminRolePolicy>): AdminRolePolicy => ({
   policy_id: 'one',
   effect: 'allow',
-  action: 'dataset.query',
+  action: 'table.query',
   resource_type: '*',
   resource_id_pattern: '*',
   principal_attribute_names: [],

@@ -1,4 +1,4 @@
-"""Observability and alerting helpers for workflow code.
+"""Observability and alerting helpers for pipeline code.
 
 All emission is best-effort: metrics and alerts go through resolved
 capabilities and are silently skipped when no backend or sink exists.
@@ -63,7 +63,7 @@ def run_timer(
     metric_name: str | None = None,
     **metadata: Any,
 ):
-    """Time a workflow block and emit logs/metrics."""
+    """Time a pipeline block and emit logs/metrics."""
     start = time.perf_counter()
     try:
         yield

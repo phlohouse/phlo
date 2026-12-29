@@ -53,31 +53,31 @@ def read_definitions_every_time(monkeypatch) -> None:
 def use_memory_observatory_settings_store(monkeypatch, tmp_path) -> None:
     """API unit tests explicitly use the non-durable development backends."""
     monkeypatch.setenv("PHLO_OBSERVATORY_SETTINGS_BACKEND", "memory")
-    monkeypatch.setenv("PHLO_DATASET_STATE_STORE", "memory")
+    monkeypatch.setenv("PHLO_DATA_PRODUCT_STATE_STORE", "memory")
     # The default run-evidence path is repo-relative. Without this, durable rows
     # written by earlier tests starve manifest rows out of the read-model window.
     monkeypatch.setenv("PHLO_RUN_EVIDENCE_SQLITE_PATH", str(tmp_path / "run-evidence.sqlite"))
     from phlo.capabilities.registry import get_capability_registry
 
     registry = get_capability_registry()
-    registry.clear("dataset_state_store")
-    registry.clear("dataset_evidence")
+    registry.clear("data_product_state_store")
+    registry.clear("data_product_evidence")
     from phlo.plugins.observatory_settings import _reset_memory_service
 
     _reset_memory_service()
-    from phlo.dataset_state import reset_memory_store
+    from phlo.data_product_state import reset_memory_store
 
     reset_memory_store()
     yield
     reset_memory_store()
     # Importing the API app runs capability discovery, which registers
-    # provider-owned dataset capabilities into the global registry. Clear
+    # provider-owned data product capabilities into the global registry. Clear
     # them so the leak cannot reach cross-suite registry assertions.
     from phlo.capabilities.registry import get_capability_registry
 
     registry = get_capability_registry()
-    registry.clear("dataset_state_store")
-    registry.clear("dataset_evidence")
+    registry.clear("data_product_state_store")
+    registry.clear("data_product_evidence")
 
 
 @pytest.fixture

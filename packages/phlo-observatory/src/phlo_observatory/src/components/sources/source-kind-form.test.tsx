@@ -3,14 +3,14 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createSourceWorkflow } from '@/lib/data/api/sources'
+import { createSourcePipeline } from '@/lib/data/api/sources'
 import { SourceKindForm } from './source-kind-form'
 import type * as SourcesModule from '@/lib/data/api/sources'
 import type { SourceKind } from '@/lib/data/api/sources'
 
 vi.mock('@/lib/data/api/sources', async (original) => ({
   ...(await original<typeof SourcesModule>()),
-  createSourceWorkflow: vi.fn(),
+  createSourcePipeline: vi.fn(),
 }))
 afterEach(() => {
   cleanup()
@@ -63,12 +63,12 @@ function review() {
 }
 describe('installed source kind form', () => {
   it('renders the declared fields, hides secrets in review and writes only after confirmation', async () => {
-    vi.mocked(createSourceWorkflow).mockResolvedValue({
-      workflow_type: 'ingestion',
+    vi.mocked(createSourcePipeline).mockResolvedValue({
+      pipeline_type: 'ingestion',
       provider: 'example',
       domain: 'lab',
       table: 'samples',
-      files: ['workflows/ingestion/lab/samples.py'],
+      files: ['domains/lab/ingest/samples.py'],
       next_steps: ['Review generated source'],
       validations: [],
     })
@@ -77,7 +77,7 @@ describe('installed source kind form', () => {
       'id',
     )
     review()
-    expect(createSourceWorkflow).not.toHaveBeenCalled()
+    expect(createSourcePipeline).not.toHaveBeenCalled()
     expect(
       screen.getByText('Check it before phlo writes the files'),
     ).toBeTruthy()
@@ -87,7 +87,7 @@ describe('installed source kind form', () => {
       screen.getByRole('button', { name: 'Write the files' }),
     )
     expect(await screen.findByText('The files are written')).toBeTruthy()
-    expect(createSourceWorkflow).toHaveBeenCalledWith({
+    expect(createSourcePipeline).toHaveBeenCalledWith({
       data: {
         contribution_id: 'example.replication',
         provider: 'example',
@@ -117,7 +117,7 @@ describe('installed source kind form', () => {
     ).toBeNull()
   })
   it('shows authorization failures without claiming files were created', async () => {
-    vi.mocked(createSourceWorkflow).mockRejectedValue(
+    vi.mocked(createSourcePipeline).mockRejectedValue(
       new Error('Your account does not have permission for this action.'),
     )
     render(<SourceKindForm kind={kind} />)

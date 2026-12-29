@@ -55,7 +55,7 @@ as a provider dependency and does not rebuild or promote it.
 4. Dispatch the independent publisher:
 
    ```bash
-   gh workflow run publish-minio.yml --repo phlohouse/phlo --ref main
+   gh pipeline run publish-minio.yml --repo phlohouse/phlo --ref main
    ```
 
 The publisher builds native amd64 and arm64 images, scans each immutable
@@ -75,7 +75,7 @@ require a Phlo core release or publishing any lakehouse example. After this
 change merges to `main`, publish image `0.17.5` first, then dispatch the plugin publisher:
 
 ```bash
-gh workflow run publish-minio-plugin.yml --repo phlohouse/phlo --ref main
+gh pipeline run publish-minio-plugin.yml --repo phlohouse/phlo --ref main
 ```
 
 The publisher validates metadata, runs focused tests, builds the MinIO

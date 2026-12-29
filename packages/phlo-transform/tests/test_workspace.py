@@ -27,7 +27,7 @@ def _invocation(returncode: int = 0, stdout: str = "", stderr: str = "") -> Invo
 
 
 def test_discovery_prefers_canonical_root(tmp_path: Path) -> None:
-    canonical = tmp_path / "workflows" / "transforms"
+    canonical = tmp_path / "domains" / "transforms"
     canonical.mkdir(parents=True)
     (canonical / "phlo.toml").write_text("[transform]\n")
     nested = canonical / "native"
@@ -40,7 +40,7 @@ def test_discovery_prefers_canonical_root(tmp_path: Path) -> None:
 
 def test_multiple_workspaces_require_explicit_root(tmp_path: Path) -> None:
     for name in ("a", "b"):
-        root = tmp_path / "workflows" / name / "transforms"
+        root = tmp_path / "domains" / name / "transforms"
         root.mkdir(parents=True)
         (root / "phlo.toml").write_text("[transform]\n")
 
@@ -58,7 +58,7 @@ def test_explicit_root_must_contain_marker(tmp_path: Path, monkeypatch: pytest.M
 def test_load_workspace_parses_models_tests_and_sources(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, list_payload: dict
 ) -> None:
-    root = tmp_path / "workflows" / "transforms"
+    root = tmp_path / "domains" / "transforms"
     root.mkdir(parents=True)
     (root / "phlo.toml").write_text("[transform]\n")
     binary = tmp_path / "phlo-transform"
@@ -178,7 +178,7 @@ def test_a_line_of_phlos_own_that_would_do_nothing_is_refused(
 def test_load_workspace_without_binary_returns_none(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    root = tmp_path / "workflows" / "transforms"
+    root = tmp_path / "domains" / "transforms"
     root.mkdir(parents=True)
     (root / "phlo.toml").write_text("[transform]\n")
     monkeypatch.setattr(workspace_module, "find_binary", lambda *args, **kwargs: None)
@@ -204,7 +204,7 @@ def test_list_failure_reports_engine_error(
     answer: tuple[dict | None, dict],
     reason: str,
 ) -> None:
-    root = tmp_path / "workflows" / "transforms"
+    root = tmp_path / "domains" / "transforms"
     root.mkdir(parents=True)
     (root / "phlo.toml").write_text("[transform]\n")
     binary = tmp_path / "phlo-transform"
@@ -267,7 +267,7 @@ def test_broken_models_in_a_circle_do_not_stop_the_others(
         {"severity": "error", "message": "no such word", "test": "typo"},
         {"severity": "error", "message": "no such setting", "path": "phlo.toml"},
     ]
-    root = tmp_path / "workflows" / "transforms"
+    root = tmp_path / "domains" / "transforms"
     root.mkdir(parents=True)
     (root / "phlo.toml").write_text("[transform]\n")
     monkeypatch.setattr(workspace_module, "require_binary", lambda *_: tmp_path / "engine")

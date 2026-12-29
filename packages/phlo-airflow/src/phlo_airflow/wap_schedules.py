@@ -4,7 +4,7 @@ A WAP run must belong to a launch that phlo prepared (staging ref, sealed
 manifest, launch tags). Under WAP a cron or a watched change therefore starts
 a batch DAG instead of the asset DAGs themselves:
 
-* ``start_batch`` prepares the launch, as ``phlo materialize`` does, and
+* ``start_batch`` prepares the launch, as ``phlo run`` does, and
   hands each asset DAG run its conf (launch tags, partition) and run ID;
 * one ``TriggerDagRunOperator`` per asset DAG, upstream first, each waiting
   for its run before the next starts;
@@ -43,7 +43,7 @@ SCHEDULE_NAME_TAG = "phlo/schedule_name"
 SENSOR_NAME_TAG = "phlo/sensor_name"
 TRIGGER_TAG = "phlo/trigger"
 # How long each run of a scheduled batch may take before the batch counts as
-# abandoned (as ``phlo materialize --timeout``'s default).
+# abandoned (as ``phlo run --timeout``'s default).
 RUN_TIMEOUT_SECONDS = 6 * 3600.0
 # How often a batch waiting behind an earlier run of its assets looks again.
 QUEUE_POLL_SECONDS = 15.0
@@ -194,7 +194,7 @@ def request_missed_day(
 def start_request(
     assets: Sequence[AssetSpec], dag_ids: Mapping[str, str], **context: Any
 ) -> dict[str, Any]:
-    """Prepare a WAP launch asked for through the API, as ``phlo materialize`` would.
+    """Prepare a WAP launch asked for through the API, as ``phlo run`` would.
 
     The API queued it (``phlo.orchestrators.wap.serial.request_launch``) and
     started this run with its logical run ID. The run takes the launch over,

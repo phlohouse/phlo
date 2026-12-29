@@ -97,12 +97,12 @@ class TestResourceActionMapping:
     """Tests for command to resource/action mapping."""
 
     def test_query_command_resource_mapping(self):
-        """clickhouse.query maps to dataset resource."""
-        assert COMMAND_RESOURCE_MAP["clickhouse.query"] == "dataset"
+        """clickhouse.query maps to the table resource."""
+        assert COMMAND_RESOURCE_MAP["clickhouse.query"] == "table"
 
     def test_query_command_action_mapping(self):
-        """clickhouse.query maps to dataset.write action."""
-        assert COMMAND_ACTION_MAP["clickhouse.query"] == "dataset.write"
+        """clickhouse.query maps to table.write action."""
+        assert COMMAND_ACTION_MAP["clickhouse.query"] == "table.write"
 
     def test_action_format(self):
         """All actions follow resource.action pattern."""

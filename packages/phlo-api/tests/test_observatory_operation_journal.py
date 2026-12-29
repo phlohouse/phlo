@@ -210,12 +210,12 @@ def test_append_operation_persists_newest_record_first(tmp_path: Path) -> None:
 
 def test_append_operation_adds_stable_observability_identifiers(tmp_path: Path) -> None:
     operation = ObservatoryOperation(
-        id="workflow:apply:raw-orders",
-        name="Apply workflow proposal",
-        kind="workflow.apply",
+        id="pipeline:apply:raw-orders",
+        name="Apply pipeline proposal",
+        kind="pipeline.apply",
         status="succeeded",
         health=ObservatoryHealth(state="ok"),
-        target=ObservatoryResourceRef(kind="workflow", id="raw-orders", label="raw-orders"),
+        target=ObservatoryResourceRef(kind="pipeline", id="raw-orders", label="raw-orders"),
         metadata={
             "trace_id": "trace-123",
             "log_id": "log-456",
@@ -233,7 +233,7 @@ def test_append_operation_adds_stable_observability_identifiers(tmp_path: Path) 
 
     assert recorded.metadata["observability_contract"]["operation_id"] == "op-recorded"
     assert recorded.metadata["observability_contract"]["original_operation_id"] == (
-        "workflow:apply:raw-orders"
+        "pipeline:apply:raw-orders"
     )
     assert recorded.metadata["observability_contract"]["trace_ids"] == ["trace-123"]
     assert recorded.metadata["observability_contract"]["log_ids"] == ["log-456"]
@@ -244,11 +244,11 @@ def test_append_operation_adds_stable_observability_identifiers(tmp_path: Path) 
 def test_build_operation_observability_context_is_agent_readable() -> None:
     operation = ObservatoryOperation(
         id="op-recorded",
-        name="Apply workflow proposal",
-        kind="workflow.apply",
+        name="Apply pipeline proposal",
+        kind="pipeline.apply",
         status="failed",
         health=ObservatoryHealth(state="error", message="Validation failed"),
-        target=ObservatoryResourceRef(kind="workflow", id="raw-orders", label="raw-orders"),
+        target=ObservatoryResourceRef(kind="pipeline", id="raw-orders", label="raw-orders"),
         metadata={
             "observability_contract": {
                 "operation_id": "op-recorded",

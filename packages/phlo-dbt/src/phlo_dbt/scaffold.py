@@ -9,7 +9,7 @@ Example:
     >>> from pathlib import Path
     >>> write_dbt_scaffold(
     ...     project_name="analytics",
-    ...     transforms_dir=Path("workflows/transforms/dbt"),
+    ...     transforms_dir=Path("dbt"),
     ...     project_dir=Path(".")
     ... )
     # Creates dbt_project.yml and .sqlfluff configuration files
@@ -21,7 +21,7 @@ from __future__ import annotations
 from pathlib import Path
 
 # Where a project keeps its dbt project when nobody chose another place.
-DBT_ROOT = "workflows/transforms/dbt"
+DBT_ROOT = "dbt"
 
 
 def build_dbt_project(project_name: str) -> str:
@@ -131,12 +131,12 @@ def write_dbt_scaffold(project_name: str, transforms_dir: Path, project_dir: Pat
         >>> from pathlib import Path
         >>> write_dbt_scaffold(
         ...     "analytics_project",
-        ...     transforms_dir=Path("workflows/transforms/dbt"),
+        ...     transforms_dir=Path("dbt"),
         ...     project_dir=Path(".")
         ... )
         # Creates:
-        #   workflows/transforms/dbt/dbt_project.yml
-        #   workflows/transforms/dbt/.gitignore
+        #   dbt/dbt_project.yml
+        #   dbt/.gitignore
         #   .sqlfluff
 
     """

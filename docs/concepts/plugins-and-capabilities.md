@@ -2,7 +2,7 @@
 
 Phlo itself does not know how to talk to Trino, Iceberg or dbt. Each is a separate package, and you can replace one with another. This page explains how that works, which helps when you choose your services or write a package of your own.
 
-![Your workflows stay the same. For each job, such as storing tables or running queries, one package does it by default and others can take its place.](../images/swap-a-part.svg)
+![Your pipelines stay the same. For each job, such as storing tables or running queries, one package does it by default and others can take its place.](../images/swap-a-part.svg)
 
 ## The two words
 
@@ -19,7 +19,7 @@ A **plugin**, also called a provider, is a package that does it.
 | Run things on time (`orchestrator`) | Dagster | Airflow, DBOS |
 | Build tables from SQL (`transformation`) | dbt | Phlo Transform |
 
-Your code names the job, not the package. That is why the same workflow runs on Trino or on DuckDB.
+Your code names the job, not the package. That is why the same pipeline runs on Trino or on DuckDB.
 
 ## How Phlo finds a plugin
 

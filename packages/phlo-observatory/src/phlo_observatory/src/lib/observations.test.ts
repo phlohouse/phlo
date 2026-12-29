@@ -5,8 +5,8 @@ import { createElement } from 'react'
 import { HealthBar } from '@/components/phlo/status'
 import { numericColumns } from '@/components/query/result-views'
 import { assetLayer } from '@/lib/data/api/assets'
-import { lastState } from '@/components/pipelines/evidence'
-import type { ApiRun } from '@/lib/data/api/pipelines'
+import { lastState } from '@/components/jobs/evidence'
+import type { ApiRun } from '@/lib/data/api/jobs'
 
 describe('observations', () => {
   const observedAt = '2026-10-02T12:00:00Z'

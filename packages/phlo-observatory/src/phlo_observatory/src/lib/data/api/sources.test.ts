@@ -1,6 +1,6 @@
 /** Sources preserve exact asset identity and reject secrets or code in authoring inputs. */
 import { describe, expect, it } from 'vitest'
-import { sourceJobIds, sourceWorkflowInputSchema } from './sources'
+import { sourceJobIds, sourcePipelineInputSchema } from './sources'
 
 const input = {
   contribution_id: 'example.rest',
@@ -15,7 +15,7 @@ const input = {
 }
 describe('source authoring inputs', () => {
   it('accepts declared values and rejects unsafe target names or unbounded values', () => {
-    expect(sourceWorkflowInputSchema.parse(input)).toEqual(input)
+    expect(sourcePipelineInputSchema.parse(input)).toEqual(input)
     for (const values of [
       { ...input.values, domain: '../outside' },
       { ...input.values, table_name: 'Samples' },
@@ -24,10 +24,10 @@ describe('source authoring inputs', () => {
       { ...input.values, nested: { a: 1 } },
     ])
       expect(
-        sourceWorkflowInputSchema.safeParse({ ...input, values }).success,
+        sourcePipelineInputSchema.safeParse({ ...input, values }).success,
       ).toBe(false)
     expect(
-      sourceWorkflowInputSchema.safeParse({ ...input, extra: true }).success,
+      sourcePipelineInputSchema.safeParse({ ...input, extra: true }).success,
     ).toBe(false)
   })
   it('matches every key segment when linking registered sources to pipelines', () => {

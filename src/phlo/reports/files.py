@@ -15,12 +15,12 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from phlo.exceptions import PhloConfigError
+from phlo.pipeline_validation import cron_problems
 from phlo.project_files import digest
-from phlo.workflow_validation import cron_problems
+from phlo.project_layout import REPORTS, SHARED, folder_of, folders_of, part_of
 from phlo.yaml_reader import load_yaml_once
 from phlo.yaml_writer import dump_yaml
 
-REPORTS = "reports"
 MAX_REPORT_BYTES = 1024 * 1024
 _NAME = re.compile(r"[a-z][a-z0-9_]{0,63}")
 
@@ -66,7 +66,7 @@ class Editors(People):
 
 
 class ReportSettings(BaseModel):
-    """What ``reports/<name>.yml`` may say."""
+    """What ``<name>.yml`` beside a report may say."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -96,36 +96,41 @@ class ReportFile:
     settings_text: str
 
     @property
+    def folder(self) -> str:
+        """The folder in ``domains/`` that it is in."""
+        return folder_of(self.path) or SHARED
+
+    @property
     def digest(self) -> str:
         """Names exactly these two files."""
         return digest(f"{digest(self.text)}{digest(self.settings_text)}")
 
 
-def reports_folder(root: Path) -> Path:
-    """Where the project's reports are."""
-    return root / REPORTS
-
-
-def report_path(root: Path, name: str) -> Path:
-    """The file of a report, which need not be there yet."""
+def report_path(root: Path, name: str, domain: str | None = None) -> Path:
+    """The file of a report. One that is not there yet would be in the folder of ``domain``."""
     if not _NAME.fullmatch(name):
         raise ReportRefused(
             message=f"{name!r} cannot be a report's name",
             suggestions=["Use small letters, digits and _, and start with a letter"],
         )
-    return reports_folder(root) / f"{name}.md"
+    there = (folder / f"{name}.md" for folder in folders_of(root, REPORTS))
+    found = next((file for file in there if file.is_symlink() or file.exists()), None)
+    return found or root / part_of(domain, REPORTS) / f"{name}.md"
+
+
+def report_files(root: Path) -> list[Path]:
+    """The file of every report. Files with other names are for reports to include."""
+    return [
+        file
+        for folder in folders_of(root, REPORTS)
+        for file in sorted(folder.glob("*.md"))
+        if _NAME.fullmatch(file.stem) and file.is_file() and not file.is_symlink()
+    ]
 
 
 def report_names(root: Path) -> list[str]:
-    """Every report of the project. Files with other names are for reports to include."""
-    folder = reports_folder(root)
-    if not folder.is_dir():
-        return []
-    return sorted(
-        file.stem
-        for file in folder.glob("*.md")
-        if _NAME.fullmatch(file.stem) and file.is_file() and not file.is_symlink()
-    )
+    """Every report of the project."""
+    return sorted({file.stem for file in report_files(root)})
 
 
 def read_report(root: Path, name: str) -> ReportFile:
@@ -143,12 +148,12 @@ def parse_settings(name: str, text: str) -> ReportSettings:
         data = load_yaml_once(text)
         return ReportSettings.model_validate(data if data is not None else {})
     except yaml.YAMLError as exc:
-        raise ReportRefused(message=f"{REPORTS}/{name}.yml is not valid YAML: {exc}") from exc
+        raise ReportRefused(message=f"{name}.yml is not valid YAML: {exc}") from exc
     except ValidationError as exc:
         first = exc.errors()[0]
         where = ".".join(str(part) for part in first["loc"])
         said = first["msg"].removeprefix("Value error, ")
-        raise ReportRefused(message=f"{REPORTS}/{name}.yml: {where}: {said}") from exc
+        raise ReportRefused(message=f"{name}.yml: {where}: {said}") from exc
 
 
 def settings_as_text(settings: ReportSettings) -> str:
@@ -158,17 +163,26 @@ def settings_as_text(settings: ReportSettings) -> str:
 
 
 def write_report(
-    root: Path, name: str, text: str, settings: ReportSettings, *, expected: str | None
+    root: Path,
+    name: str,
+    text: str,
+    settings: ReportSettings,
+    *,
+    expected: str | None,
+    domain: str | None = None,
 ) -> ReportFile:
-    """Save a report. ``expected`` is the digest that was read, or None for a new report."""
-    path = report_path(root, name)
+    """Save a report. ``expected`` is the digest that was read, or None for a new report.
+
+    A new report goes in the folder of ``domain``, and one that is there stays where it is.
+    """
+    path = report_path(root, name, domain)
     # As a file is read, so that it is found to be what was saved.
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     if len(text.encode()) > MAX_REPORT_BYTES:
         raise ReportRefused(message="A report can be at most 1 MB")
     settings_text = settings_as_text(settings)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with _one_at_a_time(path.parent):
+    with _one_at_a_time(root):
         _check_unchanged(root, name, expected)
         _replace(path, text)
         beside = path.with_suffix(".yml")
@@ -182,7 +196,7 @@ def write_report(
 def delete_report(root: Path, name: str, *, expected: str) -> None:
     """Remove a report's files. What was built of it stays until somebody removes that."""
     path = report_path(root, name)
-    with _one_at_a_time(path.parent):
+    with _one_at_a_time(root):
         _check_unchanged(root, name, expected)
         path.unlink()
         path.with_suffix(".yml").unlink(missing_ok=True)
@@ -191,7 +205,7 @@ def delete_report(root: Path, name: str, *, expected: str) -> None:
 def _check_unchanged(root: Path, name: str, expected: str | None) -> None:
     path = report_path(root, name)
     if any(file.is_symlink() for file in (path, path.with_suffix(".yml"))):
-        raise ReportRefused(message=f"{REPORTS}/{name} is a link, which phlo does not write to")
+        raise ReportRefused(message=f"The report {name!r} is a link, which phlo does not write to")
     if not path.exists():
         if expected is not None:
             raise ReportNotFound(message=f"There is no report {name!r}")
@@ -236,9 +250,11 @@ def _replace(path: Path, text: str) -> None:
 
 
 @contextmanager
-def _one_at_a_time(folder: Path) -> Generator[None]:
+def _one_at_a_time(root: Path) -> Generator[None]:
     """Let one save at a time check and replace, across the API's threads and processes."""
     from phlo.process_lock import wait_for_lock
 
+    folder = root / ".phlo" / "report-saves"
+    folder.mkdir(parents=True, exist_ok=True)
     with wait_for_lock(folder / ".lock"):
         yield

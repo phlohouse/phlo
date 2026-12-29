@@ -1076,7 +1076,7 @@ class OtelHookPlugin(HookPlugin):
 
         counter = self._get_counter(
             "phlo.errors",
-            description="Number of failed Phlo workflow events",
+            description="Number of failed Phlo pipeline events",
         )
         counter.add(1, {"event": event_name, "status": status or "error"})
 

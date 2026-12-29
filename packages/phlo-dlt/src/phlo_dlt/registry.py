@@ -75,7 +75,7 @@ class TableConfig:
     Example:
         ```python
         from phlo_dlt.registry import TableConfig
-        from workflows.schemas.raw import UserSchema
+        from domains.raw.schemas import UserSchema
 
         config = TableConfig(
             table_name="users",

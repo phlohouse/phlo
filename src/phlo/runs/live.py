@@ -1,6 +1,6 @@
 """Follow a command's runs while it works, then say how they ended.
 
-A command that starts runs (``phlo materialize``) names itself with a session
+A command that starts runs (``phlo run``) names itself with a session
 id; the processes doing the work write their events to journal files carrying
 that name. This view tails those files: each finished stage, warning and line
 of the project's own output is printed as it lands, and at the end the events

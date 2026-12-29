@@ -17,7 +17,6 @@ import { Route as AppAskRouteImport } from './routes/_app/ask'
 import { Route as AppBackupsRouteImport } from './routes/_app/backups'
 import { Route as AppBranchesRouteImport } from './routes/_app/branches'
 import { Route as AppConnectRouteImport } from './routes/_app/connect'
-import { Route as AppDatasetsRouteImport } from './routes/_app/datasets'
 import { Route as AppLogsRouteImport } from './routes/_app/logs'
 import { Route as AppMapRouteImport } from './routes/_app/map'
 import { Route as AppMetricsRouteImport } from './routes/_app/metrics'
@@ -46,10 +45,10 @@ import { Route as AppExtensionsNameRouteImport } from './routes/_app/extensions.
 import { Route as AppFileTablesNewRouteImport } from './routes/_app/file-tables/new'
 import { Route as AppIncidentsIndexRouteImport } from './routes/_app/incidents/index'
 import { Route as AppIncidentsIncidentIdRouteImport } from './routes/_app/incidents/$incidentId'
+import { Route as AppJobsIndexRouteImport } from './routes/_app/jobs/index'
+import { Route as AppJobsJobNameRouteImport } from './routes/_app/jobs/$jobName'
+import { Route as AppJobsTimelineRouteImport } from './routes/_app/jobs/timeline'
 import { Route as AppOpenServiceRouteImport } from './routes/_app/open.$service'
-import { Route as AppPipelinesIndexRouteImport } from './routes/_app/pipelines/index'
-import { Route as AppPipelinesJobNameRouteImport } from './routes/_app/pipelines/$jobName'
-import { Route as AppPipelinesTimelineRouteImport } from './routes/_app/pipelines/timeline'
 import { Route as AppReportsIndexRouteImport } from './routes/_app/reports/index'
 import { Route as AppReportsNewRouteImport } from './routes/_app/reports/new'
 import { Route as AppRunsIndexRouteImport } from './routes/_app/runs/index'
@@ -115,11 +114,6 @@ const AppBranchesRoute = AppBranchesRouteImport.update({
 const AppConnectRoute = AppConnectRouteImport.update({
   id: '/connect',
   path: '/connect',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppDatasetsRoute = AppDatasetsRouteImport.update({
-  id: '/datasets',
-  path: '/datasets',
   getParentRoute: () => AppRoute,
 } as any)
 const AppLogsRoute = AppLogsRouteImport.update({
@@ -263,24 +257,24 @@ const AppIncidentsIncidentIdRoute = AppIncidentsIncidentIdRouteImport.update({
   path: '/incidents/$incidentId',
   getParentRoute: () => AppRoute,
 } as any)
+const AppJobsIndexRoute = AppJobsIndexRouteImport.update({
+  id: '/jobs/',
+  path: '/jobs/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppJobsJobNameRoute = AppJobsJobNameRouteImport.update({
+  id: '/jobs/$jobName',
+  path: '/jobs/$jobName',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppJobsTimelineRoute = AppJobsTimelineRouteImport.update({
+  id: '/jobs/timeline',
+  path: '/jobs/timeline',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppOpenServiceRoute = AppOpenServiceRouteImport.update({
   id: '/open/$service',
   path: '/open/$service',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppPipelinesIndexRoute = AppPipelinesIndexRouteImport.update({
-  id: '/pipelines/',
-  path: '/pipelines/',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppPipelinesJobNameRoute = AppPipelinesJobNameRouteImport.update({
-  id: '/pipelines/$jobName',
-  path: '/pipelines/$jobName',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppPipelinesTimelineRoute = AppPipelinesTimelineRouteImport.update({
-  id: '/pipelines/timeline',
-  path: '/pipelines/timeline',
   getParentRoute: () => AppRoute,
 } as any)
 const AppReportsIndexRoute = AppReportsIndexRouteImport.update({
@@ -428,7 +422,6 @@ export interface FileRoutesByFullPath {
   '/backups': typeof AppBackupsRoute
   '/branches': typeof AppBranchesRoute
   '/connect': typeof AppConnectRoute
-  '/datasets': typeof AppDatasetsRoute
   '/logs': typeof AppLogsRoute
   '/map': typeof AppMapRoute
   '/metrics': typeof AppMetricsRoute
@@ -453,9 +446,9 @@ export interface FileRoutesByFullPath {
   '/extensions/$name': typeof AppExtensionsNameRoute
   '/file-tables/new': typeof AppFileTablesNewRoute
   '/incidents/$incidentId': typeof AppIncidentsIncidentIdRoute
+  '/jobs/$jobName': typeof AppJobsJobNameRoute
+  '/jobs/timeline': typeof AppJobsTimelineRoute
   '/open/$service': typeof AppOpenServiceRoute
-  '/pipelines/$jobName': typeof AppPipelinesJobNameRoute
-  '/pipelines/timeline': typeof AppPipelinesTimelineRoute
   '/reports/new': typeof AppReportsNewRoute
   '/runs/$runId': typeof AppRunsRunIdRoute
   '/runs/report': typeof AppRunsReportRoute
@@ -470,7 +463,7 @@ export interface FileRoutesByFullPath {
   '/changes/': typeof AppChangesIndexRoute
   '/data-products/': typeof AppDataProductsIndexRoute
   '/incidents/': typeof AppIncidentsIndexRoute
-  '/pipelines/': typeof AppPipelinesIndexRoute
+  '/jobs/': typeof AppJobsIndexRoute
   '/reports/': typeof AppReportsIndexRoute
   '/runs/': typeof AppRunsIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
@@ -496,7 +489,6 @@ export interface FileRoutesByTo {
   '/backups': typeof AppBackupsRoute
   '/branches': typeof AppBranchesRoute
   '/connect': typeof AppConnectRoute
-  '/datasets': typeof AppDatasetsRoute
   '/logs': typeof AppLogsRoute
   '/map': typeof AppMapRoute
   '/metrics': typeof AppMetricsRoute
@@ -522,9 +514,9 @@ export interface FileRoutesByTo {
   '/extensions/$name': typeof AppExtensionsNameRoute
   '/file-tables/new': typeof AppFileTablesNewRoute
   '/incidents/$incidentId': typeof AppIncidentsIncidentIdRoute
+  '/jobs/$jobName': typeof AppJobsJobNameRoute
+  '/jobs/timeline': typeof AppJobsTimelineRoute
   '/open/$service': typeof AppOpenServiceRoute
-  '/pipelines/$jobName': typeof AppPipelinesJobNameRoute
-  '/pipelines/timeline': typeof AppPipelinesTimelineRoute
   '/reports/new': typeof AppReportsNewRoute
   '/runs/$runId': typeof AppRunsRunIdRoute
   '/runs/report': typeof AppRunsReportRoute
@@ -539,7 +531,7 @@ export interface FileRoutesByTo {
   '/changes': typeof AppChangesIndexRoute
   '/data-products': typeof AppDataProductsIndexRoute
   '/incidents': typeof AppIncidentsIndexRoute
-  '/pipelines': typeof AppPipelinesIndexRoute
+  '/jobs': typeof AppJobsIndexRoute
   '/reports': typeof AppReportsIndexRoute
   '/runs': typeof AppRunsIndexRoute
   '/settings': typeof AppSettingsIndexRoute
@@ -567,7 +559,6 @@ export interface FileRoutesById {
   '/_app/backups': typeof AppBackupsRoute
   '/_app/branches': typeof AppBranchesRoute
   '/_app/connect': typeof AppConnectRoute
-  '/_app/datasets': typeof AppDatasetsRoute
   '/_app/logs': typeof AppLogsRoute
   '/_app/map': typeof AppMapRoute
   '/_app/metrics': typeof AppMetricsRoute
@@ -593,9 +584,9 @@ export interface FileRoutesById {
   '/_app/extensions/$name': typeof AppExtensionsNameRoute
   '/_app/file-tables/new': typeof AppFileTablesNewRoute
   '/_app/incidents/$incidentId': typeof AppIncidentsIncidentIdRoute
+  '/_app/jobs/$jobName': typeof AppJobsJobNameRoute
+  '/_app/jobs/timeline': typeof AppJobsTimelineRoute
   '/_app/open/$service': typeof AppOpenServiceRoute
-  '/_app/pipelines/$jobName': typeof AppPipelinesJobNameRoute
-  '/_app/pipelines/timeline': typeof AppPipelinesTimelineRoute
   '/_app/reports/new': typeof AppReportsNewRoute
   '/_app/runs/$runId': typeof AppRunsRunIdRoute
   '/_app/runs/report': typeof AppRunsReportRoute
@@ -610,7 +601,7 @@ export interface FileRoutesById {
   '/_app/changes/': typeof AppChangesIndexRoute
   '/_app/data-products/': typeof AppDataProductsIndexRoute
   '/_app/incidents/': typeof AppIncidentsIndexRoute
-  '/_app/pipelines/': typeof AppPipelinesIndexRoute
+  '/_app/jobs/': typeof AppJobsIndexRoute
   '/_app/reports/': typeof AppReportsIndexRoute
   '/_app/runs/': typeof AppRunsIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
@@ -639,7 +630,6 @@ export interface FileRouteTypes {
     | '/backups'
     | '/branches'
     | '/connect'
-    | '/datasets'
     | '/logs'
     | '/map'
     | '/metrics'
@@ -664,9 +654,9 @@ export interface FileRouteTypes {
     | '/extensions/$name'
     | '/file-tables/new'
     | '/incidents/$incidentId'
+    | '/jobs/$jobName'
+    | '/jobs/timeline'
     | '/open/$service'
-    | '/pipelines/$jobName'
-    | '/pipelines/timeline'
     | '/reports/new'
     | '/runs/$runId'
     | '/runs/report'
@@ -681,7 +671,7 @@ export interface FileRouteTypes {
     | '/changes/'
     | '/data-products/'
     | '/incidents/'
-    | '/pipelines/'
+    | '/jobs/'
     | '/reports/'
     | '/runs/'
     | '/settings/'
@@ -707,7 +697,6 @@ export interface FileRouteTypes {
     | '/backups'
     | '/branches'
     | '/connect'
-    | '/datasets'
     | '/logs'
     | '/map'
     | '/metrics'
@@ -733,9 +722,9 @@ export interface FileRouteTypes {
     | '/extensions/$name'
     | '/file-tables/new'
     | '/incidents/$incidentId'
+    | '/jobs/$jobName'
+    | '/jobs/timeline'
     | '/open/$service'
-    | '/pipelines/$jobName'
-    | '/pipelines/timeline'
     | '/reports/new'
     | '/runs/$runId'
     | '/runs/report'
@@ -750,7 +739,7 @@ export interface FileRouteTypes {
     | '/changes'
     | '/data-products'
     | '/incidents'
-    | '/pipelines'
+    | '/jobs'
     | '/reports'
     | '/runs'
     | '/settings'
@@ -777,7 +766,6 @@ export interface FileRouteTypes {
     | '/_app/backups'
     | '/_app/branches'
     | '/_app/connect'
-    | '/_app/datasets'
     | '/_app/logs'
     | '/_app/map'
     | '/_app/metrics'
@@ -803,9 +791,9 @@ export interface FileRouteTypes {
     | '/_app/extensions/$name'
     | '/_app/file-tables/new'
     | '/_app/incidents/$incidentId'
+    | '/_app/jobs/$jobName'
+    | '/_app/jobs/timeline'
     | '/_app/open/$service'
-    | '/_app/pipelines/$jobName'
-    | '/_app/pipelines/timeline'
     | '/_app/reports/new'
     | '/_app/runs/$runId'
     | '/_app/runs/report'
@@ -820,7 +808,7 @@ export interface FileRouteTypes {
     | '/_app/changes/'
     | '/_app/data-products/'
     | '/_app/incidents/'
-    | '/_app/pipelines/'
+    | '/_app/jobs/'
     | '/_app/reports/'
     | '/_app/runs/'
     | '/_app/settings/'
@@ -905,13 +893,6 @@ declare module '@tanstack/react-router' {
       path: '/connect'
       fullPath: '/connect'
       preLoaderRoute: typeof AppConnectRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/datasets': {
-      id: '/_app/datasets'
-      path: '/datasets'
-      fullPath: '/datasets'
-      preLoaderRoute: typeof AppDatasetsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/logs': {
@@ -1110,32 +1091,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIncidentsIncidentIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/jobs/': {
+      id: '/_app/jobs/'
+      path: '/jobs'
+      fullPath: '/jobs/'
+      preLoaderRoute: typeof AppJobsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/jobs/$jobName': {
+      id: '/_app/jobs/$jobName'
+      path: '/jobs/$jobName'
+      fullPath: '/jobs/$jobName'
+      preLoaderRoute: typeof AppJobsJobNameRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/jobs/timeline': {
+      id: '/_app/jobs/timeline'
+      path: '/jobs/timeline'
+      fullPath: '/jobs/timeline'
+      preLoaderRoute: typeof AppJobsTimelineRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/open/$service': {
       id: '/_app/open/$service'
       path: '/open/$service'
       fullPath: '/open/$service'
       preLoaderRoute: typeof AppOpenServiceRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/pipelines/': {
-      id: '/_app/pipelines/'
-      path: '/pipelines'
-      fullPath: '/pipelines/'
-      preLoaderRoute: typeof AppPipelinesIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/pipelines/$jobName': {
-      id: '/_app/pipelines/$jobName'
-      path: '/pipelines/$jobName'
-      fullPath: '/pipelines/$jobName'
-      preLoaderRoute: typeof AppPipelinesJobNameRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/pipelines/timeline': {
-      id: '/_app/pipelines/timeline'
-      path: '/pipelines/timeline'
-      fullPath: '/pipelines/timeline'
-      preLoaderRoute: typeof AppPipelinesTimelineRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/reports/': {
@@ -1336,7 +1317,6 @@ interface AppRouteChildren {
   AppBackupsRoute: typeof AppBackupsRoute
   AppBranchesRoute: typeof AppBranchesRoute
   AppConnectRoute: typeof AppConnectRoute
-  AppDatasetsRoute: typeof AppDatasetsRoute
   AppLogsRoute: typeof AppLogsRoute
   AppMapRoute: typeof AppMapRoute
   AppMetricsRoute: typeof AppMetricsRoute
@@ -1361,9 +1341,9 @@ interface AppRouteChildren {
   AppExtensionsNameRoute: typeof AppExtensionsNameRoute
   AppFileTablesNewRoute: typeof AppFileTablesNewRoute
   AppIncidentsIncidentIdRoute: typeof AppIncidentsIncidentIdRoute
+  AppJobsJobNameRoute: typeof AppJobsJobNameRoute
+  AppJobsTimelineRoute: typeof AppJobsTimelineRoute
   AppOpenServiceRoute: typeof AppOpenServiceRoute
-  AppPipelinesJobNameRoute: typeof AppPipelinesJobNameRoute
-  AppPipelinesTimelineRoute: typeof AppPipelinesTimelineRoute
   AppReportsNewRoute: typeof AppReportsNewRoute
   AppRunsRunIdRoute: typeof AppRunsRunIdRoute
   AppRunsReportRoute: typeof AppRunsReportRoute
@@ -1376,7 +1356,7 @@ interface AppRouteChildren {
   AppChangesIndexRoute: typeof AppChangesIndexRoute
   AppDataProductsIndexRoute: typeof AppDataProductsIndexRoute
   AppIncidentsIndexRoute: typeof AppIncidentsIndexRoute
-  AppPipelinesIndexRoute: typeof AppPipelinesIndexRoute
+  AppJobsIndexRoute: typeof AppJobsIndexRoute
   AppReportsIndexRoute: typeof AppReportsIndexRoute
   AppRunsIndexRoute: typeof AppRunsIndexRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
@@ -1400,7 +1380,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppBackupsRoute: AppBackupsRoute,
   AppBranchesRoute: AppBranchesRoute,
   AppConnectRoute: AppConnectRoute,
-  AppDatasetsRoute: AppDatasetsRoute,
   AppLogsRoute: AppLogsRoute,
   AppMapRoute: AppMapRoute,
   AppMetricsRoute: AppMetricsRoute,
@@ -1425,9 +1404,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppExtensionsNameRoute: AppExtensionsNameRoute,
   AppFileTablesNewRoute: AppFileTablesNewRoute,
   AppIncidentsIncidentIdRoute: AppIncidentsIncidentIdRoute,
+  AppJobsJobNameRoute: AppJobsJobNameRoute,
+  AppJobsTimelineRoute: AppJobsTimelineRoute,
   AppOpenServiceRoute: AppOpenServiceRoute,
-  AppPipelinesJobNameRoute: AppPipelinesJobNameRoute,
-  AppPipelinesTimelineRoute: AppPipelinesTimelineRoute,
   AppReportsNewRoute: AppReportsNewRoute,
   AppRunsRunIdRoute: AppRunsRunIdRoute,
   AppRunsReportRoute: AppRunsReportRoute,
@@ -1440,7 +1419,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppChangesIndexRoute: AppChangesIndexRoute,
   AppDataProductsIndexRoute: AppDataProductsIndexRoute,
   AppIncidentsIndexRoute: AppIncidentsIndexRoute,
-  AppPipelinesIndexRoute: AppPipelinesIndexRoute,
+  AppJobsIndexRoute: AppJobsIndexRoute,
   AppReportsIndexRoute: AppReportsIndexRoute,
   AppRunsIndexRoute: AppRunsIndexRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,

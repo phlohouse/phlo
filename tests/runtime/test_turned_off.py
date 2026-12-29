@@ -20,6 +20,7 @@ from phlo.exceptions import PhloConfigError
 from phlo.orchestrators.asset_schedules import daily_readers, with_named_limits
 from phlo.orchestrators.asset_selection import SelectionError
 from phlo.orchestrators.grouping import group_asset_specs
+from phlo.orchestrators.pipelines import load_pipeline_specs
 from phlo.orchestrators.turned_off import (
     CRON_WHEN_ON,
     is_turned_off,
@@ -27,7 +28,6 @@ from phlo.orchestrators.turned_off import (
     resolve_launch,
     still_on,
 )
-from phlo.orchestrators.workflows import load_workflow_specs
 
 
 def _nothing(_runtime: object) -> list[object]:
@@ -175,8 +175,8 @@ def test_only_turning_it_off_makes_a_worker_load_the_project_again(root: Path) -
 
 
 def test_a_name_that_nothing_has_is_said(root: Path, caplog: pytest.LogCaptureFixture) -> None:
-    (root / "workflows").mkdir()
+    (root / "domains").mkdir()
     _turn_off(root, "slaes")
-    load_workflow_specs(root / "workflows")
+    load_pipeline_specs(root / "domains")
     assert "Nothing is turned off by this file" in caplog.text
     assert "descriptions/slaes.yml" in caplog.text

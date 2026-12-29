@@ -22,7 +22,7 @@ uv run phlo try run event_summary
 **In CI,** the checks that run on every pull request, test the code. No services are needed:
 
 ```bash
-uv run phlo workflow check workflows/ingestion/
+uv run phlo pipeline check domains/
 uv run phlo test
 ```
 

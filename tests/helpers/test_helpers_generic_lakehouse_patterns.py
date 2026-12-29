@@ -19,7 +19,7 @@ from phlo.helpers import (
     build_crosswalk,
     canonical_groups,
     changed_keys_since,
-    collect_workflow_evidence,
+    collect_pipeline_evidence,
     correction_chain,
     crosswalk_coverage_report,
     detect_crosswalk_collisions,
@@ -210,8 +210,8 @@ def test_reference_contract_helpers_find_duplicates_missing_and_gaps() -> None:
     assert coverage["missing_keys"] == ["B"]
 
 
-def test_evidence_helpers_summarize_workflow_outputs() -> None:
-    summary = collect_workflow_evidence(
+def test_evidence_helpers_summarize_pipeline_outputs() -> None:
+    summary = collect_pipeline_evidence(
         name="publish",
         inputs=["raw.events"],
         outputs=["mart.events"],

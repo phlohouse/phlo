@@ -249,9 +249,9 @@ def take_over_dbt_profile(lane: Lane) -> Path | None:
     if result.returncode != 0:
         lane.problem(f"phlo dbt compile failed in a fresh project:\n{_tail(result)}")
         return None
-    profiles = sorted(lane.project.glob("workflows/transforms/**/profiles/profiles.yml"))
+    profiles = sorted(lane.project.glob("dbt/**/profiles/profiles.yml"))
     if not profiles:
-        lane.problem("phlo dbt compile wrote no profiles.yml under workflows/transforms")
+        lane.problem("phlo dbt compile wrote no profiles.yml under dbt")
         return None
     profile = profiles[0]
     lines = profile.read_text(encoding="utf-8").splitlines()

@@ -38,10 +38,10 @@ def _root() -> Path:
 def _described() -> list[dict[str, Any]]:
     """What the project's code declares, for the assets that phlo runs."""
     from phlo.domains import domains_of_specs
+    from phlo.orchestrators.pipelines import domains_folder, load_pipeline_specs
     from phlo.orchestrators.turned_off import CRON_WHEN_ON, is_turned_off
-    from phlo.orchestrators.workflows import load_workflow_specs, workflows_folder
 
-    specs = load_workflow_specs(workflows_folder(_root())).assets
+    specs = load_pipeline_specs(domains_folder(_root())).assets
     domains = domains_of_specs(_root(), specs)
     return [
         {
@@ -148,7 +148,7 @@ def off_cmd(assets: tuple[str, ...], cron: str | None, output_json: bool) -> Non
 
     Schedules, watches and backfills leave them out, and so do selections such as
     orders+. Nobody is told that they are late. What reads their tables goes on
-    with the last data. ASSETS are names, or a selection as `phlo materialize`
+    with the last data. ASSETS are names, or a selection as `phlo run`
     takes it.
 
     \b
@@ -228,7 +228,7 @@ def domain_cmd(domain: str, assets: tuple[str, ...], output_json: bool) -> None:
     An asset is in the domain that its group names, and other tables are in that of
     what they are made from, so this is only for what phlo gets wrong or cannot know. An empty
     DOMAIN lets phlo find it again. ASSETS are names, or a selection as
-    `phlo materialize` takes it.
+    `phlo run` takes it.
 
     \b
     Examples:

@@ -15,6 +15,22 @@ import yaml
 from phlo_dlt import get_ingestion_assets
 from phlo_sling import get_sling_assets
 
+from domains.access_logs.ingest import read_access_logs
+from domains.accounts import streams
+from domains.platform_events.ingest import (
+    read_platform_events,
+    with_occurred_hour,
+)
+from domains.shared.checks.validators import (
+    assert_hourly_matches_daily,
+    assert_latency_within_bounds,
+    assert_status_codes_known,
+    assert_tier1_tenant_freshness,
+    hourly_p95,
+    latest_versions,
+)
+from domains.shared.schedules import ops as ops_schedules
+from domains.shared.schemas import AccessLogSchema, PlatformEventSchema
 from scripts.generate_fixtures import (
     ALLOWED_STATUS_CODES,
     DAY,
@@ -23,22 +39,6 @@ from scripts.generate_fixtures import (
     TIER1_TENANTS,
     generate,
 )
-from workflows.access_logs.ingest import read_access_logs
-from workflows.accounts import streams
-from workflows.platform_events.ingest import (
-    read_platform_events,
-    with_occurred_hour,
-)
-from workflows.quality.validators import (
-    assert_hourly_matches_daily,
-    assert_latency_within_bounds,
-    assert_status_codes_known,
-    assert_tier1_tenant_freshness,
-    hourly_p95,
-    latest_versions,
-)
-from workflows.schedules import ops as ops_schedules
-from workflows.schemas.contracts import AccessLogSchema, PlatformEventSchema
 
 
 @pytest.fixture(scope="module")
@@ -310,7 +310,9 @@ def test_schedules_cover_micro_batch_refresh_metadata_and_stop() -> None:
 
 
 def test_dbt_models_carry_dedup_append_replacing_evidence() -> None:
-    models_dir = Path(__file__).resolve().parents[1] / "workflows/operational_marts/dbt/models"
+    models_dir = (
+        Path(__file__).resolve().parents[1] / "domains/operational_marts/transform/dbt/models"
+    )
 
     event_dedup = (models_dir / "stg_platform_events_dedup.sql").read_text(encoding="utf-8")
     assert "partition by e.event_id" in event_dedup

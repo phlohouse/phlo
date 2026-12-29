@@ -33,7 +33,7 @@ So write each of those things down once, in tables that others can use.
 
 ## 2. Build a clean table of orders
 
-The raw orders have their times as text, and nothing says on which *day* an order was placed. Create `transforms/silver/orders.sql`:
+The raw orders have their times as text, and nothing says on which *day* an order was placed. Create `domains/shop/transform/silver/orders.sql`:
 
 ```sql
 -- @key order_id
@@ -50,7 +50,7 @@ from raw.orders
 Build it and look:
 
 ```bash
-uv run phlo materialize orders
+uv run phlo run orders
 uv run phlo duckdb query "select order_id, status, ordered_at, ordered_on from silver.orders order by order_id limit 3"
 ```
 
@@ -70,7 +70,7 @@ The lines that start with `-- @` are for Phlo:
 
 ## 3. Give each item an amount
 
-Now the items. Create `transforms/silver/order_items.sql`:
+Now the items. Create `domains/shop/transform/silver/order_items.sql`:
 
 ```sql
 -- @key item_id
@@ -87,7 +87,7 @@ from raw.order_items
 From now on, nobody has to know how to work out an amount. `decimal(12, 2)` keeps exactly two digits after the point. The prices in the shop's database are floating-point numbers, and adding up many of those gives results such as 609.4999999. Use decimals for money.
 
 ```bash
-uv run phlo materialize order_items
+uv run phlo run order_items
 ```
 
 You are building in layers, and each has one job:
@@ -104,7 +104,7 @@ Many people say bronze where Phlo says raw. [Bronze, silver and gold](../concept
 
 The two sources know the same sales, and neither knows about the other. If they disagree, one is wrong. That makes this the most valuable check in the whole project.
 
-A test is a query that looks for what should not exist. It passes when it finds nothing. Create `tests/payments_match_orders.sql`:
+A test is a query that looks for what should not exist. It passes when it finds nothing. Create `domains/shop/checks/payments_match_orders.sql`:
 
 ```sql
 -- Orders where the payment company was paid another amount than the items add up to.
@@ -118,7 +118,7 @@ having sum(i.amount) is distinct from cast(p.amount as decimal(12, 2))
 It adds up the items of each order and compares that with what was paid. `is distinct from` is like `<>`, except that it also notices when one side is missing. Phlo sees that the test reads `silver.order_items`, and runs it each time that table is built:
 
 ```bash
-uv run phlo materialize order_items
+uv run phlo run order_items
 ```
 
 It now says `3 checks`. When a check fails, Phlo does not build the tables that depend on this one. A wrong number stops here and does not reach a report.
@@ -132,7 +132,7 @@ Now look at how people ask questions. "Revenue by city", "orders by category", "
 
 Drawn on paper, the facts are in the middle with the dimensions around them, which is why this is called a *star schema*. [Star schemas](../concepts/star-schemas.md) has more on it.
 
-The product dimension is simple. Create `transforms/gold/dim_products.sql`:
+The product dimension is simple. Create `domains/shop/transform/gold/dim_products.sql`:
 
 ```sql
 -- @key product_id
@@ -141,7 +141,7 @@ select product_id, name, category
 from raw.products
 ```
 
-The customers have versions. For each one you want to know from when *until when* it was true. The end of one version is the start of the next, and `lead` looks up exactly that. Create `transforms/gold/dim_customers.sql`:
+The customers have versions. For each one you want to know from when *until when* it was true. The end of one version is the start of the next, and `lead` looks up exactly that. Create `domains/shop/transform/gold/dim_customers.sql`:
 
 ```sql
 -- @key version_id
@@ -158,7 +158,7 @@ from raw.customers
 
 `partition by customer_id` keeps customers apart. The newest version has no next one, so its `valid_to` is empty.
 
-In the fact table, each sale points to the version of the customer that was true *when the order was placed*. Create `transforms/gold/fct_sales.sql`:
+In the fact table, each sale points to the version of the customer that was true *when the order was placed*. Create `domains/shop/transform/gold/fct_sales.sql`:
 
 ```sql
 -- @key item_id
@@ -190,7 +190,7 @@ Two choices in this query are worth a second look.
 Build them:
 
 ```bash
-uv run phlo materialize --select "group:gold"
+uv run phlo run --select "group:gold"
 ```
 
 ```text
@@ -200,7 +200,7 @@ Run 3b2b72fd: 3 assets
   fct_sales: started
   fct_sales: done (4 checks)
 
-Successfully materialized group:gold
+Successfully ran group:gold
 ```
 
 Phlo built the dimensions first, because `fct_sales` reads one of them. You never told it the order.
@@ -229,7 +229,7 @@ The same numbers as at the start, from a query that is easier to write. One trap
 
 ## 7. Define revenue once
 
-A *metric* is a number with one definition that everyone uses. Start with the smallest one that works. Create `semantic/shop.yml`:
+A *metric* is a number with one definition that everyone uses. Start with the smallest one that works. Create `domains/shop/metrics/shop.yml`:
 
 ```yaml
 semantic_models:
@@ -270,7 +270,7 @@ ordered_on           revenue
 2025-03-09 00:00:00  555.50
 ```
 
-That is the revenue per day. For the category and the city, Phlo has to know about the other two tables. Describe them as well, and add a second metric. Change `semantic/shop.yml` to:
+That is the revenue per day. For the category and the city, Phlo has to know about the other two tables. Describe them as well, and add a second metric. Change `domains/shop/metrics/shop.yml` to:
 
 ```yaml
 semantic_models:
@@ -360,7 +360,7 @@ The new orders are in `source/shop.db`, and there are seven new files in `source
 Your tables do not know any of this yet. Load the new days and rebuild everything:
 
 ```bash
-uv run phlo materialize --select "*" --partition-range 2025-03-10..2025-03-16
+uv run phlo run --select "*" --partition-range 2025-03-10..2025-03-16
 ```
 
 `"*"` means everything: first the loads, then the models that read them. When it is done, run the query from the start of this chapter again:
@@ -429,11 +429,14 @@ Friday 7 March now shows 654.50. At the end of last week it was 754.00. Orders f
 
 ```text
 shop/
-├── semantic/shop.yml          what revenue means
-├── tests/                     the check against the payments
-└── transforms/
-    ├── silver/                orders, order_items
-    └── gold/                  fct_sales, dim_customers, dim_products
+└── domains/
+    └── shop/
+        ├── ingest/shop.py     your five loads
+        ├── transform/
+        │   ├── silver/        orders, order_items
+        │   └── gold/          fct_sales, dim_customers, dim_products
+        ├── checks/            the check against the payments
+        └── metrics/shop.yml   what revenue means
 ```
 
 All of it is text in one folder, so you can put it in git and see who changed what. If you like, do it now:

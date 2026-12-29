@@ -15,7 +15,7 @@
   write-audit-publish, where it did nothing
 - phlo: `PartitionSpec` refuses a `kind` other than `daily`, which every
   orchestrator ran as an asset without partitions
-- phlo-dlt: a new workflow gets `freshness_hours=(26, 48)`, which does not warn
+- phlo-dlt: a new pipeline gets `freshness_hours=(26, 48)`, which does not warn
   every day for a table that is loaded once a day
 
 ### Fixed

@@ -118,7 +118,7 @@ def compile_dbt() -> int:
     Installs declared packages and compiles models. Intended as a service hook
     that runs once ``phlo services start`` has seen the services healthy.
     Nothing is restarted: the orchestrator reads the manifest when it next
-    loads definitions, and ``phlo materialize`` reads it when it runs. Returns a process-style status code: 0 on success
+    loads definitions, and ``phlo run`` reads it when it runs. Returns a process-style status code: 0 on success
     and also when no dbt project exists; failures surface via the return code
     and structured log events rather than exceptions.
 

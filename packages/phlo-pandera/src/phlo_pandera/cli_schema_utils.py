@@ -23,7 +23,7 @@ logger = get_logger(__name__)
 
 
 def _default_schema_search_paths() -> list[str]:
-    """Search paths from PHLO_SCHEMA_SEARCH_PATHS, else project or local examples/workflows."""
+    """Search paths from PHLO_SCHEMA_SEARCH_PATHS, else project or examples."""
     env_paths = get_settings().schema_search_paths
     if env_paths is not None:
         return env_paths
@@ -32,10 +32,10 @@ def _default_schema_search_paths() -> list[str]:
     if project_root:
         return [
             str(Path(project_root) / "examples"),
-            str(Path(project_root) / "workflows"),
+            str(Path(project_root) / "domains"),
         ]
 
-    return ["examples", "workflows"]
+    return ["examples", "domains"]
 
 
 def validate_schema_file(schema_path: Path) -> None:
@@ -120,7 +120,7 @@ _DBT_OUTPUT_DIRS = frozenset({"target", "logs", "dbt_packages"})
 
 
 def _schema_files(path: Path) -> list[Path]:
-    """``schemas/*.py`` files under ``path``, as ``path.glob("**/schemas/*.py")``.
+    """Each domain's ``schemas.py`` under ``path``, and every file in a ``schemas/`` folder.
 
     The walk skips hidden directories, ``__pycache__`` and ``node_modules``,
     and a dbt project's output directories, which can hold thousands of files
@@ -139,6 +139,8 @@ def _schema_files(path: Path) -> list[Path]:
         ]
         if directory != str(path) and Path(directory).name == "schemas":
             found.extend(Path(directory) / name for name in files if name.endswith(".py"))
+        elif "schemas.py" in files:
+            found.append(Path(directory) / "schemas.py")
     return found
 
 

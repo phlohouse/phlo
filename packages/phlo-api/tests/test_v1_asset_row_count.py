@@ -124,7 +124,7 @@ def test_explicit_count_is_snapshot_pinned_bounded_and_zero_is_real(monkeypatch,
 
 def test_exact_count_route_is_authorized_as_an_asset_query():
     route = security_manifest.HTTP_ROUTE_MANIFEST["v1_asset_exact_row_count"]
-    assert route.action == "dataset.query"
+    assert route.action == "table.query"
     assert route.resource_type == "asset"
     assert route.resource_keys == ("env", "asset_id")
 

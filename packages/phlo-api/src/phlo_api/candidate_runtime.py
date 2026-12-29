@@ -82,7 +82,7 @@ def preflight_candidate() -> None:
 
 
 async def _nessie(method: str, path: str, **kwargs: Any) -> Any:
-    from phlo_api.api.v1_branch_workflows import _nessie as request
+    from phlo_api.api.v1_branches import _nessie as request
 
     return await request(method, path, **kwargs)
 

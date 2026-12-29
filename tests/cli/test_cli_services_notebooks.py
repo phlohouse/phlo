@@ -220,7 +220,7 @@ def test_dev_identity_may_query_with_the_api_on_any_engine(tmp_path: Path) -> No
     assert grant_dev_access(tmp_path, [API], ["sandbox"]) is True
     policies = yaml.safe_load(path.read_text(encoding="utf-8"))["policies"][1:]
     query = [p for p in policies if p["policy_id"].startswith("observatory-dev-query-")]
-    assert {p["action"] for p in query} == {"dataset.query", "object.write"}
+    assert {p["action"] for p in query} == {"table.query", "object.write"}
     assert {p["resource"]["id_pattern"] for p in query} == {"env=sandbox", "env=sandbox|*"}
 
 

@@ -1,9 +1,9 @@
 /** The runs of the tables that an incident is about. */
 import { Link } from '@tanstack/react-router'
 import { dayAndClock, span } from '@/lib/time'
-import { JobName } from '@/components/pipelines/job-name'
+import { JobName } from '@/components/jobs/job-name'
 import { stateLabel, stateMark } from '@/components/activity/run-list'
-import { stateOf } from '@/components/pipelines/jobs'
+import { stateOf } from '@/components/jobs/jobs'
 import { StateMark } from '@/components/ui/marks'
 import { Said } from '@/components/ui/notice'
 import { ListPad } from '@/components/ui/split'

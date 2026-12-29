@@ -25,7 +25,7 @@ The CLI describes itself, so an agent does not have to guess flags. Only the com
 ```bash
 uv run phlo commands --json
 uv run phlo doctor --json
-uv run phlo materialize dlt_events --partition 2025-01-15 --dry-run
+uv run phlo run dlt_events --partition 2025-01-15 --dry-run
 ```
 
 `--json` prints one machine-readable result, and `--dry-run` previews a command without running it. The [CLI reference](../reference/cli.md) lists which commands support each, and [Use Phlo in scripts](../guides/use-phlo-in-scripts.md) says what the result holds.

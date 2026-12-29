@@ -30,8 +30,8 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     (tmp_path / "phlo.yaml").write_text("name: shop\n")
-    (tmp_path / "workflows").mkdir()
-    (tmp_path / "workflows/shop.py").write_text(ASSETS)
+    (tmp_path / "domains").mkdir()
+    (tmp_path / "domains/shop.py").write_text(ASSETS)
     # Reads the assets here, not in a process of its own.
     monkeypatch.setattr(assets, "known_assets", assets._described)
     monkeypatch.setattr(exports, "reload_orchestrator", lambda: None)

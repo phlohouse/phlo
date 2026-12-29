@@ -29,9 +29,9 @@ dbt-trino, but the runtime activates EXACTLY ONE:
 ```bash
 uv run python scripts/probe_federation.py
 # Discovered dbt projects (3):
-#   - workflows/finance/transforms/dbt    <- default ACTIVE (lexicographic first)
-#   - workflows/operations/transforms/dbt <- inert
-#   - workflows/sales/transforms/dbt      <- inert unless explicitly activated
+#   - domains/finance/transform/dbt    <- default ACTIVE (lexicographic first)
+#   - domains/operations/transform/dbt <- inert
+#   - domains/sales/transform/dbt      <- inert unless explicitly activated
 ```
 
 Default activation lands on `finance_domain` purely because of alphabetical
@@ -39,7 +39,7 @@ path order - not because anyone chose it. Sales becomes end-to-end buildable
 only through explicit activation, one project at a time:
 
 ```bash
-DBT_PROJECT_DIR=workflows/sales/transforms/dbt uv run phlo materialize dlt_sales_deals
+DBT_PROJECT_DIR=domains/sales/transform/dbt uv run phlo run dlt_sales_deals
 ```
 
 Finance's `invoice_aging` model joins the SALES domain's raw deals table.
@@ -72,13 +72,13 @@ coordinated WAP) live in [FEDERATION_FINDINGS.md](FEDERATION_FINDINGS.md).
 ```text
 scripts/generate_fixtures.py     deterministic fixtures: CRM extract, invoices, incidents, labeled failures
 scripts/probe_federation.py      multi-project discovery probe + findings verifier
-workflows/sales/                 CRM snapshot ingestion, stage/uniqueness gates, daily schedule
-workflows/sales/transforms/dbt/  sales_domain project: deal_pipeline model, trino profile, selectors
-workflows/finance/               invoice stream ingestion (append, day-partitioned), attribution gates
-workflows/finance/transforms/dbt/  finance_domain project: invoice_aging model joining sales raw deals
-workflows/operations/            incident upsert ingestion, severity/resolution gates
-workflows/operations/transforms/dbt/  operations_domain project: incident_summary model
-workflows/schedules/             coordinated weekly WAP schedule (stopped)
+domains/sales/                 CRM snapshot ingestion, stage/uniqueness gates, daily schedule
+domains/sales/transform/dbt/  sales_domain project: deal_pipeline model, trino profile, selectors
+domains/finance/               invoice stream ingestion (append, day-partitioned), attribution gates
+domains/finance/transform/dbt/  finance_domain project: invoice_aging model joining sales raw deals
+domains/operations/            incident upsert ingestion, severity/resolution gates
+domains/operations/transform/dbt/  operations_domain project: incident_summary model
+domains/shared/schedules/             coordinated weekly WAP schedule (stopped)
 tests/                           fast deterministic contract/failure/boundary tests
 FEDERATION_FINDINGS.md           committed gap record: verified behavior + product work needed
 ```
@@ -105,8 +105,8 @@ manifests parse without any platform running:
 
 ```bash
 for d in sales finance operations; do
-  uv run dbt parse --project-dir workflows/$d/transforms/dbt \
-    --profiles-dir workflows/$d/transforms/dbt/profiles
+  uv run dbt parse --project-dir domains/$d/transform/dbt \
+    --profiles-dir domains/$d/transform/dbt/profiles
 done
 ```
 
@@ -129,7 +129,7 @@ Fixtures describe one business month ending 2026-08-31:
 - Regeneration is byte-stable: rerunning the generator reproduces identical
   files (proven by test).
 - Discovery finds exactly 3 dbt projects; default activation selects
-  `workflows/finance/transforms/dbt`; explicit activation honors
+  `domains/finance/transform/dbt`; explicit activation honors
   `DBT_PROJECT_DIR` for any single project (all pinned by tests).
 
 ## Expected failures
@@ -169,7 +169,7 @@ WAP across projects" in FEDERATION_FINDINGS.md.
 Blessed Iceberg stack (MinIO + Nessie + Trino). CI-first: pytest, fixture
 generation, the probe, and dbt parsing need no containers. Live materialization
 of the active project follows the standard path (`phlo services init/start`,
-then `phlo materialize ...` with `--partition YYYY-MM-DD` for the partitioned
+then `phlo run ...` with `--partition YYYY-MM-DD` for the partitioned
 finance asset); non-partitioned sales and operations assets materialize without
 partition keys.
 
@@ -181,4 +181,4 @@ typed `Series[datetime]`. Undeclared source columns are dropped with a warning;
 every kept column is declared in the Pandera contracts. The finance known-deal
 gate reads the sales fixture extract from disk at materialize time; point both
 domains' fixture directories elsewhere to swap sources without touching
-workflow code.
+pipeline code.

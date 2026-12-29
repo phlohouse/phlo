@@ -7,18 +7,19 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from phlo.capabilities import WorkflowContributionMode, WorkflowWizardContribution
-from phlo.capabilities.specs import WorkflowAuthoringSpec
+from phlo.capabilities import PipelineContributionMode, PipelineWizardContribution
+from phlo.capabilities.specs import PipelineAuthoringSpec
+from phlo.project_layout import INGEST, part_of
 
 from phlo_stencil.stencils import FOLDER, SUFFIX, stencil_path
 
 CONTRIBUTION_ID = "stencil.workbooks"
 
 
-def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
+def get_pipeline_wizard_contributions() -> list[PipelineWizardContribution]:
     """Return the Excel choice of the Sources page."""
     return [
-        WorkflowWizardContribution(
+        PipelineWizardContribution(
             id=CONTRIBUTION_ID,
             package="phlo-stencil",
             stage="source",
@@ -29,16 +30,16 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
             ),
             required_capabilities=["table_store"],
             fields=[],
-            modes={WorkflowContributionMode.APPLY},
+            modes={PipelineContributionMode.APPLY},
             metadata={"browser_flow": "workbooks"},
         )
     ]
 
 
-def get_workflow_authoring_providers() -> list[WorkflowAuthoringSpec]:
+def get_pipeline_authoring_providers() -> list[PipelineAuthoringSpec]:
     """Return the provider that writes the source."""
     return [
-        WorkflowAuthoringSpec(
+        PipelineAuthoringSpec(
             name="stencil",
             provider=WorkbooksAuthoringProvider(),
             metadata={"contribution_id": CONTRIBUTION_ID},
@@ -47,10 +48,10 @@ def get_workflow_authoring_providers() -> list[WorkflowAuthoringSpec]:
 
 
 class WorkbooksAuthoringProvider:
-    """Write a workflow module that loads a folder of workbooks."""
+    """Write a pipeline module that loads a folder of workbooks."""
 
-    def create_workflow(self, *, project_root: Path, request: Mapping[str, Any]) -> dict[str, Any]:
-        """Write ``workflows/ingestion/workbooks/<stencil>.py`` and return it.
+    def create_pipeline(self, *, project_root: Path, request: Mapping[str, Any]) -> dict[str, Any]:
+        """Write ``domains/workbooks/ingest/<stencil>.py`` and return it.
 
         Raises: ValueError when the project does not have the stencil;
         FileExistsError when the module is there already.
@@ -61,19 +62,19 @@ class WorkbooksAuthoringProvider:
         folder = str((request.get("values") or {}).get("folder") or f"inbox/{name}")
         if not name.isidentifier() or not stencil_path(project_root, name).is_file():
             raise ValueError(f"The project does not have {FOLDER}/{name}{SUFFIX}")
-        path = project_root / "workflows" / "ingestion" / "workbooks" / f"{name}.py"
+        path = project_root / part_of("workbooks", INGEST) / f"{name}.py"
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("x", encoding="utf-8") as module:
             module.write(_render(name, folder))
         written = str(path.relative_to(project_root))
         return {
-            "workflow_type": "ingestion",
+            "pipeline_type": "ingestion",
             "provider": "stencil",
             "domain": "workbooks",
             "table": name,
             "files": [written],
-            "next_steps": [f"Materialize: phlo materialize --select files_{name}_workbooks+"],
-            "metadata": {"validate": {"workflows": [written]}},
+            "next_steps": [f"Run: phlo run --select files_{name}_workbooks+"],
+            "metadata": {"validate": {"pipelines": [written]}},
         }
 
 

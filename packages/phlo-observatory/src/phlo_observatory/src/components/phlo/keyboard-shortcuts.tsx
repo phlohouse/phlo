@@ -28,7 +28,7 @@ const destinations = {
   r: { to: '/runs', label: 'Runs' },
   l: { to: '/logs', label: 'Logs' },
   i: { to: '/incidents', label: 'Incidents' },
-  j: { to: '/pipelines', label: 'Jobs and schedules' },
+  j: { to: '/jobs', label: 'Jobs and schedules' },
   b: { to: '/branches', label: 'Branches' },
   s: { to: '/settings', label: 'Settings' },
 } as const

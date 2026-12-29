@@ -26,7 +26,7 @@ Phlo finds out which warehouse the project was written for from dbt's `profiles.
 uv run phlo dbt adopt ../analytics-dbt --source-schema raw
 ```
 
-This copies the project into `workflows/transforms/dbt`. Choose another folder with `--into`. In the copy, Phlo changes the following:
+This copies the project into `dbt`. Choose another folder with `--into`. In the copy, Phlo changes the following:
 
 | Part | What changes |
 | --- | --- |
@@ -69,7 +69,7 @@ The check reads the SQL without running it. When the engine that the SQL is writ
 ## 4. Build it
 
 ```bash
-uv run phlo materialize --select '*'
+uv run phlo run --select '*'
 ```
 
 This builds all the models and runs their tests. From here on, everything in [Transform with dbt](transform-with-dbt.md) applies.

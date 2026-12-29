@@ -180,7 +180,7 @@ If you delete the machine with `phlo host remove`, also remove it from that list
 Put any command after `--`. The machine wakes for the command, and stays awake until the command ends:
 
 ```bash
-uv run phlo host run -- phlo materialize dlt_orders --partition 2026-12-22
+uv run phlo host run -- phlo run dlt_orders --partition 2026-12-22
 uv run phlo host run -- phlo logs --runs
 uv run phlo host run -- bash
 ```

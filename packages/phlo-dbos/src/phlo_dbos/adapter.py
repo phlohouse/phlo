@@ -1,7 +1,7 @@
 """DBOS orchestrator adapter: phlo capability specs in, runnable units out.
 
 Selected with ``PHLO_ORCHESTRATOR=dbos`` (``phlo init --orchestrator dbos``
-sets it). DBOS is a library: runs happen in the process of ``phlo materialize``
+sets it). DBOS is a library: runs happen in the process of ``phlo run``
 or ``phlo worker``, on this machine or, for a project whose data is behind its
 stack's services, in the stack's ``dbos-worker`` container.
 """
@@ -29,7 +29,7 @@ _SLEEP = "phlo_dbos.sleep"
 
 
 class DbosOrchestratorAdapter(OrchestratorAdapterPlugin):
-    """Run capability specs as DBOS workflows."""
+    """Run capability specs as DBOS pipelines."""
 
     @property
     def metadata(self) -> PluginMetadata:
@@ -46,8 +46,8 @@ class DbosOrchestratorAdapter(OrchestratorAdapterPlugin):
 
         return worker_service()
 
-    def load_user_workflows(self) -> None:
-        """Import the project's workflow modules so their decorators register specs."""
+    def load_user_pipelines(self) -> None:
+        """Import the project's pipeline modules so their decorators register specs."""
         from phlo_dbos.project import load_project
 
         load_project()

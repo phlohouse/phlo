@@ -1,8 +1,8 @@
 """``phlo worker``: the one long-running process a project on DBOS needs, for its schedules.
 
 ``supervise`` is what the command runs. It keeps one child process, which holds
-the project's imported workflows, starts what is due and gives every launch a
-process of its own (:mod:`phlo_dbos.runner`). When a workflow file changes the
+the project's imported pipelines, starts what is due and gives every launch a
+process of its own (:mod:`phlo_dbos.runner`). When a pipeline file changes the
 child ends and a new one imports the project again; launches that are running
 are separate processes and carry on.
 """
@@ -23,7 +23,7 @@ import click
 from phlo.config.source_files import project_files
 from phlo.deploy.hold import Hold, current_hold
 from phlo.logging import get_logger
-from phlo.orchestrators.workflows import workflows_folder
+from phlo.orchestrators.pipelines import domains_folder
 from sqlalchemy.exc import OperationalError
 
 from phlo_dbos import wap
@@ -36,7 +36,7 @@ HELD_CURSOR = "held_for"
 WORKER_LOCK = "worker"
 TICK_SECONDS = 1.0
 EXIT_RELOAD = 75
-# A terminal's launch, interrupted longer ago than this, waits for `phlo materialize --resume`.
+# A terminal's launch, interrupted longer ago than this, waits for `phlo run --resume`.
 RESUME_WITHIN_SECONDS = 24 * 3600.0
 # A launch whose process died this often is broken, not unlucky.
 MAX_STARTS = 5
@@ -218,7 +218,7 @@ def _wait_for_release(root: Path, stopping: threading.Event) -> None:
 
 def _wait_for_change(
     root: Path,
-    workflows: Path | None,
+    pipelines: Path | None,
     files: dict[str, Any],
     stopping: threading.Event,
     store: Any = None,
@@ -231,8 +231,8 @@ def _wait_for_change(
             if store is not None and not held:
                 store.set_cursor(HELD_CURSOR, hold.id)
             held = True
-        elif held or project_files(root, workflows) != files:
-            _say("Workflows changed, loading them again")
+        elif held or project_files(root, pipelines) != files:
+            _say("Pipelines changed, loading them again")
             return EXIT_RELOAD
     return 0
 
@@ -300,18 +300,18 @@ def main(supervisor: int | None = None) -> int:
         _wait_for_release(root, stopping)
         if stopping.is_set():
             return 0
-    workflows: Path | None = None
+    pipelines: Path | None = None
     read_at = time.time()
     files = project_files(root)
     try:
-        load_environment()  # It can say where the run database is, and the workflows.
-        workflows = workflows_folder(root)
+        load_environment()  # It can say where the run database is, and the pipelines.
+        pipelines = domains_folder(root)
         read_at = time.time()
-        files = project_files(root, workflows)
+        files = project_files(root, pipelines)
         settings = get_settings()
     except Exception as exc:  # noqa: BLE001  # reason: shown, and tried again once a file changes
         _warn(f"The project's settings could not be read; nothing runs until they change:\n{exc}")
-        return _wait_for_change(root, workflows, files, stopping)
+        return _wait_for_change(root, pipelines, files, stopping)
     store = _open_store(settings, stopping)
     if store is None:
         return 0
@@ -326,8 +326,8 @@ def main(supervisor: int | None = None) -> int:
             schedules = Schedules(project, store, locks, _say)
             publish(project, schedules, store, read_at=read_at)
         except Exception as exc:  # noqa: BLE001  # reason: shown, and tried again once a file changes
-            _warn(f"The workflows could not be loaded; nothing runs until they change:\n{exc}")
-            code = _wait_for_change(root, workflows, files, stopping, store)
+            _warn(f"The pipelines could not be loaded; nothing runs until they change:\n{exc}")
+            code = _wait_for_change(root, pipelines, files, stopping, store)
             if code == 0:
                 launcher.stop()
             return code
@@ -335,7 +335,7 @@ def main(supervisor: int | None = None) -> int:
         _say("Worker ready" + ("" if lines else "; this project has no schedules or watches"))
         for line in lines:
             click.echo(f"         {line}")
-        code = _tick_until_changed(root, workflows, files, stopping, schedules, launcher)
+        code = _tick_until_changed(root, pipelines, files, stopping, schedules, launcher)
         schedules.close()
         if code == 0:
             _say("Stopping")
@@ -362,13 +362,13 @@ def _hold(
         stopping.wait(TICK_SECONDS)
     if stopping.is_set():
         return 0
-    _say("Jobs may start again, loading the workflows")
+    _say("Jobs may start again, loading the pipelines")
     return EXIT_RELOAD
 
 
 def _tick_until_changed(
     root: Path,
-    workflows: Path,
+    pipelines: Path,
     files: dict[str, Any],
     stopping: threading.Event,
     schedules: Any,
@@ -381,8 +381,8 @@ def _tick_until_changed(
         hold = current_hold(root)
         if hold is not None:
             return _hold(root, hold, stopping, schedules, launcher)
-        if project_files(root, workflows) != files:
-            _say("Workflows changed, loading them again")
+        if project_files(root, pipelines) != files:
+            _say("Pipelines changed, loading them again")
             return EXIT_RELOAD
         try:
             schedules.tick()

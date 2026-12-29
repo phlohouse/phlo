@@ -1,8 +1,8 @@
-"""Testing utilities and mock implementations for Phlo workflows.
+"""Testing utilities and mock implementations for Phlo pipelines.
 
 Provides comprehensive testing utilities including mock DLT sources,
 mock Iceberg catalog backed by DuckDB, fixture management, and test
-execution helpers for validating Phlo workflows without Docker.
+execution helpers for validating Phlo pipelines without Docker.
 
 Modules:
     - MockDLTSource: Mock DLT source for testing ingestion assets

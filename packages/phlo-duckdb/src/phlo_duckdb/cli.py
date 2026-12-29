@@ -31,7 +31,7 @@ from phlo.decimals import plain_decimal
 
 from phlo_duckdb.authorization import get_adapter
 
-DEFAULT_COMPILED = Path("workflows/transforms/dbt/target/compiled")
+DEFAULT_COMPILED = Path("dbt/target/compiled")
 
 
 def _read_query(query: str | None, file: Path | None) -> str:

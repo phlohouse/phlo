@@ -51,8 +51,8 @@ def test_duplicate_asset_specs_include_key_and_metadata_origins() -> None:
             description=None,
             metadata={
                 "provider": "dbt",
-                "module": "workflows.transforms.orders",
-                "file": "workflows/transforms/orders.py",
+                "module": "domains.transforms.orders",
+                "file": "domains/shop/ingest/orders.py",
             },
             run=RunSpec(fn=_run),
         ),
@@ -62,8 +62,8 @@ def test_duplicate_asset_specs_include_key_and_metadata_origins() -> None:
             description=None,
             metadata={
                 "provider": "sling",
-                "module": "workflows.ingestion.orders",
-                "file": "workflows/ingestion/orders.py",
+                "module": "domains.orders.ingest.orders",
+                "file": "domains/orders/ingest/orders.py",
             },
             run=RunSpec(fn=_run),
         ),
@@ -75,11 +75,11 @@ def test_duplicate_asset_specs_include_key_and_metadata_origins() -> None:
     message = str(exc_info.value)
     assert "Duplicate Dagster asset key discovered: warehouse.orders" in message
     assert "provider=dbt" in message
-    assert "module=workflows.transforms.orders" in message
-    assert "file=workflows/transforms/orders.py" in message
+    assert "module=domains.transforms.orders" in message
+    assert "file=domains/shop/ingest/orders.py" in message
     assert "provider=sling" in message
-    assert "module=workflows.ingestion.orders" in message
-    assert "file=workflows/ingestion/orders.py" in message
+    assert "module=domains.orders.ingest.orders" in message
+    assert "file=domains/orders/ingest/orders.py" in message
     assert "auto-discovery" in message
     assert "explicit Dagster Definitions" in message
     assert "Rely on Phlo auto-discovery" in message

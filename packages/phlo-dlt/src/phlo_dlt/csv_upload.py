@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from phlo.operations.csv_upload import csv_output_columns, csv_review_values, parse_csv
+from phlo.project_layout import INGEST, part_of
 
 
 def canonical_bytes(value: dict[str, Any]) -> bytes:
@@ -28,14 +29,14 @@ def author_csv_upload(project_root: Path, values: dict[str, Any]) -> dict[str, A
     encoded = canonical_bytes(manifest)
     digest = hashlib.sha256(encoded).hexdigest()
     contract = Path("contracts/uploads") / f"{upload_id}.json"
-    workflow = Path("workflows/uploads") / f"{upload_id}.py"
+    pipeline = part_of("uploads", INGEST) / f"{upload_id}.py"
     source = (
         '"""Reviewed CSV candidate ingestion; no schedule or automatic promotion."""\n'
         "from pathlib import Path\n"
         "from phlo_dlt.csv_upload import register_csv_upload\n\n"
         f"register_csv_upload(Path(__file__).resolve().parents[2], {str(contract)!r}, {digest!r})\n"
     ).encode()
-    for relative, content in ((contract, encoded), (workflow, source)):
+    for relative, content in ((contract, encoded), (pipeline, source)):
         destination = project_root / relative
         if not destination.resolve().is_relative_to(project_root.resolve()):
             raise ValueError("Generated upload paths must remain in the project.")
@@ -47,11 +48,11 @@ def author_csv_upload(project_root: Path, values: dict[str, Any]) -> dict[str, A
             with destination.open("xb") as handle:
                 handle.write(content)
     return {
-        "workflow_type": "ingestion",
+        "pipeline_type": "ingestion",
         "provider": "dlt",
         "domain": "uploads",
         "table": table,
-        "files": [str(contract), str(workflow)],
+        "files": [str(contract), str(pipeline)],
         "next_steps": [],
         "metadata": {
             "contract_digest": digest,

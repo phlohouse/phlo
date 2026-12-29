@@ -41,10 +41,10 @@ from phlo_api.api.authorization import (
 from phlo_api.api.operation_controls import token_withholds
 from phlo_api.errors import BackendUnavailableError, ForbiddenError
 
-QUERY = CanonicalAction.DATASET_QUERY.value
-WRITE = CanonicalAction.DATASET_WRITE.value
+QUERY = CanonicalAction.TABLE_QUERY.value
+WRITE = CanonicalAction.TABLE_WRITE.value
 # Someone who may read or query a table may also know that it is there.
-KNOWS_TABLES = (CanonicalAction.DATASET_READ.value, QUERY)
+KNOWS_TABLES = (CanonicalAction.TABLE_READ.value, QUERY)
 
 
 class QueryDeniedError(ForbiddenError):
@@ -81,7 +81,7 @@ class DataAccess:
             working_as=frozenset(self.principal.roles),
         )
 
-    def _allows(self, action: str, *resource_ids: str, resource_type: str = "dataset") -> bool:
+    def _allows(self, action: str, *resource_ids: str, resource_type: str = "table") -> bool:
         """Whether a rule allows ``action`` on one of the names, and no rule denies any."""
         try:
             return allows(
@@ -334,7 +334,7 @@ def _some_rule(
         rule.effect == effect
         and (not rule.principal_roles or held.intersection(rule.principal_roles))
         and fnmatch.fnmatch(action, rule.action)
-        and fnmatch.fnmatch("dataset", rule.resource_type)
+        and fnmatch.fnmatch("table", rule.resource_type)
         and _about_tables(rule.resource_id_pattern, env)
         for rule in backend.policy_rules()
     )

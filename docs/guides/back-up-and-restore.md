@@ -92,7 +92,7 @@ Phlo opens the backup in a separate place next to your project, copies the table
 Things to know:
 
 - To bring back several tables, repeat `--table`.
-- Loads made after the backup still count as done, but their rows are no longer in the table. Run them again with `uv run phlo backfill`, or with `uv run phlo materialize <asset> --full-refresh`.
+- Loads made after the backup still count as done, but their rows are no longer in the table. Run them again with `uv run phlo backfill`, or with `uv run phlo run <asset> --full-refresh`.
 - Tables built from this one, such as models, do not change by themselves. Build them again.
 - Your project must be running, because the table goes back in through the project's own table store.
 - If you dropped the table only recently, [`phlo storage undrop`](maintain-a-table.md) may bring it back without a backup.

@@ -462,7 +462,7 @@ def _update_database(
 
 
 def publish_semantic_models() -> bool:
-    """Publish the project's semantic layer (``semantic/*.yml``) as Superset datasets.
+    """Publish the project's semantic layer (``domains/*/metrics/*.yml``) as Superset datasets.
 
     A project without a semantic layer publishes nothing and succeeds. Errors
     are logged; the return value says whether publication succeeded.

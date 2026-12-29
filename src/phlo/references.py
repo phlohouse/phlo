@@ -1,4 +1,4 @@
-"""Logical relation references for workflow authors.
+"""Logical relation references for pipeline authors.
 
 ``ref`` resolves an asset name through the capability registry into a
 LogicalRelation; rendering quotes each physical segment with ANSI

@@ -1,6 +1,6 @@
 /** Source inventory uses each API's real selectors, including env-only job discovery. */
 import { describe, expect, it, vi } from 'vitest'
-import { createSourceWorkflow, getSourceKinds, getSources } from './sources'
+import { createSourcePipeline, getSourceKinds, getSources } from './sources'
 import { phloApi } from './client'
 
 const tables = vi.hoisted(() =>
@@ -86,28 +86,25 @@ describe('source discovery request selectors', () => {
     vi.mocked(phloApi).mockReset()
     vi.mocked(phloApi).mockImplementation((path: string) =>
       Promise.resolve(
-        path === 'api/v1/authoring/workflows'
+        path === 'api/v1/authoring/pipelines'
           ? {
-              workflow_type: 'ingestion',
+              pipeline_type: 'ingestion',
               provider: 'example',
               domain: 'lab',
               table: 'samples',
-              files: [
-                'workflows/ingestion/lab/samples.py',
-                'tests/test_samples.py',
-              ],
+              files: ['domains/lab/ingest/samples.py', 'tests/test_samples.py'],
               next_steps: [],
               metadata: {
                 validate: {
                   schemas: [],
-                  workflows: ['workflows/ingestion/lab/samples.py'],
+                  pipelines: ['domains/lab/ingest/samples.py'],
                 },
               },
             }
           : { valid: true, errors: [] },
       ),
     )
-    const result = await createSourceWorkflow({
+    const result = await createSourcePipeline({
       data: {
         contribution_id: 'example.rest',
         provider: 'example',
@@ -115,11 +112,11 @@ describe('source discovery request selectors', () => {
       },
     })
     expect(result.validations.map((item) => item.file)).toEqual([
-      'workflows/ingestion/lab/samples.py',
+      'domains/lab/ingest/samples.py',
     ])
     expect(vi.mocked(phloApi).mock.calls.map(([path]) => path)).toEqual([
-      'api/v1/authoring/workflows',
-      'api/v1/authoring/workflows/validate',
+      'api/v1/authoring/pipelines',
+      'api/v1/authoring/pipelines/validate',
     ])
   })
 })

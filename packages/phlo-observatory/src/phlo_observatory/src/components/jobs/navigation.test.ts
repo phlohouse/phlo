@@ -1,0 +1,66 @@
+/** Verifies run navigation and environment scoping using the real router. */
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from '@tanstack/react-router'
+import { routeTree } from '@/routeTree.gen'
+import { getRunPage } from '@/lib/data/api/activity'
+import { getJob } from '@/lib/data/api/jobs'
+import type * as ActivityApi from '@/lib/data/api/activity'
+import type * as CoreApi from '@/lib/data/api/core'
+import type * as JobsApi from '@/lib/data/api/jobs'
+
+vi.mock('@/lib/data/api/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof CoreApi>()),
+  getEnvironments: vi.fn(({ data }: { data: string }) =>
+    Promise.resolve({
+      selected: data,
+      items: [{ env: data, status: 'available' }],
+    }),
+  ),
+  getShell: vi.fn(() => Promise.resolve({})),
+}))
+
+vi.mock('@/lib/data/api/jobs', async (importOriginal) => ({
+  ...(await importOriginal<typeof JobsApi>()),
+  getJob: vi.fn(() => Promise.resolve({})),
+}))
+
+vi.mock('@/lib/data/api/activity', async (importOriginal) => ({
+  ...(await importOriginal<typeof ActivityApi>()),
+  getRunPage: vi.fn(() => Promise.resolve(undefined)),
+}))
+
+function runRouter(url: string) {
+  return createRouter({
+    routeTree,
+    history: createMemoryHistory({ initialEntries: [url] }),
+  })
+}
+
+describe('Dedicated run navigation', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('loads the exact requested run in staging without loading the job page', async () => {
+    const router = runRouter('/runs/older-run?env=staging')
+    await router.load()
+    expect(router.state.matches.at(-1)?.fullPath).toBe('/runs/$runId')
+    expect(getRunPage).toHaveBeenCalledExactlyOnceWith({
+      data: { id: 'older-run', env: 'staging' },
+    })
+    expect(getJob).not.toHaveBeenCalled()
+  })
+
+  it('sends the link of one run of a job to that run', async () => {
+    const router = runRouter('/jobs/scoped-job?env=staging&run=older-run')
+    await router.load()
+    const result = router._serverResult
+    expect(result?.type).toBe('redirect')
+    if (result?.type !== 'redirect') throw new Error('Expected a run redirect.')
+    expect(result.redirect.headers.get('Location')).toBe(
+      '/runs/older-run?env=staging',
+    )
+    expect(result.redirect.options).toMatchObject({
+      replace: true,
+    })
+    expect(getJob).not.toHaveBeenCalled()
+  })
+})

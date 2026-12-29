@@ -45,7 +45,7 @@ On a lake you can also ask in the terminal. That needs one more package, which r
 ```bash
 uv add phlo-lineage
 uv run phlo services restart
-uv run phlo materialize --select "dlt_events+" --partition 2025-01-15
+uv run phlo run --select "dlt_events+" --partition 2025-01-15
 ```
 
 Then ask what a table is made from, and what depends on it:
@@ -61,7 +61,7 @@ Phlo also uses the map itself: to build tables in the right order, to select `dl
 
 ## What it does not see
 
-The map ends where Phlo ends. A chart in Power BI or a spreadsheet that someone exports every Monday is not on it. Write down the ones that matter as `consumers` in a [contract](../guides/govern-a-dataset.md), so that you know who to tell.
+The map ends where Phlo ends. A chart in Power BI or a spreadsheet that someone exports every Monday is not on it. Write down the ones that matter as `consumers` in a [contract](../guides/govern-a-data-product.md), so that you know who to tell.
 
 ## Related
 

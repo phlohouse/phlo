@@ -1,7 +1,7 @@
 """Tests for the agent-facing authoring API routes.
 
 Exercises template creation, listing, validation scoping, and project-write
-authorization against fake workflow scaffolds.
+authorization against fake pipeline scaffolds.
 """
 
 from __future__ import annotations
@@ -12,16 +12,16 @@ from pathlib import Path
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from phlo.workflow_authoring import WorkflowAuthoringError
-from phlo.workflow_validation import WorkflowCheck
+from phlo.pipeline_authoring import PipelineAuthoringError
+from phlo.pipeline_validation import PipelineCheck
 from security_test_support import authenticated_client
 
 from phlo_api.main import app
 
 
 @dataclass(frozen=True)
-class _FakeWorkflowResult:
-    workflow_type: str
+class _FakePipelineResult:
+    pipeline_type: str
     provider: str
     domain: str
     table: str
@@ -39,25 +39,25 @@ def test_authoring_routes_create_and_list_templates(monkeypatch, tmp_path) -> No
         '{"project-token":{"subject":"agent","scopes":["project:write"]}}',
     )
 
-    def fake_create_workflow_with_provider(**kwargs):  # noqa: ANN003, ANN202
-        return _FakeWorkflowResult(
-            workflow_type=kwargs["workflow_type"],
+    def fake_create_pipeline_with_provider(**kwargs):  # noqa: ANN003, ANN202
+        return _FakePipelineResult(
+            pipeline_type=kwargs["pipeline_type"],
             provider=kwargs["provider"] or "fake",
             domain=kwargs["domain"],
             table=kwargs["table"],
-            files=["workflows/ingestion/demo/orders.py"],
-            next_steps=["phlo materialize dlt_orders"],
+            files=["domains/demo/ingest/orders.py"],
+            next_steps=["phlo run dlt_orders"],
             metadata={},
         )
 
     monkeypatch.setattr(
-        authoring, "create_workflow_with_provider", fake_create_workflow_with_provider
+        authoring, "create_pipeline_with_provider", fake_create_pipeline_with_provider
     )
 
     client = authenticated_client("operator")
     headers = {"Authorization": "Bearer project-token"}
     created = client.post(
-        "/api/v1/authoring/workflows",
+        "/api/v1/authoring/pipelines",
         json={"domain": "demo", "table": "orders", "unique_key": "id"},
         headers=headers,
     )
@@ -65,13 +65,13 @@ def test_authoring_routes_create_and_list_templates(monkeypatch, tmp_path) -> No
 
     assert created.status_code == 200
     assert created.json()["provider"] == "fake"
-    assert created.json()["files"] == ["workflows/ingestion/demo/orders.py"]
+    assert created.json()["files"] == ["domains/demo/ingest/orders.py"]
     assert templates.status_code == 200
     assert any(item["name"] == "csv-batch" for item in templates.json()["items"])
 
 
 @pytest.mark.parametrize("authoring_base", ["/api/v1/authoring"])
-def test_authoring_create_workflow_returns_conflict_for_existing_files(
+def test_authoring_create_pipeline_returns_conflict_for_existing_files(
     monkeypatch, tmp_path, authoring_base
 ) -> None:
     from phlo_api.api import authoring
@@ -82,37 +82,37 @@ def test_authoring_create_workflow_returns_conflict_for_existing_files(
         '{"project-token":{"subject":"agent","scopes":["project:write"]}}',
     )
 
-    def fake_create_workflow_with_provider(**kwargs):  # noqa: ANN003, ANN202
-        raise FileExistsError("Files already exist:\n  - workflows/ingestion/demo/orders.py")
+    def fake_create_pipeline_with_provider(**kwargs):  # noqa: ANN003, ANN202
+        raise FileExistsError("Files already exist:\n  - domains/demo/ingest/orders.py")
 
     monkeypatch.setattr(
-        authoring, "create_workflow_with_provider", fake_create_workflow_with_provider
+        authoring, "create_pipeline_with_provider", fake_create_pipeline_with_provider
     )
 
     response = authenticated_client("operator").post(
-        f"{authoring_base}/workflows",
+        f"{authoring_base}/pipelines",
         json={"domain": "demo", "table": "orders", "unique_key": "id"},
         headers={"Authorization": "Bearer project-token"},
     )
 
     assert response.status_code == 409
     assert response.json()["error"] == {
-        "code": "workflow_already_exists",
-        "message": "Files already exist:\n  - workflows/ingestion/demo/orders.py",
+        "code": "pipeline_already_exists",
+        "message": "Files already exist:\n  - domains/demo/ingest/orders.py",
         "details": {"target": "demo/orders"},
     }
     audit_path = tmp_path / ".phlo" / "audit" / "operations.jsonl"
-    assert "workflow_already_exists" in audit_path.read_text(encoding="utf-8")
+    assert "pipeline_already_exists" in audit_path.read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize(
     ("refusal", "status"),
     [
         (FileExistsError("Files already exist"), 409),
-        (WorkflowAuthoringError("Choose one with --provider"), 422),
+        (PipelineAuthoringError("Choose one with --provider"), 422),
     ],
 )
-def test_a_refused_workflow_can_be_created_by_the_next_attempt(
+def test_a_refused_pipeline_can_be_created_by_the_next_attempt(
     monkeypatch, tmp_path, refusal, status
 ) -> None:
     from phlo_api.api import authoring
@@ -124,7 +124,7 @@ def test_a_refused_workflow_can_be_created_by_the_next_attempt(
     )
     outcomes: list[object] = [
         refusal,
-        _FakeWorkflowResult("ingestion", "dlt", "demo", "orders", ["orders.py"], []),
+        _FakePipelineResult("ingestion", "dlt", "demo", "orders", ["orders.py"], []),
     ]
 
     def provider(**_kwargs):
@@ -133,12 +133,12 @@ def test_a_refused_workflow_can_be_created_by_the_next_attempt(
             raise outcome
         return outcome
 
-    monkeypatch.setattr(authoring, "create_workflow_with_provider", provider)
+    monkeypatch.setattr(authoring, "create_pipeline_with_provider", provider)
     client = authenticated_client("operator")
 
     def create():
         return client.post(
-            "/api/v1/authoring/workflows",
+            "/api/v1/authoring/pipelines",
             json={"domain": "demo", "table": "orders", "unique_key": "id"},
             headers={"Authorization": "Bearer project-token"},
         )
@@ -147,7 +147,7 @@ def test_a_refused_workflow_can_be_created_by_the_next_attempt(
     assert create().json()["files"] == ["orders.py"]
 
 
-def test_authoring_create_workflow_uses_project_root_and_provider(monkeypatch, tmp_path) -> None:
+def test_authoring_create_pipeline_uses_project_root_and_provider(monkeypatch, tmp_path) -> None:
     from phlo_api.api import authoring
 
     service_cwd = tmp_path / "service-cwd"
@@ -162,24 +162,24 @@ def test_authoring_create_workflow_uses_project_root_and_provider(monkeypatch, t
     )
     captured: dict[str, object] = {}
 
-    def fake_create_workflow_with_provider(**kwargs):  # noqa: ANN003, ANN202
+    def fake_create_pipeline_with_provider(**kwargs):  # noqa: ANN003, ANN202
         captured.update(kwargs)
-        return _FakeWorkflowResult(
-            workflow_type=kwargs["workflow_type"],
+        return _FakePipelineResult(
+            pipeline_type=kwargs["pipeline_type"],
             provider=kwargs["provider"],
             domain=kwargs["domain"],
             table=kwargs["table"],
-            files=["workflows/ingestion/demo/orders.py"],
+            files=["domains/demo/ingest/orders.py"],
             next_steps=[],
             metadata={},
         )
 
     monkeypatch.setattr(
-        authoring, "create_workflow_with_provider", fake_create_workflow_with_provider
+        authoring, "create_pipeline_with_provider", fake_create_pipeline_with_provider
     )
 
     response = authenticated_client("operator").post(
-        "/api/v1/authoring/workflows",
+        "/api/v1/authoring/pipelines",
         json={"provider": "sling", "domain": "demo", "table": "orders", "unique_key": "id"},
         headers={"Authorization": "Bearer project-token"},
     )
@@ -204,11 +204,11 @@ def test_authoring_unknown_effect_blocks_unkeyed_retry(
             handle.write("created\n")
         raise HTTPException(504, "Provider response lost after creating files")
 
-    monkeypatch.setattr(authoring, "create_workflow_with_provider", lose_response)
+    monkeypatch.setattr(authoring, "create_pipeline_with_provider", lose_response)
     client = authenticated_client("operator")
     payload = {"domain": "demo", "table": "orders", "unique_key": "id"}
-    assert client.post(f"{authoring_base}/workflows", json=payload).status_code == 504
-    retry = client.post(f"{authoring_base}/workflows", json=payload)
+    assert client.post(f"{authoring_base}/pipelines", json=payload).status_code == 504
+    retry = client.post(f"{authoring_base}/pipelines", json=payload)
     assert retry.status_code == 409
     assert retry.json()["error"]["code"] == "operation_unknown"
     assert effect.read_text(encoding="utf-8") == "created\n"
@@ -227,25 +227,25 @@ def test_authoring_write_routes_require_project_write_scope(
         '{"read-token":{"subject":"reader","scopes":["lakehouse:read"]},'
         '"project-token":{"subject":"agent","scopes":["project:write"]}}',
     )
-    workflow_file = tmp_path / "workflow.py"
-    workflow_file.write_text("# workflow\n", encoding="utf-8")
-    monkeypatch.setattr(authoring, "check_workflow_file", lambda path: WorkflowCheck(path, (), ()))
+    pipeline_file = tmp_path / "pipeline.py"
+    pipeline_file.write_text("# pipeline\n", encoding="utf-8")
+    monkeypatch.setattr(authoring, "check_pipeline_file", lambda path: PipelineCheck(path, (), ()))
 
     client = authenticated_client("operator")
     missing = TestClient(app).post(
-        f"{authoring_base}/workflows/validate", json={"workflow_path": str(workflow_file)}
+        f"{authoring_base}/pipelines/validate", json={"pipeline_path": str(pipeline_file)}
     )
     forbidden = client.post(
-        f"{authoring_base}/workflows/validate",
-        json={"workflow_path": str(workflow_file)},
+        f"{authoring_base}/pipelines/validate",
+        json={"pipeline_path": str(pipeline_file)},
         headers={
             "Authorization": "Bearer read-token",
             "X-Test-Principal": "viewer",
         },
     )
     allowed = client.post(
-        f"{authoring_base}/workflows/validate",
-        json={"workflow_path": str(workflow_file)},
+        f"{authoring_base}/pipelines/validate",
+        json={"pipeline_path": str(pipeline_file)},
         headers={"Authorization": "Bearer project-token"},
     )
 
@@ -254,7 +254,7 @@ def test_authoring_write_routes_require_project_write_scope(
     assert allowed.status_code == 200
     assert allowed.json()["valid"] is True
     audit_path = tmp_path / ".phlo" / "audit" / "operations.jsonl"
-    assert "validate_workflow" in audit_path.read_text(encoding="utf-8")
+    assert "validate_pipeline" in audit_path.read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("authoring_base", ["/api/v1/authoring"])
@@ -272,11 +272,11 @@ def test_authoring_validation_rejects_paths_outside_project(
         "PHLO_API_TOKENS",
         '{"project-token":{"subject":"agent","scopes":["project:write"]}}',
     )
-    monkeypatch.setattr(authoring, "check_workflow_file", lambda path: WorkflowCheck(path, (), ()))
+    monkeypatch.setattr(authoring, "check_pipeline_file", lambda path: PipelineCheck(path, (), ()))
 
     response = authenticated_client("operator").post(
-        f"{authoring_base}/workflows/validate",
-        json={"workflow_path": str(outside_file)},
+        f"{authoring_base}/pipelines/validate",
+        json={"pipeline_path": str(outside_file)},
         headers={"Authorization": "Bearer project-token"},
     )
 

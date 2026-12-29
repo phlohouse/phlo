@@ -26,8 +26,8 @@ def _record(sequence: int, previous: str, *, actor: str = "alice") -> SealedAudi
             surface="phlo-api",
             event_type="authorization",
             actor_subject=actor,
-            action="dataset.read",
-            resource_id=f"dataset:{sequence}",
+            action="table.read",
+            resource_id=f"table:{sequence}",
             decision="allow",
         ),
         sequence,
@@ -84,7 +84,7 @@ def test_search_filters_and_pages_records(monkeypatch) -> None:
     # How many there are and who else is in the log, whatever is on this page.
     assert response.json()["total"] == 2
     assert response.json()["actors"] == ["alice", "bob"]
-    assert response.json()["actions"] == ["dataset.read"]
+    assert response.json()["actions"] == ["table.read"]
 
 
 def test_the_newest_are_found_however_long_the_log_is(monkeypatch) -> None:

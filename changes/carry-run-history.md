@@ -6,4 +6,4 @@
 - phlo-dagster: `phlo dev` keeps the run journal, so `phlo logs` shows its runs
 
 ### Fixed
-- phlo-airflow: `phlo materialize` no longer reports another asset's rows and checks as the result of the run
+- phlo-airflow: `phlo run` no longer reports another asset's rows and checks as the result of the run

@@ -4,10 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from tests.support import isolated_workflows_imports
+from tests.support import isolated_domains_imports
 
 _repository_root = Path(__file__).resolve().parents[2]
-_workflows_path = _repository_root / "examples/lakehouses/market-data-fx/workflows"
+_domains_path = _repository_root / "examples/lakehouses/market-data-fx/domains"
 
 
 @pytest.fixture(scope="module")
@@ -15,9 +15,9 @@ def example_defs():
     """Build the market-data example Definitions once when this module runs."""
     from phlo_dagster.framework.definitions import build_definitions
 
-    # Another project's workflows may still be imported from the test file before this one.
-    with isolated_workflows_imports():
-        yield build_definitions(workflows_path=_workflows_path)
+    # Another project's pipelines may still be imported from the test file before this one.
+    with isolated_domains_imports():
+        yield build_definitions(domains_path=_domains_path)
 
 
 class TestDefinitionsStructure:

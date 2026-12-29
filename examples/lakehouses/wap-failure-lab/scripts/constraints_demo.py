@@ -1,4 +1,4 @@
-"""Disposable Trino/Nessie/Iceberg lakehouse and durable Dataset policy demo.
+"""Disposable Trino/Nessie/Iceberg lakehouse and durable data product policy demo.
 
 Run from the repository root with its locked development environment. All four
 containers and their data are disposable; no existing lakehouse is contacted.

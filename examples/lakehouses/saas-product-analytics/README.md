@@ -27,14 +27,14 @@ uv run phlo services init --force --no-dev --profile observability
 uv run phlo services start --build
 uv run phlo services start --profile observability
 uv run phlo doctor
-uv run phlo materialize dlt_saas_account_plans --partition 2025-01-02
-uv run phlo materialize dlt_saas_events --partition 2025-01-02
-uv run phlo materialize flattened_events --partition 2025-01-02
-uv run phlo materialize sessions --partition 2025-01-02
-uv run phlo materialize activation --partition 2025-01-02
-uv run phlo materialize retention --partition 2025-01-02
-uv run phlo materialize feature_adoption --partition 2025-01-02
-uv run phlo materialize release_impact --partition 2025-01-02
+uv run phlo run dlt_saas_account_plans --partition 2025-01-02
+uv run phlo run dlt_saas_events --partition 2025-01-02
+uv run phlo run flattened_events --partition 2025-01-02
+uv run phlo run sessions --partition 2025-01-02
+uv run phlo run activation --partition 2025-01-02
+uv run phlo run retention --partition 2025-01-02
+uv run phlo run feature_adoption --partition 2025-01-02
+uv run phlo run release_impact --partition 2025-01-02
 ```
 
 Wait for each command's WAP report in `.phlo/wap-reports/` to reach
@@ -66,7 +66,7 @@ downstream assets again:
 
 ```bash
 uv run python scripts/replay_server.py --events-file events-v2.json
-uv run phlo materialize dlt_saas_events --partition 2025-01-02
+uv run phlo run dlt_saas_events --partition 2025-01-02
 ```
 
 The merge still contains eight distinct event IDs, while one row now has

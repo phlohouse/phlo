@@ -1,7 +1,7 @@
 """Tests for the golden path script's phase helpers.
 
-The live workflow needs Docker, so these cover the pure steps it is built
-from: argument expansion, port resolution, workflow file generation,
+The live pipeline needs Docker, so these cover the pure steps it is built
+from: argument expansion, port resolution, pipeline file generation,
 preflight parsing, and the OpenMetadata lineage and lineage-export readers.
 """
 
@@ -81,21 +81,21 @@ def test_resolve_ports_points_lineage_at_project_postgres(
     assert run.lineage_db_url_host == "postgresql://u:p@localhost:5432/d"
 
 
-def test_write_workflow_files_uses_project_trino_settings(tmp_path: Path) -> None:
+def test_write_pipeline_files_uses_project_trino_settings(tmp_path: Path) -> None:
     env_vars = {"TRINO_USER": "analyst", "TRINO_CATALOG": "lake", "TRINO_SCHEMA": "bronze"}
 
-    run_golden_path._write_workflow_files(tmp_path, env_vars)
+    run_golden_path._write_pipeline_files(tmp_path, env_vars)
 
-    dbt = tmp_path / "workflows" / "transforms" / "dbt"
+    dbt = tmp_path / "dbt"
     profiles = (dbt / "profiles" / "profiles.yml").read_text(encoding="utf-8")
     assert "user: analyst" in profiles
     assert "catalog: lake" in profiles
     sources = (dbt / "models" / "sources" / "raw.yml").read_text(encoding="utf-8")
     assert "database: lake" in sources
     assert "schema: bronze" in sources
-    asset = tmp_path / "workflows" / "ingestion" / "jsonplaceholder" / "posts.py"
+    asset = tmp_path / "domains" / "jsonplaceholder" / "ingest" / "posts.py"
     assert "validate=False" in asset.read_text(encoding="utf-8")
-    assert (tmp_path / "workflows" / "publishing" / "jsonplaceholder.py").is_file()
+    assert (tmp_path / "domains" / "jsonplaceholder" / "exports" / "posts.py").is_file()
 
 
 @pytest.mark.parametrize(

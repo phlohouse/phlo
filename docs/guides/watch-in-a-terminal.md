@@ -16,7 +16,7 @@ The first tab is an overview:
 
 ```text
 1 Overview  2 Runs 9  3 Assets 11
-4 Pipelines 1  5 Services 4
+4 Jobs 1  5 Services 4
 
 RUNNING NOW
   Nothing is running.
@@ -39,7 +39,7 @@ Below that are the last runs. At the top are the processor, memory, network and 
 | `1` Overview | What runs now, and what needs someone |
 | `2` Runs | Each run. Below the list: its steps, and why it failed |
 | `3` Assets | Each load and model: when it was written, how many rows it has and what it reads |
-| `4` Pipelines | Each job, its schedule and its last runs |
+| `4` Jobs | Each job, its schedule and its last runs |
 | `5` Services | Each service: whether it is up, what it uses, and its output |
 
 ## The keys
@@ -50,7 +50,7 @@ Below that are the last runs. At the top are the processor, memory, network and 
 | `↑` `↓` | Pick a line |
 | `Enter` | Open it: the steps of a run, the output of a service |
 | `/` | Show only the lines with a word in them. `Esc` shows all again |
-| `r` | Do it again: retry a run, load an asset, start a pipeline, restart a service |
+| `r` | Do it again: retry a run, load an asset, start a job, restart a service |
 | `c` | Stop a run |
 | `p` | Pause a schedule, or resume it |
 | `?` | Show the keys |
@@ -60,7 +60,7 @@ Before `r`, `c` and `p` do anything, the screen says what will happen and waits 
 ## What it needs
 
 - **Runs** come from the project's folder, so they always show.
-- **Assets and pipelines**, and the keys that start or stop something there, need `phlo-api`. A pond and a lake run it. On a puddle, add it with `uv run phlo services add phlo-api`, or [add Observatory](run-a-puddle-or-pond.md#add-observatory-to-a-puddle), which brings it.
+- **Assets and jobs**, and the keys that start or stop something there, need `phlo-api`. A pond and a lake run it. On a puddle, add it with `uv run phlo services add phlo-api`, or [add Observatory](run-a-puddle-or-pond.md#add-observatory-to-a-puddle), which brings it.
 
 When something cannot be read, the screen says what, and the command that starts it. The other tabs keep working.
 

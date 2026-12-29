@@ -135,7 +135,7 @@ function SlowSignals({ env, evidence, runs, incident, zone }: SignalProps) {
       <Block
         title="How long its runs take"
         aside={
-          <Link to="/pipelines/timeline" search={{ env }}>
+          <Link to="/jobs/timeline" search={{ env }}>
             See them next to other runs
           </Link>
         }

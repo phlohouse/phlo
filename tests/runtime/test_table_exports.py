@@ -1,4 +1,4 @@
-"""Tables exported from phlo.yaml, without a workflow."""
+"""Tables exported from phlo.yaml, without a pipeline."""
 
 from datetime import date, datetime
 from decimal import Decimal

@@ -112,7 +112,7 @@ Typecheck, lint, all 115 tests in 24 files and the production build pass.
 - The post-upgrade full Python suite also reports 6508 passed, four skips and
   231 deselected. All other `make check` lanes pass except an initial formatter
   check against the concurrently running golden path's temporary generated
-  `workflows/schemas/csv.py`. After the harness removes its project,
+  `domains/csv/schemas.py`. After the harness removes its project,
   `uv run --locked ruff format --check .` passes with 1604 files already formatted.
   No tracked file was reformatted and no check was suppressed.
 - `uv sync --locked` installs Arrow 26.0.0 with PyIceberg 0.11.1, dlt 1.31.0,

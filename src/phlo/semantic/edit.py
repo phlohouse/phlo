@@ -1,4 +1,4 @@
-"""Change the ``semantic/*.yml`` files the way a person would: one place, the rest as it is."""
+"""Change the files with metrics the way a person would: one place, the rest as it is."""
 
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Any, Literal
 
 from phlo.description_files import PlannedFile
+from phlo.project_layout import METRICS, part_of
 from phlo.semantic.definitions import (
-    SEMANTIC_DIRECTORY,
     Dimension,
     Measure,
     Metric,
@@ -47,6 +47,8 @@ class NewMetrics:
     measures: Sequence[Measure] = ()
     metrics: Sequence[Metric] = ()
     description: str | None = field(default=None)
+    # Whose folder a new file goes in.
+    domain: str | None = None
 
 
 def plan_words(root: Path, words: Sequence[Words]) -> list[PlannedFile]:
@@ -78,7 +80,7 @@ def plan_metrics(root: Path, new: NewMetrics) -> PlannedFile:
         "measures": [_said(item) for item in new.measures],
     }
     if found is None:
-        path = f"{SEMANTIC_DIRECTORY}/{new.model}.yml"
+        path = (part_of(new.domain, METRICS) / f"{new.model}.yml").as_posix()
         text = files.get(path, "")
         model = {
             "name": new.model,

@@ -118,10 +118,10 @@ def main() -> int:
     check("iceberg.table_created", events_table is not None, "bronze.events")
 
     # -- 3-8. WAP + Kafka lifecycle ----------------------------------------
+    from domains.events.ingest.kafka_events import get_config
     from phlo_kafka.assets import ingest_batch
     from phlo_kafka.checkpoints import KafkaCheckpointAdapter
     from phlo_kafka.resource import KafkaResource
-    from workflows.ingestion.kafka_events import get_config
 
     from phlo.capabilities.interfaces import SourceOffsetRange
 

@@ -46,8 +46,8 @@ from phlo_dbt.hooks import declares_packages
 from phlo_dbt.runtime_config import DEFAULT_DBT_TARGET, ensure_dbt_profile
 
 DBT_PROJECT_HELP = (
-    "Create or copy a dbt project under workflows/, for example "
-    "workflows/transforms/dbt or workflows/<name>/transforms/dbt, or set DBT_PROJECT_DIR."
+    "Create or copy a dbt project under domains/, for example "
+    "dbt or domains/<name>/transform/dbt, or set DBT_PROJECT_DIR."
 )
 
 
@@ -59,10 +59,10 @@ def _container_path(path: Path, *, project_root: Path) -> str:
 
     Example:
         >>> from pathlib import Path
-        >>> local = Path("workflows/transforms/dbt")
+        >>> local = Path("dbt")
         >>> container = _container_path(local, project_root=Path("."))
         >>> print(container)
-        /app/workflows/transforms/dbt
+        /app/dbt
     """
     relative = path.resolve().relative_to(project_root.resolve())
     return str(Path("/app") / relative)
@@ -104,12 +104,12 @@ def _exec_service_name() -> str | None:
 
 def _import_manifest_lineage(manifest_path: Path) -> dict[str, int]:
     """Import dbt lineage lazily to avoid plugin discovery-time import cycles."""
-    from phlo.orchestrators.workflows import import_project_workflows
+    from phlo.orchestrators.pipelines import import_project_pipelines
 
     from phlo_dbt.lineage_import import import_manifest_lineage
 
     # The project's loads declare which source tables they write.
-    import_project_workflows()
+    import_project_pipelines()
     return import_manifest_lineage(manifest_path)
 
 
@@ -130,7 +130,7 @@ def _activated_dbt_projects() -> list[Path]:
             "no dbt project found",
             missing=settings.dbt_project_paths[0] / "dbt_project.yml",
             details=[DBT_PROJECT_HELP],
-            run="phlo workflow create --help",
+            run="phlo pipeline create --help",
         )
     return existing
 

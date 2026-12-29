@@ -77,7 +77,7 @@ def test_minimal_template_generates_project(tmp_path) -> None:
 
     assert result.exit_code == 0, result.output
     assert (project_dir / "phlo.yaml").exists()
-    assert (project_dir / "workflows" / "__init__.py").exists()
+    assert (project_dir / "domains" / "__init__.py").exists()
 
 
 @pytest.mark.parametrize(
@@ -108,7 +108,7 @@ def test_basic_template_generates_dbt_project(tmp_path) -> None:
     result = CliRunner().invoke(cli, ["init", str(project_dir), "--template", "basic"])
 
     assert result.exit_code == 0, result.output
-    assert (project_dir / "workflows" / "transforms" / "dbt" / "dbt_project.yml").exists()
+    assert (project_dir / "dbt" / "dbt_project.yml").exists()
 
 
 def test_init_defaults_to_minimal_template(tmp_path) -> None:
@@ -117,8 +117,8 @@ def test_init_defaults_to_minimal_template(tmp_path) -> None:
 
     assert result.exit_code == 0, result.output
     assert (project_dir / "phlo.yaml").exists()
-    assert (project_dir / "workflows" / "__init__.py").exists()
-    assert not (project_dir / "workflows" / "transforms" / "dbt" / "dbt_project.yml").exists()
+    assert (project_dir / "domains" / "__init__.py").exists()
+    assert not (project_dir / "dbt" / "dbt_project.yml").exists()
     assert _project_dependencies(project_dir) == ["phlo[defaults]"]
     # A capped range lets uv pick 3.12 to 3.14 when the machine's default is 3.15.
     pyproject = tomllib.loads((project_dir / "pyproject.toml").read_text())
@@ -224,21 +224,21 @@ def _assert_python_files_parse(project_dir: Path) -> None:
         ast.parse(path.read_text(), filename=str(path))
 
 
-# Every generated project ships a top-level `workflows` package, so stale
+# Every generated project ships a top-level `domains` package, so stale
 # entries from earlier imports must be purged or a later project would
 # import another project's modules.
 @contextmanager
 def _generated_project_import_path(project_dir: Path) -> Iterator[None]:
     sys.path.insert(0, str(project_dir))
     for module_name in list(sys.modules):
-        if module_name == "workflows" or module_name.startswith("workflows."):
+        if module_name == "domains" or module_name.startswith("domains."):
             sys.modules.pop(module_name)
     try:
         yield
     finally:
         sys.path.remove(str(project_dir))
         for module_name in list(sys.modules):
-            if module_name == "workflows" or module_name.startswith("workflows."):
+            if module_name == "domains" or module_name.startswith("domains."):
                 sys.modules.pop(module_name)
 
 
@@ -258,23 +258,23 @@ def test_csv_batch_template_generates_runnable_files(tmp_path) -> None:
 
     assert result.exit_code == 0, result.output
     assert (project_dir / "data" / "events.csv").exists()
-    workflow_file = project_dir / "workflows" / "ingestion" / "csv" / "events.py"
-    assert workflow_file.exists()
-    workflow_text = workflow_file.read_text()
-    assert "import phlo" in workflow_text
-    assert "@phlo.ingest.dlt(" in workflow_text
-    assert 'unique_key="event_id"' in workflow_text
-    assert 'events["event_id"]' in workflow_text
-    assert "freshness_hours=(26, 48)" in workflow_text
-    assert "partition_date: str" in workflow_text
-    assert "dlt.resource" in workflow_text
-    assert 'name="events"' in workflow_text
-    assert "phlo_ingestion" not in workflow_text
-    schema_text = (project_dir / "workflows" / "schemas" / "csv.py").read_text()
+    pipeline_file = project_dir / "domains" / "csv" / "ingest" / "events.py"
+    assert pipeline_file.exists()
+    pipeline_text = pipeline_file.read_text()
+    assert "import phlo" in pipeline_text
+    assert "@phlo.ingest.dlt(" in pipeline_text
+    assert 'unique_key="event_id"' in pipeline_text
+    assert 'events["event_id"]' in pipeline_text
+    assert "freshness_hours=(26, 48)" in pipeline_text
+    assert "partition_date: str" in pipeline_text
+    assert "dlt.resource" in pipeline_text
+    assert 'name="events"' in pipeline_text
+    assert "phlo_ingestion" not in pipeline_text
+    schema_text = (project_dir / "domains" / "csv" / "schemas.py").read_text()
     assert "CSV demo event records." in schema_text
     assert "event_id: str" in schema_text
     _assert_python_files_parse(project_dir)
-    _assert_generated_module_imports(project_dir, "workflows.ingestion.csv.events")
+    _assert_generated_module_imports(project_dir, "domains.csv.ingest.events")
 
 
 def test_csv_batch_template_prints_metadata_next_steps(tmp_path) -> None:
@@ -283,11 +283,11 @@ def test_csv_batch_template_prints_metadata_next_steps(tmp_path) -> None:
 
     assert result.exit_code == 0, result.output
     assert ".sqlfluff" not in result.output
-    assert "workflows/transforms/dbt" not in result.output
-    assert "workflows/ingestion/csv/events.py" in result.output
+    assert "dbt" not in result.output
+    assert "domains/csv/ingest/events.py" in result.output
     assert "phlo test" in result.output
-    assert "phlo materialize dlt_events --partition 2025-01-15" in result.output
-    assert "phlo workflow check" not in result.output
+    assert "phlo run dlt_events --partition 2025-01-15" in result.output
+    assert "phlo pipeline check" not in result.output
     assert "phlo dev" not in result.output
 
 
@@ -301,7 +301,7 @@ def test_csv_batch_init_prints_complete_onboarding_path(tmp_path) -> None:
     assert "phlo services init" in result.output
     assert "phlo services start" in result.output
     assert "phlo doctor" in result.output
-    assert "phlo materialize dlt_events --partition 2025-01-15" in result.output
+    assert "phlo run dlt_events --partition 2025-01-15" in result.output
     assert result.output.index("uv sync") < result.output.index("phlo services init")
     assert result.output.index("phlo services init") < result.output.index("phlo services start")
     assert result.output.index("phlo services start") < result.output.index("phlo doctor")
@@ -313,7 +313,7 @@ def test_minimal_init_does_not_print_template_materialize_command(tmp_path) -> N
 
     assert result.exit_code == 0, result.output
     assert "uv sync" in result.output
-    assert "phlo materialize" not in result.output
+    assert "phlo run" not in result.output
 
 
 def test_generated_readme_uses_current_onboarding_commands(tmp_path) -> None:
@@ -340,7 +340,7 @@ def test_csv_batch_readme_includes_runnable_template_command(tmp_path) -> None:
 
     assert result.exit_code == 0, result.output
     readme = (project_dir / "README.md").read_text()
-    assert "phlo materialize dlt_events --partition 2025-01-15" in readme
+    assert "phlo run dlt_events --partition 2025-01-15" in readme
     assert "use a completed partition date" in readme
 
 
@@ -371,7 +371,7 @@ def test_template_pyproject_limits_setuptools_package_discovery(tmp_path) -> Non
     assert result.exit_code == 0, result.output
     pyproject = tomllib.loads((project_dir / "pyproject.toml").read_text())
     find_config = pyproject["tool"]["setuptools"]["packages"]["find"]
-    assert find_config["include"] == ["workflows*"]
+    assert find_config["include"] == ["domains*"]
     assert find_config["exclude"] == ["contracts*", "data*", "plugins*", "tests*"]
 
 
@@ -382,7 +382,7 @@ def test_existing_templates_print_metadata_next_steps(tmp_path, template_name: s
 
     assert result.exit_code == 0, result.output
     assert "phlo services init" in result.output
-    assert "phlo workflow create" in result.output
+    assert "phlo pipeline create" in result.output
 
 
 def test_api_ingestion_template_generates_runnable_files(tmp_path) -> None:
@@ -390,26 +390,26 @@ def test_api_ingestion_template_generates_runnable_files(tmp_path) -> None:
     result = CliRunner().invoke(cli, ["init", str(project_dir), "--template", "api-ingestion"])
 
     assert result.exit_code == 0, result.output
-    assert (project_dir / "workflows" / "ingestion" / "api" / "events.py").exists()
-    workflow_text = (project_dir / "workflows" / "ingestion" / "api" / "events.py").read_text()
-    schema_text = (project_dir / "workflows" / "schemas" / "api.py").read_text()
-    assert 'unique_key="event_id"' in workflow_text
-    assert 'events["event_id"]' in workflow_text
-    assert "freshness_hours=(26, 48)" in workflow_text
-    assert "partition_date: str" in workflow_text
-    assert "dlt.resource" in workflow_text
+    assert (project_dir / "domains" / "api" / "ingest" / "events.py").exists()
+    pipeline_text = (project_dir / "domains" / "api" / "ingest" / "events.py").read_text()
+    schema_text = (project_dir / "domains" / "api" / "schemas.py").read_text()
+    assert 'unique_key="event_id"' in pipeline_text
+    assert 'events["event_id"]' in pipeline_text
+    assert "freshness_hours=(26, 48)" in pipeline_text
+    assert "partition_date: str" in pipeline_text
+    assert "dlt.resource" in pipeline_text
     assert "API demo event records." in schema_text
     assert "event_id: str" in schema_text
     _assert_python_files_parse(project_dir)
-    _assert_generated_module_imports(project_dir, "workflows.ingestion.api.events")
+    _assert_generated_module_imports(project_dir, "domains.api.ingest.events")
 
 
 @pytest.mark.parametrize(
     ("template_name", "expected_path"),
     [
-        ("dbt-medallion", "workflows/transforms/dbt/models/silver/stg_events.sql"),
+        ("dbt-medallion", "dbt/models/silver/stg_events.sql"),
         ("sling-replication", "replication/sling.yaml"),
-        ("observability-demo", "workflows/ingestion/observability/events.py"),
+        ("observability-demo", "domains/observability/ingest/events.py"),
     ],
 )
 def test_gallery_templates_generate_expected_files(
@@ -422,7 +422,7 @@ def test_gallery_templates_generate_expected_files(
     assert (project_dir / expected_path).exists()
     _assert_python_files_parse(project_dir)
     if template_name == "observability-demo":
-        _assert_generated_module_imports(project_dir, "workflows.ingestion.observability.events")
+        _assert_generated_module_imports(project_dir, "domains.observability.ingest.events")
 
 
 def test_online_shop_template_brings_a_week_of_data(tmp_path) -> None:

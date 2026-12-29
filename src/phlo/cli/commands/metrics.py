@@ -87,7 +87,7 @@ def metrics_summary(period: int, output_json: bool) -> None:
         return
     if not metrics.runs:
         console.print(f"No runs recorded in the last {_period_text(period)}.")
-        console.print("Runs appear here once something is materialized.")
+        console.print("Runs appear here once something has run.")
         _note_history(metrics)
         return
     table = Table(title=f"Runs in the last {_period_text(period)}", show_header=False)
