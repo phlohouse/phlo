@@ -1,4 +1,4 @@
-"""Which assets a try runs: the model, and every transform its change reaches."""
+"""Which assets a try runs: the models, and every transform their change reaches."""
 
 from __future__ import annotations
 
@@ -16,9 +16,14 @@ from phlo.exceptions import PhloConfigError
 class TryPlan:
     """The assets to run, upstream first, and downstream ones left out."""
 
-    model: str
+    models: tuple[str, ...]
     assets: tuple[AssetSpec, ...]
     not_run: tuple[str, ...] = ()
+
+    @property
+    def model(self) -> str:
+        """The first model, which the try is named after."""
+        return self.models[0]
 
     @property
     def keys(self) -> list[str]:
@@ -61,30 +66,31 @@ def find_asset(assets: Sequence[AssetSpec], name: str) -> AssetSpec:
     )
 
 
-def plan_try(assets: Iterable[AssetSpec], name: str) -> TryPlan:
-    """Plan a try of ``name``.
+def plan_try(assets: Iterable[AssetSpec], *names: str) -> TryPlan:
+    """Plan one try of all of ``names``.
 
     An asset is run only when it declares it keeps to its run's ref. The walk
     stops at one that does not (an export, a load from a source): it is
     reported, and nothing behind it runs because of this change.
     """
     known = list(assets)
-    model = find_asset(known, name)
-    if not supports_private_run(model):
-        raise PhloConfigError(
-            message=f"{model.key} cannot run on a private copy of the lake",
-            suggestions=[
-                "Try a model that is built from tables already in the lake",
-                "Nothing was run, and the live tables were not touched",
-            ],
-        )
+    models = [find_asset(known, name) for name in names]
+    for model in models:
+        if not supports_private_run(model):
+            raise PhloConfigError(
+                message=f"{model.key} cannot run on a private copy of the lake",
+                suggestions=[
+                    "Try a model that is built from tables already in the lake",
+                    "Nothing was run, and the live tables were not touched",
+                ],
+            )
     readers: dict[str, list[AssetSpec]] = {}
     for asset in known:
         for dep in asset.deps:
             readers.setdefault(dep, []).append(asset)
-    chosen = {model.key: model}
+    chosen = {model.key: model for model in models}
     left_out: set[str] = set()
-    pending = [model.key]
+    pending = list(chosen)
     while pending:
         for reader in readers.get(pending.pop(), ()):
             if reader.key in chosen:
@@ -98,5 +104,11 @@ def plan_try(assets: Iterable[AssetSpec], name: str) -> TryPlan:
     try:
         order = list(TopologicalSorter(graph).static_order())
     except CycleError as exc:
-        raise PhloConfigError(message=f"{model.key} depends on itself: {exc.args[1]}") from exc
-    return TryPlan(model.key, tuple(chosen[key] for key in order), tuple(sorted(left_out)))
+        raise PhloConfigError(
+            message=f"These models depend on each other: {' > '.join(exc.args[1])}"
+        ) from exc
+    return TryPlan(
+        tuple(dict.fromkeys(model.key for model in models)),
+        tuple(chosen[key] for key in order),
+        tuple(sorted(left_out)),
+    )

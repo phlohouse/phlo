@@ -4,6 +4,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { startModel } from '@/lib/data/api/changes'
 import { tableStem } from '@/lib/models'
 import { errorWords } from '@/lib/words'
+import { WhichChange, useInto } from '@/components/changes/which-change'
 import { ActionButton } from '@/components/phlo/action-button'
 import { Button } from '@/components/ui/button'
 import {
@@ -38,6 +39,7 @@ function Form({
   onClose: () => void
 }) {
   const navigate = useNavigate()
+  const into = useInto(env)
   const [name, setName] = React.useState(tableStem(query.title))
   const [note, setNote] = React.useState('')
   const [busy, setBusy] = React.useState(false)
@@ -56,13 +58,15 @@ function Form({
           note,
           sql: query.sql,
           origin: query.origin,
+          into: into.into,
         },
       })
+      into.pick(null)
       onClose()
       await navigate({
         to: '/changes/$changeId',
         params: { changeId: id },
-        search: { env },
+        search: { env, model: name },
       })
     } catch (reason) {
       setError(errorWords(reason))
@@ -94,6 +98,11 @@ function Form({
             onChange={(event) => setNote(event.target.value)}
           />
         </Labelled>
+        {into.open.length ? (
+          <Labelled label="Which change does it go in?">
+            <WhichChange into={into} />
+          </Labelled>
+        ) : null}
         <Said tone="bad">{problem ?? error}</Said>
       </DialogBody>
       <DialogFooter>

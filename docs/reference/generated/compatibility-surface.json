@@ -2775,6 +2775,21 @@
           "type": "text"
         },
         {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "model",
+          "nargs": 1,
+          "options": [
+            "--model"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
           "default": false,
           "envvar": null,
           "is_flag": true,
@@ -14749,10 +14764,10 @@
           "default": "Sentinel.UNSET",
           "envvar": null,
           "kind": "argument",
-          "name": "model",
-          "nargs": 1,
+          "name": "models",
+          "nargs": -1,
           "options": [],
-          "required": true,
+          "required": false,
           "type": "text"
         },
         {
@@ -15679,7 +15694,7 @@
     "entry_point_groups": 14,
     "entry_points": 70,
     "hook_event_types": 12,
-    "http_routes": 348,
+    "http_routes": 351,
     "python_api_names": 59
   },
   "entry_points": {
@@ -15904,6 +15919,9 @@
     "PUT /api/v1/changes/{change_id}",
     "POST /api/v1/changes/{change_id}/ask",
     "POST /api/v1/changes/{change_id}/comments",
+    "POST /api/v1/changes/{change_id}/leave-out",
+    "DELETE /api/v1/changes/{change_id}/left-out/{model}",
+    "POST /api/v1/changes/{change_id}/left-out/{model}",
     "POST /api/v1/changes/{change_id}/live",
     "POST /api/v1/changes/{change_id}/review",
     "POST /api/v1/changes/{change_id}/throw-away",

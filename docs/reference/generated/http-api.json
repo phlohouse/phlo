@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 348,
+  "endpoint_count": 351,
   "endpoints": [
     {
       "deprecated": false,
@@ -1093,7 +1093,7 @@
     },
     {
       "deprecated": false,
-      "description": "Keep a query as a new model. Its table is made when the change goes live.",
+      "description": "Keep queries as new models. Their tables are made when the change goes live.",
       "method": "POST",
       "operation_id": "v1_change_new_model_api_v1_changes_new_model_post",
       "path": "/api/v1/changes/new-model",
@@ -1142,6 +1142,39 @@
       "operation_id": "v1_change_comment_api_v1_changes__change_id__comments_post",
       "path": "/api/v1/changes/{change_id}/comments",
       "summary": "V1 Change Comment",
+      "tags": [
+        "v1 changes"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Take one model out of a change. It is kept beside it and can come back.",
+      "method": "POST",
+      "operation_id": "v1_change_leave_out_api_v1_changes__change_id__leave_out_post",
+      "path": "/api/v1/changes/{change_id}/leave-out",
+      "summary": "V1 Change Leave Out",
+      "tags": [
+        "v1 changes"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Delete a model that was left out. Nothing in the project moves.",
+      "method": "DELETE",
+      "operation_id": "v1_change_left_out_delete_api_v1_changes__change_id__left_out__model__delete",
+      "path": "/api/v1/changes/{change_id}/left-out/{model}",
+      "summary": "V1 Change Left Out Delete",
+      "tags": [
+        "v1 changes"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Put a model that was left out back in, or start a change with it when this one is finished.",
+      "method": "POST",
+      "operation_id": "v1_change_take_back_api_v1_changes__change_id__left_out__model__post",
+      "path": "/api/v1/changes/{change_id}/left-out/{model}",
+      "summary": "V1 Change Take Back",
       "tags": [
         "v1 changes"
       ]

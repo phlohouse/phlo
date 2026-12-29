@@ -1494,6 +1494,7 @@ Write back what the files said before a change, and build the tables again.
 
 Examples:
   phlo change undo orders_clean-1
+  phlo change undo sales_by_month-1 --model returns_by_product
 ```
 
 ```console
@@ -1505,6 +1506,7 @@ Supports `--json`.
 | Parameter | Description | Default |
 | --- | --- | --- |
 | `CHANGE_ID` | Required. |  |
+| `--model` `TEXT` | Undo only this model of the change. The rest stays live. |  |
 | `--no-build` | Write the files, and build at the next run. |  |
 | `--yes`, `-y` | Do not ask first. |  |
 | `--json` | Return a structured result. |  |
@@ -6724,21 +6726,21 @@ Examples:
   phlo try run orders_clean
   phlo try run orders_clean --partition 2026-12-21
   phlo try run daily_revenue --key day --key country
-  phlo try run orders_clean --change orders_clean-1
+  phlo try run --change orders_clean-1
 ```
 
 ```console
-phlo try run [OPTIONS] MODEL
+phlo try run [OPTIONS] [MODELS...]
 ```
 
 Supports `--json`.
 
 | Parameter | Description | Default |
 | --- | --- | --- |
-| `MODEL` | Required. |  |
+| `MODELS` |  |  |
 | `--partition` `TEXT` | Partition to build (default: the latest complete day of a daily model). |  |
 | `--key` `TEXT` | Column that identifies a row of MODEL (repeatable). Default: its unique key or test. Repeatable. |  |
-| `--change` `TEXT` | Try a change made in Observatory, without writing it to the project's files. |  |
+| `--change` `TEXT` | Try all of a change made in Observatory, without writing it to the project's files. |  |
 | `--dry-run` | Only name what would be built. |  |
 | `--holds` `TEXT` | The change these files hold, and its digest. |  |
 | `--local` | Run in this process instead of the orchestrator container. |  |

@@ -3646,6 +3646,22 @@
           "type": "text"
         },
         {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Undo only this model of the change. The rest stays live.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "model",
+          "nargs": 1,
+          "options": [
+            "--model"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
           "default": false,
           "envvar": null,
           "help": "Write the files, and build at the next run.",
@@ -20021,10 +20037,10 @@
           "default": "Sentinel.UNSET",
           "envvar": null,
           "kind": "argument",
-          "name": "model",
-          "nargs": 1,
+          "name": "models",
+          "nargs": -1,
           "options": [],
-          "required": true,
+          "required": false,
           "type": "text"
         },
         {
@@ -20062,7 +20078,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Try a change made in Observatory, without writing it to the project's files.",
+          "help": "Try all of a change made in Observatory, without writing it to the project's files.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,

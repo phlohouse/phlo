@@ -1,14 +1,11 @@
 /** Shows rows that a try made different: what each said before, and what it would say. */
-import * as React from 'react'
 import { ArrowRightIcon } from 'lucide-react'
 import { getTriedRows } from '@/lib/data/api/changes'
-import { tableOf, tableWords } from '@/lib/changes'
 import { cellText } from '@/lib/table-facts'
-import { counted, errorWords, number } from '@/lib/words'
-import { Panel } from '@/components/activity/panel'
-import { Heading } from '@/components/ui/heading'
+import { useRead } from '@/lib/use-read'
+import { are, counted, number } from '@/lib/words'
 import { Said } from '@/components/ui/notice'
-import { Select } from '@/components/ui/select'
+import { Block } from '@/components/ui/split'
 import { DataTable } from '@/components/ui/table'
 import type { Column } from '@/components/ui/table'
 import type { TriedRows, TriedTable } from '@/lib/data/api/changes'
@@ -98,7 +95,7 @@ const plainColumns = (rows: Array<Row>): Array<Column<Row>> =>
 
 /** "The first 50 of 1,926", when not all of them are shown. */
 const some = (shown: number, all: number) =>
-  all > shown ? `The first ${number(shown)} of ${number(all)}` : null
+  all > shown ? `The first ${number(shown)} of ${number(all)}` : undefined
 
 function Part<TRow>({
   title,
@@ -113,17 +110,9 @@ function Part<TRow>({
 }) {
   if (!shown.length) return null
   return (
-    <div className="border-t border-line">
-      <div className="flex items-baseline gap-2.5 px-[18px] pt-3 pb-1">
-        <Heading level={4} size="small">
-          {title}
-        </Heading>
-        <span className="text-[12.5px] text-muted-foreground">
-          {some(shown.length, all)}
-        </span>
-      </div>
+    <Block title={title} aside={some(shown.length, all)} flush>
       <DataTable label={title} frameless rows={shown} columns={columns} />
-    </div>
+    </Block>
   )
 }
 
@@ -131,20 +120,20 @@ function Rows({ rows, table }: { rows: TriedRows; table: TriedTable }) {
   const { changed, removed, added, note } = rows
   if (!changed.length && !removed.length && !added.length)
     return (
-      <Said className="px-[18px] pb-4">
+      <Said className="px-3 py-2">
         {note ?? 'Its rows can’t be shown one by one.'}
       </Said>
     )
   return (
     <>
       <Part
-        title={`${counted(table.changed ?? changed.length, 'row')} that change`}
+        title={`${counted(table.changed ?? changed.length, 'row')} ${are(table.changed ?? changed.length, 'changes', 'change')}`}
         shown={changed}
         all={table.changed ?? changed.length}
         columns={changedColumns(changed)}
       />
       <Part
-        title={`${counted(table.removed, 'row')} that leave`}
+        title={`${counted(table.removed, 'row')} ${are(table.removed, 'leaves', 'leave')}`}
         shown={removed}
         all={table.removed}
         columns={plainColumns(removed)}
@@ -156,83 +145,42 @@ function Rows({ rows, table }: { rows: TriedRows; table: TriedTable }) {
             : counted(table.added, 'new row')
         }
         shown={added}
-        all={table.added}
+        all={
+          table.rows_before === null
+            ? (table.rows_after ?? added.length)
+            : table.added
+        }
         columns={plainColumns(added)}
       />
-      {note ? <Said className="px-[18px] py-3">{note}</Said> : null}
+      {note ? <Said className="px-3 py-2">{note}</Said> : null}
     </>
   )
 }
 
+/** The rows of one table that a try made different. */
 export function BeforeAfter({
   env,
   change,
   name,
-  tables,
-  picked,
-  onPick,
+  table: tried,
 }: {
   env: Env
   change: string
   /** The try. */
   name: string
-  /** The ones that came out different. */
-  tables: Array<TriedTable>
-  picked: TriedTable
-  onPick: (table: string) => void
+  table: TriedTable
 }) {
-  const [answer, setAnswer] = React.useState<{
-    table: string
-    rows: TriedRows | null
-    error: string | null
-  } | null>(null)
-  const { table } = picked
-  React.useEffect(() => {
-    let wanted = true
-    getTriedRows({ data: { env, id: change, name, table } }).then(
-      (rows) => wanted && setAnswer({ table, rows, error: null }),
-      (reason) =>
-        wanted && setAnswer({ table, rows: null, error: errorWords(reason) }),
-    )
-    return () => {
-      wanted = false
-    }
-  }, [env, change, name, table])
-  const now = answer?.table === table ? answer : null
-  return (
-    <Panel aria-label="Before and after" className="shrink-0 overflow-hidden">
-      <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 px-[18px] py-2">
-        <Heading level={3}>Before and after</Heading>
-        <span className="text-[13px] text-muted-foreground">
-          {tableWords(picked)}
-        </span>
-        {tables.length > 1 ? (
-          <Select
-            aria-label="Table"
-            size="sm"
-            value={table}
-            onValueChange={onPick}
-            options={tables.map((each) => ({
-              value: each.table,
-              label: tableOf(each.table),
-            }))}
-            className="ml-auto w-60 font-mono"
-          />
-        ) : (
-          <span className="ml-auto font-mono text-[12.5px] text-text-2">
-            {tableOf(table)}
-          </span>
-        )}
-      </div>
-      {!now ? (
-        <Said className="px-[18px] pb-4">Reading the rows…</Said>
-      ) : now.rows ? (
-        <Rows rows={now.rows} table={picked} />
-      ) : (
-        <Said tone="bad" className="px-[18px] pb-4">
-          {now.error}
-        </Said>
-      )}
-    </Panel>
+  const { table } = tried
+  const { value, error } = useRead(
+    ['tried-rows', env, change, name, table],
+    () => getTriedRows({ data: { env, id: change, name, table } }),
+  )
+  if (tried.same) return null
+  return value ? (
+    <Rows rows={value} table={tried} />
+  ) : (
+    <Said tone={error ? 'bad' : 'quiet'} className="px-3 py-2">
+      {error ?? 'Reading the rows…'}
+    </Said>
   )
 }

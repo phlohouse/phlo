@@ -157,3 +157,45 @@ def test_turning_a_table_off_loads_the_files_again_and_builds_nothing(
         assert result.exit_code == 0, result.output
         assert len(loaded) == times
     assert other.asked == []
+
+
+def test_one_new_model_is_undone_alone_unless_something_reads_it(
+    root: Path,  # noqa: F811  # reason: fixture
+    other: _Phlo,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    folder = "workflows/transforms/dbt/models/queries"
+    change = a_change(
+        root,
+        ChangedFile(path=f"{folder}/refunds.sql", before=None, content="x\n"),
+        ChangedFile(path=f"{folder}/cities.sql", before=None, content="y\n", model="cities"),
+    )
+    change.model, change.also = "refunds", ["cities"]
+    records.write(root, change)
+    plan = {"data": {"assets": ["queries.refunds", "queries.cities"], "left_out": []}}
+    other.answers["try"] = (0, plan)
+    assert _change("live", "orders-1", "--yes").exit_code == 0
+    assert other.asked[0] == ("try", "run", "--change", "orders-1", "--dry-run")
+    done = records.outcome(root, "orders-1")
+    assert done
+    assert [step.name for step in done.live.steps] == [
+        "Checked the project with the change in it",
+        "Wrote 2 files",
+        "Loaded the project again",
+        "Built 2 tables",
+    ]
+
+    known = [{"asset": "report", "reads": ["queries.cities"], "turned_off": False}]
+    monkeypatch.setattr(assets, "known_assets", lambda: known)
+    refused = _change("undo", "orders-1", "--model", "cities", "--yes")
+    assert refused.exit_code == 1
+    assert "report is built from it" in str(refused.exception)
+
+    known.clear()
+    asked = len(other.asked)
+    result = _change("undo", "orders-1", "--model", "cities", "--yes")
+    assert result.exit_code == 0, result.output
+    assert (root / folder / "refunds.sql").exists()
+    assert not (root / folder / "cities.sql").exists()
+    assert len(other.asked) == asked  # Nothing is left to build for it.
+    assert "Undone alone: cities" in _change("show", "orders-1").stdout

@@ -40,6 +40,8 @@ const { api, navigate, assistant } = vi.hoisted(() => ({
     dismissOffer: vi.fn(),
     getHostJob: vi.fn(),
     getChange: vi.fn(),
+    getChanges: vi.fn(),
+    runChange: vi.fn(),
     getAgentRequest: vi.fn(),
     decideAgentRequest: vi.fn(),
     undoAgentRequest: vi.fn(),
@@ -110,6 +112,8 @@ vi.mock('@/lib/data/api/requests', async (original) => ({
 vi.mock('@/lib/data/api/changes', async (original) => ({
   ...(await original()),
   getChange: api.getChange,
+  getChanges: api.getChanges,
+  runChange: api.runChange,
   startModel: api.startModel,
 }))
 vi.mock('@/components/ask/assistant', async (original) => ({
@@ -325,25 +329,81 @@ describe('suggested models', () => {
     return <SuggestedModels ideas={useModelIdeas(true, vi.fn())} />
   }
   const line = (name: RegExp) => screen.findByRole('button', { name })
+  const open = {
+    id: 'sales-1',
+    note: '',
+    mine: true,
+    builds: true,
+    state: 'draft',
+    tried: null,
+    models: [{ model: 'sales', new: false }],
+  }
+  beforeEach(() => {
+    api.getChanges.mockResolvedValue({ items: [], total: 0 })
+    api.runChange.mockResolvedValue({})
+  })
 
-  it('keeps the others when one is made, also after someone was away', async () => {
+  it('puts the ticked ones in one change, which keeps the others', async () => {
     api.getSuggestions.mockResolvedValue({ items: [round()] })
-    api.startModel.mockResolvedValue({ id: 'b-1' })
+    api.startModel.mockResolvedValue({ id: 'a-1', left_out: [{ model: 'b' }] })
     const { container } = render(<Models />)
-    await userEvent.click(await line(/^b/))
-    expect((await axe(container)).violations).toEqual([])
-    api.getSuggestions.mockResolvedValue({
-      items: [round({ settled: [{ item: 'b', change: 'b-1', live: false }] })],
+    const together = await screen.findByRole('button', {
+      name: 'Tick what you want in a change',
     })
+    expect(together).toHaveProperty('disabled', true)
+    await userEvent.click(screen.getByRole('checkbox', { name: 'a' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'c' }))
+    expect((await axe(container)).violations).toEqual([])
     await userEvent.click(
-      screen.getByRole('button', { name: 'Start a change' }),
+      screen.getByRole('button', { name: 'Put these 2 in one change' }),
     )
     await waitFor(() => expect(navigate).toHaveBeenCalled())
-    expect(api.settleSuggestions).toHaveBeenCalledWith({
-      data: { env: 'prod', id: 'a1', items: ['b'], change: 'b-1' },
+    const text = (name: string) => ({
+      name,
+      sql: 'select 1 as one',
+      note: `Why ${name}`,
+      columns: {},
     })
+    expect(api.startModel).toHaveBeenCalledWith({
+      data: {
+        env: 'prod',
+        ...text('a'),
+        origin: 'a suggestion',
+        also: [text('c')],
+        left_out: [text('b')],
+        into: undefined,
+      },
+    })
+    expect(api.settleSuggestions).toHaveBeenCalledWith({
+      data: { env: 'prod', id: 'a1', items: ['a', 'b', 'c'], change: 'a-1' },
+    })
+    expect(api.runChange).toHaveBeenCalledWith({
+      data: { env: 'prod', id: 'a-1', what: 'try' },
+    })
+  })
 
-    cleanup()
+  it('adds one to a change that is open', async () => {
+    api.getSuggestions.mockResolvedValue({ items: [round()] })
+    api.startModel.mockResolvedValue({ id: 'sales-1', left_out: [] })
+    api.getChanges.mockResolvedValue({ items: [open], total: 1 })
+    render(<Models />)
+    await userEvent.click(
+      await screen.findByRole('checkbox', {
+        name: 'Together with A change to sales',
+      }),
+    )
+    await userEvent.click(screen.getByRole('checkbox', { name: 'a' }))
+    await userEvent.click(screen.getByRole('button', { name: /change$/ }))
+    await waitFor(() => expect(navigate).toHaveBeenCalled())
+    expect(api.startModel.mock.calls[0][0].data).toMatchObject({
+      name: 'a',
+      into: 'sales-1',
+    })
+  })
+
+  it('leads to the change that one is in', async () => {
+    const settled = [{ item: 'b', change: 'b-1', live: false }]
+    api.getSuggestions.mockResolvedValue({ items: [round({ settled })] })
     render(<Models />)
     expect(await screen.findByText('In a change')).toBeTruthy()
     await userEvent.click(await line(/^b/))
@@ -352,9 +412,7 @@ describe('suggested models', () => {
         .getByRole('link', { name: 'Open its change' })
         .getAttribute('href'),
     ).toBe('/changes/b-1?env=prod')
-    expect(await line(/^a/)).toBeTruthy()
-    await userEvent.click(await line(/^c/))
-    expect(screen.getByRole('button', { name: 'Start a change' })).toBeTruthy()
+    expect(screen.queryByRole('checkbox', { name: 'b' })).toBeNull()
   })
 
   it('puts one aside for good', async () => {

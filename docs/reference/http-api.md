@@ -16,7 +16,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 - `http://localhost:4000/docs` shows the parameters and answers of each one, and lets you try it.
 - The API is alpha: it can still change between releases. The [stability policy](stability-policy.md) has the rules.
 
-## Endpoints (348)
+## Endpoints (351)
 
 ### action-availability
 
@@ -186,11 +186,14 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | --- | --- |
 | `GET /api/v1/changes` | Every change, or those to one model. The one that was touched last is first. |
 | `POST /api/v1/changes` | Keep a new text for a model, or for several at once. The models themselves stay as they are. |
-| `POST /api/v1/changes/new-model` | Keep a query as a new model. Its table is made when the change goes live. |
+| `POST /api/v1/changes/new-model` | Keep queries as new models. Their tables are made when the change goes live. |
 | `GET /api/v1/changes/{change_id}` | One change: its text, its tries, its review and what the host did with it. |
 | `PUT /api/v1/changes/{change_id}` | Change its text or what it is for. |
 | `POST /api/v1/changes/{change_id}/ask` | Ask for a review. |
 | `POST /api/v1/changes/{change_id}/comments` | Write something under it. |
+| `POST /api/v1/changes/{change_id}/leave-out` | Take one model out of a change. It is kept beside it and can come back. |
+| `DELETE /api/v1/changes/{change_id}/left-out/{model}` | Delete a model that was left out. Nothing in the project moves. |
+| `POST /api/v1/changes/{change_id}/left-out/{model}` | Put a model that was left out back in, or start a change with it when this one is finished. |
 | `POST /api/v1/changes/{change_id}/live` | Write its files into the project and build the tables it changes. |
 | `POST /api/v1/changes/{change_id}/review` | Approve exactly this text, or say what has to be different. |
 | `POST /api/v1/changes/{change_id}/throw-away` | Close it without putting it live. Nothing in the project moves. |

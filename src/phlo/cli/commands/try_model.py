@@ -114,6 +114,9 @@ def _runs(record: TryRecord) -> list[str]:
         lines.append(line)
         if asset["error"]:
             lines.extend(f"      {part}" for part in asset["error"].strip().splitlines())
+        if asset["instead"]:
+            named = asset["instead"]
+            lines.append(f"      Did you mean {named['use']} instead of {named['column']}?")
         unsaid = [name for name in asset["failed_checks"] if name not in (asset["error"] or "")]
         lines.extend(f"      test failed: {check}" for check in unsaid)
     if record.partition:
@@ -226,18 +229,23 @@ def _emit(record: TryRecord, samples: dict[str, Any], output_json: bool, **optio
 # -- Commands --------------------------------------------------------------
 
 
-def _run_change(model: str, change_id: str, options: list[str]) -> int:
+def _run_change(change_id: str, options: list[str]) -> int:
     """Run the same try in a copy of the project that has the change in it."""
-    from phlo.changes import copy_of_project, records
+    from phlo.changes import copy_of_project, records, words
     from phlo.config.env import resolve_project_root
 
     root = Path(resolve_project_root(None)).resolve()
     change = records.get(root, change_id)
+    models = words.models_to_build(change)
+    if not models:
+        raise user_error(
+            f"{change.id} only says something about tables, so there is nothing to try"
+        )
     held = f"{change.id}@{change.digest}"
     with copy_of_project.with_change(root, change) as copy:
         # A process of its own, because this one has read the real files.
         return subprocess.run(
-            [sys.executable, "-m", "phlo", "try", "run", model, "--local", "--holds", held]
+            [sys.executable, "-m", "phlo", "try", "run", *models, "--local", "--holds", held]
             + options,
             cwd=copy,
             env=copy_of_project.environment(root, copy, os.environ),
@@ -246,7 +254,7 @@ def _run_change(model: str, change_id: str, options: list[str]) -> int:
 
 
 def _run_local(
-    model: str,
+    models: tuple[str, ...],
     partition: str | None,
     key: tuple[str, ...],
     output_json: bool,
@@ -266,13 +274,13 @@ def _run_local(
     _discover()
     get_active_orchestrator().load_user_workflows()
     assets = get_capability_registry().list("asset")
-    plan = plan_try(assets, model)
+    plan = plan_try(assets, *models)
     if dry_run:
         return _say_plan(plan, output_json)
-    downstream = len(plan.assets) - 1
+    downstream = len(plan.assets) - len(plan.models)
     others = f" and {downstream} model{'' if downstream == 1 else 's'} downstream"
     say(
-        f"Trying {plan.model}{others if downstream else ''}"
+        f"Trying {', '.join(plan.models)}{others if downstream else ''}"
         + (f", for {partition}" if partition else "")
     )
     say("Live tables are not changed by this run.")
@@ -298,7 +306,7 @@ def _say_plan(plan: TryPlan, output_json: bool) -> int:
         click.echo(
             json_envelope(
                 data={
-                    "model": plan.model,
+                    "models": list(plan.models),
                     "assets": plan.keys,
                     "left_out": list(plan.not_run),
                 }
@@ -312,7 +320,7 @@ def _say_plan(plan: TryPlan, output_json: bool) -> int:
 
 
 @try_group.command("run", cls=PhloCommand)
-@click.argument("model")
+@click.argument("models", metavar="[MODEL]...", nargs=-1)
 @click.option(
     "--partition", help="Partition to build (default: the latest complete day of a daily model)."
 )
@@ -325,7 +333,7 @@ def _say_plan(plan: TryPlan, output_json: bool) -> int:
 @click.option(
     "--change",
     metavar="CHANGE",
-    help="Try a change made in Observatory, without writing it to the project's files.",
+    help="Try all of a change made in Observatory, without writing it to the project's files.",
 )
 @click.option("--dry-run", is_flag=True, help="Only name what would be built.")
 @click.option("--holds", hidden=True, help="The change these files hold, and its digest.")
@@ -334,7 +342,7 @@ def _say_plan(plan: TryPlan, output_json: bool) -> int:
 @require_mutation_authorization("try.run")
 @starts_runs
 def run_cmd(
-    model: str,
+    models: tuple[str, ...],
     partition: str | None,
     key: tuple[str, ...],
     change: str | None,
@@ -354,8 +362,12 @@ def run_cmd(
       phlo try run orders_clean
       phlo try run orders_clean --partition 2026-12-21
       phlo try run daily_revenue --key day --key country
-      phlo try run orders_clean --change orders_clean-1
+      phlo try run --change orders_clean-1
     """
+    if bool(models) == bool(change):
+        raise click.UsageError("Name the models to try, or a change with --change.")
+    if key and len(models) != 1:
+        raise click.UsageError("--key is about one model, so name just that one.")
     options = ["--partition", partition] if partition else []
     for column in key:
         options += ["--key", column]
@@ -363,10 +375,10 @@ def run_cmd(
 
     def run() -> int:
         if change:
-            return _run_change(model, change, [*options, *(["--json"] if output_json else [])])
-        return _run_local(model, partition, key, output_json, held=holds, dry_run=dry_run)
+            return _run_change(change, [*options, *(["--json"] if output_json else [])])
+        return _run_local(models, partition, key, output_json, held=holds, dry_run=dry_run)
 
-    child = ["run", model, *options, *(["--change", change] if change else [])]
+    child = ["run", *models, *options, *(["--change", change] if change else [])]
     _dispatch(child, local, output_json, run)
 
 

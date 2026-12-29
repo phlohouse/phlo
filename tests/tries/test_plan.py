@@ -48,3 +48,18 @@ def test_a_short_name_finds_a_namespaced_asset_but_never_guesses_between_two() -
         plan_try([model("shop.clean"), model("web.clean")], "clean")
     with pytest.raises(PhloConfigError, match="no asset called 'nope'"):
         plan_try([model("clean")], "nope")
+
+
+def test_several_models_are_planned_as_one_try() -> None:
+    assets = [
+        model("totals", "daily", "refunds"),
+        model("refunds", "source"),
+        model("daily", "source"),
+        model("other", "source"),
+    ]
+
+    plan = plan_try(assets, "daily", "refunds", "daily")
+
+    assert plan.models == ("daily", "refunds")
+    assert sorted(plan.keys[:2]) == ["daily", "refunds"]
+    assert plan.keys[2:] == ["totals"]

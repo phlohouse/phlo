@@ -13,6 +13,7 @@ import difflib
 import json
 import subprocess
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -27,7 +28,7 @@ from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 
 if TYPE_CHECKING:
-    from phlo.changes.records import Change, ChangedFile, Outcome, PutLive
+    from phlo.changes.records import Change, ChangedFile, Outcome, PutLive, Step
 
 logger = get_logger(__name__)
 
@@ -100,7 +101,7 @@ def _what_to_build(root: Path, change: Change) -> tuple[list[str], list[str]]:
         if (tried.change, tried.digest) == (change.id, change.digest) and tried.assets:
             return [asset["key"] for asset in tried.assets], tried.not_run
     click.echo("Checking that the project loads with the change in it", err=True)
-    code, answer = _phlo("try", "run", change.model, "--change", change.id, "--dry-run")
+    code, answer = _phlo("try", "run", "--change", change.id, "--dry-run")
     if code:
         raise PhloConfigError(
             message=f"{change.id} cannot go live",
@@ -127,23 +128,29 @@ def _without_turned_off(
 
 def _build(root: Path, outcome: Outcome, step: PutLive, *, build: bool) -> None:
     """Load the files where the runs are, build the tables, and write down how it went."""
-    from phlo.changes import records, words
+    from phlo.changes import records, steps, words
 
     step.build, step.said = "failed", "It was cut off before the tables were built."
     try:
         # What phlo reads itself is there at once, but for what schedules leave out.
-        if any(
-            not words.only_for_phlo(file) or words.turns_on_or_off(file)
-            for file in outcome.live.files
-        ):
-            reload_orchestrator()
+        if any(not words.only_for_phlo(file) or words.turns_on_or_off(file) for file in step.files):
+            with steps.step(step.steps, "Loaded the project again"):
+                reload_orchestrator()
         if build and step.assets:
             step.assets, step.left_out = _without_turned_off(root, step.assets, step.left_out)
         if build and step.assets:
-            click.echo(f"Building {len(step.assets)} tables", err=True)
-            code, answer = _phlo("materialize", "--select", ",".join(step.assets))
-            if code:
-                raise PhloConfigError(message=_errors(answer, "The tables could not be built"))
+            many = "1 table" if len(step.assets) == 1 else f"{len(step.assets)} tables"
+            click.echo(f"Building {many}", err=True)
+            begun = datetime.now(UTC)
+            try:
+                with steps.step(step.steps, f"Built {many}"):
+                    code, answer = _phlo("materialize", "--select", ",".join(step.assets))
+                    if code:
+                        raise PhloConfigError(
+                            message=_errors(answer, "The tables could not be built")
+                        )
+            finally:
+                step.tables = steps.built(root, step.assets, begun)
         step.build, step.said = "done", None
     except PhloConfigError as exc:
         step.said = exc.message
@@ -168,7 +175,14 @@ def _answer(outcome: Outcome, step: PutLive, done: str, output_json: bool) -> No
     failed = step.build == "failed"
     if output_json:
         text = json_envelope(
-            data=outcome.model_dump(mode="json", exclude={"live": {"files"}, "undone": {"files"}}),
+            data=outcome.model_dump(
+                mode="json",
+                exclude={
+                    "live": {"files"},
+                    "undone": {"files"},
+                    "undone_models": {"__all__": {"files"}},
+                },
+            ),
             status="error" if failed else "success",
             errors=[step.said or "the tables could not be built"] if failed else None,
             reason_code="build_failed" if failed else None,
@@ -202,7 +216,8 @@ def list_cmd(output_json: bool) -> None:
             {
                 "changes": [
                     {
-                        **change.model_dump(mode="json", include={"id", "model", "note", "by"}),
+                        **change.model_dump(mode="json", include={"id", "note", "by"}),
+                        "models": change.models,
                         "state": state,
                         "updated_at": change.updated_at.isoformat(),
                     }
@@ -247,6 +262,10 @@ def show_cmd(change_id: str, output_json: bool) -> None:
     click.echo(f"{change.id} by {change.by}: {_WORDS[state]}")
     if change.note:
         click.echo(change.note)
+    if change.left_out:
+        click.echo("Left out: " + ", ".join(item.model for item in change.left_out))
+    if outcome and outcome.undone_models and not outcome.undone:
+        click.echo("Undone alone: " + ", ".join(outcome.undone_models))
     for file in change.files:
         lines = difflib.unified_diff(
             (file.before or "").splitlines(),
@@ -275,25 +294,32 @@ def live_cmd(change_id: str, no_build: bool, yes: bool, output_json: bool) -> No
       phlo change live orders_clean-1
       phlo change live orders_clean-1 --no-build
     """
-    from phlo.changes import live, records
+    from phlo.changes import live, records, steps
     from phlo.config.project import load_project_model
 
     root = _root()
     change = records.get(root, change_id)
+    took: list[Step] = []
     required = load_project_model(root).changes.review == "required"
     live.check_ready(root, change, review_required=required)
-    assets, left_out = _what_to_build(root, change)
+    with steps.step(took, "Checked the project with the change in it"):
+        assets, left_out = _what_to_build(root, change)
     if not yes and not output_json:
         click.echo("Files:  " + ", ".join(file.path for file in change.files))
         click.echo("Builds: " + ("nothing now" if no_build or not assets else ", ".join(assets)))
     confirm_action(f"Put {change.id} live?", yes=yes, abort=True)
     # The files may have changed while the project was checked or the question was open.
     live.check_ready(root, change, review_required=required)
-    outcome = live.put_live(root, change, by=_who(root))
+    many = "1 file" if len(change.files) == 1 else f"{len(change.files)} files"
+    with steps.step(took, f"Wrote {many}"):
+        outcome = live.put_live(root, change, by=_who(root))
     outcome.live.assets, outcome.live.left_out = assets, left_out
+    outcome.live.steps = took
     records.keep(root, outcome)
     logger.info("change_put_live", change=change.id, by=outcome.live.by)
-    subject = change.note.splitlines()[0] if change.note else f"Change {change.model}"
+    subject = (
+        change.note.splitlines()[0] if change.note else f"Change {', '.join(change.models)}"[:200]
+    )
     _commit(root, outcome, outcome.live, change.files, f"{subject}\n\nChange {change.id}")
     _build(root, outcome, outcome.live, build=not no_build)
     _answer(
@@ -306,34 +332,79 @@ def live_cmd(change_id: str, no_build: bool, yes: bool, output_json: bool) -> No
 
 @change_group.command("undo", cls=PhloCommand)
 @click.argument("change_id", metavar="CHANGE")
+@click.option("--model", help="Undo only this model of the change. The rest stays live.")
 @click.option("--no-build", is_flag=True, help="Write the files, and build at the next run.")
 @click.option("--yes", "-y", is_flag=True, help="Do not ask first.")
 @json_option
 @require_mutation_authorization("change.undo")
-def undo_cmd(change_id: str, no_build: bool, yes: bool, output_json: bool) -> None:
+def undo_cmd(
+    change_id: str, model: str | None, no_build: bool, yes: bool, output_json: bool
+) -> None:
     """Write back what the files said before a change, and build the tables again.
 
     \b
     Examples:
       phlo change undo orders_clean-1
+      phlo change undo sales_by_month-1 --model returns_by_product
     """
     from phlo.changes import live, records
 
     root = _root()
-    outcome = live.check_undo(root, records.outcome(root, change_id), change_id)
-    if not yes and not output_json:
-        click.echo("Files: " + ", ".join(file.path for file in outcome.live.files))
-    confirm_action(f"Undo {change_id}?", yes=yes, abort=True)
-    outcome = live.undo(root, live.check_undo(root, outcome, change_id), by=_who(root))
-    step = outcome.undone
-    if step is None:
-        raise AssertionError("undo() says when it was undone")
+    outcome = live.check_undo(root, records.outcome(root, change_id), change_id, model)
+    files = [file for file in outcome.still_live if model is None or file.model == model]
     # A table that only the change made has no model any more.
-    new = {Path(file.path).stem for file in outcome.live.files if file.before is None}
-    step.assets = [
-        key for key in outcome.live.assets if key.replace("/", ".").split(".")[-1] not in new
-    ]
-    logger.info("change_undone", change=change_id, by=step.by)
-    _commit(root, outcome, step, outcome.live.files, f"Undo change {change_id}")
+    gone = {
+        Path(file.path).stem for file in files if file.before is None and file.path.endswith(".sql")
+    }
+    if gone:
+        _refuse_when_read(
+            change_id, {_plain(key) for key in outcome.live.assets if _short(key) in gone}
+        )
+    if not yes and not output_json:
+        click.echo("Files: " + ", ".join(file.path for file in files))
+    what = f"{model} of {change_id}" if model else change_id
+    confirm_action(f"Undo {what}?", yes=yes, abort=True)
+    outcome = live.check_undo(root, outcome, change_id, model)
+    step = live.undo(root, outcome, by=_who(root), model=model)
+    step.assets = _to_build_after(outcome, step, gone)
+    logger.info("change_undone", change=change_id, model=model, by=step.by)
+    _commit(root, outcome, step, files, f"Undo {what}")
     _build(root, outcome, step, build=not no_build)
-    _answer(outcome, step, f"{change_id} is undone.", output_json)
+    _answer(outcome, step, f"{what} is undone.", output_json)
+
+
+def _plain(key: str) -> str:
+    return key.replace("/", ".")
+
+
+def _short(key: str) -> str:
+    return _plain(key).split(".")[-1]
+
+
+def _refuse_when_read(change_id: str, gone: set[str]) -> None:
+    """A model that something else reads by now cannot go: the project would not load."""
+    from phlo.cli.commands.assets import known_assets
+
+    readers = {
+        _plain(row["asset"])
+        for row in known_assets()
+        if any(_plain(read) in gone for read in row["reads"])
+    } - gone
+    if readers:
+        raise PhloConfigError(
+            message=f"{change_id} cannot be undone",
+            suggestions=[f"{', '.join(sorted(readers))} is built from it, so change that first"],
+        )
+
+
+def _to_build_after(outcome: Outcome, step: PutLive, gone: set[str]) -> list[str]:
+    """The tables to build again: none that lost its model, and none for new models alone."""
+    if all(file.before is None for file in step.files):
+        return []
+    away = gone | {
+        Path(file.path).stem
+        for done in outcome.undone_models.values()
+        for file in done.files
+        if file.before is None
+    }
+    return [key for key in outcome.live.assets if _short(key) not in away]

@@ -63,6 +63,7 @@ const aTry = () => ({
     error: null,
     reason: null,
     failed_checks: [],
+    fix: null,
   })),
   left_out: [],
   tables: [table(model, 0), table(downstream, 3)],
@@ -77,6 +78,16 @@ const step = () => ({
   build: 'done',
   said: null,
   commit: null,
+  steps: [
+    { name: 'Wrote 1 file', seconds: 0.1, failed: false, said: '' },
+    { name: 'Built 2 tables', seconds: 2.4, failed: false, said: '' },
+  ],
+  tables: [model, downstream].map((name) => ({
+    name,
+    seconds: 1.2,
+    failed: false,
+    said: '',
+  })),
 })
 
 /** Answers about the project's models. Each fixture has its own change. */
@@ -88,6 +99,16 @@ export function modelAnswers() {
     return {
       id: changeId,
       model,
+      models: [
+        {
+          model,
+          new: false,
+          builds: true,
+          added: 1,
+          removed: 1,
+          undone: Boolean(undone),
+        },
+      ],
       note: '',
       by: 'sam',
       mine: true,
@@ -105,6 +126,7 @@ export function modelAnswers() {
       contents: [
         {
           path,
+          model,
           before: live,
           content: sql,
           added: 1,
@@ -112,12 +134,14 @@ export function modelAnswers() {
           moved: false,
         },
       ],
+      left_out: [],
       asked: null,
       decision: null,
       comments: [],
       tries: tried ? [aTry()] : [],
       live: isLive ? step() : null,
       undone: undone ? step() : null,
+      undone_models: {},
       job: last ? { ...job(last), lines: [] } : null,
       review_required: false,
       cannot_approve: null,
