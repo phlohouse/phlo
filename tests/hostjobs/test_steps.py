@@ -266,6 +266,7 @@ def _work(root: Path, meanwhile) -> None:
         helper._stop_asked()
         if not helper._running and not list(store.requests(root)):
             return
+        # reason: a real command works meanwhile, and says nothing when it is over.
         time.sleep(0.02)
     raise AssertionError("The helper did not finish.")
 
@@ -323,6 +324,7 @@ def test_past_the_point_of_no_return_ctrl_c_does_nothing(noted: Path) -> None:
     def interrupt() -> None:
         until = time.monotonic() + 10
         while steps.read(noted).may_stop and time.monotonic() < until:
+            # reason: only the file of the other process says how far that is.
             time.sleep(0.02)
         process.send_signal(signal.SIGINT)
 
