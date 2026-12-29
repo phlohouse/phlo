@@ -120,6 +120,26 @@ def test_compose_says_how_each_service_is_and_what_is_downloaded(
     assert (read.fetched_bytes, read.fetching_bytes) == (45_500_000, 60_000_000)
 
 
+def test_a_compose_that_says_no_sizes_still_says_what_is_there(
+    noted: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(steps, "_FETCHED_EVERY", 0)
+    lines = steps.ComposeLines("shop")
+    # What Compose 5.8.1 printed.
+    for line in (
+        " f55179448640 Pulling fs layer 0B",
+        " 4f4fb700ef54 Download complete 0B",
+        " f55179448640 Downloading 1.049MB",
+        " f55179448640 Downloading 12.42MB",
+        " f55179448640 Download complete 0B",
+    ):
+        lines.read(line)
+    read = steps.read(noted)
+    assert (read.fetched_bytes, read.fetching_bytes) == (12_420_000, None)
+    lines.read(" Container shop-db-1 Creating ")
+    assert steps.read(noted).fetched_bytes is None
+
+
 def test_a_followed_command_gives_what_subprocess_gives(noted: Path) -> None:
     says = (
         "import sys; print('out'); print(' Container a-b-1  Healthy', file=sys.stderr); sys.exit(3)"

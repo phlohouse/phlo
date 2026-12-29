@@ -117,7 +117,7 @@ def no_way_back() -> None:
 _CONTAINER = re.compile(r"^\s*(?:[✔✘⠿]\s+)?Container\s+(\S+)\s+([A-Z][a-z]+)")
 _LAYER = re.compile(
     r"^\s*([0-9a-f]{12})\s+(Downloading|Download complete|Pull complete)"
-    r"(?:\s+\[[^\]]*\])?(?:\s+([\d.]+)\s*([kKMG]?B)/([\d.]+)\s*([kKMG]?B))?"
+    r"(?:\s+\[[^\]]*\])?(?:\s+([\d.]+)\s*([kKMG]?B)(?:/([\d.]+)\s*([kKMG]?B))?)?"
 )
 _SIZES = {"B": 1, "KB": 10**3, "MB": 10**6, "GB": 10**9}
 _STATES: Mapping[str, ServiceState] = {
@@ -141,7 +141,7 @@ class ComposeLines:
 
     def __init__(self, project: str | None) -> None:
         self._prefix = f"{project}-" if project else ""
-        self._layers: dict[str, tuple[float, float]] = {}
+        self._layers: dict[str, tuple[float, float | None]] = {}
         self._said_at = float("-inf")
 
     def read(self, line: str) -> None:
@@ -155,19 +155,25 @@ class ComposeLines:
         return re.sub(r"-\d+$", "", container.removeprefix(self._prefix))
 
     def _layer(self, found: re.Match[str]) -> None:
+        # A newer Compose says how much of a layer is there, and no longer how large it is.
         layer, doing = found[1], found[2]
-        whole = self._layers.get(layer, (0.0, 0.0))[1]
-        if doing != "Downloading":
-            self._layers[layer] = (whole, whole)
-        elif found[3]:
-            whole = float(found[5]) * _SIZES[found[6].upper()]
-            self._layers[layer] = (float(found[3]) * _SIZES[found[4].upper()], whole)
-        whole_of_all = sum(size for _, size in self._layers.values())
-        done = sum(size for size, _ in self._layers.values())
+        there, whole = self._layers.get(layer, (0.0, None))
+        if doing == "Downloading":
+            there = float(found[3]) * _SIZES[found[4].upper()] if found[3] else there
+            whole = float(found[5]) * _SIZES[found[6].upper()] if found[5] else whole
+        else:
+            # One so small that nothing was said about it before does not count.
+            whole = whole if there else 0.0
+            there = there if whole is None else whole
+        self._layers[layer] = (there, whole)
+        done = sum(there for there, _ in self._layers.values())
+        sizes = [whole for _, whole in self._layers.values() if whole is not None]
+        total = sum(sizes) if len(sizes) == len(self._layers) else None
         now = time.monotonic()
-        if whole_of_all and (now - self._said_at >= _FETCHED_EVERY or done >= whole_of_all):
+        over = doing != "Downloading" and total in (None, done)
+        if done and (over or now - self._said_at >= _FETCHED_EVERY):
             self._said_at = now
-            _note("fetched", done=int(done), total=int(whole_of_all))
+            _note("fetched", done=int(done), total=None if total is None else int(total))
 
 
 def _project_of(argv: Sequence[str]) -> str | None:
@@ -294,6 +300,9 @@ def _apply(progress: Progress, event: dict[str, Any], planned: list[str]) -> Non
             others = [item for item in progress.services if item.name != event["name"]]
             seen = ServiceNow(name=event["name"], state=event["state"], at=at)
             progress.services = sorted([*others, seen], key=lambda item: item.name)
+            if seen.state == "starting":
+                # Compose starts nothing before it has all images.
+                progress.fetched_bytes = progress.fetching_bytes = None
         case "fetched":
             progress.fetched_bytes, progress.fetching_bytes = event["done"], event["total"]
         case "may_stop":
