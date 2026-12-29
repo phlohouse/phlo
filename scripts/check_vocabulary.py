@@ -45,7 +45,6 @@ EXEMPT = (
     "docs/contributing/agent-automation.md",
     "docs/contributing/ci.md",
     "docs/contributing/domain-vocabulary.md",
-    "docs/getting-started/install.md",
     "docs/guides/upgrade-phlo.md",
     "docs/reference/cli.md",
     "docs/reference/http-api.md",
