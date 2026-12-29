@@ -1,16 +1,21 @@
 /** Starts, stops or restarts a service from any page that shows one. */
 import * as React from 'react'
-import { useRouter } from '@tanstack/react-router'
-import { HostChangeDialog } from '@/components/host/change-dialog'
+import { StartChange } from '@/components/host/start-change'
 import { stoppedNeedsOf, upWithout } from '@/lib/services'
 import { are, listed } from '@/lib/words'
-import type { HostChange } from '@/components/host/change-dialog'
+import type { Change } from '@/components/host/change-dialog'
 import type { HostJobs } from '@/lib/data/api/host'
 import type { Env } from '@/lib/data/types'
 import type { ServiceNow } from '@/lib/services'
 
 export type ServiceChange = 'start' | 'stop' | 'restart'
-type Say = (id: string, all: Array<ServiceNow>) => HostChange
+/** `from` is the button, and the question stands under it. */
+export type OnServiceChange = (
+  what: ServiceChange,
+  id: string,
+  from: Element,
+) => void
+type Say = (id: string, all: Array<ServiceNow>) => Change
 
 const DATA = 'Your data, settings and passwords.'
 const OTHERS = 'The other services keep on.'
@@ -32,8 +37,6 @@ const start: Say = (id, all) => {
     stays: [DATA, OTHERS],
     command: `phlo services start --service ${id}`,
     action: `Start ${id}`,
-    doing: `Starting ${id}`,
-    done: `${id} started. The list shows how it is doing.`,
   }
 }
 
@@ -53,8 +56,6 @@ const stop: Say = (id, all) => {
     stays: [DATA, users.length ? 'No other service is stopped.' : OTHERS],
     command: `phlo services stop --service ${id}`,
     action: `Stop ${id}`,
-    doing: `Stopping ${id}`,
-    done: `${id} is stopped. Start it again from the same place.`,
   }
 }
 
@@ -69,41 +70,36 @@ const restart: Say = (id) => ({
   stays: [DATA, OTHERS],
   command: `phlo services restart --service ${id}`,
   action: `Restart ${id}`,
-  doing: `Restarting ${id}`,
-  done: `${id} restarted. The list shows how it is doing.`,
 })
 
 const says: Record<ServiceChange, Say> = { start, stop, restart }
 
 /**
- * The dialog that changes a service, and how to open it. While it is open the
- * page must not read itself again: a restart can take the API away, and the
- * page would go with it.
+ * The question before a service changes, and how to ask it. The page keeps still
+ * meanwhile, so that the button it stands under stays where it is.
  */
 export function useServiceChange(
   env: Env,
   host: HostJobs | null,
   all: Array<ServiceNow>,
 ) {
-  const router = useRouter()
   // As it was when someone asked: the list changes while the dialog is open.
-  const [change, setChange] = React.useState<HostChange | null>(null)
-  const ask = (what: ServiceChange, id: string) =>
-    setChange(says[what](id, all))
+  const [asked, setAsked] = React.useState<{
+    change: Change
+    from: Element
+  } | null>(null)
+  const ask: OnServiceChange = (what, id, from) =>
+    setAsked({ change: says[what](id, all), from })
   return {
-    going: change !== null,
+    asking: asked !== null,
     // Only someone who may ask the computer for things gets its jobs.
     onChange: host ? ask : null,
-    dialog: change ? (
-      <HostChangeDialog
+    question: asked ? (
+      <StartChange
         env={env}
-        change={change}
+        {...asked}
         helperRuns={host?.helper.running ?? false}
-        onClose={() => {
-          setChange(null)
-          void router.invalidate()
-        }}
-        onDone={() => void router.invalidate()}
+        onClose={() => setAsked(null)}
       />
     ) : null,
   }

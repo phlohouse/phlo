@@ -20,6 +20,7 @@ from phlo.backup.engine import (
     replace_postgres_data,
     resolve_backup,
     restore_backup,
+    steps_of_backup,
     verify_backup,
 )
 from phlo.backup.stack import StackError
@@ -36,5 +37,6 @@ __all__ = [
     "replace_postgres_data",
     "resolve_backup",
     "restore_backup",
+    "steps_of_backup",
     "verify_backup",
 ]

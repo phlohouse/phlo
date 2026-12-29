@@ -18,6 +18,7 @@ from typing import Any, Protocol
 from phlo.backup import engine, project_files
 from phlo.backup.errors import BackupError
 from phlo.backup.table_copy import EXPORTS, FOLDER
+from phlo.hostjobs import steps
 
 Progress = Callable[[str], None]
 Run = Callable[[Sequence[str]], "subprocess.CompletedProcess[str]"]
@@ -128,6 +129,7 @@ def _opened(
             copy.open(set_dir, manifest["parts"], progress)
             yield
         finally:
+            steps.step("Take the copy away")
             progress("Removing the copy of the backup")
             copy.close()
 
@@ -173,12 +175,14 @@ def restore_tables(
     check_targets(run, tables, as_name)
     names = [part for table in tables for part in ("--table", table)]
     with _opened(project_dir, set_dir, manifest, copy, progress):
+        steps.step("Read it from the backup")
         progress(f"Reading {', '.join(tables)} from the backup")
         found = answer(
             copy.run(["phlo", "backup", EXPORT_COMMAND, *names]), "read the backup's tables"
         )
         if found["missing"]:
             raise BackupError(_not_there(set_dir, found["missing"]))
+        steps.step("Write it to the lakehouse")
         progress(f"Writing {as_name or ', '.join(tables)}")
         renamed = ["--as", as_name] if as_name else []
         done = run(["phlo", "backup", IMPORT_COMMAND, *renamed])

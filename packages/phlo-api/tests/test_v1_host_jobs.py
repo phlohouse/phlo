@@ -30,6 +30,14 @@ def root(monkeypatch, tmp_path):
     return tmp_path
 
 
+def test_as_many_requests_as_someone_asks_for(root):
+    for _ in range(60):
+        job = store.ask(root, "services.restart", ASK["details"], "ada")
+        store.keep(root, job.model_copy(update={"state": "done"}))
+    items = authenticated_client("admin").get("/api/v1/host-jobs?limit=60").json()["items"]
+    assert len(items) == 60
+
+
 def test_a_request_waits_for_the_host_and_then_shows_its_answer(root):
     client = authenticated_client("admin")
     _helper(root)

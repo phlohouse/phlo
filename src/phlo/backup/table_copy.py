@@ -30,6 +30,7 @@ from phlo.backup.stack import project_name as stack_project_name
 from phlo.cache_folders import is_cache
 from phlo.config.layout import env_defaults_path
 from phlo.config.project_secrets import project_env_values, render_dotenv
+from phlo.hostjobs import steps
 from phlo.infrastructure.container_backend import required_variables
 from phlo.logging import get_logger
 
@@ -499,6 +500,7 @@ class StackCopy:
 
         stack = self._stack = self._open_stack()
         refuse_shared_volumes(self.name, stack.model(), self.live.model())
+        steps.step("Open the backup beside the project")
         progress("Opening the backup beside the project, with databases and volumes of its own")
         stack.up([POSTGRES_SERVICE])
         # What these say would read as if it happened to the project.

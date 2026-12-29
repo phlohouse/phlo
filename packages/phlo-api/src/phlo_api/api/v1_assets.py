@@ -3686,6 +3686,7 @@ async def v1_asset_backfill(
         "environment": env,
         "phlo/ref": target.nessie_ref,
         "phlo/job": payload.job_name,
+        "phlo/actor": auth["subject"],
         "phlo/selection": payload.selection,
     }
 

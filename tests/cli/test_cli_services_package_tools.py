@@ -16,6 +16,7 @@ from phlo.cli.commands.services.change_plan import Part
 from phlo.cli.commands.services.remove import remove_cmd
 from phlo.cli.commands.services.tools import tools_of
 from phlo.config.layout import SHARED_LAYOUT_MARKER
+from phlo.hostjobs import steps
 from phlo.plugins import project_install, registry_client
 from phlo.plugins.base.image_build import ImageBuildContribution
 from phlo.plugins.compose import generator, service_files
@@ -211,3 +212,21 @@ def test_a_stack_that_cannot_be_set_up_again_leaves_the_project_as_it_was(
     assert failed.exit_code != 0 and "two packages contribute the same" in failed.output
     assert {path: path.read_bytes() for path in files} == files
     assert commands == []
+
+
+def test_a_page_can_follow_its_steps(project: _Project, monkeypatch: pytest.MonkeyPatch) -> None:
+    noted = project.root / "job.steps"
+    monkeypatch.setenv(steps.STEPS_ENV, str(noted))
+    monkeypatch.delenv(steps.WHOSE_ENV, raising=False)
+    monkeypatch.setattr(steps, "_at_hand", None)
+    for command, name in ((add_cmd, "Install its package"), (remove_cmd, "Take its package out")):
+        assert (
+            _run(command, "fivetran", *(["--yes"] if command is remove_cmd else [])).exit_code == 0
+        )
+        said = steps.read(noted)
+        assert [step.name for step in said.steps] == [name]
+        # What the restart itself does is not run here.
+        assert said.coming == ["Stop the services", "Start the services"]
+        monkeypatch.delenv(steps.WHOSE_ENV, raising=False)
+        monkeypatch.setattr(steps, "_at_hand", None)
+        noted.unlink()

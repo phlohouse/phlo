@@ -1,6 +1,7 @@
 /** Asks the lakehouse's computer for something and follows it to the end. */
 import * as React from 'react'
 import { askHost, getHostJob, isOver } from '@/lib/data/api/host'
+import { lookAtWork, wasShown } from './use-work'
 import { errorWords } from './words'
 import type { HostJob, HostJobWithLines } from '@/lib/data/api/host'
 import type { Env } from '@/lib/data/types'
@@ -33,6 +34,7 @@ export function useHostJob(env: Env, onOver?: (job: HostJob) => void) {
         setAway(false)
         setJob(now)
         if (isOver(now)) {
+          wasShown(env, id)
           over.current?.(now)
           return
         }
@@ -46,6 +48,8 @@ export function useHostJob(env: Env, onOver?: (job: HostJob) => void) {
     return () => {
       gone = true
       window.clearTimeout(timer)
+      // Where nobody follows it any more, the bar does.
+      lookAtWork()
     }
   }, [env, id])
 

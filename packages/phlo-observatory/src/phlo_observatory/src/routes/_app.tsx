@@ -23,6 +23,7 @@ import {
   MobileTopBar,
 } from '@/components/phlo/mobile-nav'
 import { CommandPaletteProvider } from '@/components/phlo/command-palette'
+import { WorkBar } from '@/components/work/bar'
 import { TerminalDock } from '@/components/terminal/dock'
 import { TerminalsProvider } from '@/components/terminal/terminals'
 import { ActionAvailabilityProvider } from '@/components/phlo/action-availability'
@@ -233,6 +234,7 @@ function Frame({
             <MobileAreaPages env={env} menu={menu} />
           </>
         }
+        foot={<WorkBar env={env} />}
         bottom={<MobileTabBar env={env} menu={menu} badges={badges} />}
       >
         {panelErrors.length ? (
@@ -254,7 +256,7 @@ function Frame({
             </div>
           </Fold>
         ) : null}
-        {away ? null : <AwayStrip />}
+        {away ? null : <AwayStrip env={env} />}
         <PaneStage>
           <OpenPage />
         </PaneStage>
@@ -286,10 +288,13 @@ function OpenPage() {
 /** The main panel, with the bars that a phone has above and below it. */
 function PagePart({
   top,
+  foot,
   bottom,
   children,
 }: {
   top: React.ReactNode
+  /** Below whatever page is open. */
+  foot: React.ReactNode
   bottom: React.ReactNode
   children: React.ReactNode
 }) {
@@ -304,6 +309,7 @@ function PagePart({
         className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card outline-none lg:my-2 lg:mr-2 lg:rounded-xl lg:border lg:border-border-card"
       >
         {children}
+        {full ? null : foot}
       </main>
       {bottom}
     </div>

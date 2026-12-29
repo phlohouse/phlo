@@ -28,6 +28,7 @@ import {
 import { Said } from '@/components/ui/notice'
 import { Labelled } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { lookAtWork } from '@/lib/use-work'
 import { quotedName } from './job-name'
 import { allOff } from './jobs'
 import { partitionAsked, updatesWords } from './launch'
@@ -187,6 +188,7 @@ function Launch({
             },
           })
           onDone()
+          lookAtWork()
           await navigate({
             to: '/runs/$runId',
             params: { runId: result.run_id },

@@ -45,6 +45,7 @@ import { useOpenPaths } from '@/lib/panes/context'
 import { SetupDialog, useAssistantChoices } from '@/components/ask/setup'
 import { SqlText } from '@/components/ask/sql-text'
 import { Markdown } from '@/components/notebooks/markdown'
+import { WorkBar } from '@/components/work/bar'
 import { AwayStrip } from '@/components/phlo/away'
 import { PageHeader } from '@/components/phlo/page'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -169,16 +170,7 @@ export function ChatPanel() {
         most: 'calc(100vw - var(--menu-width) - var(--beside, 0px))',
       })}
     >
-      {full ? (
-        <AwayStrip />
-      ) : (
-        <ResizeLine
-          name="chat"
-          label="Width of Ask phlo"
-          sizes="from-left-edge"
-          className="lg:block min-[87.5rem]:-left-[9px]"
-        />
-      )}
+      <Edge env={env} full={full} />
       {state?.chat?.ready ? (
         <Chat key={env} env={env} open={open || full} onClose={close} />
       ) : (
@@ -189,8 +181,23 @@ export function ChatPanel() {
           </div>
         </>
       )}
+      {full ? <WorkBar env={env} /> : null}
     </section>
   ) : null
+}
+
+/** As a page it says when nothing answers. Beside one it can be made wider. */
+function Edge({ env, full }: { env: Env; full: boolean }) {
+  return full ? (
+    <AwayStrip env={env} />
+  ) : (
+    <ResizeLine
+      name="chat"
+      label="Width of Ask phlo"
+      sizes="from-left-edge"
+      className="lg:block min-[87.5rem]:-left-[9px]"
+    />
+  )
 }
 
 /** Why nobody answers here yet, and the way to someone who does. */

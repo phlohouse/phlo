@@ -60,6 +60,7 @@ import { Route as AppSettingsAskedRouteImport } from './routes/_app/settings/ask
 import { Route as AppSettingsAuditLogRouteImport } from './routes/_app/settings/audit-log'
 import { Route as AppUpgradesIndexRouteImport } from './routes/_app/upgrades/index'
 import { Route as AppUpgradesMoveRouteImport } from './routes/_app/upgrades/move'
+import { Route as AppWorkJobIdRouteImport } from './routes/_app/work/$jobId'
 import { Route as AppWorkbooksNewRouteImport } from './routes/_app/workbooks/new'
 import { Route as IoTerminalsIdRouteImport } from './routes/io.terminals.$id'
 import { Route as IoWorkbookEditorSplatRouteImport } from './routes/io.workbook-editor.$'
@@ -332,6 +333,11 @@ const AppUpgradesMoveRoute = AppUpgradesMoveRouteImport.update({
   path: '/upgrades/move',
   getParentRoute: () => AppRoute,
 } as any)
+const AppWorkJobIdRoute = AppWorkJobIdRouteImport.update({
+  id: '/work/$jobId',
+  path: '/work/$jobId',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppWorkbooksNewRoute = AppWorkbooksNewRouteImport.update({
   id: '/workbooks/new',
   path: '/workbooks/new',
@@ -456,6 +462,7 @@ export interface FileRoutesByFullPath {
   '/settings/asked': typeof AppSettingsAskedRoute
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/upgrades/move': typeof AppUpgradesMoveRoute
+  '/work/$jobId': typeof AppWorkJobIdRoute
   '/workbooks/new': typeof AppWorkbooksNewRoute
   '/io/terminals/$id': typeof IoTerminalsIdRoute
   '/io/workbook-editor/$': typeof IoWorkbookEditorSplatRoute
@@ -524,6 +531,7 @@ export interface FileRoutesByTo {
   '/settings/asked': typeof AppSettingsAskedRoute
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/upgrades/move': typeof AppUpgradesMoveRoute
+  '/work/$jobId': typeof AppWorkJobIdRoute
   '/workbooks/new': typeof AppWorkbooksNewRoute
   '/io/terminals/$id': typeof IoTerminalsIdRoute
   '/io/workbook-editor/$': typeof IoWorkbookEditorSplatRoute
@@ -594,6 +602,7 @@ export interface FileRoutesById {
   '/_app/settings/asked': typeof AppSettingsAskedRoute
   '/_app/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/_app/upgrades/move': typeof AppUpgradesMoveRoute
+  '/_app/work/$jobId': typeof AppWorkJobIdRoute
   '/_app/workbooks/new': typeof AppWorkbooksNewRoute
   '/io/terminals/$id': typeof IoTerminalsIdRoute
   '/io/workbook-editor/$': typeof IoWorkbookEditorSplatRoute
@@ -664,6 +673,7 @@ export interface FileRouteTypes {
     | '/settings/asked'
     | '/settings/audit-log'
     | '/upgrades/move'
+    | '/work/$jobId'
     | '/workbooks/new'
     | '/io/terminals/$id'
     | '/io/workbook-editor/$'
@@ -732,6 +742,7 @@ export interface FileRouteTypes {
     | '/settings/asked'
     | '/settings/audit-log'
     | '/upgrades/move'
+    | '/work/$jobId'
     | '/workbooks/new'
     | '/io/terminals/$id'
     | '/io/workbook-editor/$'
@@ -801,6 +812,7 @@ export interface FileRouteTypes {
     | '/_app/settings/asked'
     | '/_app/settings/audit-log'
     | '/_app/upgrades/move'
+    | '/_app/work/$jobId'
     | '/_app/workbooks/new'
     | '/io/terminals/$id'
     | '/io/workbook-editor/$'
@@ -1196,6 +1208,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppUpgradesMoveRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/work/$jobId': {
+      id: '/_app/work/$jobId'
+      path: '/work/$jobId'
+      fullPath: '/work/$jobId'
+      preLoaderRoute: typeof AppWorkJobIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/workbooks/new': {
       id: '/_app/workbooks/new'
       path: '/workbooks/new'
@@ -1351,6 +1370,7 @@ interface AppRouteChildren {
   AppSettingsAskedRoute: typeof AppSettingsAskedRoute
   AppSettingsAuditLogRoute: typeof AppSettingsAuditLogRoute
   AppUpgradesMoveRoute: typeof AppUpgradesMoveRoute
+  AppWorkJobIdRoute: typeof AppWorkJobIdRoute
   AppWorkbooksNewRoute: typeof AppWorkbooksNewRoute
   AppAssetsIndexRoute: typeof AppAssetsIndexRoute
   AppChangesIndexRoute: typeof AppChangesIndexRoute
@@ -1414,6 +1434,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsAskedRoute: AppSettingsAskedRoute,
   AppSettingsAuditLogRoute: AppSettingsAuditLogRoute,
   AppUpgradesMoveRoute: AppUpgradesMoveRoute,
+  AppWorkJobIdRoute: AppWorkJobIdRoute,
   AppWorkbooksNewRoute: AppWorkbooksNewRoute,
   AppAssetsIndexRoute: AppAssetsIndexRoute,
   AppChangesIndexRoute: AppChangesIndexRoute,

@@ -54,6 +54,7 @@ from phlo.config.project import (
     runs_without_containers,
 )
 from phlo.config.project_file import changed_names
+from phlo.hostjobs import steps
 from phlo.logging import get_logger
 from phlo.plugins.compose.beside_processes import never_in_container
 from phlo.plugins.discovery.services import ServiceDiscovery
@@ -314,6 +315,7 @@ def _add_services(
         "started": False,
     }
     before.keep_generated(phlo_dir, stack)
+    steps.step("Put it in the project")
     # Only the changed keys' lines are rewritten, so phlo.yaml keeps its comments.
     try:
         write_settings(Path.cwd(), change.settings)
@@ -349,6 +351,7 @@ def _add_services(
     new = [part.name for part in (*change.prepares, *change.starts) if part.name not in waiting]
     restarts = [part.name for part in change.restarts]
     volumes = project_volumes(project_name)
+    steps.step("Start the services")
     click.echo("Starting newly-added services...")
     as_processes = [name for name in services_to_start if never_in_container(all_services[name])]
     # Added again while it runs: Compose gives it the settings of now.
@@ -357,6 +360,8 @@ def _add_services(
         _start_containers(phlo_dir, asked.profiles, starting, restarts)
         _start_processes(as_processes)
     except NotStarted as exc:
+        steps.went_wrong()
+        steps.step("Put the project back as it was")
         click.echo("Putting the project back as it was...")
         _stop_processes(as_processes)
         remove_containers(phlo_dir, project_name, new)
@@ -369,6 +374,7 @@ def _add_services(
             f"{exc}\nThe project is as it was before.", reason_code="service_not_started"
         ) from exc
     if installed_packages:
+        steps.step("Give the others the new packages")
         restart_project_runtimes(phlo_dir=phlo_dir, project_name=project_name)
     result["started"] = True
     click.echo("Services added and started.")

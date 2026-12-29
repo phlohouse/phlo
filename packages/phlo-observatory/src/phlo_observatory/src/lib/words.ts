@@ -44,6 +44,16 @@ export const sentence = (words: string) =>
 export const teamName = (team: string) =>
   /[^\p{L}\s-]/u.test(team) ? team : sentence(team)
 
+const stageNames: Record<string, string> = {
+  extract: 'Read the source',
+  validate: 'Check the rows',
+  write: 'Write the table',
+  materialize: 'Build the table',
+}
+/** What a run does with one table, step by step. */
+export const stageName = (name: string) =>
+  stageNames[name] ?? teamName(name.replaceAll('_', ' '))
+
 const megabyte = 1024 ** 2
 
 /** 35 MB, or with a limit, 1.2 of 4 GB. */

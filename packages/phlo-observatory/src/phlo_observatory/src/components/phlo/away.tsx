@@ -9,6 +9,8 @@ import { Notice } from '@/components/ui/notice'
 import { answers, useAway, useComesBack } from '@/lib/reach'
 import { clock, useTimeZone } from '@/lib/time'
 import { RunsContext } from '@/lib/use-runs'
+import { useWork } from '@/lib/use-work'
+import type { Env } from '@/lib/data/types'
 import type { Away } from '@/lib/reach'
 
 const names: Record<Away['who'], string> = {
@@ -24,11 +26,13 @@ const StartServices = () => (
 )
 
 /** Above a page that was fine: it stays, and gets no older than it has to. */
-export function AwayStrip() {
+export function AwayStrip({ env }: { env: Env }) {
   const away = useAway()
+  // The bar says that already, while something that was asked for takes them away.
+  const meant = useWork(env)?.items.some(({ over, job }) => job && !over)
   const zone = useTimeZone()
   useComesBack(away !== null)
-  return away ? (
+  return away && !meant ? (
     <Notice
       tone="warn"
       strip

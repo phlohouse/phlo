@@ -61,6 +61,7 @@ from phlo.config.project_file import (
     changed_names,
     read_project_files,
 )
+from phlo.hostjobs import steps
 from phlo.installed_packages import installed_packages
 from phlo.logging import get_logger
 from phlo.plugins.compose.beside_processes import is_job
@@ -331,6 +332,7 @@ def add(names: list[str], *, start_now: bool = True) -> dict[str, object]:
         "started": False,
     }
     before.keep_generated(root / ".phlo", stack)
+    steps.step("Put it in the project")
     # Asked by name, since the project says it has no containers until its first tool is there.
     engine = container_tools.engine() if stack.compose and start_now else None
     volumes = project_volumes(get_project_name(), engine=engine) if engine else None
@@ -352,6 +354,8 @@ def add(names: list[str], *, start_now: bool = True) -> dict[str, object]:
             start(names, restart_others=give_new_settings)
             result["started"] = True
     except (click.ClickException, NotStarted) as exc:
+        steps.went_wrong()
+        steps.step("Put the project back as it was")
         click.echo("Putting the project back as it was...")
         if new := set(processes.running(root)) - already:
             processes.stop(sorted(new))
@@ -595,6 +599,7 @@ def remove(name: str, *, keep_running: bool, yes: bool) -> list[str]:
     if not keep_running:
         processes.stop(going)
     forget_stopped(root, going)
+    steps.step("Take it out of the project")
     write_settings(root, change.settings)
     clear_config_cache()
     if stack.compose or tools:

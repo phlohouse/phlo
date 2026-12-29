@@ -77,7 +77,7 @@ function PasswordsPage() {
       {look && found ? (
         <Listing
           found={found}
-          above={<ListTop look={look} host={host} busy={ask !== null} />}
+          above={<ListTop look={look} host={host} />}
           now={now}
           helperRuns={helperRuns}
           onAsk={setAsk}

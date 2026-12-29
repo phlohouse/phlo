@@ -21,6 +21,7 @@ import { Textarea } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Segmented } from '@/components/ui/toggle-group'
 import { Said } from '@/components/ui/notice'
+import { lookAtWork } from '@/lib/use-work'
 import { MaterializeDialog } from './materialize-dialog'
 import type { Env } from '@/lib/data/types'
 
@@ -29,8 +30,7 @@ type State =
   | { kind: 'pending' }
   | { kind: 'failed'; message: string }
   | {
-      kind: 'accepted'
-      started: boolean
+      kind: 'incomplete'
       message?: string
       runs: Array<string>
     }
@@ -106,7 +106,7 @@ function NamedPartsDialog({
   }
   async function submit(event: React.FormEvent) {
     event.preventDefault()
-    if (submitting.current || state.kind === 'accepted' || !valid) return
+    if (submitting.current || state.kind === 'incomplete' || !valid) return
     submitting.current = true
     setState({ kind: 'pending' })
     try {
@@ -124,13 +124,18 @@ function NamedPartsDialog({
         },
       })
       const runs = result.details?.run_ids ?? []
-      setState({
-        kind: 'accepted',
-        started: result.accepted,
-        message: result.message ?? undefined,
-        runs,
-      })
-      if (result.accepted) onStarted?.(runs)
+      if (result.accepted) {
+        // The bar at the bottom follows it from here.
+        onStarted?.(runs)
+        lookAtWork()
+        again()
+        onClose()
+      } else
+        setState({
+          kind: 'incomplete',
+          message: result.message ?? undefined,
+          runs,
+        })
     } catch (error) {
       setState({ kind: 'failed', message: errorWords(error) })
     } finally {
@@ -158,7 +163,7 @@ function NamedPartsDialog({
             </DialogDescription>
           </DialogHeader>
           <DialogBody>
-            {state.kind === 'accepted' ? (
+            {state.kind === 'incomplete' ? (
               <Outcome state={state} env={env} onAgain={again} />
             ) : (
               <>
@@ -250,7 +255,9 @@ function NamedPartsDialog({
               size="lg"
               className="h-10 sm:h-9"
               disabled={
-                !valid || state.kind === 'pending' || state.kind === 'accepted'
+                !valid ||
+                state.kind === 'pending' ||
+                state.kind === 'incomplete'
               }
             >
               {state.kind === 'pending'
@@ -274,20 +281,14 @@ function Outcome({
   env,
   onAgain,
 }: {
-  state: Extract<State, { kind: 'accepted' }>
+  state: Extract<State, { kind: 'incomplete' }>
   env: Env
   onAgain: () => void
 }) {
   const shown = state.runs.slice(0, LINKS)
   return (
-    <Said
-      tone={state.started ? 'info' : 'bad'}
-      as="div"
-      className="flex flex-col gap-2"
-    >
-      {state.started
-        ? 'It has started. It isn’t done yet: follow it in the runs.'
-        : (state.message ?? 'It did not start.')}
+    <Said tone="bad" as="div" className="flex flex-col gap-2">
+      {state.message ?? 'It did not start.'}
       {shown.map((run) => (
         <Link
           key={run}

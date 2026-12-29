@@ -19,6 +19,7 @@ from phlo.backup import project_files, settings_files
 from phlo.backup.stack import ComposeStack
 from phlo.cache_folders import is_cache
 from phlo.deploy import hold
+from phlo.hostjobs import steps
 
 # How long a backup waits for the runs that someone started in a terminal.
 _WAIT_SECONDS = 1800
@@ -93,6 +94,7 @@ def quiet(
     with hold.no_new_runs(project_dir, wait_seconds=_WAIT_SECONDS, progress=progress):
         running = services.running_services()
         if running:
+            steps.step("Stop the services")
             progress(f"Stopping {', '.join(running)}")
             services.stop(running)
         yield running

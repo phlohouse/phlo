@@ -1102,6 +1102,10 @@ export function startApiFixture({
             state: 'failed',
             duration_seconds: 31,
             attempts: 1,
+            finished_at: null,
+            rows: null,
+            checks_passed: 0,
+            checks_failed: 0,
             stages: [
               { name: 'extract', state: 'failed', duration_seconds: 30 },
               { name: 'write', state: 'not_run', duration_seconds: null },

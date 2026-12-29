@@ -1,6 +1,7 @@
 /** What someone can do about backups: make one, go back to one, plan them, send them away. */
 import * as React from 'react'
 import { HostChangeDialog } from '@/components/host/change-dialog'
+import { StartChange } from '@/components/host/start-change'
 import { CheckLine } from '@/components/ui/checkbox'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -9,13 +10,14 @@ import { becomes, cronFor, dailyAt, isTable, nameBeside } from '@/lib/backups'
 import { getActivityRuns } from '@/lib/data/api/activity'
 import { dayAndClock } from '@/lib/time'
 import { counted, memory } from '@/lib/words'
-import type { HostChange } from '@/components/host/change-dialog'
+import type { Change, HostChange } from '@/components/host/change-dialog'
 import type { Backup, Backups } from '@/lib/data/api/backups'
 import type { Env } from '@/lib/data/types'
 
-export type BackupAsk =
+export type BackupAsk = (
   | { what: 'create' | 'plan' | 'unplan' | 'send' | 'unsend' }
   | { what: 'check' | 'restore' | 'table'; backup: Backup }
+) & { from?: Element }
 
 type Common = {
   env: Env
@@ -37,8 +39,20 @@ export function BackupDialog({ ask, ...common }: Common & { ask: BackupAsk }) {
       return <PlanBackups {...common} />
     case 'send':
       return <SendAway {...common} />
+    case 'unplan':
+      return <Plain change={unplan} {...common} />
+    case 'unsend':
+      return <Plain change={unsend} {...common} />
+    case 'check':
+      return (
+        <Start
+          change={check(ask.backup, common.zone)}
+          from={ask.from}
+          {...common}
+        />
+      )
     default:
-      return <Plain change={plain(ask, common)} {...common} />
+      return <Start change={create(common.found)} from={ask.from} {...common} />
   }
 }
 
@@ -51,51 +65,58 @@ function Plain({
   return <HostChangeDialog change={change} {...common} />
 }
 
-function plain(ask: BackupAsk, { found, zone }: Common): HostChange {
-  switch (ask.what) {
-    case 'check':
-      return {
-        kind: 'backups.check',
-        details: { backup: ask.backup.backup_id },
-        title: `Check the backup of ${taken(ask.backup, zone)}`,
-        changes: [
-          'Nothing. phlo reads every file of the backup and compares it with what it wrote then.',
-        ],
-        stays: ['The backup, and your lakehouse.'],
-        command: `phlo backup verify ${ask.backup.backup_id}`,
-        action: 'Check it',
-        doing: 'Reading it',
-        done: 'It is whole. You can go back to it.',
-      }
-    case 'unplan':
-      return {
-        kind: 'backups.schedule.off',
-        details: {},
-        title: 'Stop backing up by itself',
-        changes: ['Backups are only made when someone asks for one.'],
-        stays: ['The backups you have. None of them are deleted.'],
-        command: 'phlo backup schedule disable',
-        action: 'Stop it',
-        doing: 'Stopping it',
-        done: 'No more backups are made by themselves.',
-      }
-    case 'unsend':
-      return {
-        kind: 'backups.remote.off',
-        details: {},
-        title: 'Keep backups on this computer only',
-        changes: [
-          'New backups are not sent to the bucket. phlo forgets its keys.',
-        ],
-        stays: ['The backups that are in the bucket.'],
-        command: 'phlo backup remote off',
-        action: 'Stop sending them',
-        doing: 'Changing it',
-        done: 'New backups stay on this computer.',
-      }
-    default:
-      return create(found)
-  }
+function Start({
+  env,
+  helperRuns,
+  onClose,
+  change,
+  from,
+}: Common & { change: Change; from?: Element }) {
+  return (
+    <StartChange
+      env={env}
+      helperRuns={helperRuns}
+      onClose={onClose}
+      change={change}
+      from={from}
+    />
+  )
+}
+
+const check = (backup: Backup, zone: string): Change => ({
+  kind: 'backups.check',
+  details: { backup: backup.backup_id },
+  title: `Check the backup of ${taken(backup, zone)}`,
+  changes: [
+    'Nothing. phlo reads every file of the backup and compares it with what it wrote then.',
+  ],
+  stays: ['The backup, and your lakehouse.'],
+  command: `phlo backup verify ${backup.backup_id}`,
+  action: 'Check it',
+})
+
+const unplan: HostChange = {
+  kind: 'backups.schedule.off',
+  details: {},
+  title: 'Stop backing up by itself',
+  changes: ['Backups are only made when someone asks for one.'],
+  stays: ['The backups you have. None of them are deleted.'],
+  command: 'phlo backup schedule disable',
+  action: 'Stop it',
+  doing: 'Stopping it',
+  done: 'No more backups are made by themselves.',
+}
+
+const unsend: HostChange = {
+  kind: 'backups.remote.off',
+  details: {},
+  title: 'Keep backups on this computer only',
+  changes: ['New backups are not sent to the bucket. phlo forgets its keys.'],
+  stays: ['The backups that are in the bucket.'],
+  command: 'phlo backup remote off',
+  action: 'Stop sending them',
+  doing: 'Changing it',
+  done: 'New backups stay on this computer.',
 }
 
 const pause = (
@@ -108,7 +129,7 @@ const pause = (
       ? 'These pages stop for a few seconds. The other services keep on.'
       : `The services stop while the data is copied, and then start again. A run that is going on ${when} is cut off.`
 
-function create(found: Backups): HostChange {
+function create(found: Backups): Change {
   const size = found.backups.find((backup) => backup.size_bytes)?.size_bytes
   return {
     kind: 'backups.create',
@@ -128,8 +149,6 @@ function create(found: Backups): HostChange {
     stays: ['Your data, and the backups you have.'],
     command: 'phlo backup create',
     action: 'Back up now',
-    doing: 'Backing up',
-    done: 'The backup is made. It was read back, and it is whole.',
   }
 }
 
@@ -160,9 +179,9 @@ function useRunsSince(env: Env, at: string | null | undefined) {
 function Restore({
   backup,
   env,
-  found: _found,
   zone,
-  ...common
+  helperRuns,
+  onClose,
 }: Common & { backup: Backup }) {
   const [keep, setKeep] = React.useState(true)
   const runs = useRunsSince(env, backup.created_at)
@@ -172,8 +191,7 @@ function Restore({
     ? `You lose what came after ${when}: what ${counted(runs, 'run')} loaded, and every change people made since.`
     : `You lose what came after ${when}: what was loaded, and every change people made since.`
   return (
-    <HostChangeDialog
-      env={env}
+    <StartChange
       change={{
         kind: 'backups.restore',
         details: { backup: id, keep_current: keep },
@@ -189,15 +207,15 @@ function Restore({
         ],
         command: `phlo restore ${id} --confirm ${id}${keep ? ' --keep-current' : ''}`,
         action: `Go back to ${when}`,
-        doing: 'Going back',
-        done: `The lakehouse is as it was on ${when}. It was compared with the backup, and it is the same.`,
       }}
-      {...common}
+      env={env}
+      helperRuns={helperRuns}
+      onClose={onClose}
     >
       <CheckLine checked={keep} onCheckedChange={setKeep}>
         Back up what is there now first, so that I can change my mind
       </CheckLine>
-    </HostChangeDialog>
+    </StartChange>
   )
 }
 
@@ -212,7 +230,7 @@ type TableAsk = {
 function replacing(
   { backup: { backup_id: id }, when, table, found }: TableAsk,
   keep: boolean,
-): HostChange {
+): Change {
   return {
     kind: 'backups.table',
     details: { backup: id, table, as_name: null, keep_current: keep },
@@ -227,15 +245,13 @@ function replacing(
     ],
     command: `phlo restore ${id} --table ${table} --confirm ${id}${keep ? ' --keep-current' : ''}`,
     action: 'Replace it',
-    doing: 'Opening the backup and copying the table',
-    done: `${table} is as it was on ${when}. It was compared with the backup, and it is the same.`,
   }
 }
 
 function besides(
   { backup: { backup_id: id }, when, table }: TableAsk,
   name: string,
-): HostChange {
+): Change {
   return {
     kind: 'backups.table',
     details: { backup: id, table, as_name: name, keep_current: false },
@@ -249,8 +265,6 @@ function besides(
     ],
     command: `phlo restore ${id} --table ${table} --as ${name} --confirm ${id}`,
     action: 'Make the new table',
-    doing: 'Opening the backup and copying the table',
-    done: `${name} is what ${table} was on ${when}. It was compared with the backup, and it is the same.`,
   }
 }
 
@@ -259,9 +273,11 @@ const beside = 'beside'
 
 function OneTable({
   backup,
+  env,
   found,
   zone,
-  ...common
+  helperRuns,
+  onClose,
 }: Common & { backup: Backup }) {
   const [table, setTable] = React.useState(backup.tables?.at(0) ?? '')
   const [how, setHow] = React.useState(instead)
@@ -277,12 +293,14 @@ function OneTable({
   }
   const replaces = how === instead
   return (
-    <HostChangeDialog
+    <StartChange
       change={
         replaces ? replacing(asked, keep) : besides(asked, other || 'NAME')
       }
       ready={isTable(name) && (replaces || isTable(other))}
-      {...common}
+      env={env}
+      helperRuns={helperRuns}
+      onClose={onClose}
     >
       <div className="flex flex-col gap-3">
         <WhichTable backup={backup} table={table} onTable={setTable} />
@@ -313,7 +331,7 @@ function OneTable({
           </Field>
         )}
       </div>
-    </HostChangeDialog>
+    </StartChange>
   )
 }
 

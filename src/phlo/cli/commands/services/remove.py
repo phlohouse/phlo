@@ -48,6 +48,7 @@ from phlo.cli.output import (
 from phlo.cli.settings_files import stop_if_edited, write_settings
 from phlo.config.project import clear_config_cache, runs_without_containers
 from phlo.config.project_file import read_project_files, write_project_document
+from phlo.hostjobs import steps
 from phlo.logging import get_logger
 from phlo.plugins.compose.native import forget_stopped
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
@@ -172,15 +173,18 @@ def remove_cmd(
     stopped = False
     with progress_on_stderr(output_json):
         if not keep_running:
+            steps.step("Stop the services")
             # While the Compose file still knows them. Also those that have stopped already,
             # such as a setup job that is done.
             stopped = _stop(phlo_dir, project_name, stops, [*leaving, *left_alone])
             _stop_processes({*leaving, *left_alone})
         # Only the changed keys' lines are rewritten, so phlo.yaml keeps its comments.
+        steps.step("Take it out of the project")
         write_settings(Path.cwd(), change.settings)
         clear_config_cache()
         write_stack(stack, changed, phlo_dir)
-        if not keep_running:
+        if not keep_running and change.restarts:
+            steps.step("Give the others their new settings")
             restart_services(phlo_dir, project_name, [part.name for part in change.restarts])
     logger.info("services_remove_completed", service_name=service_name)
     report(

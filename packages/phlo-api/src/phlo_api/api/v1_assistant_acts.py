@@ -78,7 +78,7 @@ async def _is_running_or_done(job_id: str | None) -> bool:
     if job_id == "asked":
         return True
     job = await asyncio.to_thread(store.find, project_root(), job_id)
-    return job is None or job.state not in {"failed", "refused", "interrupted"}
+    return job is None or job.state not in {"failed", "refused", "stopped", "interrupted"}
 
 
 @router.post("/assistant/asks/{ask_id}/offers/{number}/do", response_model=AskView, status_code=202)

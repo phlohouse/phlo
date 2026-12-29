@@ -27,6 +27,7 @@ from phlo.hostjobs import names, store, terminals
 from phlo.hostjobs.kinds import KINDS, HostJobKind, checked, shown
 from phlo.hostjobs.lines import JSON_LINES_ENV
 from phlo.hostjobs.reach import why_others_can
+from phlo.hostjobs.steps import STEPS_ENV
 from phlo.hostjobs.usage import Watch
 from phlo.logging import get_logger
 from phlo.plugins.compose.git_source import git_install
@@ -61,6 +62,19 @@ def asked_at_this_computer(root: Path) -> bool:
     return job is not None and job.kind in KINDS and KINDS[job.kind].only_here
 
 
+def can_stop(root: Path, job: store.Job) -> bool:
+    """Whether someone may stop a job now: it waits, or puts right what it began."""
+    if job.state == "waiting":
+        return True
+    return (
+        os.name != "nt"
+        and job.state == "running"
+        and job.kind in KINDS
+        and KINDS[job.kind].stops
+        and store.progress(root, job.id).may_stop
+    )
+
+
 @dataclass
 class _Running:
     job: store.Job
@@ -68,6 +82,7 @@ class _Running:
     process: subprocess.Popen[bytes]
     log: IO[bytes]
     answer: Path
+    stopping: bool = False
 
 
 class Helper:
@@ -96,9 +111,12 @@ class Helper:
             self.leaving = self.leaving or store.was_asked_to_leave(self.root, os.getpid())
             if not self.leaving:
                 self._take()
+                self._stop_asked()
                 self._open_terminals()
             elif not self._running:
                 break
+            else:
+                self._stop_asked()
             self._say()
             self._forget_private()
             self._watch.look()
@@ -156,6 +174,25 @@ class Helper:
             for old in path.parent.glob(f"{path.stem}.*"):
                 old.unlink(missing_ok=True)
 
+    def _stop_asked(self) -> None:
+        """Interrupt what someone wants stopped, as Ctrl-C does where it can be stopped now."""
+        if not (wanted := store.stops(self.root)):
+            return
+        for running in self._running:
+            if running.job.id not in wanted or running.stopping:
+                continue
+            if can_stop(self.root, running.job):
+                running.stopping = True
+                logger.info("host_job_stopping", job=running.job.id, kind=running.job.kind)
+                with contextlib.suppress(OSError):
+                    os.killpg(running.process.pid, signal.SIGINT)
+            else:
+                store.forget_stop(self.root, running.job.id)
+        at_hand = {running.job.id for running in self._running}
+        waiting = {name.removesuffix(".json") for name, _ in store.requests(self.root)}
+        for job_id in wanted - at_hand - waiting:
+            store.forget_stop(self.root, job_id)
+
     def _take(self) -> None:
         for name, request in store.requests(self.root):
             if request is None:
@@ -163,6 +200,13 @@ class Helper:
                 store.discard(self.root, name)
                 continue
             job = store.Job.model_validate({**request.model_dump(), "details": {}})
+            if store.asked_to_stop(self.root, job.id):
+                job.state, job.finished_at = "stopped", datetime.now(UTC)
+                job.said = "Someone stopped it before it began."
+                store.keep(self.root, job)
+                store.discard(self.root, name)
+                store.forget_stop(self.root, job.id)
+                continue
             try:
                 kind, details = checked(request.kind, request.details)
             except ValueError as exc:
@@ -248,7 +292,13 @@ class Helper:
         folder = self.root / store.RECORDS
         answer = folder / f"{job.id}.answer"
         log = _private(folder / f"{job.id}.log")
-        environment = {**os.environ, JOB_ENV: job.id, "NO_COLOR": "1"}
+        _private(folder / f"{job.id}.steps").close()
+        environment = {
+            **os.environ,
+            JOB_ENV: job.id,
+            STEPS_ENV: str(folder / f"{job.id}.steps"),
+            "NO_COLOR": "1",
+        }
         # What a person reads goes among the lines as it comes, as wide as the page shows it.
         environment |= {"COLUMNS": _WIDE} if kind.prints else {JSON_LINES_ENV: "1"}
         with _private(answer) as output:
@@ -259,6 +309,8 @@ class Helper:
                 stdin=subprocess.PIPE,
                 stdout=log if kind.prints else output,
                 stderr=log,
+                # A group of its own, so that stopping it reaches what it runs, and nothing else.
+                start_new_session=True,
             )
         with contextlib.suppress(BrokenPipeError):
             if process.stdin and command.secret_input is not None:
@@ -285,7 +337,9 @@ class Helper:
                 # First, so that a page that sees this is done also sees what it changed.
                 self._watch.look_again()
             job.finished_at, job.version = datetime.now(UTC), self.version
-            job.state = "done" if code == 0 else "failed"
+            stopped = running.stopping and code != 0
+            job.state = "done" if code == 0 else "stopped" if stopped else "failed"
+            store.forget_stop(self.root, job.id)
             job.result = answer.get("data")
             if running.kind.private:
                 # Never its own words, which go soon: this stays, and is on the list of jobs.

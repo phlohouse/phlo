@@ -1,9 +1,8 @@
 /** Which phlo this lakehouse runs, what a newer one would change, and how upgrades went. */
 import * as React from 'react'
-import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
+import { Link, createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
-import { FromATerminal, Steps } from '@/components/host/change-dialog'
-import { GoingOn } from '@/components/host/going-on'
+import { FromATerminal } from '@/components/host/change-dialog'
 import { NotSeen, SeenBefore } from '@/components/host/not-seen'
 import { UpgradeDialog } from '@/components/host/upgrade-changes'
 import {
@@ -13,9 +12,10 @@ import {
 } from '@/components/host/upgrade-pane'
 import { PageBody, PageHeader } from '@/components/phlo/page'
 import { EmptyState, PageSkeleton } from '@/components/phlo/states'
+import { StepList } from '@/components/work/steps'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { StateMark } from '@/components/ui/marks'
-import { Notice } from '@/components/ui/notice'
+import { Notice, Said } from '@/components/ui/notice'
 import {
   BackToList,
   ListPad,
@@ -27,7 +27,7 @@ import {
   Split,
   usePicked,
 } from '@/components/ui/split'
-import { getHostJobs, isOver } from '@/lib/data/api/host'
+import { getHostJobs } from '@/lib/data/api/host'
 import { getUpgrades } from '@/lib/data/api/upgrades'
 import { markOf } from '@/lib/marks'
 import { moment, useTimeZone } from '@/lib/time'
@@ -36,7 +36,6 @@ import { usePick } from '@/lib/use-pick'
 import { useRefresh } from '@/lib/use-refresh'
 import { useUpdateCheck } from '@/lib/use-update-check'
 import { sentence } from '@/lib/words'
-import type { HostJobs } from '@/lib/data/api/host'
 import type { UpdateCheck } from '@/lib/use-update-check'
 import type { UpgradeAsk } from '@/components/host/upgrade-changes'
 import type { Env } from '@/lib/data/types'
@@ -63,10 +62,8 @@ export const Route = createFileRoute('/_app/upgrades/')({
 function UpgradesPage() {
   const { look, host, now } = Route.useLoaderData()
   const { env } = Route.useSearch()
-  const router = useRouter()
   const zone = useTimeZone()
   const [ask, setAsk] = React.useState<UpgradeAsk | null>(null)
-  const again = () => void router.invalidate()
   const check = useUpdateCheck({ env, look, host, now, paused: ask !== null })
   useRefresh(
     look?.looking || check.checking ? 2 : 30,
@@ -84,7 +81,6 @@ function UpgradesPage() {
         <Seen
           look={look}
           result={look.result}
-          host={host}
           check={check}
           busy={ask !== null || check.checking}
           onAsk={setAsk}
@@ -100,11 +96,7 @@ function UpgradesPage() {
           ask={ask}
           zone={zone}
           helperRuns={look?.helper.running ?? false}
-          onClose={() => {
-            setAsk(null)
-            again()
-          }}
-          onDone={again}
+          onClose={() => setAsk(null)}
         />
       ) : null}
     </>
@@ -142,7 +134,6 @@ function NotYet({
 function Seen({
   look,
   result,
-  host,
   check,
   busy,
   onAsk,
@@ -151,7 +142,6 @@ function Seen({
 }: {
   look: UpgradesLook
   result: Upgrades
-  host: HostJobs | null
   check: UpdateCheck
   busy: boolean
   onAsk: (ask: UpgradeAsk) => void
@@ -173,9 +163,7 @@ function Seen({
   const above = (
     <Above
       look={look}
-      host={host}
       check={check}
-      busy={busy}
       found={Boolean(plan ?? newer)}
       zone={zone}
     />
@@ -185,13 +173,13 @@ function Seen({
   ) : newer ? (
     <NewerPane
       newer={newer}
-      onStart={() => onAsk({ what: 'packages', newer })}
+      onStart={(from) => onAsk({ what: 'packages', newer, from })}
       {...shared}
     />
   ) : plan && !past.length ? (
     <PlanPane
       plan={plan}
-      onStart={() => onAsk({ what: 'apply', plan })}
+      onStart={(from) => onAsk({ what: 'apply', plan, from })}
       {...shared}
     />
   ) : plan ? null : (
@@ -224,22 +212,17 @@ const canUpgrade = ({ not_possible: why, command }: Upgrades) =>
 /** What someone has to know before they believe what is below it. */
 function Above({
   look,
-  host,
   check: { checking, problem },
-  busy,
   found,
   zone,
 }: {
   look: UpgradesLook
-  host: HostJobs | null
   check: UpdateCheck
-  busy: boolean
   found: boolean
   zone: string
 }) {
   return (
     <>
-      {busy ? null : <GoingOn jobs={host?.items} strip />}
       <SeenBefore look={look} zone={zone} />
       {found && problem && !checking ? (
         <Notice tone="warn" strip>
@@ -297,12 +280,13 @@ function Checking({ check: { job, away } }: { check: UpdateCheck }) {
             ? 'It starts when the lakehouse’s computer is ready with what it does now.'
             : 'It goes on if you leave this page. Nothing is installed.'}
       </PickHeader>
-      <ListPad>
-        <Steps
-          lines={job?.lines.length ? job.lines : ['Starting']}
-          state={job && isOver(job) ? job.state : 'running'}
-        />
-      </ListPad>
+      {job?.going?.steps.length ? (
+        <StepList steps={job.going.steps} />
+      ) : (
+        <ListPad>
+          <Said>Starting.</Said>
+        </ListPad>
+      )}
     </>
   )
 }
@@ -443,7 +427,7 @@ function WithPast({
             now={now}
             disabled={disabled}
             helperRuns={helperRuns}
-            onStart={() => onAsk({ what: 'apply', plan })}
+            onStart={(from) => onAsk({ what: 'apply', plan, from })}
             {...steps}
           />
         ) : upgrade ? (
@@ -451,7 +435,7 @@ function WithPast({
             upgrade={upgrade}
             zone={zone}
             now={now}
-            onBackTo={() => onAsk({ what: 'back', upgrade })}
+            onBackTo={(from) => onAsk({ what: 'back', upgrade, from })}
             {...steps}
           />
         ) : pick ? (

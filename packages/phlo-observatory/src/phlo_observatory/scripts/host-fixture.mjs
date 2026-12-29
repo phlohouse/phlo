@@ -97,6 +97,65 @@ const tool = (name, title, does, more = {}) => ({
   ...more,
 })
 
+const step = (name, state, seconds) => ({
+  name,
+  about: null,
+  state,
+  started_at: seconds === null ? null : now(),
+  seconds,
+  usual_seconds: null,
+})
+const progress = {
+  services: [],
+  fetched_bytes: null,
+  fetching_bytes: null,
+  all_known: true,
+  usual_seconds: null,
+  can_stop: false,
+  stopping: false,
+}
+const goes = {
+  state: 'running',
+  finished_at: null,
+  going: {
+    ...progress,
+    steps: [
+      step('Stop the services', 'running', 1),
+      step('Start the services', 'coming', null),
+    ],
+    share: 0.2,
+  },
+}
+const end = (job) =>
+  job.state === 'running' &&
+  Object.assign(job, {
+    state: 'done',
+    finished_at: now(),
+    going: {
+      ...progress,
+      steps: [
+        step('Stop the services', 'worked', 1),
+        step('Start the services', 'worked', 2),
+      ],
+      share: null,
+    },
+  })
+const toldOf = ({ name, services, to }) =>
+  JSON.parse(JSON.stringify({ name, services, to }))
+const workItem = {
+  what: 'host_job',
+  asked_by: 'sam',
+  mine: true,
+  run: null,
+  doing: null,
+  tables_done: 0,
+  rows: null,
+  checks_passed: 0,
+  checks_failed: 0,
+  usual_seconds: null,
+  stopping: false,
+}
+
 const change = (more) => ({
   starts: [],
   prepares: [],
@@ -510,21 +569,45 @@ export function hostAnswers() {
         id: String(jobs.length + 1).padStart(32, '0'),
         kind,
         title: kind,
-        details: {},
+        // The real one leaves out what is secret.
+        details: toldOf(details),
         asked_by: 'sam',
         asked_at: now(),
-        state: 'done',
         started_at: now(),
-        finished_at: now(),
         left_alone: false,
         said: null,
         result: null,
+        ...goes,
       })
-      return { ...jobs[0], state: 'running', finished_at: null }
+      return jobs[0]
+    }
+    if (about === '/work') {
+      const items = jobs.map((job) => ({
+        ...workItem,
+        id: job.id,
+        job: { ...job },
+      }))
+      const answer = {
+        env: url.searchParams.get('env'),
+        observed_at: now(),
+        helper,
+        runs_known: true,
+        items: items.map((item) => ({
+          ...item,
+          asked_at: item.job.asked_at,
+          over: item.job.state !== 'running',
+        })),
+      }
+      // Whoever looks sees it go on once, and then that it is over.
+      jobs.forEach(end)
+      return answer
     }
     if (about === '/host-services') return { seen_at: now(), items: services }
     if (about === '/host-jobs') return { helper, items: jobs }
-    const job = jobs.find(({ id }) => about === `/host-jobs/${id}`)
-    return job ? { ...job, lines: ['Doing it'] } : undefined
+    const job = jobs.find(({ id }) => about.startsWith(`/host-jobs/${id}`))
+    if (!job) return undefined
+    const answer = { ...job, lines: ['Doing it'] }
+    end(job)
+    return answer
   }
 }

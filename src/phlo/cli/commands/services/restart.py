@@ -35,6 +35,7 @@ from phlo.cli.infrastructure.container_backend import select_project_container_b
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import json_option, report
 from phlo.config.project import runs_without_containers
+from phlo.hostjobs import steps
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
@@ -204,6 +205,8 @@ def restart_cmd(
 
     from phlo.runs.recorder import Asked
 
+    steps.coming(["Stop the services", "Start the services", "Wait until they answer"])
+    steps.step("Stop the services")
     with Asked("restart", services_list):
         result = run_compose(cmd, check=False, capture_output=False)
     if result.returncode != 0:
@@ -224,6 +227,7 @@ def restart_cmd(
         )
 
     # Start services
+    steps.step("Start the services")
     click.echo("")
     cmd = compose_base_cmd(
         phlo_dir=phlo_dir,

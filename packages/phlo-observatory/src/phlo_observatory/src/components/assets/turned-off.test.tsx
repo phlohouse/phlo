@@ -35,6 +35,7 @@ vi.mock('@/lib/use-read', () => ({
     value: read(),
     error: null,
     pending: false,
+    failing: false,
   }),
 }))
 vi.mock('@/lib/use-started-runs', () => ({ useStartedRuns: () => vi.fn() }))

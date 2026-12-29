@@ -25,8 +25,13 @@ import {
   Lines,
   PickHeader,
 } from '@/components/ui/split'
+import { JobStrip, useJobAbout } from '@/components/work/strip'
 import type { Steps } from '@/components/activity/cause'
-import type { ServiceChange } from '@/components/host/service-change'
+import type * as React from 'react'
+import type {
+  OnServiceChange,
+  ServiceChange,
+} from '@/components/host/service-change'
 import type { HostJob } from '@/lib/data/api/host'
 import type { OnHost, ServiceNow } from '@/lib/services'
 import type { Env } from '@/lib/data/types'
@@ -65,12 +70,13 @@ export function ServicePane({
   /** What the computer did lately. */
   jobs: Array<HostJob>
   now: string
-  onChange: ((what: ServiceChange, id: string) => void) | null
+  onChange: OnServiceChange | null
   /** Shows another service. */
   onPick: (id: string) => void
 }) {
   const zone = useTimeZone()
   const { id, host, ours } = service
+  const going = useJobAbout(env, (job) => about(job).includes(id))
   return (
     <>
       <PickHeader
@@ -79,7 +85,7 @@ export function ServicePane({
         {...steps}
         actions={
           <>
-            {ours && onChange ? (
+            {ours && onChange && !going ? (
               <ChangeIt service={service} onChange={onChange} />
             ) : null}
             <OpenWebPage service={id} quiet />
@@ -91,7 +97,8 @@ export function ServicePane({
           ? ' These pages need it, so they cannot stop it.'
           : null}
       </PickHeader>
-      {service.detail ? (
+      {going ? <JobStrip env={env} {...going} /> : null}
+      {service.detail && !going ? (
         <Notice tone={service.mark === 'bad' ? 'bad' : 'warn'} strip>
           {service.detail}
         </Notice>
@@ -137,18 +144,19 @@ function ChangeIt({
   onChange,
 }: {
   service: ServiceNow
-  onChange: (what: ServiceChange, id: string) => void
+  onChange: OnServiceChange
 }) {
-  if (stopped)
-    return <Button onClick={() => onChange('start', id)}>Start</Button>
+  const ask = (what: ServiceChange) => (event: React.MouseEvent) =>
+    onChange(what, id, event.currentTarget)
+  if (stopped) return <Button onClick={ask('start')}>Start</Button>
   return (
     <>
       {host?.can_stop ? (
-        <Button variant="outline" onClick={() => onChange('stop', id)}>
+        <Button variant="outline" onClick={ask('stop')}>
           Stop
         </Button>
       ) : null}
-      <Button onClick={() => onChange('restart', id)}>Restart</Button>
+      <Button onClick={ask('restart')}>Restart</Button>
     </>
   )
 }
@@ -253,6 +261,7 @@ const jobSays: Record<HostJob['state'], string> = {
   failed: 'Did not work',
   refused: 'Refused',
   interrupted: 'Broken off',
+  stopped: 'Stopped',
 }
 
 const about = ({ details: { services } }: HostJob) =>

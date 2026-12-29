@@ -54,6 +54,7 @@ from phlo.backup.stack import (
 )
 from phlo.config.project_file import settings_or_empty
 from phlo.hosting.machine import on_host
+from phlo.hostjobs import steps
 from phlo.installed_packages import installed_phlo_packages
 from phlo.plugins.compose.git_source import use_installed_phlo
 from phlo.storage.home import catalogue_place, files_home
@@ -300,9 +301,12 @@ def create_backup(
         paused = False
         try:
             if stopped and not online:
+                steps.step("Stop what writes")
                 progress(f"Stopping writers: {', '.join(stopped)}")
-                stack.stop(stopped)
+                # First, so that those already down start again when someone stops it here.
                 paused = True
+                stack.stop(stopped)
+            steps.step("Copy the databases")
             if started_postgres:
                 progress("Starting postgres to dump it")
                 stack.up([POSTGRES_SERVICE])
@@ -315,8 +319,8 @@ def create_backup(
                 stack.stop([POSTGRES_SERVICE])
             if stopped and online:
                 progress(f"Stopping while their state is copied: {', '.join(stopped)}")
-                stack.stop(stopped)
                 paused = True
+                stack.stop(stopped)
             live = (
                 frozenset(
                     key
@@ -326,12 +330,15 @@ def create_backup(
                 if online
                 else frozenset()
             )
+            steps.step("Copy the services' data")
             parts["volumes"] = volumes.backup(stack, staging / "volumes", progress, live=live)
+            steps.step("Copy settings and passwords")
             progress("Copying secrets and project state")
             parts["project"] = project_files.backup(
                 project_dir, project_files.state_paths(stack), staging / "project"
             )
-        except Exception:
+        except (Exception, KeyboardInterrupt):
+            # Also when someone stops it: half a backup is none.
             shutil.rmtree(staging, ignore_errors=True)
             raise
         finally:
@@ -352,6 +359,7 @@ def create_backup(
             # The catalogue in this backup refers to table files the backup
             # does not hold; say where they are, so a restore can be checked.
             manifest["object_store_outside_stack"] = outside
+        steps.step("Write down what is in it")
         _finish_set(staging, set_dir, manifest)
         # Still under the lock: another backup or restore would stop the
         # services this one is waiting for.
@@ -464,6 +472,7 @@ def _back_up_folder(
         stopped = services.running_services()
         try:
             with folder.quiet(project_dir, services, progress):
+                steps.step("Copy tables, settings and passwords")
                 progress("Copying tables, secrets and project state")
                 parts = {
                     "project": project_files.backup(
@@ -472,7 +481,8 @@ def _back_up_folder(
                 }
                 if tools := services.containers():
                     parts["volumes"] = volumes.backup(tools, staging / "volumes", progress)
-        except Exception:
+        except (Exception, KeyboardInterrupt):
+            # Also when someone stops it: half a backup is none.
             shutil.rmtree(staging, ignore_errors=True)
             raise
         finally:
@@ -489,6 +499,7 @@ def _back_up_folder(
         outside = _object_store_outside_stack(project_dir)
         if outside:
             manifest["object_store_outside_stack"] = outside
+        steps.step("Write down what is in it")
         _finish_set(staging, set_dir, manifest)
     _say_what_is_elsewhere(outside, progress)
     progress(f"Backup {backup_id} written to {set_dir}")
@@ -502,6 +513,7 @@ def _start_again(
     missing = sorted(set(stopped) - set(services.running_services()))
     if not missing:
         return ()
+    steps.step("Start the services")
     progress(f"Starting {', '.join(missing)} again")
     try:
         services.start(missing)
@@ -596,12 +608,24 @@ def _volume_writers(stack: ComposeStack, key: str) -> set[str]:
     }
 
 
+def steps_of_backup(*, running: bool) -> list[str]:
+    """What a page shows of a backup of the whole stack, for an upgrade that makes one."""
+    return [
+        *(["Stop what writes"] if running else []),
+        *("Copy the databases", "Copy the services' data", "Copy settings and passwords"),
+        *(["Start the services"] if running else []),
+        "Write down what is in it",
+        *(["Wait until they answer"] if running else []),
+    ]
+
+
 def _restart_after_backup(
     stack: ComposeStack, stopped: list[str], started_postgres: bool, progress: Progress
 ) -> None:
     if started_postgres and POSTGRES_SERVICE in stack.running_services():
         stack.stop([POSTGRES_SERVICE])
     if stopped:
+        steps.step("Start the services")
         progress(f"Starting {', '.join(stopped)} again")
         stack.start(stopped)
 
@@ -625,6 +649,7 @@ def _wait_until_serving(
     ``silent`` did not answer before the backup: they are named, not waited for.
     The backup is already complete, so a slow service is returned as a warning, not raised.
     """
+    steps.step("Wait until they answer")
     progress("Waiting for the restarted services to be ready")
     try:
         pending = stack.wait_healthy(services, _READY_TIMEOUT) if services else []
@@ -654,6 +679,7 @@ def _wait_after_restore(
     """
     if not restarted:
         return ()
+    steps.step("Wait until they answer")
     progress("Waiting for the restarted services to be ready")
     groups = (
         ([name for name in restarted if name in served], _READY_TIMEOUT),
@@ -683,6 +709,7 @@ def _apply_restore(
     progress: Progress,
     fresh_postgres: bool = False,
 ) -> tuple[dict[str, object], dict[str, object], list[str]]:
+    steps.step("Put settings and passwords back")
     progress("Restoring secrets and project state")
     project_files.restore(
         project_dir,
@@ -691,9 +718,11 @@ def _apply_restore(
     )
     # Re-read Compose now that the restored env layers are in place.
     stack.reload()
+    steps.step("Put the services' data back")
     restored_volumes = volumes.restore(stack, set_dir / "volumes", parts["volumes"], progress)
     if fresh_postgres:
         _empty_postgres_data(stack, progress)
+    steps.step("Put the databases back")
     progress("Starting postgres")
     stack.up([POSTGRES_SERVICE])
     restored_pg = postgres.restore(stack, set_dir / "postgres", parts["postgres"], progress)
@@ -710,6 +739,7 @@ def _apply_restore(
         )
     use_installed_phlo(project_dir / ".phlo")
     if restart and running:
+        steps.step("Start the services")
         progress(f"Recreating {', '.join(running)}")
         try:
             stack.up(running, wait=False)
@@ -901,7 +931,9 @@ def restore_backup(
         running = stack.running_services()
         served = _serving(stack, running)
         settings_before = settings_files.contents(project_dir)
+        steps.no_way_back()
         if running:
+            steps.step("Stop the services")
             progress(f"Stopping {', '.join(running)}")
             stack.stop(running)
         try:
@@ -948,6 +980,7 @@ def _restore_folder(
     with project_lock(project_dir):
         try:
             with folder.quiet(project_dir, services, progress) as running:
+                steps.step("Put tables, settings and passwords back")
                 progress("Putting tables, secrets and project state back")
                 done = folder.restore(project_dir, set_dir, part)
                 problems = project_files.reconcile(project_dir, part)

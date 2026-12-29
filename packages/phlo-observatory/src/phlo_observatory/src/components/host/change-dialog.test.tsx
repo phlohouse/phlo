@@ -76,25 +76,6 @@ it('follows the change, also while the pages are away', async () => {
   expect(screen.queryByRole('button', { name: /trino/ })).toBeNull()
 })
 
-it('marks the steps that are done, and the one it is at', async () => {
-  api.getHostJob.mockResolvedValue({
-    ...job,
-    state: 'running',
-    lines: ['Backing up', 'Stopping the services'],
-  })
-  show({ change: { ...change, inSteps: true } })
-  await userEvent.click(screen.getByRole('button', { name: 'Restart trino' }))
-  await screen.findByText('Backing up', {}, { timeout: 5000 })
-  const marks = screen.getAllByRole('listitem').map((step) => {
-    const mark = step.querySelector('[role=img]')
-    return `${mark?.getAttribute('aria-label')}: ${step.textContent}`
-  })
-  expect(marks).toEqual([
-    'Done: Backing up',
-    'Going on now: Stopping the services',
-  ])
-})
-
 it('says so when nobody is there to finish it', async () => {
   api.getHostJob.mockResolvedValue({
     ...job,
