@@ -251,6 +251,19 @@ def test_the_workbooks_that_do_not_fit_can_be_left_out_until_they_are_corrected(
     assert len(list((visits.root / "inbox" / "taken-back").rglob("bad.xlsx"))) == 1
 
 
+def test_a_left_out_workbook_that_was_replaced_in_the_folder_does_not_come_back(visits):
+    corrected = visits.root / "inbox" / "visits" / "bad.xlsx"
+    corrected.write_bytes(form(visitor=None))
+    ask(visits, "POST", "/visits/leave-out", files=["bad.xlsx"])
+    corrected.write_bytes(form("Bo"))
+
+    view = ask(visits, "POST", "/visits/files/bad.xlsx/set-aside")
+
+    assert files_of(view) == [("ana.xlsx", False)]
+    # Both are kept, also within the same second.
+    assert len(list((visits.root / "inbox" / "taken-back").rglob("bad.xlsx"))) == 2
+
+
 def test_a_layout_that_fits_a_left_out_workbook_takes_it_in_again(visits):
     (visits.root / "inbox" / "visits" / "bad.xlsx").write_bytes(form(value="high"))
     ask(visits, "POST", "/visits/leave-out", files=["bad.xlsx"])

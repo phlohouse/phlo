@@ -288,6 +288,11 @@ async def _change(env: str, name: str) -> AsyncGenerator[None]:
     """One change to a layout at a time, whichever API process it comes to."""
     async with _LOCK:
         with operation_exclusion("workbooks.change", f"{env}:{name}"):
+            # A workbook copied into the folder took the place of the one of its name that was
+            # left out, which must not come back when the newer one goes.
+            waiting = {path.name for path in _left_out(name)}
+            replaced = _workbooks_in(_left_out_folder(name))
+            _keep([path for path in replaced if path.name not in waiting], name)
             yield
 
 
@@ -764,7 +769,13 @@ def _keep(files: list[Path], name: str) -> list[str]:
     if not files:
         return []
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
-    folder = project_root() / "inbox" / "taken-back" / f"{name}-{stamp}"
+    beside = project_root() / "inbox" / "taken-back"
+    folder = beside / f"{name}-{stamp}"
+    # Two files of one name can be kept within a second.
+    more = 1
+    while folder.exists():
+        more += 1
+        folder = beside / f"{name}-{stamp}-{more}"
     _move(files, folder)
     return [str((folder / file.name).relative_to(project_root())) for file in files]
 

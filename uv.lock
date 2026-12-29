@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12, <3.15"
 resolution-markers = [
     "python_full_version >= '3.14' and platform_python_implementation != 'PyPy' and sys_platform == 'win32'",
@@ -7054,7 +7054,7 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
     { name = "sheetmap", specifier = ">=0.3.0,<0.4" },
-    { name = "stencilpy", extras = ["report"], specifier = ">=0.12.0,<0.13" },
+    { name = "stencilpy", extras = ["report"], specifier = ">=0.13.1,<0.14" },
 ]
 provides-extras = ["dev"]
 
@@ -9136,16 +9136,16 @@ wheels = [
 
 [[package]]
 name = "stencilpy"
-version = "0.12.0"
+version = "0.13.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "openpyxl" },
     { name = "pydantic" },
     { name = "pyyaml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/02/08/e07f7b98b10f12cc3447f114229fa151d4b581802a3a74d66a647f4631a3/stencilpy-0.12.0.tar.gz", hash = "sha256:3ee604568a0c66b9d6bb66fcc1ca10d648d7773a9b03b68a30d66034998f5721", size = 834705, upload-time = "2026-12-29T10:09:28.073Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6d/62/a241daaae750cab974c9fa5f23c67cd6fda0bee308dd08af2f4d8b3d70ec/stencilpy-0.13.1.tar.gz", hash = "sha256:fdc3f3440e127e3fb64d6043ac1aabe625092e04c6f3f196a45f9914951c0e6a", size = 832881, upload-time = "2026-12-29T11:00:04.415Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ca/3a/ccdaa0d5b651ae9df9cb370a46727101be50b8b4d42a733e3268f61d62e0/stencilpy-0.12.0-py3-none-any.whl", hash = "sha256:409429b7eb8e937dfb6dfea12e1b7f9db7b5753b890d3a9558d6fe10b61644b6", size = 826612, upload-time = "2026-12-29T10:09:26.3Z" },
+    { url = "https://files.pythonhosted.org/packages/d8/5b/77835d7b071d2d019a059112f3dd922713dde984978dfe9d0a6a66c75984/stencilpy-0.13.1-py3-none-any.whl", hash = "sha256:d7aad1faecc23b93b80a5a5cfa04832fab0b1d88984882ea452dd58284f2fff5", size = 823911, upload-time = "2026-12-29T11:00:02.65Z" },
 ]
 
 [package.optional-dependencies]
