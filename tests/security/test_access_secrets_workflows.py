@@ -506,7 +506,7 @@ def test_proxy_provider_rejects_missing_remote_addr_and_invalid_identity_payload
     )
     assert provider.authenticate(no_addr).authenticated is False
 
-    # Missing subject header from trusted proxy is refused and logged.
+    # Empty subject header from trusted proxy with valid HMAC reaches missing_credentials refusal.
     empty_subject_sig = hmac.new(
         secret.encode(),
         f"{now_str}:127.0.0.1::::".encode(),
@@ -514,14 +514,17 @@ def test_proxy_provider_rejects_missing_remote_addr_and_invalid_identity_payload
     ).hexdigest()
     empty_subject = RequestContext(
         headers={
-            provider._header_subject: "   ",
+            provider._header_subject: "",
             provider._timestamp_header: now_str,
             provider._signature_header: empty_subject_sig,
         },
         remote_addr="127.0.0.1",
     )
-    res = provider.authenticate(empty_subject)
+    with caplog.at_level("WARNING"):
+        res = provider.authenticate(empty_subject)
     assert res.authenticated is False
+    assert res.reason_code == "missing_credentials"
+    assert "missing_credentials" in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -562,7 +565,7 @@ def test_register_default_capability_providers_full_metadata_and_jwt_precedence(
     clear_capabilities("authentication_provider")
     try:
         monkeypatch.setenv("PHLO_AUTH_STATIC_ENABLED", "true")
-        monkeypatch.setenv("PHLO_AUTH_STATIC_DEV_MODE", "true")
+        monkeypatch.setenv("PHLO_AUTH_DEV_MODE", "true")
         monkeypatch.setenv("PHLO_AUTH_PROXY_ENABLED", "true")
         monkeypatch.setenv("PHLO_AUTH_PROXY_SHARED_SECRET", "proxy-secret-for-test")
         monkeypatch.setenv("PHLO_AUTH_SERVICE_ENABLED", "true")
@@ -592,7 +595,7 @@ def test_register_default_capability_providers_full_metadata_and_jwt_precedence(
             "supports_browser_login": False,
             "supports_proxy_auth": False,
             "supports_service_tokens": True,
-            "dev_mode": False,
+            "dev_mode": True,
         }
         assert proxy_spec is not None and proxy_spec.metadata == {
             "auth_method": "proxy",
@@ -729,8 +732,15 @@ def test_production_preflight_static_report_matrix_and_no_secret_leakage(
         env_local_mode=env_local_mode,
         compose_text=compose_text,
     )
-    monkeypatch.delenv("PHLO_REGULATED", raising=False)
-    monkeypatch.delenv("PHLO_ENVIRONMENT", raising=False)
+    for var in (
+        "PHLO_REGULATED",
+        "PHLO_ENVIRONMENT",
+        "POSTGRES_PASSWORD",
+        "MINIO_ROOT_PASSWORD",
+        "PHLO_TLS_ENABLED",
+        "PHLO_ALLOW_DEFAULT_CREDENTIALS",
+    ):
+        monkeypatch.delenv(var, raising=False)
 
     plan = SimpleNamespace(
         phlo_dir=phlo_dir,
@@ -755,8 +765,15 @@ def test_production_preflight_shared_passwords_encrypted_secrets_tls_and_non_pro
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.delenv("PHLO_REGULATED", raising=False)
-    monkeypatch.delenv("PHLO_ENVIRONMENT", raising=False)
+    for var in (
+        "PHLO_REGULATED",
+        "PHLO_ENVIRONMENT",
+        "POSTGRES_PASSWORD",
+        "MINIO_ROOT_PASSWORD",
+        "PHLO_TLS_ENABLED",
+        "PHLO_ALLOW_DEFAULT_CREDENTIALS",
+    ):
+        monkeypatch.delenv(var, raising=False)
 
     # 1. Shared password across two services fails SECRETS_NO_BUNDLED_SHARED.
     shared_root = tmp_path / "shared"
