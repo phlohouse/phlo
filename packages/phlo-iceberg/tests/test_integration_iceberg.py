@@ -243,6 +243,7 @@ def iceberg_catalog(request, monkeypatch):
         catalog = get_catalog()
         yield catalog
     except Exception as e:
+        # reason: needs a running lake
         pytest.skip(f"Iceberg catalogue not available: {e}")
     finally:
         try:
