@@ -62,6 +62,7 @@ from phlo.capabilities.runtime import RuntimeContext
 from phlo.capabilities.secrets import SecretBackend
 from phlo.capabilities.sql_write import SqlWriteEngine
 from phlo.capabilities.support import CapabilitySupport
+from phlo.capabilities.workbook_readers import WorkbookReader
 
 if TYPE_CHECKING:
     from phlo.capabilities.settings import SettingsStore
@@ -585,6 +586,16 @@ class ReportRendererSpec:
 
     name: str
     provider: ReportRenderer
+    metadata: dict[str, Any] = field(default_factory=dict)
+    support: CapabilitySupport = field(default_factory=CapabilitySupport)
+
+
+@dataclass(frozen=True, slots=True)
+class WorkbookReaderSpec:
+    """Workbook reader capability: loads workbooks by the layouts that the project keeps."""
+
+    name: str
+    provider: WorkbookReader
     metadata: dict[str, Any] = field(default_factory=dict)
     support: CapabilitySupport = field(default_factory=CapabilitySupport)
 

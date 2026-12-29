@@ -11,6 +11,7 @@ If you have not used Phlo before, these pages are the wrong place to start. Take
 | Load from an API | [Load from an API](connect-your-first-api.md) |
 | Load from anything else that Python can read, or load past days | [Write a load in Python](ingest-data.md) |
 | Load spreadsheets, documents, emails or logs | [Load files](load-files.md) |
+| Load Excel forms that all have the same layout | [Load Excel workbooks](load-excel-workbooks.md) |
 | Fetch only what changed since last time | [Load records by when they changed](data-intervals.md) |
 | Add rows without updating, replace everything, or keep rejected rows | [Control how rows are written](control-how-rows-are-written.md) |
 | Copy tables from Postgres, MySQL, SQL Server or another database | [Copy tables from another database](copy-tables-from-a-database.md) |

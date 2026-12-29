@@ -230,6 +230,12 @@ compose:
           target: /app/.phlo/notebook-runs
           bind:
               create_host_path: false
+        # Stencils, which say where the values are in the Excel workbooks that the project loads.
+        - type: bind
+          source: ../stencils
+          target: /app/stencils
+          bind:
+              create_host_path: false
         # Reports: the files, who saved each, and their builds, which go when a report is deleted.
         - type: bind
           source: ../reports

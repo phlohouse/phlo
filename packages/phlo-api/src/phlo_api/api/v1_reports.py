@@ -39,7 +39,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError
 
 from phlo_api.api import v1_assets
 from phlo_api.api.authentication import get_request_principal
-from phlo_api.api.operation_controls import audit_operation, project_root, require_scope
+from phlo_api.api.operation_controls import audit_operation, project_root
 from phlo_api.api.v1 import _target, is_allowed
 from phlo_api.api.v1_file_tables import LoadStarted, reload_project
 from phlo_api.errors import (
@@ -331,7 +331,6 @@ async def v1_report_page(
 ) -> ReportPage:
     """What a build shows: the current one, or an older one by its id."""
     _target(request, env, allowed_query=_BUILD_QUERY)
-    require_scope(request, "lakehouse:read")
 
     def read() -> ReportPage:
         found = _build(request, name, build)
@@ -347,7 +346,6 @@ async def v1_report_words(
 ) -> ReportWords:
     """What a build says as text, with the rows of its charts and tables."""
     _target(request, env, allowed_query=_BUILD_QUERY)
-    require_scope(request, "lakehouse:read")
 
     def read() -> ReportWords:
         found = _build(request, name, build)
@@ -373,7 +371,6 @@ async def v1_report_pdf(
 ) -> Response:
     """A build as a PDF: the one made with it, or else printed now."""
     _target(request, env, allowed_query=_BUILD_QUERY)
-    require_scope(request, "lakehouse:read")
 
     def read() -> bytes:
         found = _build(request, name, build)

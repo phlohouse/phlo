@@ -166,7 +166,7 @@ def test_the_browser_for_pdfs_goes_into_every_image_that_makes_them(tmp_path) ->
         found.load() for found in entry_points(group="phlo.image_builds") if found.name == "reports"
     )
     assert contributor(tmp_path) is None
-    (tmp_path / "uv.lock").write_text('name = "phlo-reports"', encoding="utf-8")
+    (tmp_path / "uv.lock").write_text('[[package]]\nname = "phlo-reports"\n', encoding="utf-8")
     packages = Path(__file__).resolve().parents[2]
     for image in ("phlo-api/src/phlo_api", "phlo-dagster/src/phlo_dagster"):
         dockerfile = (packages / image / "Dockerfile").read_text(encoding="utf-8")
@@ -185,6 +185,12 @@ def test_the_browser_for_pdfs_goes_into_every_image_that_makes_them(tmp_path) ->
         ("pyproject.toml", "[project\n", False),
         ("uv.lock", '[[package]]\nname = "phlo-reports"\n', True),
         ("uv.lock", '[[package]]\nname = "phlo"\n', False),
+        (
+            "uv.lock",
+            '[[package]]\nname = "phlo"\n[package.metadata]\nrequires-dist = '
+            """[{ name = "phlo-reports", marker = "extra == 'reports'" }]\n""",
+            False,
+        ),
     ],
 )
 def test_only_a_project_that_uses_reports_gets_the_browser(tmp_path, file, text, uses) -> None:

@@ -89,6 +89,16 @@ def test_folder_location_lists_and_reads(tmp_path):
     assert [file.path for file in absolute.list()] == ["sub/a.txt"]
 
 
+@pytest.mark.parametrize("protocol", ["file", "a bucket"])
+def test_the_lock_file_of_an_open_workbook_is_no_file(tmp_path, monkeypatch, protocol):
+    for name in ("ana.xlsx", "~$ana.xlsx"):
+        (tmp_path / name).write_text("x")
+    location = open_location(str(tmp_path), None, None, SecretLookup(tmp_path))
+    # Anything but "file" is listed as a bucket is.
+    monkeypatch.setattr(location, "protocol", protocol)
+    assert [file.name for file in location.list()] == ["ana.xlsx"]
+
+
 def test_missing_extra_names_the_package_to_install(monkeypatch):
     from dlt.common.exceptions import MissingDependencyException
 

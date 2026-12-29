@@ -12,6 +12,7 @@ import { getBranchesPage } from '@/lib/data/api/branches'
 import { optionalRead } from '@/lib/data/api/client'
 import { PageHeader } from '@/components/phlo/page'
 import { PageSkeleton } from '@/components/phlo/states'
+import { getWorkbookLayouts } from '@/lib/data/api/workbooks'
 import { getLoads } from '@/lib/data/api/loads'
 import { LoadsInventory } from '@/components/sources/loads'
 import {
@@ -21,6 +22,7 @@ import {
 import { CsvUploadReview } from '@/components/sources/csv-upload'
 import { UploadInventory } from '@/components/sources/upload-history'
 import { SourcePane, SourceRows } from '@/components/sources/source-list'
+import { WorkbookLayouts } from '@/components/sources/workbook-layouts'
 import { SourceKindPicker } from '@/components/sources/source-kinds'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Said } from '@/components/ui/notice'
@@ -28,11 +30,12 @@ import { ListPad, Split, usePicked } from '@/components/ui/split'
 import { Segmented } from '@/components/ui/toggle-group'
 import { useTimeZone } from '@/lib/time'
 import { number } from '@/lib/words'
+import type { SourceKind } from '@/lib/data/api/sources'
 
 export const Route = createFileRoute('/_app/sources')({
   validateSearch: z.object({
     tab: z
-      .enum(['connected', 'add', 'upload', 'loads', 'retained'])
+      .enum(['connected', 'add', 'upload', 'loads', 'retained', 'workbooks'])
       .default('connected')
       .catch('connected'),
     archived: z.boolean().optional().catch(undefined),
@@ -66,6 +69,10 @@ export const Route = createFileRoute('/_app/sources')({
         deps.tab === 'loads'
           ? await getLoads({ data: { env: deps.env } })
           : null,
+      layouts:
+        deps.tab === 'workbooks'
+          ? await optionalRead(getWorkbookLayouts({ data: { env: deps.env } }))
+          : null,
       retained:
         deps.tab === 'retained'
           ? await listCsvUploads({
@@ -96,7 +103,7 @@ async function hasBranches(env: string) {
 }
 type Kinds = Awaited<ReturnType<typeof readSourceKinds>>
 /** Whether an installed package loads a file this way. */
-const offers = (kinds: Kinds, flow: 'csv-table' | 'file-upload') =>
+const offers = (kinds: Kinds, flow: SourceKind['flow']) =>
   kinds.state === 'available' &&
   kinds.data.items.some((kind) => kind.flow === flow)
 function readSourceKinds() {
@@ -107,9 +114,17 @@ const views = {
   connected: 'Connected',
   loads: 'Loads',
   retained: 'Files',
+  workbooks: 'Excel',
   add: 'Add a source',
 }
 type View = keyof typeof views
+const shownViews: Array<View> = [
+  'connected',
+  'loads',
+  'retained',
+  'workbooks',
+  'add',
+]
 
 function SourcesPage() {
   const { env, items, next_cursor, kinds, upload } = Route.useLoaderData()
@@ -145,16 +160,30 @@ function SourcesPage() {
             aria-label="What to show"
             value={search.tab}
             onValueChange={(tab) => void navigate({ search: { env, tab } })}
-            options={(['connected', 'loads', 'retained', 'add'] as const).map(
-              (value) => ({
+            options={shownViews
+              .filter(
+                (value) =>
+                  value !== 'workbooks' ||
+                  value === search.tab ||
+                  offers(kinds, 'workbooks'),
+              )
+              .map((value) => ({
                 value,
                 label: value === 'connected' ? connected : views[value],
-              }),
-            )}
+              }))}
           />
         }
         actions={
-          offers(kinds, 'csv-table') ? (
+          search.tab === 'workbooks' ? (
+            <Link
+              to="/workbooks/new"
+              search={{ env }}
+              className={buttonVariants()}
+            >
+              <UploadIcon />
+              Choose a workbook
+            </Link>
+          ) : offers(kinds, 'csv-table') ? (
             <Link
               to="/file-tables/new"
               search={{ env }}
@@ -193,6 +222,8 @@ function Shown({ view }: { view: View }) {
         }
       />
     )
+  if (view === 'workbooks' && data.layouts)
+    return <WorkbookLayouts env={env} read={data.layouts} />
   if (view === 'add')
     return (
       <SourceKindPicker
@@ -200,7 +231,9 @@ function Shown({ view }: { view: View }) {
         onUpload={(flow) =>
           void (flow === 'csv-table'
             ? navigate({ to: '/file-tables/new', search: { env } })
-            : navigate({ search: { env, tab: 'upload' } }))
+            : flow === 'workbooks'
+              ? navigate({ to: '/workbooks/new', search: { env } })
+              : navigate({ search: { env, tab: 'upload' } }))
         }
       />
     )

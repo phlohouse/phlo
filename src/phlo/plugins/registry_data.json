@@ -777,6 +777,26 @@
         "guide": "https://phlohouse.com/docs/guides/write-reports"
       }
     },
+    "stencil": {
+      "type": "resources",
+      "package": "phlo-stencil",
+      "description": "Excel workbooks: load the cells and tables of a workbook into typed tables, as a stencil says where they are",
+      "author": "Phlo Team",
+      "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-stencil",
+      "tags": ["ingestion", "excel", "xlsx", "files", "stencil"],
+      "verified": true,
+      "core": false,
+      "tool": {
+        "title": "Excel workbooks",
+        "does": "Load workbooks that all have the same layout, such as forms and reports, into tables. You mark the cells once, on a picture of the workbook.",
+        "group": "bring_in",
+        "shows": "Excel is a choice under Sources, Add a source.",
+        "first": "Drop a workbook there and mark what to load.",
+        "only_package": true,
+        "opens": "/sources?tab=add",
+        "guide": "https://phlohouse.com/docs/guides/load-excel-workbooks"
+      }
+    },
     "sling": {
       "type": "ingestion_provider",
       "package": "phlo-sling",

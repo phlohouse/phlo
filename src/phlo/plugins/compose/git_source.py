@@ -95,10 +95,11 @@ def built_here(
     from_git = bool(build.get("holds_phlo") and env_values.get(GIT_COMMIT_ENV))
     if not from_git and not added:
         return {}
+    names = {*(build.get("args") or {}), *(name for item in added for name in item.build_args)}
     inputs = {
         "args": {
             name: str(env_values[name])
-            for name in sorted(build.get("args") or {})
+            for name in sorted(names)
             if name in env_values and name != GIT_SOURCE_ENV
         },
         "contributed": [

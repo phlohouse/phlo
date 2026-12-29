@@ -18,6 +18,7 @@ const usual = {
 
 const room = {
   lg: {
+    usual: '',
     first: '@two/page:grid-cols-[var(--sized)_0px_minmax(0,1fr)]',
     last: '@two/page:grid-cols-[minmax(0,1fr)_0px_var(--sized)]',
     line: '@two/page:border-r @two/page:border-line',
@@ -25,12 +26,61 @@ const room = {
     drags: '@two/page:block -translate-x-[0.5px]',
   },
   xl: {
+    usual: '@5xl/page:[--usual:340px] @7xl/page:[--usual:400px]',
     first: '@5xl/page:grid-cols-[var(--sized)_0px_minmax(0,1fr)]',
     last: '@5xl/page:grid-cols-[minmax(0,1fr)_0px_var(--sized)]',
     line: '@5xl/page:border-r @5xl/page:border-line',
     shows: '@5xl/page:flex',
     drags: '@5xl/page:block -translate-x-[0.5px]',
   },
+}
+
+/** On a small screen: one of the two at a time, or both below each other. */
+const small = {
+  one: {
+    both: 'grid',
+    list: 'min-h-0 overflow-y-auto',
+    detail: 'min-h-0 overflow-y-auto',
+  },
+  stacked: {
+    both: 'flex flex-col overflow-y-auto @two/page:grid @two/page:overflow-hidden',
+    list: 'shrink-0',
+    detail: 'shrink-0 border-line @max-two/page:border-t',
+  },
+}
+
+/** What was picked, after the line that sets how wide it is. */
+function Detail({
+  name,
+  last,
+  drags,
+  className,
+  children,
+}: {
+  name: string
+  last: boolean
+  drags: string
+  className: string
+  children: React.ReactNode
+}) {
+  return (
+    <>
+      <ResizeLine
+        name={`split-${name}`}
+        label={last ? 'Width of the details' : 'Width of the list'}
+        sizes={last ? 'after' : 'before'}
+        className={drags}
+      />
+      <div
+        className={cn(
+          '@container min-w-0 flex-col @two/page:min-h-0 @two/page:overflow-y-auto',
+          className,
+        )}
+      >
+        {children}
+      </div>
+    </>
+  )
 }
 
 /** The two panes. Each scrolls by itself, so the list stays where it was. */
@@ -62,17 +112,14 @@ export function Split({
 }) {
   const both = room[from]
   const last = side === 'detail'
+  const parts = stacks ? small.stacked : small.one
   return (
     <div
       className={cn(
         'min-h-0 flex-1',
-        stacks
-          ? 'flex flex-col overflow-y-auto @two/page:grid @two/page:overflow-hidden'
-          : 'grid',
+        parts.both,
         detail && [usual[side], last ? both.last : both.first],
-        from === 'xl' &&
-          last &&
-          '@5xl/page:[--usual:340px] @7xl/page:[--usual:400px]',
+        last && both.usual,
       )}
       style={sized(`split-${name}`, {
         least: '260px',
@@ -83,7 +130,7 @@ export function Split({
       <div
         className={cn(
           'min-w-0 flex-col @two/page:min-h-0 @two/page:overflow-y-auto',
-          stacks ? 'shrink-0' : 'min-h-0 overflow-y-auto',
+          parts.list,
           detail && both.line,
           picked && detail && !stacks ? cn('hidden', both.shows) : 'flex',
         )}
@@ -91,25 +138,17 @@ export function Split({
         {list}
       </div>
       {detail ? (
-        <ResizeLine
-          name={`split-${name}`}
-          label={last ? 'Width of the details' : 'Width of the list'}
-          sizes={last ? 'after' : 'before'}
-          className={both.drags}
-        />
-      ) : null}
-      {detail ? (
-        <div
+        <Detail
+          name={name}
+          last={last}
+          drags={both.drags}
           className={cn(
-            '@container min-w-0 flex-col @two/page:min-h-0 @two/page:overflow-y-auto',
-            stacks
-              ? 'shrink-0 border-line @max-two/page:border-t'
-              : 'min-h-0 overflow-y-auto',
+            parts.detail,
             picked || stacks ? 'flex' : cn('hidden', both.shows),
           )}
         >
           {detail}
-        </div>
+        </Detail>
       ) : null}
     </div>
   )

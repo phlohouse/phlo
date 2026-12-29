@@ -44,7 +44,7 @@ const sourceKindSchema = z.object({
   package: z.string(),
   label: z.string(),
   description: z.string(),
-  flow: z.enum(['fields', 'file-upload', 'csv-table']),
+  flow: z.enum(['fields', 'file-upload', 'csv-table', 'workbooks']),
   provider: z.string().nullable(),
   fields: z.array(sourceKindFieldSchema),
 })
