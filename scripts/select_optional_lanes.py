@@ -139,6 +139,9 @@ LANE_PATHS = {
         "security/container-waivers.yml",
         "relx.toml",
         "registry/support/**",
+        # Only this lane upgrades a project of the last release that containers have written in.
+        "src/phlo/codemods/**",
+        "src/phlo/upgrade/**",
         "**Dockerfile*",
         *(f"packages/phlo-{name}/**service.yaml" for name in REHEARSED_SERVICES),
     ),
