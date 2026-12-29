@@ -549,12 +549,21 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
     ),
     # A report's own list says who may open it, and they need no other right.
     *_specs(
-        ("v1_reports", "v1_report", "v1_report_page", "v1_report_words", "v1_report_pdf"),
+        ("v1_reports", "v1_report"),
         action=CanonicalAction.OBJECT_READ.value,
         resource_type="project",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
         any_signed_in=True,
+    ),
+    *_specs(
+        ("v1_report_page", "v1_report_words", "v1_report_pdf"),
+        action=CanonicalAction.OBJECT_READ.value,
+        resource_type="project",
+        resource_keys=("env",),
+        resource_sources=(("env", "query"),),
+        any_signed_in=True,
+        scope="lakehouse:read",
     ),
     # Beside these, each route asks what the caller may do with that report.
     *_specs(
