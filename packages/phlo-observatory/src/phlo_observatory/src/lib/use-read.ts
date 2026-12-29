@@ -21,6 +21,8 @@ export type Read<T> = {
   error: string | null
   /** There is no answer yet. */
   pending: boolean
+  /** The last look got no answer. What an earlier one brought is still there. */
+  failing: boolean
 }
 
 /** The answer for a key, read again whenever the page around it is. */
@@ -65,5 +67,6 @@ export function useRead<T>(
         ? errorWords(answer.error)
         : null,
     pending: enabled && answer.isPending,
+    failing: answer.isError,
   }
 }

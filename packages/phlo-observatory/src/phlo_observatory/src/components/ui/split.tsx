@@ -409,7 +409,7 @@ export function Line({
   children: React.ReactNode
 }) {
   return (
-    <li className="flex min-h-6 min-w-0 items-center gap-2 lg:min-h-5">
+    <li className="flex break-inside-avoid min-h-6 min-w-0 items-center gap-2 lg:min-h-5">
       {mark}
       {/* The name gives way first, down to a readable width. Then the value does. */}
       <span

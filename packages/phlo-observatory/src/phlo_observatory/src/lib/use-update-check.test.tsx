@@ -33,6 +33,7 @@ const job = {
   asked_at: now,
   state: 'running' as const,
   started_at: now,
+  going: null,
   finished_at: null,
   left_alone: false,
   said: null,

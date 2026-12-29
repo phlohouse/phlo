@@ -7,13 +7,14 @@ import {
   useExplain,
 } from '@/components/ask/explained'
 import { getActivityRuns, getReason, getRunPage } from '@/lib/data/api/activity'
-import { cancelRun, cancellableStatus } from '@/lib/data/api/pipelines'
+import { cancellableStatus } from '@/lib/data/api/pipelines'
 import { runReportIdentity } from '@/lib/data/api/run-report'
 import { getTableAbout } from '@/lib/data/api/tables'
 import { partsWords } from '@/lib/backfills'
 import { fixesFor } from '@/lib/fixes'
 import { loadsWords } from '@/lib/marks'
 import { moment, span, useTimeZone, whenWords } from '@/lib/time'
+import { stopRun } from '@/lib/stop-work'
 import { useRead } from '@/lib/use-read'
 import { describeCron } from '@/lib/notebook'
 import { JobName, useJobName } from '@/components/pipelines/job-name'
@@ -23,6 +24,7 @@ import {
   listed,
   number,
   sentence,
+  stageName,
   tableName,
   tablesAndFiles,
   teamName,
@@ -418,14 +420,6 @@ function Happened({
   )
 }
 
-const stageNames: Record<string, string> = {
-  extract: 'Read the source',
-  validate: 'Check the rows',
-  write: 'Write the table',
-}
-const stageName = (name: string) =>
-  stageNames[name] ?? teamName(name.replaceAll('_', ' '))
-
 /** Each step where it ran within the whole, as they follow each other. */
 function stepBars({ stages }: RunTable): Array<SpanBar> {
   const whole = Math.max(
@@ -797,15 +791,7 @@ function CancelButton({ env, story }: { env: Env; story: RunStory }) {
     setBusy(true)
     setError(undefined)
     try {
-      await cancelRun({
-        data: {
-          env,
-          run_id: run.run_id,
-          expected_status: expected,
-          idempotency_key: crypto.randomUUID(),
-          confirmed: true,
-        },
-      })
+      await stopRun(env, run.run_id, expected)
       setOpen(false)
       await router.invalidate()
     } catch (caught) {

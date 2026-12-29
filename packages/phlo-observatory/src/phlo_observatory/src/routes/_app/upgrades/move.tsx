@@ -1,6 +1,6 @@
 /** Moves the lakehouse to a smaller or larger stack, with all its tables. */
 import * as React from 'react'
-import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { ListTop } from '@/components/host/list-top'
 import { NotSeen } from '@/components/host/not-seen'
@@ -51,10 +51,8 @@ export const Route = createFileRoute('/_app/upgrades/move')({
 function MovePage() {
   const { look, host, now } = Route.useLoaderData()
   const { env } = Route.useSearch()
-  const router = useRouter()
   const zone = useTimeZone()
   const [ask, setAsk] = React.useState<MoveAsk | null>(null)
-  const again = () => void router.invalidate()
   const helperRuns = look?.helper.running ?? false
   useRefresh(look?.looking ? 2 : 30, look !== null && !ask)
   return (
@@ -71,7 +69,7 @@ function MovePage() {
       {look?.result ? (
         <Found
           found={look.result}
-          above={<ListTop look={look} host={host} busy={ask !== null} />}
+          above={<ListTop look={look} host={host} />}
           zone={zone}
           now={now}
           helperRuns={helperRuns}
@@ -93,11 +91,7 @@ function MovePage() {
           env={env}
           ask={ask}
           helperRuns={helperRuns}
-          onClose={() => {
-            setAsk(null)
-            again()
-          }}
-          onDone={again}
+          onClose={() => setAsk(null)}
         />
       ) : null}
     </>
@@ -194,7 +188,7 @@ function Found({
             here={stacks.find(({ name }) => name === current)}
             stack={stack}
             helperRuns={helperRuns && !why}
-            onMove={() => onAsk({ what: 'go', to: stack })}
+            onMove={(from) => onAsk({ what: 'go', to: stack, from })}
             {...steps}
           />
         ) : move ? (
@@ -202,7 +196,7 @@ function Found({
             move={move}
             zone={zone}
             now={now}
-            onBackTo={() => onAsk({ what: 'back', move })}
+            onBackTo={(from) => onAsk({ what: 'back', move, from })}
             {...steps}
           />
         ) : (

@@ -1,12 +1,13 @@
 /** Moving to another stack, and going back to the one before. */
-import { HostChangeDialog } from '@/components/host/change-dialog'
+import { StartChange } from '@/components/host/start-change'
 import { counted } from '@/lib/words'
-import type { HostChange } from '@/components/host/change-dialog'
+import type { Change } from '@/components/host/change-dialog'
 import type { Stack, StackMove } from '@/lib/data/api/moves'
 import type { Env } from '@/lib/data/types'
 
-export type MoveAsk =
+export type MoveAsk = (
   { what: 'go'; to: Stack } | { what: 'back'; move: StackMove }
+) & { from?: Element }
 
 export function MoveDialog({
   ask,
@@ -16,13 +17,12 @@ export function MoveDialog({
   env: Env
   helperRuns: boolean
   onClose: () => void
-  onDone: () => void
 }) {
   const change = ask.what === 'go' ? go(ask.to) : back(ask.move)
-  return <HostChangeDialog change={change} {...common} />
+  return <StartChange change={change} from={ask.from} {...common} />
 }
 
-function go({ name, problems, has_old_tables: replace }: Stack): HostChange {
+function go({ name, problems, has_old_tables: replace }: Stack): Change {
   const anyway = problems.length > 0
   const accepted = [replace && ' --replace', anyway && ' --ignore-sql']
   return {
@@ -49,12 +49,10 @@ function go({ name, problems, has_old_tables: replace }: Stack): HostChange {
     ],
     command: `phlo migrate stack ${name}${accepted.filter(Boolean).join('')}`,
     action: 'Move now',
-    doing: 'Moving',
-    done: `This lakehouse is a ${name} now. Every table has the rows it had.`,
   }
 }
 
-const back = ({ source, target }: StackMove): HostChange => ({
+const back = ({ source, target }: StackMove): Change => ({
   kind: 'moves.undo',
   details: {},
   title: `Go back to the ${source}`,
@@ -66,6 +64,4 @@ const back = ({ source, target }: StackMove): HostChange => ({
   stays: ['Your pipelines, models and passwords.'],
   command: 'phlo migrate stack --undo',
   action: 'Go back',
-  doing: 'Going back',
-  done: `This lakehouse is a ${source} again.`,
 })

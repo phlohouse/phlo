@@ -8,6 +8,7 @@ import {
   retryReason,
 } from '@/lib/data/api/activity'
 import { retryRun } from '@/lib/data/api/pipelines'
+import { lookAtWork } from '@/lib/use-work'
 import { counted, number } from '@/lib/words'
 import { ActionButton } from '@/components/phlo/action-button'
 import { Said } from '@/components/ui/notice'
@@ -45,15 +46,19 @@ async function startAgain(
   return run_id
 }
 
-/** "Run it again" for one run. It opens the new run. */
+/** "Run it again" for one run. It opens the new run, unless something here follows that one. */
 export function RetryRunButton({
   env,
   runId,
   status,
+  size,
+  onStarted,
 }: {
   env: Env
   runId: string
   status: 'FAILURE' | 'CANCELED'
+  size?: React.ComponentProps<typeof ActionButton>['size']
+  onStarted?: () => void
 }) {
   const router = useRouter()
   const [busy, setBusy] = React.useState(false)
@@ -63,11 +68,14 @@ export function RetryRunButton({
     setError(undefined)
     try {
       const started = await startAgain(env, runId, status)
-      await router.navigate({
-        to: '/runs/$runId',
-        params: { runId: started },
-        search: { env },
-      })
+      lookAtWork()
+      if (onStarted) onStarted()
+      else
+        await router.navigate({
+          to: '/runs/$runId',
+          params: { runId: started },
+          search: { env },
+        })
     } catch (caught) {
       setError(message(caught))
     } finally {
@@ -79,6 +87,7 @@ export function RetryRunButton({
       <ActionButton
         operation="v1_run_retry"
         actionContext={{ run_id: runId }}
+        size={size}
         disabled={busy}
         onClick={() => void retry()}
       >

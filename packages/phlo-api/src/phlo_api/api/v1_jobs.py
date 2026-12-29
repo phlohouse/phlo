@@ -1638,6 +1638,7 @@ async def v1_job_launch(
                         "environment": env,
                         "phlo/ref": target.nessie_ref,
                         "phlo/operation": "v1_job_launch",
+                        "phlo/actor": auth["subject"],
                         "phlo/idempotency_key": payload.idempotency_key,
                     },
                 )

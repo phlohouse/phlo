@@ -60,6 +60,7 @@ import { Route as AppSettingsAskedRouteImport } from './routes/_app/settings/ask
 import { Route as AppSettingsAuditLogRouteImport } from './routes/_app/settings/audit-log'
 import { Route as AppUpgradesIndexRouteImport } from './routes/_app/upgrades/index'
 import { Route as AppUpgradesMoveRouteImport } from './routes/_app/upgrades/move'
+import { Route as AppWorkJobIdRouteImport } from './routes/_app/work/$jobId'
 import { Route as IoTerminalsIdRouteImport } from './routes/io.terminals.$id'
 import { Route as AppFileTablesTableIndexRouteImport } from './routes/_app/file-tables/$table.index'
 import { Route as AppFileTablesTableAskRouteImport } from './routes/_app/file-tables/$table.ask'
@@ -327,6 +328,11 @@ const AppUpgradesMoveRoute = AppUpgradesMoveRouteImport.update({
   path: '/upgrades/move',
   getParentRoute: () => AppRoute,
 } as any)
+const AppWorkJobIdRoute = AppWorkJobIdRouteImport.update({
+  id: '/work/$jobId',
+  path: '/work/$jobId',
+  getParentRoute: () => AppRoute,
+} as any)
 const IoTerminalsIdRoute = IoTerminalsIdRouteImport.update({
   id: '/$id',
   path: '/$id',
@@ -426,6 +432,7 @@ export interface FileRoutesByFullPath {
   '/settings/asked': typeof AppSettingsAskedRoute
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/upgrades/move': typeof AppUpgradesMoveRoute
+  '/work/$jobId': typeof AppWorkJobIdRoute
   '/io/terminals/$id': typeof IoTerminalsIdRoute
   '/assets/': typeof AppAssetsIndexRoute
   '/changes/': typeof AppChangesIndexRoute
@@ -489,6 +496,7 @@ export interface FileRoutesByTo {
   '/settings/asked': typeof AppSettingsAskedRoute
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/upgrades/move': typeof AppUpgradesMoveRoute
+  '/work/$jobId': typeof AppWorkJobIdRoute
   '/io/terminals/$id': typeof IoTerminalsIdRoute
   '/assets': typeof AppAssetsIndexRoute
   '/changes': typeof AppChangesIndexRoute
@@ -554,6 +562,7 @@ export interface FileRoutesById {
   '/_app/settings/asked': typeof AppSettingsAskedRoute
   '/_app/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/_app/upgrades/move': typeof AppUpgradesMoveRoute
+  '/_app/work/$jobId': typeof AppWorkJobIdRoute
   '/io/terminals/$id': typeof IoTerminalsIdRoute
   '/_app/assets/': typeof AppAssetsIndexRoute
   '/_app/changes/': typeof AppChangesIndexRoute
@@ -619,6 +628,7 @@ export interface FileRouteTypes {
     | '/settings/asked'
     | '/settings/audit-log'
     | '/upgrades/move'
+    | '/work/$jobId'
     | '/io/terminals/$id'
     | '/assets/'
     | '/changes/'
@@ -682,6 +692,7 @@ export interface FileRouteTypes {
     | '/settings/asked'
     | '/settings/audit-log'
     | '/upgrades/move'
+    | '/work/$jobId'
     | '/io/terminals/$id'
     | '/assets'
     | '/changes'
@@ -746,6 +757,7 @@ export interface FileRouteTypes {
     | '/_app/settings/asked'
     | '/_app/settings/audit-log'
     | '/_app/upgrades/move'
+    | '/_app/work/$jobId'
     | '/io/terminals/$id'
     | '/_app/assets/'
     | '/_app/changes/'
@@ -1134,6 +1146,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppUpgradesMoveRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/work/$jobId': {
+      id: '/_app/work/$jobId'
+      path: '/work/$jobId'
+      fullPath: '/work/$jobId'
+      preLoaderRoute: typeof AppWorkJobIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/io/terminals/$id': {
       id: '/io/terminals/$id'
       path: '/$id'
@@ -1254,6 +1273,7 @@ interface AppRouteChildren {
   AppSettingsAskedRoute: typeof AppSettingsAskedRoute
   AppSettingsAuditLogRoute: typeof AppSettingsAuditLogRoute
   AppUpgradesMoveRoute: typeof AppUpgradesMoveRoute
+  AppWorkJobIdRoute: typeof AppWorkJobIdRoute
   AppAssetsIndexRoute: typeof AppAssetsIndexRoute
   AppChangesIndexRoute: typeof AppChangesIndexRoute
   AppDataProductsIndexRoute: typeof AppDataProductsIndexRoute
@@ -1314,6 +1334,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsAskedRoute: AppSettingsAskedRoute,
   AppSettingsAuditLogRoute: AppSettingsAuditLogRoute,
   AppUpgradesMoveRoute: AppUpgradesMoveRoute,
+  AppWorkJobIdRoute: AppWorkJobIdRoute,
   AppAssetsIndexRoute: AppAssetsIndexRoute,
   AppChangesIndexRoute: AppChangesIndexRoute,
   AppDataProductsIndexRoute: AppDataProductsIndexRoute,

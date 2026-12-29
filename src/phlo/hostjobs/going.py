@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from phlo.hostjobs import store
 from phlo.hostjobs.helper import can_stop
@@ -24,8 +24,14 @@ _NEARLY = 0.95
 _EACH_ITS_OWN = (ATool, Services)
 
 
+# What is sent always has each field, and the API's description says so.
+_ALL_SENT = ConfigDict(json_schema_serialization_defaults_required=True)
+
+
 class StepGoing(BaseModel):
     """One step: done, at hand, or still to come."""
+
+    model_config = _ALL_SENT
 
     name: str
     about: str | None = None
@@ -39,10 +45,14 @@ class StepGoing(BaseModel):
 class Going(BaseModel):
     """How far a job is."""
 
+    model_config = _ALL_SENT
+
     steps: list[StepGoing] = []
     services: list[ServiceNow] = []
     fetched_bytes: int | None = None
     fetching_bytes: int | None = None
+    # Whether these are all the steps, so that a page can count them.
+    all_known: bool = False
     # Between 0 and 1. None when nothing says how much there is to do.
     share: float | None = None
     usual_seconds: float | None = None
@@ -87,7 +97,8 @@ def _so_far(job: store.Job, noted: Progress, now: datetime) -> list[StepGoing]:
             StepGoing.model_validate(
                 {
                     "name": step.name,
-                    "about": step.about,
+                    # What it was doing last says nothing once it is done.
+                    "about": None if state == "worked" else step.about,
                     "state": state,
                     "started_at": step.started_at,
                     "seconds": _seconds(step.started_at, ended),
@@ -100,7 +111,7 @@ def _so_far(job: store.Job, noted: Progress, now: datetime) -> list[StepGoing]:
 def _share(
     steps: list[StepGoing], fetched: int | None, fetching: int | None, *, timed: bool
 ) -> float | None:
-    if len(steps) < 2 or not any(step.state == "coming" for step in steps) and not timed:
+    if len(steps) < 2:
         return None
     # Without times, each step counts as much as another.
     weights = [step.usual_seconds or 0.0 if timed else 1.0 for step in steps]
@@ -132,7 +143,11 @@ def how_far(root: Path, job: store.Job, jobs: list[store.Job] | None = None) -> 
     took = {step.name: step.seconds for step in last_time}
     begun = {step.name for step in steps}
     went_wrong = any(step.state == "failed" for step in steps)
-    coming = noted.coming or [step.name for step in last_time if step.name not in begun]
+    coming = (
+        noted.coming
+        if noted.planned
+        else [step.name for step in last_time if step.name not in begun]
+    )
     if job.state == "done" or (went_wrong and job.state == "running"):
         # After a failure it goes back, and nobody can say with how many steps.
         coming = []
@@ -142,6 +157,9 @@ def how_far(root: Path, job: store.Job, jobs: list[store.Job] | None = None) -> 
         for step in [*steps, *(StepGoing(name=name, state=after) for name in coming)]
     ]
     going = job.state == "running"
+    all_known = job.state in store.OVER or (
+        not went_wrong and (noted.planned or begun <= took.keys() and bool(took))
+    )
     timed = bool(took) and all(step.usual_seconds is not None for step in steps)
     usual = (
         _seconds(earlier.started_at, earlier.finished_at)
@@ -153,8 +171,9 @@ def how_far(root: Path, job: store.Job, jobs: list[store.Job] | None = None) -> 
         services=noted.services,
         fetched_bytes=noted.fetched_bytes if going else None,
         fetching_bytes=noted.fetching_bytes if going else None,
+        all_known=all_known,
         share=_share(steps, noted.fetched_bytes, noted.fetching_bytes, timed=timed)
-        if going and not went_wrong
+        if going and all_known
         else None,
         usual_seconds=usual,
         can_stop=can_stop(root, job),

@@ -136,7 +136,10 @@ function Rows({ asset, about, parts, env }: OverviewProps) {
     </>
   ) : (
     <Block title="What’s in it">
-      <Ready read={{ value: null, error: null, pending: true }} lines={6}>
+      <Ready
+        read={{ value: null, error: null, pending: true, failing: false }}
+        lines={6}
+      >
         {() => null}
       </Ready>
     </Block>

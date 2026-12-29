@@ -1,6 +1,4 @@
 /** A change to the lakehouse itself: what it does, what it leaves alone, and how it goes. */
-import * as React from 'react'
-import { CheckIcon, LoaderCircleIcon, XIcon } from 'lucide-react'
 import { CommandLine } from '@/components/activity/command-line'
 import { Button } from '@/components/ui/button'
 import {
@@ -17,12 +15,15 @@ import { Notice, Said } from '@/components/ui/notice'
 import { isOver } from '@/lib/data/api/host'
 import { cn } from '@/lib/utils'
 import { sentence } from '@/lib/words'
+import { useFollowsEnd } from '@/lib/use-follows-end'
 import { useHostJob } from '@/lib/use-host-job'
+import type * as React from 'react'
 import type { HostJob, HostJobWithLines } from '@/lib/data/api/host'
 import type { HostAsk } from '@/lib/use-host-job'
 import type { Env } from '@/lib/data/types'
 
-export type HostChange = HostAsk & {
+/** What someone reads before they agree to it. */
+export type Change = HostAsk & {
   title: string
   changes: Array<string>
   stays: Array<string>
@@ -30,11 +31,9 @@ export type HostChange = HostAsk & {
   command: string
   /** What the button says. */
   action: string
-  doing: string
-  done: string
-  /** Every line it says is a step, so the page marks which ones are done. */
-  inSteps?: boolean
 }
+/** One that is over in a moment, and says in its window how it goes. */
+export type HostChange = Change & { doing: string; done: string }
 
 export function HostChangeDialog({
   env,
@@ -79,7 +78,6 @@ export function HostChangeDialog({
               away={away}
               doing={change.doing}
               done={change.done}
-              inSteps={change.inSteps}
             />
           ) : (
             <>
@@ -193,19 +191,11 @@ export function Bullets({ points }: { points: Array<string> }) {
 
 /** Keeps the newest line in sight, unless someone scrolled up to read. */
 function Lines({ lines, tall }: { lines: Array<string>; tall?: boolean }) {
-  const box = React.useRef<HTMLPreElement>(null)
-  const follows = React.useRef(true)
-  React.useEffect(() => {
-    if (box.current && follows.current)
-      box.current.scrollTop = box.current.scrollHeight
-  }, [lines.length])
+  const follows = useFollowsEnd<HTMLPreElement>(lines.length)
   return (
     <pre
-      ref={box}
+      {...follows}
       aria-label="What it says"
-      onScroll={({ currentTarget: at }) => {
-        follows.current = at.scrollHeight - at.scrollTop - at.clientHeight < 24
-      }}
       className={cn(
         'm-0 shrink-0 overflow-auto rounded-lg bg-sunken px-3 py-2 font-mono text-[12px] leading-relaxed whitespace-pre-wrap',
         tall ? 'max-h-[60vh]' : 'max-h-64',
@@ -213,42 +203,6 @@ function Lines({ lines, tall }: { lines: Array<string>; tall?: boolean }) {
     >
       {lines.join('\n')}
     </pre>
-  )
-}
-
-/** Each step on its own line: the ones that are done, and the one it is at. */
-export function Steps({
-  lines,
-  state,
-}: {
-  lines: Array<string>
-  state: HostJob['state']
-}) {
-  return (
-    <ol
-      aria-label="What it says"
-      className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]"
-    >
-      {lines.map((line, at) => {
-        const last = at === lines.length - 1
-        const [Icon, tone, says] =
-          !last || state === 'done'
-            ? [CheckIcon, 'text-ok-text', 'Done']
-            : state === 'running'
-              ? [LoaderCircleIcon, 'animate-spin text-primary', 'Going on now']
-              : [XIcon, 'text-bad-text', 'Stopped here']
-        return (
-          <li key={at} className="flex min-w-0 items-start gap-2">
-            <Icon
-              role="img"
-              aria-label={says}
-              className={cn('mt-[3px] size-3.5 shrink-0', tone)}
-            />
-            <span className="min-w-0 [overflow-wrap:anywhere]">{line}</span>
-          </li>
-        )
-      })}
-    </ol>
   )
 }
 
@@ -265,15 +219,11 @@ function DoneWithWarnings({ job }: { job: HostJobWithLines | null }) {
 function WhatItSays({
   job,
   open,
-  inSteps = false,
 }: {
   job: HostJobWithLines | null
   open: boolean
-  inSteps?: boolean
 }) {
   if (!job?.lines.length) return null
-  if (inSteps && job.state !== 'done')
-    return <Steps lines={job.lines} state={job.state} />
   return job.state === 'done' && !open ? (
     <Fold title="What it said">
       <Lines lines={job.lines} />
@@ -307,7 +257,6 @@ export function HostProgress({
   doing,
   done,
   open = false,
-  inSteps,
 }: {
   job: HostJobWithLines | null
   away?: boolean
@@ -315,7 +264,6 @@ export function HostProgress({
   open?: boolean
   doing: string
   done: string
-  inSteps?: boolean
 }) {
   if (job?.left_alone) return <LeftAlone job={job} />
   const said = !job
@@ -339,7 +287,7 @@ export function HostProgress({
         </Notice>
       )}
       <DoneWithWarnings job={job} />
-      <WhatItSays job={job} open={open} inSteps={inSteps} />
+      <WhatItSays job={job} open={open} />
     </>
   )
 }

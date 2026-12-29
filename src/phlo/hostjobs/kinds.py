@@ -265,6 +265,8 @@ class AnUpgrade(_Details):
     """An upgrade that was planned."""
 
     token: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{16}$")]
+    # The phlo it leads to, for pages that say what goes on.
+    to: Annotated[str, StringConstraints(pattern=r"^[0-9][0-9A-Za-z.+-]{0,63}$")] | None = None
 
     @property
     def names_it(self) -> str:

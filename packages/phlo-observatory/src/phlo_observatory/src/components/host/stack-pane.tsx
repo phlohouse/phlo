@@ -25,7 +25,8 @@ export function StackPane({
   here: Stack | undefined
   stack: Stack
   helperRuns: boolean
-  onMove: () => void
+  /** Under which button to ask, if there is one. */
+  onMove: (from?: Element) => void
 }) {
   if (!here || here.name === stack.name)
     return (
@@ -51,7 +52,10 @@ export function StackPane({
         title={sentence(stack.name)}
         {...steps}
         actions={
-          <Button disabled={!helperRuns || why !== null} onClick={onMove}>
+          <Button
+            disabled={!helperRuns || why !== null}
+            onClick={({ currentTarget }) => onMove(currentTarget)}
+          >
             {`Move to a ${stack.name}`}
           </Button>
         }
@@ -88,7 +92,7 @@ export function StackPane({
       <ByAdmins
         command={`phlo migrate stack ${stack.name}`}
         helperRuns={helperRuns}
-        onRun={why === null ? onMove : null}
+        onRun={why === null ? () => onMove() : null}
       />
     </>
   )
@@ -182,7 +186,7 @@ export function MovePane({
   move: StackMove
   zone: string
   now: string
-  onBackTo: () => void
+  onBackTo: (from: Element) => void
 }) {
   const { source, target, started_at: start, finished_at: end } = move
   const { words, more, tone } = outcome(move)
@@ -194,7 +198,10 @@ export function MovePane({
         {...steps}
         actions={
           move.can_undo ? (
-            <Button variant="outline" onClick={onBackTo}>
+            <Button
+              variant="outline"
+              onClick={({ currentTarget }) => onBackTo(currentTarget)}
+            >
               Go back to the {source}
             </Button>
           ) : null

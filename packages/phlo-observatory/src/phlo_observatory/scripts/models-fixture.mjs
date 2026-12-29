@@ -28,6 +28,7 @@ const job = (kind) => ({
   started_at: at,
   finished_at: at,
   left_alone: false,
+  going: null,
   said: null,
   result: null,
 })

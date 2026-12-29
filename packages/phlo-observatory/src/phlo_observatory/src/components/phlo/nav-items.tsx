@@ -57,6 +57,8 @@ export type NavArea = {
   label: string
   Icon: LucideIcon
   pages: Array<NavPage>
+  /** Pages that belong to the area, and to none of its pages in the menu. */
+  covers?: string
 }
 
 const areas: Array<NavArea> = [
@@ -115,6 +117,7 @@ const areas: Array<NavArea> = [
     id: 'lakehouse',
     label: 'Lakehouse',
     Icon: ServerIcon,
+    covers: '/work',
     pages: [
       { label: 'Services', to: '/services' },
       { label: 'System health', to: '/system-health' },
@@ -184,5 +187,7 @@ export function currentPage(
           best = { area: area.id, page: pageKey(page), fit: path.length }
       }
     }
-  return best && { area: best.area, page: best.page }
+  if (best) return { area: best.area, page: best.page }
+  const around = menu.find(({ covers }) => covers && under(pathname, covers))
+  return around ? { area: around.id, page: '' } : null
 }

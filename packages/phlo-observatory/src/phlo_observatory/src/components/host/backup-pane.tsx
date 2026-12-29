@@ -40,7 +40,9 @@ export function BackupPane({
             <>
               <Button
                 variant="outline"
-                onClick={() => onAsk({ what: 'check', backup })}
+                onClick={({ currentTarget: from }) =>
+                  onAsk({ what: 'check', backup, from })
+                }
               >
                 Check
               </Button>

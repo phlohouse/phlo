@@ -75,19 +75,25 @@ function DropdownMenuSeparator({ className }: { className?: string }) {
 /* ---------- Popover ---------- */
 const Popover = PopoverPrimitive.Root
 const PopoverTrigger = PopoverPrimitive.Trigger
+const PopoverTitle = PopoverPrimitive.Title
 
 function PopoverContent({
   className,
   sideOffset = 6,
   align = 'start',
+  anchor,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Popup> & {
   sideOffset?: number
+  /** What it stands under when that is not its trigger. */
+  anchor?: Element | null
   align?: 'start' | 'center' | 'end'
 }) {
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Positioner
+        anchor={anchor ?? undefined}
+        collisionPadding={8}
         sideOffset={sideOffset}
         align={align}
         className="z-50"
@@ -138,6 +144,7 @@ export {
   DropdownMenuSeparator,
   Popover,
   PopoverTrigger,
+  PopoverTitle,
   PopoverContent,
   TooltipProvider,
   Tooltip,

@@ -55,8 +55,12 @@ class WorkItem(WireModel):
     # One of these two is set.
     run: ActivityRun | None = None
     job: HostJob | None = None
-    # What a run is doing now.
+    # What a run is doing now, and what its tables that are over came to.
     doing: str | None = None
+    tables_done: int = Field(default=0, ge=0)
+    rows: int | None = Field(default=None, ge=0)
+    checks_passed: int = Field(default=0, ge=0)
+    checks_failed: int = Field(default=0, ge=0)
     usual_seconds: float | None = Field(default=None, ge=0)
     # Someone stopped it, and it is not over yet.
     stopping: bool = False
@@ -95,6 +99,20 @@ def _started_by(job: store.Job, entry: Entry) -> bool:
     if "phlo/launched_by" not in tags or job.started_at is None:
         return False
     return job.started_at <= entry.created_at <= (job.finished_at or datetime.now(UTC))
+
+
+def _came_to(entry: Entry) -> dict[str, Any]:
+    """What a run wrote so far. A load of many days counts its days instead."""
+    record = entry.current.record
+    if entry.whole or record is None:
+        return {}
+    rows = [table.rows for table in record.tables if table.rows is not None]
+    return {
+        "tables_done": sum(table.status == "ok" for table in record.tables),
+        "rows": sum(rows) if rows else None,
+        "checks_passed": sum(table.checks_passed for table in record.tables),
+        "checks_failed": sum(table.checks_failed for table in record.tables),
+    }
 
 
 def _usual(scene: Scene) -> Mapping[tuple[str, tuple[str, ...]], list[float]]:
@@ -174,6 +192,7 @@ async def v1_work(request: Request, env: Environment = Query()) -> dict[str, Any
                 "asked_at": entry.created_at,
                 "over": entry.over,
                 "run": run,
+                **_came_to(entry),
                 "doing": current.record.doing if current.record and not entry.over else None,
                 "usual_seconds": statistics.median(took[:USUAL_RUNS])
                 if len(took) >= USUAL_AT_LEAST

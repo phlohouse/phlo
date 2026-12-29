@@ -512,7 +512,7 @@ def _start_again(
     missing = sorted(set(stopped) - set(services.running_services()))
     if not missing:
         return ()
-    steps.step("Start the services again")
+    steps.step("Start the services")
     progress(f"Starting {', '.join(missing)} again")
     try:
         services.start(missing)
@@ -613,7 +613,7 @@ def _restart_after_backup(
     if started_postgres and POSTGRES_SERVICE in stack.running_services():
         stack.stop([POSTGRES_SERVICE])
     if stopped:
-        steps.step("Start the services again")
+        steps.step("Start the services")
         progress(f"Starting {', '.join(stopped)} again")
         stack.start(stopped)
 

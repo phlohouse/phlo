@@ -79,7 +79,7 @@ function BackupsPage() {
       {look && found ? (
         <Found
           found={found}
-          above={<ListTop look={look} host={host} busy={ask !== null} />}
+          above={<ListTop look={look} host={host} />}
           zone={zone}
           now={now}
           onAsk={setAsk}
@@ -121,7 +121,13 @@ function Header({
       meta={count ? counted(count, 'backup') : undefined}
       actions={
         found ? (
-          <Button onClick={() => onAsk({ what: 'create' })}>Back up now</Button>
+          <Button
+            onClick={({ currentTarget: from }) =>
+              onAsk({ what: 'create', from })
+            }
+          >
+            Back up now
+          </Button>
         ) : null
       }
     />

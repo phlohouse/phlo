@@ -41,7 +41,7 @@ def test_a_step_ends_the_one_before_and_says_what_it_is_doing(noted: Path) -> No
     steps.step("Back up")
     assert _states(noted) == [("Back up", "running")]
     assert steps.read(noted).steps[0].about == "Copying the tables' files"
-    steps.step("Stop", "4 services")
+    steps.step("Stop")
 
     read = steps.read(noted)
     assert _states(noted) == [("Back up", "worked"), ("Stop", "running")]
@@ -62,14 +62,12 @@ def test_a_command_inside_another_only_adds_to_its_step(
     steps.step("Back up")
     monkeypatch.setenv(steps.WHOSE_ENV, "1")
     steps.coming(["Nothing of the sort"])
-    steps.step("Copy the catalogue", "postgres")
+    steps.step("Copy the catalogue")
     steps.went_wrong()
     [step] = steps.read(noted).steps
-    assert (step.name, step.about, step.state) == (
-        "Back up",
-        "Copy the catalogue: postgres",
-        "running",
-    )
+    assert (step.name, step.about, step.state) == ("Back up", "Copy the catalogue", "running")
+    steps.step("Back up")
+    assert steps.read(noted).steps[0].about is None
     assert steps.read(noted).coming == []
 
 
@@ -162,7 +160,7 @@ def _kept(
 
 
 def _step(at: float, name: str) -> tuple[float, str, dict]:
-    return at, "step", {"name": name, "about": None}
+    return at, "step", {"name": name}
 
 
 def test_the_last_one_that_worked_says_what_comes_and_how_long_it_takes(tmp_path: Path) -> None:
@@ -176,6 +174,25 @@ def test_the_last_one_that_worked_says_what_comes_and_how_long_it_takes(tmp_path
     assert going.usual_seconds == 40
     assert going.share == pytest.approx(5 / 40, abs=0.03)
     assert going.can_stop is (os.name != "nt")
+
+
+def test_only_steps_that_are_all_known_are_counted(tmp_path: Path) -> None:
+    first = how_far(tmp_path, _kept(tmp_path, "running", [_step(0, "Stop"), _step(1, "Copy")], 5))
+    assert (first.all_known, first.share) == (False, None)
+    plan = [(0, "coming", {"names": ["Stop", "Copy"]}), _step(0, "Stop"), _step(1, "Copy")]
+    # Also at its last step, and then nothing of another time follows it.
+    _kept(tmp_path, "done", [*plan, _step(2, "Start"), _step(3, "Wait")], 99)
+    planned = how_far(tmp_path, _kept(tmp_path, "running", plan, 5))
+    assert (planned.all_known, len(planned.steps)) == (True, 2)
+    assert planned.share is not None
+
+
+def test_what_a_step_was_doing_goes_once_it_is_done(tmp_path: Path) -> None:
+    events = [_step(0, "Stop"), (1, "part", {"about": "Stopping trino"}), _step(2, "Copy")]
+    going = how_far(tmp_path, _kept(tmp_path, "running", [*events[:2]], 5))
+    assert going.steps[0].about == "Stopping trino"
+    going = how_far(tmp_path, _kept(tmp_path, "running", events, 5))
+    assert going.steps[0].about is None
 
 
 def test_a_step_that_takes_longer_than_it_did_is_not_shown_as_done(tmp_path: Path) -> None:
@@ -214,7 +231,7 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "def note(**fields):\n"
         "    fields['at'] = '2026-01-01T00:00:00+00:00'\n"
         "    open(os.environ['PHLO_HOST_JOB_STEPS'], 'a').write(json.dumps(fields) + '\\n')\n"
-        "note(do='step', name='Work', about=None)\n"
+        "note(do='step', name='Work')\n"
         "if 'late' in sys.argv: note(do='may_stop', yes=False)\n"
         "try:\n"
         "    time.sleep(1 if 'late' in sys.argv else 20)\n"

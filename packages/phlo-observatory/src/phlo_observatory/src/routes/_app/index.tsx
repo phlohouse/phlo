@@ -278,9 +278,9 @@ function Home({
   const zone = useTimeZone()
   const now = activity.observed_at
   const all = services ? servicesNow(services, seen) : []
-  const { onChange, dialog, going } = useServiceChange(env, host, all)
+  const { onChange, question, asking } = useServiceChange(env, host, all)
   // What runs changes by the second, and the rest does not.
-  useRefresh(activity.runs.running ? 10 : 30, !going)
+  useRefresh(activity.runs.running ? 10 : 30, !asking)
   const teams = useTeams(env, activity)
   const view = homeView(activity, teams.shown)
   const wrong = troubled(all)
@@ -523,7 +523,7 @@ function Home({
           </Beside>
         }
       />
-      {dialog}
+      {question}
     </>
   )
 }

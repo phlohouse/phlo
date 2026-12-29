@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -11,6 +12,7 @@ import test_v1_run_activity as shop
 from fastapi import HTTPException
 from phlo.hostjobs import store
 from phlo.orchestrators.backfills import backfill_tags
+from phlo.runs import journal
 
 from phlo_api.api import operation_controls, v1_work
 
@@ -75,6 +77,44 @@ def test_how_long_it_usually_takes_comes_with_a_run(lakehouse) -> None:
         _ran(house, f"before{number}", 60 + number)
     _ran(house, "page", 0.1, going=True, phlo__actor=ME)
     assert _items(http)["page"]["usual_seconds"] == 1
+
+
+def test_a_run_comes_with_what_it_wrote(lakehouse) -> None:
+    http, house = lakehouse
+    _ran(house, "page", 1, phlo__actor=ME)
+    at = shop._stamp(shop.NOW - timedelta(minutes=1))
+
+    def noted(event: str, **attributes: Any) -> bytes:
+        return json.dumps(
+            {
+                "event_id": f"page-{len(attributes)}-{event}-{attributes.get('check_name')}",
+                "event": event,
+                "outcome": "success",
+                "severity": "info",
+                "started_at": at,
+                "observed_at": at,
+                "duration_ms": 900,
+                "attributes": attributes,
+                "correlation": {"run_id": "page", "span_id": event, "asset_key": "shop_0"},
+            }
+        ).encode()
+
+    drain = journal.RunJournalDrain(house.root, session="page")
+    drain.emit_raw(
+        [
+            noted("asset.materialize", rows_out=12),
+            noted("quality.check", check_name="no_gaps", passed=True),
+            noted("quality.check", check_name="no_doubles", passed=False),
+            noted("pipeline.step"),
+        ]
+    )
+    drain.close()
+    counts = {"rows": 12, "checks_passed": 1, "checks_failed": 1}
+    item = _items(http)["page"]
+    assert item["tables_done"] == 1
+    assert counts.items() <= item.items()
+    [table] = shop._get(http, "runs/page/story")["tables"]
+    assert counts.items() <= table.items()
 
 
 def test_a_load_of_many_days_is_one_item(lakehouse) -> None:

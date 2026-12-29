@@ -11,6 +11,7 @@ vi.mock('@/lib/use-read', () => ({
     value: null,
     error: 'There is no such run.',
     pending: false,
+    failing: false,
   }),
 }))
 

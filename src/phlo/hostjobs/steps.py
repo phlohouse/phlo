@@ -59,7 +59,7 @@ def _is_part() -> bool:
 _at_hand: str | None = None
 
 
-def step(name: str, about: str | None = None) -> None:
+def step(name: str) -> None:
     """Begin a step, which ends the one before. Its name is the same every time it is done.
 
     The same name once more goes on with the step at hand.
@@ -68,17 +68,18 @@ def step(name: str, about: str | None = None) -> None:
     if not os.environ.get(STEPS_ENV):
         return
     if _is_part():
-        part(name if about is None else f"{name}: {about}")
+        part(name)
         return
     if name == _at_hand:
         return
     os.environ[WHOSE_ENV], _at_hand = str(os.getpid()), name
-    _note("step", name=name, about=about)
+    _note("step", name=name)
 
 
 def part(about: str) -> None:
     """Say what the step at hand is doing."""
-    if about := about.strip().removesuffix("..."):
+    about = about.strip().removesuffix("...")
+    if about:
         _note("part", about=about[:_ABOUT_LENGTH])
 
 
@@ -263,6 +264,8 @@ class Progress(BaseModel):
     steps: list[Step] = []
     # What it said comes next, without what began already.
     coming: list[str] = []
+    # Whether the command said what all its steps are.
+    planned: bool = False
     services: list[ServiceNow] = []
     fetched_bytes: int | None = None
     fetching_bytes: int | None = None
@@ -277,11 +280,12 @@ def _apply(progress: Progress, event: dict[str, Any], planned: list[str]) -> Non
         case "step":
             if now:
                 now.state, now.ended_at = "worked", at
-            steps.append(Step(name=event["name"], about=event["about"], started_at=at))
+            steps.append(Step(name=event["name"], started_at=at))
             # A download belongs to the step that it happened in.
             progress.fetched_bytes = progress.fetching_bytes = None
         case "part" if now:
-            now.about = event["about"]
+            # A command within this one can only repeat the name of the step.
+            now.about = event["about"] if event["about"] != now.name else None
         case "failed" if now:
             now.state, now.ended_at = "failed", at
         case "coming":
@@ -311,4 +315,5 @@ def read(path: Path) -> Progress:
             _apply(progress, json.loads(line), planned)
     begun = {step.name for step in progress.steps}
     progress.coming = [name for name in planned if name not in begun]
+    progress.planned = bool(planned)
     return progress

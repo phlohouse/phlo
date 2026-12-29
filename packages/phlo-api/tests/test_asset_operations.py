@@ -684,6 +684,8 @@ defs = dg.Definitions(assets=[orders, summary], jobs=[dg.define_asset_job("wareh
             == "testing_jobs"
         )
         assert backfill.tags["phlo/ref"] == "candidate"
+        # Whoever started it follows it at the bottom of every page.
+        assert backfill.tags["phlo/actor"]
         assert len(backfill.partition_names) == 1
 
 

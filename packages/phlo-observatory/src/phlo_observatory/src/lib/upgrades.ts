@@ -37,7 +37,7 @@ export function isDue(
 }
 
 /** Without the commit of a phlo that comes from Git: 0.20.0 (41572ff) is 0.20.0. */
-const plain = (version: string) => version.replace(/ \(.*\)$/, '')
+export const plain = (version: string) => version.replace(/ \(.*\)$/, '')
 
 /** Says what an upgrade brings, in a title and a line below it. */
 export function newerWords({

@@ -4,6 +4,7 @@ import { partitionAsked, updatesWords } from './launch'
 
 const read = (keys: Array<string> | null, unset: string | null = null) => ({
   pending: false,
+  failing: false,
   value: { env: 'dev' as const, job_id: 'j', keys, default_key: unset },
 })
 const days = ['2026-12-24', '2026-12-23', '2026-12-22']
