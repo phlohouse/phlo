@@ -16,7 +16,9 @@ run-name: release ${{ inputs.sha || github.sha }}
 #
 # The publish job stays inline in this file, on refs/heads/main, in the pypi
 # environment: PyPI trusted publishers and the cosign identity are bound to
-# .github/workflows/release-promotion.yml@refs/heads/main.
+# .github/workflows/release-promotion.yml@refs/heads/main. Projects listed in
+# .github/pypi-own-environments.json upload first, each from its own
+# pypi-<project> environment, because PyPI accepts one new project per environment.
 
 on:
   push:
@@ -43,6 +45,7 @@ jobs:
     outputs:
       release: ${{ steps.select.outputs.release }}
       sha: ${{ steps.select.outputs.sha }}
+      projects: ${{ steps.select.outputs.projects }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -63,6 +66,7 @@ jobs:
             python3 scripts/release_publish.py select --sha "$sha" >> "$GITHUB_OUTPUT"
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          python3 scripts/release_publish.py own-environments >> "$GITHUB_OUTPUT"
 
   security:
     needs: select
@@ -87,8 +91,40 @@ jobs:
       sha: ${{ needs.select.outputs.sha }}
       rehearsal: false
 
-  publish:
+  publish-project:
     needs: [select, security, build]
+    name: release / publish ${{ matrix.project }}
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(needs.select.outputs.projects) }}
+    environment: pypi-${{ matrix.project }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: release-publish-${{ matrix.project }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
+        with:
+          version: "0.14.0"
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: release-set-${{ needs.build.outputs.sha }}
+          path: candidate
+      - name: Upload this project's tested bytes, skipping anything already public
+        env:
+          PROJECT: ${{ matrix.project }}
+        run: python3 scripts/release_publish.py publish-project --candidate candidate --project "$PROJECT"
+
+  publish:
+    needs: [select, security, build, publish-project]
     name: release / publish
     environment: pypi
     runs-on: ubuntu-latest
@@ -139,7 +175,7 @@ jobs:
 
   arm64:
     name: release / report arm64 smoke
-    needs: [select, security, build, publish]
+    needs: [select, security, build, publish-project, publish]
     # arm64 smoke never blocks a release (ADR 0068); a red one opens an issue.
     if: always() && needs.select.outputs.release == 'true'
     runs-on: ubuntu-latest

@@ -1,0 +1,14 @@
+[
+  "phlo-airflow",
+  "phlo-azure",
+  "phlo-bigquery",
+  "phlo-databricks",
+  "phlo-dbos",
+  "phlo-gcs",
+  "phlo-monitor",
+  "phlo-reports",
+  "phlo-s3",
+  "phlo-seaweedfs",
+  "phlo-snowflake",
+  "phlo-stencil"
+]

@@ -42,7 +42,7 @@ def test_release_publishes_from_main_only_after_its_own_smoke() -> None:
     assert set(triggers["workflow_dispatch"]["inputs"]) == {"sha"}
     assert release["permissions"] == {"contents": "read"}
     jobs = release["jobs"]
-    assert set(jobs) == {"select", "security", "build", "publish", "arm64"}
+    assert set(jobs) == {"select", "security", "build", "publish-project", "publish", "arm64"}
     assert jobs["select"]["if"] == (
         "github.repository == 'phlohouse/phlo' && github.ref == 'refs/heads/main'"
     )
@@ -52,7 +52,7 @@ def test_release_publishes_from_main_only_after_its_own_smoke() -> None:
     assert jobs["build"]["with"]["rehearsal"] is False
     assert jobs["build"]["if"] == "needs.select.outputs.release == 'true'"
     publish = jobs["publish"]
-    assert publish["needs"] == ["select", "security", "build"]
+    assert publish["needs"] == ["select", "security", "build", "publish-project"]
     assert publish["environment"] == "pypi"
     assert publish["permissions"]["id-token"] == "write"
     assert publish["permissions"]["attestations"] == "write"
@@ -75,6 +75,22 @@ def test_release_publishes_from_main_only_after_its_own_smoke() -> None:
         "release-artifact-acceptance.yml",
     ):
         assert not (WORKFLOWS / retired).exists(), retired
+
+
+def test_projects_with_their_own_environment_upload_the_tested_bytes_first() -> None:
+    job = workflow("release-promotion.yml")["jobs"]["publish-project"]
+    assert job["needs"] == ["select", "security", "build"]
+    assert job["environment"] == "pypi-${{ matrix.project }}"
+    assert job["permissions"] == {"contents": "read", "id-token": "write"}
+    assert any(
+        step.get("with", {}).get("name") == "release-set-${{ needs.build.outputs.sha }}"
+        for step in job["steps"]
+    )
+    root = WORKFLOWS.parent.parent
+    listed = json.loads((root / ".github/pypi-own-environments.json").read_text())
+    manifest = json.loads((root / "registry/support/v1.json").read_text())
+    assert listed == sorted(set(listed))
+    assert set(listed) <= {item["name"] for item in manifest["release_set"]["packages"]}
 
 
 def test_development_images_cannot_rebuild_release_images() -> None:

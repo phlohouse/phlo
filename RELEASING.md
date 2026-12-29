@@ -28,7 +28,7 @@ rehearsal's `release-set-<sha>` artifact and run
 `python3 scripts/release_publish.py publish --candidate <dir> --dry-run`. It
 reads the tag, PyPI, the registry and GitHub releases, prints every command a
 release would run, and names any project that is new to PyPI and so needs a
-trusted publisher first (see below).
+pending publisher first (see below).
 
 Merging the PR from `relx/release/monorepo/main-release-set` into `main` starts
 **Release** (`release-promotion.yml`). It runs on every push to `main` and
@@ -43,7 +43,8 @@ continues only for the exact merge commit of that PR. Then it:
    run on separate runners, and one job merges and validates their evidence;
 3. attests build provenance for the distributions;
 4. creates the `v<version>` tag on the release commit;
-5. uploads the distributions to PyPI through trusted publishing;
+5. uploads the distributions to PyPI through trusted publishing (the projects
+   with their own environment went first, right after the golden path);
 6. tags each tested image digest with the version, then signs and verifies it
    with keyless cosign;
 7. publishes the GitHub release with the changelog section, `bom.json` and the
@@ -145,21 +146,32 @@ Every workspace package is in the release set and publishes with each release;
 `validate_support_manifest.py` fails if one is missing. Publication does not
 extend the support promise: each package's scope does that.
 
-Register any new project before its first release. PyPI keeps one pending
-publisher per owner, repository, workflow and environment, so only one new
-project at a time can use a pending publisher with the values above; a second
-is refused with "has already been registered for a different project name".
-When a release adds more than one new project, create the others first by
-uploading a `0.0.0` placeholder for each with a one-off account-scoped API
-token (`uvx twine upload`, then delete the token), add the trusted publisher
-on each project's publishing settings, and yank the placeholder.
+A project in `.github/pypi-own-environments.json` uses the environment
+`pypi-<project>` instead, such as `pypi-phlo-dbos`. The release uploads each of
+them from its own job, before the tag and every other upload.
+
+For a package that is new to PyPI:
+
+1. Add it to `.github/pypi-own-environments.json`. The release refuses a new
+   project that isn't there.
+2. Before the release, register a
+   [pending publisher](https://pypi.org/manage/account/publishing/) for it with
+   the values above and the environment `pypi-<project>`. The first release then
+   creates the project.
+
+The separate environments are needed because PyPI keeps one pending publisher
+per owner, repository, workflow and environment. A second one with the same
+values is refused with "has already been registered for a different project
+name". Keep the project in the file after its first release, since its publisher
+stays bound to that environment.
+
 List the release set with:
 
 ```bash
 jq -r '.release_set.packages[].name' registry/support/v1.json | sort
 ```
 
-Only the publish job grants `id-token: write`. The publish script refuses
+Only the publish jobs grant `id-token: write`. The publish script refuses
 long-lived token credentials. ReleaseX prepares version PRs but cannot publish.
 
 ## Verify a published release

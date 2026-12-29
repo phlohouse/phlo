@@ -45,6 +45,9 @@ REPOSITORY_URL = f"https://github.com/{github.REPOSITORY}"
 # among the files it is given, so both are passed explicitly.
 PYPI_ATTESTATIONS = ["uvx", "--from", "pypi-attestations==0.0.31", "pypi-attestations"]
 PYPI_SIMPLE = "https://pypi.org/simple/"
+# Projects whose PyPI publisher names its own GitHub environment, ``pypi-<project>``.
+# PyPI keeps one pending publisher per environment, so new projects need separate ones.
+OWN_ENVIRONMENTS = Path(__file__).resolve().parents[1] / ".github/pypi-own-environments.json"
 TOKEN_VARIABLES = (
     "UV_PUBLISH_TOKEN",
     "UV_PUBLISH_USERNAME",
@@ -223,17 +226,31 @@ def missing_pypi_files(release: Release, files: PypiFiles) -> list[Path]:
     return missing
 
 
+def own_environment_projects() -> list[str]:
+    """Return the projects that upload from their own ``pypi-<project>`` environment."""
+    return json.loads(OWN_ENVIRONMENTS.read_text(encoding="utf-8"))
+
+
+def of_project(release: Release, paths: list[Path], project: str) -> list[Path]:
+    """Return the files among ``paths`` that belong to one project."""
+    own = {release.path(item) for item in release.distributions if item["name"] == project}
+    return [path for path in paths if path in own]
+
+
 def verify_pypi(
     release: Release,
     files: PypiFiles,
     *,
+    project: str | None = None,
     attempts: int = PYPI_VISIBILITY_ATTEMPTS,
     delay: float = PYPI_VISIBILITY_DELAY_SECONDS,
     sleep: Callable[[float], None] = time.sleep,
 ) -> None:
-    """Wait for every staged file to be public on PyPI with the tested digest."""
+    """Wait for every staged file, or one project's, to be public with the tested digest."""
     for attempt in range(1, attempts + 1):
         missing = missing_pypi_files(release, files)
+        if project is not None:
+            missing = of_project(release, missing, project)
         if not missing:
             return
         if attempt < attempts:
@@ -257,8 +274,8 @@ def stage_uploads(release: Release, paths: list[Path]) -> list[Path]:
     return staged
 
 
-def new_pypi_projects(release: Release, files: PypiFiles) -> list[str]:
-    """Return release-set projects PyPI has never seen, so no publisher can be registered yet."""
+def new_pypi_projects(release: Release) -> list[str]:
+    """Return release-set projects PyPI has never seen, which need a pending publisher."""
     return sorted(
         {
             str(artifact["name"])
@@ -275,22 +292,21 @@ def sign_distributions(runner: Runner, uploads: list[Path], identity: str) -> No
     runner([*PYPI_ATTESTATIONS, "verify", "attestation", "--identity", identity, *paths])
 
 
-def publish_pypi(release: Release, runner: Runner, files: PypiFiles) -> None:
-    """Upload only the files PyPI lacks, attested and through trusted publishing, then verify."""
+def upload_to_pypi(
+    release: Release,
+    runner: Runner,
+    files: PypiFiles,
+    missing: list[Path],
+    *,
+    project: str | None = None,
+) -> None:
+    """Upload files attested and through trusted publishing, then verify what is public."""
     if any(os.environ.get(name) for name in TOKEN_VARIABLES):
         raise PublishError("PyPI publication uses trusted publishing, not token credentials")
-    missing = missing_pypi_files(release, files)
     if missing and not _dry(runner) and not os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL"):
         # Without it, signing would fall back to an interactive browser sign-in.
         raise PublishError("PyPI publication needs the workflow's OIDC token (id-token: write)")
     if missing:
-        new = new_pypi_projects(release, files)
-        if new and _dry(runner):
-            print(
-                "first upload to PyPI, so each needs a trusted publisher "
-                f"(see RELEASING.md) before release: {', '.join(new)}",
-                flush=True,
-            )
         uploads = stage_uploads(release, missing)
         sign_distributions(runner, uploads, SIGNING_IDENTITY)
         runner(
@@ -309,7 +325,7 @@ def publish_pypi(release: Release, runner: Runner, files: PypiFiles) -> None:
         print("every distribution is already on PyPI with the tested digest")
     if _dry(runner):
         return
-    verify_pypi(release, files)
+    verify_pypi(release, files, project=project)
     for path in missing:
         command = [
             *PYPI_ATTESTATIONS,
@@ -320,6 +336,51 @@ def publish_pypi(release: Release, runner: Runner, files: PypiFiles) -> None:
             f"pypi:{path.name}",
         ]
         eventually(lambda command=command: runner(command), f"PyPI provenance for {path.name}")
+
+
+def refuse_unlisted_new_projects(release: Release) -> None:
+    """Stop before any upload when a new project has no environment of its own."""
+    unlisted = sorted(set(new_pypi_projects(release)) - set(own_environment_projects()))
+    if unlisted:
+        raise PublishError(
+            f"new to PyPI but not in {OWN_ENVIRONMENTS.name} (see RELEASING.md): "
+            f"{', '.join(unlisted)}"
+        )
+
+
+def publish_project(release: Release, project: str, runner: Runner, files: PypiFiles) -> None:
+    """Upload one project from its own environment, skipping files already public."""
+    if project not in own_environment_projects():
+        raise PublishError(f"{project} is not in {OWN_ENVIRONMENTS.name}")
+    if not any(item["name"] == project for item in release.distributions):
+        raise PublishError(f"{project} is in {OWN_ENVIRONMENTS.name} but not in the release set")
+    refuse_unlisted_new_projects(release)
+    missing = of_project(release, missing_pypi_files(release, files), project)
+    upload_to_pypi(release, runner, files, missing, project=project)
+
+
+def publish_pypi(release: Release, runner: Runner, files: PypiFiles) -> None:
+    """Upload every file PyPI lacks, once projects with their own environment are public."""
+    missing = missing_pypi_files(release, files)
+    own = own_environment_projects()
+    waiting = [project for project in own if of_project(release, missing, project)]
+    if _dry(runner):
+        new = new_pypi_projects(release)
+        if new:
+            print(
+                "first upload to PyPI, so each needs a pending publisher "
+                f"(see RELEASING.md) before release: {', '.join(new)}",
+                flush=True,
+            )
+        for project in waiting:
+            print(f"from environment pypi-{project}:", flush=True)
+            upload_to_pypi(release, runner, files, of_project(release, missing, project))
+    elif waiting:
+        raise PublishError(f"not on PyPI from their own environments: {', '.join(waiting)}")
+    if not _dry(runner):
+        refuse_unlisted_new_projects(release)
+    separate = {path for project in own for path in of_project(release, missing, project)}
+    upload_to_pypi(release, runner, files, [path for path in missing if path not in separate])
 
 
 def _remote_digest(reference: str) -> str | None:
@@ -524,6 +585,14 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Fail instead of printing release=false (manual dispatch).",
     )
+    commands.add_parser(
+        "own-environments", help="Print the projects that upload from their own environment."
+    )
+    project_command = commands.add_parser(
+        "publish-project", help="Upload one project from its own environment."
+    )
+    project_command.add_argument("--candidate", type=Path, required=True)
+    project_command.add_argument("--project", required=True)
     publish_command = commands.add_parser("publish", help="Publish a pinned release BOM.")
     publish_command.add_argument("--candidate", type=Path, required=True)
     publish_command.add_argument("--changelog", type=Path, default=Path("CHANGELOG.md"))
@@ -547,6 +616,10 @@ def main(argv: list[str] | None = None) -> int:
             if args.require and not selected:
                 raise PublishError(f"{args.sha} is not the merge commit of a ReleaseX release PR")
             print(f"release={'true' if selected else 'false'}")
+        elif args.command == "own-environments":
+            print(f"projects={json.dumps(own_environment_projects())}")
+        elif args.command == "publish-project":
+            publish_project(Release(args.candidate), args.project, run, pypi_files)
         else:
             publish(args.candidate, args.changelog, dry_run=args.dry_run)
     except (PublishError, bom_module.BomError) as exc:
