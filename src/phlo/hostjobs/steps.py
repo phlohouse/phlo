@@ -27,9 +27,9 @@ from typing import IO, Any, Literal
 from pydantic import BaseModel, ValidationError
 
 #: The file a job's command writes to.
-STEPS_ENV = "PHLO_HOST_JOB_STEPS"
+STEPS_ENV = "UNDER_PHLO_HOST_JOB_STEPS"
 #: The process whose steps these are. Any other one only adds to the step at hand.
-WHOSE_ENV = "PHLO_HOST_JOB_STEPS_OF"
+WHOSE_ENV = "UNDER_PHLO_HOST_JOB_STEPS_OF"
 _MAX_BYTES = 1024 * 1024
 _FETCHED_EVERY = 0.5
 _ABOUT_LENGTH = 300

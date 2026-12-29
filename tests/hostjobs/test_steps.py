@@ -250,7 +250,7 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "sys.path.remove(os.environ['PYTHONPATH'])\n"
         "def note(**fields):\n"
         "    fields['at'] = '2026-01-01T00:00:00+00:00'\n"
-        "    open(os.environ['PHLO_HOST_JOB_STEPS'], 'a').write(json.dumps(fields) + '\\n')\n"
+        "    open(os.environ['UNDER_PHLO_HOST_JOB_STEPS'], 'a').write(json.dumps(fields) + '\\n')\n"
         "note(do='step', name='Work')\n"
         "if 'late' in sys.argv: note(do='may_stop', yes=False)\n"
         "try:\n"
