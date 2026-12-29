@@ -472,3 +472,89 @@ def test_a_waiver_on_a_published_image_covers_its_development_build() -> None:
     other = "ghcr.io/phlohouse/phlo-api-development:abc123"
     errors, _ = container_security.apply_policy(report, other, [waiver], today)
     assert errors == [f"{other}: fixable HIGH CVE-2026-0003 (fixed in 1.1)"]
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        ("version: [", "cannot parse waiver register"),
+        ("version: 2\nwaivers: []\n", "must be a mapping with version: 1"),
+        ("version: 1\nwaivers: none\n", "must contain a waivers list"),
+        ("version: 1\nwaivers: [CW-001]\n", "every waiver must be a mapping"),
+    ],
+)
+def test_a_register_that_cannot_be_read_is_refused(tmp_path: Path, text: str, said: str) -> None:
+    register = tmp_path / "waivers.yml"
+    register.write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError, match=said):
+        container_security.load_waivers(register)
+
+
+@pytest.mark.parametrize(
+    ("changes", "said"),
+    [
+        ({"owner": ""}, "CW-001: missing required fields: owner"),
+        ({"severity": "MEDIUM"}, "CW-001: severity must be HIGH or CRITICAL"),
+        ({"expiry_date": "soon"}, "CW-001.expiry_date must be an ISO date"),
+        ({"expiry_date": 20260815}, "CW-001.expiry_date must be an ISO date"),
+        (
+            {"expiry_date": dt.datetime(2026, 7, 31, tzinfo=dt.UTC)},
+            "CW-001: expiry_date precedes approval_date",
+        ),
+    ],
+)
+def test_waiver_validation_names_what_is_wrong(changes: dict[str, object], said: str) -> None:
+    errors = container_security.validate_waivers([_waiver(**changes)], dt.date(2026, 7, 31))
+    assert errors == [said]
+
+
+def test_the_waiver_report_sorts_waivers_by_how_long_they_last() -> None:
+    report = container_security.render_waivers(
+        [
+            _waiver(id="LONG", expiry_date="2026-08-30"),
+            _waiver(id="WEEK", expiry_date="2026-08-17"),
+            _waiver(id="OVER", expiry_date="2026-08-09"),
+            _waiver(id="NO-DATE", expiry_date="soon"),
+        ],
+        dt.date(2026, 8, 10),
+    )
+    active, expiring, expired = (
+        re.findall(r"^\| ([A-Z-]+) \| ghcr", part, re.MULTILINE)
+        for part in report.split("\n## ")[1:]
+    )
+    assert (active, expiring, expired) == (["LONG"], ["WEEK"], ["OVER", "NO-DATE"])
+    assert container_security.render_waivers([]).count("None.") == 3
+
+
+def test_the_commands_fail_a_check_and_say_why(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    register = tmp_path / "waivers.yml"
+    report = tmp_path / "report.json"
+
+    def run(*arguments: str) -> int:
+        monkeypatch.setattr(sys, "argv", ["container_security.py", *arguments])
+        return container_security.main()
+
+    def finding(**fields: str) -> None:
+        found = {"VulnerabilityID": "CVE-2026-0001", "Severity": "HIGH", **fields}
+        report.write_text(json.dumps({"Results": [{"Vulnerabilities": [found]}]}))
+
+    register.write_text(yaml.safe_dump({"version": 1, "waivers": [_waiver()]}), encoding="utf-8")
+    check = ("validate-waivers", "--register", str(register))
+    assert run(*check, "--structural-only") == 0
+    assert run(*check) == 1
+    assert "- CW-001: waiver expired on 2026-08-15" in capsys.readouterr().err
+
+    output = tmp_path / "waivers.md"
+    assert run("render-waivers", "--register", str(register), "--output", str(output)) == 0
+    assert "| CW-001 |" in output.read_text(encoding="utf-8")
+
+    judge = ("apply-policy", "--register", str(register), "--report", str(report))
+    judge += ("--image", "ghcr.io/phlohouse/phlo-api:1")
+    finding()
+    assert run(*judge) == 0
+    assert "unfixed HIGH CVE-2026-0001" in capsys.readouterr().out
+    finding(FixedVersion="2.0")
+    assert run(*judge) == 1
+    assert "fixable HIGH CVE-2026-0001 (fixed in 2.0)" in capsys.readouterr().err
