@@ -61,7 +61,7 @@ def csv_events(partition_date: str): ...
 ```
 
 1. **Phlo reads your code.** It finds the function in `domains/` because of the line that starts with `@phlo`. It now knows of an *asset* called `dlt_events`. An asset is something Phlo can build, usually one table. Nothing has run yet.
-2. **You start a run**, with `phlo run dlt_events --partition 2025-01-15`, a click in Dagster or a schedule. *Materialise* means build. A *partition* is one slice of the data, here one day.
+2. **You start a run**, with `phlo run dlt_events --partition 2025-01-15`, a click on **Materialize** in Dagster, or a schedule. To *materialise* is Dagster's word for to build. A *partition* is one slice of the data, here one day.
 3. **Your function fetches the rows** for that day.
 4. **Phlo checks them** against `EventsSchema`. If they do not fit, the run stops and the table is not changed.
 5. **Phlo writes them** to the table `raw.events`. Rows with an `event_id` that is already there are updated, not added twice.

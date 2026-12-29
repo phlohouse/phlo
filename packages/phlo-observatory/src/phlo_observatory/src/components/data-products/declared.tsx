@@ -2,7 +2,7 @@
 import { Link } from '@tanstack/react-router'
 import { TableOwner } from '@/components/assets/table-owner'
 import { productQuery } from '@/lib/data/api/data-products'
-import { counted, sentence } from '@/lib/words'
+import { counted, ownerName, sentence } from '@/lib/words'
 import { buttonVariants } from '@/components/ui/button'
 import { FactStrip } from '@/components/ui/facts'
 import { Said } from '@/components/ui/notice'
@@ -16,6 +16,14 @@ export const productState = ({
   publication_state: published,
   review_state: reviewed,
 }: DeclaredProduct) => sentence(published ?? reviewed ?? 'not published')
+
+/** The code can name a table by its asset, as in ``dlt_orders``, or by its place. */
+export const tableOf = (
+  { asset_id: asset, table_id: id }: DeclaredProduct,
+  tables: Array<ListedTable>,
+) =>
+  tables.find((table) => table.asset_id === (asset ?? id)) ??
+  tables.find((table) => table.relation === id)
 
 export function DeclaredView({
   env,
@@ -48,7 +56,7 @@ export function DeclaredView({
             ) : null}
             <Link
               to="/query"
-              search={{ env, sql: productQuery(id) }}
+              search={{ env, sql: productQuery(table?.relation ?? id) }}
               className={quiet}
             >
               Query it
@@ -67,8 +75,10 @@ export function DeclaredView({
             'Owner',
             asset ? (
               <TableOwner key="owner" env={env} table={asset} owner={owner} />
+            ) : owner ? (
+              ownerName(owner)
             ) : (
-              (owner ?? 'Nobody yet')
+              'Nobody yet'
             ),
           ],
           ['Data class', product.classifications.join(', ') || 'Not said'],

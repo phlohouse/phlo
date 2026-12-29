@@ -256,7 +256,7 @@ def _materialization_failure(
 @click.option(
     "--no-contract-refresh",
     is_flag=True,
-    help="Skip automatic schema contract refresh before materialization",
+    help="Do not refresh schema contracts before the run",
 )
 @full_refresh_option
 @click.option("--dry-run", is_flag=True, help="Show command without executing")

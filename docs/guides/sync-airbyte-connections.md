@@ -71,7 +71,7 @@ docker network connect <project>_default airbyte-abctl-control-plane
 
 ## 3. Add the connection to your project
 
-Create `domains/airbyte_crm/ingest/airbyte_crm.py`:
+Create `domains/crm/ingest/airbyte_crm.py`:
 
 ```python
 import phlo

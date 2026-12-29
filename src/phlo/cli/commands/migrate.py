@@ -206,7 +206,7 @@ def _show_domains_plan(planned: codemod_domains.Plan, *, show_diff: bool) -> Non
             click.echo(f"  {old} -> {new}")
     for title, paths in (
         ("Files to add", sorted(planned.created)),
-        ("Empty package files to remove", planned.dropped),
+        ("Empty files to remove", planned.dropped),
         ("Files that name the old places or commands", [edit.path for edit in planned.edits]),
     ):
         if paths:

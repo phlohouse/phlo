@@ -24,8 +24,9 @@ my-lakehouse/
 ├── phlo.yaml
 ├── pyproject.toml
 └── domains/
-    ├── ingestion/csv/events.py
-    └── schemas/csv.py
+    └── csv/
+        ├── ingest/events.py
+        └── schemas.py
 ```
 
 [Project files and templates](../reference/project-layout.md) lists the rest.
@@ -98,7 +99,7 @@ trino            Up 31 seconds (healthy)   0.0.0.0:10005->8080/tcp
 
 Open Dagster at `http://localhost:10006`. The asset graph shows one asset named `dlt_events`. Nothing has run yet.
 
-## Materialise a partition
+## Run one partition
 
 Ask Dagster to run the asset for one day. `phlo run` launches a Dagster run and streams its log to your terminal:
 

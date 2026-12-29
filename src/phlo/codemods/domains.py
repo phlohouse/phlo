@@ -104,6 +104,9 @@ _WORDS: tuple[tuple[re.Pattern[str], str], ...] = tuple(
         (r"\bPHLO_WORKFLOWS_PATH\b", "PHLO_DOMAINS_PATH"),
         (r"\bWORKFLOWS_PATH\b", "DOMAINS_PATH"),
         (r"--workflows-path\b", "--domains-path"),
+        # What phlo itself wrote in the README and phlo.toml of a new project.
+        (rf"\b{OLD}/NAME/transforms/", f"{DOMAINS}/NAME/{TRANSFORM}/"),
+        (rf"\b{OLD}/( +)# Workflow definitions", rf"{DOMAINS}/  \1# One folder for each domain"),
         (r"\bphlo dataset (inspect|list|transition)\b", r"phlo products \1"),
         (r"\bPHLO_DATASET_STATE_STORE\b", "PHLO_DATA_PRODUCT_STATE_STORE"),
         (r"\bdataset_state_store\b", "data_product_state_store"),
@@ -229,7 +232,7 @@ class _Planner:
         for path in self.files:
             if (new := self._place(path)) is not None and new != path:
                 moves[path] = new
-        self._drop_empty_packages()
+        self._drop_place_holders()
         self._keep_model_names()
         self._refuse_collisions()
         modules = self._modules()
@@ -481,9 +484,12 @@ class _Planner:
 
     # What follows from the moves.
 
-    def _drop_empty_packages(self) -> None:
-        for old in [old for old in self.result.moves if old.endswith("__init__.py")]:
-            if old == f"{OLD}/__init__.py" or _has_code(self._text(old)):
+    def _drop_place_holders(self) -> None:
+        for old in [
+            old for old in self.result.moves if old.endswith(("/__init__.py", "/.gitkeep"))
+        ]:
+            kept = old == f"{OLD}/__init__.py"
+            if kept or (old.endswith(".py") and _has_code(self._text(old))):
                 continue
             del self.result.moves[old]
             self.result.dropped.append(old)

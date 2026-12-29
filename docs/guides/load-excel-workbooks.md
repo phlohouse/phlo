@@ -60,7 +60,7 @@ A new edition of the form may put values in other places. If it does, open **Adv
 
 ## Write it in files
 
-Observatory writes two files. You can also write them yourself. `domains/site_visit/ingest/site_visit.stencil.yaml` is the layout, called a [stencil](https://github.com/phlohouse/stencil):
+Observatory writes two files. You can also write them yourself. `stencils/site_visit.stencil.yaml` is the layout, called a [stencil](https://github.com/phlohouse/stencil):
 
 ```yaml
 name: site_visit
@@ -96,7 +96,7 @@ def site_visit_workbooks():
     """Workbooks that fill site_visit."""
 ```
 
-This is a [files source](load-files.md). So the workbooks can also be in a bucket, on an SFTP server or in a mailbox. With `"stencil"` and no name, Phlo tries every layout in the project on each workbook.
+This is a [files source](load-files.md). So the workbooks can also be in a bucket, on an SFTP server or in a mailbox. With `"stencil"` and no name, Phlo tries every layout in `stencils/` on each workbook.
 
 A type is `str`, `int`, `float`, `bool`, `date` or `datetime`. Without one, a value is text.
 

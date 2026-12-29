@@ -163,7 +163,7 @@ def _create_pipeline(
     multiple=True,
     help="Additional schema field (name:type, name:type?, name:type!)",
 )
-@click.option("--provider", help="Pipeline authoring provider capability to use.")
+@click.option("--provider", help="Which installed provider writes the pipeline.")
 @click.option(
     "--source-kind",
     type=click.Choice(["rest-api", "partitioned-sql"]),
@@ -184,7 +184,7 @@ def create_pipeline_cmd(
     source_kind: str,
     output_json: bool,
 ) -> None:
-    """Create a pipeline scaffold."""
+    """Create the files of a new pipeline."""
     if api_base_url and source_kind == "partitioned-sql":
         raise click.UsageError("--api-base-url applies to --source-kind rest-api.")
     domain, table, unique_key = prompt_missing(
@@ -344,7 +344,7 @@ def _check_pipeline_directory(directory: Path, output_json: bool) -> None:
 @click.argument("pipeline_file", type=click.Path())
 @click.option("--json", "output_json", is_flag=True, help="Emit machine-readable JSON.")
 def check_pipeline_cmd(pipeline_file: str, output_json: bool) -> None:
-    """Validate a pipeline and its inferred schema before materialization.
+    """Check a pipeline and its schema before you run it.
 
     Pass a directory to check every pipeline file under it.
 

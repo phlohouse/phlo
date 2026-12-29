@@ -55,7 +55,7 @@ A database gets a table named like the export, here `events`. If the file goes o
 
 ## 1. Write the export
 
-Save this as `domains/events/exports/events.py`:
+Save this as `domains/csv/exports/events.py`:
 
 ```python
 import csv

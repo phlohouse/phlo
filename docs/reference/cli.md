@@ -57,7 +57,7 @@ Every command of the `phlo` CLI in a project that runs on Dagster, with all firs
 | [`phlo polaris`](#phlo-polaris) | Manage the Polaris catalog service (status, bootstrap, migration). |
 | [`phlo postgres`](#phlo-postgres) | Run psql or PostgreSQL helper commands against the project database. |
 | [`phlo postgrest`](#phlo-postgrest) | PostgREST API management commands. |
-| [`phlo products`](#phlo-products) | The data products you offer, and their review. |
+| [`phlo products`](#phlo-products) | Review and publish the data products you offer. |
 | [`phlo query`](#phlo-query) | Run one read-only SQL query on the lakehouse and print the rows. |
 | [`phlo restore`](#phlo-restore) | Restore a backup into this project's stack, replacing its current data. |
 | [`phlo retention`](#phlo-retention) | Enforce opt-in data retention: delete rows older than a configured window. |
@@ -4215,7 +4215,7 @@ phlo pipeline COMMAND [ARGS]...
 ## `phlo pipeline check`
 
 ```text
-Validate a pipeline and its inferred schema before materialization.
+Check a pipeline and its schema before you run it.
 
 Pass a directory to check every pipeline file under it.
 
@@ -4237,7 +4237,7 @@ Supports `--json`.
 
 ## `phlo pipeline create`
 
-Create a pipeline scaffold.
+Create the files of a new pipeline.
 
 ```console
 phlo pipeline create [OPTIONS]
@@ -4254,7 +4254,7 @@ Supports `--json`.
 | `--cron` `TEXT` | Cron schedule: five fields with numbers, such as '0 6 * * 1'. | `0 */1 * * *` |
 | `--api-base-url` `TEXT` | REST API base URL, for --source-kind rest-api. |  |
 | `--field` `TEXT` | Additional schema field (name:type, name:type?, name:type!). Repeatable. |  |
-| `--provider` `TEXT` | Pipeline authoring provider capability to use. |  |
+| `--provider` `TEXT` | Which installed provider writes the pipeline. |  |
 | `--source-kind` `CHOICE` | Source template style for providers that support multiple ingestion patterns. One of `rest-api`, `partitioned-sql`. | `rest-api` |
 | `--json` | Emit machine-readable JSON. |  |
 
@@ -4534,7 +4534,7 @@ Supports `--json`.
 
 ## `phlo products`
 
-The data products you offer, and their review.
+Review and publish the data products you offer.
 
 ```console
 phlo products [OPTIONS] COMMAND [ARGS]...
@@ -4547,7 +4547,7 @@ phlo products [OPTIONS] COMMAND [ARGS]...
 
 ## `phlo products inspect`
 
-Show the canonical data product projection for one product ID.
+Show one data product: its owner, its state and what it still needs.
 
 ```console
 phlo products inspect [OPTIONS] PRODUCT_ID
@@ -4558,13 +4558,13 @@ Supports `--json`.
 | Parameter | Description | Default |
 | --- | --- | --- |
 | `PRODUCT_ID` | Required. |  |
-| `--action` `TEXT` | Evaluate readiness for this action. |  |
+| `--action` `TEXT` | Say whether it is ready for this action. |  |
 | `--store-mode` `CHOICE` | Override the store mode (default: durable; memory is the explicit test mode). One of `durable`, `memory`. |  |
-| `--json` | Emit the canonical projection as JSON. |  |
+| `--json` | Print the data product as JSON. |  |
 
 ## `phlo products list`
 
-List canonical projections for every governed table.
+List every governed table, with its state and whether it is ready.
 
 ```console
 phlo products list [OPTIONS]
@@ -4575,11 +4575,11 @@ Supports `--json`.
 | Parameter | Description | Default |
 | --- | --- | --- |
 | `--store-mode` `CHOICE` | Override the store mode (default: durable; memory is the explicit test mode). One of `durable`, `memory`. |  |
-| `--json` | Emit canonical projections as JSON. |  |
+| `--json` | Print the data products as JSON. |  |
 
 ## `phlo products transition`
 
-Apply one authorized data product transition through the core service.
+Move a data product to its next state, such as claim, review or publish.
 
 ```console
 phlo products transition [OPTIONS] PRODUCT_ID ACTION
@@ -4591,9 +4591,9 @@ Supports `--json`.
 | --- | --- | --- |
 | `PRODUCT_ID` | Required. |  |
 | `ACTION` | One of `claim`, `promote`, `publish`, `reject`, `retire`, `review`. Required. |  |
-| `--action-id` `TEXT` | Client idempotency key; reuse it to replay the committed outcome (default: generated). |  |
-| `--expected-state` `TEXT` | Compare-and-set pre-state the caller observed (default: read from the store). |  |
-| `--owner` `TEXT` | Operating owner recorded when a claim creates the candidate (default: the operator). |  |
+| `--action-id` `TEXT` | A name for this change. The same name twice takes effect once (default: generated). |  |
+| `--expected-state` `TEXT` | The state you expect now. The command stops if it differs (default: the stored one). |  |
+| `--owner` `TEXT` | Who looks after it, recorded when you claim it (default: you). |  |
 | `--store-mode` `CHOICE` | Override the store mode (default: durable; memory is the explicit test mode). One of `durable`, `memory`. |  |
 | `--json` | Emit machine-readable JSON. |  |
 
@@ -4708,7 +4708,7 @@ Supports `--json`.
 | `--keep-going` | With several partitions, carry on after a failed partition. |  |
 | `--no-default-partition` | Do not default the partition to the latest complete day when --partition is omitted. |  |
 | `--select` `TEXT` | Asset selector expression. |  |
-| `--no-contract-refresh` | Skip automatic schema contract refresh before materialization. |  |
+| `--no-contract-refresh` | Do not refresh schema contracts before the run. |  |
 | `--full-refresh` | Rebuild the selected tables from scratch instead of adding to them. |  |
 | `--dry-run` | Show command without executing. |  |
 | `--json` | Emit a structured result. |  |

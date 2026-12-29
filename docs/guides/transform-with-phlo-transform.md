@@ -36,7 +36,7 @@ uv run phlo services start
 default_materialization = "table"
 ```
 
-Each `.sql` file in the `transform/` folder of a [domain](../reference/project-layout.md#the-folder-of-a-domain) is one model. The folder that it is in there is the schema that it is saved in. The first model reads a table that you load, here `raw.orders`. Create `domains/shop/transform/analytics/stg_orders.sql`:
+Each `.sql` file in the `transform/` folder of a [domain](../reference/project-layout.md#the-folder-of-a-domain) is one model. A folder inside `transform/`, here `analytics`, is the schema that its models are saved in. The first model reads a table that you load, here `raw.orders`. Create `domains/shop/transform/analytics/stg_orders.sql`:
 
 ```sql
 select order_id, customer_id, total_amount

@@ -11,7 +11,7 @@ This page lists what you can write in the SQL files and settings of [Phlo Transf
 | `domains/shop/transform/gold/daily/orders.sql` | `gold.daily.orders` |
 | `transforms/gold/orders.sql` | `gold.orders` |
 
-A model is in the `transform/` folder of its [domain](project-layout.md#the-folder-of-a-domain). The first folder in there is the *namespace*, which becomes the schema. A file placed directly in `transform/` gets the name of the domain. Several domains can have models in the same namespace, such as `gold`. The table has the same name as the model, except that a further folder becomes part of it: `gold.daily.orders` is kept in the table `gold.daily__orders`.
+A model is in the `transform/` folder of its [domain](project-layout.md#the-folder-of-a-domain). The first folder inside `transform/` is the *namespace*, which becomes the schema. A file placed directly in `transform/` gets the name of the domain. Several domains can have models in the same namespace, such as `gold`. The table has the same name as the model, except that a further folder becomes part of it: `gold.daily.orders` is kept in the table `gold.daily__orders`.
 
 Models that belong to no domain can be in `transforms/`, at the top of the project. The folders work the same there. A file placed directly in it gets the `default_namespace` set in `phlo.toml`.
 

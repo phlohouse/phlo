@@ -197,7 +197,8 @@ def test_a_long_plan_is_cut(repository: Repository) -> None:  # noqa: F811  # re
     planned = _phlo("v1", "--dry-run").output
     shown = planned.count("notes/n")
     assert 0 < shown < 60
-    assert f"and {61 - shown} more: git diff --stat" in planned
+    # The changed pipeline comes before the notes.
+    assert f"and {60 - shown} more: git diff --stat" in planned
 
 
 def test_the_status_says_what_happened_since(

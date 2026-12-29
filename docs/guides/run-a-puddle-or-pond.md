@@ -131,7 +131,7 @@ SeaweedFS support is a preview.
 
 ## Build SQL models
 
-Put each model in the `transform/` folder of its domain as a `.sql` file, for example `domains/names/transform/gold/by_name.sql`. Then build it, together with everything it reads from:
+Put each model in the `transform/` folder of its domain as a `.sql` file, for example `domains/csv/transform/gold/by_name.sql`. Then build it, together with everything it reads from:
 
 ```bash
 uv run phlo run "+by_name"

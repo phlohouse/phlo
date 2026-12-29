@@ -82,7 +82,7 @@ dlt_events
       └─ error ConnectionError: vendor API refused the connection: HTTP 503
 
 Cause  ConnectionError: vendor API refused the connection: HTTP 503
-       raised at domains/events/ingest/events.py:22 in events during extract
+       raised at domains/csv/ingest/events.py:22 in events during extract
        the same error on all 2 attempts
        did not run: validate, write
 ```

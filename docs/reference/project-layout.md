@@ -13,6 +13,7 @@ What each file in a Phlo project is for, which ones you edit, and which template
 | `domains/` | Your code, in [one folder for each domain](#the-folder-of-a-domain) |
 | `dbt/` | dbt models, if you use dbt |
 | `phlo.toml` | The settings of your SQL models, if you use Phlo Transform |
+| `stencils/` | [Where the values are](../guides/load-excel-workbooks.md) in the Excel workbooks that you load, if you load any |
 | `contracts/` | Promises about tables that other people use. With Phlo Transform, [one file for each table](../guides/transform-with-phlo-transform.md#promise-a-models-columns). |
 | `descriptions/` | [Who owns a table](../guides/govern-a-data-product.md#name-an-owner-in-observatory), [which domain it is in](../guides/govern-a-data-product.md#say-which-domain-a-table-is-in), [when it is late](../concepts/freshness-and-service-levels.md#how-phlo-does-it), and what tables and columns are when nothing else in the project says it: [one file for each table](../guides/ask-phlo.md#descriptions-without-a-model). [What jobs are called](../guides/ask-phlo.md#name-a-job), in `descriptions/jobs/` |
 | `access/` | Who may do what (`roles.yaml` and `policies.yaml`), once permissions are on, and [who sees which data](access-policies.md) (`tables/`) |
@@ -31,7 +32,7 @@ A domain is everything about one topic, such as sales. Its folder has a part for
 
 | In `domains/sales/` | What it is for |
 | --- | --- |
-| `ingest/` | Your loads, written in Python. The layouts of [Excel workbooks](../guides/load-excel-workbooks.md) that you load are here too. |
+| `ingest/` | Your loads, written in Python |
 | `transform/` | SQL models, if you use Phlo Transform. A folder in it, such as `gold/`, is the [schema](sql-models.md#where-a-model-lives) of the tables. |
 | `checks/` | [Checks](quality-checks.md) in Python, and SQL tests of your models |
 | `metrics/` | [Metrics](../guides/define-metrics.md) |
@@ -43,7 +44,7 @@ A domain is everything about one topic, such as sales. Its folder has a part for
 
 Phlo sorts its lists by these domains, so a table loaded in `domains/sales/ingest/` is in the domain Sales. You can [say it differently](../guides/govern-a-data-product.md#say-which-domain-a-table-is-in) for one table.
 
-A project from before this has its code in `workflows/`. Phlo moves it for you. The first command shows what would change, and the second changes it:
+If your project keeps its code in `workflows/`, Phlo can move it for you. The first command shows what would change, and the second changes it:
 
 ```bash
 uv run phlo migrate domains

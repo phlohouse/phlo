@@ -69,7 +69,7 @@ def _answer_only_on_stdout(active: bool) -> Generator[None]:
 @click.option(
     "--no-contract-refresh",
     is_flag=True,
-    help="Skip automatic schema contract refresh before materialization",
+    help="Do not refresh schema contracts before the run",
 )
 @click.option("--tag", "tags", multiple=True, help="Run tag KEY=VALUE (repeatable)")
 @full_refresh_option

@@ -44,12 +44,12 @@ _TRANSITION_ACTIONS = sorted(REVIEW_ACTIONS | PUBLICATION_ACTIONS)
 
 @click.group(name="products", cls=PhloGroup)
 def products_group() -> None:
-    """The data products you offer, and their review."""
+    """Review and publish the data products you offer."""
 
 
 @products_group.command(name="inspect", cls=PhloCommand)
 @click.argument("product_id")
-@click.option("--action", "action", default=None, help="Evaluate readiness for this action.")
+@click.option("--action", "action", default=None, help="Say whether it is ready for this action.")
 @click.option(
     "--store-mode",
     "store_mode",
@@ -57,12 +57,12 @@ def products_group() -> None:
     default=None,
     help="Override the store mode (default: durable; memory is the explicit test mode).",
 )
-@click.option("--json", "output_json", is_flag=True, help="Emit the canonical projection as JSON.")
+@click.option("--json", "output_json", is_flag=True, help="Print the data product as JSON.")
 @only_looks
 def show_cmd(
     product_id: str, action: str | None, store_mode: str | None, output_json: bool
 ) -> None:
-    """Show the canonical data product projection for one product ID."""
+    """Show one data product: its owner, its state and what it still needs."""
     authority = _authority(store_mode)
     projection = authority.projection(product_id, action)
     if output_json:
@@ -88,10 +88,10 @@ def show_cmd(
     default=None,
     help="Override the store mode (default: durable; memory is the explicit test mode).",
 )
-@click.option("--json", "output_json", is_flag=True, help="Emit canonical projections as JSON.")
+@click.option("--json", "output_json", is_flag=True, help="Print the data products as JSON.")
 @only_looks
 def list_cmd(store_mode: str | None, output_json: bool) -> None:
-    """List canonical projections for every governed table."""
+    """List every governed table, with its state and whether it is ready."""
     authority = _authority(store_mode)
     projections = [authority.projection(table) for table in sorted(authority.surface.tables)]
     if output_json:
@@ -113,19 +113,19 @@ def list_cmd(store_mode: str | None, output_json: bool) -> None:
     "--action-id",
     "action_id",
     default=None,
-    help="Client idempotency key; reuse it to replay the committed outcome (default: generated).",
+    help="A name for this change. The same name twice takes effect once (default: generated).",
 )
 @click.option(
     "--expected-state",
     "expected_state",
     default=None,
-    help="Compare-and-set pre-state the caller observed (default: read from the store).",
+    help="The state you expect now. The command stops if it differs (default: the stored one).",
 )
 @click.option(
     "--owner",
     "owner",
     default=None,
-    help="Operating owner recorded when a claim creates the candidate (default: the operator).",
+    help="Who looks after it, recorded when you claim it (default: you).",
 )
 @click.option(
     "--store-mode",
@@ -145,7 +145,7 @@ def transition_cmd(
     store_mode: str | None,
     output_json: bool,
 ) -> None:
-    """Apply one authorized data product transition through the core service."""
+    """Move a data product to its next state, such as claim, review or publish."""
     actor = _actor()
     resolved_action_id = action_id or f"cli-{uuid.uuid4()}"
     authority = _authority(store_mode)

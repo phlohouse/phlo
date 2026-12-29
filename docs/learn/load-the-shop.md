@@ -47,7 +47,7 @@ One row is one payment. `payment_id` tells them apart. That is all you need to k
 
 ## 2. Load the first file
 
-Your own code goes in the folder `pipelines`. The file you make now is also called `shop.py`, but it is another file than the script in the top folder: this one holds your loads.
+Your own code goes in the folder `domains`, which has a folder for each topic. The file you make now is also called `shop.py`, but it is another file than the script in the top folder: this one holds your loads.
 
 Create `domains/shop/ingest/shop.py`:
 
@@ -110,7 +110,7 @@ You have a lakehouse with one table in it. Look at the code again, now that you 
 
 - **`payments`** is an ordinary function. It gets a day and returns the rows of that day.
 - **`Payment`** says what a row looks like: its columns and their types.
-- **`@phlo.ingest.dlt(...)`** makes it something that Phlo can run. It saves the rows in the table `raw.payments`. `group` says which domain the table is in, here the shop, and `owner` says which team to ask about it.
+- **`@phlo.ingest.dlt(...)`** makes it something that Phlo can run. It saves the rows in the table `raw.payments`. `group` puts it with the other tables of the shop, and `owner` says which team to ask about it.
 
 A function like this is called an *asset*. Phlo names this one `dlt_payments`, after dlt, the library that saves the rows. To *run* an asset is to do what it says and save the result.
 

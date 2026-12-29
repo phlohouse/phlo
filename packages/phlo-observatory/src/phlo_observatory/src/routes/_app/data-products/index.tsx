@@ -6,10 +6,14 @@ import { z } from 'zod'
 import { getDataProducts } from '@/lib/data/api/data-products'
 import { NO_DOMAIN } from '@/lib/domains'
 import { day, useTimeZone } from '@/lib/time'
-import { counted, number, tableName } from '@/lib/words'
+import { counted, number, ownerName, tableName } from '@/lib/words'
 import { SearchBox } from '@/components/activity/search-box'
 import { NewProduct } from '@/components/data-products/new-product'
-import { DeclaredView, productState } from '@/components/data-products/declared'
+import {
+  DeclaredView,
+  productState,
+  tableOf,
+} from '@/components/data-products/declared'
 import { ProductView } from '@/components/data-products/product'
 import { ActionButton } from '@/components/phlo/action-button'
 import { useDomains } from '@/components/phlo/domain'
@@ -100,7 +104,7 @@ const columns = (
   {
     key: 'state',
     head: 'State',
-    width: '96px',
+    width: '112px',
     className: 'text-muted-foreground',
     cell: ({ state }) => state,
   },
@@ -120,7 +124,7 @@ const columns = (
     phone: 'hide',
     className: 'text-muted-foreground',
     title: ({ owner }) => owner ?? undefined,
-    cell: ({ owner }) => owner ?? 'Nobody yet',
+    cell: ({ owner }) => (owner ? ownerName(owner) : 'Nobody yet'),
   },
   {
     key: 'changed',
@@ -226,9 +230,7 @@ function ProductsPage() {
               key={picking.row.id}
               env={env}
               product={picking.row.declared}
-              table={tables.find(
-                ({ relation }) => relation === picking.row?.declared?.table_id,
-              )}
+              table={tableOf(picking.row.declared, tables)}
               previous={picking.previous}
               next={picking.next}
               onBack={() => set({ pick: undefined })}

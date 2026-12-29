@@ -8,7 +8,7 @@ You need a project and a table. If the project has services, they have to run. T
 
 ## 1. Say who owns the table and who uses it
 
-Create `domains/events/product.py`, in the folder of the table's domain:
+Create `domains/csv/product.py`, in the folder of the table's domain:
 
 ```python
 import phlo
@@ -116,7 +116,7 @@ A domain is what a table is about, such as Shop or Diabetes. Observatory puts th
 
 1. The domain that somebody chose, in Observatory or on the command line.
 2. A `domain` that the code gives: under `meta` of a dbt model, or as a tag of an asset.
-3. The [`group` of the load](ingest-data.md), or the folder that a model is in. Names that only say how far the data has come, such as `gold` or `staging`, do not count.
+3. The folder in `domains/` that holds the code, or else the [`group` of the load](ingest-data.md). Names that only say how far the data has come, such as `gold` or `staging`, do not count.
 4. The domain of the tables it is built from. If those are in more than one domain, the table is listed under **No domain**.
 
 To change it in Observatory, open the table and select the pencil beside its domain. The tables built from it change too, unless they have a domain of their own. To remove your choice, choose **Let phlo find it**.

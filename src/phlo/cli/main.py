@@ -156,7 +156,7 @@ _BUILTIN_COMMANDS = {
     ),
     "products": (
         "phlo.cli.commands.products:products_group",
-        "The data products you offer, and their review.",
+        "Review and publish the data products you offer.",
     ),
     "deploy": (
         "phlo.cli.commands.deploy:deploy_cmd",

@@ -246,6 +246,7 @@ COMMAND_RESOURCE_MAP: dict[str, str] = {
     "migrate.tables": "lakehouse",
     "migrate.history": "lakehouse",
     "migrate.stack": "lakehouse",
+    "migrate.domains": "lakehouse",
     "wap.approve": "lakehouse",
     "wap.reject": "lakehouse",
     "wap.discard": "lakehouse",
@@ -333,6 +334,7 @@ COMMAND_ACTION_MAP: dict[str, str] = {
     "migrate.tables": "lakehouse.migrate",
     "migrate.history": "lakehouse.migrate",
     "migrate.stack": "lakehouse.migrate",
+    "migrate.domains": "lakehouse.migrate",
     "wap.approve": "lakehouse.approve",
     "wap.reject": "lakehouse.approve",
     # Discarding unpublished staging data is decided by whoever may reject it.

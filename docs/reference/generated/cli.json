@@ -11053,7 +11053,7 @@
         "json": true
       },
       "command": "phlo pipeline check",
-      "description": "Validate a pipeline and its inferred schema before materialization.",
+      "description": "Check a pipeline and its schema before you run it.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -11092,7 +11092,7 @@
         "json": true
       },
       "command": "phlo pipeline create",
-      "description": "Create a pipeline scaffold.",
+      "description": "Create the files of a new pipeline.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -11214,7 +11214,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Pipeline authoring provider capability to use.",
+          "help": "Which installed provider writes the pipeline.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -12057,7 +12057,7 @@
         "json": false
       },
       "command": "phlo products",
-      "description": "The data products you offer, and their review.",
+      "description": "Review and publish the data products you offer.",
       "kind": "group",
       "package": "phlo",
       "parameters": [
@@ -12102,7 +12102,7 @@
         "json": true
       },
       "command": "phlo products inspect",
-      "description": "Show the canonical data product projection for one product ID.",
+      "description": "Show one data product: its owner, its state and what it still needs.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -12119,7 +12119,7 @@
         {
           "default": null,
           "envvar": null,
-          "help": "Evaluate readiness for this action.",
+          "help": "Say whether it is ready for this action.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -12155,7 +12155,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Emit the canonical projection as JSON.",
+          "help": "Print the data product as JSON.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -12177,7 +12177,7 @@
         "json": true
       },
       "command": "phlo products list",
-      "description": "List canonical projections for every governed table.",
+      "description": "List every governed table, with its state and whether it is ready.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -12204,7 +12204,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Emit canonical projections as JSON.",
+          "help": "Print the data products as JSON.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -12226,7 +12226,7 @@
         "json": true
       },
       "command": "phlo products transition",
-      "description": "Apply one authorized data product transition through the core service.",
+      "description": "Move a data product to its next state, such as claim, review or publish.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -12261,7 +12261,7 @@
         {
           "default": null,
           "envvar": null,
-          "help": "Client idempotency key; reuse it to replay the committed outcome (default: generated).",
+          "help": "A name for this change. The same name twice takes effect once (default: generated).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -12277,7 +12277,7 @@
         {
           "default": null,
           "envvar": null,
-          "help": "Compare-and-set pre-state the caller observed (default: read from the store).",
+          "help": "The state you expect now. The command stops if it differs (default: the stored one).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -12293,7 +12293,7 @@
         {
           "default": null,
           "envvar": null,
-          "help": "Operating owner recorded when a claim creates the candidate (default: the operator).",
+          "help": "Who looks after it, recorded when you claim it (default: you).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -12841,7 +12841,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Skip automatic schema contract refresh before materialization",
+          "help": "Do not refresh schema contracts before the run",
           "is_flag": true,
           "kind": "option",
           "multiple": false,

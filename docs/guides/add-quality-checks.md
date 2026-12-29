@@ -71,7 +71,7 @@ The check appears in Dagster as `quality_total_is_plausible`.
 
 ## 3. Check the stored table
 
-Rules query the table after the write. Create `domains/events/checks/events.py`:
+Rules query the table after the write. Create `domains/csv/checks/events.py`:
 
 ```python
 import phlo
