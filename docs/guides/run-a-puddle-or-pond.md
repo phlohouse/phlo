@@ -4,14 +4,12 @@ A puddle and a pond are the two smaller [stacks](choose-your-stack.md#pick-a-sta
 
 Both keep tables in DuckLake: the rows are Parquet files, and a small database, the catalogue, lists which files belong to which table. DuckDB runs the queries.
 
-> Phlo 0.20 does not have these stacks yet. Until the next release, [install the newest version](../getting-started/install.md#use-the-newest-version-before-it-is-released).
-
 ## Start a puddle
 
 1. Create the project and install its packages:
 
    ```bash
-   uvx --python 3.14 --from "phlo[defaults]" phlo init notes --stack puddle --template csv-batch
+   uvx --python 3.14 --from "phlo[defaults] @ git+https://github.com/phlohouse/phlo" phlo init notes --stack puddle --template csv-batch
    cd notes
    uv sync
    ```
@@ -103,7 +101,7 @@ When you remove the last tool of this kind, its container goes and the puddle ne
 1. Start Docker, then create the project:
 
    ```bash
-   uvx --python 3.14 --from "phlo[defaults]" phlo init shop --stack pond --template csv-batch
+   uvx --python 3.14 --from "phlo[defaults] @ git+https://github.com/phlohouse/phlo" phlo init shop --stack pond --template csv-batch
    cd shop
    uv sync
    ```

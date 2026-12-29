@@ -144,8 +144,8 @@ export function peopleAnswers() {
       role(
         'developer',
         ['developers'],
-        ['*.read', 'table.query', 'run.execute', 'object.write'].map(
-          (action) => rule(action),
+        ['*.read', 'table.query', 'run.execute', 'object.write'].map((action) =>
+          rule(action),
         ),
       ),
       role('operator', ['operators'], [rule('*.read'), rule('run.execute')]),

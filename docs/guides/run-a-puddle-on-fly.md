@@ -4,8 +4,6 @@ A puddle runs on your own computer, and its schedules stop when you close the li
 
 `phlo deploy` then puts versions live on that machine. The machine has no address on the internet. Only you can reach it, with your own Fly.io sign-in, until you [let other people in](#let-other-people-open-observatory) through Tailscale.
 
-> Phlo 0.20 does not have this yet. Until the next release, [install the newest version](../getting-started/install.md#use-the-newest-version-before-it-is-released).
-
 ## What it costs
 
 `phlo host add` shows the price before it makes anything. This table shows December 2026 prices for the default machine in London:
