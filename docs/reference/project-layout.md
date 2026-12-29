@@ -97,6 +97,6 @@ This lists them with the packages that each one needs:
 uvx --python 3.14 --from "phlo[puddle] @ git+https://github.com/phlohouse/phlo" phlo init --list-templates
 ```
 
-`--template` decides what is in the project. `--stack` decides what runs it: a puddle, a pond or a lake. Without `--stack`, you get a puddle. The templates `sling-replication` and `observability-demo` are exceptions: they need services, so they create a lake. See [Choose your stack](../guides/choose-your-stack.md).
+`--template` decides what is in the project. `--stack` decides what runs it: a puddle, a pond or a lake. Without `--stack`, you get a puddle. The templates `sling-replication`, `observability-demo` and `retail-files` are exceptions: they need services, so they create a lake. See [Choose your stack](../guides/choose-your-stack.md).
 
 A package can add templates of its own through the `phlo.project_templates` [entry point](plugin-api.md).

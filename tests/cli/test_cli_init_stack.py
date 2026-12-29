@@ -22,6 +22,7 @@ from phlo.cli.main import cli
 from phlo.cli.templates.stacks import (
     STACKS,
     ProjectStack,
+    apply_stack,
     current_stack,
     switch_config,
     switch_extras,
@@ -409,3 +410,12 @@ def test_switching_refuses_a_catalogue_of_the_projects_own() -> None:
     config = {"env": {"DUCKLAKE_CATALOG": "postgresql://elsewhere/lake"}}
     with pytest.raises(ValueError, match="DUCKLAKE_CATALOG"):
         switch_config(config, STACKS["puddle"], STACKS["pond"], "dbos")
+
+
+def test_a_lake_keeps_the_release_that_its_template_pins(tmp_path: Path) -> None:
+    pinned = '[project]\ndependencies = ["phlo[defaults]==0.20.0"]\n'
+    (tmp_path / "pyproject.toml").write_text(pinned, encoding="utf-8")
+
+    apply_stack(tmp_path, STACKS["lake"])
+
+    assert (tmp_path / "pyproject.toml").read_text(encoding="utf-8") == pinned

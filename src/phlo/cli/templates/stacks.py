@@ -264,9 +264,11 @@ def apply_stack(project_dir: Path, stack: ProjectStack, orchestrator: str | None
     swapped = dict(
         zip(_TEMPLATE_EXTRAS, (stack.name, orchestrator or stack.orchestrator), strict=True)
     )
-    pyproject.write_text(
-        _with_phlo_extras(text, [swapped.get(extra, extra) for extra in extras]), encoding="utf-8"
-    )
+    chosen = [swapped.get(extra, extra) for extra in extras]
+    # An unchanged choice keeps the dependency as the template wrote it: a template may pin
+    # a release that has phlo[defaults] but not the newer stack extras.
+    if chosen != extras:
+        pyproject.write_text(_with_phlo_extras(text, chosen), encoding="utf-8")
     if stack.name == _TEMPLATE_STACK:
         return
     config = project_dir / "phlo.yaml"
