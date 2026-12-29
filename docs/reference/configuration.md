@@ -136,15 +136,14 @@ capabilities:
 
 `phlo init` writes this for the stack you chose. See [Plugins and capabilities](../concepts/plugins-and-capabilities.md).
 
-### `settings` and `pipelines`
+### `settings`
 
 Settings of your own, for your pipeline code to read:
 
 | Key | Who gets it |
 | --- | --- |
 | `settings` | Every pipeline. |
-| `settings.<name>` | Pipelines that ask for the name `<name>`. |
-| `pipelines.<name>.settings` | The same pipelines. It wins over the two above. |
+| `settings.<name>` | Pipelines that ask for the name `<name>`. It wins over `settings`. |
 
 An environment variable called `PHLO_SETTINGS__<SETTING>` or `PHLO_SETTINGS__<NAME>__<SETTING>` wins over `phlo.yaml`. The project's own environment files and secrets can also use the plain name of the setting. A shell cannot, because it has names such as `PATH` and `USER` of its own.
 

@@ -61,7 +61,7 @@ Do not try to upgrade only `phlo` with the `--upgrade-package` option of uv. Thi
 
 ## Use the last release
 
-The last release, 0.20.0, is older than these docs. It does not have puddle or pond, which are two stacks that these docs describe. It cannot run without Docker. It also gives some commands and folders different names. For example, it uses `phlo materialize` instead of `phlo run`, and `workflows/` instead of `domains/`. To use this release, leave the GitHub address out of the command:
+The last release, 0.20.0, is older than these docs. It does not have puddle or pond, which are two stacks that these docs describe. It cannot run without Docker. It also gives some commands and folders different names. For example, its command `materialize` is `run` in these docs, and its folder `workflows` is `domains`. To use this release, leave the GitHub address out of the command:
 
 ```bash
 uvx --python 3.14 --from "phlo[defaults]" phlo init my-lakehouse
