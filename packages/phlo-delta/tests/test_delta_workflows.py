@@ -37,6 +37,7 @@ def local_delta(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> DeltaResourc
     monkeypatch.setattr("phlo_delta.tables.get_settings", lambda: settings)
     monkeypatch.setattr("phlo_delta.resource.get_settings", lambda: settings)
     monkeypatch.setattr("phlo_delta.retention.get_settings", lambda: settings)
+    monkeypatch.setattr("phlo_delta.resource.announce_file_table", lambda **kw: False)
     return DeltaResource()
 
 
