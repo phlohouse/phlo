@@ -149,11 +149,14 @@ function Reads({
 function Panel({
   name,
   seen,
+  kind,
   picked,
   onShow,
 }: {
   name: string
   seen: Seen | null
+  /** The kind of the form that the sheet shows. */
+  kind: string | undefined
   picked: Picked
   onShow: (mark: string, column?: string) => void
 }) {
@@ -178,7 +181,9 @@ function Panel({
         onPick={(place) => onShow(markOf(place))}
       />
     )
-  return tables.map((table) => {
+  const read = seen.look
+  const other = kind && read?.version && read.version !== kind
+  const blocks = tables.map((table) => {
     const values = table.table === name
     const mark = table.table.slice(name.length + 1)
     return (
@@ -204,6 +209,19 @@ function Panel({
       </Block>
     )
   })
+  return (
+    <>
+      {other ? (
+        <ListPad className="border-b border-line">
+          <Said>
+            The sheet shows the kind “{kind}”. What follows is from{' '}
+            {read.filename}, which is the kind “{read.version}”.
+          </Said>
+        </ListPad>
+      ) : null}
+      {blocks}
+    </>
+  )
 }
 
 /** What someone can do with the sheet, which is in a frame of its own. */
@@ -278,6 +296,7 @@ export function LayoutDraft({
 }) {
   const editor = React.useRef<EditorHandle>(null)
   const [text, setText] = React.useState<string | null>(null)
+  const [kind, setKind] = React.useState<string>()
   const [state, setState] = React.useState<EditorState | null>(null)
   const [beside, setBeside] = React.useState(true)
   const first = React.useRef<string>(undefined)
@@ -315,9 +334,10 @@ export function LayoutDraft({
           workbook={workbook}
           start={start}
           onState={setState}
-          onChange={(next) => {
+          onChange={(next, shown) => {
             first.current ??= next
             setText(next)
+            setKind(shown)
             if (next !== first.current) setChanged(true)
           }}
         />
@@ -334,6 +354,7 @@ export function LayoutDraft({
             <Panel
               name={name}
               seen={seen}
+              kind={kind}
               picked={state?.selected ?? null}
               onShow={(mark, column) => editor.current?.show(mark, column)}
             />

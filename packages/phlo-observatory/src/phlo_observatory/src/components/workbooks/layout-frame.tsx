@@ -37,7 +37,7 @@ export type EditorHandle = {
 
 /**
  * Shows a workbook with a name on each value that phlo reads. `onChange` gets the layout as text,
- * once when it is open and then after every edit.
+ * once when it is open and then after every edit, and the kind of the form that the sheet shows.
  */
 export function LayoutFrame({
   ref,
@@ -53,7 +53,7 @@ export function LayoutFrame({
   workbook: File
   /** What the layout says so far. Nothing for a new one. */
   start?: string
-  onChange: (text: string) => void
+  onChange: (text: string, kind?: string) => void
   onState: (state: EditorState) => void
 }) {
   const frame = React.useRef<HTMLIFrameElement>(null)
@@ -81,7 +81,7 @@ export function LayoutFrame({
       const message = said.safeParse(event.data)
       if (!message.success) return
       if (message.data.type === 'stencil:change') {
-        tell(message.data.schema)
+        tell(message.data.schema, message.data.version)
         return
       }
       if (message.data.type === 'stencil:state') {

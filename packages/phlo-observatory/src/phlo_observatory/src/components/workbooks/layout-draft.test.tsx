@@ -73,6 +73,7 @@ function draw(look: WorkbookLook = looked) {
   says({ type: 'stencil:state', ...state })
   return {
     asked,
+    says,
     is: (change: object) =>
       says({ type: 'stencil:state', ...state, ...change }),
   }
@@ -127,4 +128,16 @@ it('goes to the mark that a problem is about', async () => {
     ),
   )
   expect(screen.getByText('Make 0 tables')).toHaveProperty('disabled', true)
+})
+
+it('says when the sheet shows another kind than the workbook that phlo reads', async () => {
+  const { says } = draw()
+  await screen.findByRole('button', { name: 'tube' })
+  says({ type: 'stencil:change', schema: 'name: visit', version: 'v1' })
+  expect(screen.queryByText(/The sheet shows the kind/)).toBeNull()
+
+  says({ type: 'stencil:change', schema: 'name: visit', version: 'v2' })
+  expect(screen.getByText(/The sheet shows the kind/).textContent).toBe(
+    'The sheet shows the kind “v2”. What follows is from visit.xlsx, which is the kind “v1”.',
+  )
 })
