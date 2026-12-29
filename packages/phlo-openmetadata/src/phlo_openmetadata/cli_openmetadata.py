@@ -2,7 +2,7 @@
 
 Provides CLI commands for managing OpenMetadata integration:
     - health: Check OpenMetadata connectivity
-    - sync: Sync Nessie catalog and dbt documentation to OpenMetadata
+    - sync: Sync Nessie catalogue and dbt documentation to OpenMetadata
 
 Example:
     $ phlo openmetadata health
@@ -63,7 +63,7 @@ def _resolve_service_type() -> str:
 def openmetadata():
     """Check and sync the optional OpenMetadata integration.
 
-    Checks its health and syncs catalog tables and dbt documentation.
+    Checks its health and syncs catalogue tables and dbt documentation.
     """
 
 
@@ -116,7 +116,7 @@ def sync(
     dbt_schema: str | None,
     output_json: bool,
 ) -> None:
-    """Sync Nessie catalog tables (and optionally dbt docs) into OpenMetadata;
+    """Sync Nessie catalogue tables (and optionally dbt docs) into OpenMetadata;
     exits 1 when sync fails or OpenMetadata is unreachable.
     """
     enforce_surface_mutation_authorization("openmetadata.sync", get_openmetadata_adapter)
@@ -160,7 +160,7 @@ def sync(
             error=str(exc),
         )
         raise user_error(
-            "OpenMetadata catalog scanner is unavailable",
+            "OpenMetadata catalogue scanner is unavailable",
             details={"Scanner": cfg.openmetadata_catalog_scanner},
             run="phlo services status",
         ) from exc

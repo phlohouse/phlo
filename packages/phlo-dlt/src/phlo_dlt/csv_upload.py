@@ -31,7 +31,7 @@ def author_csv_upload(project_root: Path, values: dict[str, Any]) -> dict[str, A
     contract = Path("contracts/uploads") / f"{upload_id}.json"
     pipeline = part_of("uploads", INGEST) / f"{upload_id}.py"
     source = (
-        '"""Reviewed CSV candidate ingestion; no schedule or automatic promotion."""\n'
+        '"""Reviewed Loads a reviewed CSV file to a private copy. It has no schedule and never goes live by itself."""\n'
         "from pathlib import Path\n"
         "from phlo_dlt.csv_upload import register_csv_upload\n\n"
         f"register_csv_upload(Path(__file__).resolve().parents[2], {str(contract)!r}, {digest!r})\n"

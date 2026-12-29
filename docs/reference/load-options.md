@@ -12,7 +12,7 @@ The exact rules of the options you can give to `@phlo.ingest.dlt` and `@phlo.ing
 | [`pii`](#hide-personal-data-as-it-is-loaded) | Hide or drop personal data before it is stored. |
 | [`retention`](#delete-old-rows) | Delete rows after a time. |
 
-A wrong option raises `PhloConfigError` when Phlo reads your pipeline, before anything is loaded. An option that your table format cannot do fails before the source is read. Phlo never ignores one silently.
+A wrong option raises `PhloConfigError` when phlo reads your pipeline, before anything is loaded. An option that your table format cannot do fails before the source is read. phlo never ignores one silently.
 
 | | dlt | Sling | Airbyte |
 | --- | --- | --- | --- |
@@ -24,7 +24,7 @@ A wrong option raises `PhloConfigError` when Phlo reads your pipeline, before an
 | `pii` | Yes | Yes | No |
 | `retention` | Yes | Yes | Yes |
 
-With `pii` or `on_schema_change`, Sling writes to a temporary file first. Phlo applies the option there and then writes the table. `tgt_conn` and `tgt_object` are ignored in that case, and the key can have only one column.
+With `pii` or `on_schema_change`, Sling writes to a temporary file first. phlo applies the option there and then writes the table. `tgt_conn` and `tgt_object` are ignored in that case, and the key can have only one column.
 
 ## Keep every version
 
@@ -66,14 +66,14 @@ What happens to a row that arrives:
 Rules:
 
 - The key columns and the hash cannot be empty. Columns that start with `_phlo_` or `_dlt_` cannot be keys.
-- Versions can arrive in any order. Phlo does not say which one is the latest: sort by `version_key` when you read.
+- Versions can arrive in any order. phlo does not say which one is the latest: sort by `version_key` when you read.
 - All rows of one load are compared in memory, so a load must fit there.
 - The first load writes the four settings into the table. A table that already has rows is refused: [adopt it](adopt-history-table.md) first. To change the settings later you need a migration.
 - Do not write to the table in any other way at the same time. Ordinary writes do not know these rules.
 
 The run records `rows_inserted`, `rows_skipped`, `rows_conflicting` and `rows_deleted`, which is always 0.
 
-If another load changes the table meanwhile, Phlo reads it again and starts over, at most three times. If the connection breaks while Phlo commits, it cannot know whether the write arrived. It then reads the table, records what it found, and fails with `HistoryCommitUnknownError`. Run the load again: rows that did arrive are skipped.
+If another load changes the table meanwhile, phlo reads it again and starts over, at most three times. If the connection breaks while phlo commits, it cannot know whether the write arrived. It then reads the table, records what it found, and fails with `HistoryCommitUnknownError`. Run the load again: rows that did arrive are skipped.
 
 ## When the source's columns change
 
@@ -105,7 +105,7 @@ Without the option, [`schema_policy`](#how-rows-are-fitted-to-the-table) decides
 | `additive` | Is added to the table. It must allow empty values. |
 | `drop_extra` | Is left out. |
 
-In all three, Phlo puts the columns in the table's order and fills missing optional columns with empty values. A missing required column fails the load.
+In all three, phlo puts the columns in the table's order and fills missing optional columns with empty values. A missing required column fails the load.
 
 - In DuckLake, a new column in which every value is empty is not added yet, because its type is not known. It is added with its first value.
 - In DuckLake, a column whose name differs from the table's only in capitals, such as `ID` and `id`, fails the load.
@@ -171,7 +171,7 @@ The run records `rows_inserted`, `rows_updated`, `rows_unchanged` and `rows_dele
 | `partition_key`, `run_id`, `rejected_at` | The load that rejected it. |
 | `rejection_id` | A key made from the row and its day, so that a repeated load does not store it twice. |
 
-It needs a `validation_schema`, and does not work with `validate=False` or `validation_mode="sample"`. With [write, audit, publish](write-audit-publish.md), both tables are published together or not at all. Without it, the bad rows are written first. If writing the good ones then fails, run the load again.
+It needs a `validation_schema`, and does not work with `validate=False` or `validation_mode="sample"`. With [write, audit, publish](write-audit-publish.md), both tables go live together or not at all. Without it, the bad rows are written first. If writing the good ones then fails, run the load again.
 
 It works with Iceberg, DuckLake, Delta and ClickHouse.
 
@@ -219,7 +219,7 @@ uv run phlo retention run --dry-run
 uv run phlo retention run
 ```
 
-Iceberg, DuckLake, Delta and ClickHouse can do this. A dbt model sets the same keys in `meta: {"phlo/retention": {...}}`, and [`retention` in `phlo.yaml`](configuration.md#retention) covers tables that Phlo did not create. One table cannot have two different rules. [Delete old data](../guides/retain-data.md) has the full steps.
+Iceberg, DuckLake, Delta and ClickHouse can do this. A dbt model sets the same keys in `meta: {"phlo/retention": {...}}`, and [`retention` in `phlo.yaml`](configuration.md#retention) covers tables that phlo did not create. One table cannot have two different rules. [Delete old data](../guides/retain-data.md) has the full steps.
 
 ## For authors of a table format
 

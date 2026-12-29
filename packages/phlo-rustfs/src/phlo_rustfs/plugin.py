@@ -1,6 +1,6 @@
 """RustFS service plugin.
 
-This module implements Phlo plugins for integrating RustFS into the service mesh.
+This module implements phlo plugins for integrating RustFS into the service mesh.
 It provides service definitions for running RustFS containers and initializing
 buckets, plus resource providers that expose S3-compatible object storage
 capabilities to other components.
@@ -35,7 +35,7 @@ RustfsServicePlugin = service_plugin_class(
     version="0.1.0",
     plugin_api=">=1.0,<2",
     description="S3-compatible object storage for data lake (RustFS)",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["core", "storage", "s3"],
 )
 
@@ -46,7 +46,7 @@ RustfsSetupServicePlugin = service_plugin_class(
     version="0.1.0",
     plugin_api=">=1.0,<2",
     description="Initialize RustFS buckets for data lake",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["core", "storage", "bootstrap"],
     service_definition_file="rustfs-setup.yaml",
 )
@@ -85,7 +85,7 @@ class RustfsObjectStoreProvider:
         return {
             "type": "s3",
             # Sling refuses an S3 connection without a bucket; the setup
-            # service creates this one for the lake.
+            # service creates this one for the lakehouse.
             "bucket": LAKE_BUCKET,
             "endpoint": f"http://{settings.rustfs_endpoint()}",
             "access_key_id": settings.rustfs_access_key,
@@ -94,7 +94,7 @@ class RustfsObjectStoreProvider:
         }
 
     def addressing(self) -> ObjectStoreAddressing:
-        """Where RustFS keeps the lake: one path-style ``lake`` bucket.
+        """Where RustFS keeps the lakehouse: one path-style ``lake`` bucket.
 
         The endpoint is the one the stack's services use (the role's value);
         host-side clients map it to the published port themselves.
@@ -140,7 +140,7 @@ class RustfsResourceProvider(ResourceProviderPlugin):
     """Resource provider plugin for RustFS capabilities.
 
     Implements the ResourceProviderPlugin interface to expose RustFS object
-    storage capabilities to the Phlo resource registry. This plugin allows
+    storage capabilities to the phlo resource registry. This plugin allows
     other components to discover and connect to RustFS S3 storage.
 
     The provider exposes a single object store capability named "rustfs"
@@ -154,7 +154,7 @@ class RustfsResourceProvider(ResourceProviderPlugin):
             name="rustfs",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="RustFS object-store capability for Phlo",
+            description="RustFS object-store capability for phlo",
             tags=["core", "storage", "s3"],
         )
 

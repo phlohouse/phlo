@@ -1,4 +1,4 @@
-"""Run evidence and lineage events for Phlo Transform runs.
+"""Run evidence and lineage events for phlo-transform runs.
 
 A transform run reports itself through the same provider-neutral hook events
 as dbt: ``transform.start`` and ``transform.end`` around the engine invocation,

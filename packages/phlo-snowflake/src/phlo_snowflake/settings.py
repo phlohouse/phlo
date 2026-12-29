@@ -24,7 +24,7 @@ class SnowflakeSettings(BaseConfig):
     )
     snowflake_user: str = Field(default="", description="Snowflake user phlo signs in as")
     snowflake_warehouse: str = Field(default="", description="Warehouse that runs queries")
-    snowflake_database: str = Field(default="", description="Default database (catalog)")
+    snowflake_database: str = Field(default="", description="Default database (catalogue)")
     snowflake_schema: str = Field(default="", description="Default schema")
     snowflake_role: str = Field(default="", description="Role to use; empty uses the default")
     snowflake_endpoint: str = Field(

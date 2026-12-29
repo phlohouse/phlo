@@ -1,4 +1,4 @@
-"""Amazon S3, or any S3-compatible service, as a Phlo project's object store.
+"""Amazon S3, or any S3-compatible service, as a phlo project's object store.
 
 Selected by phlo.yaml (``object_store: {provider: s3, location: s3://...}``),
 it replaces the bundled MinIO for every service and for phlo's own code; see

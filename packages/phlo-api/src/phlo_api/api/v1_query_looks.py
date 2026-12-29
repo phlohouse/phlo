@@ -71,7 +71,7 @@ def _name(tokens: list[Token], scope: str) -> tuple[str | None, str]:
         raise ReadOnlyQueryInvalid(_HELP)
     names = [part.text for part in parts]
     if len(names) == 3 and names[0].lower() != scope.lower():
-        raise ReadOnlyQueryInvalid(f"Leave the catalog out, or use {scope!r}.")
+        raise ReadOnlyQueryInvalid(f"Leave the catalogue out, or use {scope!r}.")
     return (names[-2] if len(names) > 1 else None), names[-1]
 
 
@@ -91,7 +91,7 @@ def _shown(tokens: list[Token], scope: str) -> Look:
     if rest and what == "TABLES" and _word(rest, 0) in {"FROM", "IN"}:
         catalog, schema = _name(rest[1:], scope)
         if catalog is not None and catalog.lower() != scope.lower():
-            raise ReadOnlyQueryInvalid(f"Leave the catalog out, or use {scope!r}.")
+            raise ReadOnlyQueryInvalid(f"Leave the catalogue out, or use {scope!r}.")
     elif rest:
         raise ReadOnlyQueryInvalid(_HELP)
     return Look("tables" if what == "TABLES" else "schemas", schema, like=like)

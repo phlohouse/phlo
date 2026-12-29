@@ -4,7 +4,7 @@
 
 Accepted (2026-12-28).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to `phlo share`, `phlo host`, `phlo deploy`, `phlo.hosting`, the `private_network` capability and phlo-core-plugins.
 
 ## Context

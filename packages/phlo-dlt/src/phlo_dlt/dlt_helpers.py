@@ -9,14 +9,14 @@ Key Functions:
     - :func:`generate_row_id`: Generate unique ULID-based row identifiers
     - :func:`get_branch_from_context`: Resolve target branch from runtime context
     - :func:`get_write_branch_from_context`: Determine effective write branch
-    - :func:`inject_metadata_columns`: Add Phlo metadata columns to Parquet files
+    - :func:`inject_metadata_columns`: Add phlo metadata columns to Parquet files
     - :func:`setup_dlt_pipeline`: Configure filesystem-backed DLT pipeline
     - :func:`stage_to_parquet`: Extract data to Parquet via DLT
     - :func:`merge_to_table_store`: Write staged data to table store
 
 Constants:
     - ``DLT_TABLE_STORE_SUPPORT``: Capability support config for refs
-    - ``WAP_TAG_KEY``: Tag key for Write-Audit-Publish branch isolation
+    - ``WAP_TAG_KEY``: Tag key for write-audit-publish branch isolation
 
 Metadata Columns:
     The following columns are injected into ingested data:
@@ -272,7 +272,7 @@ def get_branch_from_context(context: Any) -> str:
 def get_write_branch_from_context(context: Any, *, strict_validation: bool) -> str:
     """Return the branch writes should target for the current ingestion run.
 
-    With strict_validation enabled, a WAP (Write-Audit-Publish) branch tag
+    With strict_validation enabled, a WAP (write-audit-publish) branch tag
     on the runtime context takes precedence so data lands on an isolated
     branch first and promotion stays explicit; otherwise the routed target
     branch is returned.
@@ -299,11 +299,11 @@ def get_write_branch_from_context(context: Any, *, strict_validation: bool) -> s
 
 
 def get_catalog_system_from_context(context: Any) -> str | None:
-    """Return the catalog system owning the run's staging ref, if tagged.
+    """Return the catalogue system owning the run's staging ref, if tagged.
 
     WAP launches stamp ``phlo/catalog_system`` on the run so ingestion events
-    name the catalog that actually owns the staging ref (``nessie`` for the
-    branch strategy, the snapshot catalog for the snapshot strategy) instead
+    name the catalogue that actually owns the staging ref (``nessie`` for the
+    branch strategy, the snapshot catalogue for the snapshot strategy) instead
     of assuming Nessie.
 
     Example:
@@ -330,7 +330,7 @@ def inject_metadata_columns(
     run_id: str,
     log: Any = None,
 ) -> Path:
-    """Append Phlo metadata columns to a staged parquet file.
+    """Append phlo metadata columns to a staged parquet file.
 
     Rewrites the file in place with four lineage columns: _phlo_row_id
     (unique ULID per row), _phlo_ingested_at (UTC timestamp),
@@ -1085,7 +1085,7 @@ def _combine_staged_parquet(parquet_paths: list[Path]) -> list[Path]:
 
     DLT can stage a load as several files (file rotation, several load
     packages). Table stores write one file per call, and each call is its own
-    catalog commit, so writing files one at a time leaves part of a load
+    catalogue commit, so writing files one at a time leaves part of a load
     published if the process dies between them. Columns missing from some
     files are filled with nulls; types are unified permissively, as one file
     holding every row would be. Files are streamed one at a time.

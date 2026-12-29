@@ -67,7 +67,7 @@ consumer that only works with one kind of provider refuses the others.
 
 Every role also has a ``selected`` key that phlo fills in: ``true`` when the
 project switched on that provider by name and no other, ``false`` when the
-stack merely includes it. A lake that may stay on local disk uses it to tell a
+stack merely includes it. A lakehouse that may stay on local disk uses it to tell a
 store the project chose from a bundled one.
 
 Selecting two providers of one role is ambiguous and fails; so does a required

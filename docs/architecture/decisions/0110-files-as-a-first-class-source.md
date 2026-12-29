@@ -4,12 +4,12 @@
 
 Accepted (2026-12-10).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Builds on [ADR 0093](0093-approval-before-publish.md) (approval), [ADR 0083](0083-opt-in-data-retention.md) (retention) and the ingestion policy contract in `phlo.ingest_policies`.
 
 ## Context
 
-Much of an organisation's data arrives as files: PDFs, spreadsheets, scanned images, emails with attachments, instrument and application logs. They land in a shared folder, an SFTP site, a bucket or a mailbox. Phlo could load a CSV through DLT or Sling, but a file itself was not something phlo knew about: there was no catalogue of which files exist, no way to get text out of a PDF or a Word document, no lineage from a row back to the file it came from, and nothing ran again when a file changed.
+Much of an organisation's data arrives as files: PDFs, spreadsheets, scanned images, emails with attachments, instrument and application logs. They land in a shared folder, an SFTP site, a bucket or a mailbox. phlo could load a CSV through DLT or Sling, but a file itself was not something phlo knew about: there was no catalogue of which files exist, no way to get text out of a PDF or a Word document, no lineage from a row back to the file it came from, and nothing ran again when a file changed.
 
 The answer must stay domain-neutral. Formats that belong to one field (flow cytometry, plate readers, a vendor's log) are packages of their own, not part of phlo.
 

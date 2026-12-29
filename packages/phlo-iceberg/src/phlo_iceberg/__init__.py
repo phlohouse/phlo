@@ -1,7 +1,7 @@
-"""Phlo Iceberg package for Apache Iceberg table format support.
+"""phlo Iceberg package for Apache Iceberg table format support.
 
 This package provides integration with Apache Iceberg for data lake table
-management, including catalog operations, table CRUD, schema conversion,
+management, including catalogue operations, table CRUD, schema conversion,
 and migration capabilities.
 
 Modules:
@@ -11,14 +11,14 @@ Modules:
     schema_conversion: Pandera-to-Iceberg schema conversion utilities.
     schema_migrator: Iceberg-backed SchemaMigrator implementation.
     settings: Configuration and settings management.
-    plugin: Phlo plugin registration for resource providers.
+    plugin: phlo plugin registration for resource providers.
 
 Example:
     Basic usage of the iceberg package::
 
         from phlo_iceberg import IcebergResource, get_catalog
 
-        # Get catalog connection
+        # Get catalogue connection
         catalog = get_catalog(ref="main")
 
         # Use resource for table operations

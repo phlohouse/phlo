@@ -4,7 +4,7 @@
   its keys first, and put everything back when a step fails. Observatory's
   Storage page does the same with **Move the files**
 - phlo: `phlo storage show` says where the files of the tables are
-- phlo-ducklake: a lake on disk moves into the project's own object store with
+- phlo-ducklake: a lakehouse on disk moves into the project's own object store with
   `phlo storage use here`
 
 ### Fixed

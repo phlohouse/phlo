@@ -1,6 +1,6 @@
 name: Scale benchmark
 
-# Runs Phlo at its documented scale envelope on a live stack and fails when a
+# Runs phlo at its documented scale envelope on a live stack and fails when a
 # step exceeds its budget. Nightly calls it; it also runs on demand and on
 # pull requests that change the benchmark itself, never on every PR.
 

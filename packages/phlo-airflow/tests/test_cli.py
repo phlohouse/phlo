@@ -241,7 +241,7 @@ def test_wait_exits_non_zero_with_the_reason(scheduler, output_json):
     if output_json:
         assert json.loads(result.output)["reason_code"] == "approval_required"
     else:
-        assert "Not published: approval_required" in result.output
+        assert "Not live: approval_required" in result.output
         assert "phlo wap list" in result.output
 
 

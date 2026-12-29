@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-Architecture Decision Records (ADRs) freeze the contracts Phlo depends on:
+Architecture Decision Records (ADRs) freeze the contracts phlo depends on:
 identity, authority, state, and compatibility rules that code and plans must
 follow once a decision is accepted.
 

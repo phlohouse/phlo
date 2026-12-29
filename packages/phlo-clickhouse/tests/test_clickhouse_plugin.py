@@ -74,7 +74,7 @@ def test_clickhouse_query_rejects_partial_phlo_directory(monkeypatch, tmp_path):
     result = CliRunner().invoke(clickhouse_group, ["query", "SELECT 1"])
 
     assert result.exit_code != 0
-    assert "Phlo services have not been initialized" in result.output
+    assert "phlo services have not been initialized" in result.output
     assert "Missing: .phlo/docker-compose.yml" in result.output
     assert "Run: phlo services init" in result.output
 
@@ -88,7 +88,7 @@ def test_clickhouse_status_rejects_partial_phlo_directory(monkeypatch, tmp_path)
     result = CliRunner().invoke(clickhouse_group, ["status"])
 
     assert result.exit_code != 0
-    assert "Phlo services have not been initialized" in result.output
+    assert "phlo services have not been initialized" in result.output
     assert "Missing: .phlo/docker-compose.yml" in result.output
     assert "Run: phlo services init" in result.output
 

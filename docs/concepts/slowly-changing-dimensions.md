@@ -38,7 +38,7 @@ The third is wrong. The join finds both of Ada's rows, so everything she ever bo
 
 [Turn it into answers](../learn/turn-it-into-answers.md#8-let-a-week-go-by) lets you make this mistake and repair it.
 
-## How Phlo does it
+## How phlo does it
 
 **Overwrite** is what happens if you do nothing. A row with the same `unique_key` replaces the old one.
 

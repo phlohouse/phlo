@@ -4,16 +4,16 @@ When a table is wrong, several people can lose a morning on the same question. A
 
 You need [Observatory](set-up-observatory-locally.md). It works on every stack.
 
-## Take a failure that Phlo found
+## Take a failure that phlo found
 
 1. On **Home**, pick the problem.
 2. Under **Who's on it**, choose **I'll take it**.
 
-Phlo opens an incident with the tables that the problem stopped and the run that failed. Others now see your name there, so they do not start on it too. The bell at the top of the menu shows what happens to it, under **For you**.
+phlo opens an incident with the tables that the problem stopped and the run that failed. Others now see your name there, so they do not start on it too. The bell at the top of the menu shows what happens to it, under **For you**.
 
 ## Write one down yourself
 
-For what Phlo cannot see, such as a number that finance says is wrong:
+For what phlo cannot see, such as a number that finance says is wrong:
 
 1. Open **Runs**, then **Incidents**, and choose **New incident**.
 2. Give it a title, a kind such as **Wrong data**, and how soon someone has to look at it.
@@ -22,7 +22,7 @@ For what Phlo cannot see, such as a number that finance says is wrong:
 
 Two boxes do something more:
 
-- One tells the people who look after quality, by email. For that, set `PHLO_ALERT_EMAIL_SMTP_HOST` to your mail server and `PHLO_ALERT_QA_EMAIL_RECIPIENTS` to their addresses. [All settings](../reference/settings.md) lists both. Without them, or if you may not send alerts, Phlo still makes the incident. Its page then says why nobody was told, and has **Try again**.
+- One tells the people who look after quality, by email. For that, set `PHLO_ALERT_EMAIL_SMTP_HOST` to your mail server and `PHLO_ALERT_QA_EMAIL_RECIPIENTS` to their addresses. [All settings](../reference/settings.md) lists both. Without them, or if you may not send alerts, phlo still makes the incident. Its page then says why nobody was told, and has **Try again**.
 - The other pauses the schedules of the gold tables that are built from these, so the mistake does not travel further. The page of the incident names the schedules, or says that there was nothing to pause.
 
 ## Work on it

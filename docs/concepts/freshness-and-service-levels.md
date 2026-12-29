@@ -2,7 +2,7 @@
 
 A table that is right but three days old can do as much harm as a wrong one, because it looks fine. So agree on how old data may be, let a program check it, and tell people what they can count on.
 
-![The last load was at 06:00. Until 12:00 the table is fine. From 6 hours it is late and Phlo warns. After 24 hours it is too old and the check fails.](../images/freshness.svg)
+![The last load was at 06:00. Until 12:00 the table is fine. From 6 hours it is late and phlo warns. After 24 hours it is too old and the check fails.](../images/freshness.svg)
 
 ## Two ways to be late
 
@@ -26,9 +26,9 @@ Without the check, the report on Tuesday looks the same as on Monday. The totals
 
 The other way to be late happened to the same shop. A phone without a signal sent an order two days after it was made. The load ran on time every night and the table was fresh, and still a sale was missing. [Late data](late-data.md) is about that one.
 
-## How Phlo does it
+## How phlo does it
 
-For the first, you often need to do nothing. Phlo knows when a table is due, because it has a [schedule](assets-partitions-and-schedules.md#schedules). If the table is not loaded two hours after that time, it is late. `late_after_hours` under [`schedules`](../reference/configuration.md#schedules) changes the two hours.
+For the first, you often need to do nothing. phlo knows when a table is due, because it has a [schedule](assets-partitions-and-schedules.md#schedules). If the table is not loaded two hours after that time, it is late. `late_after_hours` under [`schedules`](../reference/configuration.md#schedules) changes the two hours.
 
 For a table without a schedule, or with a limit of its own, set `freshness_hours`. The numbers are hours until a warning and hours until a failure:
 
@@ -53,14 +53,14 @@ A model has no decorator to put this on. Name its table in a file under `domains
 def daily_sales_are_recent(): ...
 ```
 
-You can also set the hours without any code. In Observatory, open the table. Beside **Is it up to date?**, select **Say when it's late**, or the pencil if it already has a limit. Phlo saves the number of hours in your project, in the table's file in `descriptions/`:
+You can also set the hours without any code. In Observatory, open the table. Beside **Is it up to date?**, select **Say when it's late**, or the pencil if it already has a limit. phlo saves the number of hours in your project, in the table's file in `descriptions/`:
 
 ```yaml
 table: gold.daily_sales
 freshness_hours: 26
 ```
 
-This limit wins over all the others. It applies right away. Only Dagster's own web pages don't know it. They show the limit from the code. If you remove the limit, Phlo uses the one from the code again. If you [require a review](../guides/change-a-model.md#require-a-review), a new limit waits for a review.
+This limit wins over all the others. It applies right away. Only Dagster's own web pages don't know it. They show the limit from the code. If you remove the limit, phlo uses the one from the code again. If you [require a review](../guides/change-a-model.md#require-a-review), a new limit waits for a review.
 
 For the second, add a rule on a time in the data:
 

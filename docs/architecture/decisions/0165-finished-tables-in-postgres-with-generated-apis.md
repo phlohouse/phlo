@@ -6,7 +6,7 @@ Accepted (back-filled 2026-12-24).
 
 - Original decision: October and November 2025
 - Evidence: [#13](https://github.com/phlohouse/phlo/pull/13) (2025-10-21, `spec.md`); [#28](https://github.com/phlohouse/phlo/pull/28) (2025-11-22, plan for moving from FastAPI to PostgREST); [ADR 0031](0031-observatory-as-core-and-dx-improvements.md) (removal of `phlo-fastapi`)
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 
@@ -17,7 +17,7 @@ The first API over those tables was written by hand with FastAPI. By November it
 ## Decision
 
 1. **Finished tables are copied to Postgres** when an application needs them. The lake stays the original.
-2. **The API is generated from the database.** PostgREST gives REST, and Hasura gives GraphQL for those who want it. Phlo writes no endpoint for each table.
+2. **The API is generated from the database.** PostgREST gives REST, and Hasura gives GraphQL for those who want it. phlo writes no endpoint for each table.
 3. **Both are optional services.** A project without applications needs neither.
 4. **Someone who has not signed in reads only what was published.** The other schemas stay closed.
 
@@ -26,7 +26,7 @@ The first API over those tables was written by hand with FastAPI. By November it
 - A new published table is available over the API without code.
 - The copy is as old as the last publish.
 - Rules about who may read a row belong in Postgres and not in Python.
-- `phlo-api` has another job. It serves Phlo itself and not the data of applications ([ADR 0174](0174-one-versioned-api-for-every-client.md)).
+- `phlo-api` has another job. It serves phlo itself and not the data of applications ([ADR 0174](0174-one-versioned-api-for-every-client.md)).
 
 ## Alternatives considered
 

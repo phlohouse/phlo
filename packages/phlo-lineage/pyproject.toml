@@ -13,7 +13,7 @@ dependencies = [
     "click>=8.3.0",
     "rich>=14.2.0",
 ]
-description = "Lineage tracking and visualization for Phlo"
+description = "Lineage tracking and visualization for phlo"
 name = "phlo-lineage"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -22,7 +22,7 @@ version = "0.17.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.metadata_schema"]
 phlo-lineage = "phlo_lineage.metadata_schema:COMPONENTS"
@@ -48,7 +48,7 @@ observatory = ["phlo-observatory>=0.1.0"]
 
 [project.readme]
 content-type = "text/plain"
-text = "Lineage tracking and CLI for Phlo."
+text = "Lineage tracking and CLI for phlo."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

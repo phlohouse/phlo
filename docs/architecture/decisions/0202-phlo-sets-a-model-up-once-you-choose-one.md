@@ -1,10 +1,10 @@
-# ADR 0202: Phlo sets a language model up, once you choose one
+# ADR 0202: phlo sets a language model up, once you choose one
 
 ## Status
 
 Accepted (2026-12-27). Amends [ADR 0190](0190-people-can-ask-a-model-of-their-choice.md), points 1 and 2.
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to `phlo assistant`, the `model_server` capability, the `ollama` service, the OpenAI provider, and the setup of Ask phlo in Observatory.
 
 ## Context
@@ -17,10 +17,10 @@ OpenAI's newest models take tools only over its Responses API, so the chat could
 
 ## Decision
 
-1. **It stays off, and people choose.** Phlo still turns nothing on by itself. It suggests a model, and shows what it downloads, where questions go and what that costs before anything happens.
+1. **It stays off, and people choose.** phlo still turns nothing on by itself. It suggests a model, and shows what it downloads, where questions go and what that costs before anything happens.
 2. **After the choice, phlo does the rest.** `phlo assistant use here` finds a model server that runs already, or adds one as a service. It gets the model, makes it read 16,384 tokens where the default is less, and asks it something.
 3. **Settings change last.** They and the key are saved only after the model has answered. If anything fails, the project is as it was. Downloads are kept for the next try.
-4. **A model server is a capability.** A package names its server, its service and the models it recommends for each kind of query engine. Phlo's own is Ollama, in `phlo-core-plugins`.
+4. **A model server is a capability.** A package names its server, its service and the models it recommends for each kind of query engine. phlo's own is Ollama, in `phlo-core-plugins`.
 5. **On a Mac the server is a process, also beside containers.** A container there cannot use the graphics processor, and a model without it is too slow.
 6. **One guided setup.** Observatory asks who writes SQL, then who answers in the chat, tries the key, lists the models that it opens, and ends with the open chat. Every place that shows a part of this leads to it. The commands do the same.
 7. **The button shows whenever Ask phlo is on.** Without a model for the chat it says so, and sets one up.
@@ -37,6 +37,6 @@ OpenAI's newest models take tools only over its Responses API, so the chat could
 ## Alternatives considered
 
 - **Bring a model with phlo.** Still rejected: it is gigabytes that most projects never use.
-- **Install Ollama's app.** Rejected: it needs an administrator, changes the whole computer and updates itself. Phlo keeps the program in its own folder.
+- **Install Ollama's app.** Rejected: it needs an administrator, changes the whole computer and updates itself. phlo keeps the program in its own folder.
 - **Raise `OLLAMA_CONTEXT_LENGTH`.** Rejected: it changes every model of a server that may be somebody's own.
 - **A model in a container on every computer.** Rejected: on a Mac it takes minutes for one answer.

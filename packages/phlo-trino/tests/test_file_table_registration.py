@@ -1,10 +1,10 @@
 """Contract tests for registering file-format tables with Trino.
 
-A table format with no catalog service (Delta Lake) is only queryable once
-it is registered in the catalog whose connector reads it. Registration
+A table format with no catalogue service (Delta Lake) is only queryable once
+it is registered in the catalogue whose connector reads it. Registration
 creates the schema, skips a table Trino already knows, tolerates a writer
-that registered it first, and declines formats Trino has no catalog for.
-Registration is catalog bookkeeping, so it works when main is protected.
+that registered it first, and declines formats Trino has no catalogue for.
+Registration is catalogue bookkeeping, so it works when main is protected.
 """
 
 from unittest.mock import MagicMock

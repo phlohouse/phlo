@@ -14,7 +14,7 @@ dependencies = [
     "snowflake-sqlalchemy>=2.1",
     "sqlalchemy>=2.0",
 ]
-description = "Snowflake as a Phlo query engine and a warehouse pipelines read from and write to"
+description = "Snowflake as a phlo query engine and a warehouse pipelines read from and write to"
 name = "phlo-snowflake"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -23,7 +23,7 @@ version = "0.1.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.resources"]
 snowflake = "phlo_snowflake.plugin:SnowflakeResourceProvider"
@@ -36,7 +36,7 @@ dev = [
 
 [project.readme]
 content-type = "text/plain"
-text = "Snowflake as a Phlo query engine and a warehouse pipelines read from and write to."
+text = "Snowflake as a phlo query engine and a warehouse pipelines read from and write to."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

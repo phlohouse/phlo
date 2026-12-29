@@ -1,7 +1,7 @@
 """Source connector plugin classes.
 
 This module defines the :class:`SourceConnectorPlugin` base class for implementing
-data source connectors. Source connectors enable Phlo to ingest data from external
+data source connectors. Source connectors enable phlo to ingest data from external
 systems like APIs, databases, file systems, and message queues.
 
 Source connectors are responsible for:
@@ -87,7 +87,7 @@ class SourceConnectorPlugin(Plugin, ABC):
                     name="github",
                     version="1.0.0",
                     description="Fetch data from GitHub API",
-                    author="Phlo Team",
+                    author="phlo Team",
                 )
 
             def fetch_data(self, config: dict) -> Iterator[dict]:
@@ -113,7 +113,7 @@ class SourceConnectorPlugin(Plugin, ABC):
     def fetch_data(self, config: dict[str, Any]) -> Iterator[dict[str, Any]]:
         """Fetch data from the source.
 
-        Yield one dict per record; called by Phlo's ingestion framework to
+        Yield one dict per record; called by phlo's ingestion framework to
         load data. ``config`` carries connection parameters, query/filter
         settings, pagination, and credentials.
 

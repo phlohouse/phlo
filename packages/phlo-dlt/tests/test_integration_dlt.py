@@ -1,8 +1,8 @@
 """Integration tests for phlo-dlt using shared infrastructure.
 
 Runs real ingestion through dlt -> parquet -> pyiceberg against the shared
-MinIO-backed Iceberg catalog fixture, with the catalog getter patched to a
-test-scoped catalog.
+MinIO-backed Iceberg catalogue fixture, with the catalogue getter patched to a
+test-scoped catalogue.
 """
 
 from types import SimpleNamespace
@@ -36,7 +36,7 @@ class MySchema(DataFrameModel):
 
 def test_phlo_ingestion_execution_real(tmp_path, iceberg_catalog):
     """
-    Test executing the created asset using a REAL local Iceberg catalog (backed by MinIO/Sqlite).
+    Test executing the created asset using a REAL local Iceberg catalogue (backed by MinIO/Sqlite).
     This verifies the full flow: dlt -> parquet -> pyiceberg -> minio.
     """
 

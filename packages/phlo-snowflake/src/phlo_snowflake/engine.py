@@ -94,14 +94,14 @@ class SnowflakeQueryEngine:
     def engine_session(self, *, read_only: bool = False, ref: str | None = None) -> EngineSession:
         """Describe the session another SQL tool opens (``SessionQueryEngine``).
 
-        The database is the session's catalog. Account, warehouse, role and
+        The database is the session's catalogue. Account, warehouse, role and
         the credential are named options; the credential is one of ``token``,
         ``private_key_file`` or ``private_key``. ``read_only`` callers rely on
         the role's own grants.
         """
         del read_only
         if ref:
-            raise PhloConfigError(message="Snowflake keeps no private copies of the lake")
+            raise PhloConfigError(message="Snowflake keeps no private copies of the lakehouse")
         settings = self._settings()
         options = {
             "account": settings.snowflake_account,

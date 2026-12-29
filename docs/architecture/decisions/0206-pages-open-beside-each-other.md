@@ -4,7 +4,7 @@
 
 Accepted (2026-12-27).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to every page of Observatory, and to the tool `open_page` of Ask phlo.
 - Builds on [ADR 0025](0025-observatory-responsive-layout.md), and changes point 10 of [ADR 0203](0203-the-chat-offers-and-a-person-does.md): the chat may now open several pages, at a tab and with filters.
 
@@ -22,7 +22,7 @@ Observatory showed one page at a time. Finding out why a load failed takes the r
 6. **All pages show the same environment.** Two environments beside each other would look alike, and someone would change the wrong one. Changing it closes the other pages, after asking about what is not saved.
 7. **A small window shows one page, with tabs for the others.** On a phone nothing opens beside something else.
 8. **What is open lasts as long as the browser tab.** It is kept in that tab for each person and environment, and not on the server.
-9. **The chat arranges pages, and does nothing on them.** It names pages from the fixed list, with tabs and filters from a fixed list for each. Phlo checks them, and tells the chat which pages are open. SQL that it puts on Query does not run.
+9. **The chat arranges pages, and does nothing on them.** It names pages from the fixed list, with tabs and filters from a fixed list for each. phlo checks them, and tells the chat which pages are open. SQL that it puts on Query does not run.
 
 ## Consequences
 

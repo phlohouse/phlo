@@ -1,7 +1,7 @@
 """Read and write project notebooks as plain ``.ipynb`` files.
 
 Notebooks live under ``<project>/notebooks``. They are standard nbformat 4
-documents so they open in JupyterLab and VS Code. Phlo keeps its own cell
+documents so they open in JupyterLab and VS Code. phlo keeps its own cell
 details (SQL engine, result name) in ``metadata.phlo`` and never writes
 outputs, so diffs stay readable and results never land in git.
 """
@@ -53,7 +53,7 @@ class NotebookConflict(RuntimeError):
 
 
 class NotebookInvalid(ValueError):
-    """The file is not a notebook Phlo can read."""
+    """The file is not a notebook phlo can read."""
 
 
 @dataclass(frozen=True)

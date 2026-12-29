@@ -1,6 +1,6 @@
 """Publishing a staged launch when any one step of it goes wrong.
 
-Publishing asks the catalog and writes its report many times over. Here each of those steps in
+Publishing asks the catalogue and writes its report many times over. Here each of those steps in
 turn fails, loses its answer, or is the last thing the process does. Whichever it was, main never
 holds a part of the launch or the launch twice, and the next passes finish what was begun.
 """
@@ -70,7 +70,7 @@ class Faults:
 
 @pytest.fixture
 def faults(request, shop, lake_of, monkeypatch) -> Iterator[tuple[Faults, Any]]:
-    """The faults of a project's catalog and reports, and that catalog."""
+    """The faults of a project's catalogue and reports, and that catalogue."""
     lake = lake_of(shop)
     faults = Faults(request.param)
     for name in CATALOG_STEPS:

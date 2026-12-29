@@ -643,7 +643,7 @@ def test_schema_and_data_checks_validate_the_same_runtime_ref(candidate_passes):
         id: int = pa.Field(gt=0)
 
     class RefResource:
-        """Use real SQL with different contents for each catalog ref."""
+        """Use real SQL with different contents for each catalogue ref."""
 
         def __init__(self, connections, ref="main"):
             self.connections = connections

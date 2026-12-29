@@ -2,7 +2,7 @@
 
 Proves a fresh ``phlo init --transform phlo-transform`` project end to end on
 either stack: the images copy the pinned engine image in, dlt ingests the
-csv-batch events, Dagster materialises a Phlo Transform model through the real
+csv-batch events, Dagster materialises a phlo-transform model through the real
 binary (Trino on Iceberg/Nessie, or DuckDB on DuckLake), the workspace tests
 run as asset checks, a re-run is skipped as unchanged, the mart is read back
 through the API's query endpoint, a model reads another in the default

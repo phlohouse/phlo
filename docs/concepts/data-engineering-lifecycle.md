@@ -39,17 +39,17 @@ Three jobs are not steps of their own, because each step needs them:
 
 Security belongs to every step too: who may see what, and how long you keep it. See [Privacy and access](privacy-and-access.md).
 
-## How Phlo does it
+## How phlo does it
 
 You could connect a tool for each step yourself. The hard part is what lies between them: starting them in the right order, giving them the same passwords, and finding out which one failed.
 
-Phlo does that part. You write what you want in Python and SQL, and Phlo runs a well-known tool for each step. Phlo has three stacks, which are ready-made sets of these tools. The diagram shows the tools in the biggest one, a [lake](../guides/choose-your-stack.md#pick-a-stack). You can [replace each of them](plugins-and-capabilities.md).
+phlo does that part. You write what you want in Python and SQL, and phlo runs a well-known tool for each step. phlo has three stacks, which are ready-made sets of these tools. The diagram shows the tools in the biggest one, a [lake](../guides/choose-your-stack.md#pick-a-stack). You can [replace each of them](plugins-and-capabilities.md).
 
 ## Where to start
 
 Do not build all of it at once. Pick one question that somebody asks every week. Load the one table it needs, write one query, and put it on a schedule. Add the next table when somebody needs it.
 
-[Try Phlo in ten minutes](../getting-started/first-pipeline.md) does the first of these, and [the course](../learn/index.md) follows one small project through every step.
+[Try phlo in ten minutes](../getting-started/first-pipeline.md) does the first of these, and [the course](../learn/index.md) follows one small project through every step.
 
 ## Further reading
 

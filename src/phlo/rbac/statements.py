@@ -566,7 +566,7 @@ class _Reader:
         if len(parts) != 2:
             raise StatementInvalid(
                 "Write the schema and the table, such as gold.orders. The rule holds in every "
-                "environment, so leave a catalog out."
+                "environment, so leave a catalogue out."
             )
         return ".".join(parts)
 

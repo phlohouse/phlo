@@ -39,7 +39,7 @@ requires Arrow `>=17` for its Arrow extras.
 `>=16` for Parquet and PyIceberg destinations, and PyIceberg `>=0.9.1`.
 [pandas 3.0.6 metadata](https://pypi.org/pypi/pandas/3.0.6/json) requires
 Arrow `>=13` for its Arrow and Parquet extras. None excludes Arrow 26.
-Arrow 26 requires Python `>=3.11`, which includes Phlo's Python 3.12 baseline.
+Arrow 26 requires Python `>=3.11`, which includes phlo's Python 3.12 baseline.
 
 The ingestion, Iceberg and test harness manifests require `pyarrow>=26.0.0,<27`.
 The upper bound keeps the next unqualified major out of these shared provider
@@ -68,9 +68,9 @@ these tests or treat missing inventory as successful coverage.
 
 With only PyIceberg 0.12.0 overlaid, `test_merge_atomic.py`, `test_history.py`
 and Polaris `test_release_cas.py` report **12 failed, 47 passed**. These use a
-real local SQL catalog and competing commits, not mocked commit exceptions.
+real local SQL catalogue and competing commits, not mocked commit exceptions.
 PyIceberg logs automatic retries against concurrent updates. Two stale ledger
-writers can commit where Phlo expects the loser to raise `ReleaseConflictError`.
+writers can commit where phlo expects the loser to raise `ReleaseConflictError`.
 History policy binding and complete-batch reconciliation also fail. Retain
 the cap until application-controlled retry and compare-and-swap guarantees
 survive the new transaction semantics. Passing ordinary append tests is not

@@ -32,7 +32,7 @@ class CatalogObservatoryExtension(ObservatoryExtensionPlugin):
             name="catalog",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="Observatory UI extension for phlo-catalog",
+            description="Adds phlo-catalog to Observatory",
         )
 
     @property

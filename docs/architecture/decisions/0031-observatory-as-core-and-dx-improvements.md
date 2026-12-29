@@ -8,11 +8,11 @@ Amended (2026-12-24): this is in place, with one difference. Observatory and `ph
 
 ## Context
 
-The current Phlo architecture has Observatory as an optional plugin package (`phlo-observatory`), installed separately via `pip install phlo-observatory`. This creates several issues:
+The current phlo architecture has Observatory as an optional plugin package (`phlo-observatory`), installed separately via `pip install phlo-observatory`. This creates several issues:
 
 ### Problems with Observatory as Plugin
 
-1. **Awkward DX** - Observatory is "the face of Phlo" but users must install it separately
+1. **Awkward DX** - Observatory is "the face of phlo" but users must install it separately
 2. **No phlo access** - As a Node.js TanStack Start app, Observatory cannot access phlo internals (installed plugins, configs, service status)
 3. **Mismatch with purpose** - Plugins should be swappable alternatives (dagster vs airflow); Observatory has no alternative
 4. **Version coupling** - Observatory features depend on phlo-api endpoints that don't exist yet
@@ -21,7 +21,7 @@ The current Phlo architecture has Observatory as an optional plugin package (`ph
 
 1. **No user overrides** - Users cannot customize installed service ports/environment in `phlo.yaml`
 2. **No enable/disable** - Cannot easily disable default services
-3. **Naming inconsistency** - Some code still references "Cascade" instead of "Phlo"
+3. **Naming inconsistency** - Some code still references "Cascade" instead of "phlo"
 4. **Dual discovery systems** - Confusing separation between `plugins/discovery.py` and `services/discovery.py`
 5. **Deprecated package** - `phlo-fastapi` is superseded by postgrest and the new phlo-api
 
@@ -94,7 +94,7 @@ Package is superseded by:
 
 ### 7. Naming Cleanup
 
-Replace all "Cascade" references with "Phlo".
+Replace all "Cascade" references with "phlo".
 
 ## Implementation
 

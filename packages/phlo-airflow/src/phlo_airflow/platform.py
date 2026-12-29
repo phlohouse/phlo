@@ -252,7 +252,7 @@ def platform_dags(assets: list[AssetSpec], dag_ids: Collection[str] | None = Non
         dag = _platform_dag(
             WAP_DAG,
             timedelta(minutes=1),
-            "Publishes staged Write-Audit-Publish batches whose checks passed.",
+            "Puts write-audit-publish data live once its checks passed.",
         )
         PythonOperator(
             task_id="promote",
@@ -263,7 +263,7 @@ def platform_dags(assets: list[AssetSpec], dag_ids: Collection[str] | None = Non
         dag = _platform_dag(
             WAP_CLEANUP_DAG,
             timedelta(hours=1),
-            "Removes Write-Audit-Publish staging refs past retention.",
+            "Deletes old private copies of write-audit-publish runs.",
         )
         PythonOperator(task_id="clean_staging_refs", python_callable=clean_wap_refs, dag=dag)
         dags.append(dag)

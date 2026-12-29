@@ -1,10 +1,10 @@
 """Traefik service configuration constants.
 
 This module defines default configuration values for the Traefik reverse
-proxy service integration with the Phlo platform.
+proxy service integration with the phlo platform.
 
 All values defined here can be overridden through environment variables
-or configuration files in the Phlo settings system.
+or configuration files in the phlo settings system.
 
 Example:
     >>> from phlo_traefik.settings import TRAEFIK_HTTP_PORT_DEFAULT

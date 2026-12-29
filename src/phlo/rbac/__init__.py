@@ -1,4 +1,4 @@
-"""Phlo RBAC module.
+"""phlo RBAC module.
 
 This module provides the canonical RBAC model and governance backend compilers
 as defined in Spec 0017: RBAC Core Services Enforcement And Policy Sync.

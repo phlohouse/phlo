@@ -1,4 +1,4 @@
-# ADR 0046: Phlo Contracts for Table-Store-Native Migration Scaffolding
+# ADR 0046: phlo Contracts for Table-Store-Native Migration Scaffolding
 
 ## Status
 
@@ -20,7 +20,7 @@ Recent capability work established the primitives needed for provider-native sch
   provider boundary.
 
 Current gap: migration and scaffold flows still depend on runtime schema discovery and/or manual
-schema inputs. We lack a persisted, Phlo-native contract artifact that can drive:
+schema inputs. We lack a persisted, phlo-native contract artifact that can drive:
 
 - migration YAML scaffolding,
 - schema diff/plan/apply consistency,
@@ -29,7 +29,7 @@ schema inputs. We lack a persisted, Phlo-native contract artifact that can drive
 
 ## Decision
 
-Introduce a **Phlo Contract** artifact as the source of truth for schema-driven scaffold and
+Introduce a **phlo Contract** artifact as the source of truth for schema-driven scaffold and
 migration workflows.
 
 ### 1. Canonical Contract Model

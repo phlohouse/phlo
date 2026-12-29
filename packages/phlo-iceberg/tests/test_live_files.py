@@ -1,4 +1,4 @@
-"""Live files span every metadata a reference-keeping catalog can still read."""
+"""Live files span every metadata a reference-keeping catalogue can still read."""
 
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
 # ClickHouse operational lakehouse
 
-A domain-organized Phlo lakehouse that runs the whole data plane on
+A domain-organized phlo lakehouse that runs the whole data plane on
 ClickHouse: DLT micro-batches land platform events and access logs, Sling
 replicates tenant metadata out of a local PostgreSQL source, and a
 dbt-clickhouse project serves error-rate, latency, throughput, and tenant
@@ -18,7 +18,7 @@ example's runtime state.
 |---|---|
 | Ingestion | `phlo.ingest.dlt` assets appending quarter-hour platform-event micro-batches and hourly access-log files; `phlo.ingest.sling` snapshotting the tenant directory from PostgreSQL (`chmeta-postgres`, host port 10832) |
 | Transforms | One dbt-clickhouse project: read-time replay deduplication (staging views), appended hourly marts (`error_rate_hourly`, `latency_p95_hourly`, `throughput_hourly`), and the replacing daily aggregate (`tenant_usage_daily` under `ReplacingMergeTree`) |
-| Quality | Latency bounds and status-code catalog via blocking Pandera contracts at ingest; event-type and path gates through `quality_checks`; tier-1 per-hour freshness and hourly-vs-daily count reconciliation over plain DataFrames; labeled failure fixtures per invariant |
+| Quality | Latency bounds and status-code catalogue via blocking Pandera contracts at ingest; event-type and path gates through `quality_checks`; tier-1 per-hour freshness and hourly-vs-daily count reconciliation over plain DataFrames; labeled failure fixtures per invariant |
 | Orchestration | `*/15` minute micro-batch ingestion, hourly mart refresh at :10, nightly tenant metadata at 02:30; all schedules stopped by default |
 | Partitions | Platform events are identity-partitioned by `occurred_hour`; access logs hour-partitioned on `occurred_at`; runs are daily with bounded runtime (300 s) |
 | Data plane | ClickHouse as `table_store`, `query_engine`, and `publish_target`; no Iceberg, Nessie, Trino, or WAP anywhere |
@@ -41,8 +41,8 @@ tests/                          fast deterministic contract/failure/routing test
 
 ## Run the example
 
-Use a full Phlo repository checkout and keep this example in its original
-directory. The locked environment installs Phlo and its providers from relative
+Use a full phlo repository checkout and keep this example in its original
+directory. The locked environment installs phlo and its providers from relative
 editable source paths in that checkout.
 
 From this directory:
@@ -129,7 +129,7 @@ invariant, proven by `tests/test_clickhouse_ops.py`:
 - `platform_events_latency_out_of_bounds.ndjson.gz`: latency_ms 60001 fails
   the blocking bounds contract and nothing else.
 - `access_logs_status_code_unknown.ndjson.gz`: status_code 599 falls outside
-  the documented response catalog and nothing else.
+  the documented response catalogue and nothing else.
 - `platform_events_tier1_gap.ndjson.gz`: an hour carrying only `t-globex`
   traffic trips the tier-1 freshness validator while staying bounds-clean.
 - `reconciliation_shortfall.csv`: honest daily totals with `t-globex`'s final
@@ -179,7 +179,7 @@ What stays coupled to the Iceberg/Trino world, and why:
   versions of a key - another reason dedup lives in queries, not storage.
 - File/branch semantics from Trino examples (`partitioned=False` reference
   merges, branch CTAS) have no equivalent here; the accounts stream targets
-  ClickHouse directly instead of a catalog.
+  ClickHouse directly instead of a catalogue.
 
 ## Schedules
 

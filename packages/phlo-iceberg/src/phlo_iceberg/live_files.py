@@ -1,15 +1,15 @@
-"""Which files under a table's location are still live, across catalog references.
+"""Which files under a table's location are still live, across catalogue references.
 
-A table's own metadata only describes one reference. A versioned catalog (one
+A table's own metadata only describes one reference. A versioned catalogue (one
 that declares ``supports_refs``, such as Nessie) also keeps other branches,
 tags and commit history, all sharing files under the same location, and
 answers :class:`~phlo.capabilities.interfaces.CatalogLiveMetadata` with the
 metadata files those still point at. Storage cleanup unions the files every
 live metadata file reaches; anything else old enough is garbage.
 
-The check is capability based: no catalog is named here. A table marked
+The check is capability based: no catalogue is named here. A table marked
 ``gc.enabled=false`` (the Iceberg convention for "files may be shared beyond
-this metadata") or any registered catalog with references makes the catalog
+this metadata") or any registered catalogue with references makes the catalogue
 evidence mandatory, and cleanup refuses without it.
 """
 
@@ -69,7 +69,7 @@ def metadata_file_keys(io: Any, metadata: Any, manifest_cache: dict[str, set[str
 
 
 def _catalog_live_providers() -> tuple[list[tuple[str, CatalogLiveMetadata]], list[str]]:
-    """Split registered reference-keeping catalogs into those that can answer and those that cannot."""
+    """Split registered reference-keeping catalogues into those that can answer and those that cannot."""
     from phlo.application.discovery import discover_capabilities
     from phlo.capabilities.registry import get_capability_registry
 
@@ -102,13 +102,13 @@ def live_file_keys(table: Any, *, since: datetime) -> LiveFiles:
         return live
     if silent:
         live.catalog_evidence = "unavailable"
-        live.failure = "catalog keeps references but cannot list live metadata: " + ", ".join(
+        live.failure = "catalogue keeps references but cannot list live metadata: " + ", ".join(
             sorted(silent)
         )
         return live
     if not answering:
         live.catalog_evidence = "unavailable"
-        live.failure = "table has gc.enabled=false and no catalog can list its live metadata"
+        live.failure = "table has gc.enabled=false and no catalogue can list its live metadata"
         return live
     from pyiceberg.serializers import FromInputFile
 

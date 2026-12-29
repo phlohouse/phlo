@@ -1,6 +1,6 @@
 """Observatory extension for Trino data explorer UI.
 
-Integrates Trino data exploration into the Phlo Observatory web UI via the
+Integrates Trino data exploration into the Observatory web UI via the
 TrinoObservatoryExtension plugin.
 
 
@@ -43,7 +43,7 @@ class TrinoObservatoryExtension(ObservatoryExtensionPlugin):
             name="trino",
             version=VERSION,
             plugin_api=">=1.0,<2",
-            description="Observatory UI extension for Trino data explorer",
+            description="Adds Trino's data explorer to Observatory",
         )
 
     @property

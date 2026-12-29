@@ -1,7 +1,7 @@
 """Ingestion assets for the YouTube pack.
 
 One asset: the channel export, validated before it lands. It is an ordinary
-Phlo dlt asset, run by the orchestrator with ``phlo run youtube_channel``
+phlo dlt asset, run by the orchestrator with ``phlo run youtube_channel``
 and by the local runner through the same function.
 """
 

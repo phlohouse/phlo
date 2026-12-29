@@ -1,6 +1,6 @@
 # Healthcare Claims lakehouse
 
-A bounded-domain Phlo lakehouse for regulated claims processing: daily CSV
+A bounded-domain phlo lakehouse for regulated claims processing: daily CSV
 claim arrivals, a pipe-delimited eligibility file, and a JSON provider
 directory land in Iceberg through blocking contracts, and curated utilization
 and cost marts publish only privacy-safe aggregates. It exists to answer one
@@ -19,9 +19,9 @@ runtime state.
 | Ingestion | `phlo.ingest.dlt` assets: claims append per arrival day (versions accumulate), eligibility merges by period key, providers merge by id |
 | Transforms | Version collapse to latest claim, procedure-code array normalization (one row per code), temporal eligibility join, provider-month utilization, monthly cost summary |
 | Quality | Reconciliation rides in the blocking contract (allowed within billed, paid within allowed); domain checks cover duplicate versions, overlapping coverage periods, and uncovered service dates with masked identifiers |
-| Privacy | Curated marts are aggregate-only; the privacy contract forbids member identifiers in curated columns, enforced in tests and verified against catalog columns |
+| Privacy | Curated marts are aggregate-only; the privacy contract forbids member identifiers in curated columns, enforced in tests and verified against catalogue columns |
 | Scheduling | Daily arrival at 02:10, ordered downstream rebuild at 02:40, monthly full WAP reconciliation; all stopped by default |
-| Data plane | Iceberg tables in MinIO via Nessie catalog, Trino query engine, WAP branch promotion |
+| Data plane | Iceberg tables in MinIO via Nessie catalogue, Trino query engine, WAP branch promotion |
 
 ## Layout
 
@@ -38,8 +38,8 @@ tests/                         fast deterministic contract/failure tests
 
 ## Run the lakehouse
 
-Use a full Phlo repository checkout and keep this example in its original
-directory. The locked environment installs Phlo and its providers from relative
+Use a full phlo repository checkout and keep this example in its original
+directory. The locked environment installs phlo and its providers from relative
 editable source paths in that checkout.
 
 From this directory:
@@ -92,7 +92,7 @@ a corrected version 2 with a lower billed amount), 15 coverage periods across
   7,664.40 as the valid claims themselves, across five provider-month rows of
   8 claims each.
 - Curated outputs carry no member identifiers: the privacy rule passes on the
-  model definitions and the catalog columns of both published tables.
+  model definitions and the catalogue columns of both published tables.
 
 ## Expected failures
 
@@ -102,7 +102,7 @@ proven by `tests/test_healthcare_claims.py`:
 - `claims_amount_breach.csv`: paid above allowed fails the blocking
   reconciliation check inside `ClaimSchema` itself, so the ingestion run
   fails closed. Verified live: the WAP report reaches terminal `failed` and
-  the published catalog keeps its prior 40 distinct claims.
+  the published catalogue keeps its prior 40 distinct claims.
 - `claims_duplicate_version.csv`: the same claim version twice fails the
   version check, which also gates claims ingestion as a blocking
   `quality_checks` entry - a duplicated version can never promote.

@@ -39,7 +39,7 @@ _METRICS_PATH_ENV = "CLICKSTACK_METRICS_PATH"
 _QUERY_TIMEOUT_SECONDS = 10
 _MAX_LOG_ROWS = 5000
 # Attribute names a correlation value can arrive under: the structured log
-# field itself, or the same field under Phlo's telemetry prefix.
+# field itself, or the same field under phlo's telemetry prefix.
 _CORRELATION_PREFIXES = ("", "phlo.", "phlo.metadata.")
 _LEVELS = {
     "debug": ("TRACE", "DEBUG"),

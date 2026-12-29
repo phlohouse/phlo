@@ -10,7 +10,7 @@ dependencies = [
     "phlo>=0.20.0,<0.21",
     "phlo-querymd>=0.3.0,<0.4",
 ]
-description = "Reports for Phlo: Markdown and SQL files that become pages of charts and tables, built again after their tables load"
+description = "Reports for phlo: Markdown and SQL files that become pages of charts and tables, built again after their tables load"
 name = "phlo-reports"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -19,7 +19,7 @@ version = "0.1.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.image_builds"]
 reports = "phlo_reports.image_build:image_build"
@@ -35,7 +35,7 @@ dev = [
 
 [project.readme]
 content-type = "text/plain"
-text = "Reports for Phlo: Markdown and SQL files that become pages of charts and tables."
+text = "Reports for phlo: Markdown and SQL files that become pages of charts and tables."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

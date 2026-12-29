@@ -1,4 +1,4 @@
-"""A dropped table comes back as it was, for as long as the lake's history holds it."""
+"""A dropped table comes back as it was, for as long as the lakehouse's history holds it."""
 
 from __future__ import annotations
 

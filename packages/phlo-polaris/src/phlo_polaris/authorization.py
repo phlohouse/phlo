@@ -1,7 +1,7 @@
 """Authorization table for the phlo-polaris CLI surface.
 
-Classifies catalog administration commands as mutating or read-only and maps
-each onto catalog resources and actions for the shared CLI surface adapter.
+Classifies catalogue administration commands as mutating or read-only and maps
+each onto catalogue resources and actions for the shared CLI surface adapter.
 """
 
 from __future__ import annotations

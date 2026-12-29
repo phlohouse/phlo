@@ -1,7 +1,7 @@
 """Project state contributions: directories a package keeps inside the project.
 
 Services mount the whole project read-write (Dagster's code server, its
-daemon, the Phlo API), so a package can keep state anywhere under it: a
+daemon, the phlo API), so a package can keep state anywhere under it: a
 DuckLake's catalogue and data files, an engine's record of what it built. A
 mount of the whole project is not itself backup state, so such directories
 would be left out of ``phlo backup`` unless they are named.

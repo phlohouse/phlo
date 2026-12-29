@@ -1,6 +1,6 @@
 # phlo-s3
 
-Keep a Phlo project's tables and staged files in an Amazon S3 bucket, or in any S3-compatible service, instead of the bundled MinIO.
+Keep a phlo project's tables and staged files in an Amazon S3 bucket, or in any S3-compatible service, instead of the bundled MinIO.
 
 ## Install
 

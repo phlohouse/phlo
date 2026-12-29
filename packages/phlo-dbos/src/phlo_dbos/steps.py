@@ -148,7 +148,7 @@ def _specs(project: Project, unit: Mapping[str, Any]) -> list[AssetSpec]:
 
 
 def is_staged(tags: Mapping[str, str]) -> bool:
-    """Whether what runs with these tags writes to a Write-Audit-Publish staging ref."""
+    """Whether what runs with these tags writes to a write-audit-publish staging ref."""
     return wap.enabled() or bool(tags.get("phlo/wap_branch")) or is_wap_ref(tags.get("phlo/ref"))
 
 
@@ -156,7 +156,7 @@ def _may_write(launch_id: str, plan: Mapping[str, Any], spec: AssetSpec, staged:
     """Apply phlo's run rules before an asset writes anything.
 
     A staged launch must be the one its staging ref was prepared for; outside
-    Write-Audit-Publish an ``approve=True`` asset would publish directly.
+    write-audit-publish an ``approve=True`` asset would publish directly.
     """
     if verify_private_run(spec, runtime_ref_from_tags(plan["tags"])):
         return

@@ -1,4 +1,4 @@
-"""Tests for WAP (Write-Audit-Publish) lifecycle sensors.
+"""Tests for WAP (write-audit-publish) lifecycle sensors.
 
 Launch manifests immutably bind logical run ids to Dagster run ids via tags and
 checksums, failing closed when any binding field is tampered with. Promotion
@@ -919,7 +919,7 @@ def test_wap_terminal_run_is_reported_and_not_promoted(
 
 
 def test_wap_quality_rejection_retains_branch_and_drops_query_catalog(monkeypatch, tmp_path):
-    """A rejected quality decision retains the WAP ref for audit, not its catalog."""
+    """A rejected quality decision retains the WAP ref for audit, not its catalogue."""
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     run_id = "run-rejected"
     branch = _wap_branch_name(run_id)
@@ -1024,7 +1024,7 @@ def test_wap_cleanup_keeps_branch_when_query_catalog_cleanup_fails(monkeypatch, 
     catalog.get_branch_hash.side_effect = lambda ref: "target-before" if ref == "main" else "source"
     catalog.merge_branch.return_value = True
     query_catalog_manager = MagicMock()
-    query_catalog_manager.drop_ref_query_catalog.side_effect = RuntimeError("catalog unavailable")
+    query_catalog_manager.drop_ref_query_catalog.side_effect = RuntimeError("catalogue unavailable")
     monkeypatch.setattr("phlo.orchestrators.wap.promotion._load_versioned_catalog", lambda: catalog)
     monkeypatch.setattr(
         "phlo.orchestrators.wap.promotion._load_ref_query_catalog_manager",
@@ -1058,7 +1058,7 @@ def test_wap_cleanup_keeps_branch_when_query_catalog_cleanup_fails(monkeypatch, 
 
 
 class _ViewRebindingCatalogManager:
-    """Query catalog manager whose engine names run catalogs in view definitions."""
+    """Query catalogue manager whose engine names run catalogues in view definitions."""
 
     def __init__(self, failures: int = 0) -> None:
         self.failures = failures
@@ -2086,7 +2086,7 @@ def test_wap_unacknowledged_merge_retains_branch_without_replay(monkeypatch, tmp
 
 
 def test_wap_cleanup_retains_unacknowledged_merge_past_retention(monkeypatch, tmp_path):
-    """A terminal Dagster run does not prove that catalog publication completed."""
+    """A terminal Dagster run does not prove that catalogue publication completed."""
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     logical_run_id = "logical-ambiguous-cleanup"
     branch = _cleanup_branch(logical_run_id)
@@ -2203,7 +2203,7 @@ def test_a_launch_that_never_staged_anything_cannot_be_discarded(monkeypatch, tm
 
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     write_wap_report("request-failed", status="launch_rejected", failure_reason="launch_failed")
-    with pytest.raises(DiscardError, match="never staged"):
+    with pytest.raises(DiscardError, match="never wrote to a private copy"):
         request_discard(tmp_path, "request-failed", actor="local:me")
     # A request recorded before this refusal existed must not stop the tick.
     discards = WapDiscards(tmp_path)
@@ -2416,7 +2416,7 @@ def test_a_launch_never_submitted_settles_and_its_empty_branch_is_deleted(monkey
     assert report["failure_reason"] == "launch_abandoned"
     assert report["cleanup_state"] == "cleanup_complete"
     assert queue.blockers("cron-next") == []
-    assert discard_refusal(report) == "This run's staging data is already gone."
+    assert discard_refusal(report) == "The private copy of this run is already gone."
 
 
 def test_an_abandoned_launch_cleanup_is_retried_after_a_failure(monkeypatch, tmp_path):
@@ -2501,7 +2501,7 @@ def test_a_request_that_failed_after_creating_its_branch_has_the_branch_removed(
     assert catalog.delete_branch.call_count == 1
     from phlo.wap_discard import discard_refusal
 
-    assert "never staged" in discard_refusal(refused)
+    assert "never wrote to a private copy" in discard_refusal(refused)
 
 
 def test_an_abandoned_snapshot_launch_aborts_its_candidates(monkeypatch, tmp_path):

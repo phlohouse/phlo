@@ -365,7 +365,7 @@ class Project:
                 if named:
                     raise
                 return
-            # Phlo also keeps track of things that are no table, such as a file it writes.
+            # phlo also keeps track of things that are no table, such as a file it writes.
             if table["relation"] is None and not named:
                 return
             said = [table["description"], *(one["description"] for one in columns_of_people(table))]

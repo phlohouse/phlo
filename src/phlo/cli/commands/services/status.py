@@ -45,7 +45,7 @@ logger = get_logger(__name__)
     "Show only specific service(s), e.g. --service postgres,minio or --service postgres."
 )
 def status_cmd(backend_name: str | None, output_json: bool, service: tuple[str, ...]):
-    """Show status of Phlo infrastructure services.
+    """Show whether the project's services are running.
 
     Examples:
         phlo services status

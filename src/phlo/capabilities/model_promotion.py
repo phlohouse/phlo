@@ -1,7 +1,7 @@
 """Turn a query into a transformation model of the project's provider.
 
 Observatory can make a model of a query, from the Query page or a notebook. What
-a model looks like (dbt SQL with ``ref()``, a Phlo Transform model, ...) and
+a model looks like (dbt SQL with ``ref()``, a phlo-transform model, ...) and
 where it lives is the transformation provider's business, so core only defines
 the contract: a provider returns a :class:`ModelPromotion` from
 ``TransformationProviderPlugin.get_model_promotion()``. The API asks the

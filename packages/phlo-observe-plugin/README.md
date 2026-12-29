@@ -1,6 +1,6 @@
 # phlo-observe-plugin
 
-Canonical `phlo-observe` integration for Phlo.
+Canonical `phlo-observe` integration for phlo.
 
 The package installs the published `phlo-observe` SDK and its core and query
 dependencies from PyPI.
@@ -12,7 +12,7 @@ dependencies from PyPI.
 - A Dagster extension that keeps physical execution IDs distinct from logical
   retry-chain IDs.
 - An opt-in `phlo-observer` service for ingest and query. ClickStack remains
-  Phlo's default observability backend.
+  phlo's default observability backend.
 
 Observability is fail-open: unavailable drains or observer services never stop
 pipeline work.

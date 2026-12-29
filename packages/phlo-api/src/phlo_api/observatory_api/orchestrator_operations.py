@@ -77,7 +77,7 @@ def resolve_orchestrator_operations(provider_name: str | None = None) -> Any:
     elif len(available) > 1:
         detail["error"] = "orchestrator_operations_ambiguous"
         detail["message"] = (
-            "Multiple orchestrator operation providers are installed. Configure a default "
+            "Multiple orchestrator packages are installed. Configure a default "
             "or pass an explicit provider."
         )
     else:

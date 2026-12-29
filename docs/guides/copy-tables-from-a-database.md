@@ -23,7 +23,7 @@ Choose a name for the database, here `CRM`. Then store its address under that na
 uv run phlo secrets set CRM
 ```
 
-Phlo asks for the value, which is the address. For Postgres it looks like this:
+phlo asks for the value, which is the address. For Postgres it looks like this:
 
 ```text
 postgresql://reader:password@host:5432/crm
@@ -82,7 +82,7 @@ uv run phlo run sling_customers
 uv run phlo query "SELECT * FROM raw.customers LIMIT 5"
 ```
 
-The asset is the thing that you run. Phlo names it by putting `sling_` in front of the table's name.
+The asset is the thing that you run. phlo names it by putting `sling_` in front of the table's name.
 
 The first run copies every row. A later run copies only the rows whose `updated_at` is equal to or later than the latest one already copied.
 
@@ -139,7 +139,7 @@ Sling can also read a list of copies from a file, called a *replication*. `uv ru
 uv run phlo sling run --replication replication/sling.yaml
 ```
 
-Copies made with `phlo sling run` go straight from one side to the other. They are not assets, so Phlo does not schedule them, check them or show them on the map.
+Copies made with `phlo sling run` go straight from one side to the other. They are not assets, so phlo does not schedule them, check them or show them on the map.
 
 ## If it does not work
 

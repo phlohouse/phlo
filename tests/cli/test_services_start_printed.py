@@ -149,9 +149,9 @@ def test_start(told: Shown) -> None:
         told()
         == """\
 [0]
-Starting shop infrastructure...
+Starting the services of shop...
 
-Phlo infrastructure started.
+The project's services started.
 Services running: db, db-setup, load, web
 > pre_start db db-setup load web
 > docker up -d
@@ -170,7 +170,7 @@ def test_start_as_json(told: Shown) -> None:
 [0]
 Starting services: web...
 
-Phlo infrastructure started.
+The project's services started.
 Services running: db, db-setup, load, web
 {
   "data": {
@@ -204,7 +204,7 @@ def test_start_some(told: Shown) -> None:
 [0]
 Starting services: web...
 
-Phlo infrastructure started.
+The project's services started.
 Services running: db, db-setup, load, web
 > pre_start db db-setup load web
 > docker up -d db load db-setup web
@@ -219,7 +219,7 @@ Services running: db, db-setup, load, web
 [0]
 Starting services: load, charts...
 
-Phlo infrastructure started.
+The project's services started.
 Services running: charts, db, db-setup, load
 > pre_start charts db db-setup load
 > podman up -d --build load db charts db-setup
@@ -237,7 +237,7 @@ def test_start_a_profile(told: Shown) -> None:
 [0]
 Starting services: charts, metrics...
 
-Phlo infrastructure started.
+The project's services started.
 Services running: charts, db, db-setup, metrics
 > pre_start charts db db-setup metrics
 > docker + watch up db metrics charts db-setup
@@ -253,7 +253,7 @@ Services running: charts, db, db-setup, metrics
 [0]
 Starting services: metrics...
 
-Phlo infrastructure started.
+The project's services started.
 Services running: metrics
 > pre_start metrics
 > docker + watch up -d metrics
@@ -270,9 +270,9 @@ def test_start_with_a_service_of_a_profile(told: Shown) -> None:
         told()
         == """\
 [0]
-Starting shop infrastructure...
+Starting the services of shop...
 
-Phlo infrastructure started.
+The project's services started.
 Services running: charts, db, db-setup, load, web
 > pre_start charts db db-setup load web
 > docker + watch up -d db load charts db-setup web
@@ -330,7 +330,7 @@ def test_start_without_a_stack(told: Shown) -> None:
         told()
         == """\
 [1]
-! Error: Phlo services have not been initialized
+! Error: phlo services have not been initialized
 !
 ! Missing: .phlo/docker-compose.yml
 !
@@ -345,7 +345,7 @@ def test_start_with_an_empty_stack(told: Shown) -> None:
         told()
         == """\
 [0]
-Starting shop infrastructure...
+Starting the services of shop...
 No services selected to start.
 """
     )
@@ -357,7 +357,7 @@ def test_start_with_a_port_that_another_program_uses(told: Shown, stack: SimpleN
         told()
         == """\
 [1]
-Starting shop infrastructure...
+Starting the services of shop...
 ! Error: host port already in use before starting services: web -> 3999. Stop the process using the port or set another one under env: in phlo.yaml.
 > pre_start db db-setup load web
 """
@@ -369,7 +369,7 @@ Starting shop infrastructure...
 [0]
 Starting services: load...
 
-Phlo infrastructure started.
+The project's services started.
 Services running: load
 > pre_start load
 > docker up -d load
@@ -387,7 +387,7 @@ def test_start_with_a_port_that_is_no_number(told: Shown) -> None:
         told()
         == """\
 [1]
-Starting shop infrastructure...
+Starting the services of shop...
 ! Error: invalid host port value before starting services: web -> high (WEB_PORT). Set a numeric TCP port under env: in phlo.yaml.
 > pre_start db db-setup load web
 """
@@ -400,7 +400,7 @@ def test_start_when_the_engine_does_not_answer(told: Shown, stack: SimpleNamespa
         told()
         == """\
 [1]
-Starting shop infrastructure...
+Starting the services of shop...
 ! Error: Docker is not running.
 > pre_start db db-setup load web
 """
@@ -457,7 +457,7 @@ def test_start_that_does_not_get_ready(told: Shown, stack: SimpleNamespace) -> N
         told()
         == """\
 [1]
-Starting shop infrastructure...
+Starting the services of shop...
 ! Error: services did not become ready within 60s: db (state=running, health=starting), load (state=exited, exit_code=3), web (not created). Containers were left running for inspection; `phlo services logs <service>` shows why a service is not ready. On a slow machine, allow longer with `phlo services start --ready-timeout 600`.
 !
 ! Run: phlo services list
@@ -613,9 +613,9 @@ def test_start_with_processes(told: Shown, native: SimpleNamespace) -> None:
         told("--native", "--ready-timeout", "5")
         == """\
 [0]
-Starting shop infrastructure (native dev services enabled)...
+Starting the services of shop (native dev services enabled)...
 
-Phlo infrastructure started.
+The project's services started.
 Services running: db, db-setup, load
 > pre_start db db-setup load
 > docker up -d --no-deps db load db-setup
@@ -649,7 +649,7 @@ def test_start_only_a_process(told: Shown, native: SimpleNamespace) -> None:
 [0]
 Starting services: metrics...
 
-Phlo infrastructure started.
+The project's services started.
 ! Warning: --build ignored when starting native-only services.
 > helper beside metrics
 > process metrics alone=True detach=True options['ready_timeout']=None
@@ -665,7 +665,7 @@ Phlo infrastructure started.
 [0]
 Starting services: metrics...
 
-Phlo infrastructure started.
+The project's services started.
 Services running: metrics
 ! Warning: No services support native mode; starting Docker only.
 > pre_start metrics
@@ -726,7 +726,7 @@ Services: load
   [      failed] two: two is failed
   [ unavailable] three: three is unavailable
 
-Phlo infrastructure started.
+The project's services started.
 Services running: load
 ! WARNING: starting production although the readiness checks failed (--allow-unready-production). Missing or unverified:
 ! WARNING: two: two is failed

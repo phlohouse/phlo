@@ -4,13 +4,13 @@
 
 Accepted (2026-12-07).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Builds on ADR 0082 (declared capabilities, not engine names) and ADR 0088 (read-only query per engine).
 - Issue: phlohouse/phlo#1404.
 
 ## Context
 
-The default stack (Iceberg on MinIO, Nessie, Trino) needs half a dozen services before a project can ingest a row. For one person on one machine, or a small team trying Phlo, that is more than the data needs. DuckLake keeps tables as Parquet with snapshots and time travel and its catalogue in a database file, and DuckDB queries it in-process, so a project can run with no services beyond Dagster and its PostgreSQL.
+The default stack (Iceberg on MinIO, Nessie, Trino) needs half a dozen services before a project can ingest a row. For one person on one machine, or a small team trying phlo, that is more than the data needs. DuckLake keeps tables as Parquet with snapshots and time travel and its catalogue in a database file, and DuckDB queries it in-process, so a project can run with no services beyond Dagster and its PostgreSQL.
 
 ## Decision
 

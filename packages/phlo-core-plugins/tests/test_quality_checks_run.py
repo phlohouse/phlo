@@ -103,5 +103,5 @@ def test_checks_fail_closed_without_a_quality_backend(monkeypatch: pytest.Monkey
     monkeypatch.setattr(discovery, "resolve_capability", lambda family, name=None: None)
     monkeypatch.setattr(discovery, "discover_capabilities", lambda **_: None)
 
-    with pytest.raises(PhloConfigError, match="install a quality provider such as phlo-pandera"):
+    with pytest.raises(PhloConfigError, match="install a quality package such as phlo-pandera"):
         NullCheckPlugin().create_check(columns=["id"])

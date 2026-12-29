@@ -1,6 +1,6 @@
 """SeaweedFS service lifecycle hooks (invoked via ``python -m phlo_seaweedfs.hooks``).
 
-``expire-uploads`` gives the lake bucket a lifecycle rule that aborts multipart
+``expire-uploads`` gives the lakehouse bucket a lifecycle rule that aborts multipart
 uploads nobody finished. A process killed while it writes a table leaves its
 parts behind, and SeaweedFS keeps them until a bucket rule says otherwise. Its
 own daily lifecycle job then applies the rule. The hook is idempotent and
@@ -55,7 +55,7 @@ def _covers_whole_bucket(rule: dict[str, Any]) -> bool:
 
 
 def expire_uploads(client: Any) -> bool:
-    """Add the abort rule to the lake bucket; return whether it had to be added."""
+    """Add the abort rule to the lakehouse bucket; return whether it had to be added."""
     from botocore.exceptions import ClientError
 
     try:

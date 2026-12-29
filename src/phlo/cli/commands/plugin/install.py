@@ -2,7 +2,7 @@
 
 Resolves a plugin name against the registry to a package spec, adds it to the
 project (or the current interpreter outside a uv project) without changing the
-installed Phlo, and reports the result. Treated as a mutation: the whole command
+installed phlo, and reports the result. Treated as a mutation: the whole command
 sits behind require_mutation_authorization.
 """
 
@@ -56,9 +56,9 @@ def resolve_install_target(plugin_name: str) -> tuple[str, str]:
         "released with this phlo (warns; phlo itself may change)."
     ),
 )
-@require_mutation_authorization("plugin.install")
+@require_mutation_authorization("packages.install")
 def install_cmd(plugin_name: str, output_json: bool, allow_unreleased: bool):
-    """Install a plugin from the registry into this project."""
+    """Install a package into this project."""
     try:
         name_part = plugin_name.split("==", 1)[0]
         package_spec, display_name = resolve_install_target(plugin_name)
@@ -100,7 +100,7 @@ def install_cmd(plugin_name: str, output_json: bool, allow_unreleased: bool):
             missing_capabilities = plugin.get("missing_capabilities") or []
             if missing_capabilities:
                 warnings.append(
-                    f"Installed plugin has unmet capabilities: {plugin['name']} -> {', '.join(missing_capabilities)}"
+                    f"The installed package needs something that is missing: {plugin['name']} -> {', '.join(missing_capabilities)}"
                 )
         if output_json:
             click.echo(
@@ -122,5 +122,5 @@ def install_cmd(plugin_name: str, output_json: bool, allow_unreleased: bool):
                 console.print(f"[yellow]{warning}[/yellow]")
     except Exception as e:
         logger.exception("plugin_install_failed", plugin_name=plugin_name)
-        console.print(f"[red]Error installing plugin: {e}[/red]")
+        console.print(f"[red]The package was not installed: {e}[/red]")
         sys.exit(1)

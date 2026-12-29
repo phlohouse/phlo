@@ -321,7 +321,7 @@ def ingest_batch(
 
 
 def _resolve_promotion_catalog() -> Any:
-    """Resolve the snapshot-promotion catalog when the WAP strategy needs it."""
+    """Resolve the snapshot-promotion catalogue when the WAP strategy needs it."""
     from phlo.capabilities.interfaces import SnapshotPromotionCatalog
     from phlo.infrastructure import load_wap_config
 
@@ -332,12 +332,12 @@ def _resolve_promotion_catalog() -> Any:
         resolution.support.supports_promote and resolution.support.supports_snapshots
     ):
         raise PhloConfigError(
-            message="Kafka snapshot-strategy ingestion requires a snapshot-promotion catalog.",
+            message="Kafka snapshot-strategy ingestion requires a snapshot-promotion catalogue.",
             suggestions=["Install phlo-polaris, or set wap.strategy to 'branch'."],
         )
     if not isinstance(resolution.provider, SnapshotPromotionCatalog):
         raise PhloConfigError(
-            message="Configured catalog does not implement snapshot-based WAP promotion.",
+            message="Configured catalogue does not implement snapshot-based WAP promotion.",
             suggestions=["Install phlo-polaris, or set wap.strategy to 'branch'."],
         )
     return resolution.provider

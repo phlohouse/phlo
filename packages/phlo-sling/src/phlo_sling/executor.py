@@ -1,7 +1,7 @@
 """Sling replication executor with hook event emission.
 
 This module provides the execution engine for Sling-based data replication
-within the Phlo platform. It wraps the Sling library with Phlo's hook system
+within the phlo platform. It wraps the Sling library with phlo's hook system
 to enable event emission, telemetry collection, and standardized result
 handling.
 
@@ -201,7 +201,7 @@ class SlingIngester(BaseIngester):
     def _has_destination(self) -> bool:
         """Whether the config or the function's overrides name a Sling destination.
 
-        Without one, Sling stages the rows and Phlo commits them to the
+        Without one, Sling stages the rows and phlo commits them to the
         project's table store, whichever engine provides it.
         """
         config = self.replication_config
@@ -358,7 +358,7 @@ class SlingIngester(BaseIngester):
             raise PhloConfigError(
                 message="Sling replication requires a destination object",
                 suggestions=[
-                    f"Set target_conn to a Sling connection so Phlo can target {config.full_table_name}",
+                    f"Set target_conn to a Sling connection so phlo can target {config.full_table_name}",
                     "Or return a tgt_object/tgt_conn override from the decorated function",
                     "Or set object=... for file-based targets",
                 ],

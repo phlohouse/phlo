@@ -44,7 +44,7 @@ def test_pending_lists_held_runs(project: Path) -> None:
     result = CliRunner().invoke(wap_group, ["list"])
     assert result.exit_code == 0, result.output
     assert "run-1" in result.output
-    assert "candidate:   abc123" in result.output
+    assert "copy:        abc123" in result.output
     assert "asset:dlt_orders" in result.output
     data = json.loads(CliRunner().invoke(wap_group, ["list", "--json"]).output)
     assert [item["run_id"] for item in data["data"]["items"]] == ["run-1"]
@@ -52,10 +52,10 @@ def test_pending_lists_held_runs(project: Path) -> None:
 
 def test_approve_records_who_approved_which_candidate(project: Path) -> None:
     result = CliRunner().invoke(
-        wap_group, ["approve", "run-1", "--candidate", "abc123", "--reason", "checked totals"]
+        wap_group, ["approve", "run-1", "--copy", "abc123", "--reason", "checked totals"]
     )
     assert result.exit_code == 0, result.output
-    assert "Approved run-1 (candidate abc123) as alice@example.com" in result.output
+    assert "Approved run-1 (private copy abc123) as alice@example.com" in result.output
     decision = WapApprovals(project).read("run-1", "abc123")
     assert decision is not None
     assert (decision.decision, decision.actor, decision.reason) == (
@@ -71,9 +71,7 @@ def test_approve_records_who_approved_which_candidate(project: Path) -> None:
 def test_reject_needs_a_reason_and_the_reviewed_candidate(project: Path) -> None:
     missing = CliRunner().invoke(wap_group, ["reject", "run-1"])
     assert missing.exit_code == 2
-    stale = CliRunner().invoke(
-        wap_group, ["reject", "run-1", "--candidate", "old", "--reason", "bad"]
-    )
+    stale = CliRunner().invoke(wap_group, ["reject", "run-1", "--copy", "old", "--reason", "bad"])
     assert stale.exit_code == 1
     assert "changed since it was reviewed" in stale.output
     assert WapApprovals(project).read("run-1", "abc123") is None
@@ -123,7 +121,7 @@ def test_list_shows_every_run_that_was_not_published_and_why(project: Path) -> N
     output = CliRunner().invoke(wap_group, ["list"]).output
     assert "reason:      asset_checks_failed" in output
     # Only the run that waits for a decision has something to approve.
-    assert output.count("candidate:") == 1
+    assert output.count("copy:") == 1
 
 
 @pytest.mark.parametrize(
@@ -152,15 +150,15 @@ def test_settle_records_what_a_person_found_out(project: Path) -> None:
     runner = CliRunner()
     unsaid = runner.invoke(wap_group, ["settle", "stuck", "--reason", "looked", "--yes"])
     assert unsaid.exit_code == 2
-    assert "--published or --not-published" in unsaid.output
+    assert "--live or --not-live" in unsaid.output
 
-    unsure = runner.invoke(wap_group, ["settle", "stuck", "--published", "--reason", "looked"])
+    unsure = runner.invoke(wap_group, ["settle", "stuck", "--live", "--reason", "looked"])
     assert unsure.exit_code != 0
     folder = project / ".phlo" / "state" / "wap-settlements"
     assert not folder.exists()
 
     settled = runner.invoke(
-        wap_group, ["settle", "stuck", "--published", "--reason", "looked", "--yes", "--json"]
+        wap_group, ["settle", "stuck", "--live", "--reason", "looked", "--yes", "--json"]
     )
     assert settled.exit_code == 0, settled.output
     assert json.loads(settled.output)["data"]["outcome"] == "published"
@@ -169,7 +167,7 @@ def test_settle_records_what_a_person_found_out(project: Path) -> None:
 
 def test_settle_refuses_a_run_that_waits_for_nothing(project: Path) -> None:
     result = CliRunner().invoke(
-        wap_group, ["settle", "run-1", "--not-published", "--reason", "looked", "--yes"]
+        wap_group, ["settle", "run-1", "--not-live", "--reason", "looked", "--yes"]
     )
     assert result.exit_code == 1
-    assert "Phlo knows how this run stands" in result.output
+    assert "phlo knows how this run stands" in result.output

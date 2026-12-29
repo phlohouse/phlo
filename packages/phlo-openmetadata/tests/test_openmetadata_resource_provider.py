@@ -2,7 +2,7 @@
 
 Verifies metadata-catalog capability registration, forwarding of lineage
 edges and quality results to OpenMetadata, and resolution of OpenMetadata as
-a metadata catalog provider through global capability discovery.
+a metadata catalogue provider through global capability discovery.
 """
 
 from unittest.mock import Mock, patch
@@ -15,7 +15,7 @@ from phlo_openmetadata.resource_provider import OpenMetadataResourceProvider
 
 
 def test_resource_provider_registers_metadata_catalog_spec():
-    """OpenMetadata resource provider exposes a metadata catalog capability."""
+    """OpenMetadata resource provider exposes a metadata catalogue capability."""
     provider = OpenMetadataResourceProvider()
 
     specs = provider.get_metadata_catalogs()
@@ -26,7 +26,7 @@ def test_resource_provider_registers_metadata_catalog_spec():
 
 
 def test_metadata_catalog_provider_publishes_lineage_edges():
-    """Metadata catalog provider forwards lineage edges to OpenMetadata."""
+    """Metadata catalogue provider forwards lineage edges to OpenMetadata."""
     provider = OpenMetadataResourceProvider().get_metadata_catalogs()[0].provider
     client = Mock()
 
@@ -37,7 +37,7 @@ def test_metadata_catalog_provider_publishes_lineage_edges():
 
 
 def test_metadata_catalog_provider_publishes_quality_result():
-    """Metadata catalog provider forwards quality results to OpenMetadata."""
+    """Metadata catalogue provider forwards quality results to OpenMetadata."""
     provider = OpenMetadataResourceProvider().get_metadata_catalogs()[0].provider
     client = Mock()
     event = QualityResultEvent(
@@ -56,7 +56,7 @@ def test_metadata_catalog_provider_publishes_quality_result():
 
 
 def test_openmetadata_metadata_catalog_capability_resolves():
-    """Capability discovery exposes OpenMetadata as a metadata catalog provider."""
+    """Capability discovery exposes OpenMetadata as a metadata catalogue provider."""
     clear_all_capabilities()
     discover_capabilities()
     resolution = resolve_capability("metadata_catalog", "openmetadata")

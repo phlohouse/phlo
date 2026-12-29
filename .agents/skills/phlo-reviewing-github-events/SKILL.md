@@ -1,9 +1,9 @@
 ---
 name: phlo-reviewing-github-events
-description: Review a Phlo pull request, triage a new Phlo issue, or answer an @phlo-agent request. Use when a GitHub event context file is provided.
+description: Review a phlo pull request, triage a new phlo issue, or answer an @phlo-agent request. Use when a GitHub event context file is provided.
 ---
 
-# Reviewing Phlo GitHub events
+# Reviewing phlo GitHub events
 
 Read the event context file named in your task (`.artifacts/agent/context.md`).
 It holds the target, its title and body, the pull request diff and check runs,

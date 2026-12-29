@@ -4,7 +4,7 @@
 
 Accepted (2026-12-29).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to `phlo.domains`, `phlo.descriptions`, `phlo assets list`, `phlo assets domain`, the phlo-api routes that list tables, runs and jobs, and every list of tables in Observatory.
 - Replaces decision 2 of [ADR 0143](0143-tables-found-by-team-and-map.md). Builds on [ADR 0214](0214-an-owner-is-named-where-it-shows.md), which keeps an owner in `descriptions/`.
 

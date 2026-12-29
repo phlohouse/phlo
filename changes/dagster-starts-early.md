@@ -4,4 +4,4 @@
 
 ### Fixed
 
-- Trino's healthcheck now also waits for Trino to finish starting. Trino reports `ACTIVE` while it is still loading its catalogs, and a query sent then fails with "Trino server is still initializing". Until now the Dagster services happened to start only after Trino and hid this; `phlo upgrade` checking table counts right after a start could hit it.
+- Trino's healthcheck now also waits for Trino to finish starting. Trino reports `ACTIVE` while it is still loading its catalogues, and a query sent then fails with "Trino server is still initializing". Until now the Dagster services happened to start only after Trino and hid this; `phlo upgrade` checking table counts right after a start could hit it.

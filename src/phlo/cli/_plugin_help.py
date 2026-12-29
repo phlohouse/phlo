@@ -23,10 +23,10 @@ _HELP = {
         "dbt": "Dbt commands (adopt, compile, run, test, portability)."
     },
     "phlo_transform.cli_plugin:TransformCliPlugin": {
-        "transform": "Phlo Transform workspace commands (check, plan, run, test, lineage)."
+        "transform": "phlo-transform workspace commands (check, plan, run, test, lineage)."
     },
     "phlo_polaris.cli_plugin:PolarisCliPlugin": {
-        "polaris": "Manage the Polaris catalog service (status, bootstrap, migration)."
+        "polaris": "Manage the Polaris catalogue service (status, bootstrap, migration)."
     },
     "phlo_sling.cli_plugin:SlingCliPlugin": {"sling": "Sling replication commands."},
     "phlo_monitor.cli_plugin:MonitorCliPlugin": {
@@ -71,7 +71,7 @@ _HELP = {
     "phlo_kafka.cli_plugin:KafkaCliPlugin": {
         "kafka": "Interact with the Kafka broker (status, topics)."
     },
-    "phlo_mcp.cli_plugin:McpCliPlugin": {"mcp": "Run and inspect the Phlo MCP server."},
+    "phlo_mcp.cli_plugin:McpCliPlugin": {"mcp": "Run and inspect the phlo MCP server."},
     "phlo_trino.cli_plugin:TrinoCliPlugin": {
         "trino": "Run the Trino shell or a Trino-specific helper command."
     },
@@ -80,7 +80,7 @@ _HELP = {
         "clickhouse": "Query and inspect the ClickHouse data plane service."
     },
     "phlo_duckdb.cli_plugin:DuckDBCliPlugin": {
-        "duckdb": "Query the lake with DuckDB and check SQL portability."
+        "duckdb": "Query the lakehouse with DuckDB and check SQL portability."
     },
     "phlo_postgres.cli_plugin:PostgresCliPlugin": {
         "postgres": "Run psql or PostgreSQL helper commands against the project database."
@@ -89,7 +89,7 @@ _HELP = {
         "clickstack": "Query and inspect the ClickStack service."
     },
     "phlo_catalog_plugin.cli_plugin:CatalogCliPlugin": {
-        "catalog": "Manage and synchronize the Phlo data catalogue."
+        "catalog": "Manage and synchronize the phlo data catalogue."
     },
 }
 

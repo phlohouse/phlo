@@ -4,7 +4,7 @@
 
 Accepted (2026-12-08).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Builds on ADR 0088 (read-only query per engine).
 
 ## Context

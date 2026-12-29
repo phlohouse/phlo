@@ -18,7 +18,7 @@ unchanged. See decisions 5 and 8.
   contracts"); issue [#998](https://github.com/phlohouse/phlo/issues/998) and
   [#1111](https://github.com/phlohouse/phlo/pull/1111) (merged 2026-10-11,
   measured coverage floors and required-service enforcement)
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 

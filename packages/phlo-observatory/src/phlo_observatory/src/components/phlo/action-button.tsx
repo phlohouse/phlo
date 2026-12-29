@@ -1,4 +1,4 @@
-/** Applies Phlo availability policy without coupling the presentation button to APIs. */
+/** Applies phlo availability policy without coupling the presentation button to APIs. */
 import * as React from 'react'
 import { Button } from '@/components/ui/button'
 import { useActionPermission } from '@/components/phlo/action-availability'

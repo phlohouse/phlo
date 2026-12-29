@@ -1,4 +1,4 @@
-"""Tables that were dropped from the lake, and bringing them back.
+"""Tables that were dropped from the lakehouse, and bringing them back.
 
 DuckLake keeps what a table was in every snapshot until that snapshot expires,
 so the last one before the drop still has the rows. They are copied into a new

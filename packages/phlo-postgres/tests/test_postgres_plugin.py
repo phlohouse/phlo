@@ -121,7 +121,7 @@ def test_the_projects_own_database_takes_exports(monkeypatch: pytest.MonkeyPatch
     PostgresTableDestination().check(target)
     assert target.url == "postgresql://a%20b@db:5433/lake%20house"
     assert target.options["password"] == "p@ss"
-    # Everything in the mart schema is served, so Phlo's own table stays out of it.
+    # Everything in the mart schema is served, so phlo's own table stays out of it.
     assert (target.options["schema"], target.options["ledger_schema"]) == ("marts", "phlo")
 
     monkeypatch.setattr(

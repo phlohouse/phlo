@@ -1,1 +1,1 @@
-"""Write-Audit-Publish shared by every orchestrator: launch, verification, promotion."""
+"""write-audit-publish shared by every orchestrator: launch, verification, promotion."""

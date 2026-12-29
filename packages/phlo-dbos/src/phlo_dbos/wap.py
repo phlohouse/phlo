@@ -1,4 +1,4 @@
-"""Write-Audit-Publish on DBOS.
+"""write-audit-publish on DBOS.
 
 A launch is one staged run: everything it builds, for all its partitions, goes
 to one staging ref and is published as one commit. The process that runs a
@@ -77,7 +77,7 @@ def logical_run_id(launch: Mapping[str, Any]) -> str:
 
 @dataclass(frozen=True)
 class StagedRun:
-    """A launch as phlo's Write-Audit-Publish code sees a run."""
+    """A launch as phlo's write-audit-publish code sees a run."""
 
     run_id: str
     tags: dict[str, str]
@@ -149,7 +149,7 @@ def stage(
         status="launched", dagster_run_id=launch_id
     ):
         raise RuntimeError(
-            f"Could not record the launch of {prepared.branch}; the staging ref was kept and "
+            f"Could not record the launch of {prepared.branch}; the private copy was kept and "
             "nothing ran."
         )
     return tags

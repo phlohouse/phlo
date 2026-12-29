@@ -8,7 +8,7 @@
 - Evidence: issue [#1019](https://github.com/phlohouse/phlo/issues/1019)
   (audit parent [#980](https://github.com/phlohouse/phlo/issues/980)) and
   [#1096](https://github.com/phlohouse/phlo/pull/1096) (merged 2026-10-11)
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 

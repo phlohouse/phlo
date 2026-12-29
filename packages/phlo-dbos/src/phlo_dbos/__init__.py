@@ -1,1 +1,1 @@
-"""DBOS orchestrator for Phlo: durable runs, schedules and recovery without a server."""
+"""DBOS orchestrator for phlo: durable runs, schedules and recovery without a server."""

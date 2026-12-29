@@ -192,7 +192,7 @@ def test_a_lake_in_the_stacks_own_store_names_that_stores_secret(
     assert "ENDPOINT 'localhost:8333'" in snippet
     assert "do-not-print" not in snippet
 
-    # Asked from a container, the lake knows the store by its inside address; the
+    # Asked from a container, the lakehouse knows the store by its inside address; the
     # store's own endpoint is what a tool on the host can use.
     store = ConnectEndpoint(
         name="store",

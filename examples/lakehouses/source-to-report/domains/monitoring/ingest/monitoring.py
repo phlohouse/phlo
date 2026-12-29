@@ -6,7 +6,7 @@ Three assets, in the order the lakehouse builds them:
 * ``monitoring_notes``: the published monthly notes, kept whole;
 * ``note_claims``: the figures extracted from those notes, with their line.
 
-They are ordinary Phlo dlt assets. The orchestrator runs them with
+They are ordinary phlo dlt assets. The orchestrator runs them with
 ``phlo run air_readings``; the local runner calls the same functions
 from ``source_to_report.ingest``. The decorator returns the source function
 unchanged, so both paths execute identical code.

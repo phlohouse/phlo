@@ -11,7 +11,7 @@ dependencies = [
     "sling>=1.0.0",
     "pyarrow>=21.0.0",
 ]
-description = "Sling replication ingestion provider for Phlo"
+description = "Copy tables from a database with Sling, for phlo"
 name = "phlo-sling"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -20,7 +20,7 @@ version = "0.17.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.assets"]
 sling = "phlo_sling.plugin:SlingAssetProvider"
@@ -45,7 +45,7 @@ dev = [
 
 [project.readme]
 content-type = "text/plain"
-text = "Sling-based database replication ingestion provider for Phlo."
+text = "Copy tables from a database with Sling, for phlo."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

@@ -1,7 +1,7 @@
-"""Squash the half-built history a dbt build leaves in a lake with catalogue-wide snapshots.
+"""Squash the half-built history a dbt build leaves in a lakehouse with catalogue-wide snapshots.
 
 A table store that declares :class:`phlo.capabilities.BuildSnapshotStore`
-(DuckLake does) commits a snapshot for every statement dbt runs. Phlo marks the
+(DuckLake does) commits a snapshot for every statement dbt runs. phlo marks the
 store's history before a build and tells it when the build ends; after a
 successful build the store expires the snapshots in between that only touched
 the schemas the build wrote. The pre-build and post-build states stay readable.

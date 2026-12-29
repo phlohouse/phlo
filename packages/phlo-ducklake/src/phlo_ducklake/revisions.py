@@ -1,14 +1,14 @@
 """DuckLake tables in the snapshot-table shape ``TableRevisionStore`` readers use.
 
 Observatory reads table history, schemas, row counts and sizes through
-:class:`phlo.capabilities.TableRevisionStore`: a catalog whose ``load_table``
+:class:`phlo.capabilities.TableRevisionStore`: a catalogue whose ``load_table``
 returns a table with ``snapshots()``, ``current_snapshot()``, ``schemas()``,
 ``metadata`` and ``metadata_location``. This module gives a DuckLake table
-that shape, read from the lake's own metadata at the moment it is loaded.
+that shape, read from the lakehouse's own metadata at the moment it is loaded.
 
-DuckLake versions the whole lake, so a table's history is the lake snapshots
+DuckLake versions the whole lakehouse, so a table's history is the lakehouse snapshots
 that changed it. Row counts are exact (counted at each snapshot), so delete
-totals are reported as zero. The lake has no refs: only ``main`` is served.
+totals are reported as zero. The lakehouse has no refs: only ``main`` is served.
 """
 
 from __future__ import annotations
@@ -133,7 +133,7 @@ def _operation(changes: dict[str, Any]) -> str:
 
 
 class DuckLakeRevisionCatalog:
-    """``load_table`` for the lake's ``main`` (its only ref)."""
+    """``load_table`` for the lakehouse's ``main`` (its only ref)."""
 
     def __init__(self, resource: DuckLakeResource) -> None:
         self._resource = resource
@@ -172,14 +172,14 @@ def _numbered(columns: list[tuple[Any, ...]], ends: dict[int, int | None]) -> li
 
 @dataclass(frozen=True)
 class _Version:
-    """A table as it was in one snapshot of the lake."""
+    """A table as it was in one snapshot of the lakehouse."""
 
     snapshot_id: int
     named: NamedRange
 
 
 # The rows that a table had in a snapshot never change, so each version is counted once.
-# The time of the snapshot tells a lake from another that was made in the same place.
+# The time of the snapshot tells a lakehouse from another that was made in the same place.
 _ROW_COUNTS_KEPT = 50_000
 _row_counts_kept: OrderedDict[tuple[str, str, int, int, str], int] = OrderedDict()
 _row_counts_lock = threading.Lock()
@@ -251,7 +251,7 @@ def read_table_revision(
     metadata = settings.metadata_database()
     names = names_of(conn, metadata, name)
     if not names:
-        raise LookupError(f"Table {name} does not exist in the lake")
+        raise LookupError(f"Table {name} does not exist in the lakehouse")
     table_id = names[0].table_id
     ids = sorted({named.table_id for named in names})
     history = list(

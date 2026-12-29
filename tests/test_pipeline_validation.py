@@ -148,7 +148,7 @@ def test_check_without_any_ingestion_provider(monkeypatch, tmp_path):
     _use(monkeypatch)
     path = _pipeline(tmp_path, "x = 1")
 
-    assert "No ingestion provider is installed" in (
+    assert "No ingestion package is installed" in (
         pipeline_validation.check_pipeline_file(path).errors[0].message
     )
 

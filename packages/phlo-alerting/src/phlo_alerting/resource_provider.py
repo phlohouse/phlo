@@ -1,12 +1,12 @@
 """Resource provider plugin for phlo-alerting capabilities.
 
 This module implements the ResourceProviderPlugin interface to expose
-phlo-alerting as a neutral alert sink capability within the Phlo plugin
+phlo-alerting as a neutral alert sink capability within the phlo plugin
 system. It enables other plugins to discover and use alerting functionality
 through standardized capability contracts.
 
 Examples:
-    The plugin is automatically discovered by Phlo's plugin system:
+    The plugin is automatically discovered by phlo's plugin system:
         >>> from phlo.plugins import discover_plugins
         >>> plugins = discover_plugins()
         >>> # AlertingResourceProvider is registered automatically
@@ -27,7 +27,7 @@ from phlo_alerting.settings import get_settings
 class AlertingResourceProvider(ResourceProviderPlugin):
     """Expose phlo-alerting as a neutral alert sink capability.
 
-    Registers phlo-alerting with the Phlo capability system so other
+    Registers phlo-alerting with the phlo capability system so other
     components can send alerts through the AlertSinkSpec contract.
 
     Examples:

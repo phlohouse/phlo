@@ -1,4 +1,4 @@
-"""Sling stages privately, Phlo applies pii and on_schema_change, then commits."""
+"""Sling stages privately, phlo applies pii and on_schema_change, then commits."""
 
 from pathlib import Path
 from types import SimpleNamespace

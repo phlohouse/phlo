@@ -4,7 +4,7 @@
 
 Accepted (2026-12-28).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to projects without containers of their own (`infrastructure.container_backend: none`), the host helper, `phlo services start`, `phlo services ports` and Observatory.
 - Builds on [ADR 0209](0209-a-service-says-where-its-web-page-is.md).
 

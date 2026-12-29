@@ -1,11 +1,11 @@
-"""Whole-lakehouse backup and in-place restore for a Phlo project.
+"""Whole-lakehouse backup and in-place restore for a phlo project.
 
 Import the public API from here::
 
     from phlo.backup import create_backup, restore_backup
 
 The engine drives the project's own Compose and env files on disk and never
-relies on installed plugins, so a different Phlo version (for example an
+relies on installed plugins, so a different phlo version (for example an
 upgrade rollback) can restore a backup taken by this one.
 """
 

@@ -80,7 +80,7 @@ def grain(*columns: str) -> QualityRule:
 
 
 def table_name(relation: LogicalRelation) -> str:
-    """Return the ``schema.table`` of a reference, without the catalog it may name as well."""
+    """Return the ``schema.table`` of a reference, without the catalogue it may name as well."""
     if relation.table:
         return ".".join(part for part in (relation.schema, relation.table) if part)
     return relation.relation or relation.asset_key
@@ -92,7 +92,9 @@ def constraint_relation_sql(relation: str | LogicalRelation) -> str:
         relation = table_name(relation.resolved())
     parts = relation.split(".")
     if not relation or len(parts) > 2 or any(not part for part in parts):
-        raise ValueError("Constraint relations require table or schema.table, not a pinned catalog")
+        raise ValueError(
+            "Constraint relations require table or schema.table, not a pinned catalogue"
+        )
     table_ref_sql(relation)
     return table_ref_sql(*parts, quote_parts=True)
 
@@ -116,7 +118,7 @@ def reconcile_aggregate(
     overrides its source column. SUM/AVG/MIN/MAX of empty or all-null scopes
     fail, even on both sides; COUNT(column) returns zero and may match zero.
     Missing relations/columns and non-finite aggregates fail. Tolerance is an
-    inclusive absolute difference. The schema/table of logical references use the runtime connection's catalog, never a pinned ref.
+    inclusive absolute difference. The schema/table of logical references use the runtime connection's catalogue, never a pinned ref.
     """
     if aggregate not in {"sum", "avg", "min", "max", "count"}:
         raise ValueError(f"Unsupported reconciliation aggregate: {aggregate}")

@@ -25,7 +25,7 @@ from phlo.plugins.base import cli_command_plugin_class
 
 @click.group(name="mcp")
 def mcp_group() -> None:
-    """Run and inspect the Phlo MCP server."""
+    """Run and inspect the phlo MCP server."""
 
 
 def _config_payload(config: Any) -> dict[str, Any]:
@@ -69,7 +69,7 @@ def serve_cmd(
     port: int | None,
     streamable_http_path: str | None,
 ) -> None:
-    """Serve the Phlo MCP server."""
+    """Serve the phlo MCP server."""
     McpConfig, config_from_env, create_server = _mcp_runtime()
     env = config_from_env()
     config = McpConfig(
@@ -162,7 +162,7 @@ def install_cmd(client: str, read_only: bool, dry_run: bool, output_json: bool) 
     if output_json:
         click.echo(json_envelope(data=payload))
         return
-    click.echo(json_envelope(data=payload) if dry_run else f"Wrote Phlo MCP config to {target}")
+    click.echo(json_envelope(data=payload) if dry_run else f"Wrote phlo MCP config to {target}")
 
 
 def _uv_project(start: Path) -> Path | None:

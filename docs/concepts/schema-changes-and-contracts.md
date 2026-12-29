@@ -8,7 +8,7 @@ The source sends a column that your table does not have. There are four sensible
 
 ![The source adds a column called gift. With freeze the run fails. With evolve the column is added. With discard_columns it is left out. With discard_rows the rows that have it are left out.](../images/new-column-choices.svg)
 
-In Phlo you choose with one setting:
+In phlo you choose with one setting:
 
 ```python
 @phlo.ingest.dlt(
@@ -23,7 +23,7 @@ def orders(partition_date: str): ...
 
 If you choose nothing, the run fails and names the column. That is the careful choice: you find out on the first day, and not when someone asks why a field is missing. Choose `evolve` for sources that add fields often, when you want to keep them all.
 
-Phlo never changes the type of an existing column by itself. If a number suddenly arrives as text, something is wrong, and it is better that you look.
+phlo never changes the type of an existing column by itself. If a number suddenly arrives as text, something is wrong, and it is better that you look.
 
 ### An example from the shop
 
@@ -45,7 +45,7 @@ app      8
 
 The 337 older orders have no channel. Do not fill it with a guess such as `web`. When they were loaded nobody recorded it, and an empty value says exactly that.
 
-[When the data goes wrong](../learn/when-the-data-goes-wrong.md#4-a-new-column) goes through it. In [Share it with others](../learn/share-it-with-others.md#2-promise-its-columns) you are on the other side: you make the promise, and Phlo refuses to build when you break it.
+[When the data goes wrong](../learn/when-the-data-goes-wrong.md#4-a-new-column) goes through it. In [Share it with others](../learn/share-it-with-others.md#2-promise-its-columns) you are on the other side: you make the promise, and phlo refuses to build when you break it.
 
 ## Changes you make to others
 
@@ -58,7 +58,7 @@ Other people have built queries on your table.
 | Change a type | It fails, or gives another answer |
 | Change the meaning, such as euros to cents | It gives a wrong answer without any error |
 
-A **contract** is the list of columns that you promise to keep. Phlo saves it and compares each change with it:
+A **contract** is the list of columns that you promise to keep. phlo saves it and compares each change with it:
 
 ![A saved contract with event_id, name and value compared with a change. The added column source is safe, the missing column name is a warning, and value from int to float is breaking.](../images/contract-check.svg)
 

@@ -2,25 +2,25 @@
 
 This bundle is not activated by `service.yaml`. It targets Trino 484 with
 `catalog.management=dynamic`. It does not change the installation's existing
-Iceberg REST catalogs or route existing clients to new catalogs.
+Iceberg REST catalogues or route existing clients to new catalogues.
 
 To enable observed usage for selected clients:
 
 1. Set `PHLO_RUN_EVIDENCE_DB_URL` for the API. API startup applies the query-usage
    schema to that PostgreSQL database before serving requests. Do not reuse a
    different installation's database.
-2. Create direct Nessie Iceberg catalogs for the selected environments. The
+2. Create direct Nessie Iceberg catalogues for the selected environments. The
    two `catalog/` files are examples. Replace their refs, Nessie URI, warehouse,
-   storage, and catalog names for this installation. Keep an explicit literal
+   storage, and catalogue names for this installation. Keep an explicit literal
    `iceberg.nessie-catalog.ref`; do not use Nessie REST `prefix`, a default ref,
    or a property substituted from the process environment. Trino 484 includes
-   the catalog's raw properties in each query input's `catalogVersion`.
+   the catalogue's raw properties in each query input's `catalogVersion`.
 3. Set `PHLO_V1_USAGE_TRINO_SOURCES` on phlo-api. Its JSON object maps a unique
    Trino source ID to `service_subject` and `catalogs`, with exactly `prod` and
-   `staging`. Each catalog contains its name and the **complete raw property
+   `staging`. Each catalogue contains its name and the **complete raw property
    map**, including `connector.name`, from the matching `.properties` file.
    Its explicit Nessie ref must match `PHLO_V1_ENVIRONMENTS` for that
-   environment. Omit catalog credentials: this feature refuses configurations
+   environment. Omit catalogue credentials: this feature refuses configurations
    with secret-bearing property keys or substitutions. The API computes the
    Trino 484 property hash and accepts only a matching query-selected version.
    This proves the named ref, not a fixed commit; branch heads can advance.
@@ -30,8 +30,8 @@ To enable observed usage for selected clients:
    URI and token; register its file in Trino's `event-listener.config-files`.
    Protect the file because its static header holds the token. Enable completed
    events only. Follow the installation's change process before any restart.
-5. Point clients whose usage you want to observe at the direct Nessie catalogs.
-   A query against a different catalog has no verified ref and is not attributed.
+5. Point clients whose usage you want to observe at the direct Nessie catalogues.
+   A query against a different catalogue has no verified ref and is not attributed.
 
 `POST /api/v1/trino/query-completed?source_id=...` authenticates and authorizes
 the service principal, checks its configured subject, and accepts only Trino
@@ -59,7 +59,7 @@ on the next successful ingest.
 This is **observed partial usage**. HTTP delivery has no durable Trino spool;
 even with retries, listener outages can lose events. Query inputs show tables
 in a completed plan, not how many rows a client saw. Direct storage access,
-REST catalogs, unregistered direct catalogs, dynamic WAP catalogs without a
+REST catalogues, unregistered direct catalogues, dynamic WAP catalogues without a
 registered version, failed queries, and other query engines are not covered.
 The existing `/assets/{asset_id}/usage` still reports only successful API
 preview reads from its separate operation journal. The two routes have

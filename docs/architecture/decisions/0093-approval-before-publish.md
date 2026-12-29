@@ -4,7 +4,7 @@
 
 Accepted (2026-12-08).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Builds on the Write-Audit-Publish lifecycle (`docs/concepts/write-audit-publish.md`) and ADR 0082 (declared capabilities, not engine names).
 - Roadmap: Phase 1 governance, `@phlo.approve`.
 

@@ -54,7 +54,7 @@ from phlo.ingest_policies import RejectedRowsPolicy
 
 from phlo_dlt.settings import get_settings
 
-# DLT runs inside the Phlo process, so Phlo attaches row transforms and schema
+# DLT runs inside the phlo process, so phlo attaches row transforms and schema
 # contracts before anything is staged.
 DLT_INGESTION_SUPPORT = IngestionSupport(policy_application="in_flight")
 

@@ -1,14 +1,14 @@
-"""Connection recipes for a DuckLake: tools that carry DuckDB open the lake themselves.
+"""Connection recipes for a DuckLake: tools that carry DuckDB open the lakehouse themselves.
 
 A DuckLake has no server. A tool reads it when it has a DuckDB driver inside:
 the driver opens the catalogue and reads the Parquet files.
 
-Most drivers take one address. ``ducklake:<catalogue>`` is enough for a lake
-whose catalogue and files are on disk. A lake that also needs a schema name, a
+Most drivers take one address. ``ducklake:<catalogue>`` is enough for a lakehouse
+whose catalogue and files are on disk. A lakehouse that also needs a schema name, a
 password or bucket keys does not fit in an address, so the recipe has the user
 save those once as DuckDB secrets, and the address is then ``ducklake:<name>``.
 
-A lake whose catalogue is in MotherDuck is a database there, ``md:<name>``. The drivers
+A lakehouse whose catalogue is in MotherDuck is a database there, ``md:<name>``. The drivers
 open that with an access token, and MotherDuck reads the files.
 
 DuckDB 2 and DuckLake 1.1 were used to check these: see ADR 0184.
@@ -33,7 +33,7 @@ Endpoints = Mapping[str, ConnectEndpoint]
 
 _BUCKET_SCHEMES = ("s3://", "s3a://", "s3n://")
 _S3_ADDRESS = ("region", "endpoint", "url_style", "use_ssl")
-# The JDBC driver streams results from a lake by default, and then refuses a second
+# The JDBC driver streams results from a lakehouse by default, and then refuses a second
 # query while the first result is open, which SQL clients do all the time.
 _JDBC_OPTIONS = ";access_mode=READ_ONLY;jdbc_stream_results=false"
 
@@ -71,7 +71,7 @@ class _Lake:
 
     @property
     def motherduck(self) -> str:
-        """The lake's database in MotherDuck, or nothing."""
+        """The lakehouse's database in MotherDuck, or nothing."""
         return self.endpoint.properties.get("motherduck_database", "")
 
     @property
@@ -80,7 +80,7 @@ class _Lake:
 
     @property
     def saved(self) -> bool:
-        """Whether tools need the lake's details saved first: one address cannot hold them."""
+        """Whether tools need the lakehouse's details saved first: one address cannot hold them."""
         if self.motherduck:
             return False
         return bool(self.metadata_schema) or self.in_bucket or self.has_password
@@ -106,12 +106,12 @@ class _Lake:
 
     @property
     def version(self) -> str:
-        """The oldest DuckDB that surely reads the lake: older ones refuse newer catalogues."""
+        """The oldest DuckDB that surely reads the lakehouse: older ones refuse newer catalogues."""
         version = self.endpoint.properties.get("duckdb_version")
         return f"DuckDB {version} or later" if version else "the DuckDB version the project uses"
 
     def bucket_secret(self, *, persistent: bool = False) -> str:
-        """The DuckDB secret for the bucket the lake's files are in, or nothing."""
+        """The DuckDB secret for the bucket the lakehouse's files are in, or nothing."""
         if not self.in_bucket:
             return ""
         endpoint, address = (
@@ -120,7 +120,7 @@ class _Lake:
         )
         store = self.endpoints.get("s3")
         if store and endpoint.properties.get("storage_address") == "stack":
-            # The lake's own address and key names are those of the process that asked,
+            # The lakehouse's own address and key names are those of the process that asked,
             # which may be a container. The store's endpoint says what works outside.
             endpoint = replace(endpoint, credential=store.credential)
             address |= {
@@ -151,7 +151,7 @@ class _Lake:
         return f"INSTALL httpfs;\n{create} (\n" + ",\n".join(lines) + "\n);\n"
 
     def save_sql(self) -> str:
-        """The SQL, run once, that saves the lake's address and keys for every DuckDB tool."""
+        """The SQL, run once, that saves the lakehouse's address and keys for every DuckDB tool."""
         settings = [
             "    TYPE ducklake",
             f"    METADATA_PATH {_literal(self.endpoint.url.removeprefix('ducklake:'))}",
@@ -169,7 +169,7 @@ class _Lake:
         )
 
     def attach_sql(self) -> str:
-        """The SQL that opens the lake read-only in a DuckDB that is already running."""
+        """The SQL that opens the lakehouse read-only in a DuckDB that is already running."""
         # The catalogue records where the files were at the first load. Where they are
         # now wins, or a project whose folder moved could not be read.
         options = (
@@ -199,11 +199,11 @@ class _Lake:
             return ()
         return (
             f"Once on this computer, run the SQL below in the DuckDB command line ({self.version}). "
-            f"It saves the lake's address and keys under the name {self.saved_name}.",
+            f"It saves the lakehouse's address and keys under the name {self.saved_name}.",
         )
 
     def notes(self, *, through_motherduck: bool = False) -> tuple[str, ...]:
-        """What to know whichever tool opens the lake."""
+        """What to know whichever tool opens the lakehouse."""
         notes: list[str] = []
         local = [
             path
@@ -327,7 +327,7 @@ def tableau(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
         snippet_language="sql",
         notes=(
             "The connector is made by MotherDuck, not Tableau.",
-            "Tableau Cloud cannot read this lake. Publish an extract instead.",
+            "Tableau Cloud cannot read this lakehouse. Publish an extract instead.",
             *(
                 ("Tableau saves the Initial SQL in the workbook, with the keys in it.",)
                 if lake.saved or lake.motherduck
@@ -417,7 +417,7 @@ def duckdb(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
         endpoint=endpoint.name,
         steps=(
             f"Start the DuckDB command line, or any DuckDB client ({lake.version}).",
-            "Attach the lake read-only, as below.",
+            "Attach the lakehouse read-only, as below.",
         ),
         fields=_lake_fields(lake),
         snippet=f"{lake.attach_sql()}SHOW ALL TABLES;\n",

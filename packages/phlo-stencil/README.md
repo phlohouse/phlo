@@ -39,11 +39,11 @@ def lab():
 
 This fills two tables. `lab_report` has one row for each workbook.
 `lab_report_results` has one row for each result. Every row says which file it came
-from. With `"stencil"` and no name, Phlo tries every stencil in the project on each
+from. With `"stencil"` and no name, phlo tries every stencil in the project on each
 workbook.
 
 The tables always match the files in the folder. If a workbook does not fit its
-stencil, Phlo lists everything that is wrong with it. The tables stay as they were
+stencil, phlo lists everything that is wrong with it. The tables stay as they were
 until you correct the workbook or move it out.
 
 To mark the cells on a picture of the workbook, open Observatory and choose

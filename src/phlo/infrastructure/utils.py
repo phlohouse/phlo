@@ -41,7 +41,7 @@ def get_project_config() -> dict:
     logger.debug("project_config_fallback_used", project_name=fallback_name)
     return {
         "name": fallback_name,
-        "description": "Phlo data lakehouse",
+        "description": "phlo data lakehouse",
     }
 
 

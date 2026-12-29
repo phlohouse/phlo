@@ -1,19 +1,19 @@
 """DuckDB enforcement of the engine-agnostic ``access_policies`` (column masks, row filters).
 
 DuckDB runs in-process and has no users, so it goes by who phlo says reads
-(:mod:`phlo.security.reader`). It enforces the policies where Phlo serves the
-lake to people: the read-only path behind notebook SQL cells and asset previews,
+(:mod:`phlo.security.reader`). It enforces the policies where phlo serves the
+lakehouse to people: the read-only path behind notebook SQL cells and asset previews,
 and the engine's ``preview`` behind Observatory's table pages. Where nobody is
 known there, every policy applies, whomever it is for. Pipelines, quality checks
 and ``phlo duckdb query`` keep reading the raw tables, as Trino's pipeline
 identities do.
 
 A query is rewritten before it runs: every reference to a protected table,
-directly or through a lake view, becomes a subquery that applies the row
+directly or through a lakehouse view, becomes a subquery that applies the row
 filter to the raw rows and shows each masked column's expression instead.
 Names resolve the way DuckDB resolves them, so ``customers``,
 ``sales.customers`` and ``lake.sales.customers`` are all caught; a name this
-module cannot place in the lake is refused rather than read unmasked.
+module cannot place in the lakehouse is refused rather than read unmasked.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ from sqlglot.errors import SqlglotError
 
 DIALECT = "duckdb"
 _MAX_VIEW_DEPTH = 16
-# Catalogue schemas DuckDB resolves outside the lake; they describe, not hold, data.
+# Catalogue schemas DuckDB resolves outside the lakehouse; they describe, not hold, data.
 _SYSTEM_SCHEMAS = frozenset({"information_schema", "pg_catalog"})
 
 
@@ -181,11 +181,13 @@ def _find(layout: LakeLayout, schema: str, name: str) -> tuple[str, str] | None:
 
 
 def _resolve(table: exp.Table, layout: LakeLayout, default_schema: str) -> tuple[str, str] | None:
-    """Return the lake (schema, name) ``table`` reads, ``None`` when it is not in the lake."""
+    """Return the lakehouse (schema, name) ``table`` reads, ``None`` when it is not in the lakehouse."""
     catalog, schema, name = table.catalog, table.db, table.name
     if catalog:
         if catalog.lower() != layout.catalog.lower():
-            raise AccessPolicyViolation(f"Query references catalog {catalog!r}, outside the lake.")
+            raise AccessPolicyViolation(
+                f"Query references catalogue {catalog!r}, outside the lakehouse."
+            )
         return _find(layout, schema, name)
     if schema:
         lowered = schema.lower()
@@ -198,7 +200,7 @@ def _resolve(table: exp.Table, layout: LakeLayout, default_schema: str) -> tuple
         # Anything else is another database: duckdb_databases() does not list
         # them all (DuckLake's catalogue, __ducklake_metadata_<alias>, is hidden).
         raise AccessPolicyViolation(
-            f"Query references {schema!r}, which is not a schema of the lake."
+            f"Query references {schema!r}, which is not a schema of the lakehouse."
         )
     for candidate_schema in (default_schema, layout.current_schema):
         found = _find(layout, candidate_schema, name)
@@ -369,7 +371,7 @@ def apply_access_policies(sql: str, policies: AccessPolicies | None, layout: Lak
     """Return ``sql`` with every protected table read through its masks and filter.
 
     Without policies the SQL is returned unchanged, but every table name must
-    still resolve inside the lake: a two-part name such as
+    still resolve inside the lakehouse: a two-part name such as
     ``__ducklake_metadata_lake.ducklake_inlined_data_1`` would otherwise read
     another attached database, such as the DuckLake catalogue itself.
     """

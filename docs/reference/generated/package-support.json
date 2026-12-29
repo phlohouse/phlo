@@ -16,7 +16,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "Alerting destinations and hooks for Phlo",
+      "description": "Alerting destinations and hooks for phlo",
       "name": "phlo-alerting",
       "scope": "blessed_core",
       "stacks": [
@@ -29,7 +29,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "Phlo API - Backend service exposing Phlo internals to Observatory",
+      "description": "phlo API - Backend service exposing phlo internals to Observatory",
       "name": "phlo-api",
       "scope": "blessed_core",
       "stacks": [
@@ -42,7 +42,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "Core plugin package for Phlo",
+      "description": "The parts of phlo that every project uses",
       "name": "phlo-core-plugins",
       "scope": "blessed_core",
       "stacks": [
@@ -55,7 +55,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "Dagster service plugin for Phlo",
+      "description": "Dagster for phlo",
       "name": "phlo-dagster",
       "scope": "blessed_core",
       "stacks": [
@@ -66,7 +66,7 @@
     },
     {
       "current_maturity": "preview",
-      "description": "DBOS orchestrator for Phlo: durable runs, schedules and recovery without a server or Docker",
+      "description": "DBOS orchestrator for phlo: durable runs, schedules and recovery without a server or Docker",
       "name": "phlo-dbos",
       "scope": "outside_v1",
       "stacks": [
@@ -78,7 +78,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "dbt integration capability plugin for Phlo",
+      "description": "dbt for phlo",
       "name": "phlo-dbt",
       "scope": "blessed_core",
       "stacks": [
@@ -91,7 +91,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "DLT ingestion engine capability plugin for Phlo",
+      "description": "Load data with dlt, for phlo",
       "name": "phlo-dlt",
       "scope": "blessed_core",
       "stacks": [
@@ -104,7 +104,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "DuckDB query-engine plugin for Phlo: queries run in-process on the table store",
+      "description": "DuckDB for phlo: queries run in the same process, on the project's tables",
       "name": "phlo-duckdb",
       "scope": "optional",
       "stacks": [
@@ -116,7 +116,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "DuckLake table-store and catalogue plugin for Phlo: tables as Parquet on local disk or in an S3 bucket",
+      "description": "DuckLake tables and catalogue for phlo: tables as Parquet on local disk or in an S3 bucket",
       "name": "phlo-ducklake",
       "scope": "optional",
       "stacks": [
@@ -128,7 +128,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "Iceberg table-store capability plugin for Phlo",
+      "description": "Iceberg tables for phlo",
       "name": "phlo-iceberg",
       "scope": "blessed_core",
       "stacks": [
@@ -139,7 +139,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "MinIO service plugin for Phlo",
+      "description": "MinIO for phlo",
       "name": "phlo-minio",
       "scope": "blessed_core",
       "stacks": [
@@ -163,7 +163,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "Nessie service plugin for Phlo",
+      "description": "Nessie for phlo",
       "name": "phlo-nessie",
       "scope": "blessed_core",
       "stacks": [
@@ -174,7 +174,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "oauth2-proxy service plugin for Phlo",
+      "description": "oauth2-proxy for phlo",
       "name": "phlo-oauth2-proxy",
       "scope": "blessed_core",
       "stacks": [
@@ -187,7 +187,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "Phlo Observatory - Data platform UI (bundled with phlo core)",
+      "description": "Observatory - Data platform UI (bundled with phlo core)",
       "name": "phlo-observatory",
       "scope": "blessed_core",
       "stacks": [
@@ -200,7 +200,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "phlo-observe SDK integration and phlo-observer service for Phlo",
+      "description": "phlo-observe SDK integration and phlo-observer service for phlo",
       "name": "phlo-observe-plugin",
       "scope": "blessed_core",
       "stacks": [
@@ -213,7 +213,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "OpenBao (and HashiCorp Vault) secret backend for Phlo: keep a project's secrets in a KV v2 engine",
+      "description": "OpenBao (and HashiCorp Vault) secret backend for phlo: keep a project's secrets in a KV v2 engine",
       "name": "phlo-openbao",
       "scope": "blessed_core",
       "stacks": [
@@ -226,7 +226,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "Quality checks and schema utilities for Phlo",
+      "description": "Quality checks and schema utilities for phlo",
       "name": "phlo-pandera",
       "scope": "blessed_core",
       "stacks": [
@@ -239,7 +239,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "Postgres service plugin for Phlo",
+      "description": "PostgreSQL for phlo",
       "name": "phlo-postgres",
       "scope": "blessed_core",
       "stacks": [
@@ -252,7 +252,7 @@
     },
     {
       "current_maturity": "preview",
-      "description": "SeaweedFS service plugin for Phlo",
+      "description": "SeaweedFS for phlo",
       "name": "phlo-seaweedfs",
       "scope": "optional",
       "stacks": [
@@ -263,7 +263,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "SQL transformation capability provider for Phlo, backed by the Phlo Transform engine",
+      "description": "Build tables from SQL files with the phlo-transform engine, for phlo",
       "name": "phlo-transform",
       "scope": "blessed_core",
       "stacks": [
@@ -275,7 +275,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "Trino service plugin for Phlo",
+      "description": "Trino for phlo",
       "name": "phlo-trino",
       "scope": "blessed_core",
       "stacks": [
@@ -286,7 +286,7 @@
     },
     {
       "current_maturity": "preview",
-      "description": "Run Airbyte connection syncs (self-managed or Cloud) as Phlo ingestion assets",
+      "description": "Run Airbyte connection syncs (self-managed or Cloud) as phlo ingestion assets",
       "name": "phlo-airbyte",
       "scope": "outside_v1",
       "stacks": [],
@@ -295,7 +295,7 @@
     },
     {
       "current_maturity": "preview",
-      "description": "Apache Airflow orchestrator for Phlo: run a project's assets, checks and schedules as Airflow DAGs",
+      "description": "Apache Airflow orchestrator for phlo: run a project's assets, checks and schedules as Airflow DAGs",
       "name": "phlo-airflow",
       "scope": "outside_v1",
       "stacks": [],
@@ -304,7 +304,7 @@
     },
     {
       "current_maturity": "preview",
-      "description": "alloy service plugin for Phlo",
+      "description": "Grafana Alloy for phlo",
       "name": "phlo-alloy",
       "scope": "optional",
       "stacks": [],
@@ -313,7 +313,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "Azure Storage as a Phlo project's object store",
+      "description": "Azure Storage as a phlo project's object store",
       "name": "phlo-azure",
       "scope": "optional",
       "stacks": [],
@@ -322,7 +322,7 @@
     },
     {
       "current_maturity": "preview",
-      "description": "BigQuery as a warehouse Phlo pipelines read from and write to",
+      "description": "BigQuery as a warehouse phlo pipelines read from and write to",
       "name": "phlo-bigquery",
       "scope": "outside_v1",
       "stacks": [],
@@ -331,7 +331,7 @@
     },
     {
       "current_maturity": "preview",
-      "description": "phlo-catalog service wiring, hook consumer, ADR 0072 schema, and CLI for Phlo",
+      "description": "phlo-catalog for phlo: the service, and what sends it the tables",
       "name": "phlo-catalog-plugin",
       "scope": "outside_v1",
       "stacks": [],
@@ -340,7 +340,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "ClickHouse service and resource plugin for Phlo",
+      "description": "ClickHouse for phlo",
       "name": "phlo-clickhouse",
       "scope": "optional",
       "stacks": [],
@@ -349,7 +349,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "clickstack service plugin for Phlo",
+      "description": "ClickStack for phlo",
       "name": "phlo-clickstack",
       "scope": "optional",
       "stacks": [],
@@ -358,7 +358,7 @@
     },
     {
       "current_maturity": "preview",
-      "description": "Databricks SQL warehouses as a warehouse Phlo pipelines read from and write to",
+      "description": "Databricks SQL warehouses as a warehouse phlo pipelines read from and write to",
       "name": "phlo-databricks",
       "scope": "outside_v1",
       "stacks": [],
@@ -367,7 +367,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "Delta Lake table-store capability plugin for Phlo",
+      "description": "Delta Lake tables for phlo",
       "name": "phlo-delta",
       "scope": "optional",
       "stacks": [],
@@ -376,7 +376,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "Files as a Phlo source: catalogue files from folders, object storage, SFTP and email, extract their text and rows, and reload them when they change",
+      "description": "Files as a phlo source: catalogue files from folders, object storage, SFTP and email, extract their text and rows, and reload them when they change",
       "name": "phlo-files",
       "scope": "optional",
       "stacks": [],
@@ -385,7 +385,7 @@
     },
     {
       "current_maturity": "preview",
-      "description": "Fivetran connections as Phlo ingestion assets: start or record syncs, wait for them, and record the tables they land",
+      "description": "Fivetran connections as phlo ingestion assets: start or record syncs, wait for them, and record the tables they land",
       "name": "phlo-fivetran",
       "scope": "outside_v1",
       "stacks": [],
@@ -394,7 +394,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "Google Cloud Storage as a Phlo project's object store",
+      "description": "Google Cloud Storage as a phlo project's object store",
       "name": "phlo-gcs",
       "scope": "optional",
       "stacks": [],
@@ -403,7 +403,7 @@
     },
     {
       "current_maturity": "preview",
-      "description": "grafana service plugin for Phlo",
+      "description": "Grafana for phlo",
       "name": "phlo-grafana",
       "scope": "optional",
       "stacks": [],
@@ -412,7 +412,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "hasura service plugin for Phlo",
+      "description": "Hasura for phlo",
       "name": "phlo-hasura",
       "scope": "optional",
       "stacks": [],
@@ -421,7 +421,7 @@
     },
     {
       "current_maturity": "preview",
-      "description": "Kafka ingestion service plugin for Phlo",
+      "description": "Load data from Kafka, for phlo",
       "name": "phlo-kafka",
       "scope": "outside_v1",
       "stacks": [],
@@ -430,7 +430,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "Lineage tracking and visualization for Phlo",
+      "description": "Lineage tracking and visualization for phlo",
       "name": "phlo-lineage",
       "scope": "optional",
       "stacks": [],
@@ -439,7 +439,7 @@
     },
     {
       "current_maturity": "preview",
-      "description": "loki service plugin for Phlo",
+      "description": "Grafana Loki for phlo",
       "name": "phlo-loki",
       "scope": "optional",
       "stacks": [],
@@ -448,7 +448,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "MCP server for Phlo observability and lakehouse operations",
+      "description": "MCP server for phlo observability and lakehouse operations",
       "name": "phlo-mcp",
       "scope": "optional",
       "stacks": [],
@@ -457,7 +457,7 @@
     },
     {
       "current_maturity": "development_only",
-      "description": "Example Observatory extension plugin",
+      "description": "An example of a package that adds a page to Observatory",
       "name": "phlo-observatory-example",
       "scope": "outside_v1",
       "stacks": [],
@@ -466,7 +466,7 @@
     },
     {
       "current_maturity": "preview",
-      "description": "OpenMetadata integration for Phlo",
+      "description": "OpenMetadata integration for phlo",
       "name": "phlo-openmetadata",
       "scope": "outside_v1",
       "stacks": [],
@@ -475,7 +475,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "OpenTelemetry traces and metrics for Phlo",
+      "description": "OpenTelemetry traces and metrics for phlo",
       "name": "phlo-otel",
       "scope": "optional",
       "stacks": [],
@@ -484,7 +484,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "pgweb service plugin for Phlo",
+      "description": "pgweb for phlo",
       "name": "phlo-pgweb",
       "scope": "optional",
       "stacks": [],
@@ -493,7 +493,7 @@
     },
     {
       "current_maturity": "preview",
-      "description": "Apache Polaris catalog service plugin for Phlo",
+      "description": "The Apache Polaris catalogue for phlo",
       "name": "phlo-polaris",
       "scope": "outside_v1",
       "stacks": [],
@@ -502,7 +502,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "postgrest service plugin for Phlo",
+      "description": "PostgREST for phlo",
       "name": "phlo-postgrest",
       "scope": "optional",
       "stacks": [],
@@ -511,7 +511,7 @@
     },
     {
       "current_maturity": "preview",
-      "description": "prometheus service plugin for Phlo",
+      "description": "Prometheus for phlo",
       "name": "phlo-prometheus",
       "scope": "optional",
       "stacks": [],
@@ -520,7 +520,7 @@
     },
     {
       "current_maturity": "preview",
-      "description": "Reports for Phlo: Markdown and SQL files that become pages of charts and tables, built again after their tables load",
+      "description": "Reports for phlo: Markdown and SQL files that become pages of charts and tables, built again after their tables load",
       "name": "phlo-reports",
       "scope": "outside_v1",
       "stacks": [],
@@ -529,7 +529,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "RustFS service plugin for Phlo",
+      "description": "RustFS for phlo",
       "name": "phlo-rustfs",
       "scope": "optional",
       "stacks": [],
@@ -538,7 +538,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "Amazon S3 (or an S3-compatible service) as a Phlo project's object store",
+      "description": "Amazon S3 (or an S3-compatible service) as a phlo project's object store",
       "name": "phlo-s3",
       "scope": "optional",
       "stacks": [],
@@ -547,7 +547,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "Sling replication ingestion provider for Phlo",
+      "description": "Copy tables from a database with Sling, for phlo",
       "name": "phlo-sling",
       "scope": "optional",
       "stacks": [],
@@ -556,7 +556,7 @@
     },
     {
       "current_maturity": "preview",
-      "description": "Snowflake as a Phlo query engine and a warehouse pipelines read from and write to",
+      "description": "Snowflake as a phlo query engine and a warehouse pipelines read from and write to",
       "name": "phlo-snowflake",
       "scope": "outside_v1",
       "stacks": [],
@@ -565,7 +565,7 @@
     },
     {
       "current_maturity": "preview",
-      "description": "Excel workbooks for Phlo: load the cells and tables of a workbook into typed tables, as a stencil says where they are",
+      "description": "Excel workbooks for phlo: load the cells and tables of a workbook into typed tables, as a stencil says where they are",
       "name": "phlo-stencil",
       "scope": "outside_v1",
       "stacks": [],
@@ -574,7 +574,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "superset service plugin for Phlo",
+      "description": "Apache Superset for phlo",
       "name": "phlo-superset",
       "scope": "optional",
       "stacks": [],
@@ -583,7 +583,7 @@
     },
     {
       "current_maturity": "development_only",
-      "description": "Testing utilities for Phlo",
+      "description": "Testing utilities for phlo",
       "name": "phlo-testing",
       "scope": "outside_v1",
       "stacks": [],
@@ -592,7 +592,7 @@
     },
     {
       "current_maturity": "alpha",
-      "description": "Traefik service plugin for Phlo",
+      "description": "Traefik for phlo",
       "name": "phlo-traefik",
       "scope": "optional",
       "stacks": [],

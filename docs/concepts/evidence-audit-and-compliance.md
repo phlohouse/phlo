@@ -1,6 +1,6 @@
 # Evidence, audit, and compliance
 
-Sooner or later somebody asks what happened to the data. Phlo keeps three kinds of record that answer different questions.
+Sooner or later somebody asks what happened to the data. phlo keeps three kinds of record that answer different questions.
 
 | Question | Record | Where to look |
 | --- | --- | --- |
@@ -10,13 +10,13 @@ Sooner or later somebody asks what happened to the data. Phlo keeps three kinds 
 
 ## Run records
 
-For every run, Phlo stores which data it read and wrote, which checks ran, their results, and the version of the code. On your own machine they are in a file. On a server they belong in PostgreSQL, so that they are not lost.
+For every run, phlo stores which data it read and wrote, which checks ran, their results, and the version of the code. On your own machine they are in a file. On a server they belong in PostgreSQL, so that they are not lost.
 
 ## The audit log
 
 Commands that change the project or its services are written to `.phlo/audit/operations.jsonl`, with who ran them and whether they worked. This is an ordinary text file, so someone who can write to the project can also change it.
 
-For a log that shows changes, [turn on the API's audit](../reference/auth-and-access.md#record-who-did-what). It writes to PostgreSQL. Each record is signed, and refers to the one before it. If someone changes or removes a record, Phlo can tell.
+For a log that shows changes, [turn on the API's audit](../reference/auth-and-access.md#record-who-did-what). It writes to PostgreSQL. Each record is signed, and refers to the one before it. If someone changes or removes a record, phlo can tell.
 
 ![Three lines of an audit log. Each has a code, and each names the code of the line before it.](../images/records-you-can-prove.svg)
 
@@ -34,7 +34,7 @@ Some organisations must follow rules about electronic records. For them, `phlo.y
 regulated: true
 ```
 
-Phlo then insists on settings that are otherwise optional, such as signing the audit log. `uv run phlo doctor --security` lists what is still missing. This helps you meet such rules, but it does not make your organisation compliant by itself.
+phlo then insists on settings that are otherwise optional, such as signing the audit log. `uv run phlo doctor --security` lists what is still missing. This helps you meet such rules, but it does not make your organisation compliant by itself.
 
 ## Related
 

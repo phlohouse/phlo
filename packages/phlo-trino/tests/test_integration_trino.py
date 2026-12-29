@@ -3,7 +3,7 @@
 Per TEST_STRATEGY.md Level 2 (Functional):
 - Query Execution: Execute simple SQL against a Trino container
 - Type Mapping: Verify Trino-to-Pandas type conversions
-- Catalog Generation: Verify catalog file generation
+- Catalogue Generation: Verify catalogue file generation
 - Resource Management: Test connection lifecycle and error handling
 """
 
@@ -105,7 +105,7 @@ class TestTrinoResourceUnit:
         assert resource.catalog == "test_catalog"
 
     def test_resolved_catalog_without_ref(self):
-        """Test catalog resolution without branch reference."""
+        """Test catalogue resolution without branch reference."""
         from phlo_trino import TrinoResource
 
         with patch("phlo_trino.resource.config") as mock_config:
@@ -116,7 +116,7 @@ class TestTrinoResourceUnit:
             assert resource._resolved_catalog() == "iceberg"
 
     def test_resolved_catalog_with_ref(self):
-        """Test catalog resolution with branch reference."""
+        """Test catalogue resolution with branch reference."""
         from phlo_trino import TrinoResource
 
         with patch("phlo_trino.resource.config") as mock_config:
@@ -152,7 +152,7 @@ class TestTrinoResourceUnit:
             assert resource._resolved_catalog() == "iceberg_feature_orders"
 
     def test_connection_provisions_exact_runtime_ref_before_querying(self):
-        """The WAP catalog must be created against the same branch as the query."""
+        """The WAP catalogue must be created against the same branch as the query."""
         from phlo_trino import TrinoResource
 
         bootstrap_cursor = MagicMock()
@@ -200,7 +200,7 @@ class TestTrinoResourceUnit:
         assert isinstance(TrinoResource(), RefQueryCatalogManager)
 
     def test_public_catalog_provision_is_deterministic_and_owned(self):
-        """Provisioning derives the same catalog identity from an owned run ref."""
+        """Provisioning derives the same catalogue identity from an owned run ref."""
         from phlo_trino import TrinoResource
 
         resource = TrinoResource(catalog="iceberg")
@@ -220,7 +220,7 @@ class TestTrinoResourceUnit:
             resource.provision_ref_query_catalog("dev")
 
     def test_connection_keeps_non_wap_refs_on_their_existing_catalogs(self):
-        """A normal ref cannot claim ownership of a dynamic WAP catalog."""
+        """A normal ref cannot claim ownership of a dynamic WAP catalogue."""
         from phlo_trino import TrinoResource
 
         query_connection = MagicMock()
@@ -241,7 +241,7 @@ class TestTrinoResourceUnit:
         assert connect.call_args.kwargs["catalog"] == "iceberg_dev"
 
     def test_drop_ref_query_catalog_only_allows_owned_non_main_catalog(self):
-        """Explicit cleanup cannot remove the shared main catalog."""
+        """Explicit cleanup cannot remove the shared main catalogue."""
         from phlo_trino import TrinoResource
 
         bootstrap_cursor = MagicMock()
@@ -267,7 +267,7 @@ class TestTrinoResourceUnit:
         )
 
     def test_a_try_reads_its_own_copy_of_the_live_views(self):
-        """Views copied from main name the live catalog until they are rebound to the try."""
+        """Views copied from main name the live catalogue until they are rebound to the try."""
         from phlo_trino import TrinoResource
 
         ref = "try-orders-1-20261222120000"
@@ -293,7 +293,7 @@ class TestTrinoResourceUnit:
         assert f'FROM "iceberg_{ref}".raw.events' in rebound
 
     def test_rebind_published_views_points_views_at_the_target_catalog(self):
-        """Views published from a run stop naming the run catalog once rebound."""
+        """Views published from a run stop naming the run catalogue once rebound."""
         from phlo_trino import TrinoResource
 
         listing_cursor = MagicMock()
@@ -434,7 +434,7 @@ class TestTrinoResourceUnit:
 
 
 class TestCatalogGenerator:
-    """Tests for Trino catalog file generation."""
+    """Tests for Trino catalogue file generation."""
 
     def test_generate_catalog_files_creates_directory(self):
         """Test that output directory is created if it doesn't exist."""
@@ -450,18 +450,18 @@ class TestCatalogGenerator:
             assert result == {}
 
     def test_generate_catalog_files_with_catalog_plugin(self):
-        """Test catalog file generation with a mock catalog plugin."""
+        """Test catalogue file generation with a mock catalogue plugin."""
         from phlo.plugins.base import CatalogPlugin, PluginMetadata
 
         from phlo_trino.catalog_generator import generate_catalog_files
 
         class MockCatalog(CatalogPlugin):
-            """Mock catalog plugin used for catalog file generation tests."""
+            """Mock catalogue plugin used for catalogue file generation tests."""
 
             @property
             def metadata(self):
                 """Return mock plugin metadata."""
-                return PluginMetadata("mock", "1.0.0", "Mock catalog")
+                return PluginMetadata("mock", "1.0.0", "Mock catalogue")
 
             @property
             def targets(self) -> list[str]:
@@ -470,7 +470,7 @@ class TestCatalogGenerator:
 
             @property
             def catalog_name(self) -> str:
-                """Return the mock catalog identifier."""
+                """Return the mock catalogue identifier."""
                 return "mock_catalog"
 
             def get_properties(self):
@@ -609,7 +609,7 @@ class TestTrinoIntegrationReal:
         assert result[0][1] == "hello"
 
     def test_system_catalog_query(self, trino_service):
-        """Test querying system catalog."""
+        """Test querying system catalogue."""
         result = trino_service.execute("SELECT catalog_name FROM system.metadata.catalogs LIMIT 5")
 
         assert len(result) >= 1

@@ -1,9 +1,9 @@
 """Plugin update command.
 
 Compares installed plugins against the registry and upgrades them in the
-project without changing the installed Phlo. Read-only modes (--json,
+project without changing the installed phlo. Read-only modes (--json,
 --dry-run) bypass mutation authorization; the actual update requires the
-"plugin.update" mutation. Per-plugin
+"packages.update" mutation. Per-plugin
 failures are collected, reported, and fail the command with exit 1
 after every remaining update has been attempted.
 """
@@ -41,11 +41,11 @@ logger = get_logger(__name__)
     help="Show available updates without applying them",
 )
 @require_mutation_authorization(
-    "plugin.update",
+    "packages.update",
     when=lambda params: not params.get("output_json") and not params.get("dry_run"),
 )
 def update_cmd(output_json: bool, dry_run: bool):
-    """Update installed plugins based on registry versions."""
+    """Update the installed packages to newer versions."""
     try:
         logger.info("plugin_update_started", output_json=output_json, dry_run=dry_run)
         fetch_registry()
@@ -64,7 +64,7 @@ def update_cmd(output_json: bool, dry_run: bool):
 
         if dry_run:
             if not updates:
-                console.print("No plugin updates available.")
+                console.print("No updates available.")
                 logger.info(
                     "plugin_update_succeeded",
                     output_json=False,
@@ -87,7 +87,7 @@ def update_cmd(output_json: bool, dry_run: bool):
             return
 
         if not updates:
-            console.print("No plugin updates available.")
+            console.print("No updates available.")
             logger.info("plugin_update_succeeded", output_json=False, dry_run=False, update_count=0)
             return
 
@@ -131,13 +131,13 @@ def update_cmd(output_json: bool, dry_run: bool):
         logger.info(
             "plugin_update_succeeded", output_json=False, dry_run=False, update_count=len(updates)
         )
-        console.print("[green]✓ Plugins updated[/green]")
+        console.print("[green]✓ Packages updated[/green]")
     except click.ClickException:
         raise
     except Exception as e:
         logger.exception("plugin_update_failed", output_json=output_json, dry_run=dry_run)
         raise user_error(
-            "Error updating plugins.",
+            "The packages could not be updated.",
             reason_code="plugin_update_failed",
-            run="phlo plugin update --help",
+            run="phlo packages update --help",
         ) from e

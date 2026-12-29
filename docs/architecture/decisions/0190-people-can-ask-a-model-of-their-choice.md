@@ -4,7 +4,7 @@
 
 Accepted (2026-12-25). Amended on the same day: the chat has a hosted model of its own, and there is no second model for SQL (point 2). Amended by [ADR 0202](0202-phlo-sets-a-model-up-once-you-choose-one.md): phlo sets a model up once someone chooses one. Amended by [ADR 0214](0214-an-owner-is-named-where-it-shows.md): `descriptions/` also says who owns a table.
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to `assistant` in `phlo.yaml`, the `model_provider` capability, `descriptions/`, and Ask phlo in Observatory.
 - Builds on [ADR 0147](0147-change-a-model-from-a-page.md), which made changes to models, and [ADR 0150](0150-settings-describe-themselves.md).
 
@@ -16,8 +16,8 @@ Language models can write both. They also read what they are given, are often wr
 
 ## Decision
 
-1. **It is off, and phlo picks no model.** A project turns it on and says who answers. Phlo installs no model and has no default one.
-2. **A model on your own computer and a hosted one are equal.** `model_provider` is a capability. Phlo brings three: any server that speaks OpenAI's chat completions, OpenAI, and Anthropic. A package can add more. That holds for SQL and drafts. The chat takes only a hosted one, which can be of another provider, and a project without one has no chat. Each provider has its own key.
+1. **It is off, and phlo picks no model.** A project turns it on and says who answers. phlo installs no model and has no default one.
+2. **A model on your own computer and a hosted one are equal.** `model_provider` is a capability. phlo brings three: any server that speaks OpenAI's chat completions, OpenAI, and Anthropic. A package can add more. That holds for SQL and drafts. The chat takes only a hosted one, which can be of another provider, and a project without one has no chat. Each provider has its own key.
 3. **The model gets names, types, descriptions and SQL.** Rows, errors and logs each have a setting of their own, off by default, because they can hold personal data. Settings say so beside the switch.
 4. **It has the rights of the person who asks.** It looks things up through the API's own routes, with that person's identity and role. A table that they may not see does not exist for it.
 5. **Nothing that it writes takes effect by itself.** A query waits for Run. A description waits to be accepted. A model, a metric and a fix become a change, with the same try, review and undo as one written by hand.
@@ -32,7 +32,7 @@ Language models can write both. They also read what they are given, are often wr
 - A question is work that goes on in the background, and pages ask how far it is. A small model can take minutes, longer than a request may.
 - Questions, answers and the record are in a file of the API's state, `.phlo/state/assistant`. Several copies of the API need that folder in common.
 - A right name and a wrong meaning can pass the check. The page shows the SQL with a sentence on what it counts, and leaves the judgement to a person.
-- Small models join tables that they do not need. Phlo therefore names one table that has everything, when there is one, and lists how tables belong together.
+- Small models join tables that they do not need. phlo therefore names one table that has everything, when there is one, and lists how tables belong together.
 - In a container, `localhost` in the address means the computer that runs the containers. On Linux, a server there has to listen to more than its own computer.
 - A small model tuned for DuckDB writes SQL better than larger general ones, and drafts well. In the chat it answered four of six questions without looking anything up. So one small model on your own computer does everything except the chat.
 - With a model of your own beside a hosted chat, names, descriptions and SQL do go to that company, but only from people who use the chat.

@@ -194,7 +194,7 @@ class RunTree:
     ended_at: str = ""
     duration_ms: float | None = None
     partition: str | None = None
-    # Built on a private copy of the lake (``phlo try``), not on the live tables.
+    # Built on a private copy of the lakehouse (``phlo try``), not on the live tables.
     private: bool = False
     # The project's code it ran, when git could say.
     version: CodeVersion | None = None

@@ -14,7 +14,7 @@ print(result.passed)
 
 They work with the query engine and the table store that the project uses. You need none of them: a load, a model or a check does its job without. The [Python API](python-api.md) has the decorators.
 
-A function that reads or writes also takes `query_engine`, `table_store` or `runtime`. Leave them out, and Phlo uses what the project has chosen.
+A function that reads or writes also takes `query_engine`, `table_store` or `runtime`. Leave them out, and phlo uses what the project has chosen.
 
 `read_table` and `read_partition` stop after 1,000 rows. Give `limit=None` for all of them.
 
@@ -186,7 +186,7 @@ A function that reads or writes also takes `query_engine`, `table_store` or `run
 - `emit_input_output_lineage(inputs, outputs, *, asset_keys=None, metadata=None, sink=None)`: Emit lineage edges through the active lineage sink when available.
 - `lineage_context(*, sink=None, metadata=None)`: Collect lineage in a block and emit it on success.
 - `lineage_summary(edges)`: Summarize lineage edges into upstream/downstream table lists.
-- `row_id_columns()`: Return standard Phlo lineage metadata column names.
+- `row_id_columns()`: Return standard phlo lineage metadata column names.
 - `LineageCollector(inputs=<factory>, outputs=<factory>)`: Collect input/output table edges for a pipeline block.
 
 ## Sum up a run
@@ -218,12 +218,12 @@ A function that reads or writes also takes `query_engine`, `table_store` or `run
 - `abort_candidates(namespace, *, catalog=None)`: Abort a candidate namespace so its snapshots can never be promoted.
 - `branch_for_run(asset_key, run_id, *, prefix='phlo')`: Return a deterministic branch name for a pipeline run.
 - `candidate_namespace_for_run(logical_run_id, *, prefix='phlo_candidates')`: Return the deterministic candidate namespace for a logical run.
-- `ensure_branch(branch, *, from_ref='main', catalog=None)`: Ensure a versioned catalog branch exists.
+- `ensure_branch(branch, *, from_ref='main', catalog=None)`: Ensure a versioned catalogue branch exists.
 - `ensure_candidate(*, table_name, run_id, catalog=None)`: Ensure a run-scoped candidate exists for `table_name` and return it.
 - `promote_snapshots(namespace, checks, *, release_id, expected_revision=None, catalog=None, tables=None)`: Promote audited candidate snapshots only when all checks pass.
 - `publish_branch(branch, *, target_ref='main', catalog=None, commit_meta=None)`: Merge a staged branch into the target ref, recording `commit_meta` when given.
 - `publish_if_checks_pass(branch, checks, *, target_ref='main', catalog=None)`: Publish a branch only when all checks pass.
-- `resolve_snapshot_promotion_catalog(name=None)`: Resolve a snapshot-promotion catalog provider, failing closed.
+- `resolve_snapshot_promotion_catalog(name=None)`: Resolve a snapshot-promotion catalogue provider, failing closed.
 - `snapshot_write_audit_publish(*, run_id, tables, catalog=None)`: Context manager that opens run-scoped candidates and promotes on success.
 - `write_audit_publish(*, asset_key, run_id=None, target_ref='main', catalog=None)`: Context manager that creates a staging branch and publishes on success.
 - `StageDiff(source_ref, target_ref, tables_changed=<factory>, metadata=<factory>)`: Compact branch/table stage diff summary.
@@ -243,7 +243,7 @@ A function that reads or writes also takes `query_engine`, `table_store` or `run
 
 ## Name places in a bucket
 
-- `default_object_store_layout(*, bucket='lake')`: Return Phlo's default lakehouse object-store layout.
+- `default_object_store_layout(*, bucket='lake')`: Return phlo's default lakehouse object-store layout.
 - `ensure_bucket_layout(layout=None, *, provider=None)`: Ensure the default bucket/prefix layout when a provider exposes setup methods.
 - `list_partition_files(root, *, partition_key)`: List local files under a Hive-style partition directory.
 - `object_store_url(bucket, *parts, scheme='s3')`: Build an object-store URL.

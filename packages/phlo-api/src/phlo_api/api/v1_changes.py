@@ -1170,7 +1170,7 @@ async def _ask_host(
 async def v1_change_try(
     request: Request, change_id: str, env: Environment = Query()
 ) -> dict[str, Any]:
-    """Build it and what depends on it in a copy of the lake, and compare with live."""
+    """Build it and what depends on it in a copy of the lakehouse, and compare with live."""
 
     def check(root: FilePath, change: Change) -> None:
         if _is_finished(root, change):

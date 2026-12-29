@@ -6,7 +6,7 @@ that on this machine with no container running, and so do the Observatory and
 the services it needs once they are added. A tool that only runs in a container
 gets one there, beside them. A pond does it in its worker
 container, and must leave the catalogue in the stack's PostgreSQL and the
-tables' files in SeaweedFS, with nothing of the lake on disk.
+tables' files in SeaweedFS, with nothing of the lakehouse on disk.
 """
 
 from __future__ import annotations
@@ -82,7 +82,7 @@ def _rows(project: LiveProject, sql: str) -> list[dict[str, object]]:
 
 
 def _try_a_change(project: LiveProject) -> None:
-    """``phlo try`` shows what an edited model would do and leaves the live lake alone."""
+    """``phlo try`` shows what an edited model would do and leaves the live lakehouse alone."""
     history = project.phlo_json("status")
     project.write(
         "domains/shared/transform/gold/by_name.sql", MODEL.replace("sum(value)", "sum(value) * 2")

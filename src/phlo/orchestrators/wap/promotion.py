@@ -1,4 +1,4 @@
-"""Write-Audit-Publish promotion and cleanup shared by every orchestrator.
+"""write-audit-publish promotion and cleanup shared by every orchestrator.
 
 Promotes a run's staging ref (a versioned-catalog branch, or candidate
 snapshots) once the run succeeded and its blocking checks passed, holds runs
@@ -219,14 +219,14 @@ def _branch_hash(catalog: VersionedCatalog, branch: str) -> str | None:
 def _publication_settled(
     prior_report: dict[str, Any] | None, target_hash: str | None, source_hash: str | None
 ) -> bool:
-    """Return whether the catalog proves what an unacknowledged publication did.
+    """Return whether the catalogue proves what an unacknowledged publication did.
 
     Branch publication is a conditional assignment of the target to the
     pinned source hash, made only while the target is at the pinned
     ``target_hash_before``. So the target being at the pinned source hash
     proves it published, and the target still at its pinned hash, with the
     source branch unchanged, proves it did not. Any other target means
-    someone else moved it, which the catalog alone cannot settle.
+    someone else moved it, which the catalogue alone cannot settle.
     """
     if not prior_report or not target_hash:
         return False
@@ -270,7 +270,7 @@ def _publish_pinned(
 def _published_source(catalog: Any, ref: str, commit_hash: str | None) -> str | None:
     """Map a target hash to the source hash it publishes.
 
-    A catalog that records who published on a merge commit leaves the target
+    A catalogue that records who published on a merge commit leaves the target
     at that commit, whose content is exactly the pinned source's; any other
     hash publishes itself.
     """
@@ -358,19 +358,19 @@ def _phlo_version() -> str:
 
 
 def _load_versioned_catalog() -> VersionedCatalog:
-    """Resolve the active versioned catalog capability for WAP flows.
+    """Resolve the active versioned catalogue capability for WAP flows.
 
-    Raises RuntimeError when no catalog capability is available or it does
+    Raises RuntimeError when no catalogue capability is available or it does
     not support refs and promotion.
 
     """
     resolution = resolve_capability("catalog")
     if resolution is None:
-        raise RuntimeError("WAP sensors require a catalog capability with ref/promotion support.")
+        raise RuntimeError("WAP sensors require a catalogue capability with ref/promotion support.")
 
     if not (resolution.support.supports_refs and resolution.support.supports_promote):
         raise RuntimeError(
-            "WAP sensors require a catalog capability that supports refs and promotion."
+            "WAP sensors require a catalogue capability that supports refs and promotion."
         )
 
     provider = resolution.provider
@@ -380,17 +380,17 @@ def _load_versioned_catalog() -> VersionedCatalog:
 
 
 def _load_snapshot_promotion_catalog() -> SnapshotPromotionCatalog:
-    """Resolve the active snapshot-promotion catalog capability for WAP flows.
+    """Resolve the active snapshot-promotion catalogue capability for WAP flows.
 
-    Raises RuntimeError when no catalog capability is available or it does
+    Raises RuntimeError when no catalogue capability is available or it does
     not support snapshot-based release promotion.
     """
     resolution = resolve_capability("catalog")
     if resolution is None:
-        raise RuntimeError("WAP sensors require a catalog capability with promotion support.")
+        raise RuntimeError("WAP sensors require a catalogue capability with promotion support.")
     if not (resolution.support.supports_promote and resolution.support.supports_snapshots):
         raise RuntimeError(
-            "WAP snapshot sensors require a catalog capability that supports snapshot promotion."
+            "WAP snapshot sensors require a catalogue capability that supports snapshot promotion."
         )
     provider = resolution.provider
     if not isinstance(provider, SnapshotPromotionCatalog):
@@ -418,7 +418,7 @@ def _wap_disabled_skip(strategy: str | None = None) -> str | None:
 
 
 def _load_wap_catalog():
-    """Resolve the catalog provider matching the configured WAP strategy."""
+    """Resolve the catalogue provider matching the configured WAP strategy."""
     from phlo.infrastructure.config import load_wap_config
 
     if load_wap_config().strategy == WAP_STRATEGY_SNAPSHOT:
@@ -427,7 +427,7 @@ def _load_wap_catalog():
 
 
 def _release_revision(catalog: Any) -> int:
-    """Read the promotion catalog's release-pointer revision."""
+    """Read the promotion catalogue's release-pointer revision."""
     try:
         return int(catalog.release_revision())
     except Exception:
@@ -455,7 +455,7 @@ def _cleanup_owned_candidates(catalog: SnapshotPromotionCatalog, namespace: str)
 def _load_ref_query_catalog_manager() -> RefQueryCatalogManager | None:
     """Resolve the optional query-catalog cleanup capability for WAP refs.
 
-    The configured query-engine provider may also own a file-backed catalog for
+    The configured query-engine provider may also own a file-backed catalogue for
     each WAP ref. Providers that do not implement this optional capability keep
     the established Nessie-only branch cleanup behaviour.
     """
@@ -466,7 +466,7 @@ def _load_ref_query_catalog_manager() -> RefQueryCatalogManager | None:
 
 
 def _is_owned_wap_branch(branch_name: str) -> bool:
-    """Return whether a ref was created by Phlo's WAP branch lifecycle."""
+    """Return whether a ref was created by phlo's WAP branch lifecycle."""
     return branch_name.startswith(OWNED_WAP_BRANCH_PREFIX)
 
 
@@ -477,11 +477,11 @@ def _cleanup_owned_wap_branch(
     *,
     expected_hash: str | None = None,
 ) -> bool:
-    """Clean up one owned WAP ref and its optional query catalog.
+    """Clean up one owned WAP ref and its optional query catalogue.
 
-    The query catalog is removed first so a manager failure leaves the Nessie
+    The query catalogue is removed first so a manager failure leaves the Nessie
     branch available for a truthful retry. If branch deletion then fails, the
-    operation is still incomplete; providers must make their catalog removal
+    operation is still incomplete; providers must make their catalogue removal
     idempotent for the retry path.
     """
     if not _is_owned_wap_branch(branch_name):
@@ -520,12 +520,12 @@ def _rebind_published_views(
     prior_report: Mapping[str, Any] | None,
     receipt: Mapping[str, Any],
 ) -> bool:
-    """Point the views a merged run published at the target's catalog.
+    """Point the views a merged run published at the target's catalogue.
 
-    A view built in the run names the run's query catalog, which is dropped
+    A view built in the run names the run's query catalogue, which is dropped
     with the run's branch, so the published view would stop working. Runs
     once per publication, before cleanup; on failure the run stays pending
-    and the next pass retries it. Engines that do not name catalogs in view
+    and the next pass retries it. Engines that do not name catalogues in view
     definitions do not offer this, and nothing is needed.
     """
     if prior_report is not None and prior_report.get("views_rebound") is not None:
@@ -551,9 +551,9 @@ def _rebind_published_views(
 def _release_run_query_catalog(
     query_catalog_manager: RefQueryCatalogManager | None, branch_name: str
 ) -> None:
-    """Drop an ended run's query catalog; its branch stays for audit.
+    """Drop an ended run's query catalogue; its branch stays for audit.
 
-    Best effort: a catalog that cannot be dropped now is dropped with the
+    Best effort: a catalogue that cannot be dropped now is dropped with the
     branch by the cleanup sensor.
     """
     if query_catalog_manager is None or not _is_owned_wap_branch(branch_name):
@@ -1137,7 +1137,7 @@ def _advance_snapshot_promotion(
 ) -> dict[str, Any] | None:
     """Advance one snapshot-strategy run through promote → candidate abort.
 
-    Mirrors the branch outbox: persist intent before crossing the catalog
+    Mirrors the branch outbox: persist intent before crossing the catalogue
     boundary, promote with a compare-and-swap guard on the release pointer,
     and checkpoint candidate cleanup separately. Returns the promotion state
     for the shared finalize tail, or None when the run was terminalized here
@@ -1484,7 +1484,7 @@ def promote_wap_runs(
     Scans terminal runs tagged with a WAP branch. Failed and cancelled runs
     are terminalized in their durable reports and retain their branches for
     audit until the cleanup sensor's retention policy applies; their query
-    catalogs are dropped at once. For successful runs, verifies that no asset checks failed,
+    catalogues are dropped at once. For successful runs, verifies that no asset checks failed,
     then advances the bound environment ref and cleans up. Failures are logged as
     warnings.
 
@@ -1795,8 +1795,7 @@ def _refuse_settlement(logical_run_id: str) -> None:
     logger.warning("wap_settlement_refused", run_id=logical_run_id, reason="target_unchanged")
     write_wap_report(
         logical_run_id,
-        settlement_refused="Not settled: nothing was published to the target since this run "
-        "started.",
+        settlement_refused="Not settled: nothing went live in the target since this run started.",
     )
     WapSettlements(_project_root()).finish(logical_run_id)
 
@@ -1986,7 +1985,7 @@ def _may_still_publish(report: dict[str, Any] | None) -> bool:
 def cleanup_wap_branches(instance: WapRunStore) -> str | None:
     """Delete stale WAP pipeline branches past the retention period.
 
-    Scans the versioned catalog for branches matching the ``pipeline-run-``
+    Scans the versioned catalogue for branches matching the ``pipeline-run-``
     prefix.  For each branch past the 24-hour retention threshold the suffix is
     treated as a logical run ID: Dagster is queried by the ``phlo/run_id`` tag
     and only runs whose ``phlo/wap_branch`` tag exactly equals the candidate
@@ -1996,7 +1995,7 @@ def cleanup_wap_branches(instance: WapRunStore) -> str | None:
     Branches are retained and an incomplete maintenance evidence gap is
     recorded when the matched run is active, absent, ambiguous, or conflicts on
     project/attempt metadata. Unacknowledged merge intents are also retained
-    until their catalog outcome is resolved. The logical run ID is the cleanup/report
+    until their catalogue outcome is resolved. The logical run ID is the cleanup/report
     identity; the physical Dagster run ID is used only for status.
 
     """
@@ -2563,7 +2562,7 @@ def _approval_gate(
             failure_reason="catalog_hash_unavailable",
         )
         return False, None
-    # Phlo itself may have moved the run onto a newer target after a person
+    # phlo itself may have moved the run onto a newer target after a person
     # approved it. The rows are the ones they looked at.
     candidate = _before_rebases(current, prior_report)
     approvals = WapApprovals(_project_root())
@@ -2590,7 +2589,7 @@ def _approval_gate(
                 branch=branch_name,
                 failure_reason=reason,
                 review_required=True,
-                review_message="Waiting for a person to approve this candidate before publish.",
+                review_message="Waiting for a person to approve this private copy before it goes live.",
                 approval=approval,
             )
             logger.info(
@@ -2690,7 +2689,7 @@ def _promotion_review_policy(
     if require_merge_reason:
         return (
             False,
-            f"Publish validated WAP run {logical_run_id}: all required quality checks passed.",
+            f"Put WAP run {logical_run_id} live: all required quality checks passed.",
         )
     return False, None
 
@@ -2773,8 +2772,8 @@ def _promote_validated_run(
                 failure_reason="independent_gold_review_required",
                 review_required=True,
                 settings_revision=governance.settings_revision,
-                review_message="Automatic promotion cannot prove non-gold content. "
-                "Retain the branch and use an operator-reviewed promotion process.",
+                review_message="phlo cannot prove by itself that this holds no gold data. "
+                "Keep the private copy, and have a second person put it live.",
             )
             blocked += 1
             return (promoted, blocked)
@@ -2856,7 +2855,7 @@ def _resume_unacknowledged_publication(
 ) -> tuple[bool, str, str] | None:
     """Settle a publication whose intent was recorded but whose outcome was not.
 
-    Returns ``(merged, source_hash, target_hash_before)`` once the catalog
+    Returns ``(merged, source_hash, target_hash_before)`` once the catalogue
     proves the outcome, publishing the pinned candidate if it never landed;
     None, after recording why, while it cannot.
     """

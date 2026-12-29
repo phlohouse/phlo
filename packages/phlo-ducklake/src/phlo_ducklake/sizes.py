@@ -1,4 +1,4 @@
-"""What DuckLake tables take up in storage, read from the lake's own catalogue."""
+"""What DuckLake tables take up in storage, read from the lakehouse's own catalogue."""
 
 from __future__ import annotations
 

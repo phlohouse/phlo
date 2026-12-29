@@ -1,5 +1,5 @@
 {
-  "command_count": 334,
+  "command_count": 335,
   "commands": [
     {
       "capabilities": {
@@ -8,7 +8,7 @@
         "json": false
       },
       "command": "phlo",
-      "description": "Phlo - Modern Data Lakehouse Framework",
+      "description": "phlo - Modern Data Lakehouse Framework",
       "kind": "group",
       "package": "phlo",
       "parameters": [
@@ -1093,7 +1093,7 @@
         "json": false
       },
       "command": "phlo audit",
-      "description": "Inspect local Phlo audit records.",
+      "description": "Inspect local phlo audit records.",
       "kind": "group",
       "package": "phlo",
       "parameters": []
@@ -1853,7 +1853,7 @@
         {
           "default": 1,
           "envvar": null,
-          "help": "Number of concurrent partitions to process (default: 1; WAP runs serialize through promotion)",
+          "help": "Number of concurrent partitions to process (default: 1; WAP runs go live one at a time)",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -1965,7 +1965,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "With WAP, seconds to wait for each partition to be published (default 3600)",
+          "help": "With WAP, seconds to wait for each partition to go live (default 3600)",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -3249,7 +3249,7 @@
         "json": false
       },
       "command": "phlo catalog",
-      "description": "Manage and synchronize the Phlo data catalogue.",
+      "description": "Manage and synchronize the phlo data catalogue.",
       "kind": "group",
       "package": "phlo-catalog-plugin",
       "parameters": []
@@ -5480,7 +5480,7 @@
         "json": true
       },
       "command": "phlo doctor",
-      "description": "Diagnose local Phlo setup and service health.",
+      "description": "Diagnose local phlo setup and service health.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -5557,7 +5557,7 @@
         "json": false
       },
       "command": "phlo duckdb",
-      "description": "Query the lake with DuckDB and check SQL portability.",
+      "description": "Query the lakehouse with DuckDB and check SQL portability.",
       "kind": "group",
       "package": "phlo-duckdb",
       "parameters": []
@@ -5608,7 +5608,7 @@
         "json": true
       },
       "command": "phlo duckdb query",
-      "description": "Run SQL with DuckDB on the lake (tables are lake.NAMESPACE.TABLE).",
+      "description": "Run SQL with DuckDB on the lakehouse (tables are lake.NAMESPACE.TABLE).",
       "kind": "command",
       "package": "phlo-duckdb",
       "parameters": [
@@ -5683,7 +5683,7 @@
         "json": true
       },
       "command": "phlo duckdb tables",
-      "description": "List the lake's tables.",
+      "description": "List the lakehouse's tables.",
       "kind": "command",
       "package": "phlo-duckdb",
       "parameters": [
@@ -6226,7 +6226,7 @@
         "json": false
       },
       "command": "phlo governance",
-      "description": "Check and export governance readiness from Phlo declarations.",
+      "description": "Check and export governance readiness from phlo declarations.",
       "kind": "group",
       "package": "phlo",
       "parameters": []
@@ -6392,7 +6392,7 @@
         {
           "default": "<factory:published_schema>",
           "envvar": null,
-          "help": "Schema to auto-track (default: the published schema, marts)",
+          "help": "Schema to auto-track (default: marts)",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -6499,7 +6499,7 @@
         {
           "default": "<factory:published_schema>",
           "envvar": null,
-          "help": "Schema to set up permissions for (default: the published schema, marts)",
+          "help": "Schema to set up permissions for (default: marts)",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -6561,7 +6561,7 @@
         {
           "default": "<factory:published_schema>",
           "envvar": null,
-          "help": "Schema to set up relationships for (default: the published schema, marts)",
+          "help": "Schema to set up relationships for (default: marts)",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -6697,7 +6697,7 @@
         {
           "default": "<factory:published_schema>",
           "envvar": null,
-          "help": "Schema to track tables from (default: the published schema, marts)",
+          "help": "Schema to track tables from (default: marts)",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -7449,7 +7449,7 @@
         "json": true
       },
       "command": "phlo init",
-      "description": "Initialize a new Phlo project.",
+      "description": "Initialize a new phlo project.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -7507,7 +7507,7 @@
           ],
           "default": null,
           "envvar": null,
-          "help": "SQL transformation engine: dbt, or phlo-transform (a phlo.toml workspace run by the Phlo Transform engine).",
+          "help": "SQL transformation engine: dbt, or phlo-transform (a phlo.toml workspace run by the phlo-transform engine).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -8070,7 +8070,7 @@
         "json": true
       },
       "command": "phlo logs",
-      "description": "View logs from Phlo infrastructure services.",
+      "description": "Show the logs of the project's services.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -8366,7 +8366,7 @@
         "json": false
       },
       "command": "phlo mcp",
-      "description": "Run and inspect the Phlo MCP server.",
+      "description": "Run and inspect the phlo MCP server.",
       "kind": "group",
       "package": "phlo-mcp",
       "parameters": []
@@ -8513,7 +8513,7 @@
         "json": false
       },
       "command": "phlo mcp serve",
-      "description": "Serve the Phlo MCP server.",
+      "description": "Serve the phlo MCP server.",
       "kind": "command",
       "package": "phlo-mcp",
       "parameters": [
@@ -8938,7 +8938,7 @@
         "json": false
       },
       "command": "phlo migrate database",
-      "description": "Phlo's own metadata database schema (ADR 0072).",
+      "description": "phlo's own metadata database schema (ADR 0072).",
       "kind": "group",
       "package": "phlo",
       "parameters": []
@@ -9689,7 +9689,7 @@
         "json": true
       },
       "command": "phlo migrate schema export-contract",
-      "description": "Export a Phlo contract snapshot for a table.",
+      "description": "Export a phlo contract snapshot for a table.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -9918,7 +9918,7 @@
         "json": true
       },
       "command": "phlo migrate schema scaffold-yaml",
-      "description": "Generate migration scaffold YAML from a Phlo contract.",
+      "description": "Generate migration scaffold YAML from a phlo contract.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -10586,7 +10586,7 @@
         "json": true
       },
       "command": "phlo openmetadata sync",
-      "description": "Sync Nessie catalog tables (and optionally dbt docs) into OpenMetadata; exits 1 when sync fails or OpenMetadata is unreachable.",
+      "description": "Sync Nessie catalogue tables (and optionally dbt docs) into OpenMetadata; exits 1 when sync fails or OpenMetadata is unreachable.",
       "kind": "command",
       "package": "phlo-openmetadata",
       "parameters": [
@@ -10832,7 +10832,7 @@
         "json": true
       },
       "command": "phlo operations maintenance inventory",
-      "description": "List v1 tables with their provider and maintenance state (read-only).",
+      "description": "List the tables, what stores each, and its maintenance state (read-only).",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -10841,7 +10841,7 @@
             "main"
           ],
           "envvar": null,
-          "help": "Catalog ref/branch to list; repeat for several.",
+          "help": "Catalogue ref/branch to list; repeat for several.",
           "is_flag": false,
           "kind": "option",
           "multiple": true,
@@ -10923,7 +10923,7 @@
         {
           "default": "main",
           "envvar": null,
-          "help": "Catalog ref/branch.",
+          "help": "Catalogue ref/branch.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -10939,7 +10939,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Catalog identifier recorded in the plan (snapshot_expiry and orphan_cleanup execute require it).",
+          "help": "Catalogue identifier recorded in the plan (snapshot_expiry and orphan_cleanup execute require it).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -11027,6 +11027,420 @@
           "nargs": 1,
           "options": [
             "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo packages",
+      "description": "Find, install and update the packages of this project.",
+      "kind": "group",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Never prompt; fail when an action needs confirmation.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "non_interactive",
+          "nargs": 1,
+          "options": [
+            "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo packages inspect",
+      "description": "Show what one package does, its version and what it needs.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "plugin_name",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "choices": [
+            "sources",
+            "source",
+            "quality",
+            "quality-providers",
+            "quality-provider",
+            "quality_provider",
+            "ingestion",
+            "ingestion-providers",
+            "ingestion-provider",
+            "ingestion_provider",
+            "transformation-providers",
+            "transformation-provider",
+            "transformation_provider",
+            "service",
+            "cli",
+            "cli-commands",
+            "cli-command",
+            "cli_command",
+            "hook",
+            "assets",
+            "asset",
+            "resources",
+            "resource",
+            "orchestrator",
+            "catalog"
+          ],
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "The job it does, when two have the same name",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "plugin_type",
+          "nargs": 1,
+          "options": [
+            "--type"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Output as JSON",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo packages install",
+      "description": "Install a package into this project.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "plugin_name",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit machine-readable JSON.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Install first-party packages at the requested version even when it is not the one released with this phlo (warns; phlo itself may change).",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "allow_unreleased",
+          "nargs": 1,
+          "options": [
+            "--allow-unreleased"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo packages list",
+      "description": "List the installed packages, and what each one does.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "choices": [
+            "sources",
+            "source",
+            "quality",
+            "quality-providers",
+            "quality-provider",
+            "quality_provider",
+            "ingestion",
+            "ingestion-providers",
+            "ingestion-provider",
+            "ingestion_provider",
+            "transformation-providers",
+            "transformation-provider",
+            "transformation_provider",
+            "service",
+            "cli",
+            "cli-commands",
+            "cli-command",
+            "cli_command",
+            "hook",
+            "assets",
+            "asset",
+            "resources",
+            "resource",
+            "orchestrator",
+            "catalog",
+            "all"
+          ],
+          "default": "all",
+          "envvar": null,
+          "help": "Show only what does this job",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "plugin_type",
+          "nargs": 1,
+          "options": [
+            "--type"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Also list what could be installed",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "include_registry",
+          "nargs": 1,
+          "options": [
+            "--all"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Output as JSON",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo packages search",
+      "description": "Search the packages that could be installed.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "query",
+          "nargs": 1,
+          "options": [],
+          "required": false,
+          "type": "text"
+        },
+        {
+          "choices": [
+            "sources",
+            "source",
+            "quality",
+            "quality-providers",
+            "quality-provider",
+            "quality_provider",
+            "ingestion",
+            "ingestion-providers",
+            "ingestion-provider",
+            "ingestion_provider",
+            "transformation-providers",
+            "transformation-provider",
+            "transformation_provider",
+            "service",
+            "cli",
+            "cli-commands",
+            "cli-command",
+            "cli_command",
+            "hook",
+            "assets",
+            "asset",
+            "resources",
+            "resource",
+            "orchestrator",
+            "catalog"
+          ],
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Show only what does this job",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "plugin_type",
+          "nargs": 1,
+          "options": [
+            "--type"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Filter by one or more tags",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": true,
+          "name": "tags",
+          "nargs": 1,
+          "options": [
+            "--tag"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Output as JSON",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": true,
+        "json": true
+      },
+      "command": "phlo packages update",
+      "description": "Update the installed packages to newer versions.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Outputs available updates as JSON and does not apply them",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Show available updates without applying them",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "dry_run",
+          "nargs": 1,
+          "options": [
+            "--dry-run"
           ],
           "required": false,
           "secondary_options": [],
@@ -11214,7 +11628,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Which installed provider writes the pipeline.",
+          "help": "The installed package that writes the pipeline.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -11234,7 +11648,7 @@
           ],
           "default": "rest-api",
           "envvar": null,
-          "help": "Source template style for providers that support multiple ingestion patterns.",
+          "help": "Which kind of source to start from, for packages that have several.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -11272,7 +11686,7 @@
         "json": false
       },
       "command": "phlo plugin",
-      "description": "Manage Phlo plugins.",
+      "description": "Write a plugin for phlo, and check it.",
       "kind": "group",
       "package": "phlo",
       "parameters": [
@@ -11475,377 +11889,8 @@
         "dry_run": false,
         "json": true
       },
-      "command": "phlo plugin inspect",
-      "description": "Show detailed plugin information.",
-      "kind": "command",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "plugin_name",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "text"
-        },
-        {
-          "choices": [
-            "sources",
-            "source",
-            "quality",
-            "quality-providers",
-            "quality-provider",
-            "quality_provider",
-            "ingestion",
-            "ingestion-providers",
-            "ingestion-provider",
-            "ingestion_provider",
-            "transformation-providers",
-            "transformation-provider",
-            "transformation_provider",
-            "service",
-            "cli",
-            "cli-commands",
-            "cli-command",
-            "cli_command",
-            "hook",
-            "assets",
-            "asset",
-            "resources",
-            "resource",
-            "orchestrator",
-            "catalog"
-          ],
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "help": "Plugin type (auto-detected if not specified)",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "plugin_type",
-          "nargs": 1,
-          "options": [
-            "--type"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Output as JSON",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "capabilities": {
-        "confirmation_flag": false,
-        "dry_run": false,
-        "json": true
-      },
-      "command": "phlo plugin install",
-      "description": "Install a plugin from the registry into this project.",
-      "kind": "command",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "plugin_name",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "text"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Emit machine-readable JSON.",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Install first-party packages at the requested version even when it is not the one released with this phlo (warns; phlo itself may change).",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "allow_unreleased",
-          "nargs": 1,
-          "options": [
-            "--allow-unreleased"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "capabilities": {
-        "confirmation_flag": false,
-        "dry_run": false,
-        "json": true
-      },
-      "command": "phlo plugin list",
-      "description": "List all discovered plugins.",
-      "kind": "command",
-      "package": "phlo",
-      "parameters": [
-        {
-          "choices": [
-            "sources",
-            "source",
-            "quality",
-            "quality-providers",
-            "quality-provider",
-            "quality_provider",
-            "ingestion",
-            "ingestion-providers",
-            "ingestion-provider",
-            "ingestion_provider",
-            "transformation-providers",
-            "transformation-provider",
-            "transformation_provider",
-            "service",
-            "cli",
-            "cli-commands",
-            "cli-command",
-            "cli_command",
-            "hook",
-            "assets",
-            "asset",
-            "resources",
-            "resource",
-            "orchestrator",
-            "catalog",
-            "all"
-          ],
-          "default": "all",
-          "envvar": null,
-          "help": "Filter by plugin type",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "plugin_type",
-          "nargs": 1,
-          "options": [
-            "--type"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Include registry plugins in output",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "include_registry",
-          "nargs": 1,
-          "options": [
-            "--all"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Output as JSON",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "capabilities": {
-        "confirmation_flag": false,
-        "dry_run": false,
-        "json": true
-      },
-      "command": "phlo plugin search",
-      "description": "Search plugin registry.",
-      "kind": "command",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "query",
-          "nargs": 1,
-          "options": [],
-          "required": false,
-          "type": "text"
-        },
-        {
-          "choices": [
-            "sources",
-            "source",
-            "quality",
-            "quality-providers",
-            "quality-provider",
-            "quality_provider",
-            "ingestion",
-            "ingestion-providers",
-            "ingestion-provider",
-            "ingestion_provider",
-            "transformation-providers",
-            "transformation-provider",
-            "transformation_provider",
-            "service",
-            "cli",
-            "cli-commands",
-            "cli-command",
-            "cli_command",
-            "hook",
-            "assets",
-            "asset",
-            "resources",
-            "resource",
-            "orchestrator",
-            "catalog"
-          ],
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "help": "Filter by plugin type",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "plugin_type",
-          "nargs": 1,
-          "options": [
-            "--type"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "help": "Filter by one or more tags",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": true,
-          "name": "tags",
-          "nargs": 1,
-          "options": [
-            "--tag"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Output as JSON",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "capabilities": {
-        "confirmation_flag": false,
-        "dry_run": true,
-        "json": true
-      },
-      "command": "phlo plugin update",
-      "description": "Update installed plugins based on registry versions.",
-      "kind": "command",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Outputs available updates as JSON and does not apply them",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Show available updates without applying them",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "dry_run",
-          "nargs": 1,
-          "options": [
-            "--dry-run"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "capabilities": {
-        "confirmation_flag": false,
-        "dry_run": false,
-        "json": true
-      },
       "command": "phlo polaris",
-      "description": "Manage the Polaris catalog service (status, bootstrap, migration).",
+      "description": "Manage the Polaris catalogue service (status, bootstrap, migration).",
       "kind": "command",
       "package": "phlo-polaris",
       "parameters": [
@@ -12921,7 +12966,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "With WAP, return only once the run is published, blocked or failed; exit non-zero unless it was published",
+          "help": "With WAP, return only once the run is live, blocked or failed; exit non-zero unless it went live",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -14687,7 +14732,7 @@
         "json": false
       },
       "command": "phlo services",
-      "description": "Manage Phlo infrastructure services (Docker).",
+      "description": "Add tools, and start, stop and look at the project's services.",
       "kind": "group",
       "package": "phlo",
       "parameters": []
@@ -14934,7 +14979,7 @@
         "json": false
       },
       "command": "phlo services exec",
-      "description": "Run a command inside a running Phlo service container.",
+      "description": "Run a command inside a running phlo service container.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -15022,7 +15067,7 @@
         "json": true
       },
       "command": "phlo services init",
-      "description": "Initialize Phlo infrastructure in .phlo/ directory.",
+      "description": "Prepare the project's services: write their settings and passwords in .phlo/.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -15407,7 +15452,7 @@
         "json": true
       },
       "command": "phlo services logs",
-      "description": "View logs from Phlo infrastructure services.",
+      "description": "Show the logs of the project's services.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -16011,7 +16056,7 @@
         "json": true
       },
       "command": "phlo services reset",
-      "description": "Reset Phlo infrastructure by stopping services and deleting volumes.",
+      "description": "Stop the project's services and delete their data.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -16136,7 +16181,7 @@
         "json": true
       },
       "command": "phlo services restart",
-      "description": "Restart Phlo infrastructure services.",
+      "description": "Restart the project's services.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -16260,7 +16305,7 @@
         "json": true
       },
       "command": "phlo services start",
-      "description": "Start Phlo infrastructure services.",
+      "description": "Start the project's services.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -16467,7 +16512,7 @@
         "json": true
       },
       "command": "phlo services status",
-      "description": "Show status of Phlo infrastructure services.",
+      "description": "Show whether the project's services are running.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -16543,7 +16588,7 @@
         "json": true
       },
       "command": "phlo services stop",
-      "description": "Stop Phlo infrastructure services.",
+      "description": "Stop the project's services.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -18142,7 +18187,7 @@
         "json": true
       },
       "command": "phlo storage use motherduck",
-      "description": "Keep the lake's catalogue in MotherDuck.",
+      "description": "Keep the lakehouse's catalogue in MotherDuck.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -18529,7 +18574,7 @@
         "json": true
       },
       "command": "phlo support status",
-      "description": "Compare installed Phlo artifacts with the bundled release set.",
+      "description": "Compare installed phlo artifacts with the bundled release set.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -18790,7 +18835,7 @@
         "json": true
       },
       "command": "phlo test",
-      "description": "Run tests for Phlo pipelines.",
+      "description": "Run tests for phlo pipelines.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -18895,7 +18940,7 @@
         "json": false
       },
       "command": "phlo transform",
-      "description": "Phlo Transform workspace commands (check, plan, run, test, lineage).",
+      "description": "phlo-transform workspace commands (check, plan, run, test, lineage).",
       "kind": "group",
       "package": "phlo-transform",
       "parameters": []
@@ -19853,7 +19898,7 @@
         "json": false
       },
       "command": "phlo try",
-      "description": "Try a changed model on a private copy of the lake and see what differs.",
+      "description": "Try a changed model on a private copy of the lakehouse and see what differs.",
       "kind": "group",
       "package": "phlo",
       "parameters": [
@@ -20237,7 +20282,7 @@
         "json": false
       },
       "command": "phlo upgrade",
-      "description": "Upgrade this lakehouse to a newer Phlo release, with backup and rollback.",
+      "description": "Upgrade this lakehouse to a newer phlo release, with backup and rollback.",
       "kind": "group",
       "package": "phlo",
       "parameters": [
@@ -20537,7 +20582,7 @@
         "json": false
       },
       "command": "phlo wap",
-      "description": "Review Write-Audit-Publish runs that were not published.",
+      "description": "Look at write-audit-publish runs whose data did not go live.",
       "kind": "group",
       "package": "phlo",
       "parameters": [
@@ -20582,7 +20627,7 @@
         "json": true
       },
       "command": "phlo wap approve",
-      "description": "Approve a held run so its audited candidate is published.",
+      "description": "Approve a held run, so that its private copy goes live.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -20599,14 +20644,14 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Candidate you reviewed (from `phlo wap list`); refused if the run has changed since.",
+          "help": "The private copy you reviewed (from `phlo wap list`); refused if the run has changed since.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
           "name": "candidate",
           "nargs": 1,
           "options": [
-            "--candidate"
+            "--copy"
           ],
           "required": false,
           "secondary_options": [],
@@ -20615,7 +20660,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Why the data is fit to publish; kept with the run's evidence.",
+          "help": "Why the data can go live; kept with the run's evidence.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -20653,7 +20698,7 @@
         "json": true
       },
       "command": "phlo wap discard",
-      "description": "Delete an ended, unpublished run's staging branch now, not at retention.",
+      "description": "Delete the private copy of a run that ended without going live, without waiting for retention.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -20670,7 +20715,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Why the staging data can go; kept with the run's evidence.",
+          "help": "Why the private copy can go; kept with the run's evidence.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -20725,7 +20770,7 @@
         "json": true
       },
       "command": "phlo wap list",
-      "description": "List the runs that were not published, and why.",
+      "description": "List the runs whose data did not go live, and why.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -20754,7 +20799,7 @@
         "json": true
       },
       "command": "phlo wap reject",
-      "description": "Reject a held run so its candidate is never published.",
+      "description": "Reject a held run, so that its private copy never goes live.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -20771,14 +20816,14 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Candidate you reviewed (from `phlo wap list`); refused if the run has changed since.",
+          "help": "The private copy you reviewed (from `phlo wap list`); refused if the run has changed since.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
           "name": "candidate",
           "nargs": 1,
           "options": [
-            "--candidate"
+            "--copy"
           ],
           "required": false,
           "secondary_options": [],
@@ -20787,7 +20832,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Why the data must not be published.",
+          "help": "Why the data must not go live.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -20825,7 +20870,7 @@
         "json": true
       },
       "command": "phlo wap settle",
-      "description": "Say whether a held run was published, when phlo cannot tell.",
+      "description": "Say whether the data of a held run went live, when phlo cannot tell.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -20849,11 +20894,11 @@
           "name": "published",
           "nargs": 1,
           "options": [
-            "--published"
+            "--live"
           ],
           "required": false,
           "secondary_options": [
-            "--not-published"
+            "--not-live"
           ],
           "type": "boolean"
         },

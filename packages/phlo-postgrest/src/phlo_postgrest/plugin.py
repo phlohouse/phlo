@@ -17,6 +17,6 @@ PostgrestServicePlugin = service_plugin_class(
     version="0.1.0",
     plugin_api=">=1.0,<2",
     description="RESTful API automatically generated from PostgreSQL schema",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["api", "rest"],
 )

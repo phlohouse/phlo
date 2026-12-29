@@ -12,7 +12,7 @@ dependencies = [
     "sqlalchemy-bigquery>=1.12",
     "sqlalchemy>=2.0",
 ]
-description = "BigQuery as a warehouse Phlo pipelines read from and write to"
+description = "BigQuery as a warehouse phlo pipelines read from and write to"
 name = "phlo-bigquery"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -21,7 +21,7 @@ version = "0.1.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.resources"]
 bigquery = "phlo_bigquery.plugin:BigQueryResourceProvider"
@@ -34,7 +34,7 @@ dev = [
 
 [project.readme]
 content-type = "text/plain"
-text = "BigQuery as a warehouse Phlo pipelines read from and write to."
+text = "BigQuery as a warehouse phlo pipelines read from and write to."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

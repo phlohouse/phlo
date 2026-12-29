@@ -4,12 +4,12 @@
 
 Accepted (2026-12-24).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to `phlo.yaml`, `phlo.toml`, `contracts/` and `access/`.
 
 ## Context
 
-Everything about a project went into two files. `phlo.yaml` held its settings and the rules about who sees which data, and `phlo.toml` held the settings of its SQL models and a contract for each one. Contracts and access rules grow with every table, so both files kept growing. New projects had a `contracts/` folder that Phlo did not read contracts from.
+Everything about a project went into two files. `phlo.yaml` held its settings and the rules about who sees which data, and `phlo.toml` held the settings of its SQL models and a contract for each one. Contracts and access rules grow with every table, so both files kept growing. New projects had a `contracts/` folder that phlo did not read contracts from.
 
 Roles and their rules were in `.phlo/authorization/`, next to generated files that git ignores. A change to who may do what was therefore not part of the project's history.
 
@@ -20,7 +20,7 @@ Roles and their rules were in `.phlo/authorization/`, next to generated files th
 3. **What grows with every table or person has a folder that is always read.** Those are `contracts/` for contracts, and `access/` for roles (`roles.yaml`), what they may do (`policies.yaml`) and who sees which data (`tables/`). Lists of `access_policies` from several files are joined, because each entry is a rule of its own. Other settings are short, so `include` is enough for them.
 4. **An entry that finds no file is an error, and so is a path outside the project,** also when a link leads there. Only the main file can include.
 5. **A command changes a setting in the file that has it.** One module reads and writes all of them, `phlo.config.project_file`. It keeps comments, compares the result with what was asked, and refuses when a file was edited since it was read.
-6. **The transform engine follows the same rules for `phlo.toml` by itself**, so its own commands need no help from Phlo.
+6. **The transform engine follows the same rules for `phlo.toml` by itself**, so its own commands need no help from phlo.
 
 ## Consequences
 

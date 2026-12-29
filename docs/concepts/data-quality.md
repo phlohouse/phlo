@@ -61,7 +61,7 @@ If you have two sources that describe the same thing, such as sales and money, c
 
 [When the data goes wrong](../learn/when-the-data-goes-wrong.md) causes all of these except the first, which is in [chapter 1](../learn/load-the-shop.md#4-keep-a-bad-row-out).
 
-## How Phlo does it
+## How phlo does it
 
 | When | Write | A failure |
 | --- | --- | --- |

@@ -174,7 +174,7 @@ def test_phlo_owned_images_are_explicitly_disabled_and_never_automerged() -> Non
     ]
     assert disabled == [
         {
-            "description": "Do not update Phlo-owned published images as upstream dependencies.",
+            "description": "Do not update phlo-owned published images as upstream dependencies.",
             "matchManagers": ["custom.regex"],
             "matchPackageNames": phlo_owned_names,
             "enabled": False,

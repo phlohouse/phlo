@@ -4,7 +4,7 @@
 
 Accepted (2026-12-22).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to `phlo try`, `phlo.tries`, `phlo.capabilities.lake_copies`, `phlo.capabilities.refs`, the `LakeCopyStore`, `RelationColumnsEngine` and `PrivateRunOrchestrator` capabilities, and the packages that implement them.
 
 ## Context

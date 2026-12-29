@@ -1,7 +1,7 @@
 """Utility helpers for phlo-testing.
 
 This module provides data normalization utilities for converting between
-different data formats commonly used in Phlo testing scenarios.
+different data formats commonly used in phlo testing scenarios.
 
 Example:
     >>> from phlo_testing.utils import to_dataframe, to_records

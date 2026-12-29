@@ -62,7 +62,7 @@ With the returned orders, that day would show 999.50. If somebody asks where the
 
 [Turn it into answers](../learn/turn-it-into-answers.md) writes these models one by one.
 
-## How Phlo does it
+## How phlo does it
 
 Loads write to the schema `raw`, which is your bronze. Silver and gold are SQL models. Each is a file, and folders keep the stages apart:
 
@@ -93,4 +93,4 @@ In Observatory, the **Map** page shows which table each one is built from.
 
 - [ETL and ELT](etl-and-elt.md)
 - [Star schemas](star-schemas.md) for the shape of the gold tables
-- [Transform with dbt](../guides/transform-with-dbt.md) or [with Phlo Transform](../guides/transform-with-phlo-transform.md) to write the models
+- [Transform with dbt](../guides/transform-with-dbt.md) or [with phlo-transform](../guides/transform-with-phlo-transform.md) to write the models

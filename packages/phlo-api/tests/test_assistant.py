@@ -1441,7 +1441,7 @@ def test_a_question_waits_for_a_person_once_the_chat_saw_rows(
 
 
 @pytest.mark.parametrize(
-    "question", ["How does Phlo load an API?", "What does phlo_dlt take?", "phlohouse docs"]
+    "question", ["How does phlo load an API?", "What does phlo_dlt take?", "phlohouse docs"]
 )
 def test_what_phlo_can_do_is_never_looked_up_on_the_web(
     ask: Callable[..., Any], question: str

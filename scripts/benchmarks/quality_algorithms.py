@@ -4,7 +4,7 @@ Run with the repository's locked development environment. The baseline must
 include #1095. Fixture generation and imports are outside the timed operation;
 peak RSS includes imports and the whole operation (Linux ru_maxrss). Merge
 measures real key preparation/deletion expressions with a no-I/O transaction,
-not catalog, network or object-store performance.
+not catalogue, network or object-store performance.
 """
 
 from __future__ import annotations

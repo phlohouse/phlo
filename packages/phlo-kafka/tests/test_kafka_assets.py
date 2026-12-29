@@ -339,9 +339,9 @@ def test_ingest_batch_stage_failure_marks_checkpoint_failed() -> None:
     store = RecordingStore()
 
     def stager(checkpoint_id: str, records: list[dict]) -> dict:
-        raise RuntimeError("catalog unreachable")
+        raise RuntimeError("catalogue unreachable")
 
-    with pytest.raises(RuntimeError, match="catalog unreachable"):
+    with pytest.raises(RuntimeError, match="catalogue unreachable"):
         ingest_batch(
             config=_config(),
             records=[{"event_id": "e1", "count": 1}],
@@ -352,7 +352,7 @@ def test_ingest_batch_stage_failure_marks_checkpoint_failed() -> None:
             stager=stager,
             known_fields={"event_id": "string", "count": "int"},
         )
-    assert ("fail", "stage failed: catalog unreachable") in store.transitions
+    assert ("fail", "stage failed: catalogue unreachable") in store.transitions
 
 
 def test_ingest_batch_schema_violation_dead_letters_and_retains_offsets() -> None:
@@ -440,7 +440,7 @@ def test_consumer_registration_requires_unique_key() -> None:
 
 
 def test_consumer_registration_requires_a_namespaced_destination() -> None:
-    """A bare table name fails at definition time, not as a catalog error mid-run."""
+    """A bare table name fails at definition time, not as a catalogue error mid-run."""
     clear_kafka_assets()
     with pytest.raises(PhloConfigError, match="names no namespace"):
         phlo_kafka_consumer(
@@ -568,7 +568,7 @@ def test_asset_scopes_promotion_and_retries_without_committing_offsets(monkeypat
         def promote_candidates(self, *, namespace, release_id, tables=None):
             assert namespace == "pipeline-run-cp-0" and release_id == "cp-0"
             if self.outcome == "error":
-                raise RuntimeError("catalog unavailable")
+                raise RuntimeError("catalogue unavailable")
             if self.outcome == "empty":
                 return []
             receipts = []

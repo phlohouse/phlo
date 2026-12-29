@@ -35,7 +35,7 @@ def object_store_url(bucket: str, *parts: str, scheme: str = "s3") -> str:
 
 
 def default_object_store_layout(*, bucket: str = "lake") -> ObjectStoreLayout:
-    """Return Phlo's default lakehouse object-store layout."""
+    """Return phlo's default lakehouse object-store layout."""
     return ObjectStoreLayout(bucket=bucket)
 
 

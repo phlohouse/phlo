@@ -4,7 +4,7 @@
 - phlo-api: `/api/v1/action-availability` also covers signing and the staging actions, and `/api/v1/wap/runs` gives the tables and the part of a run
 
 ### Fixed
-- phlo-api: bringing staging live no longer fails when the project is mounted twice, as it is in the containers that Phlo makes
+- phlo-api: bringing staging live no longer fails when the project is mounted twice, as it is in the containers that phlo makes
 - phlo-api: a branch lists only the tables that it changed itself, and not those that changed on main since
 - phlo-api: a branch that was merged no longer looks as if it still has to be, and a rebase no longer repeats what was merged
 - phlo-api: a run that someone approved or rejected stops asking for it right away

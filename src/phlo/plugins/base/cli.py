@@ -1,6 +1,6 @@
 """CLI command plugin classes.
 
-This module defines plugin types for extending the Phlo CLI.
+This module defines plugin types for extending the phlo CLI.
 """
 
 from __future__ import annotations

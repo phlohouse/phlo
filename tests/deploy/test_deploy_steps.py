@@ -264,9 +264,9 @@ Loaded 1 asset
   orchestrator: release_runs
   services: start worker
 v1 did not go live:
-v1 cannot reach the lake
+v1 cannot reach the lakehouse
 Returning to v2 failed as well, so no run starts now:
-v2 cannot reach the lake
+v2 cannot reach the lakehouse
 hint: fix what it names, then run phlo deploy --back
 {
   "target": {

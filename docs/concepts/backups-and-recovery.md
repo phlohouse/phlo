@@ -42,7 +42,7 @@ If you load the customers again from the source, everything seems fine. But 442.
 
 Make this list for your own tables. The ones that say "no" decide how often you need a backup.
 
-## How Phlo does it
+## How phlo does it
 
 A backup holds everything that belongs together: the tables, the databases, the settings and the secrets.
 
@@ -55,7 +55,7 @@ The first makes one now. The second makes one every night at 02:00. Both work on
 
 To send each backup to a bucket somewhere else, add `backup.remote` to `phlo.yaml`. To be able to go back to any minute between two backups, turn on point in time recovery with `phlo backup pitr enable`. [Back up and restore](../guides/back-up-and-restore.md) explains both.
 
-If your tables are in your own cloud bucket, a Phlo backup does not contain their files. Turn on versioning in the bucket.
+If your tables are in your own cloud bucket, a phlo backup does not contain their files. Turn on versioning in the bucket.
 
 ## A backup you have not tried is a hope
 

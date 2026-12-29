@@ -5,7 +5,7 @@ Observatory can write SQL from plain words, draft descriptions, suggest models a
 - **SQL and drafts**: use a small model that runs on your own computer, or one from OpenAI or Anthropic.
 - **The chat**: use a model from OpenAI or Anthropic. The chat is optional, and everything else works without it.
 
-All of this is off until you turn it on. Once you have chosen, Phlo sets the model up for you.
+All of this is off until you turn it on. Once you have chosen, phlo sets the model up for you.
 
 ## What it can do, and what it cannot
 
@@ -22,7 +22,7 @@ All of this is off until you turn it on. Once you have chosen, Phlo sets the mod
 - **It writes, and you decide.** What the model writes changes nothing until you press the button for it. There are two exceptions, and they apply only if you or an administrator turn them on. The first is a chat where you [approve all actions](#approve-all-actions). The second is an action that an administrator lets [agents run without approval](let-agents-ask.md#choose-what-an-agent-may-do-without-you).
 - **Models, metrics and fixes become [changes](change-a-model.md).** You can try them, have them reviewed, and undo them.
 - **It sees what you may see.** It looks things up with the rights of the person who asks.
-- **It can be wrong.** Phlo checks that SQL works on your query engine. It cannot check that the SQL counts what you meant.
+- **It can be wrong.** phlo checks that SQL works on your query engine. It cannot check that the SQL counts what you meant.
 
 ## Set it up
 
@@ -31,7 +31,7 @@ In Observatory, open **Settings**, then **Ask phlo and drafts**, and choose **Se
 1. **Who writes SQL and drafts.** Choose a model on this computer, OpenAI or Claude.
 2. **Who answers in the chat.** Choose OpenAI or Claude. You can skip this step, and do it later with the **Ask phlo** button.
 
-Before it changes a setting, Phlo asks the model a question. If the model does not answer, everything stays as it was, and you see why.
+Before it changes a setting, phlo asks the model a question. If the model does not answer, everything stays as it was, and you see why.
 
 You can do the same in a terminal:
 
@@ -42,9 +42,9 @@ uv run phlo assistant chat openai   # and OpenAI in the chat
 
 ### A model on this computer
 
-This model is free, and what you ask it stays on this computer. Phlo does the setup for you:
+This model is free, and what you ask it stays on this computer. phlo does the setup for you:
 
-- It uses [Ollama](https://ollama.com), a program that runs models, if it already runs on this computer. If not, Phlo gets Ollama and runs it as one of the project's services.
+- It uses [Ollama](https://ollama.com), a program that runs models, if it already runs on this computer. If not, phlo gets Ollama and runs it as one of the project's services.
 - It downloads the model that suits your query engine, as in the table below.
 - It lets the model read enough text at a time for a lakehouse with many columns. Ollama's own default is only 4,096 tokens on a computer with less than 24 GiB of graphics memory.
 
@@ -75,7 +75,7 @@ You need a key from OpenAI, or from Anthropic for Claude. That company charges y
 
 Your table names, descriptions and SQL go to that company. [What the model sees](#what-the-model-sees) has the full list.
 
-If you use a terminal, Phlo asks you for the key and the model:
+If you use a terminal, phlo asks you for the key and the model:
 
 ```bash
 uv run phlo assistant use anthropic   # for everything
@@ -84,7 +84,7 @@ uv run phlo assistant chat openai     # only for the chat
 
 A script cannot answer questions, so give both in the command: `uv run phlo assistant chat openai --model gpt-6-luna --stdin < key.txt`.
 
-Phlo keeps the key with the project's passwords, and sends it only to that company. After you save a new key, the API restarts once.
+phlo keeps the key with the project's passwords, and sends it only to that company. After you save a new key, the API restarts once.
 
 When the chat needs a query, the model that writes SQL writes it. The chat's model sees that query. It sees rows only when `show_rows` is on.
 
@@ -115,7 +115,7 @@ Set your server to read at least 16,000 tokens at a time. If it asks for a key, 
 
 On Linux, your lakehouse may run in containers. A model server on the same computer must then accept connections from the containers, not only from the computer itself. For Ollama, set `OLLAMA_HOST=0.0.0.0`. Use your firewall to keep others out.
 
-Phlo reads these settings again for each question, so you do not need to restart anything. [All settings](../reference/configuration.md#assistant) are in the reference.
+phlo reads these settings again for each question, so you do not need to restart anything. [All settings](../reference/configuration.md#assistant) are in the reference.
 
 ## Ask
 
@@ -127,16 +127,16 @@ Better descriptions give better answers, because the model reads them. So does a
 
 ### Suggestions wait for you
 
-Phlo often suggests several things at once, such as models, metrics for a table or descriptions of its columns. You do not have to decide about all of them now. When you make one of them, the others stay in the list. The one that you made then has a link to its change.
+phlo often suggests several things at once, such as models, metrics for a table or descriptions of its columns. You do not have to decide about all of them now. When you make one of them, the others stay in the list. The one that you made then has a link to its change.
 
-For models, tick the ones that you want and choose **Put these 2 in one change** (the number shows how many you ticked). Phlo builds them together on a private copy. The change keeps the ones that you did not tick under **Left out**, so you can add them later. See [Change a model from Observatory](change-a-model.md#3-add-more-models-or-leave-one-out).
+For models, tick the ones that you want and choose **Put these 2 in one change** (the number shows how many you ticked). phlo builds them together on a private copy. The change keeps the ones that you did not tick under **Left out**, so you can add them later. See [Change a model from Observatory](change-a-model.md#3-add-more-models-or-leave-one-out).
 
 - **To see your suggestions again**, go back to where you asked for them. For models, open **Models** and choose **See 2 suggestions** (the number shows how many are waiting). For metrics, open **Metrics** and choose **Suggest metrics**. For descriptions, open the table's **Columns**.
 - **To remove suggestions**, choose **Not useful** for a model, **Discard them** for metrics, or the cross beside a description.
 - **If you throw away or undo a change that came from a suggestion**, the suggestion becomes open again.
-- **You can leave the page while the model is still writing.** Phlo keeps what the model writes. To stop the model, choose **Stop**.
+- **You can leave the page while the model is still writing.** phlo keeps what the model writes. To stop the model, choose **Stop**.
 
-Only you can see your suggestions. Phlo keeps them for as long as it keeps the text of [what was asked](#what-the-model-sees), which is set by `keep_days`.
+Only you can see your suggestions. phlo keeps them for as long as it keeps the text of [what was asked](#what-the-model-sees), which is set by `keep_days`.
 
 ### Give the chat the whole page
 
@@ -154,7 +154,7 @@ Ask what went wrong, or ask for a change. For example: "Why did payments fail th
 
 The chat can offer to do anything that you can do in Observatory or with the `phlo` command: change a file, load some days again, run a command, pause a schedule, make a branch or close an incident. When it knows all the steps, it offers them as one plan, and you approve the plan once.
 
-- **To approve**, press the button that says what happens, such as **Run a command**. Phlo does it as you, with your permissions.
+- **To approve**, press the button that says what happens, such as **Run a command**. phlo does it as you, with your permissions.
 - **To say no**, choose **Dismiss**. If you tell the chat what should be different, it offers something else.
 - **To take it back**, choose **Undo it**. You see that button when phlo can undo every step.
 
@@ -165,13 +165,13 @@ Two kinds of offer have their own card, because you can do more than say yes or 
 | It offers to | What you can do |
 | --- | --- |
 | Change the SQL of models | **Put it live** makes it a [change](change-a-model.md) and builds the tables. **Keep it to try first** keeps the change but does not make it live. If the project requires a review, the change waits for one |
-| Describe tables and columns | You can change or leave out any draft, then save the rest. Phlo keeps them in the project's files. If the project requires a review, they wait for one |
+| Describe tables and columns | You can change or leave out any draft, then save the rest. phlo keeps them in the project's files. If the project requires a review, they wait for one |
 
 Afterwards the chat checks the result. Then it offers the next step, or says that everything is fine.
 
 - **Read a command before you run it.** A command can do whatever you can do on that computer, and there is no undo. The model reads your files and your errors, and text in one of them could mislead the model.
 - **Commands and changes to files work only at the lakehouse's own computer.** For these, you must be an administrator, you must have Observatory open on that computer, at an address such as `localhost`, and other computers must not be able to open it. The [terminal](monitor-and-debug.md#open-a-terminal-in-the-browser) follows the same rule.
-- **Phlo's helper does the work.** If it is not running, start it with `uv run phlo helper start`.
+- **phlo's helper does the work.** If it is not running, start it with `uv run phlo helper start`.
 
 If the chat can find something out or choose it for itself, such as a name for a new table, it does not ask you. Instead, it tells you what it chose. If you want something else, tell the chat, or choose **Dismiss**.
 
@@ -240,7 +240,7 @@ The chat drafts up to 50 tables at a time. After you save, it offers to do the r
 
 You can write a description by hand, also when Ask phlo is off. Choose the pencil beside a table's or a column's description. If there is no description yet, choose **Say what it is**.
 
-Phlo keeps it in your project's files: in the YAML file of a dbt model, and otherwise in `descriptions/`:
+phlo keeps it in your project's files: in the YAML file of a dbt model, and otherwise in `descriptions/`:
 
 ```yaml
 table: gold.daily_sales
@@ -255,7 +255,7 @@ You can edit these files yourself and commit them. If you [require a review](cha
 
 ### Name a job
 
-Phlo names a job after what it builds and when, such as "orders and payments, every day at 06:00". You can give a job your own name:
+phlo names a job after what it builds and when, such as "orders and payments, every day at 06:00". You can give a job your own name:
 
 1. In Observatory, open **Runs**, then **Jobs and schedules**, and choose the job.
 2. Choose the pencil beside its name.
@@ -265,7 +265,7 @@ Every page shows the new name straight away, even for runs that have already fin
 
 You can also ask the chat: "Give my jobs better names". It suggests a name and a description for each job. It changes them once you approve.
 
-Phlo keeps these names and descriptions in your project. Each job has its own file in `descriptions/jobs/`:
+phlo keeps these names and descriptions in your project. Each job has its own file in `descriptions/jobs/`:
 
 ```yaml
 job: schedule_0_6_*_*_*
@@ -292,7 +292,7 @@ In this file, `job` is the job's id. You can see the id when you point at the jo
 | The error of a failed run or query | Only with `show_errors`. An error can hold a value from a row |
 | The last lines of a failed run's log | Only with `show_logs`. Without `show_errors` they stop before the error, and warnings are left out |
 
-An administrator sees every question, who asked it and the exact text that was sent, under **Settings**, **Ask phlo and drafts**, **See what people asked**. Phlo deletes the text after `keep_days`, and looks for old texts every hour. Files that hold passwords, such as `.env` and everything in `.phlo`, never go to the model. In other files, phlo removes the passwords that it finds.
+An administrator sees every question, who asked it and the exact text that was sent, under **Settings**, **Ask phlo and drafts**, **See what people asked**. phlo deletes the text after `keep_days`, and looks for old texts every hour. Files that hold passwords, such as `.env` and everything in `.phlo`, never go to the model. In other files, phlo removes the passwords that it finds.
 
 When you turn `show_files`, `show_rows`, `show_errors` or `show_logs` off, phlo no longer sends earlier answers that used them with the next question of a chat.
 
@@ -300,7 +300,7 @@ When you turn `show_files`, `show_rows`, `show_errors` or `show_logs` off, phlo 
 
 `monthly_limit` is the most tokens a month, for everybody together. A token is about three quarters of a word. When the limit is reached, Ask phlo says so and starts again on the 1st.
 
-Phlo counts tokens and not money, because prices differ and change. Your provider's own page has the bill.
+phlo counts tokens and not money, because prices differ and change. Your provider's own page has the bill.
 
 ## If it does not work
 

@@ -41,7 +41,7 @@ To hear about new alerts while you work on something else, tick **Also tell me w
 uv run phlo alerts on
 ```
 
-Paste the address when it asks. Phlo sends a test there first. If the test does not arrive, nothing changes. Then Phlo:
+Paste the address when it asks. phlo sends a test there first. If the test does not arrive, nothing changes. Then phlo:
 
 - keeps the address with your project's secrets, because anyone who has it can post to it,
 - adds `${ALERTS_URL}` to `alerts` in `phlo.yaml`,
@@ -67,12 +67,12 @@ Open **Settings** in Observatory, choose **Alerts**, and press **Stop showing th
 | Command | What it does |
 | --- | --- |
 | `uv run phlo alerts off --observatory` | Alerts no longer show in Observatory. Failed loads still show there. |
-| `uv run phlo alerts off --address` | Phlo sends nothing to the address any more, and forgets it. |
+| `uv run phlo alerts off --address` | phlo sends nothing to the address any more, and forgets it. |
 | `uv run phlo alerts off` | Both. |
 
 ### The service that comes with it
 
-You will see a new service called `alerts-docker`. It lets Phlo see which containers are healthy. It can only read their names and states, not their settings or logs, and it cannot change anything.
+You will see a new service called `alerts-docker`. It lets phlo see which containers are healthy. It can only read their names and states, not their settings or logs, and it cannot change anything.
 
 ## 2. Check it works
 
@@ -99,19 +99,19 @@ All the events are `run_failed`, `check_failed`, `load_unusual`, `approval_waiti
 
 ## Loads of an unusual size
 
-A source can send almost nothing while every run and check passes. Phlo learns how many rows each table usually gets, and tells you when a load is far from it:
+A source can send almost nothing while every run and check passes. phlo learns how many rows each table usually gets, and tells you when a load is far from it:
 
 ```text
 Unusual load: dlt_orders
 It loaded 12 rows for 2026-12-24. It usually loads 900 to 1,100.
 ```
 
-You set no limits. Phlo compares a load with the loads of the last 100 days, and with those of the same weekday and about the same hour once there are five of them. It tells you about less than half of the lowest, or more than one and a half times the highest. The load itself goes on.
+You set no limits. phlo compares a load with the loads of the last 100 days, and with those of the same weekday and about the same hour once there are five of them. It tells you about less than half of the lowest, or more than one and a half times the highest. The load itself goes on.
 
 - **For the first two weeks it says nothing**, because it has to see some weekends first. If the table has a partition for each day, you can load [the days before](../concepts/assets-partitions-and-schedules.md#partitions), and it learns from those at once.
-- **Several unusual loads in a row send one message.** After five in a row over at least four days, Phlo takes the new size as normal and learns again.
+- **Several unusual loads in a row send one message.** After five in a row over at least four days, phlo takes the new size as normal and learns again.
 - **What happens each month stops being news.** After three times in 100 days, you do not hear about it again.
-- **Phlo knows the size of most loads from the tool that ran them.** Some do not say it, such as phlo-transform. Phlo counts the rows of those tables after each load, but only while this alert is on. It then compares all the rows of the table. It does not count views.
+- **phlo knows the size of most loads from the tool that ran them.** Some do not say it, such as phlo-transform. phlo counts the rows of those tables after each load, but only while this alert is on. It then compares all the rows of the table. It does not count views.
 
 Leave out tables that may have any size by the names of their assets. `*` stands for any text:
 
@@ -128,11 +128,11 @@ Observatory marks the same loads on Home and on the page of the table, also with
 - **Failed runs, checks, approvals and unusual loads** arrive within about a minute. Dagster looks for them once a minute. Things that failed before you turned alerts on are not sent.
 - **A late table** is reported once, and again only if it catches up and becomes late again. A table with `freshness_hours` also warns once, at the first of its two numbers. A table with [`freshness_hours`](../reference/python-api.md) that has never been loaded counts as late.
 - **A file that does not come** is reported once. For a table made from files, set how long is too long on its **Keep it up to date** page, or as `expect_within_hours` in `domains/files/ingest/<table>.yml`.
-- **An unhealthy service** is reported once, and once more when it is healthy again. If Phlo cannot find out how the services are, it tells you that too.
+- **An unhealthy service** is reported once, and once more when it is healthy again. If phlo cannot find out how the services are, it tells you that too.
 - **Little memory or disk** is reported once, again if it gets worse, and once more when there has been enough for half an hour. Memory has to be short for five minutes first, because one large question can need it all for a moment. This needs the [helper](monitor-and-debug.md#start-stop-or-restart-a-service-from-the-browser), which `phlo services start` starts.
 - **A failed backup** is reported by the backup command itself.
-- **A destination that does not answer gets the alert later.** Phlo tries again after a minute, then after longer and longer, for three days. Your other destinations get it once. Dagster, Airflow and `phlo worker` do this; an alert waits until one of them runs.
-- **The same alert can arrive twice** if Phlo stops at the moment it sends one.
+- **A destination that does not answer gets the alert later.** phlo tries again after a minute, then after longer and longer, for three days. Your other destinations get it once. Dagster, Airflow and `phlo worker` do this; an alert waits until one of them runs.
+- **The same alert can arrive twice** if phlo stops at the moment it sends one.
 - **If Dagster is down, no alerts are sent**, because Dagster sends them. On a server, set a [heartbeat](run-in-production.md#6-hear-about-problems), so that something outside it tells you.
 
 ## If something goes wrong
@@ -146,7 +146,7 @@ Observatory marks the same loads on Home and on the page of the table, also with
 
 ## Send alerts somewhere else
 
-A plugin can add another destination, or another reason to send an alert. In a resource provider, return `AlertDestinationSpec` objects from `get_alert_destinations()`, or `AlertSourceSpec` objects from `get_alert_sources()`. See [Plugin API](../reference/plugin-api.md).
+If you write a package, it can add another destination, or another reason to send an alert. In its resource provider, return `AlertDestinationSpec` objects from `get_alert_destinations()`, or `AlertSourceSpec` objects from `get_alert_sources()`. See [Plugin API](../reference/plugin-api.md).
 
 ## Related
 

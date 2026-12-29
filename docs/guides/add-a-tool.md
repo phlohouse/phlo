@@ -14,7 +14,7 @@ To stop a tool for a while and keep it, use **Lakehouse**, then **Services**. Se
 
 ### On a puddle
 
-A puddle runs without Docker, and most tools need it. When you add one, that tool runs in a container and everything else stays as it is. So you need Docker or Podman from then on, but only for that tool. Without either, Phlo says so and changes nothing.
+A puddle runs without Docker, and most tools need it. When you add one, that tool runs in a container and everything else stays as it is. So you need Docker or Podman from then on, but only for that tool. Without either, phlo says so and changes nothing.
 
 Superset, notebooks, ClickHouse, ClickStack, Kafka, pgweb, phlo-observe and PostgREST work this way. A few tools do not work on a puddle, and the list says why for each. OpenMetadata, for example, gets its tables from Nessie, and a puddle has no Nessie. [Move the project](move-between-stacks.md) to a lake to use those.
 
@@ -22,7 +22,7 @@ Superset, notebooks, ClickHouse, ClickStack, Kafka, pgweb, phlo-observe and Post
 
 Some tools are just a package, and your pipelines do the work. These are Airbyte, Fivetran, Files, Sling, Snowflake, BigQuery, Databricks, OpenTelemetry and the MCP server. They need no Docker and work on every stack.
 
-You add and remove them with the same commands and on the same page. Adding one puts its package in `pyproject.toml` and restarts anything that reads the project's packages. Phlo then tells you which guide explains how to use it.
+You add and remove them with the same commands and on the same page. Adding one puts its package in `pyproject.toml` and restarts anything that reads the project's packages. phlo then tells you which guide explains how to use it.
 
 ### What is not on the list
 
@@ -49,11 +49,11 @@ This changes nothing. It tells you what you will see and what to do after you ad
 
 - the services that start, and those that start again
 - the packages that the project gets
-- the passwords that Phlo makes
+- the passwords that phlo makes
 - the settings that only you can fill in
 - a port that another program already uses
 
-The first check of a tool that is not installed can take a minute, because Phlo has to download its package to read it. Your project does not get the package yet.
+The first check of a tool that is not installed can take a minute, because phlo has to download its package to read it. Your project does not get the package yet.
 
 ## 3. Add it
 
@@ -61,9 +61,9 @@ The first check of a tool that is not installed can take a minute, because Phlo 
 uv run phlo services add superset
 ```
 
-Phlo starts only what is new, and then tells you what to do first. Some tools are not much use without another one, so Phlo adds that one too. Grafana, for example, brings Prometheus, Loki and Alloy, because it shows what they collect. Your other services keep running, except those the check named.
+phlo starts only what is new, and then tells you what to do first. Some tools are not much use without another one, so phlo adds that one too. Grafana, for example, brings Prometheus, Loki and Alloy, because it shows what they collect. Your other services keep running, except those the check named.
 
-If the tool does not start, Phlo shows the last lines of its log and puts everything back: files, packages and containers. A tool that is only slow stays, with a warning after five minutes.
+If the tool does not start, phlo shows the last lines of its log and puts everything back: files, packages and containers. A tool that is only slow stays, with a warning after five minutes.
 
 ## Remove it
 
@@ -74,7 +74,7 @@ uv run phlo services remove superset
 
 What needs the tool goes with it, and so do helpers that only it used. The check names them. The data of the tool stays on the disk, and is back when you add the tool again. The package stays in the project too.
 
-If the tool is just a package, removing it does take the package out of the project. Pipelines that use it will stop working, so change them first. If another package brought it in, it stays, and Phlo tells you.
+If the tool is just a package, removing it does take the package out of the project. Pipelines that use it will stop working, so change them first. If another package brought it in, it stays, and phlo tells you.
 
 To delete that data as well, first remove the tool, then run `uv run phlo storage show`. It lists the data under a name that starts with `leftover:`, such as `leftover:superset-home`. To delete it for good, run `uv run phlo storage clear` followed by that name.
 

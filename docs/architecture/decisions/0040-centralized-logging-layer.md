@@ -8,7 +8,7 @@ Amended (2026-12-24): each log record still goes to the hook bus and is now also
 
 ## Context
 
-Phlo logs are currently emitted via a mix of stdlib logging, Dagster
+phlo logs are currently emitted via a mix of stdlib logging, Dagster
 `context.log`, and ad-hoc telemetry events. Observatory uses Pino in TypeScript.
 We already ship logs to Loki via Alloy, but there is no unified logging API or
 middle layer for routing logs to additional sinks via plugins. This makes

@@ -94,7 +94,7 @@ def resolve_data_product_state_store(
     result = resolve_capability("data_product_state_store")
     if result is None:
         raise DataProductStoreResolutionError(
-            "No durable data product state store is registered. Install a provider "
+            "No durable data product state store is registered. Install a package "
             "(phlo-postgres) or set PHLO_DATA_PRODUCT_STATE_STORE=memory for the "
             "explicit test mode."
         )

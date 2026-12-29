@@ -17,13 +17,13 @@ MOMENT = datetime(2026, 1, 2, tzinfo=UTC)
 
 @pytest.mark.parametrize("ref", ["", " ", " staging", "staging ", "main"])
 def test_an_isolated_write_never_goes_to_the_live_tables(ref: str) -> None:
-    with pytest.raises(ValueError, match="candidate ref and an exact actor"):
+    with pytest.raises(ValueError, match="private copy and an exact actor"):
         IsolatedWriteSpec(ref, "loader")
 
 
 @pytest.mark.parametrize("actor", ["", " ", " loader", "loader "])
 def test_an_isolated_write_names_exactly_who_writes(actor: str) -> None:
-    with pytest.raises(ValueError, match="candidate ref and an exact actor"):
+    with pytest.raises(ValueError, match="private copy and an exact actor"):
         IsolatedWriteSpec("staging", actor)
 
 

@@ -1,7 +1,7 @@
 """Iceberg implementation of the SchemaMigrator protocol.
 
 This module provides the ``IcebergSchemaMigrator`` class which implements
-Phlo's schema migration capability for Iceberg tables. It supports detecting
+phlo's schema migration capability for Iceberg tables. It supports detecting
 schema changes, classifying their impact (safe/warning/breaking), and
 applying migrations with approval pipelines.
 
@@ -177,7 +177,7 @@ class IcebergSchemaMigrator:
                 print(f"Applied {result['applied_count']} changes")
 
     See Also:
-        Phlo capabilities system for schema migration protocols.
+        phlo capabilities system for schema migration protocols.
     """
 
     ref: str = field(default_factory=lambda: get_settings().iceberg_default_ref)
@@ -305,7 +305,7 @@ class IcebergSchemaMigrator:
         return plan
 
     def apply_plan(self, *, plan: SchemaMigrationPlan, approved: bool = False) -> dict[str, Any]:
-        """Execute a migration plan against the Iceberg catalog.
+        """Execute a migration plan against the Iceberg catalogue.
         Applies all changes in the plan using Iceberg's schema update API.
         Breaking changes require explicit approval via the ``approved`` flag.
 
@@ -322,7 +322,7 @@ class IcebergSchemaMigrator:
         Raises: ValueError when the plan contains breaking changes and ``approved`` is False,
         when Iceberg can't make a type change, when a column that would stop accepting nulls
         holds some, or when a required column is added to a table that has rows.
-        Raises: Exception when any Iceberg catalog errors during update.
+        Raises: Exception when any Iceberg catalogue errors during update.
         Example:
             Apply safe changes automatically::
 

@@ -2,7 +2,7 @@
 
 <!-- Generated from package service manifests by scripts/generate_reference_docs.py. Do not edit directly. -->
 
-Every service that a Phlo package can add to your stack, and the port to open on your computer. Your project runs only the ones it uses: `uv run phlo services status` lists them.
+Every service that a phlo package can add to your stack, and the port to open on your computer. Your project runs only the ones it uses: `uv run phlo services status` lists them.
 
 To use another port, set the variable in brackets, for example `DAGSTER_PORT: 10106` under [`env` in `phlo.yaml`](configuration.md#env), and run `uv run phlo services init` again.
 

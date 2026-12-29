@@ -34,7 +34,7 @@ TOPICS = (
     "dbt tests",
 )
 TITLE = {
-    "tutorial": "Build {topic} in Phlo",
+    "tutorial": "Build {topic} in phlo",
     "interview": "Inside the team behind {topic}",
     "demo": "{topic} in five minutes",
 }

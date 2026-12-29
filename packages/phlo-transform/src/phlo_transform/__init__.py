@@ -1,9 +1,9 @@
-"""Phlo Transform integration for Phlo.
+"""phlo-transform integration for phlo.
 
 Provides the ``transform`` asset and transformation providers, the
-``phlo transform`` CLI, and typed access to a Phlo Transform workspace. The
+``phlo transform`` CLI, and typed access to a phlo-transform workspace. The
 Rust engine is the source of truth for compilation, planning, execution, and
-tests; this package adapts its JSON reports to Phlo capability specs.
+tests; this package adapts its JSON reports to phlo capability specs.
 """
 
 from __future__ import annotations

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Check that every container image Phlo runs or builds from ships for amd64 and arm64.
+"""Check that every container image phlo runs or builds from ships for amd64 and arm64.
 
-Phlo supports Linux on x86-64 and arm64, which covers macOS on Apple Silicon
+phlo supports Linux on x86-64 and arm64, which covers macOS on Apple Silicon
 through Colima, Docker Desktop or Podman machines. Any vendor runtime image in a
-package service file, or any base image in a Phlo Dockerfile, that lacks one of
+package service file, or any base image in a phlo Dockerfile, that lacks one of
 those architectures silently breaks a stack on that host (or runs it under
 emulation). This check reads each reference's manifest list from its registry
 and fails when a required platform is missing.
@@ -60,7 +60,7 @@ def prebuilt_service_images(root: Path) -> dict[str, list[str]]:
 
     Images built here (services with a ``build`` block) are published for both
     architectures by build-service-images.yml; everything else, vendor images and
-    images from sibling Phlo repositories alike, must already ship both.
+    images from sibling phlo repositories alike, must already ship both.
     """
     found: dict[str, list[str]] = {}
     for service_file in sorted((root / "packages").glob("*/src/**/*.yaml")):

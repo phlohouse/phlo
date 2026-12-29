@@ -16,7 +16,7 @@ def _register_platform_tools(
     @mcp.tool()
     @trace_tool
     def get_platform_health() -> dict[str, Any]:
-        """Get Phlo platform observability health from phlo-api."""
+        """Get phlo platform observability health from phlo-api."""
         with tracer.start_as_current_span("phlo.observability.health"):
             payload = client.get_platform_health()
             return {"api_base_url": client.api_base_url, "payload": payload}
@@ -24,7 +24,7 @@ def _register_platform_tools(
     @mcp.tool()
     @trace_tool
     def list_plugins() -> dict[str, Any]:
-        """List installed Phlo plugins through phlo-api."""
+        """List installed phlo plugins through phlo-api."""
         payload = client.get_plugins()
         return {"api_base_url": client.api_base_url, "payload": payload}
 

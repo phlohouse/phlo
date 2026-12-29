@@ -1,1 +1,1 @@
-"""Pipelines discovered by Phlo."""
+"""Pipelines discovered by phlo."""

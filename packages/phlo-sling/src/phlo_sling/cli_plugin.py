@@ -17,6 +17,6 @@ SlingCliPlugin = cli_command_plugin_class(
     name="sling",
     version="0.1.0",
     plugin_api=">=1.0,<2",
-    description="Sling replication CLI commands for Phlo",
+    description="Sling replication CLI commands for phlo",
     commands=[sling_group],
 )

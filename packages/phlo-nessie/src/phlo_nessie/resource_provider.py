@@ -1,7 +1,7 @@
 """Capability provider for Nessie catalog/versioning resources.
 
-This module exposes Nessie as a capability-native provider within the Phlo
-plugin system. It registers Nessie resources, catalogs, and catalog scanners
+This module exposes Nessie as a capability-native provider within the phlo
+plugin system. It registers Nessie resources, catalogues, and catalogue scanners
 for discovery by other components.
 
 Example:
@@ -72,7 +72,7 @@ class NessieResourceProvider(ResourceProviderPlugin):
         return [EvidenceProfileContributionSpec(name="nessie.catalog", provider=contribution)]
 
     def get_event_sources(self) -> list[EventSourceSpec]:
-        """Declare Nessie as the ``nessie`` event source, unless another catalog holds the tables."""
+        """Declare Nessie as the ``nessie`` event source, unless another catalogue holds the tables."""
         from phlo.capabilities.resolver import configured_capability_name
 
         if configured_capability_name("catalog") not in {None, "nessie"}:
@@ -112,8 +112,8 @@ class NessieResourceProvider(ResourceProviderPlugin):
         ]
 
     """Expose Nessie as a capability-native catalog/versioning provider.
-    This plugin registers Nessie with the Phlo capability system, exposing
-    it as a catalog, catalog scanner, and versioning resource for other
+    This plugin registers Nessie with the phlo capability system, exposing
+    it as a catalogue, catalogue scanner, and versioning resource for other
     components to discover and use.
 
     Example:
@@ -129,7 +129,7 @@ class NessieResourceProvider(ResourceProviderPlugin):
             name="nessie",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="Versioned catalog provider with branch and merge support",
+            description="Versioned catalogue provider with branch and merge support",
         )
 
     def get_resources(self) -> list[ResourceSpec]:
@@ -137,7 +137,7 @@ class NessieResourceProvider(ResourceProviderPlugin):
         return [ResourceSpec(name="catalog_versioning", resource=NessieResource())]
 
     def get_catalogs(self) -> list[CatalogSpec]:
-        """Expose Nessie as a catalog capability."""
+        """Expose Nessie as a catalogue capability."""
         support = CapabilitySupport(
             supports_refs=True,
             supports_snapshots=False,

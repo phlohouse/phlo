@@ -2,7 +2,7 @@
 
 Notebook files never hold outputs, so results stay out of commits. The last
 output of each cell is kept here instead, under ``<project>/.phlo`` (ignored
-by git in every Phlo project), so reopening a notebook shows its results. Each
+by git in every phlo project), so reopening a notebook shows its results. Each
 output records the hash of the source that produced it, so the page can say
 when a cell changed since it last ran. Outputs expire after a retention period
 and each notebook's outputs are capped in size, oldest dropped first.

@@ -15,10 +15,10 @@ private folder it owns:
   signed by that CA (the CA key is thrown away once it has signed);
 * ``server/password.db``: PBKDF2 hashes of the passwords, never the passwords;
 * ``server/access-control.json`` and ``server/targets``: each environment's
-  identity may only read its own catalog, pinned to the environment's ref.
+  identity may only read its own catalogue, pinned to the environment's ref.
 
-The preview container copies ``server/`` and derives the catalogs. Nothing is
-made unless ``PHLO_V1_PREVIEW_STATE_DIR`` and the catalog map are set.
+The preview container copies ``server/`` and derives the catalogues. Nothing is
+made unless ``PHLO_V1_PREVIEW_STATE_DIR`` and the catalogue map are set.
 """
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ _RENEW_SECONDS = 30 * 24 * 3600
 def _mapping(raw: str) -> dict[str, dict[str, str]]:
     mapping = json.loads(raw)
     if not isinstance(mapping, dict) or not mapping:
-        raise ValueError("the preview catalog map is empty")
+        raise ValueError("the preview catalogue map is empty")
     for env, target in mapping.items():
         if (
             not isinstance(env, str)
@@ -60,9 +60,9 @@ def _mapping(raw: str) -> dict[str, dict[str, str]]:
             or not _CATALOG.fullmatch(str(target["catalog"]))
             or not _REF.fullmatch(str(target["nessie_ref"]))
         ):
-            raise ValueError(f"the preview catalog map entry for {env!r} is invalid")
+            raise ValueError(f"the preview catalogue map entry for {env!r} is invalid")
     if len({target["catalog"] for target in mapping.values()}) != len(mapping):
-        raise ValueError("each environment needs its own preview catalog")
+        raise ValueError("each environment needs its own preview catalogue")
     return mapping
 
 

@@ -1,7 +1,7 @@
 """Gather the configured retention policies: asset declarations plus ``phlo.yaml``.
 
 Ingestion decorators and dbt models record a ``phlo/retention`` entry in their
-asset metadata; ``phlo.yaml`` can name tables Phlo did not create. Nothing
+asset metadata; ``phlo.yaml`` can name tables phlo did not create. Nothing
 configured means an empty list, and nothing is ever deleted.
 """
 

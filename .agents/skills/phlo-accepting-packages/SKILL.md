@@ -1,6 +1,6 @@
 ---
 name: phlo-accepting-packages
-description: "Validates installed Phlo wheels, provider discovery, generated projects, and staged candidates. Use for packaging changes or pre-release artifact acceptance."
+description: "Validates installed phlo wheels, provider discovery, generated projects, and staged candidates. Use for packaging changes or pre-release artifact acceptance."
 ---
 
 # Accept installed packages

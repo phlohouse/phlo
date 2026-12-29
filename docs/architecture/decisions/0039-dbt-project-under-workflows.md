@@ -6,7 +6,7 @@
 
 ## Context
 
-Phlo currently keeps dbt projects in `transforms/dbt`, while Python workflows live under
+phlo currently keeps dbt projects in `transforms/dbt`, while Python workflows live under
 `workflows/`. This split adds mental overhead in early-stage projects and makes it easy to lose
 context when switching between ingestion/quality assets and transformations. We also want to align
 with the repo convention that project-specific assets live under `workflows/`.

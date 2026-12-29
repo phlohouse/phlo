@@ -1,1 +1,1 @@
-"""Draws the reports of a Phlo project with QueryMD."""
+"""Draws the reports of a phlo project with QueryMD."""

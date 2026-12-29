@@ -472,7 +472,7 @@ def test_phlo_service_inventory_unwraps_result_before_rendering(tmp_path, monkey
 
 
 def test_native_json_document_is_not_unwrapped(tmp_path, monkeypatch):
-    """Compose YAML loaded through Python is a document, not a Phlo CLI response."""
+    """Compose YAML loaded through Python is a document, not a phlo CLI response."""
     import json
 
     document = {"services": {"postgres": {"image": "postgres:16"}}}

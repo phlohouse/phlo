@@ -43,15 +43,15 @@ def settle_refusal(report: Mapping[str, Any] | None, outcome: str) -> str | None
     if report.get("strategy", "branch") != "branch":
         return "Only branch-strategy runs can be settled."
     if report.get("status") == "promoted" or report.get("merge_state") == "merged":
-        return "This run is already published."
+        return "The data of this run is already live."
     held_for = report.get("failure_reason")
     if held_for == REVIEW_REQUIRED and outcome == "not_published":
         return (
-            "This run waits for a second person to publish it, so it is known not to be "
-            "published. Delete its staging data with `phlo wap discard` if it is not wanted."
+            "This run waits for a second person to put it live, so it is known not to be "
+            "live. Delete its private copy with `phlo wap discard` if it is not wanted."
         )
     if held_for not in {OUTCOME_UNKNOWN, REVIEW_REQUIRED}:
-        return f"Phlo knows how this run stands ({held_for or report.get('status')})."
+        return f"phlo knows how this run stands ({held_for or report.get('status')})."
     return None
 
 

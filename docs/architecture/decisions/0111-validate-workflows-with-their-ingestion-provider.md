@@ -4,7 +4,7 @@
 
 Accepted (2026-12-10).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Builds on [ADR 0110](0110-files-as-a-first-class-source.md) (files as a source) and the capability rule that shared code decides from declarations, never from a package's name.
 
 ## Context

@@ -7,13 +7,13 @@ A data catalogue is a place where people look up information about tables. It an
 - Who do I ask about it?
 - Where does the data come from, and did its last checks pass?
 
-It does not hold the data in the tables, only information about each table. Phlo fills it for you with what your code already says. People then add what only they know.
+It does not hold the data in the tables, only information about each table. phlo fills it for you with what your code already says. People then add what only they know.
 
 Observatory's **Tables** page already shows much of this to the people who build the tables. Add a catalogue when people from other teams need to find tables too, when you want to agree on what words such as "revenue" mean, or when your company already uses one.
 
 ## What it looks like
 
-These pictures show Phlo Catalog, one of the two catalogues Phlo can fill. It holds the tables of the shop from the [course](../learn/index.md). You find it in Observatory on the **Catalogue** page, under **Data**.
+These pictures show phlo-catalog, one of the two catalogues phlo can fill. It holds the tables of the shop from the [course](../learn/index.md). You find it in Observatory on the **Catalogue** page, under **Data**.
 
 ### Find a table
 
@@ -25,7 +25,7 @@ Search for a word, and you get the tables that have it in their name, descriptio
 
 ### Read about it, and add what you know
 
-Each table has a page. Phlo fills in the columns, the owner named in your code, the last run, the checks, and the tables it is built from. People can add a description, owners, tags and terms:
+Each table has a page. phlo fills in the columns, the owner named in your code, the last run, the checks, and the tables it is built from. People can add a description, owners, tags and terms:
 
 ![The page of daily_sales. The last run and the checks passed, and Finance is the owner in the code. People added a description, the owner priya, the tag morning-report and the term Revenue.](../images/observatory-catalogue-table.png)
 
@@ -44,17 +44,17 @@ The **Glossary** tab lists words that your company uses, what each one means, an
 
 ![The glossary has the terms Order, Returned order and Revenue, each with its meaning. Revenue is chosen, and its two tables are listed below.](../images/observatory-catalogue-glossary.png)
 
-When Phlo sends a table again, what people wrote stays. It is only in the catalogue: the **Tables** page does not show it.
+When phlo sends a table again, what people wrote stays. It is only in the catalogue: the **Tables** page does not show it.
 
 If your project has a sign-in, everyone who may see the lakehouse can look things up here. Changing something takes the role developer or admin.
 
 ## Choose one
 
-Phlo can fill either of two catalogues:
+phlo can fill either of two catalogues:
 
-| | Phlo Catalog | OpenMetadata |
+| | phlo-catalog | OpenMetadata |
 | --- | --- | --- |
-| What it is | A small service made for Phlo, with its page in Observatory | A separate product with its own website, which can also read other databases |
+| What it is | A small service made for phlo, with its page in Observatory | A separate product with its own website, which can also read other databases |
 | Good for | A light catalogue beside your lakehouse | A large company, or one that already runs it |
 | Memory | About 250 MB | Several GB |
 | Works on | Any project with Docker and PostgreSQL: a lake, or a pond in containers | A lake, because it reads the tables from Nessie |
@@ -62,7 +62,7 @@ Phlo can fill either of two catalogues:
 
 ## Describe your tables first
 
-A catalogue is only as good as what goes into it. Phlo sends what you wrote in the load or model, for example:
+A catalogue is only as good as what goes into it. phlo sends what you wrote in the load or model, for example:
 
 ```python
 @phlo.ingest.dlt(
@@ -77,9 +77,9 @@ def orders(partition_date: str):
     ...
 ```
 
-The text in triple quotes below the function's name becomes the description. Phlo also sends the owner, which columns hold personal data, and what the table is built from.
+The text in triple quotes below the function's name becomes the description. phlo also sends the owner, which columns hold personal data, and what the table is built from.
 
-## Phlo Catalog
+## phlo-catalog
 
 Add it:
 
@@ -110,7 +110,7 @@ uv run phlo catalog export-yaml -o catalogue.yaml
 
 ### Use one that runs elsewhere
 
-If your Phlo Catalog runs somewhere else, give its address in `phlo.yaml` and store its token:
+If your phlo-catalog runs somewhere else, give its address in `phlo.yaml` and store its token:
 
 ```yaml
 env:
@@ -130,7 +130,7 @@ uv run phlo services add openmetadata
 uv run phlo openmetadata health
 ```
 
-Sign in as `admin@open-metadata.org`. This command shows the password that Phlo created:
+Sign in as `admin@open-metadata.org`. This command shows the password that phlo created:
 
 ```bash
 uv run phlo secrets get OPENMETADATA_PASSWORD

@@ -564,9 +564,9 @@ class TelemetryEventEmitter(_ContextEmitterBase):
 
 
 def _observe_correlation(correlation: HookCorrelation) -> dict[str, Any]:
-    """Map Phlo hook correlation onto observe-core's canonical keys.
+    """Map phlo hook correlation onto observe-core's canonical keys.
 
-    A hook's ``run_id`` is Phlo's logical run id, which a retry shares with the
+    A hook's ``run_id`` is phlo's logical run id, which a retry shares with the
     run it retries. Observe events belong to the physical execution, so the
     ambient run id bound inside the run wins, as the observe hook plugin does;
     otherwise a retry's logs would be filed under the run it retried.

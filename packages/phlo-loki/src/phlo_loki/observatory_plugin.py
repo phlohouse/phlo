@@ -40,7 +40,7 @@ class LokiObservatoryExtension(ObservatoryExtensionPlugin):
             name="loki",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="Observatory UI extension for logs",
+            description="Adds logs to Observatory",
         )
 
     @property

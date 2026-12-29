@@ -4,11 +4,11 @@
 
 Accepted (2026-12-08).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 
-Docker keeps container logs without limit and lets a container use all of the host's memory unless told otherwise. A Phlo stack runs on one host, so one chatty or leaking service could fill the disk or starve every other service. Only four of the 54 bundled service definitions set a memory limit and none limited its logs.
+Docker keeps container logs without limit and lets a container use all of the host's memory unless told otherwise. A phlo stack runs on one host, so one chatty or leaking service could fill the disk or starve every other service. Only four of the 54 bundled service definitions set a memory limit and none limited its logs.
 
 ## Decision
 

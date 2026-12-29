@@ -6,14 +6,14 @@ Your tables are right, but they only change when you type a command. In this cha
 
 A daily load has to know which day to load. The answer is always *yesterday*. Today is not over, and if you load it at 06:00 you get a quarter of a day that looks like a very bad one.
 
-So when you do not name a day, Phlo takes the last complete one. Days are counted in UTC until you [choose a time zone](../concepts/assets-partitions-and-schedules.md#time-zone). Try it. First let `shop.py` make up the orders of the real yesterday. Then load that day and build everything:
+So when you do not name a day, phlo takes the last complete one. Days are counted in UTC until you [choose a time zone](../concepts/assets-partitions-and-schedules.md#time-zone). Try it. First let `shop.py` make up the orders of the real yesterday. Then load that day and build everything:
 
 ```bash
 uv run python shop.py trade yesterday
 uv run phlo run --select "*"
 ```
 
-The first line that Phlo prints names the day, such as `Run 49f52e9b for 2026-12-22: 10 assets`. That is the whole daily job. Now let something else type it.
+The first line that phlo prints names the day, such as `Run 49f52e9b for 2026-12-22: 10 assets`. That is the whole daily job. Now let something else type it.
 
 ## 2. Say when
 
@@ -59,7 +59,7 @@ On a server, the worker should start by itself after a reboot. [Chapter 5](put-i
 
 ## 4. Look at it in Observatory
 
-So far you looked at your lakehouse through a terminal. Other people will not. Observatory is Phlo's web page. Stop the worker with Ctrl-C, then add it:
+So far you looked at your lakehouse through a terminal. Other people will not. Observatory is phlo's web page. Stop the worker with Ctrl-C, then add it:
 
 ```bash
 uv run phlo services add observatory
@@ -77,13 +77,13 @@ Choose **Where it comes from**:
 
 ![A map in three columns. dlt_customers, dlt_order_items and dlt_orders feed dim_customers, order_items and orders, which feed fct_sales.](../images/learn-lineage.png)
 
-Nobody drew this. Phlo knows it from your SQL. When someone asks where a number comes from, or when you want to know what breaks if you change `orders`, look here. This is called [lineage](../concepts/lineage.md).
+Nobody drew this. phlo knows it from your SQL. When someone asks where a number comes from, or when you want to know what breaks if you change `orders`, look here. This is called [lineage](../concepts/lineage.md).
 
 To stop everything, run `uv run phlo services stop`. To start it again, for example after a reboot, run `uv run phlo services start`.
 
 ## 5. Hear about it
 
-Nobody looks at a web page every morning. Let Phlo tell you. The quickest way is in Observatory: click the bell at the top of the menu and press **Show them here**. To get a message somewhere else, you need an address. For Slack, [make an incoming webhook](https://api.slack.com/messaging/webhooks), which is a web address that posts to one channel. Then run:
+Nobody looks at a web page every morning. Let phlo tell you. The quickest way is in Observatory: click the bell at the top of the menu and press **Show them here**. To get a message somewhere else, you need an address. For Slack, [make an incoming webhook](https://api.slack.com/messaging/webhooks), which is a web address that posts to one channel. Then run:
 
 ```bash
 uv run phlo alerts on
@@ -91,11 +91,11 @@ uv run phlo alerts on
 
 It asks for the address, does not show what you paste, and sends a test message there. When that arrives, it stores the address with your secrets, because anyone who has it can post in your channel. It also restarts the worker, so that the worker knows about it too.
 
-Phlo now tells you in three cases:
+phlo now tells you in three cases:
 
 - **A run fails.**
 - **A check fails.**
-- **A table is late.** This is the one that is hard to notice yourself: nothing went wrong, no error, only a number that stays the same. Phlo knows when each table is due, because you gave it a time. When a table is not there two hours later, you hear about it. `uv run phlo status --stale` shows the same tables.
+- **A table is late.** This is the one that is hard to notice yourself: nothing went wrong, no error, only a number that stays the same. phlo knows when each table is due, because you gave it a time. When a table is not there two hours later, you hear about it. `uv run phlo status --stale` shows the same tables.
 
 [Send alerts](../guides/send-alerts.md) shows how to use email or another system. [Freshness and service levels](../concepts/freshness-and-service-levels.md) is about tables that need a stricter limit than two hours.
 

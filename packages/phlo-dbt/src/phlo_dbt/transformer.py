@@ -1,7 +1,7 @@
-"""dbt transformer implementation for Phlo orchestration.
+"""dbt transformer implementation for phlo orchestration.
 
 This module provides the DbtTransformer class which executes dbt commands
-within the Phlo transformation framework. It handles dbt build execution,
+within the phlo transformation framework. It handles dbt build execution,
 event emission for lineage and telemetry, and result parsing.
 
 Example:
@@ -392,9 +392,9 @@ def _emit_dbt_lineage(
 
 
 class DbtTransformer(BaseTransformer):
-    """Phlo Transformer implementation for dbt.
+    """phlo Transformer implementation for dbt.
 
-    Encapsulates dbt execution logic and Phlo event emission. This class
+    Encapsulates dbt execution logic and phlo event emission. This class
     handles:
     - dbt command execution (build, compile, docs generate)
     - Profile and target management
@@ -402,7 +402,7 @@ class DbtTransformer(BaseTransformer):
     - Event emission for lineage, telemetry, and transform tracking
     - Result parsing and transformation result creation
 
-    The transformer integrates with Phlo's hook system to emit events for
+    The transformer integrates with phlo's hook system to emit events for
     lineage tracking, performance metrics, and execution monitoring. It
     supports both local and containerized dbt execution environments.
 
@@ -612,7 +612,7 @@ class DbtTransformer(BaseTransformer):
     def _run_build(self, args: list[str], artifact_path: Path) -> subprocess.CompletedProcess:
         """Run dbt, once more when another build got in its way before it built anything.
 
-        dbt starts by creating its schemas. On an empty lake, two builds of one run
+        dbt starts by creating its schemas. On an empty lakehouse, two builds of one run
         do that at the same moment, and the table store refuses one of them.
         """
         results = artifact_path / "run_results.json"

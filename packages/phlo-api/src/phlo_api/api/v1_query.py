@@ -129,7 +129,7 @@ class CatalogObject(WireModel):
 
 
 class CatalogObjects(WireModel):
-    """One page of a lazily browsed catalog level: schemas, a schema's tables, or a table's columns."""
+    """One page of a lazily browsed catalogue level: schemas, a schema's tables, or a table's columns."""
 
     env: Environment
     nessie_ref: str
@@ -497,7 +497,7 @@ def _require_tables(request: Request, env: str, workspace: Workspace, sql: str) 
 
 
 async def _visible(request: Request, env: str, workspace: Workspace) -> ReadOnlyCatalogRelations:
-    """The engine's catalog relations, narrowed to the tables that the caller may know of."""
+    """The engine's catalogue relations, narrowed to the tables that the caller may know of."""
     relations = _catalog_engine(workspace).catalog_relations(workspace.scope)
     access = access_of(request, env)
     if access.may_know_everything():
@@ -1029,10 +1029,10 @@ async def _catalog_read(workspace: Workspace, sql: str, limit: int) -> dict[str,
             sql, scope=workspace.scope, limit=limit, budget=_CATALOG_BUDGET
         )
     except ReadOnlyQueryRejected as exc:
-        raise BackendUnavailableError("The engine refused to list this catalog level.") from exc
+        raise BackendUnavailableError("The engine refused to list this catalogue level.") from exc
     except (ReadOnlyQueryUnavailable, ReadOnlyQueryLimitExceeded) as exc:
         logger.warning("query_catalog_unavailable", error=str(exc))
-        raise BackendUnavailableError("Query catalog is unavailable.") from exc
+        raise BackendUnavailableError("Query catalogue is unavailable.") from exc
 
 
 def _relation(sql: str) -> str:
@@ -1077,7 +1077,7 @@ _BROWSE_QUERY = frozenset({"env", "schema", "table", "offset"})
 
 
 def _name_literal(value: str, label: str) -> str:
-    """Quote a catalog object name as a SQL string literal for metadata filters."""
+    """Quote a catalogue object name as a SQL string literal for metadata filters."""
     if not value or len(value) > 256 or any(ord(char) < 32 or ord(char) == 127 for char in value):
         raise BadInputError(f"Give a valid {label} name.")
     return "'" + value.replace("'", "''") + "'"
@@ -1201,7 +1201,7 @@ async def v1_query_catalog_details(
         described = await browser.describe_table(workspace.scope, schema, table, kind, pairs)
     except (ReadOnlyQueryUnavailable, ReadOnlyQueryLimitExceeded) as exc:
         logger.warning("query_catalog_unavailable", error=str(exc))
-        raise BackendUnavailableError("Query catalog is unavailable.") from exc
+        raise BackendUnavailableError("Query catalogue is unavailable.") from exc
     words = await asyncio.to_thread(described_in_project, project_root(), f"{schema}.{table}")
     comments = {
         **{name.lower(): text for name, text in described.column_comments.items()},
@@ -1267,7 +1267,7 @@ def _like(value: str) -> str:
 async def v1_query_catalog_search(
     request: Request, env: Environment, q: str = Query(min_length=2, max_length=64)
 ) -> CatalogSearch:
-    """Find schemas, tables, views and columns by name across the whole catalog."""
+    """Find schemas, tables, views and columns by name across the whole catalogue."""
     workspace = _workspace(request, env, _SEARCH_QUERY, sessions=False)
     relations = await _visible(request, env, workspace)
     pattern = _like(q.strip())

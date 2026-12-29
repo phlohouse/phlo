@@ -1,4 +1,4 @@
-"""Fresh, file-attested REST catalogs for explicitly owned candidate work."""
+"""Fresh, file-attested REST catalogues for explicitly owned candidate work."""
 
 from __future__ import annotations
 
@@ -41,7 +41,9 @@ def _properties(path: Path) -> dict[str, str]:
             continue
         key, separator, value = line.partition("=")
         if not separator or key.strip() in result:
-            raise ValueError("Candidate catalog requires unambiguous property files.")
+            raise ValueError(
+                "The catalogue of the private copy requires unambiguous property files."
+            )
         # Java's Properties writer escapes delimiters even in URI values.
         result[key.strip()] = re.sub(r"\\([:=#! ])", r"\1", value.strip())
     return result
@@ -49,10 +51,10 @@ def _properties(path: Path) -> dict[str, str]:
 
 def _catalog(root: Path, identity: str) -> tuple[str, Path]:
     if not _ID.fullmatch(identity):
-        raise ValueError("Invalid candidate identity.")
+        raise ValueError("Invalid identity of the private copy.")
     base = get_settings(root).trino_catalog
     if not _PART.fullmatch(base):
-        raise ValueError("The configured base catalog is not supported.")
+        raise ValueError("The configured base catalogue is not supported.")
     name = f"{base}_candidate_{identity}"
     return name, root / ".phlo" / "trino" / "catalog" / f"{name}.properties"
 
@@ -84,27 +86,31 @@ def _digest(properties: dict[str, str]) -> str:
 
 
 def catalog_properties(root: Path) -> dict[str, str]:
-    """Read the local writable REST catalog configuration without contacting Trino."""
+    """Read the local writable REST catalogue configuration without contacting Trino."""
     source = root / ".phlo" / "trino" / "catalog" / f"{get_settings(root).trino_catalog}.properties"
     properties = _properties(source)
     if (
         properties.get("connector.name") != "iceberg"
         or properties.get("iceberg.catalog.type") != "rest"
     ):
-        raise ValueError("Candidate execution requires a configured Iceberg REST catalog.")
+        raise ValueError(
+            "The execution of the private copy requires a configured Iceberg REST catalogue."
+        )
     if properties.get("iceberg.security") == "READ_ONLY":
-        raise ValueError("Candidate execution requires a separate writable coordinator.")
+        raise ValueError(
+            "The execution of the private copy requires a separate writable coordinator."
+        )
     return properties
 
 
 def create_catalog(root: Path, identity: str, ref: str) -> dict[str, str]:
-    """Create, never adopt, a catalog; its generated file must attest the binding."""
+    """Create, never adopt, a catalogue; its generated file must attest the binding."""
     if not _owned_ref(identity, ref):
-        raise ValueError("Candidate reference is not owned by this operation.")
+        raise ValueError("The reference of the private copy is not owned by this operation.")
     name, destination = _catalog(root, identity)
     properties = catalog_properties(root)
     if destination.exists():
-        raise ValueError("An existing candidate catalog cannot be adopted.")
+        raise ValueError("The existing catalogue of the private copy cannot be adopted.")
     properties["iceberg.rest-catalog.prefix"] = ref
     rendered = ", ".join(
         '"' + key.replace('"', '""') + '" = ' + "'" + value.replace("'", "''") + "'"
@@ -120,17 +126,17 @@ def create_catalog(root: Path, identity: str, ref: str) -> dict[str, str]:
         client.close()
     observed = _properties(destination)
     if observed != properties:
-        raise ValueError("Created catalog configuration does not attest the requested reference.")
+        raise ValueError("Created catalogue configuration does not attest the requested reference.")
     return {"catalog": name, "catalog_properties_digest": _digest(observed)}
 
 
 def verify_catalog(root: Path, identity: str, ref: str, catalog: str, digest: str) -> None:
     expected, path = _catalog(root, identity)
     if catalog != expected or not _owned_ref(identity, ref):
-        raise ValueError("Candidate catalog identity changed.")
+        raise ValueError("The catalogue identity of the private copy changed.")
     properties = _properties(path)
     if properties.get("iceberg.rest-catalog.prefix") != ref or _digest(properties) != digest:
-        raise ValueError("Candidate catalog binding changed.")
+        raise ValueError("The catalogue binding of the private copy changed.")
     client = _connect(root)
     try:
         cursor = client.cursor()
@@ -138,7 +144,7 @@ def verify_catalog(root: Path, identity: str, ref: str, catalog: str, digest: st
             "SELECT catalog_name FROM system.metadata.catalogs WHERE catalog_name = ?", [catalog]
         )
         if cursor.fetchall() != [[catalog]]:
-            raise ValueError("Candidate catalog is no longer registered.")
+            raise ValueError("The catalogue of the private copy is no longer registered.")
     finally:
         client.close()
 
@@ -155,13 +161,15 @@ def _wire(value: Any) -> Any:
         return [_wire(item) for item in value]
     if isinstance(value, dict):
         return {str(key): _wire(item) for key, item in value.items()}
-    raise ValueError("Candidate preview contains an unsupported value type.")
+    raise ValueError("The preview of the private copy contains an unsupported value type.")
 
 
 def preview(root: Path, catalog: str, relation: str, limit: int) -> dict[str, Any]:
     parts = relation.split(".")
     if len(parts) != 2 or not all(_PART.fullmatch(part) for part in parts) or not 1 <= limit <= 100:
-        raise ValueError("Candidate preview requires a bounded namespace.table relation.")
+        raise ValueError(
+            "The preview of the private copy requires a bounded namespace.table relation."
+        )
     client = _connect(root, catalog)
     try:
         cursor = client.cursor()

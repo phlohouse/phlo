@@ -1,4 +1,4 @@
-"""The YouTube brief as a Phlo asset, downstream of its dbt marts.
+"""The YouTube brief as a phlo asset, downstream of its dbt marts.
 
 Same shape as ``domains/monitoring/ingest/analysis.py``: the orchestrator passes its Trino
 engine, the local runner passes DuckDB, and both call the same pack build.

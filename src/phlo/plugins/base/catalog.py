@@ -1,6 +1,6 @@
-"""Catalog plugin classes.
+"""Catalogue plugin classes.
 
-This module defines plugin types for catalog configuration.
+This module defines plugin types for catalogue configuration.
 """
 
 from __future__ import annotations
@@ -12,9 +12,9 @@ from phlo.plugins.base.plugin import Plugin
 
 
 class CatalogPlugin(Plugin, ABC):
-    """Base class for engine-agnostic catalog plugins.
+    """Base class for engine-agnostic catalogue plugins.
 
-    Catalog plugins define logical catalog configuration that engine adapters
+    Catalogue plugins define logical catalogue configuration that engine adapters
     serialize into their native formats (files or programmatic config).
 
     Example:
@@ -25,7 +25,7 @@ class CatalogPlugin(Plugin, ABC):
                 return PluginMetadata(
                     name="example",
                     version="1.0.0",
-                    description="Example catalog plugin",
+                    description="Example catalogue plugin",
                 )
 
             @property
@@ -48,7 +48,7 @@ class CatalogPlugin(Plugin, ABC):
     @property
     @abstractmethod
     def targets(self) -> list[str]:
-        """Return engine identifiers that can consume this catalog.
+        """Return engine identifiers that can consume this catalogue.
 
         Examples: ["trino"], ["spark"], ["trino", "spark"].
         """
@@ -56,12 +56,12 @@ class CatalogPlugin(Plugin, ABC):
     @property
     @abstractmethod
     def catalog_name(self) -> str:
-        """Return the catalog identifier used by the engine."""
+        """Return the catalogue identifier used by the engine."""
 
     @abstractmethod
     def get_properties(self) -> dict[str, Any]:
-        """Return catalog configuration as a key-to-value dictionary."""
+        """Return catalogue configuration as a key-to-value dictionary."""
 
     def supports_target(self, target: str) -> bool:
-        """Return True if the catalog supports the requested engine target."""
+        """Return True if the catalogue supports the requested engine target."""
         return target in self.targets

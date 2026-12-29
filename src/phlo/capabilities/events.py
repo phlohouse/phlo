@@ -1,13 +1,13 @@
 """What the environment event feed observes, declared by installed plugins.
 
 The ``/v1/events`` feed streams service status changes and run status changes.
-It never names an orchestrator or a catalog. Each plugin that can observe part
+It never names an orchestrator or a catalogue. Each plugin that can observe part
 of an environment registers an ``event_source`` capability, and the feed reads
 whichever of these contracts the installed sources implement:
 
 - :class:`RunEventSource`: lists recent runs (the orchestrator).
-- :class:`RefHealthSource`: reports whether the environment's catalog ref
-  exists (the versioned catalog).
+- :class:`RefHealthSource`: reports whether the environment's catalogue ref
+  exists (the versioned catalogue).
 
 A stack without a provider of a contract simply has no events of that kind, and
 its feed does not wait on it. Run rows use one shape for every orchestrator:
@@ -31,7 +31,7 @@ class EventSourceInvalid(RuntimeError):
 
 @dataclass(frozen=True, slots=True)
 class RefProbe:
-    """The observed state of an environment's catalog ref."""
+    """The observed state of an environment's catalogue ref."""
 
     status: Literal["healthy", "unhealthy", "unavailable", "unknown"]
     reason: str | None = None
@@ -54,7 +54,7 @@ class RunEventSource(Protocol):
 
 @runtime_checkable
 class RefHealthSource(Protocol):
-    """Reports whether a catalog ref exists and is readable."""
+    """Reports whether a catalogue ref exists and is readable."""
 
     async def probe_ref(self, ref: str) -> RefProbe:
         """Probe ``ref`` and return what was observed."""

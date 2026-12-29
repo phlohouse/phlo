@@ -58,7 +58,7 @@ git commit -m "Run on a machine of its own"
 uv run phlo deploy HEAD
 ```
 
-The first time takes a few minutes, because the machine installs the project's packages. Phlo also copies the project's secrets to the machine. At the end, the command says when the machine wakes:
+The first time takes a few minutes, because the machine installs the project's packages. phlo also copies the project's secrets to the machine. At the end, the command says when the machine wakes:
 
 ```text
 It sleeps when nothing runs, and wakes for: 0 6 * * * (Europe/London)
@@ -124,7 +124,7 @@ If your own Observatory uses that port, stop it with `uv run phlo services stop`
 
 Other people can open the machine's Observatory through [Tailscale](https://tailscale.com), a private network between devices. Everyone has their own name and role. Nothing is open to the internet.
 
-First, [turn on HTTPS in your Tailscale network](share-a-puddle.md#get-ready), which is step 2 in that guide. You do not need to install Tailscale on the machine, because Phlo does that for you. Then run this in the project's folder on your own computer:
+First, [turn on HTTPS in your Tailscale network](share-a-puddle.md#get-ready), which is step 2 in that guide. You do not need to install Tailscale on the machine, because phlo does that for you. Then run this in the project's folder on your own computer:
 
 ```bash
 uv run phlo share on

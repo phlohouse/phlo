@@ -12,7 +12,7 @@ Amended (2026-12-24): the deadline of 0.19.0 in decision 2 has passed, and every
   approved deprecation pass); issue [#997](https://github.com/phlohouse/phlo/issues/997)
   and [#1082](https://github.com/phlohouse/phlo/pull/1082) (merged 2026-10-09,
   removal deadlines and usage counters)
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 

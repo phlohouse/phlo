@@ -1,17 +1,17 @@
 # Customer 360 with two transform engines
 
 This is the [Customer 360](../customer360/) lakehouse converted to a native
-[Phlo Transform](../../../packages/phlo-transform/README.md) workspace, with
+[phlo-transform](../../../packages/phlo-transform/README.md) workspace, with
 the original dbt project kept in place. Ingestion, quality contracts,
 schedules, and asset keys are unchanged. Only the engine that owns the SQL
 graph can change, in situ.
 
 It exists to answer two questions with runnable evidence:
 
-1. Does translating a real, multi-domain dbt project to Phlo Transform
+1. Does translating a real, multi-domain dbt project to phlo-transform
    preserve its data? All ten models and fifteen tests run against the same
    raw rows and produce identical tables.
-2. Can a project switch between dbt and Phlo Transform without rewriting
+2. Can a project switch between dbt and phlo-transform without rewriting
    ingestion, schedules, or downstream asset references? Yes - both providers
    expose the same asset keys (`stg_commerce_customers`,
    `customer_dimension`, ...), and one command flips ownership.
@@ -24,7 +24,7 @@ domains/support/transform/         dbt ticket staging and engagement
 domains/marketing/transform/       dbt consent staging and gated publication
 dbt/         dbt project (source of truth, model-paths
                                   point at the three domain folders)
-transforms/native/      generated Phlo Transform workspace
+transforms/native/      generated phlo-transform workspace
   phlo.toml                       namespace, materialisation
   transforms/*.sql                one native model per dbt model
   tests/generated/*.sql           generated singular tests
@@ -187,7 +187,7 @@ uv run --project ../.. python scripts/support_api.py            # port 8093
 ```
 
 With dbt active, materialize the models with `phlo run <key>` as in
-the Customer 360 example. With Phlo Transform active, the same command
+the Customer 360 example. With phlo-transform active, the same command
 materializes the native models: the provider shells out to
 `phlo-transform run --select <model>` and maps its run report and tests into
 a Dagster materialization and asset checks.
@@ -249,12 +249,12 @@ each, proven by `tests/test_customer360.py`:
 
 The engines share the asset contract, not every internal concept:
 
-- dbt assets are daily partitioned; Phlo Transform assets are not. Phlo
+- dbt assets are daily partitioned; phlo-transform assets are not. phlo
   Transform is state-addressed and rebuilds on content, configuration, source,
   or target change, so a daily partition key is not part of its model.
 - Asset groups differ (`silver`/`gold` from dbt's naming convention versus
   the `customer360` namespace).
-- Phlo Transform's `run` is state-aware: an unchanged model is reported as
+- phlo-transform's `run` is state-aware: an unchanged model is reported as
   skipped and the asset succeeds, unless `phlo/full_refresh_asset` is set for
   that key or `--force` is passed.
 

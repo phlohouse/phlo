@@ -10,7 +10,7 @@ dependencies = [
     "phlo>=0.20.0,<0.21",
     "psycopg2-binary>=2.9.11",
 ]
-description = "postgrest service plugin for Phlo"
+description = "PostgREST for phlo"
 name = "phlo-postgrest"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -19,7 +19,7 @@ version = "0.17.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.cli"]
 postgrest = "phlo_postgrest.cli_plugin:PostgrestCliPlugin"
@@ -37,7 +37,7 @@ postgres = ["phlo-postgres>=0.1.0"]
 
 [project.readme]
 content-type = "text/plain"
-text = "postgrest service plugin for Phlo."
+text = "PostgREST for phlo."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

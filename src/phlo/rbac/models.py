@@ -369,7 +369,7 @@ class BackendArtifact:
     artifact_type: str  # e.g., "role", "grant", "policy"
     name: str
     statement: str  # SQL or JSON statement
-    managed: bool = True  # Whether Phlo manages this object
+    managed: bool = True  # Whether phlo manages this object
     metadata: dict[str, Any] = field(default_factory=dict)
 
 

@@ -142,7 +142,7 @@ def test_duckdb_engine_attaches_the_remote_lake(
     finally:
         conn.close()
 
-    # Another DuckDB session gets the lake, secret included, from SQL alone.
+    # Another DuckDB session gets the lakehouse, secret included, from SQL alone.
     fresh = duckdb.connect()
     try:
         for statement in setup_statements(read_only, extension_directory=extensions):

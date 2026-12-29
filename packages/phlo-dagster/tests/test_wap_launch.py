@@ -136,7 +136,7 @@ def test_prepare_wap_launch_requires_project_before_creating_a_branch(monkeypatc
     )
     monkeypatch.setattr(
         "phlo.orchestrators.wap.launch.resolve_capability",
-        lambda _: (_ for _ in ()).throw(AssertionError("must not resolve the catalog")),
+        lambda _: (_ for _ in ()).throw(AssertionError("must not resolve the catalogue")),
     )
 
     with pytest.raises(PhloConfigError, match="requires PHLO_PROJECT"):

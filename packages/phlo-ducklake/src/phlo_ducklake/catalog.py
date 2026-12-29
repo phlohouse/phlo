@@ -1,7 +1,7 @@
-"""The DuckLake catalogue as Phlo's ``catalog`` and ``catalog_scanner`` capabilities.
+"""The DuckLake catalogue as phlo's ``catalog`` and ``catalog_scanner`` capabilities.
 
-DuckLake versions the whole lake with snapshots and time travel, but has no
-branches, so it advertises neither refs nor promotion: Write-Audit-Publish
+DuckLake versions the whole lakehouse with snapshots and time travel, but has no
+branches, so it advertises neither refs nor promotion: write-audit-publish
 sensors stay off and nothing tries to stage on a branch.
 """
 
@@ -15,7 +15,7 @@ from phlo_ducklake.resource import DuckLakeResource
 
 
 class DuckLakeCatalog:
-    """Read the lake's snapshots, namespaces and tables."""
+    """Read the lakehouse's snapshots, namespaces and tables."""
 
     def __init__(self, resource: DuckLakeResource | None = None) -> None:
         self._resource = resource or DuckLakeResource()
@@ -25,7 +25,7 @@ class DuckLakeCatalog:
         return self._resource.catalog_name
 
     def current_snapshot(self) -> int | None:
-        """Return the lake's latest snapshot id."""
+        """Return the lakehouse's latest snapshot id."""
         with self._resource.connect(read_only=True) as conn:
             row = conn.execute(
                 f"SELECT max(snapshot_id) FROM {quote_identifier(self.name)}.snapshots()"
@@ -33,7 +33,7 @@ class DuckLakeCatalog:
         return int(row[0]) if row and row[0] is not None else None
 
     def list_snapshots(self, limit: int = 20) -> list[dict[str, Any]]:
-        """Return the lake's snapshots, newest first."""
+        """Return the lakehouse's snapshots, newest first."""
         with self._resource.connect(read_only=True) as conn:
             rows = conn.execute(
                 f"SELECT snapshot_id, snapshot_time, changes FROM "

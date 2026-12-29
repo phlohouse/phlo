@@ -1,6 +1,6 @@
 # Load from an API
 
-This guide loads one day of New York City's public 311 service requests into a table: about 10,000 rows from an open API that needs no account. Phlo generates the code, you adjust it to the API, and you run it twice to see that a second run adds no duplicates. At the end you swap in your own API.
+This guide loads one day of New York City's public 311 service requests into a table: about 10,000 rows from an open API that needs no account. phlo generates the code, you adjust it to the API, and you run it twice to see that a second run adds no duplicates. At the end you swap in your own API.
 
 ## Before you start
 
@@ -26,7 +26,7 @@ Here, the field `unique_key` identifies a record, `$where` selects a day, and `$
 
 ## 2. Generate the code
 
-Tell Phlo what to call the table, which field identifies a record, how often to run, and which columns to expect:
+Tell phlo what to call the table, which field identifies a record, how often to run, and which columns to expect:
 
 ```bash
 uv run phlo pipeline create \
@@ -85,7 +85,7 @@ def service_requests(partition_date: str):
 
 Leave the `@phlo.ingest.dlt(...)` block above the function as it is. Two details matter:
 
-- `$select` asks only for the columns in the schema. Phlo refuses a batch with columns the schema does not declare, so a change at the source cannot slip into the table unnoticed.
+- `$select` asks only for the columns in the schema. phlo refuses a batch with columns the schema does not declare, so a change at the source cannot slip into the table unnoticed.
 - `$order` keeps the rows in the same order from page to page. Without it, some rows can be skipped or read twice.
 
 ## 4. Check it before you run it

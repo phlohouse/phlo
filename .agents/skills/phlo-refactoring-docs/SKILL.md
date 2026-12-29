@@ -1,6 +1,6 @@
 ---
 name: phlo-refactoring-docs
-description: "Rewrites Phlo documentation while preserving source-verified behaviour and navigation. Use when reorganising, splitting, shortening, or updating existing docs pages."
+description: "Rewrites phlo documentation while preserving source-verified behaviour and navigation. Use when reorganising, splitting, shortening, or updating existing docs pages."
 ---
 
 # Refactor documentation without losing facts
@@ -39,7 +39,7 @@ Finish the inventory when every behaviour-sensitive claim has a disposition.
 
 Put the common supported path first. Move exhaustive details into reference
 pages and symptom-led diagnostics into troubleshooting pages. Preserve the
-links that let readers reach moved facts. Use British English, concrete Phlo
+links that let readers reach moved facts. Use British English, concrete phlo
 terms, and runnable commands with their working directory and prerequisites.
 
 Read neighbouring `meta.json` files when changing navigation. The public docs

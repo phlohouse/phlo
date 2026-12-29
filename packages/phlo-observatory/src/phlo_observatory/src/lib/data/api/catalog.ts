@@ -101,7 +101,7 @@ export const getCatalogObjects = createServerFn({ method: 'GET' })
       return {
         state: 'unavailable' as const,
         message:
-          'The lakehouse catalog is not reachable. Query preview has to be set up for this environment.',
+          'The lakehouse’s catalogue is not reachable. Query preview has to be set up for this environment.',
       }
     }
   })
@@ -176,10 +176,10 @@ async function catalogRead<T>(request: () => Promise<T>) {
       state: 'unavailable' as const,
       message:
         error.status === 404
-          ? 'That table is no longer in the catalog.'
+          ? 'That table is no longer in the catalogue.'
           : error.status === 403
-            ? 'You can browse the catalog here but not read rows.'
-            : (error.detail ?? 'The lakehouse catalog is not reachable.'),
+            ? 'You can browse the catalogue here but not read rows.'
+            : (error.detail ?? 'The lakehouse’s catalogue is not reachable.'),
     }
   }
 }

@@ -46,7 +46,7 @@ class ObservatoryDatabaseSettings(BaseConfig):
     observatory_settings_db_url: str | None = Field(
         default=None,
         validation_alias=AliasChoices("PHLO_OBSERVATORY_SETTINGS_DB_URL"),
-        description="PostgreSQL address for Observatory's settings. Without it, Phlo uses the project's database.",
+        description="PostgreSQL address for Observatory's settings. Without it, phlo uses the project's database.",
     )
 
 

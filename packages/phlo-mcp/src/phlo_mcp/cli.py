@@ -14,7 +14,7 @@ from phlo_mcp.server import create_server, run_server
 
 def build_parser() -> argparse.ArgumentParser:
     """Define the phlo-mcp server's command-line options."""
-    parser = argparse.ArgumentParser(description="Run the Phlo MCP server")
+    parser = argparse.ArgumentParser(description="Run the phlo MCP server")
     parser.add_argument(
         "--transport",
         choices=("stdio", "streamable-http"),

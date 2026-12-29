@@ -1,4 +1,4 @@
-"""Provider-neutral data product authority for Phlo core.
+"""Provider-neutral data product authority for phlo core.
 
 Provides one canonical data product identity (``candidate:<table_id>`` /
 ``<table_id>``), the pipeline and

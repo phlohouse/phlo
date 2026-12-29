@@ -43,7 +43,7 @@ def _private_text(path: Path) -> str:
 
 def _catalog(path: Path, ref: str) -> str:
     if path.stat().st_mode & 0o077:
-        raise ValueError("catalog credentials must have mode 0600 or stricter")
+        raise ValueError("catalogue credentials must have mode 0600 or stricter")
     properties: dict[str, str] = {}
     for line in path.read_text(encoding="utf-8").splitlines():
         if not line.strip() or line.lstrip().startswith("#"):
@@ -51,15 +51,15 @@ def _catalog(path: Path, ref: str) -> str:
         key, separator, value = line.partition("=")
         key = key.strip()
         if not separator or key in properties or "\\" in line or "\x00" in line:
-            raise ValueError("catalog inputs require unique, unescaped key=value properties")
+            raise ValueError("catalogue inputs require unique, unescaped key=value properties")
         properties[key] = value.strip()
     if (
         properties.get("connector.name") != "iceberg"
         or properties.get("iceberg.catalog.type") != "rest"
     ):
-        raise ValueError("preview requires an Iceberg REST catalog")
+        raise ValueError("preview requires an Iceberg REST catalogue")
     if properties.get("iceberg.rest-catalog.prefix") != ref:
-        raise ValueError("catalog prefix must exactly match the configured Nessie ref")
+        raise ValueError("catalogue prefix must exactly match the configured Nessie ref")
     properties["iceberg.security"] = "READ_ONLY"
     return "".join(f"{key}={value}\n" for key, value in properties.items())
 
@@ -74,7 +74,7 @@ def provision_preview(config_file: Path, output: Path, project_root: Path | None
         env: target.preview for env, target in targets.items() if target.preview is not None
     }
     if not previews or len({item.catalog for item in previews.values()}) != len(previews):
-        raise ValueError("configure at least one preview with distinct catalogs in phlo.yaml")
+        raise ValueError("configure at least one preview with distinct catalogues in phlo.yaml")
     mapping = {
         env: {"catalog": item.catalog, "nessie_ref": targets[env].nessie_ref}
         for env, item in previews.items()

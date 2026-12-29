@@ -1,7 +1,7 @@
 """Nessie as ``phlo connect`` endpoints: its Iceberg REST catalogues.
 
 Engines outside the stack (DuckDB, PyIceberg, Spark, Snowflake, Databricks) read
-the lake's Iceberg tables through a catalogue. The table files stay in the
+the lakehouse's Iceberg tables through a catalogue. The table files stay in the
 object store, which its own endpoint describes; a recipe combines the two.
 
 There are two catalogues. The main one (``nessie``) is the stack's own: it can

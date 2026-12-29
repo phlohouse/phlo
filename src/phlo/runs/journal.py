@@ -392,7 +392,7 @@ _DOWN = {"out_of_memory", "killed", "died"}
 _STEP_EVENTS = {"pipeline.step", "pipeline.run"}
 # Only work that started a step or recorded a pipeline step, stage or verdict
 # is a run. Other ids also correlate
-# events: Write-Audit-Publish batches and logical runs, sensor ticks and an
+# events: write-audit-publish batches and logical runs, sensor ticks and an
 # orchestrator's own housekeeping runs. Listed, they never ended (issue 1610).
 _RUN_EVENTS = {"work.started", "pipeline.stage", *_STEP_EVENTS}
 
@@ -402,7 +402,7 @@ def worked(events: Iterable[Mapping[str, Any]]) -> bool:
     return any(event.get("event") in _RUN_EVENTS for event in events)
 
 
-# Says that a run builds on a private copy of the lake (``phlo try``).
+# Says that a run builds on a private copy of the lakehouse (``phlo try``).
 PRIVATE_RUN_EVENT = "run.private"
 _RECEIPT_EVENTS = frozenset({"phlo.observation"})
 

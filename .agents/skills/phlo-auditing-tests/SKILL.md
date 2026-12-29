@@ -1,6 +1,6 @@
 ---
 name: phlo-auditing-tests
-description: "Audits Phlo tests for observable contracts, meaningful regression coverage, and duplication. Use when writing or reviewing tests, consolidating suites, or removing low-value tests and test-only production hooks."
+description: "Audits phlo tests for observable contracts, meaningful regression coverage, and duplication. Use when writing or reviewing tests, consolidating suites, or removing low-value tests and test-only production hooks."
 ---
 
 # Audit tests

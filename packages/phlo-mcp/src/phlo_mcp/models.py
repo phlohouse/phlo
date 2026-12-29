@@ -1,4 +1,4 @@
-"""Typed MCP response models for Phlo tool contracts.
+"""Typed MCP response models for phlo tool contracts.
 
 ToolContract describes one registered tool, including the scope that it requires.
 """

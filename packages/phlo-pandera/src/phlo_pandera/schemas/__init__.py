@@ -2,7 +2,7 @@
 
 This module provides base schemas and utilities for data validation using
 Pandera. It exposes the PhloSchema base class and output schema models used
-across the Phlo ecosystem.
+across the phlo ecosystem.
 
 Available Components:
     - **PhloSchema**: Base Pandera DataFrameModel with phlo smart defaults

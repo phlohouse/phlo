@@ -1,4 +1,4 @@
-"""Unit tests for phlo-iceberg catalog, table, and resource surfaces.
+"""Unit tests for phlo-iceberg catalogue, table, and resource surfaces.
 
 Survivor suite for the legacy mock-catalog tests: every test here either has no
 equivalent elsewhere or is the strongest oracle after deduplication. Live
@@ -35,14 +35,14 @@ def _generated_s3_secret(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 class TestCatalogOperations:
-    """Unit tests for catalog operations."""
+    """Unit tests for catalogue operations."""
 
     @patch("phlo_iceberg.catalog.load_catalog")
     @patch("phlo_iceberg.catalog.get_settings")
     def test_get_catalog_creates_and_caches_catalog_instances_for_different_refs(
         self, mock_get_settings, mock_load_catalog
     ):
-        """Test that get_catalog creates and caches catalog instances for different refs."""
+        """Test that get_catalog creates and caches catalogue instances for different refs."""
         # Setup mocks
         mock_catalog_main = MagicMock()
         mock_catalog_dev = MagicMock()
@@ -160,7 +160,7 @@ class TestCatalogOperations:
 
     @patch("phlo_iceberg.catalog.get_settings")
     def test_reset_catalog_cache_replaces_cached_catalog(self, mock_get_settings):
-        """Reset forces the next catalog lookup to create a new connection."""
+        """Reset forces the next catalogue lookup to create a new connection."""
         mock_get_settings.return_value.get_pyiceberg_catalog_config.return_value = {}
         get_catalog.cache_clear()
 
@@ -331,7 +331,7 @@ class TestTableOperations:
             ensure_table("ns.table", schema, [("id", "unknown_transform")])
 
     def test_ensure_table_forwards_ref_to_catalog_and_namespace(self):
-        """Ref selection reaches both the catalog lookup and namespace creation."""
+        """Ref selection reaches both the catalogue lookup and namespace creation."""
         mock_catalog = MagicMock()
         mock_catalog.load_table.side_effect = Exception("Table not found")
         mock_catalog.create_table.return_value = MagicMock()
@@ -517,7 +517,7 @@ class TestTableOperations:
 
 
 class TestIcebergResourceSurface:
-    """Unit tests for the IcebergResource facade over catalog and tables."""
+    """Unit tests for the IcebergResource facade over catalogue and tables."""
 
     def test_get_catalog_respects_configured_and_override_refs(self):
         """get_catalog uses the configured ref unless an override is supplied."""

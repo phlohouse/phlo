@@ -86,7 +86,7 @@ def test_require_complete_refuses_lost_or_shifted_rows() -> None:
 def test_report_passes_only_when_every_scenario_passed() -> None:
     report = crash.Report(rows=ROWS)
     assert not report.passed
-    report.outcomes.append(crash.Outcome("ingest: catalog", "ingest", ["nessie"]))
+    report.outcomes.append(crash.Outcome("ingest: catalogue", "ingest", ["nessie"]))
     assert report.passed
     report.outcomes.append(crash.Outcome("x", "wap-publish", ["minio"], error="partial"))
     assert not report.passed
@@ -103,8 +103,8 @@ def test_scenarios_cover_every_service_and_stage() -> None:
     assert stages == {"ingest", "wap-write", "wap-publish", "approval"}
     names = [name for name, *_ in crash.SCENARIOS]
     assert len(names) == len(set(names))
-    assert [name for name, *_ in crash.selected(["wap publish"])] == [
-        name for name in names if name.startswith("WAP publish")
+    assert [name for name, *_ in crash.selected(["going live"])] == [
+        name for name in names if name.startswith("Going live")
     ]
 
 
@@ -265,7 +265,7 @@ def test_partitions_count_down_from_the_first_day() -> None:
 @pytest.mark.parametrize("replay", [False, True])
 def test_ingest_crash_records_an_unchanged_partition_and_a_complete_rerun(replay) -> None:
     stack = FakeStack()
-    outcome = crash.Outcome("ingest: catalog", "ingest", list(crash.CATALOG))
+    outcome = crash.Outcome("ingest: catalogue", "ingest", list(crash.CATALOG))
     _runner(stack).ingest_crash(outcome, replay=replay)
     assert outcome.passed
     assert outcome.after_crash == "unchanged"
@@ -332,7 +332,7 @@ def test_failed_wap_write_that_still_published_fails() -> None:
 @pytest.mark.parametrize("killed", [["dagster-code"], ["nessie"]])
 def test_wap_publish_crash_finishes_the_audited_candidate(killed) -> None:
     stack = FakeStack(runs=[_publish_states()])
-    outcome = crash.Outcome("WAP publish", "wap-publish", killed)
+    outcome = crash.Outcome("Going live", "wap-publish", killed)
     _runner(stack).wap_publish_crash(outcome)
     assert outcome.passed
     assert outcome.crash_point == "publication merge_started"
@@ -384,7 +384,7 @@ def test_approval_hold_survives_a_full_restart_and_publishes_once() -> None:
     assert outcome.killed == [*crash.ALL_SERVICES, "then dagster-code"]
     assert outcome.after_crash.startswith("held, candidate intact")
     approve = next(c[1] for c in stack.calls if c[0] == "phlo" and c[1][1] == "approve")
-    assert approve[:5] == ("wap", "approve", "run-0", "--candidate", "cand-1")
+    assert approve[:5] == ("wap", "approve", "run-0", "--copy", "cand-1")
 
 
 def test_approval_hold_that_lost_its_candidate_fails() -> None:

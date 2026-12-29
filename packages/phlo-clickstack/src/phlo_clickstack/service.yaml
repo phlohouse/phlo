@@ -89,7 +89,7 @@ files:
 
 env_vars:
   CLICKSTACK_QUERY_PASSWORD:
-    description: Password of the read-only account Phlo queries ClickStack's telemetry with
+    description: Password of the read-only account phlo queries ClickStack's telemetry with
     secret: true
     # ClickStack's database reads it from the environment when it starts.
     rotate: restart

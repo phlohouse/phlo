@@ -1,4 +1,4 @@
-"""Forward environment-mapped Dagster asset-check failures to Phlo incidents."""
+"""Forward environment-mapped Dagster asset-check failures to phlo incidents."""
 
 from __future__ import annotations
 

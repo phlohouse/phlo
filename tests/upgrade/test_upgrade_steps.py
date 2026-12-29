@@ -412,7 +412,7 @@ Counting table rows before the upgrade
 Backing up the lakehouse
   backup: before upgrade 0.19.0 -> 0.20.0
   stack: adopt catalog.data
-Moved the catalog onto the catalog-data volume
+Moved the catalogue onto the catalog-data volume
 Stopping the phlo 0.19.0 stack
   $ uv run --frozen --no-sync phlo services stop --profile api  (in ROOT, at most 600 s)
 Installing phlo 0.20.0 into the project
@@ -898,7 +898,7 @@ def test_a_project_that_lacks_a_file_is_told_which(
 ) -> None:
     (lakehouse.root / missing).unlink()
     hint = f"\nhint: {said}" if said else ""
-    expected = f"UpgradeError: not an upgradable Phlo project: missing {missing}{hint}"
+    expected = f"UpgradeError: not an upgradable phlo project: missing {missing}{hint}"
     assert refused(lambda: plan_upgrade(lakehouse.context())) == expected
     assert refused(lambda: engine.locked_release(lakehouse.root)) == expected
 
@@ -980,7 +980,7 @@ def test_only_the_owner_can_read_what_an_upgrade_keeps(lakehouse: Lakehouse) -> 
 
 
 class Containers:
-    """A container engine that holds the catalog's data inside a container."""
+    """A container engine that holds the catalogue's data inside a container."""
 
     name = "docker"
 
@@ -1039,7 +1039,7 @@ def containers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Containers:
 
 
 def adopted(containers: Containers, root: Path) -> str:
-    """The commands that move the catalog's data, with how it ended."""
+    """The commands that move the catalogue's data, with how it ended."""
     try:
         moved = engine.ComposeStack(root, containers.run).adopt(ADOPTIONS[0])
         ended = f"moved: {moved}"
@@ -1103,7 +1103,7 @@ def test_a_copy_that_fails_leaves_no_volume(
     assert after == (
         "$ docker rm --force lake-adopt-catalog-data\n"
         "$ docker volume rm lake_catalog-data\n"
-        f"UpgradeError: could not move the catalog onto the catalog-data volume:\n{said}\n"
+        f"UpgradeError: could not move the catalogue onto the catalog-data volume:\n{said}\n"
     )
 
 
@@ -1119,7 +1119,7 @@ def test_a_copy_that_still_runs_is_ended_and_a_volume_that_stays_is_named(
         "(wait at most None s)\n"
         "$ docker rm --force lake-adopt-catalog-data\n"
         "$ docker volume rm lake_catalog-data\n"
-        "UpgradeError: the catalog was only partly copied and the lake_catalog-data volume could "
+        "UpgradeError: the catalogue was only partly copied and the lake_catalog-data volume could "
         "not be removed; remove it with `docker volume rm lake_catalog-data` before upgrading "
         "again:\nvolume is in use\n"
     )

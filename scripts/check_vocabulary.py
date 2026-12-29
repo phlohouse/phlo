@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Fail when a word that Phlo no longer uses comes back.
+"""Fail when a word that phlo no longer uses comes back.
 
-The words are in docs/contributing/domain-vocabulary.md, and ADR 0223 says why.
+The words are in docs/contributing/domain-vocabulary.md. ADR 0223 and ADR 0224 say why.
 Another tool's own word is fine: BigQuery has datasets and GitHub has workflows.
 """
 
@@ -29,7 +29,19 @@ RETIRED = (
     (re.compile(r"\{base\}/pipelines\b"), "/jobs"),
     (re.compile(r"\bphlo\.dataset(?:_\w+)?\b"), "phlo.data_product"),
     (re.compile(r"\bpipelines\.<\w+>"), "settings.<name>"),
+    (re.compile(r"\bphlo plugins? (?:list|search|inspect|install|update)\b"), "phlo packages"),
+    (re.compile(r"\bwap (?:approve|reject)\b.*--candidate\b"), "--copy"),
+    (re.compile(r"\bwap settle\b.*--(?:not-)?published\b"), "--live or --not-live"),
+    (re.compile(r"\bphlo infrastructure\b", re.I), "the project's services"),
+    (re.compile(r"\b(?:the|your|this|whole) lake\b(?! stack)", re.I), "lakehouse, or a lake"),
+    (re.compile(r"\bWrite-Audit-Publish\b"), "write-audit-publish"),
+    # Headers and the markers in generated files are read by programs.
+    (re.compile(r"(?<![\w-])Phlo(?![\w-]| shared layout)"), "phlo"),
 )
+
+# Only in sentences: code and commands say catalog.
+PROSE_RETIRED = ((re.compile(r"\b(?:the|a|your|its|this|each) catalogs?\b", re.I), "catalogue"),)
+NOT_PROSE = re.compile(r"`[^`]*`|\]\([^)]*\)|<[^>]+>")
 
 SUFFIXES = {
     *(".py", ".md", ".mdx", ".ts", ".tsx", ".yaml", ".yml", ".toml", ".go", ".sql", ".template"),
@@ -42,6 +54,7 @@ EXEMPT = (
     ".agents/",
     ".github/",
     "CHANGELOG.md",
+    "CLA.md",
     "RELEASING.md",
     "changes/",
     "docs/architecture/decisions/",
@@ -67,22 +80,49 @@ EXEMPT = (
     "tests/tooling/",
 )
 
+# The databases of projects hold the checksums of these, so they can't change.
+RELEASED_SQL = re.compile(r"/sql/\w+\.sql$")
 
 # Most files have none of these, which is quick to see.
-HINT = re.compile(r"workflow|materiali|dataset|/pipelines|pipelines\.<", re.I)
+HINT = re.compile(
+    r"workflow|materiali|dataset|/pipelines|pipelines\.<|plugins? [lsiu]|\bwap |infrastructure"
+    r"| lake\b|write-audit| catalog|(?-i:\bPhlo\b)",
+    re.I,
+)
 
 
-def retired_words(text: str) -> list[tuple[int, str, str]]:
+def _sentences(text: str) -> str:
+    """Blank out the code blocks, code spans and addresses of a Markdown text."""
+    lines, code = [], False
+    for line in text.splitlines():
+        fence = line.lstrip().startswith(("```", "~~~"))
+        lines.append("" if code or fence or line.startswith("    ") else NOT_PROSE.sub("``", line))
+        code ^= fence
+    return "\n".join(lines)
+
+
+def _found(
+    text: str, retired: tuple[tuple[re.Pattern[str], str], ...]
+) -> list[tuple[int, str, str]]:
+    lines = text.splitlines()
+    found = []
+    for pattern, instead in retired:
+        for match in pattern.finditer(text):
+            number = text.count("\n", 0, match.start()) + 1
+            line = lines[number - 1]
+            if ".github" not in line and "/actions/" not in line:
+                found.append((number, match.group(0), instead))
+    return found
+
+
+def retired_words(text: str, *, prose: bool = False) -> list[tuple[int, str, str]]:
     """Return the line, the old word and what to write, for each old word in a text."""
     if not HINT.search(text):
         return []
-    return [
-        (number, match.group(0), instead)
-        for number, line in enumerate(text.splitlines(), 1)
-        if ".github" not in line and "/actions/" not in line
-        for pattern, instead in RETIRED
-        for match in pattern.finditer(line)
-    ]
+    found = _found(text, RETIRED)
+    if prose:
+        found += _found(_sentences(text), PROSE_RETIRED)
+    return sorted(found)
 
 
 def main() -> int:
@@ -97,9 +137,16 @@ def main() -> int:
     found = 0
     for name in listed:
         path = ROOT / name
-        if path.suffix not in SUFFIXES or name.startswith(EXEMPT) or not path.is_file():
+        if (
+            path.suffix not in SUFFIXES
+            or name.startswith(EXEMPT)
+            or RELEASED_SQL.search(name)
+            or not path.is_file()
+        ):
             continue
-        for number, word, instead in retired_words(path.read_text(encoding="utf-8")):
+        for number, word, instead in retired_words(
+            path.read_text(encoding="utf-8"), prose=path.suffix == ".md"
+        ):
             found += 1
             print(f"{name}:{number}: '{word}' is now {instead}", file=sys.stderr)
     if found:

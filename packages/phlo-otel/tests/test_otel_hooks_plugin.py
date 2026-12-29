@@ -683,7 +683,7 @@ class TestOtelHookPlugin:
     def test_maintenance_telemetry_promotes_standard_metrics(
         self, mock_meter_fn, monkeypatch, plugin
     ):
-        """Test maintenance telemetry promotes to standard Phlo metrics.
+        """Test maintenance telemetry promotes to standard phlo metrics.
 
         Verifies that iceberg.maintenance.* events are mapped to standard
         phlo.maintenance.* metric names with appropriate instrument types."""

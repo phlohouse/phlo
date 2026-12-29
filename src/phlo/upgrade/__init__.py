@@ -1,4 +1,4 @@
-"""Upgrade a Phlo lakehouse project in place, with a backup and a rollback.
+"""Upgrade a phlo lakehouse project in place, with a backup and a rollback.
 
 ``plan_upgrade`` resolves the target package set and generated-file changes
 without changing the project. ``apply_upgrade`` backs the lakehouse up, swaps

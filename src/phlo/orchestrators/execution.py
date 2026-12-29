@@ -52,7 +52,7 @@ def verify_private_run(spec: AssetSpec, ref: str | None) -> bool:
             message=f"{spec.key} can build on a private copy only through `phlo try run`"
         )
     if not supports_private_run(spec):
-        raise PhloConfigError(message=f"{spec.key} cannot run on a private copy of the lake")
+        raise PhloConfigError(message=f"{spec.key} cannot run on a private copy of the lakehouse")
     return True
 
 
@@ -76,7 +76,7 @@ def verify_isolated_write(spec: AssetSpec, tags: Mapping[str, str]) -> bool:
         or any(key.startswith("phlo/wap") for key in tags)
     ):
         raise PhloConfigError(
-            message="This isolated ingestion is restricted to its reviewed candidate reference and actor, without WAP promotion."
+            message="This load may only write to its reviewed private copy, and does not go live by itself."
         )
     return True
 
@@ -91,8 +91,8 @@ def refuse_unapproved_publish(spec: AssetSpec) -> None:
         return
     raise PhloConfigError(
         message=(
-            f"{spec.key} is declared with approve=True, so it can only be published "
-            "after a person approves its WAP candidate, and this run is not a WAP run."
+            f"{spec.key} is declared with approve=True, so it can only go live "
+            "after a person approves its private copy, and this run is not a WAP run."
         ),
         suggestions=[
             "Set wap.enabled: true in phlo.yaml and launch with phlo run",

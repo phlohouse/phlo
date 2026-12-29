@@ -9,7 +9,7 @@ Accepted (2026-11-20). Supersedes [ADR 0050](0050-freeze-release-promotion-contr
   were needed. Every failure was a real defect (#1286, #1290, #1294, #1296), but
   each was found on release day because the full release path ran about once a
   month. Repeating a passing run found nothing a single run missed.
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 
@@ -21,7 +21,7 @@ of BOM, evidence, authentication and promotion Python. The design required three
 qualifying runs, a canonical candidate digest, a 24-month evidence archive, a
 daily public-hash reconciliation and one staging attempt per commit.
 
-Phlo has one maintainer. In practice the controls that protected users were
+phlo has one maintainer. In practice the controls that protected users were
 the parts that held up:
 
 - publishing the exact bytes that were tested, never a rebuild;

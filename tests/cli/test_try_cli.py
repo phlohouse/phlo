@@ -1,4 +1,4 @@
-"""CLI tests for ``phlo try`` on the fake lake, engine and orchestrator of tests/tries."""
+"""CLI tests for ``phlo try`` on the fake lakehouse, engine and orchestrator of tests/tries."""
 
 from __future__ import annotations
 

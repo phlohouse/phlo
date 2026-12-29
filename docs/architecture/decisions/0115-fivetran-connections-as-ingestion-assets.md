@@ -4,17 +4,17 @@
 
 Accepted (2026-12-10).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Follows the connector-managed pattern of `phlo-airbyte` and the ingestion provider contract in [ADR 0111](0111-validate-workflows-with-their-ingestion-provider.md).
 
 ## Context
 
-Many teams already pay Fivetran to extract SaaS and database sources. Phlo could not see those syncs: downstream models ran on their own schedule, a failed sync went unnoticed in phlo, and lineage stopped at the landed tables. Fivetran is a hosted service with a REST API; it keeps connector credentials and writes straight to its destination, so phlo never handles the rows.
+Many teams already pay Fivetran to extract SaaS and database sources. phlo could not see those syncs: downstream models ran on their own schedule, a failed sync went unnoticed in phlo, and lineage stopped at the landed tables. Fivetran is a hosted service with a REST API; it keeps connector credentials and writes straight to its destination, so phlo never handles the rows.
 
 ## Decision
 
 1. **One opt-in package, one decorator.** `phlo-fivetran` adds the ingestion provider `fivetran`, so a connection is declared with `@phlo.ingest.fivetran("<connection id>", ...)` and becomes one asset, `fivetran_<name>`. Core names nothing Fivetran-specific; `phlo.ingest` resolves the provider by name.
-2. **Phlo never changes a connection.** Unlike Dagster's integration, which switches a connection's schedule to manual when it triggers a sync, phlo only reads connection state and asks for syncs. Schedule, schema and pause state stay Fivetran's.
+2. **phlo never changes a connection.** Unlike Dagster's integration, which switches a connection's schedule to manual when it triggers a sync, phlo only reads connection state and asks for syncs. Schedule, schema and pause state stay Fivetran's.
 3. **Who starts syncs is an argument.** `schedule="phlo"` (default) starts a sync per run (`cron=`, `phlo materialize`, downstream runs). `schedule="fivetran"` leaves syncs to Fivetran and uses `RunSpec.watch`: a sensor reads the connection's last completed sync time and starts a run that records that sync without starting another.
 4. **Fail closed.** Fivetran has no job ids; a sync is finished when the later of `succeeded_at` and `failed_at` moves past the value read before the sync, and succeeded when `succeeded_at` is the later. A paused or not connected connection is never synced, an unknown `sync_state` fails the run, a failed sync fails it with Fivetran's reason, and a sync still running at `max_runtime_seconds` fails it naming its state. A running sync is joined unless `force=True`.
 5. **Tables are declared or discovered.** `tables=` (as `schema.table` destination names) gives the asset its `output_tables` lineage up front and is checked against the connection's enabled tables before every sync. Omitted, each run records the enabled tables. The Sources page form fills `tables=` from Fivetran when the project's secrets are set; `phlo fivetran tables --dbt-source` prints dbt sources whose `phlo_asset_key` points at the asset.

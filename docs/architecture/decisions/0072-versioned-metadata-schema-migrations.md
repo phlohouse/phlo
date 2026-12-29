@@ -1,14 +1,14 @@
-# ADR 0072: Versioned, forward-only migrations for Phlo's metadata database
+# ADR 0072: Versioned, forward-only migrations for phlo's metadata database
 
 ## Status
 
 Accepted (2026-12-03). Amends the apply order in [ADR 0070](0070-in-place-lakehouse-upgrade.md) §5 and §6: migrations now run before the upgraded stack starts.
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 
-Phlo keeps its own state in the stack's Postgres database: run evidence, the
+phlo keeps its own state in the stack's Postgres database: run evidence, the
 schema registry, incidents and query usage, lineage, operation controls,
 Observatory settings, ingestion checkpoints, the sealed audit log and service
 token nonces. Each store created its tables in its own way when it first
@@ -35,7 +35,7 @@ guarantee the stores need.
 
 1. **One ledger.** `phlo.metadata_schema_migrations` records, per component
    and version, the step's name, the SHA-256 of the SQL it ran, whether it was
-   applied or adopted, and the Phlo release that recorded it. It lives in each
+   applied or adopted, and the phlo release that recorded it. It lives in each
    database a store uses, created on first use.
 2. **Components own numbered SQL steps.** A package declares a
    `SchemaComponent` (an ordered list of `Step`s numbered from 1) and registers

@@ -874,7 +874,7 @@ def test_catalog_details_rebuild_a_definition_the_engine_will_not_show(query_api
     params = {"env": "prod", "schema": "gold", "table": "trials"}
     table = client.get("/api/v1/query/catalog/details", params=params).json()
     assert table["ddl"] == (
-        "-- Rebuilt from the catalog; partitioning and sort order are not shown\n"
+        "-- Rebuilt from the catalogue; partitioning and sort order are not shown\n"
         'CREATE TABLE "warehouse_prod"."gold"."trials" (\n'
         "   \"modality\" varchar COMMENT 'Therapy''s class',\n"
         '   "starts" bigint\n'
@@ -993,7 +993,7 @@ def test_catalog_details_sample_and_search(query_api, monkeypatch):
 
 
 class _QueryOnlyEngine:
-    """A selected engine with a read-only path but no catalog listing or plans."""
+    """A selected engine with a read-only path but no catalogue listing or plans."""
 
     sql_dialect = "duckdb"
     display_name = "Example"

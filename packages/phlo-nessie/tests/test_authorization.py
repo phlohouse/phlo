@@ -65,7 +65,7 @@ class TestCommandClassification:
         assert "branch.diff" in READ_COMMANDS
 
     def test_catalog_commands_are_read(self) -> None:
-        """catalog commands should be classified as read."""
+        """catalogue commands should be classified as read."""
         assert "tables.list" in READ_COMMANDS
         assert "tables.inspect" in READ_COMMANDS
         assert "tables.history" in READ_COMMANDS

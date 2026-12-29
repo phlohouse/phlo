@@ -1,5 +1,5 @@
 name: customer360-transform
-description: Customer 360 lakehouse with two interchangeable transform engines. The dbt project stays the source of truth; a native Phlo Transform workspace is generated from it, and phlo transform use switches which provider owns the asset graph without changing ingestion, quality, schedules, or asset keys.
+description: Customer 360 lakehouse with two interchangeable transform engines. The dbt project stays the source of truth; a native phlo-transform workspace is generated from it, and phlo transform use switches which provider owns the asset graph without changing ingestion, quality, schedules, or asset keys.
 
 env:
   PHLO_PROJECT: customer360-transform

@@ -1,4 +1,4 @@
-"""PostgREST CLI commands for Phlo.
+"""PostgREST CLI commands for phlo.
 
 This module defines the Click-based CLI commands for managing PostgREST,
 including view generation from dbt models.

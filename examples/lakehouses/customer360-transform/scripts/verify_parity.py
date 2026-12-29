@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Prove dbt and Phlo Transform produce identical tables from identical bytes.
+"""Prove dbt and phlo-transform produce identical tables from identical bytes.
 
 The script is the example's executable proof, not a mock:
 
 1. generate the deterministic Customer 360 fixtures;
 2. load the same raw rows into two DuckDB databases;
-3. build every model with the Phlo Transform engine (native workspace);
+3. build every model with the phlo-transform engine (native workspace);
 4. build every model with dbt against the untouched dbt project (dbt-duckdb);
 5. run both test suites, then compare each table row-for-row and type-for-type.
 
@@ -79,7 +79,7 @@ def _load_raw(connection, data_dir: Path) -> None:
 
 
 def _run_engine(database: Path) -> dict:
-    """Build every native model with the Phlo Transform engine."""
+    """Build every native model with the phlo-transform engine."""
 
     from phlo_transform.binary import require_binary
     from phlo_transform.settings import get_settings

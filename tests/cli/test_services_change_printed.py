@@ -796,7 +796,7 @@ def test_without_a_project(told: Shown) -> None:
         told(remove_cmd, "charts", "--yes")
         == """\
 [1]
-! Error: Phlo services have not been initialized
+! Error: phlo services have not been initialized
 !
 ! Missing: .phlo/
 !

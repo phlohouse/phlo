@@ -6,11 +6,11 @@ Accepted (back-filled 2026-12-24).
 
 - Original decision: August 2026
 - Evidence: [#794](https://github.com/phlohouse/phlo/pull/794) and [#796](https://github.com/phlohouse/phlo/pull/796) (2026-08-27)
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 
-Phlo found every dbt project in a folder but used only one, the first in the alphabet, and said nothing about the others. Teams that keep a dbt project each could not see how their models depend on one another.
+phlo found every dbt project in a folder but used only one, the first in the alphabet, and said nothing about the others. Teams that keep a dbt project each could not see how their models depend on one another.
 
 ## Decision
 
@@ -18,7 +18,7 @@ Phlo found every dbt project in a folder but used only one, the first in the alp
 2. **Names can carry the project**, as in `sales.deal_pipeline`, with `DBT_NAMESPACED_ASSET_KEYS`.
 3. **Each project writes to its own schema**, unless `DBT_SHARED_SCHEMA` says otherwise.
 4. **A clash is an error.** Two projects with the same name, or two assets with the same key, stop the start.
-5. **A model may name an asset of another package**, such as a load. Phlo checks such names when all packages have reported their assets, and warns once for each that does not exist.
+5. **A model may name an asset of another package**, such as a load. phlo checks such names when all packages have reported their assets, and warns once for each that does not exist.
 
 ## Consequences
 

@@ -101,7 +101,7 @@ jobs:
           # The agent runs in its own session so that nothing it started
           # keeps running into the next steps.
           setsid timeout 80m opencode run \
-            "This is the scheduled Phlo maintenance run, scope: ${SCOPE}. Load the phlo-upstream-sync skill and follow it. If the scope is all and that pass delivers nothing, load phlo-repo-health and follow it. Finish by writing .artifacts/agent/result.json as phlo-upstream-sync describes." &
+            "This is the scheduled phlo maintenance run, scope: ${SCOPE}. Load the phlo-upstream-sync skill and follow it. If the scope is all and that pass delivers nothing, load phlo-repo-health and follow it. Finish by writing .artifacts/agent/result.json as phlo-upstream-sync describes." &
           agent=$!
           status=0
           wait "$agent" || status=$?

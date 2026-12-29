@@ -1,10 +1,10 @@
-"""Capability primitives and registry for Phlo.
+"""Capability primitives and registry for phlo.
 
 This module provides the capability system that enables runtime feature discovery
 and dependency injection. Capabilities abstract concrete implementations of
 features like query engines, table stores, and authentication providers.
 
-The capability system allows Phlo to:
+The capability system allows phlo to:
     - Register and discover implementations at runtime
     - Resolve capabilities based on configuration and availability
     - Provide a unified interface for diverse backends
@@ -20,7 +20,7 @@ Key Concepts:
 Capability Types:
     - ``query_engine``: SQL query execution (Trino, DuckDB, etc.)
     - ``table_store``: Table storage (Iceberg, Delta, etc.)
-    - ``catalog``: Metadata catalog (Nessie, OpenMetadata, etc.)
+    - ``catalog``: Metadata catalogue (Nessie, OpenMetadata, etc.)
     - ``object_store``: Object storage (MinIO, S3, etc.)
     - ``authentication``: User authentication providers
     - ``authorization``: Policy-based access control

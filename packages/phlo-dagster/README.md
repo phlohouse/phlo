@@ -1,6 +1,6 @@
 # phlo-dagster
 
-Dagster orchestration service for Phlo.
+Dagster orchestration service for phlo.
 
 ## Description
 
@@ -11,7 +11,7 @@ Data orchestration platform for scheduling and monitoring data pipelines. Transl
 ```bash
 uv add phlo-dagster
 # or
-phlo plugin install dagster
+phlo packages install dagster
 ```
 
 ## Configuration
@@ -65,7 +65,7 @@ phlo services start --service dagster
 ### Git Capability Dependencies
 
 The runtime installs the mounted project's dependencies with the project's own
-uv configuration, including `[tool.uv.sources]`. When using an unreleased Phlo
+uv configuration, including `[tool.uv.sources]`. When using an unreleased phlo
 capability from this monorepo alongside a released `phlo[defaults]`, pin the
 released base package as an override so uv does not inherit workspace sources
 from the Git checkout:
@@ -75,7 +75,7 @@ from the Git checkout:
 override-dependencies = ["phlo[defaults]==0.14.0"]
 ```
 
-This is required until the capability is released with the matching Phlo
+This is required until the capability is released with the matching phlo
 version. It is not needed for released capability packages.
 
 ## Endpoints
@@ -93,7 +93,7 @@ version. It is not needed for released capability packages.
 ### Human and agent CLI results
 
 `phlo run`, `phlo backfill`, and `phlo status` accept `--json`.
-Their results use the shared Phlo envelope (`status`, `reason_code`, `data`,
+Their results use the shared phlo envelope (`status`, `reason_code`, `data`,
 `warnings`, `errors`, and `next_steps`), while human output remains the default.
 Diagnostics and progress belong on stderr in JSON mode.
 

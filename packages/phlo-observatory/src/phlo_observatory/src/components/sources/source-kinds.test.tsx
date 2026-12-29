@@ -61,17 +61,17 @@ describe('source kind picker', () => {
     expect(screen.getAllByRole('button').map((one) => one.ariaLabel)).toEqual([
       'Copy the command',
     ])
-    expect(screen.getByText(/phlo plugin search ingestion/)).toBeTruthy()
+    expect(screen.getByText(/phlo packages search ingestion/)).toBeTruthy()
   })
   it('reports an unreadable list instead of guessing', () => {
     render(
       <SourceKindPicker
-        kinds={{ state: 'unavailable', error: 'Phlo API is unavailable.' }}
+        kinds={{ state: 'unavailable', error: 'phlo API is unavailable.' }}
         onUpload={() => {}}
       />,
     )
     expect(screen.getByRole('alert').textContent).toContain(
-      'Phlo API is unavailable.',
+      'phlo API is unavailable.',
     )
   })
 })

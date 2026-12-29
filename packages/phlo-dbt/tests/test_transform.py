@@ -884,7 +884,7 @@ def test_concurrent_builds_share_only_complete_parsing_state(tmp_path, monkeypat
     ready = Barrier(2)
 
     def run_command(command, **kwargs):
-        assert command[1] == "build", "Default execution must not generate a catalog"
+        assert command[1] == "build", "Default execution must not generate a catalogue"
         target = Path(command[command.index("--target-path") + 1])
         assert (target / "partial_parse.msgpack").read_bytes() == b"saved" * 65536
         assert not (target / "manifest.json").exists()

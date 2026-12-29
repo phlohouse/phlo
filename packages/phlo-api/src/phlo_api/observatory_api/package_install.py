@@ -1,6 +1,6 @@
 """Trusted package installation endpoint for Observatory.
 
-Only packages listed in the trusted Phlo registry may be installed; anything
+Only packages listed in the trusted phlo registry may be installed; anything
 else is rejected with a 400 before any subprocess runs. The pinned spec is
 only honored when it names the registry's own package, and on success import
 caches are invalidated so the new distribution is immediately visible.
@@ -119,7 +119,7 @@ def _clear_read_model_cache() -> None:
 
 @dataclass(frozen=True)
 class TrustedPackage:
-    """One registry-vetted package and the exact spec Phlo would install."""
+    """One registry-vetted package and the exact spec phlo would install."""
 
     registry_name: str
     package_name: str
@@ -137,7 +137,7 @@ def resolve_trusted_package(requested_name: str) -> TrustedPackage:
     if registry_entry is None:
         raise HTTPException(
             status_code=400,
-            detail="Only trusted Phlo packages from the registry can be installed.",
+            detail="Only trusted phlo packages from the registry can be installed.",
         )
 
     registry_name = str(registry_entry["name"])

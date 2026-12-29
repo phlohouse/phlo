@@ -4,7 +4,7 @@
 
 Accepted (2026-12-03). Builds on ADR 0076 (provider-generated service files).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 
@@ -20,7 +20,7 @@ covers other questions:
 - The compliance audit chain is for regulated mode and records governance
   decisions, not queries.
 
-Trino can report every query itself. Phlo's Trino 483 image ships these event
+Trino can report every query itself. phlo's Trino 483 image ships these event
 listeners: `http`, `kafka`, `mysql`, `openlineage` and `loki`.
 
 ## Options considered

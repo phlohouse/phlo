@@ -1,4 +1,4 @@
-"""Private copies of the lake: isolated, complete, and never broken by clean-up."""
+"""Private copies of the lakehouse: isolated, complete, and never broken by clean-up."""
 
 from __future__ import annotations
 
@@ -76,7 +76,7 @@ def test_neither_side_sees_the_others_writes(lake: DuckLakeResource, ref: str) -
 def test_a_copied_view_reads_the_copy_with_the_live_lake_attached_too(
     lake: DuckLakeResource, ref: str
 ) -> None:
-    """DuckDB stores a view without its catalog name, however the view was written."""
+    """DuckDB stores a view without its catalogue name, however the view was written."""
     with lake.connect() as conn:
         conn.execute("CREATE VIEW lake.raw.named AS SELECT * FROM lake.raw.orders")
     lake.create_lake_copy(ref, source="main")

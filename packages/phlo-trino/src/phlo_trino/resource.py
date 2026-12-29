@@ -74,7 +74,7 @@ def _rename_catalog(sql: str, catalog: str, replacement: str) -> str:
     """Replace ``catalog`` where ``sql`` uses it as an identifier.
 
     String literals and comments are left as they are, so a view that only
-    mentions the catalog in text keeps that text.
+    mentions the catalogue in text keeps that text.
     """
     bare = re.compile(rf"(?<![\w-]){re.escape(catalog)}(?![\w-])", re.IGNORECASE)
     parts: list[str] = []
@@ -105,7 +105,7 @@ class _ObservedCursor:
 
     SQL text is never recorded (the SDK emits a stable sanitized query hash
     and class); the trino-side query id is attached when the cursor exposes it.
-    Internal catalog DDL issued through ``bootstrap.cursor()`` connections is
+    Internal catalogue DDL issued through ``bootstrap.cursor()`` connections is
     deliberately not traced — those statements are provisioning bookkeeping,
     not workload queries.
     """
@@ -303,7 +303,7 @@ class _ConfigFacade:
 
     @property
     def trino_catalog(self) -> str:
-        """Return the configured default Trino catalog name."""
+        """Return the configured default Trino catalogue name."""
         return get_trino_settings().trino_catalog
 
     @property
@@ -341,13 +341,13 @@ class TrinoResource:
         }
 
     def wap_catalog_route(self, catalog: str) -> str:
-        """Return the endpoint this engine uses to reach the named catalog kind."""
+        """Return the endpoint this engine uses to reach the named catalogue kind."""
         if catalog != "nessie":
             raise ValueError(f"Trino cannot route WAP through a {catalog!r} catalog")
         return self._dynamic_catalog_properties("main")["iceberg.rest-catalog.uri"]
 
     def _resolved_ref(self) -> str | None:
-        """Resolve the effective ref for catalog routing, falling back to the default."""
+        """Resolve the effective ref for catalogue routing, falling back to the default."""
         return resolve_runtime_ref(
             self.runtime,
             support=TRINO_QUERY_ENGINE_SUPPORT,
@@ -355,7 +355,7 @@ class TrinoResource:
         )
 
     def _resolved_catalog(self) -> str:
-        """Resolve the connection catalog, switching to a per-ref catalog off main."""
+        """Resolve the connection catalogue, switching to a per-ref catalogue off main."""
         base_catalog = self.catalog or config.trino_catalog
         ref = self._resolved_ref()
         # Non-main refs route to a dedicated per-ref catalog created by
@@ -366,9 +366,9 @@ class TrinoResource:
 
     @staticmethod
     def _quote_catalog_identifier(name: str) -> str:
-        """Return a validated Trino catalog identifier for dynamic-catalog SQL."""
+        """Return a validated Trino catalogue identifier for dynamic-catalog SQL."""
         if not _CATALOG_IDENTIFIER.fullmatch(name):
-            raise ValueError(f"Invalid Trino catalog identifier: {name!r}")
+            raise ValueError(f"Invalid Trino catalogue identifier: {name!r}")
         return f'"{name}"'
 
     @staticmethod
@@ -377,12 +377,12 @@ class TrinoResource:
         return "'" + value.replace("'", "''") + "'"
 
     def _dynamic_catalog_properties(self, ref: str) -> dict[str, str]:
-        """Return the Iceberg REST catalog properties for one exact Nessie reference.
+        """Return the Iceberg REST catalogue properties for one exact Nessie reference.
 
-        A run catalog is the main ``iceberg`` catalog pointed at another
+        A run catalogue is the main ``iceberg`` catalogue pointed at another
         reference (``iceberg.rest-catalog.prefix``, as ``iceberg_dev`` does),
-        so it can do everything the main catalog can. Trino's ``nessie``
-        catalog type cannot create views, which failed every dbt view model
+        so it can do everything the main catalogue can. Trino's ``nessie``
+        catalogue type cannot create views, which failed every dbt view model
         inside a WAP run (issue 1610).
         """
         scheme = http_scheme()
@@ -410,11 +410,11 @@ class TrinoResource:
         }
 
     def _provision_catalog(self, catalog: str, ref: str) -> None:
-        """Create the deterministic in-memory catalog for a Nessie reference.
+        """Create the deterministic in-memory catalogue for a Nessie reference.
 
         ``CREATE CATALOG IF NOT EXISTS`` makes concurrent readers of the same
-        run reference converge on one catalog without deleting or replacing a
-        catalog owned by another run. S3 credentials stay in the Trino service
+        run reference converge on one catalogue without deleting or replacing a
+        catalogue owned by another run. S3 credentials stay in the Trino service
         environment and are never included in this SQL statement.
         """
         quoted_catalog = self._quote_catalog_identifier(catalog)
@@ -441,7 +441,7 @@ class TrinoResource:
             bootstrap.close()
 
     def _provision_resolved_catalog(self) -> None:
-        """Provision the active run's or try's catalog before connecting to it."""
+        """Provision the active run's or try's catalogue before connecting to it."""
         base_catalog = self.catalog or config.trino_catalog
         ref = self._resolved_ref()
         if base_catalog != config.trino_catalog or ref is None or not is_owned_ref(ref):
@@ -449,20 +449,20 @@ class TrinoResource:
         self.provision_ref_query_catalog(ref)
 
     def provision_ref_query_catalog(self, ref: str) -> str:
-        """Provision the deterministic query catalog of a WAP run or a try."""
+        """Provision the deterministic query catalogue of a WAP run or a try."""
         if not is_owned_ref(ref):
-            raise ValueError("Only the catalogs of WAP runs and tries can be provisioned")
+            raise ValueError("Only the catalogues of WAP runs and tries can be provisioned")
         base_catalog = self.catalog or config.trino_catalog
         if base_catalog != config.trino_catalog:
-            raise ValueError("Only the configured Nessie catalog can be provisioned")
+            raise ValueError("Only the configured Nessie catalogue can be provisioned")
         catalog = f"{base_catalog}_{ref}"
         self._provision_catalog(catalog, ref)
         return catalog
 
     def branch_catalog(self) -> str:
-        """The catalog of this resource's branch, made first when Trino has none for it.
+        """The catalogue of this resource's branch, made first when Trino has none for it.
 
-        Trino comes with catalogs for ``main`` and ``dev``. Another branch, such
+        Trino comes with catalogues for ``main`` and ``dev``. Another branch, such
         as the one of a staging environment, gets its own here.
         """
         catalog, ref = self._resolved_catalog(), self._resolved_ref()
@@ -472,17 +472,17 @@ class TrinoResource:
         return catalog
 
     def drop_ref_query_catalog(self, ref: str) -> None:
-        """Remove a WAP run's or a try's query catalog after explicit cleanup.
+        """Remove a WAP run's or a try's query catalogue after explicit cleanup.
 
         The deterministic name must be derived from this resource and the
-        supplied ref, so callers cannot drop the shared main catalog or an
-        unrelated catalog.
+        supplied ref, so callers cannot drop the shared main catalogue or an
+        unrelated catalogue.
         """
         if not is_owned_ref(ref):
-            raise ValueError("Only the catalogs of WAP runs and tries can be removed")
+            raise ValueError("Only the catalogues of WAP runs and tries can be removed")
         base_catalog = self.catalog or config.trino_catalog
         if base_catalog != config.trino_catalog:
-            raise ValueError("Only the configured Nessie catalog can be removed")
+            raise ValueError("Only the configured Nessie catalogue can be removed")
         catalog = f"{base_catalog}_{ref}"
         quoted_catalog = self._quote_catalog_identifier(catalog)
         bootstrap = connect(
@@ -500,17 +500,17 @@ class TrinoResource:
             bootstrap.close()
 
     def rebind_published_views(self, ref: str, target_ref: str) -> list[str]:
-        """Point views published from a WAP run's ref at the target's catalog.
+        """Point views published from a WAP run's ref at the target's catalogue.
 
-        A view built inside a run names the run's catalog
+        A view built inside a run names the run's catalogue
         (``iceberg_pipeline-run-<id>``), which is dropped once the run is
         published, so the view would stop working in the target. Each view in
-        the target catalog whose definition names the run catalog is replaced
-        by the same definition naming the target catalog. Idempotent: a view
-        already rebound no longer names the run catalog.
+        the target catalogue whose definition names the run catalogue is replaced
+        by the same definition naming the target catalogue. Idempotent: a view
+        already rebound no longer names the run catalogue.
 
         A try is the other way round: its copy starts with the live views,
-        which name the live catalog, and they must read the copy instead.
+        which name the live catalogue, and they must read the copy instead.
         """
         if not (is_wap_ref(ref) or is_try_ref(target_ref)):
             raise ValueError(
@@ -573,10 +573,10 @@ class TrinoResource:
     def get_connection(
         self, schema: str | None = None, session_properties: dict[str, str] | None = None
     ):
-        """Open a DB-API connection to Trino, provisioning any owned WAP catalog first.
+        """Open a DB-API connection to Trino, provisioning any owned WAP catalogue first.
 
         `schema` optionally scopes the connection; `session_properties` are set
-        on it (for example a catalog's ``expire_snapshots_min_retention``).
+        on it (for example a catalogue's ``expire_snapshots_min_retention``).
         """
         self._provision_resolved_catalog()
         extra: dict[str, Any] = {}
@@ -661,7 +661,7 @@ class TrinoResource:
             return cursor.fetchall()
 
     def _catalog_bookkeeping(self, sql: str, params: Iterable[object] | None = None) -> list[Any]:
-        """Run one catalog bookkeeping statement on an ungoverned system connection."""
+        """Run one catalogue bookkeeping statement on an ungoverned system connection."""
         bootstrap = connect(
             host=self.host or config.trino_host,
             port=self.port or config.trino_port,
@@ -682,12 +682,12 @@ class TrinoResource:
     def register_file_table(self, *, table_format: str, table_name: str, location: str) -> bool:
         """Make a table that lives only as files queryable (``FileTableRegistrar``).
 
-        Trino reads such a table through the catalog whose connector reads its
+        Trino reads such a table through the catalogue whose connector reads its
         format, once the table is registered there. Registering again is a no-op.
 
-        Registration is catalog bookkeeping, not a write to governed data: the
+        Registration is catalogue bookkeeping, not a write to governed data: the
         files already exist and no table content changes. It therefore runs
-        like catalog provisioning does, outside the main-write protection that
+        like catalogue provisioning does, outside the main-write protection that
         guards workload SQL, so a project that protects main can still query
         the file tables it writes.
         """
@@ -806,7 +806,7 @@ class TrinoResource:
     ) -> dict[str, object]:
         """Execute table compaction against this resource's selected ref.
 
-        The requested ref is checked against the connection catalog before any
+        The requested ref is checked against the connection catalogue before any
         SQL is sent, so a caller cannot accidentally compact the default branch
         with a policy intended for another branch.
         """
@@ -871,7 +871,7 @@ class TrinoResource:
     ) -> dict[str, object]:
         """Submit guarded, non-atomic Iceberg snapshot expiry through Trino.
 
-        The history read protects the selected catalog reference immediately
+        The history read protects the selected catalogue reference immediately
         before submission, but Trino's threshold procedure cannot bind an exact
         deletion set, serialize concurrent work on other Nessie references, or
         enforce the caller's retain-last count.

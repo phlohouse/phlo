@@ -116,7 +116,7 @@ def test_initialize_runs_real_cli_and_persists_onboarding_and_upgrade_contract(
     [
         {"path": "/", "problem": True, "text": "Couldn't load this page"},
         {"path": "/join", "problem": False, "text": "Join the lakehouse"},
-        {"path": "/", "problem": False, "text": "Sign in to access Phlo."},
+        {"path": "/", "problem": False, "text": "Sign in to access phlo."},
         {"path": "/", "problem": False, "text": " "},
         {"path": "/", "problem": False, "text": None},
         {},

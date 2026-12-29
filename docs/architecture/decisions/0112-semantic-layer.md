@@ -4,17 +4,17 @@
 
 Accepted (2026-12-10).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Builds on [ADR 0091](0091-query-page-on-any-engine.md) (the read-only query path every engine offers) and the capability model of [ADR 0033](0033-hook-based-capability-plugins.md), whose unused `SemanticLayerProvider` sketch this replaces.
 
 ## Context
 
-A metric such as revenue was defined again wherever it was used: in a dashboard, in a notebook, in an API client. Definitions drifted, and none of them knew about phlo's access policies. Phlo needed metrics and dimensions defined once and served the same way to BI tools, Observatory notebooks and the Query page, and the phlo API, on every query engine a project can run, without a fresh project needing new services or settings.
+A metric such as revenue was defined again wherever it was used: in a dashboard, in a notebook, in an API client. Definitions drifted, and none of them knew about phlo's access policies. phlo needed metrics and dimensions defined once and served the same way to BI tools, Observatory notebooks and the Query page, and the phlo API, on every query engine a project can run, without a fresh project needing new services or settings.
 
 Three ways were considered:
 
 - **Cube.** A separate Node service (plus Cube Store for pre-aggregations) with its own engine connections and credentials and its own access model. Its SQL API gives BI tools a Postgres-compatible endpoint. It would add a service, a secret and a second place where access is decided, and its connections bypass phlo's masking.
-- **MetricFlow.** Apache-2.0 since October 2025, but a compiler only: it needs a dbt project and a dbt adapter (no ClickHouse), and the serving APIs (JDBC, GraphQL) belong to dbt Cloud. Phlo projects do not have to use dbt.
+- **MetricFlow.** Apache-2.0 since October 2025, but a compiler only: it needs a dbt project and a dbt adapter (no ClickHouse), and the serving APIs (JDBC, GraphQL) belong to dbt Cloud. phlo projects do not have to use dbt.
 - **Native definitions compiled by phlo.** No new service. The compiler targets the dialect each engine already declares, and queries run through the engine's existing read-only path.
 
 ## Decision

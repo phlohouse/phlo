@@ -10,7 +10,7 @@ dependencies = [
     "phlo>=0.20.0,<0.21",
     "requests>=2.32.5",
 ]
-description = "superset service plugin for Phlo"
+description = "Apache Superset for phlo"
 name = "phlo-superset"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -19,7 +19,7 @@ version = "0.17.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.resources"]
 superset = "phlo_superset.resource_provider:SupersetResourceProvider"
@@ -35,7 +35,7 @@ dev = [
 
 [project.readme]
 content-type = "text/plain"
-text = "superset service plugin for Phlo."
+text = "Apache Superset for phlo."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

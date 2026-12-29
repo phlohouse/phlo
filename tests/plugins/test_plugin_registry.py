@@ -37,7 +37,7 @@ def test_fetch_registry_uses_local_cache(monkeypatch):
                 "package": "phlo-plugin-example",
                 "version": "1.0.0",
                 "description": "Example",
-                "author": "Phlo Team",
+                "author": "phlo Team",
                 "tags": ["example"],
                 "verified": True,
             }
@@ -70,7 +70,7 @@ def test_search_plugins_filters(monkeypatch):
                 "package": "phlo-plugin-alpha",
                 "version": "1.0.0",
                 "description": "Alpha connector",
-                "author": "Phlo Team",
+                "author": "phlo Team",
                 "tags": ["api", "alpha"],
                 "verified": True,
             },
@@ -79,7 +79,7 @@ def test_search_plugins_filters(monkeypatch):
                 "package": "phlo-plugin-beta",
                 "version": "1.0.0",
                 "description": "Beta service",
-                "author": "Phlo Team",
+                "author": "phlo Team",
                 "tags": ["service", "beta"],
                 "verified": True,
             },
@@ -121,7 +121,7 @@ def test_fetch_registry_remote_exception_falls_back_to_local(monkeypatch):
                 "package": "phlo-plugin-fallback",
                 "version": "1.0.0",
                 "description": "Fallback plugin",
-                "author": "Phlo Team",
+                "author": "phlo Team",
                 "tags": ["fallback"],
                 "verified": True,
             }
@@ -179,7 +179,7 @@ def test_fetch_registry_respects_cache_ttl_and_avoids_extra_http(monkeypatch):
                 "package": "phlo-plugin-alpha",
                 "version": "1.0.0",
                 "description": "Alpha plugin",
-                "author": "Phlo Team",
+                "author": "phlo Team",
                 "tags": ["alpha"],
                 "verified": True,
             }
@@ -193,7 +193,7 @@ def test_fetch_registry_respects_cache_ttl_and_avoids_extra_http(monkeypatch):
                 "package": "phlo-plugin-alpha",
                 "version": "2.0.0",
                 "description": "Alpha plugin",
-                "author": "Phlo Team",
+                "author": "phlo Team",
                 "tags": ["alpha"],
                 "verified": True,
             }

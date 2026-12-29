@@ -8,7 +8,7 @@ Accepted
 
 ## Context
 
-Phlo users often start ingestion before a stable schema is known.
+phlo users often start ingestion before a stable schema is known.
 DLT can infer schema from sampled source data, but drift can occur if Pandera validation schemas
 aren’t kept in sync with the actual extracted columns and types.
 

@@ -1,8 +1,8 @@
-"""Phlo Alerting package for multi-destination notification management.
+"""phlo Alerting package for multi-destination notification management.
 
-This package provides a comprehensive alerting system for Phlo pipelines,
+This package provides a comprehensive alerting system for phlo pipelines,
 supporting multiple notification destinations including Slack, PagerDuty,
-and Email. It integrates with the Phlo hook system to automatically trigger
+and Email. It integrates with the phlo hook system to automatically trigger
 alerts on quality check failures and telemetry events.
 
 Examples:

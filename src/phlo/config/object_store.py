@@ -137,7 +137,7 @@ class ObjectStoreClients(Protocol):
     clients reach its store without knowing the protocol:
 
     - ``pyiceberg_properties`` returns PyIceberg FileIO properties (the
-      Iceberg REST catalog configuration's storage keys).
+      Iceberg REST catalogue configuration's storage keys).
     - ``delta_storage_options`` returns delta-rs ``storage_options``.
     - ``filesystem_options`` returns an fsspec protocol and its arguments for
       the store's URLs; DuckDB registers that filesystem to read the files.

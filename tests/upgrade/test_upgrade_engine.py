@@ -45,7 +45,7 @@ ADOPTIONS = (
         service="catalog-db",
         path="/var/lib/catalog",
         volume="catalog-data",
-        description="the catalog",
+        description="the catalogue",
     ),
 )
 NEW = {"phlo": "0.20.0", "phlo-dagster": "0.20.0"}
@@ -752,7 +752,7 @@ def test_container_data_moves_onto_its_volume_before_the_stack_goes_down(ctx, wo
 
     assert stack.events[0] == "adopt catalog.data"
     assert world.call_keys()[0] == "services stop"
-    assert "Moved the catalog onto the catalog-data volume" in reported
+    assert "Moved the catalogue onto the catalog-data volume" in reported
 
 
 def test_discover_adoptions_refuses_malformed_entries() -> None:

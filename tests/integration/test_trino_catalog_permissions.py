@@ -1,4 +1,4 @@
-"""Generated Trino startup supports catalog writes on rootless and rootful Docker.
+"""Generated Trino startup supports catalogue writes on rootless and rootful Docker.
 
 Replace only the JVM launcher with a filesystem probe in the pinned Trino image.
 This exercises real bind-mount ownership and privilege dropping without starting
@@ -25,7 +25,7 @@ pytestmark = pytest.mark.integration
 @pytest.mark.parametrize("host_umask", [0o022, 0o077])
 @pytest.mark.parametrize("catalog_mode", [0o755, 0o750])
 def test_generated_trino_catalog_permissions(tmp_path: Path, catalog_mode: int, host_umask: int):
-    """Trino reads private config and persists catalogs without gaining bootstrap write access."""
+    """Trino reads private config and persists catalogues without gaining bootstrap write access."""
     if shutil.which("docker") is None:
         # reason: Bind-mount ownership requires a real Docker runtime.
         pytest.skip("Docker is required")

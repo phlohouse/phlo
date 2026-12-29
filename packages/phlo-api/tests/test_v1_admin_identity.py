@@ -1,4 +1,4 @@
-"""API tests for Phlo-owned identity management and step-up signatures."""
+"""API tests for phlo-owned identity management and step-up signatures."""
 
 from __future__ import annotations
 

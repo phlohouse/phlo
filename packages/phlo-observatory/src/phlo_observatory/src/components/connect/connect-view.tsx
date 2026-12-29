@@ -61,7 +61,7 @@ export function accessOf(endpoint: ConnectEndpoint): {
   const { sign_in, access, user } = endpoint.credential
   const who = user ? ` as ${user}` : ''
   if (sign_in === 'file')
-    return { says: 'Reads the lake’s files', tone: 'none' }
+    return { says: 'Reads the lakehouse’s files', tone: 'none' }
   if (access === 'read') return { says: `Only read${who}`, tone: 'ok' }
   return {
     says: `Read and change data${who} (${SIGN_IN[sign_in].toLowerCase()})`,

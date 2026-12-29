@@ -6,7 +6,7 @@ Accepted (back-filled 2026-12-24).
 
 - Original decision: October 2025
 - Evidence: [`44f8014c`](https://github.com/phlohouse/phlo/commit/44f8014cded475584b2c9948fe15935ac33f1aad) (2025-10-08, jobs replaced by assets), with `ASSET_BASED_ARCHITECTURE.md` in that commit
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 
@@ -24,7 +24,7 @@ The first version had three separate jobs for loading, transforming and checking
 
 No reason was written down at the time. The ones below were worked out on 2026-12-24, from the code, the first commits and a comparison with the alternatives. They explain why the choice makes sense, and are not a record of what was thought then.
 
-- **Phlo is about tables, and so are Dagster's assets.** In Dagster the asset comes first, and the run follows from it. Airflow and Prefect start from tasks. With those, Phlo would have had to keep its own list of which table comes from which.
+- **phlo is about tables, and so are Dagster's assets.** In Dagster the asset comes first, and the run follows from it. Airflow and Prefect start from tasks. With those, phlo would have had to keep its own list of which table comes from which.
 - **What a lakehouse needs was already there in October 2025**: days as partitions, backfills, checks that belong to a table, and a graph of all tables. Airflow got partitions for its assets only in version 3.2, in 2026.
 - **It is Python**, like the loads and the checks, and it reads a dbt project as one asset for each model.
 

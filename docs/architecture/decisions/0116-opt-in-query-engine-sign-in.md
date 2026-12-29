@@ -4,7 +4,7 @@
 
 Accepted (2026-12-10).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Builds on [ADR 0080](0080-internal-tls.md) (internal TLS) and [ADR 0086](0086-opt-in-sign-in-for-web-uis.md) (opt-in sign-in for web UIs). Follows #1465, which removed the Trino sign-in settings phlo never applied.
 
 ## Context

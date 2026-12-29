@@ -1,6 +1,6 @@
 """Polaris service lifecycle hooks (invoked via ``python -m phlo_polaris.hooks``).
 
-``bootstrap`` waits for the Polaris API, then creates the Phlo catalog, the
+``bootstrap`` waits for the Polaris API, then creates the phlo catalog, the
 writer and reader principals, and their grants. It is idempotent: existing
 objects are reused, never recreated or deleted.
 """
@@ -32,7 +32,7 @@ def wait_for_polaris(client, *, timeout_seconds: int = BOOTSTRAP_TIMEOUT_SECONDS
 
 
 def ensure_catalog(client, *, name: str, warehouse: str, endpoint: str | None = None) -> bool:
-    """Create the Phlo catalog when absent, on the project's object store."""
+    """Create the phlo catalog when absent, on the project's object store."""
     if client.get_catalog(name) is not None:
         logger.info("polaris_bootstrap_catalog_exists", catalog=name)
         return False
@@ -57,7 +57,7 @@ def ensure_principal(client, *, name: str, credentials: dict[str, str] | None = 
 
     Polaris generates the client secret at creation time; the returned
     credentials are merged into ``credentials`` (keyed by principal name) so
-    callers can persist them for REST catalog clients.
+    callers can persist them for REST catalogue clients.
     """
     principals = {principal.get("name") for principal in client.list_principals()}
     if name in principals:
@@ -114,7 +114,7 @@ def _persist_credentials(credentials: dict[str, str]) -> None:
     """Write captured principal credentials next to the project state.
 
     Polaris returns each principal's secret exactly once at creation; the
-    file lets REST catalog clients authenticate without pre-shared secrets.
+    file lets REST catalogue clients authenticate without pre-shared secrets.
     """
     import os
     import tempfile
@@ -150,7 +150,7 @@ def _persist_credentials(credentials: dict[str, str]) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="phlo_polaris.hooks")
     subparsers = parser.add_subparsers(dest="command", required=True)
-    subparsers.add_parser("bootstrap", help="Create the Phlo catalog and principals")
+    subparsers.add_parser("bootstrap", help="Create the phlo catalog and principals")
     args = parser.parse_args(argv)
     if args.command == "bootstrap":
         return bootstrap()

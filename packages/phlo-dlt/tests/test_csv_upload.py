@@ -122,7 +122,7 @@ def test_candidate_runtime_rejects_wrong_actor_main_and_wap_before_source_read(a
         assert asset.metadata["phlo/relation"] == "bronze.reviewed_upload"
         (root / ".phlo/uploads" / manifest["upload_id"] / "source.csv").unlink()
         runtime = SimpleNamespace(tags=tags, partition_key=None, resources={}, run_id="run-1")
-        with pytest.raises(PhloConfigError, match="restricted"):
+        with pytest.raises(PhloConfigError, match="may only write to its reviewed"):
             list(asset.run.fn(runtime))
     finally:
         clear_ingestion_assets()

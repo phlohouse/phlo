@@ -4,7 +4,7 @@ This module defines a contract for asset check metadata so downstream consumers
 (e.g., Observatory UI) can render results consistently without special-casing
 check implementations. The contract standardizes naming conventions, severity
 policies, partition semantics, and metadata keys across different check types
-(Pandera, dbt, and Phlo native checks).
+(Pandera, dbt, and phlo native checks).
 
 Contract Overview:
 

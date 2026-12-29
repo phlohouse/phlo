@@ -8,7 +8,7 @@ Accepted (2026-11-20). The correlation fields are implemented in `src/phlo/loggi
 
 ## Context
 
-Phlo consists of multiple services:
+phlo consists of multiple services:
 
 - **Python** - Dagster definitions, DLT ingestion, dbt transforms
 - **TypeScript** - Observatory UI and server functions

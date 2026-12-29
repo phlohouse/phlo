@@ -2,7 +2,7 @@
 
 Pins the Pandera-to-PyIceberg type mapping (including the size of a
 Decimal), nullable-to-required inversion, description-to-doc transfer,
-sequential field IDs, and the reserved DLT/Phlo metadata fields injected
+sequential field IDs, and the reserved DLT/phlo metadata fields injected
 at fixed IDs unless disabled.
 """
 

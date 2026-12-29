@@ -1,7 +1,7 @@
 """Live-service integration tests for phlo-iceberg.
 
-The only coverage retained here exercises a real Nessie/MinIO catalog through
-the production settings path. Everything that ran against mocked catalogs was
+The only coverage retained here exercises a real Nessie/MinIO catalogue through
+the production settings path. Everything that ran against mocked catalogues was
 consolidated into test_iceberg.py or superseded by the contract modules
 (retention, compaction, object inventory, evidence, rollback).
 """
@@ -185,7 +185,7 @@ def test_history_adoption_on_real_catalog_and_object_store(
 
 @pytest.fixture
 def iceberg_catalog(request, monkeypatch):
-    """Fixture providing a real Iceberg catalog for testing."""
+    """Fixture providing a real Iceberg catalogue for testing."""
     # The required lane provisions a paired catalog and object store. Do not
     # replace its credentials with a second, unrelated testcontainers MinIO.
     configured_minio_object_store = (
@@ -243,7 +243,7 @@ def iceberg_catalog(request, monkeypatch):
         catalog = get_catalog()
         yield catalog
     except Exception as e:
-        pytest.skip(f"Iceberg catalog not available: {e}")
+        pytest.skip(f"Iceberg catalogue not available: {e}")
     finally:
         try:
             from phlo_minio.settings import get_settings as get_minio_settings
@@ -261,7 +261,7 @@ def iceberg_catalog(request, monkeypatch):
 
 
 class TestIcebergIntegrationReal:
-    """Real integration tests with an Iceberg catalog."""
+    """Real integration tests with an Iceberg catalogue."""
 
     def test_create_and_drop_table(self, iceberg_catalog):
         """Test creating and dropping a table."""

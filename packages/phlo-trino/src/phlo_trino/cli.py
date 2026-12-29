@@ -137,7 +137,7 @@ def trino_group(ctx: click.Context, trino_args: tuple[str, ...]) -> None:
     "query_file",
     type=click.Path(exists=True, dir_okay=False, path_type=Path),
 )
-@click.option("--catalog", default=None, help="Catalog name for the query session.")
+@click.option("--catalog", default=None, help="Catalogue name for the query session.")
 @click.option("--schema", "schema_name", default=None, help="Schema name for the query session.")
 @click.option("--output-format", default="CSV_HEADER_UNQUOTED", show_default=True)
 @click.option("--timeout", "timeout_seconds", default=30, show_default=True, type=int)
@@ -209,7 +209,7 @@ def preview_provision(config_file: Path, output: Path, project_root: Path | None
     except (OSError, ValueError) as exc:
         # Validation errors can contain credential inputs. Do not echo their values.
         raise click.ClickException(
-            "Preview provisioning failed. Check the schema, private input permissions, CA, exact catalog refs and new output directory."
+            "Preview provisioning failed. Check the schema, private input permissions, CA, exact catalogue refs and new output directory."
         ) from exc
     click.echo(
         f"Generated preview configuration in {output}. Deployment enforcement remains unverified."

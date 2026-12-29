@@ -1,4 +1,4 @@
-"""Cron and watch on Airflow when Write-Audit-Publish is enabled.
+"""Cron and watch on Airflow when write-audit-publish is enabled.
 
 A WAP run must belong to a launch that phlo prepared (staging ref, sealed
 manifest, launch tags). Under WAP a cron or a watched change therefore starts
@@ -233,7 +233,7 @@ def start_request(
                 logical, RuntimeError("its queue record was gone when the request ran")
             )
         raise AirflowFailException(
-            f"No Write-Audit-Publish request is queued as {logical!r}; nothing was launched."
+            f"No write-audit-publish request is queued as {logical!r}; nothing was launched."
         )
     launch = queued.launch
     partition = launch.get("partition_key")

@@ -4,7 +4,7 @@
 
 Accepted (2026-12-22). Amended 2026-12-29: `puddle` is the default.
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to `phlo.cli.templates.stacks`, the `phlo` extras of the same names, `phlo.operations.stack_move` and `phlo.operations.stack_copy`.
 - Builds on [ADR 0089](0089-local-stack-ducklake-duckdb.md) (DuckLake and DuckDB), [ADR 0136](0136-dbos-as-an-orchestrator-without-services.md) and [ADR 0139](0139-dbos-worker-in-the-lakehouse-stack.md) (DBOS), and replaces points 1 and 3 of [ADR 0138](0138-move-between-stacks-with-one-command.md) (moves).
 

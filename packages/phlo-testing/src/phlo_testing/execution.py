@@ -231,14 +231,14 @@ def test_asset_with_catalog(
     partition: str = "2024-01-01",
     catalog: MockIcebergCatalog | None = None,
 ) -> AssetTestResult:
-    """Execute an asset with access to mock Iceberg catalog.
+    """Execute an asset with access to mock Iceberg catalogue.
 
     Useful for testing assets that read from or write to Iceberg tables.
     Creates a fresh MockIcebergCatalog when none is supplied.
 
     Example:
         >>> catalog = MockIcebergCatalog()
-        >>> # Set up tables in catalog
+        >>> # Set up tables in catalogue
         >>> result = test_asset_with_catalog(
         ...     my_transform_asset,
         ...     partition="2024-01-01",
@@ -295,13 +295,13 @@ for _helper in (test_asset_execution, test_asset_with_catalog, test_asset_with_t
 class TestAssetExecutor:
     """Reusable executor for testing multiple asset runs.
 
-    Maintains catalog state across multiple executions for integration testing.
+    Maintains catalogue state across multiple executions for integration testing.
 
     Example:
         >>> executor = TestAssetExecutor()
         >>> result1 = executor.execute(asset1, partition="2024-01-01")
         >>> result2 = executor.execute(asset2, partition="2024-01-01")
-        >>> # Both use same catalog instance
+        >>> # Both use same catalogue instance
 
     """
 
@@ -324,7 +324,7 @@ class TestAssetExecutor:
         partition: str = "2024-01-01",
         mock_data: list[dict[str, Any]] | None = None,
     ) -> AssetTestResult:
-        """Execute an asset with the executor's shared catalog and Trino
+        """Execute an asset with the executor's shared catalogue and Trino
         mocks, recording every AssetTestResult in `results`."""
         result = test_asset_execution(
             asset_fn,

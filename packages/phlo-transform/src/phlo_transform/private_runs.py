@@ -1,7 +1,7 @@
-"""Run models on a private copy of the lake (``phlo try``) without touching anything live.
+"""Run models on a private copy of the lakehouse (``phlo try``) without touching anything live.
 
 Two things would otherwise reach the project. The engine writes each model to
-its default catalog, so the session has to be on the copy
+its default catalogue, so the session has to be on the copy
 (``SessionQueryEngine.engine_session(ref=...)``). It also remembers what it
 built in ``.phlo/transform`` of its workspace, and a live run would skip a
 model that only a try had built. A private run therefore works in a copy of
@@ -55,12 +55,15 @@ def refuse_without_copy(
         raise PhloConfigError(
             message="PHLO_TRANSFORM_DUCKDB_PATH points the models at a database of its own, "
             "which has no private copy",
-            suggestions=["Unset it, so the models are built in the project's lake", _NOTHING_RAN],
+            suggestions=[
+                "Unset it, so the models are built in the project's lakehouse",
+                _NOTHING_RAN,
+            ],
         )
     if session is None:
         raise PhloConfigError(
             message=f"The phlo-transform adapter {adapter!r} is not the project's query engine, "
-            "so it cannot reach a private copy of the lake",
+            "so it cannot reach a private copy of the lakehouse",
             suggestions=[
                 "Unset PHLO_TRANSFORM_ADAPTER, so the models run on the project's query engine",
                 _NOTHING_RAN,

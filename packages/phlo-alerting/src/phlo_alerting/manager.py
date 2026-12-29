@@ -1,6 +1,6 @@
 """Alert manager for sending notifications to multiple destinations.
 
-This module provides the core alerting infrastructure for Phlo, including
+This module provides the core alerting infrastructure for phlo, including
 severity levels, alert data structures, destination management, and
 deduplication logic. It supports multiple alert destinations (Slack,
 PagerDuty, Email) with automatic registration based on configuration.
@@ -43,7 +43,7 @@ logger = get_logger(__name__)
 class AlertSeverity(StrEnum):
     """Alert severity levels.
 
-    Standard severity levels for Phlo alerts; they drive visual styling,
+    Standard severity levels for phlo alerts; they drive visual styling,
     routing logic, and escalation policies across notification destinations.
 
     Examples:

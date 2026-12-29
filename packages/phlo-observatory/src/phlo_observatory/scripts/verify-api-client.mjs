@@ -119,7 +119,7 @@ function checkPage(path, env, text, selector = 'h1') {
   )
   assert.doesNotMatch(
     page,
-    /Phlo API (?:request failed|returned invalid JSON|response did not match|is unreachable)|Route Error|Unexpected Application Error/i,
+    /phlo API (?:request failed|returned invalid JSON|response did not match|is unreachable)|Route Error|Unexpected Application Error/i,
     `${path} rendered a route error.`,
   )
 }

@@ -4,12 +4,12 @@
 
 Accepted (2026-12-08).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Builds on ADR 0069 (whole-lakehouse backup) and ADR 0078 (S3 destination); supersedes ADR 0078 decision 8 ("no pruning").
 
 ## Context
 
-ADR 0069 backs up a whole lakehouse by pausing every writer. Nothing ran it on a schedule, nothing removed old sets, and the only way back was to the instant of a set. The v1 roadmap promised point-in-time recovery for the metadata stores. Phlo is a framework: each of these is a user choice, off by default, and must work through declared capabilities rather than code that names a service.
+ADR 0069 backs up a whole lakehouse by pausing every writer. Nothing ran it on a schedule, nothing removed old sets, and the only way back was to the instant of a set. The v1 roadmap promised point-in-time recovery for the metadata stores. phlo is a framework: each of these is a user choice, off by default, and must work through declared capabilities rather than code that names a service.
 
 ## Decision
 

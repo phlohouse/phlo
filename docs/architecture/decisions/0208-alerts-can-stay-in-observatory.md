@@ -4,7 +4,7 @@
 
 Accepted (2026-12-27).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Builds on ADR 0104 (alerts from one setting) and changes its point 4.
 - Applies to `phlo.alerts`, phlo-alerting, phlo-dagster, phlo-dbos, phlo-airflow, phlo-api and Observatory.
 

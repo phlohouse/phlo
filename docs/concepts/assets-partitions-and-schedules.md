@@ -4,7 +4,7 @@ This page explains the words you meet as soon as you run something, and the comm
 
 ## Assets
 
-An asset is something Phlo can build. It is usually one table. You define assets in `domains/`: each function with a `@phlo.ingest` line above it is one, and so is each dbt model.
+An asset is something phlo can build. It is usually one table. You define assets in `domains/`: each function with a `@phlo.ingest` line above it is one, and so is each dbt model.
 
 The name of an asset is not the name of its table:
 
@@ -41,7 +41,7 @@ Add `--dry-run` to see the command without running it. With Dagster, you can use
 
 ## Partitions
 
-A partition is one slice of a table's data. In Phlo it is usually one day. When a day goes wrong, you load that day again and leave the rest alone.
+A partition is one slice of a table's data. In phlo it is usually one day. When a day goes wrong, you load that day again and leave the rest alone.
 
 ![A grid of three assets and five days. On 15 January dlt_events failed, so the two tables after it have a gap. One command runs that day again for all three.](../images/assets-and-partitions.svg)
 
@@ -49,7 +49,7 @@ A partition is one slice of a table's data. In Phlo it is usually one day. When 
 uv run phlo run dlt_events --partition 2025-01-15
 ```
 
-Without `--partition`, Phlo uses yesterday. A day starts at midnight in the project's [time zone](#time-zone). Today is not over, so its data would be incomplete. That is why asking for today is refused.
+Without `--partition`, phlo uses yesterday. A day starts at midnight in the project's [time zone](#time-zone). Today is not over, so its data would be incomplete. That is why asking for today is refused.
 
 For several days, give a list or a range. They run one after another:
 
@@ -58,11 +58,11 @@ uv run phlo run dlt_events --partition 2025-01-15,2025-01-16
 uv run phlo run dlt_events --partition-range 2025-01-15..2025-01-20
 ```
 
-Phlo stops at the first day that fails. Add `--keep-going` to try the rest anyway.
+phlo stops at the first day that fails. Add `--keep-going` to try the rest anyway.
 
 Some data has no days, such as a list of countries. Use `partitioned=False` for it, and leave out `--partition`. See [Data intervals](../guides/data-intervals.md) to load records by when they changed.
 
-dbt models are loaded by day too. dbt seeds, which are small CSV files kept with the project, are not. Phlo loads a seed again when its file or its dbt settings have changed. With [write-audit-publish](write-audit-publish.md), seeds load every time.
+dbt models are loaded by day too. dbt seeds, which are small CSV files kept with the project, are not. phlo loads a seed again when its file or its dbt settings have changed. With [write-audit-publish](write-audit-publish.md), seeds load every time.
 
 ## Backfills
 
@@ -101,7 +101,7 @@ To give one asset another time, add `cron` to it. `cron="never"` keeps it out of
 )
 ```
 
-Without a schedule in `phlo.yaml`, only the assets that have a `cron` run by themselves, and nothing after them. For SQL models, see [dbt](../guides/transform-with-dbt.md#8-rebuild-it-every-day) or [Phlo Transform](../guides/transform-with-phlo-transform.md#rebuild-models-on-a-schedule).
+Without a schedule in `phlo.yaml`, only the assets that have a `cron` run by themselves, and nothing after them. For SQL models, see [dbt](../guides/transform-with-dbt.md#8-rebuild-it-every-day) or [phlo-transform](../guides/transform-with-phlo-transform.md#rebuild-models-on-a-schedule).
 
 `phlo run` always uses your files as they are now. Dagster's schedules use them after `uv run phlo services restart --service dagster-code`. The computer and the services must be running when a schedule is due. If they were not, the next run also loads the days that were missed, up to [seven days back](../reference/configuration.md#schedules).
 
@@ -118,7 +118,7 @@ uv run phlo assets off dlt_orders
 Until you turn it on again:
 
 - schedules, watches, backfills and selections such as `dlt_customers+` leave it out, and say so,
-- Phlo refuses to run it, even if you name it,
+- phlo refuses to run it, even if you name it,
 - you get no alert that it is late,
 - its table stays, and anyone can still read it,
 - tables built from it are still built, from the data it already has.
@@ -134,7 +134,7 @@ uv run phlo assets off --cron '0 6 * * *'
 
 In Observatory, open the table and select **Turn off** in its **...** menu. On a job's page, **Turn off** turns off everything in the job. The **Jobs and schedules** page lists what is off.
 
-It works the same on DBOS, Dagster and Airflow. Phlo saves this setting in your project, in the table's file in `descriptions/`:
+It works the same on DBOS, Dagster and Airflow. phlo saves this setting in your project, in the table's file in `descriptions/`:
 
 ```yaml
 table: raw.orders
@@ -153,9 +153,9 @@ timezone: Europe/London
 
 Now a day of data starts at midnight in London, and `cron="0 6 * * *"` runs at 06:00 there, in summer and in winter. This goes for every load, model and notebook in the project.
 
-Twice a year the clocks change. Phlo then does this:
+Twice a year the clocks change. phlo then does this:
 
-- The day has 23 or 25 hours, and Phlo loads all of it.
+- The day has 23 or 25 hours, and phlo loads all of it.
 - A run at a time that the clock skips, such as 01:30, starts right after the change. On Airflow it starts an hour later than usual, at 02:30.
 - A run at a time that comes twice happens once, the second time. A schedule for every hour keeps running every hour.
 
@@ -165,7 +165,7 @@ The names are those of the [time zone database](https://en.wikipedia.org/wiki/Li
 
 ## Sensors
 
-A sensor starts something when a condition is met instead of at a set time. Phlo uses them for you: to load a file when it changes (`watch=`), to send alerts, and to publish data once its checks pass. They appear in Dagster under **Automation**.
+A sensor starts something when a condition is met instead of at a set time. phlo uses them for you: to load a file when it changes (`watch=`), to send alerts, and to publish data once its checks pass. They appear in Dagster under **Automation**.
 
 ## Related
 

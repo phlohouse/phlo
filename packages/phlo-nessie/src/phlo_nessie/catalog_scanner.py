@@ -1,6 +1,6 @@
-"""Nessie catalog scanner for table discovery.
+"""Nessie catalogue scanner for table discovery.
 
-This module provides a lightweight Nessie API client focused on catalog discovery:
+This module provides a lightweight Nessie API client focused on catalogue discovery:
 - namespaces (schemas)
 - tables within namespaces
 - per-table metadata payloads
@@ -15,7 +15,7 @@ Example:
     >>> catalog = scanner.scan_all_tables()
 
 Classes:
-    NessieTableScanner: Scan Nessie Iceberg REST catalog for namespaces and tables.
+    NessieTableScanner: Scan Nessie Iceberg REST catalogue for namespaces and tables.
 
 """
 
@@ -47,9 +47,9 @@ def _namespace_segment(namespace: str | list[str]) -> str:
 
 
 class NessieTableScanner:
-    """Scan Nessie Iceberg REST catalog for namespaces and tables.
+    """Scan Nessie Iceberg REST catalogue for namespaces and tables.
 
-    Lightweight client for catalog discovery against the Nessie REST API,
+    Lightweight client for catalogue discovery against the Nessie REST API,
     falling back to a Trino query engine when direct API calls fail.
 
     Example:
@@ -93,7 +93,7 @@ class NessieTableScanner:
         return response.json() if response.text else {}
 
     def _catalog_path(self, path: str) -> str:
-        """Return ``path`` below the prefix (branch and warehouse) the catalog answers with.
+        """Return ``path`` below the prefix (branch and warehouse) the catalogue answers with.
 
         Nessie serves no path without one, and gives it, already encoded, in
         its config.

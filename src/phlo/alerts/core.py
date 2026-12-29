@@ -366,7 +366,7 @@ def approval_events(
                 key=f"approval:{key}",
                 title=f"Waiting for approval: {item.get('staging_ref') or item['run_id']}",
                 message=(
-                    f"WAP run {item['run_id']} passed its checks and is held before publish "
+                    f"WAP run {item['run_id']} passed its checks and waits before it goes live "
                     f"({required}). Review it with `phlo wap approve {item['run_id']}` or "
                     f"`phlo wap reject {item['run_id']}`."
                 ),

@@ -1,6 +1,6 @@
 """Behavioral contracts for WAP promotion, launch, context, serial queue, evidence and approvals.
 
-Drives real phlo WAP lifecycle code against small in-memory fakes for catalogs
+Drives real phlo WAP lifecycle code against small in-memory fakes for catalogues
 and run stores, checking commit metadata, quality evidence, retention cutoffs,
 phase monotonicity, approval boundaries, serial queue deadlines and CLI outputs.
 """
@@ -552,7 +552,7 @@ def test_launch_report_phase_monotonicity_snapshot_dir_and_capability_guards(
         lambda env: ("dev", SimpleNamespace(nessie_ref="main")),
     )
     monkeypatch.setattr(wap_context, "resolve_capability", lambda name: None)
-    with pytest.raises(ValueError, match="WAP catalog provider is unavailable"):
+    with pytest.raises(ValueError, match="WAP catalogue provider is unavailable"):
         wap_context.resolve_wap_context(environment="dev")
 
     monkeypatch.setattr(wap_launch, "resolve_capability", lambda name: None)
@@ -563,7 +563,7 @@ def test_launch_report_phase_monotonicity_snapshot_dir_and_capability_guards(
     monkeypatch.setattr(wap_launch, "verify_wap_execution", lambda r: {})
     run = _make_run("phys-1", "run-1")
     with (
-        pytest.raises(ValueError, match="WAP audit catalog unavailable"),
+        pytest.raises(ValueError, match="WAP audit catalogue unavailable"),
         wap_launch.bind_wap_audit(run),
     ):
         pass
@@ -1079,7 +1079,7 @@ def test_context_snapshot_non_main_launch_phase_and_identity_edge_cases(
         wap_serial.WapLaunchQueue._from_record({"logical_run_id": "x", "queued_at": ""})
 
     # WapApprovals.path refuses empty candidate.
-    with pytest.raises(ApprovalError, match="candidate to decide on is unknown"):
+    with pytest.raises(ApprovalError, match="private copy to decide on is unknown"):
         WapApprovals(tmp_path).path("run-1", "")
 
     # canonical_endpoint refuses query or fragment.
@@ -1187,7 +1187,7 @@ def test_cli_wap_list_settle_and_approved_write_reload(
     res = CliRunner().invoke(wap_cmd.wap_group, ["list"])
     assert res.exit_code == 0
     assert "assets:      marts/orders, marts/customers" in res.output
-    assert "staging ref: pipeline-run-r-list-1 -> main" in res.output
+    assert "branch:      pipeline-run-r-list-1 -> main" in res.output
 
     # wap settle asks "was published" vs "was not published".
     prompts: list[str] = []
@@ -1203,15 +1203,15 @@ def test_cli_wap_list_settle_and_approved_write_reload(
 
     monkeypatch.setattr("phlo.wap_settle.request_settlement", fake_settle)
     r_pub = CliRunner().invoke(
-        wap_cmd.wap_group, ["settle", "r-1", "--published", "--reason", "verified"]
+        wap_cmd.wap_group, ["settle", "r-1", "--live", "--reason", "verified"]
     )
     r_unpub = CliRunner().invoke(
-        wap_cmd.wap_group, ["settle", "r-1", "--not-published", "--reason", "missing"]
+        wap_cmd.wap_group, ["settle", "r-1", "--not-live", "--reason", "missing"]
     )
     assert r_pub.exit_code == 0 and r_unpub.exit_code == 0
     assert prompts == [
-        "Record that r-1 was published?",
-        "Record that r-1 was not published?",
+        "Record that r-1 went live?",
+        "Record that r-1 did not go live?",
     ]
 
     # approved write calls _reload(warnings) when there are no warnings.

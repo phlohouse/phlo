@@ -1067,7 +1067,7 @@ def definitions():
         WorkspaceProcessContext(instance, WorkspaceFileTarget(paths=[str(workspace)])) as process,
         process.create_request_context() as context,
     ):
-        # Run the queries through Phlo's Dagster authorization middleware so
+        # Run the queries through phlo's Dagster authorization middleware so
         # every root field must yield an authoritative resource identity.
         middleware = authorization_middleware.DagsterGraphQLAuthorizationMiddleware()
         monkeypatch.setattr(

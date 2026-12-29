@@ -1,6 +1,6 @@
 # phlo-openmetadata
 
-OpenMetadata integration for Phlo.
+OpenMetadata integration for phlo.
 
 ## Description
 
@@ -11,7 +11,7 @@ Syncs table metadata, lineage, and quality check results to OpenMetadata for dat
 ```bash
 uv add phlo-openmetadata
 # or
-phlo plugin install openmetadata
+phlo packages install openmetadata
 ```
 
 ## Configuration

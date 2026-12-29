@@ -87,7 +87,7 @@ export function ScheduleDialog({
         <DialogBody className="flex flex-col gap-3.5">
           {schedulerOn ? null : (
             <Notice tone="warn">
-              The scheduler is off on this Phlo API, so nothing will run until
+              The scheduler is off on this phlo API, so nothing will run until
               an operator sets PHLO_NOTEBOOK_SCHEDULES=1. You can still save a
               schedule.
             </Notice>

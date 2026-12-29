@@ -58,7 +58,7 @@ def _build_target(
         return None
     image = service.get("image")
     if not isinstance(image, str) or not image.startswith("ghcr.io/phlohouse/phlo-"):
-        raise ValueError(f"built service {service_name!r} has no Phlo GHCR image")
+        raise ValueError(f"built service {service_name!r} has no phlo GHCR image")
     context_root, context_relative, dockerfile_relative = _resolve_build_paths(
         service_name, build, roots
     )

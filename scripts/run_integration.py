@@ -162,7 +162,7 @@ def run_suites(env: dict[str, str], suites: dict[str, list[str]]) -> int:
 
 
 def run_with_services(env: dict[str, str], suites: dict[str, list[str]]) -> int:
-    """Provision host-accessible storage and catalog with ephemeral credentials."""
+    """Provision host-accessible storage and catalogue with ephemeral credentials."""
     with (
         DockerContainer("ghcr.io/phlohouse/phlo-minio:0.17.7")
         .with_env("MINIO_ROOT_USER", "localtest")

@@ -1,20 +1,20 @@
-"""Install plugin packages into the running Phlo project without moving Phlo.
+"""Install plugin packages into the running phlo project without moving phlo.
 
 A generated project is a uv project, so a plugin belongs in its
-``pyproject.toml`` and lock, where ``uv sync`` keeps it. The installed Phlo
-version is held fixed: a plugin whose published release needs another Phlo
-version is refused rather than silently changing the Phlo the project runs.
+``pyproject.toml`` and lock, where ``uv sync`` keeps it. The installed phlo
+version is held fixed: a plugin whose published release needs another phlo
+version is refused rather than silently changing the phlo the project runs.
 
-A first-party package is installed at the version released with this Phlo. One
+A first-party package is installed at the version released with this phlo. One
 that is not part of the release is refused, because the resolver would
-otherwise settle on an old release written for a different Phlo. The project
+otherwise settle on an old release written for a different phlo. The project
 then asks for that version or a later one and its lock holds the exact one, so
-that an update moves the package together with Phlo.
+that an update moves the package together with phlo.
 
-A Phlo from a git repository is newer than the published packages, so first-party
+A phlo from a git repository is newer than the published packages, so first-party
 packages then come from that repository, at the commit that the project runs.
 ``allow_unreleased=True`` is the user's explicit opt-out: the requested
-specifier is installed as given, Phlo itself is no longer held fixed, and
+specifier is installed as given, phlo itself is no longer held fixed, and
 the risk is logged as a warning.
 """
 
@@ -37,7 +37,7 @@ logger = get_logger(__name__)
 
 
 class PluginInstallError(RuntimeError):
-    """A plugin could not be installed without changing the installed Phlo."""
+    """A plugin could not be installed without changing the installed phlo."""
 
 
 def installed_phlo_version() -> str:
@@ -45,7 +45,7 @@ def installed_phlo_version() -> str:
 
 
 def release_versions() -> tuple[set[str], dict[str, str]]:
-    """Return first-party package names and the versions released with this Phlo."""
+    """Return first-party package names and the versions released with this phlo."""
     from phlo.capabilities.support_status import load_support_manifest
 
     manifest = load_support_manifest()
@@ -91,10 +91,10 @@ def pin_to_release(packages: list[str], version: str) -> list[str]:
 
 
 def with_phlo(packages: list[str], *, exact: bool = False) -> list[str]:
-    """Take pinned first-party packages from where the installed Phlo came from.
+    """Take pinned first-party packages from where the installed phlo came from.
 
-    That changes nothing for a Phlo from the package index. For one from a git repository
-    they name the branch or tag that Phlo was asked for by, and the project's lock keeps the
+    That changes nothing for a phlo from the package index. For one from a git repository
+    they name the branch or tag that phlo was asked for by, and the project's lock keeps the
     commit. ``exact`` names the commit itself, for where there is no lock.
     """
     from phlo.plugins.compose.git_source import git_install
@@ -257,8 +257,8 @@ def install_packages(
     ``"interpreter"`` outside a uv project.
 
     With ``allow_unreleased`` first-party packages are installed at the
-    requested version instead of the one released with this Phlo, and the
-    installed Phlo may change to satisfy them.
+    requested version instead of the one released with this phlo, and the
+    installed phlo may change to satisfy them.
     """
     version = installed_phlo_version()
     if allow_unreleased:

@@ -206,7 +206,7 @@ def test_a_new_table_is_all_added(lake: Lake) -> None:
         key=["id"],
     )
     assert (comparison.rows_before, comparison.rows_after, comparison.added) == (None, 3, 3)
-    assert comparison.note == "not in the live lake yet"
+    assert comparison.note == "not in the live lakehouse yet"
 
 
 def test_a_table_that_is_not_live_yet_shows_its_first_rows(lake: Lake) -> None:

@@ -1,4 +1,4 @@
-"""Register DuckLake as Phlo's ``table_store``, ``catalog`` and ``catalog_scanner``.
+"""Register DuckLake as phlo's ``table_store``, ``catalog`` and ``catalog_scanner``.
 
 Loaded through the ``phlo.plugins.resources`` entry point. Select it in phlo.yaml::
 
@@ -37,7 +37,7 @@ DUCKLAKE_SUPPORT = CapabilitySupport(
 
 
 class DuckLakeResourceProvider(ResourceProviderPlugin):
-    """Expose the project's DuckLake through Phlo's capability families."""
+    """Expose the project's DuckLake through phlo's capability families."""
 
     @property
     def metadata(self) -> PluginMetadata:
@@ -50,7 +50,7 @@ class DuckLakeResourceProvider(ResourceProviderPlugin):
         )
 
     def get_connect_endpoints(self) -> list[ConnectEndpointSpec]:
-        """Offer the lake's catalogue to DuckDB outside the stack (phlo connect)."""
+        """Offer the lakehouse's catalogue to DuckDB outside the stack (phlo connect)."""
         from phlo_ducklake.connect import DuckLakeConnectEndpoint
 
         return [ConnectEndpointSpec(name="ducklake", provider=DuckLakeConnectEndpoint())]

@@ -1,6 +1,6 @@
-"""Phlo Trino package - Distributed SQL query engine integration.
+"""phlo Trino package - Distributed SQL query engine integration.
 
-This package provides Trino integration for the Phlo data platform,
+This package provides Trino integration for the phlo data platform,
 including resource management and query capabilities.
 
 Exports:

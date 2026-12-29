@@ -7399,6 +7399,364 @@
       ]
     },
     {
+      "command": "phlo packages",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "non_interactive",
+          "nargs": 1,
+          "options": [
+            "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo packages inspect",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "plugin_name",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "choices": [
+            "sources",
+            "source",
+            "quality",
+            "quality-providers",
+            "quality-provider",
+            "quality_provider",
+            "ingestion",
+            "ingestion-providers",
+            "ingestion-provider",
+            "ingestion_provider",
+            "transformation-providers",
+            "transformation-provider",
+            "transformation_provider",
+            "service",
+            "cli",
+            "cli-commands",
+            "cli-command",
+            "cli_command",
+            "hook",
+            "assets",
+            "asset",
+            "resources",
+            "resource",
+            "orchestrator",
+            "catalog"
+          ],
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "plugin_type",
+          "nargs": 1,
+          "options": [
+            "--type"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo packages install",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "plugin_name",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "allow_unreleased",
+          "nargs": 1,
+          "options": [
+            "--allow-unreleased"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo packages list",
+      "package": "phlo",
+      "parameters": [
+        {
+          "choices": [
+            "sources",
+            "source",
+            "quality",
+            "quality-providers",
+            "quality-provider",
+            "quality_provider",
+            "ingestion",
+            "ingestion-providers",
+            "ingestion-provider",
+            "ingestion_provider",
+            "transformation-providers",
+            "transformation-provider",
+            "transformation_provider",
+            "service",
+            "cli",
+            "cli-commands",
+            "cli-command",
+            "cli_command",
+            "hook",
+            "assets",
+            "asset",
+            "resources",
+            "resource",
+            "orchestrator",
+            "catalog",
+            "all"
+          ],
+          "default": "all",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "plugin_type",
+          "nargs": 1,
+          "options": [
+            "--type"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "include_registry",
+          "nargs": 1,
+          "options": [
+            "--all"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo packages search",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "query",
+          "nargs": 1,
+          "options": [],
+          "required": false,
+          "type": "text"
+        },
+        {
+          "choices": [
+            "sources",
+            "source",
+            "quality",
+            "quality-providers",
+            "quality-provider",
+            "quality_provider",
+            "ingestion",
+            "ingestion-providers",
+            "ingestion-provider",
+            "ingestion_provider",
+            "transformation-providers",
+            "transformation-provider",
+            "transformation_provider",
+            "service",
+            "cli",
+            "cli-commands",
+            "cli-command",
+            "cli_command",
+            "hook",
+            "assets",
+            "asset",
+            "resources",
+            "resource",
+            "orchestrator",
+            "catalog"
+          ],
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "plugin_type",
+          "nargs": 1,
+          "options": [
+            "--type"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": true,
+          "name": "tags",
+          "nargs": 1,
+          "options": [
+            "--tag"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo packages update",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "dry_run",
+          "nargs": 1,
+          "options": [
+            "--dry-run"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
       "command": "phlo pipeline",
       "package": "phlo",
       "parameters": []
@@ -7764,328 +8122,6 @@
           "nargs": 1,
           "options": [
             "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "command": "phlo plugin inspect",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "plugin_name",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "text"
-        },
-        {
-          "choices": [
-            "sources",
-            "source",
-            "quality",
-            "quality-providers",
-            "quality-provider",
-            "quality_provider",
-            "ingestion",
-            "ingestion-providers",
-            "ingestion-provider",
-            "ingestion_provider",
-            "transformation-providers",
-            "transformation-provider",
-            "transformation_provider",
-            "service",
-            "cli",
-            "cli-commands",
-            "cli-command",
-            "cli_command",
-            "hook",
-            "assets",
-            "asset",
-            "resources",
-            "resource",
-            "orchestrator",
-            "catalog"
-          ],
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "plugin_type",
-          "nargs": 1,
-          "options": [
-            "--type"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "command": "phlo plugin install",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "plugin_name",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "text"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "allow_unreleased",
-          "nargs": 1,
-          "options": [
-            "--allow-unreleased"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "command": "phlo plugin list",
-      "package": "phlo",
-      "parameters": [
-        {
-          "choices": [
-            "sources",
-            "source",
-            "quality",
-            "quality-providers",
-            "quality-provider",
-            "quality_provider",
-            "ingestion",
-            "ingestion-providers",
-            "ingestion-provider",
-            "ingestion_provider",
-            "transformation-providers",
-            "transformation-provider",
-            "transformation_provider",
-            "service",
-            "cli",
-            "cli-commands",
-            "cli-command",
-            "cli_command",
-            "hook",
-            "assets",
-            "asset",
-            "resources",
-            "resource",
-            "orchestrator",
-            "catalog",
-            "all"
-          ],
-          "default": "all",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "plugin_type",
-          "nargs": 1,
-          "options": [
-            "--type"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "include_registry",
-          "nargs": 1,
-          "options": [
-            "--all"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "command": "phlo plugin search",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "query",
-          "nargs": 1,
-          "options": [],
-          "required": false,
-          "type": "text"
-        },
-        {
-          "choices": [
-            "sources",
-            "source",
-            "quality",
-            "quality-providers",
-            "quality-provider",
-            "quality_provider",
-            "ingestion",
-            "ingestion-providers",
-            "ingestion-provider",
-            "ingestion_provider",
-            "transformation-providers",
-            "transformation-provider",
-            "transformation_provider",
-            "service",
-            "cli",
-            "cli-commands",
-            "cli-command",
-            "cli_command",
-            "hook",
-            "assets",
-            "asset",
-            "resources",
-            "resource",
-            "orchestrator",
-            "catalog"
-          ],
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "plugin_type",
-          "nargs": 1,
-          "options": [
-            "--type"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": true,
-          "name": "tags",
-          "nargs": 1,
-          "options": [
-            "--tag"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "command": "phlo plugin update",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "dry_run",
-          "nargs": 1,
-          "options": [
-            "--dry-run"
           ],
           "required": false,
           "secondary_options": [],
@@ -15246,7 +15282,7 @@
           "name": "candidate",
           "nargs": 1,
           "options": [
-            "--candidate"
+            "--copy"
           ],
           "required": false,
           "secondary_options": [],
@@ -15390,7 +15426,7 @@
           "name": "candidate",
           "nargs": 1,
           "options": [
-            "--candidate"
+            "--copy"
           ],
           "required": false,
           "secondary_options": [],
@@ -15451,11 +15487,11 @@
           "name": "published",
           "nargs": 1,
           "options": [
-            "--published"
+            "--live"
           ],
           "required": false,
           "secondary_options": [
-            "--not-published"
+            "--not-live"
           ],
           "type": "boolean"
         },
@@ -15555,7 +15591,7 @@
     }
   ],
   "counts": {
-    "cli_commands": 279,
+    "cli_commands": 280,
     "entry_point_groups": 14,
     "entry_points": 70,
     "hook_event_types": 12,

@@ -4,12 +4,12 @@
 
 Accepted (2026-12-03). Builds on ADR 0076 (providers render service files from `phlo.yaml`).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 
 Every query-engine user reads every column and row of every table, including
-personal data. Phlo is a framework: hardening is opt-in, a plain `phlo init`
+personal data. phlo is a framework: hardening is opt-in, a plain `phlo init`
 lakehouse stays as it is, an explicit choice is warned about rather than
 refused, and core must not name or import an engine; engines plug in through
 capabilities. Trino's built-in file-based access control can mask columns
@@ -45,7 +45,7 @@ rule matches, and exposes raw column statistics through hidden metadata tables.
    not as the person at the keyboard, so every identity there is restricted
    whatever `users` says. Its entrypoint merges the generated table rules ahead
    of the rules phlo-api wrote; operator preview provisioning does the same.
-5. **Users only.** Phlo knows users. Groups need a group provider Phlo does not
+5. **Users only.** phlo knows users. Groups need a group provider phlo does not
    configure, so a group rule would silently never match and leave data
    readable; Iceberg catalogs have no SQL roles.
 

@@ -72,7 +72,7 @@ JOBS_QUERY = """query V1Jobs {
     }
   }
 }"""
-# Read asset nodes through their repository: Phlo's Dagster authorization
+# Read asset nodes through their repository: phlo's Dagster authorization
 # authorizes repositoryOrError as a catalog read of that repository, while a
 # root assetNodes query must name explicit asset keys.
 ASSET_JOBS_QUERY = """query V1AssetJobs($repositorySelector: RepositorySelector!) {

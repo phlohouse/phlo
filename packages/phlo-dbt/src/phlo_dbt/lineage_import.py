@@ -1,7 +1,7 @@
-"""Helpers for importing dbt manifest lineage into configured Phlo sinks.
+"""Helpers for importing dbt manifest lineage into configured phlo sinks.
 
 This module provides utilities for extracting lineage information from dbt
-manifest files and importing it into Phlo's lineage tracking system. It handles
+manifest files and importing it into phlo's lineage tracking system. It handles
 both asset-level lineage (dependencies between models) and column-level lineage
 (where available).
 
@@ -260,7 +260,7 @@ def _get_manifest_columns(node: Mapping[str, Any]) -> set[str]:
 
 def import_manifest_lineage(manifest_path: Path) -> dict[str, int]:
     """Import asset lineage and best-effort column lineage from a dbt
-    manifest.json into the configured Phlo lineage sink: asset-level
+    manifest.json into the configured phlo lineage sink: asset-level
     dependency edges plus column mappings via same-name heuristics.
     Requires a lineage sink capability (e.g., phlo-lineage). Returns counts
     of asset_edges and column_mappings imported.

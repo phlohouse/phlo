@@ -185,7 +185,7 @@ def test_services_list_wraps_discovery_failures(monkeypatch: pytest.MonkeyPatch,
     result = CliRunner().invoke(list_module.list_cmd, ["--json"])
     assert result.exit_code == 1
     assert "Failed to discover services." in result.output
-    assert "phlo plugin list" in result.output
+    assert "phlo packages list" in result.output
 
 
 def test_services_list_handles_backend_status_failures(

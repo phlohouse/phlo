@@ -1,4 +1,4 @@
-"""Phlo Transform read models on the v1 asset surface."""
+"""phlo-transform read models on the v1 asset surface."""
 
 from __future__ import annotations
 

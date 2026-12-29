@@ -65,7 +65,7 @@ Its literal sets remain unchanged, and each additive-schema retry constructs a f
 Deletes and append still publish in one transaction. Validation, key casting, schema policy and conflict handling remain unchanged.
 One delete can create both a DELETE and an OVERWRITE snapshot when it encounters fully matched and partially matched files.
 
-An isolated Nightscout backfill read 25,019 entries over ninety days through the real REST API, Phlo DLT executor, Pandera contract and Iceberg provider.
+An isolated Nightscout backfill read 25,019 entries over ninety days through the real REST API, phlo DLT executor, Pandera contract and Iceberg provider.
 The destination was a disposable filesystem warehouse with a SQLite catalogue, not the running Nessie and MinIO services.
 Each process had a 0.30-CPU limit and a one-GiB memory limit on a shared development VPS.
 These are single before-and-after executions, not latency distributions.

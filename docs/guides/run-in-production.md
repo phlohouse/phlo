@@ -1,8 +1,8 @@
 # Run in production
 
-This guide sets Phlo up on one server that other people depend on. It covers passwords, access, backups, alerts and a final check.
+This guide sets phlo up on one server that other people depend on. It covers passwords, access, backups, alerts and a final check.
 
-Phlo runs on a single machine. If that machine stops, Phlo stops, so plan for how long you can be without it.
+phlo runs on a single machine. If that machine stops, phlo stops, so plan for how long you can be without it.
 
 ## Before you start
 
@@ -20,13 +20,13 @@ uv sync
 
 ## 1. Say that this is production
 
-On the server, set this for every session, for example in the shell profile of the account that runs Phlo:
+On the server, set this for every session, for example in the shell profile of the account that runs phlo:
 
 ```bash
 export PHLO_ENVIRONMENT=production
 ```
 
-Phlo then refuses default passwords and checks more before it starts.
+phlo then refuses default passwords and checks more before it starts.
 
 ## 2. Create the services
 
@@ -91,7 +91,7 @@ schedules:
   heartbeat: ${HEARTBEAT_URL}
 ```
 
-Phlo requests that address every 5 minutes while schedules run. When the requests stop, the service writes to you.
+phlo requests that address every 5 minutes while schedules run. When the requests stop, the service writes to you.
 
 
 These commands show how things are:
@@ -111,9 +111,9 @@ If a feature in Observatory does not work, open **Settings → Feature readiness
 
 Before you go live, write these down and try each one:
 
-- how Phlo starts again after the server restarts
+- how phlo starts again after the server restarts
 - how to [put a new version of your project live, and go back](put-a-version-live.md) after a change goes wrong
-- how to [upgrade Phlo](upgrade-phlo.md)
+- how to [upgrade phlo](upgrade-phlo.md)
 - who to call, and when
 
 ## Ready to go live
@@ -131,11 +131,11 @@ All of these should be true:
 uv run phlo support status
 ```
 
-This lists the package versions that belong together, and whether yours match. `Production ready` in that list is about the Phlo release, not your server. [Packages](../reference/packages.md) says how well each package is supported.
+This lists the package versions that belong together, and whether yours match. `Production ready` in that list is about the phlo release, not your server. [Packages](../reference/packages.md) says how well each package is supported.
 
 ## More than one API process
 
-Run one copy of the Phlo API, which is the default. If one is not enough, read [Run several copies of the API](../reference/api-workers.md) first.
+Run one copy of the phlo API, which is the default. If one is not enough, read [Run several copies of the API](../reference/api-workers.md) first.
 
 ## Related
 

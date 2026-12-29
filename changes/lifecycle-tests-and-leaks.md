@@ -4,7 +4,7 @@
   tables under every schema policy, with migrations, rollback and time travel
   (`packages/phlo-ducklake/tests/test_table_history_machine.py`), DBOS launches that are stopped,
   cancelled and resumed (`packages/phlo-dbos/tests/test_launch_machine.py`), and
-  Write-Audit-Publish with approvals, other writers and a catalog whose answers get lost
+  Write-Audit-Publish with approvals, other writers and a catalogue whose answers get lost
   (`packages/phlo-dbos/tests/test_wap_machine.py`).
 
 ### Fixed

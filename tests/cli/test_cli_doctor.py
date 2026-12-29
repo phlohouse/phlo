@@ -107,7 +107,7 @@ def test_doctor_outside_project_points_to_init(tmp_path, monkeypatch) -> None:
 
     assert result.exit_code == 0, result.output
     assert "phlo.yaml not found" in result.output
-    assert "Run this command inside a Phlo project, or create one with phlo init." in result.output
+    assert "Run this command inside a phlo project, or create one with phlo init." in result.output
 
 
 def test_doctor_missing_generated_services_points_to_services_init(tmp_path, monkeypatch) -> None:
@@ -373,7 +373,7 @@ def test_doctor_security_exits_zero_even_when_it_warns(monkeypatch, tmp_path) ->
 
     assert result.exit_code == 0
     assert "WARN   network.published_on_all_interfaces" in result.output
-    assert "Phlo Doctor" not in result.output
+    assert "phlo Doctor" not in result.output
 
 
 def test_doctor_security_strict_exits_non_zero_only_on_warnings(monkeypatch, tmp_path) -> None:

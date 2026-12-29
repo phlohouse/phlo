@@ -5,7 +5,7 @@ container: roles and their password hashes (``pg_dumpall --globals-only``)
 plus one custom-format ``pg_dump`` per database. That includes the Nessie
 catalogue, Dagster run storage, the API's state and any database a plugin
 created. Restore drops and recreates each database from its dump, so it does
-not depend on any Phlo schema version.
+not depend on any phlo schema version.
 """
 
 from __future__ import annotations

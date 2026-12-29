@@ -4,7 +4,7 @@
 
 Accepted (2026-12-29).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to `phlo.hostjobs.steps`, `/api/v1/work`, `/api/v1/host-jobs`, and Observatory's bar and its page `/work/<id>`.
 - Builds on [ADR 0146](0146-a-helper-on-the-host.md), whose helper runs the commands.
 

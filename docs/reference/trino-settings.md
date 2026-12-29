@@ -86,7 +86,7 @@ A small service, `trino-audit`, writes one line for each finished query to `.phl
 Know this before you rely on it:
 
 - **It can miss queries.** Trino tries three times. A query that ends while `trino-audit` is down is not recorded. For a record that shows tampering, use [the API's audit](auth-and-access.md#record-who-did-what).
-- Queries from the Query page and notebooks show Phlo's own user, `phlo_api_preview_<environment>`. `uv run phlo audit query` shows who asked.
+- Queries from the Query page and notebooks show phlo's own user, `phlo_api_preview_<environment>`. `uv run phlo audit query` shows who asked.
 - The SQL is stored as it was written, with any personal data in it. Only the owner of the project's files can open the folder.
 - Any container in the stack can add a line, because the service asks for no password.
 

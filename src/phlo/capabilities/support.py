@@ -48,14 +48,14 @@ IngestionPolicyApplication = Literal["in_flight", "staged", "none"]
 
 @dataclass(frozen=True, slots=True)
 class IngestionSupport:
-    """What an ingestion engine lets Phlo do to rows before they are queryable.
+    """What an ingestion engine lets phlo do to rows before they are queryable.
 
-    ``in_flight``: Phlo code runs on rows while the engine extracts them, so a
+    ``in_flight``: phlo code runs on rows while the engine extracts them, so a
     row transform can be attached before anything is written (phlo-dlt).
-    ``staged``: the engine writes to a private staging location, and Phlo reads
+    ``staged``: the engine writes to a private staging location, and phlo reads
     that as Arrow, applies policies, then commits to the table store and removes
     the staged files (phlo-sling).
-    ``none``: the engine moves rows straight to their destination without Phlo
+    ``none``: the engine moves rows straight to their destination without phlo
     seeing them (a connector-managed sync), so row policies cannot be honoured.
     """
 

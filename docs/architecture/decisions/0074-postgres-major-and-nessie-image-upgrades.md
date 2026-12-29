@@ -4,7 +4,7 @@
 
 Accepted (2026-12-03). Adds a step to the apply order in [ADR 0070](0070-in-place-lakehouse-upgrade.md) §5, after generated files and before data migrations ([ADR 0072](0072-versioned-metadata-schema-migrations.md)).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 
@@ -71,7 +71,7 @@ running, so they work across major versions.
   needs disk for one extra copy of the data directory.
 - Restoring a dump runs PostgreSQL's own `initdb` defaults for the new
   server, so settings carried only in the old data directory (not in the
-  dump, Compose or the image) do not survive. Phlo keeps none there.
+  dump, Compose or the image) do not survive. phlo keeps none there.
 - Nessie version-store type changes (JDBC to JDBC2) are not image changes.
   They stay out of scope.
 

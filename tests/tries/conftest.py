@@ -33,7 +33,7 @@ def model(key: str, *deps: str, unique_key: Sequence[str] = (), private: bool = 
 
 
 class Lake:
-    """Table store and query engine in one: each ref is an in-memory catalog."""
+    """Table store and query engine in one: each ref is an in-memory catalogue."""
 
     def __init__(self) -> None:
         self.conn = duckdb.connect()

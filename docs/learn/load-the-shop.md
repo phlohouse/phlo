@@ -10,7 +10,7 @@ cd shop
 uv sync
 ```
 
-The first command creates the folder `shop`, with a week of the shop's data in it. `--python 3.14` chooses a version of Python that Phlo supports, and uv downloads it if you do not have it. `uv sync` installs Phlo for this project, which takes a minute or two the first time. It comes from GitHub, because this course uses parts that are newer than the latest release, 0.20.
+The first command creates the folder `shop`, with a week of the shop's data in it. `--python 3.14` chooses a version of Python that phlo supports, and uv downloads it if you do not have it. `uv sync` installs phlo for this project, which takes a minute or two the first time. It comes from GitHub, because this course uses parts that are newer than the latest release, 0.20.
 
 You run every other command from this folder, and each starts with `uv run`.
 
@@ -110,9 +110,9 @@ You have a lakehouse with one table in it. Look at the code again, now that you 
 
 - **`payments`** is an ordinary function. It gets a day and returns the rows of that day.
 - **`Payment`** says what a row looks like: its columns and their types.
-- **`@phlo.ingest.dlt(...)`** makes it something that Phlo can run. It saves the rows in the table `raw.payments`. `group` puts it with the other tables of the shop, and `owner` says which team to ask about it.
+- **`@phlo.ingest.dlt(...)`** makes it something that phlo can run. It saves the rows in the table `raw.payments`. `group` puts it with the other tables of the shop, and `owner` says which team to ask about it.
 
-A function like this is called an *asset*. Phlo names this one `dlt_payments`, after dlt, the library that saves the rows. To *run* an asset is to do what it says and save the result.
+A function like this is called an *asset*. phlo names this one `dlt_payments`, after dlt, the library that saves the rows. To *run* an asset is to do what it says and save the result.
 
 ## 3. Load it again
 
@@ -146,7 +146,7 @@ payment_id  amount
 PAY-6201    -52.0
 ```
 
-Nothing failed. You now have a payment of less than nothing, and it makes your total too low. Phlo did what you asked: you said that an amount is a number, and this is a number.
+Nothing failed. You now have a payment of less than nothing, and it makes your total too low. phlo did what you asked: you said that an amount is a number, and this is a number.
 
 So say what you really mean. Change `Payment` in `domains/shop/ingest/shop.py` to:
 
@@ -272,7 +272,7 @@ order_id  status    ordered_at           updated_at
 
 The first order was placed on 4 March and came back on the 5th. That is exactly the one you would have missed. Because of `unique_key`, it replaces the paid version if you had loaded that already.
 
-Phlo calls such a day a *partition*. [Partitioning and small files](../concepts/partitioning-and-small-files.md) says more about them.
+phlo calls such a day a *partition*. [Partitioning and small files](../concepts/partitioning-and-small-files.md) says more about them.
 
 ## 7. Load the customers, and keep their history
 
@@ -324,7 +324,7 @@ C02          Ben   d8736b509aad8da11ac191aa191cc8f4...  Cardiff
 C03          Cem   6a6bd6f8651f8c888c7a6614ac623a1c...  Leeds
 ```
 
-Your codes will differ. They are made with a secret key, so that nobody can find an address by trying many. Phlo made that key in this load, and keeps it in `.phlo/secrets/.env`, which git leaves out. The same address always gives the same code, so you can still see that two rows are the same person, but not who. [Privacy and access](../concepts/privacy-and-access.md) has more on this.
+Your codes will differ. They are made with a secret key, so that nobody can find an address by trying many. phlo made that key in this load, and keeps it in `.phlo/secrets/.env`, which git leaves out. The same address always gives the same code, so you can still see that two rows are the same person, but not who. [Privacy and access](../concepts/privacy-and-access.md) has more on this.
 
 ## 8. Load the last two tables
 

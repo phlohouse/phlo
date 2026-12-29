@@ -28,7 +28,7 @@ Ask what people do with the data before you decide. Someone who asks for "access
 
 [Share it with others](../learn/share-it-with-others.md) sets up all three.
 
-## How Phlo does it
+## How phlo does it
 
 | Who needs it | Use | Start here |
 | --- | --- | --- |

@@ -4,7 +4,7 @@
 
 Accepted (2026-12-17).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Amends [ADR 0048](0048-blessed-run-evidence-composition.md) (blessed run-evidence composition) and builds on [ADR 0124](0124-write-audit-publish-on-airflow.md) (Write-Audit-Publish on Airflow).
 - Replaces the WAP transform slot of [ADR 0126](0126-phlo-transform-in-blessed-core.md): the transform contribution follows the engine a run used, not the project's selected transformation provider.
 

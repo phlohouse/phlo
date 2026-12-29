@@ -10,7 +10,7 @@ import re
 from collections.abc import Iterable
 from pathlib import Path
 
-# The project's data, credentials and records. A lake or a database kept in the project
+# The project's data, credentials and records. A lakehouse or a database kept in the project
 # can be many gigabytes, and no image needs any of it.
 PROJECT_DATA = (
     "audit",

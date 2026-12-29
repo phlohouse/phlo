@@ -1,4 +1,4 @@
-"""phlo-observe integration for Phlo.
+"""phlo-observe integration for phlo.
 
 - ``ObserveHookPlugin`` translates hook-bus events into canonical
   ``phlo-observe`` events.
@@ -6,7 +6,7 @@
   physical Dagster run with a terminal ``pipeline.run`` event.
 - ``PhloObserverServicePlugin`` / ``PhloObserverDbSetupPlugin`` declare the
   observer compose service and its database provisioning step.
-- ``presentation`` carries Phlo's ``PrettyRenderer`` rules and the ``pretty``
+- ``presentation`` carries phlo's ``PrettyRenderer`` rules and the ``pretty``
   drain — imported lazily since it needs a PrettyRenderer-capable SDK.
 """
 

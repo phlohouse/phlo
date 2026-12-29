@@ -6,7 +6,7 @@ In the last chapter, a colleague could read the tables only on the machine that 
 
 In this chapter you move the tables to two services that can be reached from anywhere, and you query them in a web browser. At the end you decide whether to bring everything back or to leave it there.
 
-![Phlo runs on your computer. It writes the tables' files to a bucket at Cloudflare R2, and the list of tables to MotherDuck. A colleague opens MotherDuck in a browser. MotherDuck looks the tables up in its list and reads their files from the bucket.](../images/shop-in-the-cloud.svg)
+![phlo runs on your computer. It writes the tables' files to a bucket at Cloudflare R2, and the list of tables to MotherDuck. A colleague opens MotherDuck in a browser. MotherDuck looks the tables up in its list and reads their files from the bucket.](../images/shop-in-the-cloud.svg)
 
 A table in this project has two parts:
 
@@ -19,7 +19,7 @@ Do the steps on your own computer. If you followed chapter 5, do not commit the 
 
 ## 1. See where the tables are now
 
-Ask Phlo:
+Ask phlo:
 
 ```bash
 uv run phlo storage show
@@ -67,7 +67,7 @@ still in .phlo/ducklake/data/.
 Delete them when you no longer want them.
 ```
 
-Phlo tests the bucket with your keys before it asks whether to go on. After your yes, it copies the files. Then it stops everything that writes to the tables, copies the files that are new, and reads every table from the bucket. Only then does it change the settings. If something fails, the tables stay where they were.
+phlo tests the bucket with your keys before it asks whether to go on. After your yes, it copies the files. Then it stops everything that writes to the tables, copies the files that are new, and reads every table from the bucket. Only then does it change the settings. If something fails, the tables stay where they were.
 
 Keep the old files for now. You need them only if something is wrong, and they are small.
 
@@ -86,7 +86,7 @@ If you look at the bucket in Cloudflare, you see folders with Parquet files. A c
 1. In MotherDuck, open [the access tokens](https://app.motherduck.com/settings/tokens).
 2. Create a token of the type **Read/Write**, and copy it.
 
-Your project still has the private copies of the tables that `phlo try` made in the chapters before. Phlo keeps each for a week, and they cannot move. Delete them:
+Your project still has the private copies of the tables that `phlo try` made in the chapters before. phlo keeps each for a week, and they cannot move. Delete them:
 
 ```bash
 uv run phlo try discard --all --yes
@@ -146,7 +146,7 @@ If MotherDuck says that `shop` does not exist, run `attach 'md:shop'` once and t
 
 Your numbers are a little different, and another city can be third, because you also loaded the orders of your own yesterday. Compare them with the answer that the API gave you in chapter 6.
 
-Phlo had no part in this answer. MotherDuck found the table in the catalogue and read its files from the bucket. So the query works from any computer, even when yours is off.
+phlo had no part in this answer. MotherDuck found the table in the catalogue and read its files from the bucket. So the query works from any computer, even when yours is off.
 
 ## 6. Load another day
 
@@ -157,7 +157,7 @@ uv run python shop.py trade 2025-03-21
 uv run phlo run --select "*" --partition 2025-03-21
 ```
 
-This takes a minute or two, where it took seconds before. For each table, Phlo asks MotherDuck several times what is there and what changed, and every question travels over the internet. In our test, a day took 90 to 150 seconds instead of 20, and a query took 3 to 8 seconds longer. The extra time depends much more on how many tables you have than on how big they are.
+This takes a minute or two, where it took seconds before. For each table, phlo asks MotherDuck several times what is there and what changed, and every question travels over the internet. In our test, a day took 90 to 150 seconds instead of 20, and a query took 3 to 8 seconds longer. The extra time depends much more on how many tables you have than on how big they are.
 
 Then run the query of step 5 in MotherDuck again. The new day is in it. Nobody had to send a file or copy a table.
 
@@ -168,7 +168,7 @@ Before, someone needed your computer to read the tables. Now they need one of tw
 - **The keys of the bucket.** They open the files in that one bucket, because you chose only that bucket in step 2.
 - **The MotherDuck token.** It opens everything in your MotherDuck account, and it can change it.
 
-Phlo keeps both with the project's secrets, and not in `phlo.yaml`. Do not give them to a colleague.
+phlo keeps both with the project's secrets, and not in `phlo.yaml`. Do not give them to a colleague.
 
 MotherDuck can *share* a database with other people. They sign in with an account of their own, and they can read it but not change it. A share of `shop` would give them every table, also the ones with customers in them. The advice from chapter 6 still holds, so share only what is meant for others. Run this in MotherDuck, to put that one table in a database of its own:
 
@@ -225,7 +225,7 @@ The day that you loaded in step 6 comes along. Ask for the revenue once more, an
 uv run phlo semantic query --metric revenue
 ```
 
-Phlo takes the keys out of MotherDuck. It does not delete the database there, nor the files in the bucket. Delete the databases `shop` and `shop_for_others` in MotherDuck, then the bucket in Cloudflare, and the two tokens.
+phlo takes the keys out of MotherDuck. It does not delete the database there, nor the files in the bucket. Delete the databases `shop` and `shop_for_others` in MotherDuck, then the bucket in Cloudflare, and the two tokens.
 
 [Keep the data in a bucket](../guides/run-a-puddle-or-pond.md#keep-the-data-in-a-bucket) has the steps for Amazon S3 and other storage, and [Share a lake between machines](../guides/run-a-puddle-or-pond.md#share-a-lake-between-machines) shows how to use a PostgreSQL database in place of MotherDuck.
 

@@ -889,17 +889,17 @@ def test_compose_generator_production_profile_hides_core_host_ports_and_requires
         environment = data["services"][name]["environment"]
         assert (
             environment["POSTGRES_USER"]
-            == "${POSTGRES_USER:?Phlo production requires POSTGRES_USER}"
+            == "${POSTGRES_USER:?phlo production requires POSTGRES_USER}"
         )
         assert environment["POSTGRES_PASSWORD"] == (
-            "${POSTGRES_PASSWORD:?Phlo production requires POSTGRES_PASSWORD}"
+            "${POSTGRES_PASSWORD:?phlo production requires POSTGRES_PASSWORD}"
         )
         assert (
             environment["MINIO_ROOT_USER"]
-            == "${MINIO_ROOT_USER:?Phlo production requires MINIO_ROOT_USER}"
+            == "${MINIO_ROOT_USER:?phlo production requires MINIO_ROOT_USER}"
         )
         assert environment["MINIO_ROOT_PASSWORD"] == (
-            "${MINIO_ROOT_PASSWORD:?Phlo production requires MINIO_ROOT_PASSWORD}"
+            "${MINIO_ROOT_PASSWORD:?phlo production requires MINIO_ROOT_PASSWORD}"
         )
 
     assert data["services"]["dagster"]["ports"] == ["127.0.0.1:10000:5432"]
@@ -1077,11 +1077,11 @@ def test_production_profile_neutralizes_protected_service_environment_overrides(
     environment = data["services"]["postgres"]["environment"]
 
     assert environment == {
-        "POSTGRES_USER": "${POSTGRES_USER:?Phlo production requires POSTGRES_USER}",
-        "POSTGRES_PASSWORD": "${POSTGRES_PASSWORD:?Phlo production requires POSTGRES_PASSWORD}",
-        "MINIO_ROOT_USER": "${MINIO_ROOT_USER:?Phlo production requires MINIO_ROOT_USER}",
+        "POSTGRES_USER": "${POSTGRES_USER:?phlo production requires POSTGRES_USER}",
+        "POSTGRES_PASSWORD": "${POSTGRES_PASSWORD:?phlo production requires POSTGRES_PASSWORD}",
+        "MINIO_ROOT_USER": "${MINIO_ROOT_USER:?phlo production requires MINIO_ROOT_USER}",
         "MINIO_ROOT_PASSWORD": (
-            "${MINIO_ROOT_PASSWORD:?Phlo production requires MINIO_ROOT_PASSWORD}"
+            "${MINIO_ROOT_PASSWORD:?phlo production requires MINIO_ROOT_PASSWORD}"
         ),
         "UNRELATED": "preserved",
     }
@@ -1112,10 +1112,10 @@ def test_production_profile_normalizes_list_form_protected_environment_assignmen
     )
 
     assert data["services"]["postgres"]["environment"] == [
-        "POSTGRES_USER=${POSTGRES_USER:?Phlo production requires POSTGRES_USER}",
-        "POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Phlo production requires POSTGRES_PASSWORD}",
-        "MINIO_ROOT_USER=${MINIO_ROOT_USER:?Phlo production requires MINIO_ROOT_USER}",
-        "MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:?Phlo production requires MINIO_ROOT_PASSWORD}",
+        "POSTGRES_USER=${POSTGRES_USER:?phlo production requires POSTGRES_USER}",
+        "POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?phlo production requires POSTGRES_PASSWORD}",
+        "MINIO_ROOT_USER=${MINIO_ROOT_USER:?phlo production requires MINIO_ROOT_USER}",
+        "MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:?phlo production requires MINIO_ROOT_PASSWORD}",
         "UNRELATED=preserved",
     ]
 
@@ -1204,7 +1204,7 @@ def test_compose_generator_declares_named_volumes(tmp_path) -> None:
 def test_generate_env_pins_package_versions_for_service_builds(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Keeps repeated service builds on the installed Phlo version, not Docker's stale latest."""
+    """Keeps repeated service builds on the installed phlo version, not Docker's stale latest."""
     versions = {"phlo": "9.8.7", "phlo-api": "3.2.1"}
     monkeypatch.setattr("phlo.plugins.compose.env.version", versions.__getitem__)
     service = ServiceDefinition(
@@ -1216,7 +1216,7 @@ def test_generate_env_pins_package_versions_for_service_builds(
             "PHLO_VERSION": {
                 "default": "",
                 "package": "phlo",
-                "description": "Phlo version to install",
+                "description": "phlo version to install",
             },
             "PHLO_API_VERSION": {
                 "default": "",

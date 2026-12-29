@@ -8,8 +8,8 @@ model with dbt tests, a re-run that must not duplicate rows, then the same mart
 queried through the DuckDB CLI, the API (``/api/v1/queries``) and the
 Observatory Query page in a real browser.
 
-``--ducklake-data bucket`` keeps the lake's Parquet data in an S3 bucket (an
-S3 emulator run as an inline service, as a user points the lake at R2 or
+``--ducklake-data bucket`` keeps the lakehouse's Parquet data in an S3 bucket (an
+S3 emulator run as an inline service, as a user points the lakehouse at R2 or
 AWS) with the keys as project secrets, and checks the files land there. The
 emulator's name must resolve to this machine (``127.0.0.1 localstack`` in
 /etc/hosts), so the host CLI and the containers use one endpoint.
@@ -238,7 +238,7 @@ def _add_bucket_service(run: GoldenPathRun) -> None:
     """Run an S3 emulator next to the stack, as a user's R2 or AWS bucket stands in."""
     import yaml
 
-    log_step("Step 2b: Add an S3 bucket for the lake's data")
+    log_step("Step 2b: Add an S3 bucket for the lakehouse's data")
     try:
         address = socket.gethostbyname(BUCKET_HOST)
     except OSError:
@@ -289,7 +289,7 @@ def _create_bucket(run: GoldenPathRun) -> None:
 
 
 def _verify_bucket_files(run: GoldenPathRun) -> None:
-    log_step("Step 7b: The lake's data files are in the bucket, not on disk")
+    log_step("Step 7b: The lakehouse's data files are in the bucket, not on disk")
     script = textwrap.dedent(f"""
         import json
         from pyarrow import fs

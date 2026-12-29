@@ -12,7 +12,7 @@ dependencies = [
     "rich>=14.2.0",
     "requests>=2.32.5",
 ]
-description = "Alerting destinations and hooks for Phlo"
+description = "Alerting destinations and hooks for phlo"
 name = "phlo-alerting"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -21,7 +21,7 @@ version = "0.19.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.cli"]
 alerts = "phlo_alerting.cli_plugin:AlertingCliPlugin"
@@ -43,7 +43,7 @@ dev = [
 
 [project.readme]
 content-type = "text/plain"
-text = "Alerting support for Phlo."
+text = "Alerting support for phlo."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

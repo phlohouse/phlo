@@ -5,7 +5,7 @@ dies with its container, as the run worker does when the code server or the
 webserver container is killed, nothing ever finishes the run: it shows as
 running forever, and a WAP run's audit branch is retained forever.
 
-Phlo runs work in two places:
+phlo runs work in two places:
 
 - Runs launched through the run queue (Observatory, WAP, backfills) execute
   as subprocesses of the code server. ``PhloRunLauncher`` lets Dagster's run

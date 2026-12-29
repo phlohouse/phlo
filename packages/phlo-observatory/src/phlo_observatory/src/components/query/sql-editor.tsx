@@ -1,4 +1,4 @@
-/** Configures the SQL editor with Phlo styling and catalog completion. */
+/** Configures the SQL editor with phlo styling and catalog completion. */
 import * as React from 'react'
 import { Annotation, Compartment, EditorState } from '@codemirror/state'
 import {

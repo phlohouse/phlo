@@ -52,7 +52,7 @@ class ExampleObservatoryExtension(ObservatoryExtensionPlugin):
     with toggle and message configuration.
 
     Example:
-        Extension is auto-discovered and loaded by Phlo::
+        Extension is auto-discovered and loaded by phlo::
 
             from phlo.plugins.observatory import load_extension
             ext = load_extension("phlo_observatory_example")
@@ -74,7 +74,7 @@ class ExampleObservatoryExtension(ObservatoryExtensionPlugin):
             name="example",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="Example Observatory UI extension",
+            description="Example page in Observatory",
         )
 
     @property

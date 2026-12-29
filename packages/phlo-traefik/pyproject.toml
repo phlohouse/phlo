@@ -7,7 +7,7 @@ requires = [
 
 [project]
 dependencies = ["phlo>=0.20.0,<0.21"]
-description = "Traefik service plugin for Phlo"
+description = "Traefik for phlo"
 name = "phlo-traefik"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -16,7 +16,7 @@ version = "0.17.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.services"]
 traefik = "phlo_traefik.plugin:TraefikServicePlugin"
@@ -29,7 +29,7 @@ dev = [
 
 [project.readme]
 content-type = "text/plain"
-text = "Traefik service plugin for Phlo."
+text = "Traefik for phlo."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

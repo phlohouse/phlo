@@ -1,4 +1,4 @@
-"""Wait for a Write-Audit-Publish run on Dagster to be published, blocked or failed.
+"""Wait for a write-audit-publish run on Dagster to be published, blocked or failed.
 
 The report-following wait lives in :mod:`phlo.orchestrators.wap.wait`; this
 adds Dagster's run status, so a run that fails in Dagster ends the wait at
@@ -52,7 +52,7 @@ def wait_for_wap_outcome(
             return None
         return RunEnded(
             reason_code=_FAILED_RUN_STATUSES[status],
-            message=f"The Dagster run ended {status}; nothing was published.",
+            message=f"The Dagster run ended {status}; nothing went live.",
         )
 
     return _wait_for_report(

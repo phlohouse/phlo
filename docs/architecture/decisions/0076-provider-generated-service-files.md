@@ -4,7 +4,7 @@
 
 Accepted (2026-12-03). Extends the service-file contract of `phlo.plugins.compose.service_files`.
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 
@@ -24,7 +24,7 @@ would make users copy the whole bundled file and keep it current.
 2. **Absent configuration changes nothing.** A provider returns the bundled
    files untouched, so a plain project renders byte for byte as before.
 3. **Explicit overrides win.** A `services.<name>.files` override for the same
-   destination replaces the generated content; Phlo logs a warning.
+   destination replaces the generated content; phlo logs a warning.
 4. **Invalid input fails generation.** The generator raises `ValueError` naming
    the `phlo.yaml` key; `phlo services init` reports it and writes nothing.
 5. **Trino query guardrails** (`trino.guardrails`) are the first user. Run-time

@@ -23,30 +23,30 @@ After the first, only people with the role `finance` see the addresses. After th
 | `ALTER TABLE ... DROP ROW FILTER` | Shows all rows again. |
 | `SHOW MASKS`, `SHOW ROW FILTERS ON sales.customers` | Lists what is hidden, and from whom. |
 | `SHOW PERSONAL DATA`, `SHOW PERSONAL DATA ON sales.customers` | Lists columns that [look like personal data](#find-personal-data), with the SQL that hides each. |
-| `ALTER TABLE ... ALTER COLUMN email SET NOT PERSONAL DATA` | Keeps Phlo from suggesting that column. `DROP NOT PERSONAL DATA` takes it back. |
+| `ALTER TABLE ... ALTER COLUMN email SET NOT PERSONAL DATA` | Keeps phlo from suggesting that column. `DROP NOT PERSONAL DATA` takes it back. |
 
-`FOR` and `EXCEPT` take roles and people, as in `FOR ROLE analyst, viewer AND USER ben`. Phlo writes the rule to a file in `access/tables/` and keeps your comments. On the Query page and in notebooks, it first tries the SQL on the table, so a wrong column name is refused.
+`FOR` and `EXCEPT` take roles and people, as in `FOR ROLE analyst, viewer AND USER ben`. phlo writes the rule to a file in `access/tables/` and keeps your comments. On the Query page and in notebooks, it first tries the SQL on the table, so a wrong column name is refused.
 
 ## Find personal data
 
-Phlo suggests which columns to hide. It hides nothing by itself: you decide about each column.
+phlo suggests which columns to hide. It hides nothing by itself: you decide about each column.
 
 - **In Observatory**, an administrator opens **Personal data** under **Lakehouse**. **Look at every table** reads some values of each. The tab **Who can see it** of a table has the suggestions for that table.
 - **With SQL**, `SHOW PERSONAL DATA ON sales.customers` looks at one table, and `ON SCHEMA sales` lists a schema.
 - **In a terminal**, `uv run phlo authz personal-data` looks at every table. Name tables or schemas to look at fewer.
 
-For each column you then hide it, or say that it is not personal data. Phlo stops suggesting it either way.
+For each column you then hide it, or say that it is not personal data. phlo stops suggesting it either way.
 
-Phlo goes by the column's name and by up to 1,000 rows of the table. Until it has read values, it goes by names alone. Values can also overrule a name: a column `email` with codes in it is not suggested.
+phlo goes by the column's name and by up to 1,000 rows of the table. Until it has read values, it goes by names alone. Values can also overrule a name: a column `email` with codes in it is not suggested.
 
-| Phlo looks for | By |
+| phlo looks for | By |
 | --- | --- |
 | Email addresses, IP addresses, phone numbers, card numbers, IBANs and UK postcodes | The values, whatever the column is called |
 | Dates of birth, names of people, addresses, other postcodes, user names, bank account and national ID numbers | The name, checked against the values |
 | Health, religion, salary and similar facts about a person | The name |
 
 - **It can miss some.** A name of a person in a column `ref_2` looks like any other word, and personal data may be only in later rows. Names in other languages than English are mostly not recognised. An empty list does not prove that there is none.
-- **It keeps no values.** Phlo stores the kind of data and how many values fit, and shows only that. The values stay between Phlo and your query engine, and no language model sees them.
+- **It keeps no values.** phlo stores the kind of data and how many values fit, and shows only that. The values stay between phlo and your query engine, and no language model sees them.
 - Only administrators see the suggestions. They count for tables that they may read.
 - The suggested rule shows `***` in place of text and nothing in place of a number or date, to everyone except administrators. Change the roles, or the SQL, before you run it.
 
@@ -60,7 +60,7 @@ not_personal_data:
 
 ## Where the rules go
 
-Put them in files in `access/tables/`, for example one for each table. Phlo reads every `.yaml` and `.yml` file there, also in folders below it. Each file starts with the key:
+Put them in files in `access/tables/`, for example one for each table. phlo reads every `.yaml` and `.yml` file there, also in folders below it. Each file starts with the key:
 
 ```yaml
 # access/tables/customers.yaml
@@ -71,7 +71,7 @@ access_policies:
       email: "'***'"
 ```
 
-For a few rules you can also use the same key in `phlo.yaml`. Phlo puts all of them together. An error names a rule by its place in the whole list and by its table.
+For a few rules you can also use the same key in `phlo.yaml`. phlo puts all of them together. An error names a rule by its place in the whole list and by its table.
 
 ## Hide columns and rows
 
@@ -104,7 +104,7 @@ Each rule needs `column_masks`, `row_filter` or both. If several rules limit the
 - **`except_roles` counts only while someone works in the role.** Someone who picks another role sees what that role sees.
 - An administrator is limited like everyone else, unless a rule leaves them out.
 
-Someone who is limited cannot change the table, and cannot [change it with SQL](../guides/change-tables-with-sql.md). A table that they make from it holds only what they can see. Phlo's own loads run as `dagster` and `phlo-dagster`: leave those two out of `users`, and put them in `except_users`.
+Someone who is limited cannot change the table, and cannot [change it with SQL](../guides/change-tables-with-sql.md). A table that they make from it holds only what they can see. phlo's own loads run as `dagster` and `phlo-dagster`: leave those two out of `users`, and put them in `except_users`.
 
 ## Allow only some tables
 
@@ -135,7 +135,7 @@ uv run phlo services init
 
 You need this after you edit the files. A change with SQL applies by itself.
 
-The command stops with the key and the reason if a rule is wrong. DuckDB uses the new rules for the next query. Trino reads them within 15 seconds. The first rule that names people also needs one restart of Trino, and Phlo says so. A query that is already running finishes under the old rules.
+The command stops with the key and the reason if a rule is wrong. DuckDB uses the new rules for the next query. Trino reads them within 15 seconds. The first rule that names people also needs one restart of Trino, and phlo says so. A query that is already running finishes under the old rules.
 
 To see the result, open a table in Observatory and choose **Who can see it**. An administrator can also pick a role under their name, and look at the table as that role.
 
@@ -143,7 +143,7 @@ To change or take away access, edit the rules and run the command again. `GRANT`
 
 ## In Observatory
 
-Phlo knows who reads on the Query page, in notebooks and in previews, and which roles they have. So each rule limits exactly whom it names, on DuckDB and on Trino. Without sign-in, everyone is the same administrator.
+phlo knows who reads on the Query page, in notebooks and in previews, and which roles they have. So each rule limits exactly whom it names, on DuckDB and on Trino. Without sign-in, everyone is the same administrator.
 
 A notebook that runs on a timetable reads as the person who set it, in the role that it has.
 
@@ -151,8 +151,8 @@ A notebook that runs on a timetable reads as the person who set it, in the role 
 
 Programs can also connect to Trino without Observatory, for example a BI tool.
 
-- **Turn on [`query_auth`](configuration.md#query_auth).** Without passwords, anyone can use another name. Rules that name roles hide nothing there either, because Trino cannot tell people from Phlo's own services. Phlo says so when you add one.
-- With `query_auth`, Trino does not know Phlo's roles. A rule that names roles then limits every account with `access: read`, except those that it names in `except_users`.
+- **Turn on [`query_auth`](configuration.md#query_auth).** Without passwords, anyone can use another name. Rules that name roles hide nothing there either, because Trino cannot tell people from phlo's own services. phlo says so when you add one.
+- With `query_auth`, Trino does not know phlo's roles. A rule that names roles then limits every account with `access: read`, except those that it names in `except_users`.
 - Observatory uses a second, read-only Trino. The lists of allowed tables do not count in Observatory, neither for reading nor for changing data with SQL: there, [the rules for roles](auth-and-access.md#rules-for-some-tables) say who may use which table.
 - A limited person also cannot read a table's hidden details, such as `customers$files`, because those contain values from the columns.
 - If the rules file cannot be read, Trino refuses everyone until it can.
@@ -177,7 +177,7 @@ access_policies:
       email: "'***'"
 ```
 
-- On a puddle and a pond, Superset sends its queries to Phlo's API. It has the role `analyst` there, so rules for that role apply to it too. Its token, `SUPERSET_API_TOKEN`, can read tables and nothing else.
+- On a puddle and a pond, Superset sends its queries to phlo's API. It has the role `analyst` there, so rules for that role apply to it too. Its token, `SUPERSET_API_TOKEN`, can read tables and nothing else.
 - On a lake, Superset sends its queries to Trino, so [the rules for Trino](#with-trino) apply.
 - With `compliance.regulated`, the API does not accept that token. Make a service account that may query tables, and save its token with `phlo secrets set SUPERSET_API_TOKEN`.
 

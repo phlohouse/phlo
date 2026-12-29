@@ -1,17 +1,17 @@
 # phlo-observatory
 
-Phlo Observatory UI for data platform visibility.
+Observatory UI for data platform visibility.
 
 ## Description
 
-Web-based UI for exploring the data lakehouse through Phlo API. View lineage, browse assets, run bounded read-only queries, and monitor pipeline health. The durable per-run report remains available through Phlo API; its dedicated UI projection is pending.
+Web-based UI for exploring the data lakehouse through phlo API. View lineage, browse assets, run bounded read-only queries, and monitor pipeline health. The durable per-run report remains available through phlo API; its dedicated UI projection is pending.
 
 ## Installation
 
 ```bash
 uv add phlo-observatory
 # or
-phlo plugin install observatory
+phlo packages install observatory
 ```
 
 ## Configuration
@@ -19,12 +19,12 @@ phlo plugin install observatory
 | Variable           | Default                | Description             |
 | ------------------ | ---------------------- | ----------------------- |
 | `OBSERVATORY_PORT` | `3001`                 | Observatory web UI port |
-| `PHLO_API_URL`     | `http://phlo-api:4000` | Server-side Phlo API URL |
+| `PHLO_API_URL`     | `http://phlo-api:4000` | Server-side phlo API URL |
 
 The API-backed frontend is the only UI in the package and container image.
 The old frontend and selector have been removed. Configure the authenticated
-proxy and Phlo API before exposing the service. The server forwards the user's
-token to Phlo API, which verifies it independently. Rollback requires deploying
+proxy and phlo API before exposing the service. The server forwards the user's
+token to phlo API, which verifies it independently. Rollback requires deploying
 the previous image. Legacy backend API routes and Python extension contracts
 remain; browser-extension loading is not implemented in this UI.
 See [setup and verification](src/phlo_observatory/README.md) for authentication

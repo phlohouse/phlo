@@ -1,4 +1,4 @@
-"""Wait for a Write-Audit-Publish run to be published, blocked or failed.
+"""Wait for a write-audit-publish run to be published, blocked or failed.
 
 A WAP launch returns once the orchestrator accepts the run; the run then
 executes and promotion publishes it on a later pass. Scripts, CI jobs and
@@ -168,8 +168,8 @@ def wait_for_wap_outcome(
                 run_id=run_id,
                 target_ref=report.get("target_branch"),
                 message=(
-                    f"Not settled after {timeout_seconds:g}s; the run carries on and is "
-                    "published or blocked as usual."
+                    f"Not settled after {timeout_seconds:g}s; the run carries on and "
+                    "goes live or is blocked as usual."
                 ),
             )
         sleep(poll_seconds)

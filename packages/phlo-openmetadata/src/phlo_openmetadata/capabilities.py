@@ -1,7 +1,7 @@
 """Capability resolution helpers for phlo-openmetadata.
 
 This module provides utilities for resolving phlo capability providers
-needed by OpenMetadata integration, specifically catalog scanners and
+needed by OpenMetadata integration, specifically catalogue scanners and
 query engine metadata.
 
 Example:
@@ -29,7 +29,7 @@ def _discover_capabilities() -> None:
 
 
 def resolve_catalog_scanner(name: str | None = None) -> CatalogScanner:
-    """Resolve a catalog scanner capability for metadata sync flows; name
+    """Resolve a catalogue scanner capability for metadata sync flows; name
     picks a specific scanner, otherwise the first available is used.
     Raises RuntimeError when no matching scanner exists.
     """
@@ -37,15 +37,15 @@ def resolve_catalog_scanner(name: str | None = None) -> CatalogScanner:
     resolution = resolve_capability("catalog_scanner", name)
     if resolution is None:
         if name:
-            raise RuntimeError(f"Catalog scanner capability '{name}' is not available.")
-        raise RuntimeError("No catalog scanner capability is available.")
+            raise RuntimeError(f"Catalogue scanner capability '{name}' is not available.")
+        raise RuntimeError("No catalogue scanner capability is available.")
     return resolution.provider
 
 
 def resolve_query_engine_catalog(name: str | None = None) -> str:
-    """Return the default catalog name from query-engine capability metadata;
+    """Return the default catalogue name from query-engine capability metadata;
     name picks a specific engine, otherwise the first available is used.
-    Raises RuntimeError when unavailable or lacking catalog metadata.
+    Raises RuntimeError when unavailable or lacking catalogue metadata.
     """
     _discover_capabilities()
     resolution = resolve_capability("query_engine", name)
@@ -62,7 +62,7 @@ def resolve_query_engine_catalog(name: str | None = None) -> str:
 
     provider_name = name or getattr(resolution, "name", None) or "resolved query engine"
     raise RuntimeError(
-        f"Query engine capability '{provider_name}' does not declare catalog metadata."
+        f"Query engine capability '{provider_name}' does not declare catalogue metadata."
     )
 
 

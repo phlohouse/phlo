@@ -53,7 +53,7 @@ def test_governance_publish_readiness_reports_missing_declarations() -> None:
             "table": "gold.customer_health",
             "code": "missing_governance_declaration",
             "message": (
-                "gold.customer_health has no Phlo governance declaration. Add @phlo.contract, "
+                "gold.customer_health has no phlo governance declaration. Add @phlo.contract, "
                 "@phlo.publish, and @phlo.access declarations before requiring governance."
             ),
             "severity": "error",

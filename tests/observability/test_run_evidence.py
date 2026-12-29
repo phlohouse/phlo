@@ -1917,7 +1917,7 @@ def test_observation_rejects_catalog_change_without_canonical_producer_identity(
     if resource_identity is not None:
         catalog_change["resource_identity"] = resource_identity
 
-    with pytest.raises(ValueError, match="catalog change requires canonical"):
+    with pytest.raises(ValueError, match="catalogue change requires canonical"):
         CoreRunEvidenceHookProvider(store)._handle_event(
             RunEvidenceObservationEvent(
                 event_type="run_evidence.observation",

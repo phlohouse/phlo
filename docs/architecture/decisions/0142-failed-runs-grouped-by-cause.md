@@ -4,7 +4,7 @@
 
 Accepted (2026-12-23).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to `phlo.runs.causes`, `phlo.runs.index`, `phlo.runs.lines`, `phlo_api.activity`, the `/api/v1/run-activity` routes, `/api/v1/runs/{run_id}/story`, `/api/v1/runs/{run_id}/lines`, and Observatory's Home, Runs and Logs pages.
 
 ## Context

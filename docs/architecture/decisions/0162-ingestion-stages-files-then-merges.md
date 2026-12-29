@@ -6,7 +6,7 @@ Accepted (back-filled 2026-12-24).
 
 - Original decision: October and November 2025
 - Evidence: [#12](https://github.com/phlohouse/phlo/pull/12) (2025-10-14, dlt added, Airbyte removed); [#13](https://github.com/phlohouse/phlo/pull/13) (2025-10-21, rows appended to Iceberg); [#17](https://github.com/phlohouse/phlo/pull/17) (2025-11-06, merge by key); [`62bde89e`](https://github.com/phlohouse/phlo/commit/62bde89e5f5b13de07874c57006a1d975664f176) (2025-11-10, article `docs/blog/05-data-ingestion.md` that explains the two steps)
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 
@@ -29,22 +29,22 @@ For dlt in place of Airbyte:
 
 - **It adds no services.** Before #12 the Compose file had 22 services, and 7 of them were Airbyte's. dlt is a library that runs inside the load.
 - **A load is code in the project.** It can be reviewed, tested and versioned with the tables that it fills. A connection in Airbyte is set up on a page, and lives in Airbyte's own database.
-- **The rows pass through Phlo.** It can check them against the contract, hide personal data and refuse the load before anything is stored. Airbyte writes to the destination by itself.
+- **The rows pass through phlo.** It can check them against the contract, hide personal data and refuse the load before anything is stored. Airbyte writes to the destination by itself.
 - **A source without a ready connector is a small Python function.**
 
-What speaks against it: Airbyte has many more ready connectors, and people who do not write Python can use it. Phlo can therefore start the syncs of an Airbyte that you run. That one is outside the stack also because Airbyte no longer supports Docker Compose ([ADR 0129](0129-airbyte-runs-outside-the-stack.md)).
+What speaks against it: Airbyte has many more ready connectors, and people who do not write Python can use it. phlo can therefore start the syncs of an Airbyte that you run. That one is outside the stack also because Airbyte no longer supports Docker Compose ([ADR 0129](0129-airbyte-runs-outside-the-stack.md)).
 
 ## Consequences
 
 - A failed load can be repeated without cleaning up first.
 - A load needs room for its files twice for a short time.
 - A source that has no key cannot be merged and has to choose `append` or `replace`.
-- Phlo owns the merge, so its speed and its handling of competing writers are Phlo's to look after.
+- phlo owns the merge, so its speed and its handling of competing writers are phlo's to look after.
 
 ## Alternatives considered
 
 - **Write to the table directly.** Rejected in the article, because an interrupted load could leave a damaged table.
-- **Keep Airbyte in the stack.** Removed in #12. Phlo can now start syncs in an Airbyte that you run yourself ([ADR 0129](0129-airbyte-runs-outside-the-stack.md)).
+- **Keep Airbyte in the stack.** Removed in #12. phlo can now start syncs in an Airbyte that you run yourself ([ADR 0129](0129-airbyte-runs-outside-the-stack.md)).
 
 ## Related
 

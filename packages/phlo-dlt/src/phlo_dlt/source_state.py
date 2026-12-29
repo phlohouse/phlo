@@ -2,12 +2,12 @@
 
 A source that uses ``dlt.sources.incremental`` (or ``dlt.current.source_state``)
 remembers what it has read. DLT saves that when *staging* ends, which is
-before Phlo validates the rows and writes the table, and it saves it in the
+before phlo validates the rows and writes the table, and it saves it in the
 staging folder of whichever container ran. A load that then failed
 validation left the cursor past rows no table held, so the next run skipped
 them, and a new container started from the beginning.
 
-Phlo therefore keeps the saved state itself, one JSON file per DLT pipeline
+phlo therefore keeps the saved state itself, one JSON file per DLT pipeline
 (one per partition) in a folder per table under ``.phlo/state/dlt/``: every run starts from it, and it is replaced only
 after the table write succeeded. The state of a write-audit-publish run counts only once
 that run is published (see ``phlo.operations.load_positions``). The state is a shortcut, never the record:

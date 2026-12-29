@@ -1,4 +1,4 @@
-"""DuckLake table store: Phlo's table-store contract on local Parquet and a catalogue file.
+"""DuckLake table store: phlo's table-store contract on local Parquet and a catalogue file.
 
 Every write is one DuckDB transaction, so it lands as one DuckLake snapshot or
 not at all. DuckLake has snapshots but no branches, so the store accepts only
@@ -129,7 +129,7 @@ class DuckLakeResource:
         return TableName.parse(table_name, self.settings.ducklake_default_namespace)
 
     def connect(self, *, read_only: bool = False) -> Any:
-        """Return a context manager yielding a DuckDB connection with the lake attached."""
+        """Return a context manager yielding a DuckDB connection with the lakehouse attached."""
         return lake_connection(self.settings, read_only=read_only)
 
     # -- Engine attachment -------------------------------------------------
@@ -137,15 +137,15 @@ class DuckLakeResource:
     def engine_attachment(
         self, engine: str, *, read_only: bool = False, ref: str | None = None
     ) -> EngineAttachment | None:
-        """Tell DuckDB how to attach the lake; other engines cannot read it directly.
+        """Tell DuckDB how to attach the lakehouse; other engines cannot read it directly.
 
-        ``ref`` attaches a private copy of the lake instead of the live one.
+        ``ref`` attaches a private copy of the lakehouse instead of the live one.
         """
         if engine != "duckdb":
             return None
         if ref not in (None, "", "main"):
             if ref not in self.list_lake_copies():
-                raise PhloConfigError(message=f"The lake has no copy {ref!r}")
+                raise PhloConfigError(message=f"The lakehouse has no copy {ref!r}")
             return lake_attachment(copies.copy_settings(self.settings, ref), read_only=read_only)
         if not read_only:
             self.settings.prepare_local_paths()
@@ -186,7 +186,7 @@ class DuckLakeResource:
     # -- Schemas -----------------------------------------------------------
 
     def schema_from_validation_schema(self, validation_schema: type[Any]) -> pa.Schema:
-        """Arrow schema for a Pandera model, including the dlt and Phlo metadata columns."""
+        """Arrow schema for a Pandera model, including the dlt and phlo metadata columns."""
         return pandera_to_arrow(validation_schema)
 
     def schema_from_arrow(self, arrow_schema: Any) -> pa.Schema:
@@ -708,7 +708,7 @@ class DuckLakeResource:
         retry_transient(alter)
 
     def drop_table(self, *, table_name: str, override_ref: str | None = None) -> bool:
-        """Remove the table; its rows stay readable in the lake's history until it expires."""
+        """Remove the table; its rows stay readable in the lakehouse's history until it expires."""
         check_ref(override_ref)
         name = self._name(table_name)
 
@@ -730,7 +730,7 @@ class DuckLakeResource:
         ignored: Callable[[str], bool] | None = None,
         override_ref: str | None = None,
     ) -> Iterator[DroppedTable]:
-        """Yield the dropped tables that the lake's history still holds, the last one first."""
+        """Yield the dropped tables that the lakehouse's history still holds, the last one first."""
         check_ref(override_ref)
         table = str(self._name(table_name)) if table_name else None
         with self.connect(read_only=True) as conn:
@@ -868,7 +868,7 @@ class DuckLakeResource:
     # -- History -----------------------------------------------------------
 
     def list_snapshots(self, *, table_name: str, limit: int = 10) -> list[dict[str, Any]]:
-        """Return the lake snapshots that changed this table, newest first."""
+        """Return the lakehouse snapshots that changed this table, newest first."""
         name = self._name(table_name)
         with self.connect(read_only=True) as conn:
             return _table_snapshots(conn, self.settings, name, limit=limit)
@@ -948,7 +948,7 @@ class DuckLakeResource:
     # -- Copying between stores (TableTransferStore) -----------------------
 
     def list_table_names(self, *, override_ref: str | None = None) -> list[str]:
-        """Return every table in the lake as ``namespace.table``."""
+        """Return every table in the lakehouse as ``namespace.table``."""
         check_ref(override_ref)
         with self.connect(read_only=True) as conn:
             rows = conn.execute(
@@ -998,7 +998,7 @@ class DuckLakeResource:
         with self.connect(read_only=True) as conn:
             schema = self._table_schema(conn, name)
             if schema is None:
-                raise PhloConfigError(message=f"Table {name} does not exist in the lake")
+                raise PhloConfigError(message=f"Table {name} does not exist in the lakehouse")
             partition_spec = _table_partition_spec(conn, self.settings, name)
             # One snapshot for the count and every file, so they agree.
             conn.execute("BEGIN")
@@ -1099,7 +1099,7 @@ class DuckLakeResource:
     # -- Table revisions (TableRevisionStore) -----------------------------
 
     def get_catalog(self, override_ref: str | None = None) -> Any:
-        """Return a catalog that loads tables in the snapshot-table shape readers use."""
+        """Return a catalogue that loads tables in the snapshot-table shape readers use."""
         check_ref(override_ref)
         from phlo_ducklake.revisions import DuckLakeRevisionCatalog
 
@@ -1115,7 +1115,7 @@ class DuckLakeResource:
     ) -> dict[str, Any]:
         """Roll ``table_name`` back to ``snapshot_id`` once its revision is confirmed.
 
-        The lake has no branches, so a protected ``main`` cannot be rolled back here.
+        The lakehouse has no branches, so a protected ``main`` cannot be rolled back here.
         """
         check_ref(ref)
         from phlo.capabilities.interfaces import StaleTableRevision
@@ -1175,9 +1175,9 @@ class DuckLakeResource:
             )
 
     def vacuum(self, *, table_name: str, retain_hours: int = 168) -> dict[str, Any]:
-        """Expire lake snapshots older than ``retain_hours`` and delete their unreferenced files.
+        """Expire lakehouse snapshots older than ``retain_hours`` and delete their unreferenced files.
 
-        DuckLake keeps one history for the whole lake, so this applies to every table.
+        DuckLake keeps one history for the whole lakehouse, so this applies to every table.
         """
         result = self._expire(retain_hours, dry_run=False)
         return {"files_removed": len(result["files"]), "removed_files": result["files"]}
@@ -1202,11 +1202,11 @@ class DuckLakeResource:
         """Record a starting build and return its marker: a build id and the current snapshot.
 
         The build is registered in a ``phlo_build_runs`` table next to
-        DuckLake's own tables in the catalogue database (not a lake table, so
+        DuckLake's own tables in the catalogue database (not a lakehouse table, so
         no snapshot), which is how a squash sees builds that ran at the same time.
         """
         build_id = uuid.uuid4().hex
-        # Not read-only: a build may be the first thing to open a new lake.
+        # Not read-only: a build may be the first thing to open a new lakehouse.
         with self.connect() as conn:
             snapshot = self._current_snapshot(conn)
             runs = self._build_runs(conn)
@@ -1225,7 +1225,7 @@ class DuckLakeResource:
         so a build of many models leaves as many half-built states. dbt's
         commits carry no label, so a snapshot counts as the build's when every
         change in it is in one of the build's ``schemas`` and it carries no
-        commit message (Phlo labels all of its own writes). The build's last
+        commit message (phlo labels all of its own writes). The build's last
         such snapshot is its final state and stays, as does the state before
         it and anything another writer committed. Nothing is expired when the
         build failed, or when another build ran at any time during this one,
@@ -1406,7 +1406,7 @@ class DuckLakeResource:
         dry_run: bool = True,
         override_ref: str | None = None,
     ) -> dict[str, Any]:
-        """Expire lake snapshots older than the window so deleted rows become unreadable."""
+        """Expire lakehouse snapshots older than the window so deleted rows become unreadable."""
         check_ref(override_ref)
         if not dry_run:
             name = self._name(table_name)
@@ -1414,7 +1414,7 @@ class DuckLakeResource:
         result = self._expire(older_than_hours, dry_run=dry_run)
         count = len(result["snapshots"])
         detail = (
-            "DuckLake keeps one history for the whole lake: snapshots older than the "
+            "DuckLake keeps one history for the whole lakehouse: snapshots older than the "
             "window are expired for every table."
         )
         if not count:
@@ -1667,7 +1667,7 @@ def _snapshot_ids(
     """Return the snapshots that changed the table, newest first.
 
     Read from the catalogue's own table: ``snapshots()`` unpacks the changes of
-    every snapshot the lake has, for whichever table. ``names`` is what ``names_of``
+    every snapshot the lakehouse has, for whichever table. ``names`` is what ``names_of``
     says, when the caller has asked that already.
     """
     metadata = settings.metadata_database()
@@ -1727,7 +1727,7 @@ def _label_commit(conn: Any, catalog: str, name: TableName, operation: str) -> N
     """Label the open transaction's snapshot with the asset run it belongs to.
 
     The logical partition a backfill or replay loads is then readable next to
-    the snapshot (``commit_extra_info``), and the lake's ``snapshot_for_date``
+    the snapshot (``commit_extra_info``), and the lakehouse's ``snapshot_for_date``
     macro finds the snapshot for a partition date.
     """
     from phlo.capabilities.write_scope import current_table_write_scope
@@ -1817,7 +1817,7 @@ def _build_marker(marker: Any) -> tuple[str, int]:
 def _labelled_transaction(
     conn: Any, catalog: str, name: TableName, operation: str
 ) -> Generator[None, None, None]:
-    """Run the block in one transaction committed with Phlo's label, or roll it back."""
+    """Run the block in one transaction committed with phlo's label, or roll it back."""
     conn.execute("BEGIN")
     try:
         yield
@@ -1845,9 +1845,9 @@ SNAPSHOT_MACRO = "snapshot_for_date"
 
 
 def _ensure_snapshot_macro(conn: Any, catalog: str) -> None:
-    """Create the lake's ``main.snapshot_for_date(d[, table_name])`` macro once.
+    """Create the lakehouse's ``main.snapshot_for_date(d[, table_name])`` macro once.
 
-    It returns the newest snapshot a Phlo write made for a partition on or
+    It returns the newest snapshot a phlo write made for a partition on or
     before ``d`` (optionally to one table), so time travel follows the logical
     date of data loaded in date order, a backfill included, rather than the
     wall-clock time of its commits:
@@ -1865,7 +1865,7 @@ def _ensure_snapshot_macro(conn: Any, catalog: str) -> None:
 
 
 def _commit_labels(extra: Any) -> dict[str, Any]:
-    """Return the asset, partition and run a Phlo-labelled snapshot belongs to."""
+    """Return the asset, partition and run a phlo-labelled snapshot belongs to."""
     if not extra:
         return {}
     try:

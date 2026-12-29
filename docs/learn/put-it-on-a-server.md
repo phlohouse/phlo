@@ -43,7 +43,7 @@ git remote add origin git@github.com:you/shop.git
 git push -u origin HEAD --tags
 ```
 
-Phlo's own `.gitignore` lets `.phlo/secrets.sops.env` through and holds back everything else in `.phlo/`.
+phlo's own `.gitignore` lets `.phlo/secrets.sops.env` through and holds back everything else in `.phlo/`.
 
 ## 2. Let the server read the secrets
 
@@ -116,7 +116,7 @@ tar -czf shop-tables.tar.gz --exclude=.phlo/bin --exclude=.phlo/duckdb .phlo sou
 scp shop-tables.tar.gz you@your-server:/tmp/
 ```
 
-`.phlo` holds the tables and the record of every run. The two folders that are left out hold programs, and Phlo downloads those again. `source` is in it because `shop.py` writes the shop's data to that folder. A real shop's database stays where it is, and the server connects to it.
+`.phlo` holds the tables and the record of every run. The two folders that are left out hold programs, and phlo downloads those again. `source` is in it because `shop.py` writes the shop's data to that folder. A real shop's database stays where it is, and the server connects to it.
 
 On the server, unpack it in the project and ask for the revenue:
 
@@ -130,7 +130,7 @@ The number is the same as on your own computer. From now on, only the server loa
 
 ## 4. Start it with the machine
 
-On your own computer you started everything by hand. On a server, let the machine do it. Start Phlo, and tell it to come back after a reboot:
+On your own computer you started everything by hand. On a server, let the machine do it. Start phlo, and tell it to come back after a reboot:
 
 ```bash
 uv run phlo services start
@@ -209,7 +209,7 @@ git pull
 uv run phlo backup schedule enable
 ```
 
-Every night at 02:00, well before the loads, Phlo stops for a moment, copies the tables, the settings and the secrets to `.phlo/backups`, and starts again. It deletes backups that are older than 14 days. `uv run phlo backup status` shows what you have, and you get an alert when one fails.
+Every night at 02:00, well before the loads, phlo stops for a moment, copies the tables, the settings and the secrets to `.phlo/backups`, and starts again. It deletes backups that are older than 14 days. `uv run phlo backup status` shows what you have, and you get an alert when one fails.
 
 Two things are still missing, and people usually find out too late:
 
@@ -292,7 +292,7 @@ That brings back the code, and not the tables. Whatever the wrong version wrote,
 
 Your alerts come from the server. When it is off, they are off, and silence looks the same as good news.
 
-So let somebody else expect a sign of life. Services such as [Healthchecks.io](https://healthchecks.io) give you a web address, and send you a message when nobody has opened it for a while. Phlo opens it every five minutes, for as long as the worker runs. On your own computer, add the address you got under `schedules:` in `phlo.yaml`:
+So let somebody else expect a sign of life. Services such as [Healthchecks.io](https://healthchecks.io) give you a web address, and send you a message when nobody has opened it for a while. phlo opens it every five minutes, for as long as the worker runs. On your own computer, add the address you got under `schedules:` in `phlo.yaml`:
 
 ```yaml
 schedules:

@@ -878,7 +878,7 @@ BUILTIN_CLIENTS: tuple[ConnectClient, ...] = (
             "ducklake": ClientRoute(ducklake.duckdb),
             "iceberg_rest": ClientRoute(_duckdb),
         },
-        "Read the lake's tables directly from DuckDB.",
+        "Read the lakehouse's tables directly from DuckDB.",
         "https://duckdb.org/docs/stable/clients/overview",
     ),
     ConnectClient(

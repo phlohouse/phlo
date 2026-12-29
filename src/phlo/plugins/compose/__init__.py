@@ -1,5 +1,5 @@
 """
-Phlo Compose Plugin Module
+phlo Compose Plugin Module
 
 Docker Compose generation and native process execution for service definitions.
 """

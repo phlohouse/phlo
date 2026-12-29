@@ -1,8 +1,8 @@
-"""Phlo's presentation rules for the observe-core ``PrettyRenderer``.
+"""phlo's presentation rules for the observe-core ``PrettyRenderer``.
 
 observe-core owns the rendering mechanics — layout, status vocabulary,
 field formatting, terminal behaviour. This module owns what each canonical
-event Phlo emits *means* to a human: its display label, the fields worth
+event phlo emits *means* to a human: its display label, the fields worth
 showing, and whether it is routine (``primary``), detail-level
 (``secondary``), or suppressed (``hidden``). Unregistered events still
 render via the renderer's generic fallback.
@@ -68,7 +68,7 @@ PHLO_PRESENTATION: dict[str, Any] = {
             Field("attributes.asset_keys", label="Assets", visibility="secondary"),
             Field(
                 "attributes.phlo_run_id",
-                label="Phlo run",
+                label="phlo run",
                 format="identifier",
                 visibility="secondary",
             ),
@@ -116,7 +116,7 @@ PHLO_PRESENTATION: dict[str, Any] = {
         fields=[
             Field("attributes.table_name", label="Table"),
             Field("attributes.group_name", label="Group"),
-            Field("attributes.catalog_system", label="Catalog", visibility="secondary"),
+            Field("attributes.catalog_system", label="Catalogue", visibility="secondary"),
             Field("attributes.status", label="Status", visibility="secondary"),
             Field("attributes.attempt", label="Attempt", visibility="secondary"),
             Field("attributes.phlo_event_type", label="Hook", visibility="secondary"),
@@ -138,7 +138,7 @@ PHLO_PRESENTATION: dict[str, Any] = {
             Field("attributes.rows_processed", label="Rows", format="integer"),
             Field("attributes.rows_inserted", label="Rows", format="integer"),
             Field("attributes.group_name", label="Group"),
-            Field("attributes.catalog_system", label="Catalog", visibility="secondary"),
+            Field("attributes.catalog_system", label="Catalogue", visibility="secondary"),
             Field("attributes.status", label="Status", visibility="secondary"),
             Field("attributes.attempt", label="Attempt", visibility="secondary"),
             Field("attributes.phlo_event_type", label="Hook", visibility="secondary"),
@@ -202,11 +202,11 @@ PHLO_PRESENTATION: dict[str, Any] = {
     ),
     # -- Write-audit-publish ------------------------------------------------------
     "wap.branch.create": EventPresentation(
-        label="WAP branch",
+        label="Private copy",
         fields=[
             Field("correlation.branch", label="Branch"),
             Field("attributes.strategy", label="Strategy"),
-            Field("attributes.catalog_system", label="Catalog"),
+            Field("attributes.catalog_system", label="Catalogue"),
             Field("attributes.base_branch", label="Base", visibility="secondary"),
             Field("attributes.project_id", label="Project", visibility="secondary"),
             Field(
@@ -215,7 +215,7 @@ PHLO_PRESENTATION: dict[str, Any] = {
         ],
     ),
     "wap.validate": EventPresentation(
-        label="WAP validate",
+        label="Checked",
         fields=[
             Field("attributes.decision", label="Decision"),
             Field("attributes.check_name", label="Check"),
@@ -233,14 +233,14 @@ PHLO_PRESENTATION: dict[str, Any] = {
         ],
     ),
     "wap.promote": EventPresentation(
-        label="WAP promote",
+        label="Put live",
         fields=[
             Field("correlation.branch", label="Branch"),
             Field("attributes.catalog_ref", label="Target"),
             Field("attributes.merge_outcome", label="Merge"),
             Field("attributes.source_hash", label="From", format="identifier"),
             Field("attributes.target_hash", label="To", format="identifier"),
-            Field("attributes.catalog_system", label="Catalog"),
+            Field("attributes.catalog_system", label="Catalogue"),
             Field("attributes.operation", label="Op", visibility="secondary"),
             Field("attributes.attempt", label="Attempt", visibility="secondary"),
             Field("attributes.phlo_event_type", label="Hook", visibility="secondary"),
@@ -262,12 +262,12 @@ PHLO_PRESENTATION: dict[str, Any] = {
         ],
     ),
     "wap.reject": EventPresentation(
-        label="WAP reject",
+        label="Not put live",
         fields=[
             Field("correlation.branch", label="Branch"),
             Field("attributes.merge_outcome", label="Merge"),
             Field("attributes.quality_decision_id", label="Decision", format="identifier"),
-            Field("attributes.catalog_system", label="Catalog", visibility="secondary"),
+            Field("attributes.catalog_system", label="Catalogue", visibility="secondary"),
             Field(
                 "attributes.phlo_event_id",
                 label="Event",
@@ -280,11 +280,11 @@ PHLO_PRESENTATION: dict[str, Any] = {
         ],
     ),
     "wap.cleanup": EventPresentation(
-        label="WAP cleanup",
+        label="Private copy deleted",
         fields=[
             Field("correlation.branch", label="Branch"),
             Field("attributes.operation", label="Op", visibility="secondary"),
-            Field("attributes.catalog_system", label="Catalog", visibility="secondary"),
+            Field("attributes.catalog_system", label="Catalogue", visibility="secondary"),
             Field(
                 "attributes.phlo_event_id",
                 label="Event",
@@ -365,7 +365,7 @@ PHLO_PRESENTATION: dict[str, Any] = {
                 format="integer",
                 visibility="secondary",
             ),
-            Field("attributes.catalog", label="Catalog", visibility="secondary"),
+            Field("attributes.catalog", label="Catalogue", visibility="secondary"),
             Field(
                 "attributes.snapshot_id_after",
                 label="Snapshot",
@@ -439,7 +439,7 @@ PHLO_PRESENTATION: dict[str, Any] = {
             Field("source.producer", label="Producer", visibility="secondary"),
         ],
     ),
-    # -- Phlo lifecycle ----------------------------------------------------------------
+    # -- phlo lifecycle ----------------------------------------------------------------
     "phlo.publish": EventPresentation(
         label="Publish",
         # Successful publish-to-observatory is plumbing on a healthy run;
@@ -623,9 +623,9 @@ def _stacked_rules(rules: Mapping[str, Any], mode: str, symbols: str) -> dict[st
 
 
 def pretty_renderer(**kwargs: Any) -> Any:
-    """A ``PrettyRenderer`` pre-loaded with Phlo's presentation rules.
+    """A ``PrettyRenderer`` pre-loaded with phlo's presentation rules.
 
-    ``timestamps`` defaults on: Phlo log readers want each event's
+    ``timestamps`` defaults on: phlo log readers want each event's
     ``observed_at`` as a leading time column. Callers may pass
     ``timestamps=False`` to suppress it. Dense events render their fields
     as a stacked block; field-heavy single lines are reserved for the
@@ -644,7 +644,7 @@ def pretty_renderer(**kwargs: Any) -> Any:
 
 
 def render_events(events: Sequence[Any], **kwargs: Any) -> str:
-    """Render a sequence of canonical events/dicts with Phlo's rules."""
+    """Render a sequence of canonical events/dicts with phlo's rules."""
     return pretty_renderer(**kwargs).render_many(events)
 
 

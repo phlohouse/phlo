@@ -1,4 +1,4 @@
-"""Convenience factories for common Phlo Pandera quality checks.
+"""Convenience factories for common phlo Pandera quality checks.
 
 Derives null, uniqueness, freshness (from SLA metadata), and accepted-values
 checks from schema and contract metadata. Accepted-values checks are built

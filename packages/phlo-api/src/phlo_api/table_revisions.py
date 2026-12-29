@@ -39,7 +39,7 @@ def table_revision_store() -> TableRevisionStore:
 
 
 def table_catalog(ref: str) -> Any:
-    """Return the table catalog for ``ref`` from the installed table store."""
+    """Return the table catalogue for ``ref`` from the installed table store."""
     return table_revision_store().get_catalog(override_ref=ref)
 
 

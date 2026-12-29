@@ -27,7 +27,7 @@ def test_services_restart_requires_initialized_services(monkeypatch, tmp_path) -
     result = CliRunner().invoke(restart_cmd)
 
     assert result.exit_code == 1
-    assert "Phlo services have not been initialized" in result.output
+    assert "phlo services have not been initialized" in result.output
     assert "Run: phlo services init" in result.output
 
 

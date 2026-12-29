@@ -68,7 +68,7 @@ describe('a lakehouse that is shared through a private network', () => {
       signInAt: at,
       answers: null,
     })
-    await expect(refused(401, {})).rejects.toThrow('Sign in to access Phlo')
+    await expect(refused(401, {})).rejects.toThrow('Sign in to access phlo')
     await expect(refused(403, { 'phlo-sign-in': at })).rejects.toThrow(
       'permission',
     )
@@ -173,13 +173,13 @@ describe('authenticated Node forwarding', () => {
       ).rejects.toThrow('different environment')
       fetch.mockRejectedValueOnce(new Error('private network detail'))
       await expect(phloApi('api/v1/services', servicesSchema)).rejects.toThrow(
-        'Phlo API is unreachable.',
+        'phlo API is unreachable.',
       )
       const slow = () =>
         fetch.mockRejectedValueOnce(new DOMException('slow', 'TimeoutError'))
       slow()
       await expect(phloApi('api/v1/services', servicesSchema)).rejects.toThrow(
-        'Phlo API did not answer within 10 seconds. Try again.',
+        'phlo API did not answer within 10 seconds. Try again.',
       )
       slow()
       await expect(

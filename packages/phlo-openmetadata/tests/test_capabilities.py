@@ -46,7 +46,7 @@ def test_resolve_catalog_scanner_raises_when_missing():
 
 
 def test_resolve_query_engine_catalog_uses_capability_metadata():
-    """Catalog helper reads stable metadata instead of provider internals."""
+    """Catalogue helper reads stable metadata instead of provider internals."""
     with (
         patch("phlo_openmetadata.capabilities._discover_capabilities"),
         patch(
@@ -61,7 +61,7 @@ def test_resolve_query_engine_catalog_uses_capability_metadata():
 
 
 def test_resolve_query_engine_catalog_falls_back_when_metadata_missing():
-    """Catalog helper fails when metadata is absent."""
+    """Catalogue helper fails when metadata is absent."""
     with (
         patch("phlo_openmetadata.capabilities._discover_capabilities"),
         patch(
@@ -72,13 +72,13 @@ def test_resolve_query_engine_catalog_falls_back_when_metadata_missing():
         try:
             resolve_query_engine_catalog()
         except RuntimeError as exc:
-            assert "catalog metadata" in str(exc)
+            assert "catalogue metadata" in str(exc)
         else:  # pragma: no cover - defensive
             raise AssertionError("Expected RuntimeError")
 
 
 def test_resolve_query_engine_catalog_raises_when_capability_missing():
-    """Catalog helper fails clearly when no query-engine capability resolves."""
+    """Catalogue helper fails clearly when no query-engine capability resolves."""
     with (
         patch("phlo_openmetadata.capabilities._discover_capabilities"),
         patch("phlo_openmetadata.capabilities.resolve_capability", return_value=None),

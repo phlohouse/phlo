@@ -15,7 +15,7 @@ def test_clickhouse_resource_provider_metadata():
     metadata = provider.metadata
 
     assert metadata.name == "clickhouse"
-    assert metadata.description == "ClickHouse resource for Phlo"
+    assert metadata.description == "ClickHouse resource for phlo"
 
 
 def test_clickhouse_resource_provider_get_resources():

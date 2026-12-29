@@ -37,10 +37,10 @@ The finished project is in [`examples/online-shop`](../../examples/online-shop/)
 
 ## What you need
 
-- [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs Python and Phlo for you.
+- [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs Python and phlo for you.
 - About 2 GB of free disk space.
 - For chapter 7 only, an account at [Cloudflare](https://www.cloudflare.com) and one at [MotherDuck](https://motherduck.com). Both have a free plan that is large enough. Cloudflare asks for a payment card.
 
-You do not need Docker. The project uses a *puddle*, the smallest of Phlo's three [stacks](../guides/choose-your-stack.md#pick-a-stack), which runs on your own machine without any services. Your code stays the same when you move it to a larger one later.
+You do not need Docker. The project uses a *puddle*, the smallest of phlo's three [stacks](../guides/choose-your-stack.md#pick-a-stack), which runs on your own machine without any services. Your code stays the same when you move it to a larger one later.
 
 Start with [Load the shop's data](load-the-shop.md).

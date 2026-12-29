@@ -1,6 +1,6 @@
-"""Source connector plugins bundled with Phlo.
+"""Source connector plugins bundled with phlo.
 
-This module provides source connector plugins that enable Phlo to ingest
+This module provides source connector plugins that enable phlo to ingest
 data from various external systems and APIs. Source connectors handle the
 complexity of connecting to external data sources, authentication, and
 data extraction.

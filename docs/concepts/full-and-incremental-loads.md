@@ -50,7 +50,7 @@ After the first week there are 136 orders, and the load reads 20 of them. After 
 
 [Load the shop's data](../learn/load-the-shop.md) builds all three.
 
-## How Phlo does it
+## How phlo does it
 
 | You want | Set | Works with |
 | --- | --- | --- |
@@ -63,7 +63,7 @@ After the first week there are 136 orders, and the load reads 20 of them. After 
 
 `change_tracking` with `soft_delete` also notices rows that disappeared, and marks them with the time instead of removing them.
 
-Phlo does not read a database's change log itself. [Airbyte](../guides/sync-airbyte-connections.md) and [Fivetran](../guides/sync-fivetran-connections.md) do that for many databases, and Phlo can start their syncs and use the tables they fill.
+phlo does not read a database's change log itself. [Airbyte](../guides/sync-airbyte-connections.md) and [Fivetran](../guides/sync-fivetran-connections.md) do that for many databases, and phlo can start their syncs and use the tables they fill.
 
 ## How to choose
 

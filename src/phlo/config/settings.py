@@ -1,6 +1,6 @@
-"""Core application settings for Phlo.
+"""Core application settings for phlo.
 
-This module defines the primary configuration settings used throughout the Phlo
+This module defines the primary configuration settings used throughout the phlo
 framework. Settings are loaded from environment variables and `.phlo/.env` files
 with validation via Pydantic.
 
@@ -19,9 +19,9 @@ CONFIG_SCHEMA_VERSION = "1"
 
 
 class Settings(BaseConfig):
-    """Core configuration for Phlo.
+    """Core configuration for phlo.
 
-    This class defines all configurable aspects of the Phlo framework including
+    This class defines all configurable aspects of the phlo framework including
     logging, orchestration, plugin management, and observability settings.
     Values are loaded from environment variables with sensible defaults.
 
@@ -97,7 +97,7 @@ class Settings(BaseConfig):
     )
     phlo_catalog_url: str | None = Field(
         default=None,
-        description="Base URL of the phlo-catalog service used by Phlo hooks, CLI, and phlo-api proxy",
+        description="Base URL of the phlo-catalog service used by phlo hooks, CLI, and phlo-api proxy",
     )
     phlo_default_capabilities: dict[str, str] = Field(
         default_factory=dict,
@@ -108,15 +108,15 @@ class Settings(BaseConfig):
     )
 
     plugins_enabled: bool = Field(
-        default=True, description="With false, Phlo loads no plugins at all."
+        default=True, description="With false, phlo loads no plugins at all."
     )
     plugins_whitelist: list[str] = Field(
         default_factory=list,
-        description="The only plugins that Phlo may load, as a JSON list of names. Empty means all of them.",
+        description="The only plugins that phlo may load, as a JSON list of names. Empty means all of them.",
     )
     plugins_blacklist: list[str] = Field(
         default_factory=list,
-        description="Plugins that Phlo must not load, as a JSON list of names.",
+        description="Plugins that phlo must not load, as a JSON list of names.",
     )
     plugin_registry_url: str = Field(
         default="https://registry.phlohouse.com/plugins.json",
@@ -124,11 +124,11 @@ class Settings(BaseConfig):
     )
     plugin_registry_cache_ttl_seconds: int = Field(
         default=3600,
-        description="How long Phlo keeps the list of packages that can be installed, in seconds.",
+        description="How long phlo keeps the list of packages that can be installed, in seconds.",
     )
     plugin_registry_timeout_seconds: int = Field(
         default=10,
-        description="How long Phlo waits for the list of packages that can be installed, in seconds.",
+        description="How long phlo waits for the list of packages that can be installed, in seconds.",
     )
 
 

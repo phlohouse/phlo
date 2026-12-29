@@ -184,7 +184,7 @@ def scope_condition(scope: PartitionScope) -> str | None:
 def _date_literal(value: str, column: str) -> str:
     """Format an ISO date (YYYY-MM-DD) as the literal ``column`` is compared with.
 
-    Phlo stores its own ``_phlo_partition_date`` as ISO text, which sorts by date,
+    phlo stores its own ``_phlo_partition_date`` as ISO text, which sorts by date,
     and Trino refuses to compare text with a DATE. Text also keeps an unpartitioned
     load in a rolling window: its rows say ``unpartitioned``, which sorts after any
     date. Any other column is a DATE.

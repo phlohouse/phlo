@@ -1,4 +1,4 @@
-"""Installing plugin packages must never move the installed Phlo."""
+"""Installing plugin packages must never move the installed phlo."""
 
 from __future__ import annotations
 

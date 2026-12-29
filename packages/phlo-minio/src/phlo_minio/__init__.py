@@ -1,6 +1,6 @@
-"""Phlo MinIO package for S3-compatible object storage.
+"""phlo MinIO package for S3-compatible object storage.
 
-This package provides a complete MinIO integration for Phlo, offering
+This package provides a complete MinIO integration for phlo, offering
 S3-compatible object storage capabilities for data lake operations.
 
 Examples:

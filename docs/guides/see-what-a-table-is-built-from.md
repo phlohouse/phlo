@@ -35,11 +35,11 @@ A puddle has no PostgreSQL. Use one that you already have, by storing its addres
 uv run phlo secrets set LINEAGE_DB_URL
 ```
 
-The address looks like `postgresql://user:password@db.example.com:5432/lineage`. Phlo makes its own tables there, in a schema called `phlo`.
+The address looks like `postgresql://user:password@db.example.com:5432/lineage`. phlo makes its own tables there, in a schema called `phlo`.
 
 ### 2. Run your tables once
 
-Phlo records lineage while a table is built, so a table shows up after its next run. Run your tables, for example:
+phlo records lineage while a table is built, so a table shows up after its next run. Run your tables, for example:
 
 ```bash
 uv run phlo run --select "dlt_events+" --partition 2025-01-15
@@ -88,7 +88,7 @@ The file shows the table with everything upstream and downstream of it. GitHub a
 
 ## Follow one column
 
-With dbt, you can also ask where a column comes from. Phlo reads this from the manifest, a file in which dbt describes your project. Import it once, and again after you change a model. The first two commands below do that, and the last two ask about a column:
+With dbt, you can also ask where a column comes from. phlo reads this from the manifest, a file in which dbt describes your project. Import it once, and again after you change a model. The first two commands below do that, and the last two ask about a column:
 
 ```bash
 uv run phlo dbt compile
@@ -102,9 +102,9 @@ uv run phlo lineage column downstream silver.stg_orders \
 
 In these two column commands, write the schema in front of the table's name, as in `marts.fct_orders`. You did not need to for `totals` above.
 
-Phlo matches columns by name: `amount` in one model and `amount` in the model that reads it. It cannot follow a column that is renamed on the way, and it knows only the columns listed in the models' YAML files.
+phlo matches columns by name: `amount` in one model and `amount` in the model that reads it. It cannot follow a column that is renamed on the way, and it knows only the columns listed in the models' YAML files.
 
-With Phlo Transform, one command shows a model with the origin of each of its columns. It needs neither the package nor a database:
+With phlo-transform, one command shows a model with the origin of each of its columns. It needs neither the package nor a database:
 
 ```bash
 uv run phlo transform explain analytics.totals
@@ -116,4 +116,4 @@ uv run phlo transform explain analytics.totals
 | --- | --- |
 | `Total Assets: 0` | Run a table. Runs made before you added the package were not recorded. |
 | Still nothing on a puddle | Check the address: `uv run phlo secrets list` has to name `LINEAGE_DB_URL`. |
-| Something outside Phlo that reads a table is missing | Phlo cannot see it. Record it as a [consumer](govern-a-data-product.md). |
+| Something outside phlo that reads a table is missing | phlo cannot see it. Record it as a [consumer](govern-a-data-product.md). |

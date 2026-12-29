@@ -187,7 +187,7 @@ def test_a_cte_named_like_a_protected_table_is_refused(lake: EngineAttachment) -
 def test_two_part_names_into_other_databases_are_refused(
     lake: EngineAttachment, database: str
 ) -> None:
-    with pytest.raises(ReadOnlyQueryInvalid, match="not a schema of the lake"):
+    with pytest.raises(ReadOnlyQueryInvalid, match="not a schema of the lakehouse"):
         _run(f"SELECT * FROM {database}.anything")
 
 
@@ -195,7 +195,7 @@ def test_other_databases_are_refused_without_policies_too(
     lake: EngineAttachment, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _policies(monkeypatch, None)
-    with pytest.raises(ReadOnlyQueryInvalid, match="not a schema of the lake"):
+    with pytest.raises(ReadOnlyQueryInvalid, match="not a schema of the lakehouse"):
         _run("SELECT * FROM memory.anything")
     assert _run("SELECT count(*) AS n FROM information_schema.schemata WHERE false") == [{"n": 0}]
     assert len(_run("SELECT * FROM sales.customers")) == 3

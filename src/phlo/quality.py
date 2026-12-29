@@ -1,12 +1,12 @@
-"""Data quality public API for Phlo.
+"""Data quality public API for phlo.
 
-This module provides comprehensive data quality validation primitives for Phlo.
+This module provides comprehensive data quality validation primitives for phlo.
 It discovers and loads quality provider plugins (primarily ``phlo-pandera``)
 to offer a rich set of validation checks that can be applied to data assets.
 
 Quality checks ensure data integrity, consistency, and compliance with business
 rules before data is committed to the lakehouse. The checks can be applied
-automatically during the Write-Audit-Publish lifecycle or manually for
+automatically during the write-audit-publish lifecycle or manually for
 data exploration.
 
 Key Components:
@@ -221,7 +221,7 @@ def _load_quality_provider() -> QualityProviderPlugin | None:
         logger.warning("quality_provider_discovery_failed", exc_info=True, error=str(e))
 
     raise ModuleNotFoundError(
-        "phlo.quality requires a quality provider. Install phlo[defaults] or phlo-pandera."
+        "phlo.quality needs a quality package. Install phlo[defaults] or phlo-pandera."
     )
 
 
@@ -256,9 +256,9 @@ def _missing_quality_provider_error(name: str) -> ModuleNotFoundError:
     installed = providers()
     installed_text = ", ".join(installed) if installed else "none"
     return ModuleNotFoundError(
-        f"Quality provider '{name}' is not installed. "
-        f"Installed quality providers: {installed_text}. "
-        f"Install phlo-{name} or choose one of the installed providers."
+        f"Quality package '{name}' is not installed. "
+        f"Installed quality packages: {installed_text}. "
+        f"Install phlo-{name} or choose one of the installed packages."
     )
 
 
@@ -318,7 +318,7 @@ def rules(
     native_checks = provider_plugin.build_checks_from_rules(rules)
     if native_checks is None:
         raise ValueError(
-            f"Quality provider '{provider_name}' cannot translate neutral quality rules"
+            f"Quality package '{provider_name}' cannot translate neutral quality rules"
         )
     return provider_plugin.get_decorator()(table=table, checks=native_checks, **kwargs)
 

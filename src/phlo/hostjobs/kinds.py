@@ -185,7 +185,7 @@ class AnS3Bucket(AnR2Bucket):
 
 
 class AMotherDuckDatabase(_Details):
-    """The database in MotherDuck for the lake's catalogue, and an access token."""
+    """The database in MotherDuck for the lakehouse's catalogue, and an access token."""
 
     database: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,62}$")] | None = None
     token: SecretStr = Field(min_length=1, max_length=4000)
@@ -898,13 +898,13 @@ KINDS: dict[str, HostJobKind] = {
         ),
         HostJobKind(
             name="storage.use.motherduck",
-            title="Keep the lake's catalogue in MotherDuck",
+            title="Keep the lakehouse's catalogue in MotherDuck",
             details=AMotherDuckDatabase,
             command=_to_motherduck,
         ),
         HostJobKind(
             name="storage.use.motherduck.back",
-            title="Bring the lake's catalogue back into the project",
+            title="Bring the lakehouse's catalogue back into the project",
             details=Nothing,
             command=lambda _details: Command(
                 ["storage", "use", "motherduck", "--back", "--yes", "--json"]
@@ -1264,7 +1264,7 @@ KINDS: dict[str, HostJobKind] = {
             name="sources.search",
             title="Look for packages that add sources",
             details=Nothing,
-            command=lambda _details: Command(["plugin", "search", "ingestion"]),
+            command=lambda _details: Command(["packages", "search", "ingestion"]),
             alone=False,
             prints=True,
             tells=True,

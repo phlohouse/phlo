@@ -84,7 +84,7 @@ def _discover_table_store_assets(
     if not callable(list_table_names):
         raise user_error(
             "the project's table store cannot list its tables",
-            run="phlo plugin list",
+            run="phlo packages list",
             reason_code="table_store_without_inventory",
         )
     seen = seen_urns if seen_urns is not None else set()
@@ -142,9 +142,9 @@ def _declared_lineage(
     return edges
 
 
-@click.group(name="catalog", help="Manage and synchronize the Phlo data catalogue.")
+@click.group(name="catalog", help="Manage and synchronize the phlo data catalogue.")
 def catalog_group() -> None:
-    """Phlo data catalogue CLI commands."""
+    """phlo data catalogue CLI commands."""
 
 
 @catalog_group.command("status")

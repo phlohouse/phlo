@@ -1,6 +1,6 @@
 # Add observability
 
-Phlo already keeps a record of every run: use `uv run phlo logs` and Observatory to read it. This guide shows how to add more. You get a place outside Observatory that keeps logs, timings and measurements, with charts and search.
+phlo already keeps a record of every run: use `uv run phlo logs` and Observatory to read it. This guide shows how to add more. You get a place outside Observatory that keeps logs, timings and measurements, with charts and search.
 
 Observatory looks the same with or without these tools. Each tool either has its own website or has no page at all.
 
@@ -12,10 +12,10 @@ If you only want a message when something fails, you do not need this guide. See
 
 | Choice | What you get | State |
 | --- | --- | --- |
-| ClickStack | The logs, timings and measurements of your runs and of the Phlo API, with one website to search them. | Supported |
+| ClickStack | The logs, timings and measurements of your runs and of the phlo API, with one website to search them. | Supported |
 | Grafana, Prometheus and Loki | Charts of the services in Grafana, measurements in Prometheus, the logs of every service in Loki. Choose it if you already know Grafana. | Preview: expect rough edges |
 | phlo-observe | A record of each step of your runs, which your own programs can read over HTTP. It has no page to look at. | Supported |
-| A system you already have | Phlo sends its data there. | Depends on the system |
+| A system you already have | phlo sends its data there. | Depends on the system |
 
 If you are not sure, choose ClickStack. It is the shortest to set up.
 
@@ -27,7 +27,7 @@ In your project's folder:
 uv run phlo services add clickstack
 ```
 
-Your runs and the Phlo API now send their data to it. This includes the runs that you start with `phlo run`. You do not have to set anything else.
+Your runs and the phlo API now send their data to it. This includes the runs that you start with `phlo run`. You do not have to set anything else.
 
 Load something, so that there is data to see:
 
@@ -53,9 +53,9 @@ uv run phlo clickstack query "SELECT ServiceName, count() FROM default.otel_logs
 uv run phlo services add grafana
 ```
 
-This brings Prometheus, Loki and Alloy too, because Grafana shows what they collect. Grafana has two dashboards in the folder called Phlo Lakehouse. They are made for a lake.
+This brings Prometheus, Loki and Alloy too, because Grafana shows what they collect. Grafana has two dashboards in the folder called phlo Lakehouse. They are made for a lake.
 
-Open Grafana at `http://localhost:3003` and sign in as `admin`. This shows the password that Phlo made for your project:
+Open Grafana at `http://localhost:3003` and sign in as `admin`. This shows the password that phlo made for your project:
 
 ```bash
 uv run phlo secrets get GRAFANA_ADMIN_PASSWORD
@@ -66,7 +66,7 @@ What each one does:
 | Service | Address | What it does |
 | --- | --- | --- |
 | Grafana | `http://localhost:3003` | Shows charts and logs |
-| Prometheus | `http://localhost:9090` | Keeps measurements for 30 days. They come from the services that provide them, such as Trino, MinIO, Nessie and the Phlo API |
+| Prometheus | `http://localhost:9090` | Keeps measurements for 30 days. They come from the services that provide them, such as Trino, MinIO, Nessie and the phlo API |
 | Loki | `http://localhost:3100` | Stores logs. It has no page of its own: read them in Grafana |
 | Alloy | `http://localhost:12345` | Collects the logs of this project's services and passes them to Loki |
 
@@ -88,7 +88,7 @@ The last command lists the runs made since you added phlo-observe. To see the st
 curl http://localhost:10010/v1/runs/RUN_ID/timeline
 ```
 
-Observatory does not use any of this data. When you open a run in Observatory, the steps and log you see come from Phlo's own records.
+Observatory does not use any of this data. When you open a run in Observatory, the steps and log you see come from phlo's own records.
 
 ## Send data to a system you already have
 

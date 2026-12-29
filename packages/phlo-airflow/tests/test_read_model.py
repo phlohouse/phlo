@@ -242,7 +242,7 @@ def test_retry_refuses_successful_and_wap_runs(airflow: FakeAirflow) -> None:
     with pytest.raises(OrchestratorActionRefused, match="Only failed or cancelled runs"):
         run(model.retry(phlo_run_id(DAG, RUN)))
     airflow.runs = [_run("failed", conf={"tags": {"phlo/wap_branch": "wap-1"}})]
-    with pytest.raises(OrchestratorActionRefused, match="Write-Audit-Publish"):
+    with pytest.raises(OrchestratorActionRefused, match="write-audit-publish"):
         run(model.retry(phlo_run_id(DAG, RUN)))
 
 

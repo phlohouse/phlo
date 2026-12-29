@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   # Weekly: a published digest never changes, so only fresh vulnerability data
   # changes the result. MinIO is the one image that is rebuilt and published
-  # without a Phlo release; the others are scanned while a release builds them.
+  # without a phlo release; the others are scanned while a release builds them.
   schedule:
     - cron: "25 4 * * 1"
 

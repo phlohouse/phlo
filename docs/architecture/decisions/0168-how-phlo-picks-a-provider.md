@@ -6,15 +6,15 @@ Accepted (back-filled 2026-12-24).
 
 - Original decision: March 2026
 - Evidence: [#296](https://github.com/phlohouse/phlo/pull/296) (2026-03-15); [#1654](https://github.com/phlohouse/phlo/pull/1654) (2026-12-22, object store follows its service)
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 
-[ADR 0041](0041-capability-primitives-and-orchestrator-adapters.md) lets several packages offer the same capability, such as two query engines. Phlo took the first one that it found. With two installed, the answer depended on the order in which Python listed them.
+[ADR 0041](0041-capability-primitives-and-orchestrator-adapters.md) lets several packages offer the same capability, such as two query engines. phlo took the first one that it found. With two installed, the answer depended on the order in which Python listed them.
 
 ## Decision
 
-Phlo takes the first of these that gives an answer:
+phlo takes the first of these that gives an answer:
 
 1. the name in the call itself
 2. the tag `phlo/capability/<type>` of the run
@@ -25,7 +25,7 @@ Phlo takes the first of these that gives an answer:
 7. for an object store, the one whose service `phlo.yaml` enables
 8. the default of the family, such as Trino for queries, if it is installed
 
-If none gives an answer, nothing is picked, and the caller says what is missing. A name that is not installed is an error, and Phlo does not take another one in its place.
+If none gives an answer, nothing is picked, and the caller says what is missing. A name that is not installed is an error, and phlo does not take another one in its place.
 
 ## Consequences
 

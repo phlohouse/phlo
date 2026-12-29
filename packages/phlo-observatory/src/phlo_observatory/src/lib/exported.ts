@@ -50,7 +50,7 @@ function outcome(
     return {
       tone: 'bad',
       words: 'No, sending it failed',
-      more: `Written ${at}, and its data is published`,
+      more: `Written ${at}, and its data is live`,
     }
   if (state === 'written' && goesOut(exported))
     return {
@@ -65,7 +65,7 @@ function outcome(
     return {
       tone: 'warn',
       words: 'Waiting to go out',
-      more: `Written ${at}. It goes out once the data of its run is published`,
+      more: `Written ${at}. It goes out once the data of its run is live`,
     }
   if (state === 'unknown')
     return {

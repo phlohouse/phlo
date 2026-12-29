@@ -53,7 +53,7 @@ Implement first-class observability for Iceberg maintenance operations, aligned 
 
 - Clear visibility into maintenance health, duration, and impact.
 - Faster detection of failed or risky maintenance runs.
-- Consistent observability pattern across Phlo operations.
+- Consistent observability pattern across phlo operations.
 
 ### Negative
 

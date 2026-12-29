@@ -1,6 +1,6 @@
-"""Phlo ClickStack package for observability backend.
+"""phlo ClickStack package for observability backend.
 
-This package provides a ClickStack service plugin for Phlo, bundling
+This package provides a ClickStack service plugin for phlo, bundling
 ClickHouse for observability data storage and querying.
 
 Exports:

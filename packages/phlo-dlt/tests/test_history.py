@@ -1,6 +1,6 @@
 """Exercise history configuration and the supported ingestion path.
 
-Public decorated ingestion stages real DLT data and writes to a real catalog;
+Public decorated ingestion stages real DLT data and writes to a real catalogue;
 multi-file failures and operation evidence cover the provider boundary.
 """
 

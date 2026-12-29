@@ -1,6 +1,6 @@
 """Sync Nessie-discovered tables to OpenMetadata.
 
-This module bridges the Nessie catalog backend (`phlo-nessie`) with the OpenMetadata publisher
+This module bridges the Nessie catalogue backend (`phlo-nessie`) with the OpenMetadata publisher
 (`phlo-openmetadata`).
 
 Example:

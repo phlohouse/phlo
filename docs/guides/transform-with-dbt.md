@@ -2,11 +2,11 @@
 
 A dbt model is a SQL query that dbt saves as a table or view. This guide adds a first model to a project, runs it and reads the result.
 
-In Phlo you run models with `phlo run`, not with dbt's own commands. Each model is an asset, next to the table it reads, and dbt tests run as checks after it.
+In phlo you run models with `phlo run`, not with dbt's own commands. Each model is an asset, next to the table it reads, and dbt tests run as checks after it.
 
 ## Before you start
 
-You need a project, and a table to read from. On a pond or a lake, start its services first. The example reads `raw.events`, which the load `dlt_events` writes. It has the columns `event_id`, `name` and `value`. Put your own names in their place. A puddle or a pond builds its models with [Phlo Transform](transform-with-phlo-transform.md), unless you create the project with `phlo init --transform dbt`. To switch one that you already have, set `PHLO_TRANSFORMATION_PROVIDER: dbt` under `env:` in `phlo.yaml`.
+You need a project, and a table to read from. On a pond or a lake, start its services first. The example reads `raw.events`, which the load `dlt_events` writes. It has the columns `event_id`, `name` and `value`. Put your own names in their place. A puddle or a pond builds its models with [phlo-transform](transform-with-phlo-transform.md), unless you create the project with `phlo init --transform dbt`. To switch one that you already have, set `PHLO_TRANSFORMATION_PROVIDER: dbt` under `env:` in `phlo.yaml`.
 
 To bring in a dbt project you already run on a warehouse, see [Adopt a dbt project](adopt-a-dbt-project.md).
 
@@ -26,7 +26,7 @@ Create a folder for the models:
 mkdir -p dbt/models/silver
 ```
 
-Create `dbt/dbt_project.yml`. Phlo looks for it there:
+Create `dbt/dbt_project.yml`. phlo looks for it there:
 
 ```yaml
 name: my_lakehouse
@@ -49,7 +49,7 @@ logs/
 .user.yml
 ```
 
-dbt normally needs a `profiles.yml` with the connection details. Phlo writes that file for you. You can add other connections and comments to it, and Phlo keeps them.
+dbt normally needs a `profiles.yml` with the connection details. phlo writes that file for you. You can add other connections and comments to it, and phlo keeps them.
 
 ## 2. Tell dbt about the table it reads
 
@@ -66,7 +66,7 @@ sources:
       - name: events
 ```
 
-Phlo knows that `dlt_events` writes this table, so the model runs after it. If something other than one of Phlo's own loads writes a table, such as an asset you wrote straight in Dagster, name that asset under the table with `meta: {phlo_asset_key: my_asset}`.
+phlo knows that `dlt_events` writes this table, so the model runs after it. If something other than one of phlo's own loads writes a table, such as an asset you wrote straight in Dagster, name that asset under the table with `meta: {phlo_asset_key: my_asset}`.
 
 `database: iceberg` is for the `lake` stack. On a puddle or a pond, leave that line out.
 

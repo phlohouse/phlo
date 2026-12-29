@@ -5,13 +5,13 @@
 **Accepted**
 
 - Date: 2026-08-31
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Scope: the blessed v1 single-project, single-tenant production stack
 - Supersedes: production guidance that permits unsigned proxy identity or shared workload credentials
 
 ## Context
 
-Phlo's v1 production promise is an operator outcome, not a collection of configuration switches.
+phlo's v1 production promise is an operator outcome, not a collection of configuration switches.
 
 An operator must be able to install one exact release set, deploy the blessed stack securely, run and inspect a complete pipeline, recover it, and upgrade it through supported workflows.
 
@@ -31,7 +31,7 @@ This ADR freezes the target contract. It changes no runtime behavior, supplies n
 
 ### 1. Scope, terminology, and invariants
 
-The v1 production deployment is one Phlo project and one tenant. Multi-tenancy, Kubernetes, high availability, multi-region operation, and RPO/RTO guarantees are outside this decision.
+The v1 production deployment is one phlo project and one tenant. Multi-tenancy, Kubernetes, high availability, multi-region operation, and RPO/RTO guarantees are outside this decision.
 
 The blessed stack contains Traefik, oauth2-proxy, Observatory, `phlo-api`, Dagster webserver and daemon, Trino, Nessie, MinIO, and PostgreSQL. MCP and the CLI are operator clients of `phlo-api`.
 
@@ -64,7 +64,7 @@ Five invariants apply throughout the stack:
 | Observatory → API | human through Observatory | `phlo-api` | the human bearer JWT is forwarded unchanged | API scope ceiling plus API RBAC | private or edge API route; API audit |
 | Browser/remote client → API | human | `phlo-api` | bearer JWT verified by the API | API scope ceiling plus API RBAC | edge only; API audit |
 | CLI → API | operator | `phlo-api` | verified human JWT | API scope ceiling plus API RBAC | edge or authenticated private port; API audit |
-| MCP → API | `phlo-mcp` workload | `phlo-api` | Phlo workload token; `aud=phlo-api`; declared MCP scope | MCP scope ceiling plus API RBAC | edge or authenticated private port; API audit |
+| MCP → API | `phlo-mcp` workload | `phlo-api` | phlo workload token; `aud=phlo-api`; declared MCP scope | MCP scope ceiling plus API RBAC | edge or authenticated private port; API audit |
 
 Observatory must not replace a human principal with a generic Observatory identity for governed actions. If it cannot forward the verified human token, the action is unavailable.
 
@@ -78,8 +78,8 @@ OIDC login, callback, and logout endpoints are necessarily anonymous edge endpoi
 
 | Boundary | Caller identity | Receiver | Credential and audience/role | Receiver authority | Reachability and audit |
 | --- | --- | --- | --- | --- | --- |
-| API → Dagster | `phlo-api` | Dagster webserver | Phlo workload token; `aud=phlo-dagster`; `scp=dagster:control` | Dagster caller-to-action policy | private; Dagster event log plus API correlation ID |
-| Dagster → API | `phlo-orchestration` | `phlo-api` | Phlo workload token; `aud=phlo-api`; `scp=api:orchestrate` | API RBAC | private; API audit |
+| API → Dagster | `phlo-api` | Dagster webserver | phlo workload token; `aud=phlo-dagster`; `scp=dagster:control` | Dagster caller-to-action policy | private; Dagster event log plus API correlation ID |
+| Dagster → API | `phlo-orchestration` | `phlo-api` | phlo workload token; `aud=phlo-api`; `scp=api:orchestrate` | API RBAC | private; API audit |
 | API → PostgreSQL | `phlo-api` | PostgreSQL | API database credential and API role | PostgreSQL grants | private; PostgreSQL audit |
 | API → Trino | `phlo-api` | Trino | API query credential and role | Trino access control | private; Trino event audit with human initiator correlation |
 | API → Nessie | `phlo-api` | Nessie | API catalog credential and role | Nessie authorization | private; Nessie security/commit audit with human initiator correlation |
@@ -95,7 +95,7 @@ OIDC login, callback, and logout endpoints are necessarily anonymous edge endpoi
 
 The table defines identities and authority boundaries, not a requirement to use one credential technology across unrelated products.
 
-Provider-native passwords, service accounts, OAuth clients, certificates, and roles remain owned by their provider packages. Phlo's HMAC envelope is only for Phlo-controlled HTTP receivers.
+Provider-native passwords, service accounts, OAuth clients, certificates, and roles remain owned by their provider packages. phlo's HMAC envelope is only for phlo-controlled HTTP receivers.
 
 Dagster webserver, Trino, Nessie, MinIO, and PostgreSQL have no public host binding in production. A diagnostic binding must be loopback-only, authenticated, disabled by default, and visible in readiness evidence.
 
@@ -133,9 +133,9 @@ The minimum API scope vocabulary is closed for v1:
 
 New scopes require an ADR amendment or a separately accepted security decision. Unknown scopes confer no authority.
 
-### 4. Phlo workload-token contract
+### 4. phlo workload-token contract
 
-Phlo-controlled service calls use a versioned envelope:
+phlo-controlled service calls use a versioned envelope:
 
 ```text
 phlo1.<kid>.<base64url(canonical-json-claims)>.<base64url(hmac-sha256)>
@@ -201,9 +201,9 @@ Core never imports a provider package. A provider never imports another provider
 
 Three ownership modes are allowed:
 
-- **Configured by Phlo**: an explicit, authorized command applies a provider-native plan.
-- **Observed by Phlo**: a read-only adapter queries authoritative provider state.
-- **Operator-supplied evidence**: Phlo verifies a structured, attributable, freshness-bounded artifact from an external authority.
+- **Configured by phlo**: an explicit, authorized command applies a provider-native plan.
+- **Observed by phlo**: a read-only adapter queries authoritative provider state.
+- **Operator-supplied evidence**: phlo verifies a structured, attributable, freshness-bounded artifact from an external authority.
 
 Readiness never changes configuration, grants, credentials, governed data, or policy. Runtime attestation may emit a clearly marked audit canary whose only effect is an audit record.
 
@@ -237,7 +237,7 @@ Both `failed` and `unavailable` block production readiness. Excess privilege is 
 
 Privileged mutations include schema/contract generation, governance changes, Observatory publish/retire, maintenance, restore, plugin installation, and any CLI or API write that changes governed state.
 
-Before such a mutation runs, Phlo must have:
+Before such a mutation runs, phlo must have:
 
 - a verified principal;
 - an explicit authorization allow decision;
@@ -366,7 +366,7 @@ Each negative demonstration changes one prerequisite at a time and must identify
 
 - Production HTTP security is independent of regulated-compliance mode.
 - Unsigned proxy identity and `PHLO_SERVICE_SECRET` remain development-only compatibility paths.
-- Provider-native credentials remain provider-owned; Phlo's HMAC contract is limited to Phlo-controlled receivers.
+- Provider-native credentials remain provider-owned; phlo's HMAC contract is limited to phlo-controlled receivers.
 - Startup requires a static preflight followed by runtime attestation. One cannot substitute for the other.
 - Backend audit means durable, attributable security evidence, not merely an operational log.
 - A backend that cannot expose required evidence cannot participate in the blessed production contract.
@@ -411,7 +411,7 @@ Rejected. Logs qualify only when they are durable, attributable, complete for th
 
 ## Amendment 2026-12-03: explicit opt-outs are honoured
 
-Phlo is a framework and does not make the operator's decision. Production
+phlo is a framework and does not make the operator's decision. Production
 defaults stay: an unset `PHLO_AUTHORIZATION_MODE` resolves to `required` when
 `PHLO_ENVIRONMENT` is `prod`, `production`, `staging` or `regulated`. The
 hard startup failure for an explicit `optional` in those environments is
@@ -458,7 +458,7 @@ unless the path is on a persistent volume).
 
 ## Amendment 2026-12-08: readiness checks the hardening a project turned on
 
-Phlo is a framework: sign-in, TLS, signed audit, managed backend grants and
+phlo is a framework: sign-in, TLS, signed audit, managed backend grants and
 separate workload identities are choices the operator makes, off by default for a
 plain `phlo init`. Before this amendment the readiness report required all of
 them, and the backend check could never pass because `phlo services preflight`
@@ -473,7 +473,7 @@ report, could not pass either.
    still start with `WARNING:`. `passed` keeps its meaning: what is on was
    verified.
 2. **What turns each item on, and what is then required.**
-   - Sign-in: on when a selected service serves the Phlo API (its generated
+   - Sign-in: on when a selected service serves the phlo API (its generated
      environment declares `PHLO_AUTHORIZATION_MODE`; no service names are listed
      in core) and the project has not turned it off with `PHLO_AUTH_DEV_MODE`
      (which `--no-auth` records on the service) or `PHLO_AUTHORIZATION_MODE=optional`.

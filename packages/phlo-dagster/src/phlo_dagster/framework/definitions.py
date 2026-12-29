@@ -1,10 +1,10 @@
-"""Framework definitions builder for Phlo-Dagster projects.
+"""Framework definitions builder for phlo-Dagster projects.
 
-Primary entry point for building Dagster Definitions in Phlo projects: loads
+Primary entry point for building Dagster Definitions in phlo projects: loads
 configuration and logging, discovers user pipelines from the configured
 ``domains/`` directory, merges in Dagster extensions collected from plugins
 (via the ``phlo.plugins.dagster`` entry point group), adds WAP sensors when
-the catalog capability supports a WAP strategy (each tick honours the current
+the catalogue capability supports a WAP strategy (each tick honours the current
 ``wap`` policy), and ensures core resources such as Trino. WAP sensors require
 a ``VersionedCatalog`` or ``SnapshotPromotionCatalog`` provider; incompatible
 or unavailable providers log warnings instead of raising.
@@ -81,13 +81,13 @@ def _default_trino_resource() -> Any | None:
 
 
 def _collect_wap_definitions() -> dg.Definitions | None:
-    """Load WAP sensors when a catalog capability matching the strategy is available.
+    """Load WAP sensors when a catalogue capability matching the strategy is available.
 
     The shared code server builds definitions once, so neither ``wap.enabled``
     nor ``wap.strategy`` gates registration: each sensor tick re-reads both and
     skips when WAP is disabled or the strategy selects another sensor. Changing
     either in ``phlo.yaml`` therefore needs no code reload. Registration only
-    requires a catalog that supports some WAP strategy.
+    requires a catalogue that supports some WAP strategy.
     """
     resolution = resolve_capability("catalog")
     if resolution is None:
@@ -178,7 +178,7 @@ def _default_executor() -> dg.ExecutorDefinition | None:
 
 
 def _cede_cron_assets_to_project_sensors(merged: dg.Definitions) -> list[Any]:
-    """Drop assets another automation sensor already owns from Phlo's cron sensor.
+    """Drop assets another automation sensor already owns from phlo's cron sensor.
 
     Dagster refuses to load two automation condition sensors that select the
     same asset, so a project or extension sensor keeps the assets it targets.
@@ -223,7 +223,7 @@ def build_definitions(
 
     Main entry point for user projects: loads configuration, discovers user
     pipelines from ``domains_path`` (falling back to the configured default
-    of "domains"), loads core Phlo resources, and merges everything together.
+    of "domains"), loads core phlo resources, and merges everything together.
 
     Example:
         ```python
@@ -318,7 +318,7 @@ def build_definitions(
     final_jobs = list(final_defs.jobs or [])
     final_schedules = list(final_defs.schedules or [])
     logger.info(
-        "Built Phlo definitions: %d assets, %d checks, %d jobs, %d schedules",
+        "Built phlo definitions: %d assets, %d checks, %d jobs, %d schedules",
         len(final_assets),
         len(final_checks),
         len(final_jobs),

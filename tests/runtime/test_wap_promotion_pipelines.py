@@ -1,8 +1,8 @@
 """Whole-operation behavioral tests for WAP promotion: merge retries, blocked runs, and half-way runs.
 
-Drives ``promote_wap_runs`` and ``cleanup_wap_branches`` against in-memory catalog,
+Drives ``promote_wap_runs`` and ``cleanup_wap_branches`` against in-memory catalogue,
 query-catalog, and run-store fakes, asserting the exact step transcript, durable
-report transitions, and catalog state invariants on every pass.
+report transitions, and catalogue state invariants on every pass.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from phlo.wap_evidence import WapEvidence
 
 
 class _FakeCatalog:
-    """In-memory versioned catalog recording every branch read, merge, and delete."""
+    """In-memory versioned catalogue recording every branch read, merge, and delete."""
 
     def __init__(
         self,

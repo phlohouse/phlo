@@ -11,7 +11,7 @@ dependencies = [
     "click>=8.3.0",
     "httpx>=0.28.0",
 ]
-description = "phlo-catalog service wiring, hook consumer, ADR 0072 schema, and CLI for Phlo"
+description = "phlo-catalog for phlo: the service, and what sends it the tables"
 name = "phlo-catalog-plugin"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -20,7 +20,7 @@ version = "0.2.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.metadata_schema"]
 phlo-catalog = "phlo_catalog_plugin.metadata_schema:COMPONENTS"
@@ -45,7 +45,7 @@ dev = [
 
 [project.readme]
 content-type = "text/plain"
-text = "Lightweight data catalogue integration for Phlo."
+text = "Lightweight data catalogue integration for phlo."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

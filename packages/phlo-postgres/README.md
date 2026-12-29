@@ -1,6 +1,6 @@
 # phlo-postgres
 
-PostgreSQL database service for Phlo.
+PostgreSQL database service for phlo.
 
 ## Description
 
@@ -11,7 +11,7 @@ Core PostgreSQL database for metadata storage, lineage tracking, and operational
 ```bash
 uv add phlo-postgres
 # or
-phlo plugin install postgres
+phlo packages install postgres
 ```
 
 ## Configuration

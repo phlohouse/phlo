@@ -1,6 +1,6 @@
 ---
 name: phlo-assessing-plugin-impact
-description: "Assesses Phlo plugin consumers and compatibility risks. Use before changing, deprecating, or removing core exports, provider contracts, entry points, or service manifests."
+description: "Assesses phlo plugin consumers and compatibility risks. Use before changing, deprecating, or removing core exports, provider contracts, entry points, or service manifests."
 ---
 
 # Assess plugin impact

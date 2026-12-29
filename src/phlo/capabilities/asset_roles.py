@@ -12,7 +12,7 @@ Declarations:
 - ``phlo/full_refresh``: ``"supported"`` when the asset can replace its whole
   table on request (see ``phlo.capabilities.full_refresh``).
 - ``phlo/private_run``: ``"supported"`` when the asset reads and writes only the
-  ref its run names, so it can run on a private copy of the lake.
+  ref its run names, so it can run on a private copy of the lakehouse.
 
 An asset whose rows have a key lists its columns in
 ``metadata["phlo/unique_key"]``. One whose columns are promised to its readers has

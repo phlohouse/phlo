@@ -79,7 +79,7 @@ def test_refusals(project: Path) -> None:
         _plan(project, model="stg_trials")
     with pytest.raises(ModelPromotionInvalid, match="lowercase"):
         _plan(project, model="Bad")
-    with pytest.raises(ModelPromotionInvalid, match="catalog outside"):
+    with pytest.raises(ModelPromotionInvalid, match="catalogue outside"):
         _plan(project, sql="SELECT * FROM other.silver.t")
     with pytest.raises(ModelPromotionInvalid, match="read-only query"):
         _plan(project, sql="DELETE FROM lake.silver.t")

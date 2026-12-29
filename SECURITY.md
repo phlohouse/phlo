@@ -2,7 +2,7 @@
 
 ## Container images
 
-Phlo treats container scan results as release gates. A fixable critical finding
+phlo treats container scan results as release gates. A fixable critical finding
 blocks every image. A fixable high finding blocks production images (all
 `ghcr.io/phlohouse/phlo-*` images). For the MinIO image, which is published on its own,
 they also fail the weekly rescan until a rebuilt image is published. Critical or high findings without an available fix are inherited from the
@@ -25,7 +25,7 @@ updates those pins through a reviewable pull request.
 ## Reporting
 
 Do not report vulnerabilities in public issues. GitHub private vulnerability
-reporting is not enabled for this repository, and Phlo does not currently
+reporting is not enabled for this repository, and phlo does not currently
 publish another private reporting channel or a response-time commitment.
 
 Maintainers must enable a private reporting channel and document the contact

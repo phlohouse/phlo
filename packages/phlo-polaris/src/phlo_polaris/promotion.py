@@ -12,7 +12,7 @@ Implements the neutral ``SnapshotPromotionCatalog`` contract (see
   logical records.
 - Promotion overwrites main with the audited candidate content in one
   atomic Iceberg commit and records durable release rows before dropping branches
-  while advancing a Phlo-controlled release pointer with a compare-and-swap
+  while advancing a phlo-controlled release pointer with a compare-and-swap
   guard on the ledger snapshot read before promotion. Candidates retain their
   original release revision; retries never rebase them onto newer releases.
 - Abort drops candidate branches so rejected snapshots can never be
@@ -24,7 +24,7 @@ catalog-agnostic WAP move: readers see pre- or post-promotion data exactly,
 never intermediate state.
 
 This is deliberately not a branch/merge emulation of Nessie: Nessie remains
-the branch-based catalog, Polaris the snapshot-promotion catalog.
+the branch-based catalogue, Polaris the snapshot-promotion catalogue.
 """
 
 from __future__ import annotations
@@ -113,7 +113,7 @@ class IcebergReleaseStore:
 
     @contextmanager
     def publication_lock(self):
-        """Serialize publishers and ledger appends using the shared Phlo database.
+        """Serialize publishers and ledger appends using the shared phlo database.
 
         The transaction lock spans destination writes and the ledger CAS, so
         disjoint-table publishers cannot expose data and then lose to another
@@ -125,7 +125,7 @@ class IcebergReleaseStore:
         coordination = require_capability(
             "coordination_lock",
             needed_for="Polaris release publication",
-            install_hint="install a provider such as phlo-postgres",
+            install_hint="install a package such as phlo-postgres",
         ).provider
         with coordination.lock(f"phlo:polaris:release:{self._full_table_name}"):
             yield
@@ -167,7 +167,7 @@ class IcebergReleaseStore:
         """Append only if the ledger still has the snapshot that was read.
 
         PyIceberg's append transaction asserts the original main snapshot at
-        catalog commit. Never reload or retry against a newer table here:
+        catalogue commit. Never reload or retry against a newer table here:
         doing so would detach the write from the revision we validated.
         """
         import pyarrow as pa
@@ -182,7 +182,9 @@ class IcebergReleaseStore:
         try:
             version.append(arrow)
         except CommitFailedException as exc:
-            raise ReleaseConflictError(message="Release ledger changed during promotion.") from exc
+            raise ReleaseConflictError(
+                message="The release ledger changed while the data went live."
+            ) from exc
 
     def append(self, rows: list[dict[str, Any]]) -> None:
         """Append rows in one atomic Iceberg commit."""
@@ -206,11 +208,11 @@ class IcebergReleaseStore:
 
 
 class PolarisSnapshotPromotionCatalog:
-    """Polaris-backed snapshot promotion catalog.
+    """Polaris-backed snapshot promotion catalogue.
 
     ``store`` and the per-table opener are injectable so tests exercise the
-    promotion state machine without a live catalog; production wiring uses
-    :class:`IcebergReleaseStore` and the PyIceberg REST catalog.
+    promotion state machine without a live catalogue; production wiring uses
+    :class:`IcebergReleaseStore` and the PyIceberg REST catalogue.
     """
 
     def __init__(
@@ -226,11 +228,11 @@ class PolarisSnapshotPromotionCatalog:
         self._injected_backend = store is not None or table_opener is not None
 
     def wap_backend_identity(self) -> dict[str, str]:
-        """Expose the production catalog route without OAuth credentials."""
+        """Expose the production catalogue route without OAuth credentials."""
         from phlo_polaris.settings import get_settings
 
         if self._injected_backend:
-            raise ValueError("WAP cannot bind an injected snapshot catalog backend")
+            raise ValueError("WAP cannot bind an injected snapshot catalogue backend")
         settings = get_settings()
         return {
             "endpoint": settings.polaris_rest_catalog_uri(),
@@ -257,7 +259,7 @@ class PolarisSnapshotPromotionCatalog:
         found = resolve_capability("table_store")
         if found is None or not isinstance(found.provider, BranchRowWriter):
             raise PhloConfigError(
-                message="The project's table store cannot write rows to a candidate branch",
+                message="The project's table store cannot write rows to a private copy",
                 suggestions=["Select a table store that can, such as iceberg"],
             )
         return found.provider
@@ -286,12 +288,12 @@ class PolarisSnapshotPromotionCatalog:
         snapshot_id = current_snapshot_id(table)
         if snapshot_id is None:
             raise PhloTableError(
-                message=f"Table {table_name!r} has no current snapshot to stage as a candidate.",
-                suggestions=["Run the table before opening a WAP candidate."],
+                message=f"Table {table_name!r} has no current snapshot to make a private copy from.",
+                suggestions=["Run the table before opening a private copy."],
             )
         if ref in table.metadata.refs:
             raise ReleaseConflictError(
-                message=f"Candidate branch {ref!r} has no ledger baseline; stage a new run."
+                message=f"The private copy {ref!r} has no ledger baseline; write a new run."
             )
         table.manage_snapshots().create_branch(snapshot_id, ref).commit()
         self.store.append(
@@ -343,8 +345,8 @@ class PolarisSnapshotPromotionCatalog:
         ref = candidate_ref_for_run(run_id)
         if ref not in table.metadata.refs:
             raise PhloTableError(
-                message=f"Candidate branch {ref!r} is not open on {table_name!r}.",
-                suggestions=["Call create_candidate before writing candidate rows."],
+                message=f"The private copy {ref!r} is not open on {table_name!r}.",
+                suggestions=["Call create_candidate before writing rows to it."],
             )
 
         candidate_rows = list(rows)
@@ -445,7 +447,7 @@ class PolarisSnapshotPromotionCatalog:
             table = self._open_table(table_name)
             candidate_snapshot = self._branch_tip(table, ref)
             if candidate_snapshot is None:
-                raise ReleaseConflictError(message=f"Candidate branch {ref!r} is missing.")
+                raise ReleaseConflictError(message=f"The private copy {ref!r} is missing.")
             current = table.current_snapshot()
             summary = current.summary if current is not None else None
             properties = summary.additional_properties if summary is not None else {}
@@ -478,8 +480,8 @@ class PolarisSnapshotPromotionCatalog:
         if self._open_candidate_rows(run_id, rows):
             # Staged again since: the receipt would hide rows nobody published.
             raise ReleaseConflictError(
-                message=f"Release {release_id!r} is published, and its run staged new rows.",
-                suggestions=["Promote the new rows under a new release ID, or abort them."],
+                message=f"Release {release_id!r} is live, and its run wrote new rows.",
+                suggestions=["Put the new rows live under a new release ID, or abort them."],
             )
         return [
             ReleaseRecord(
@@ -535,8 +537,8 @@ class PolarisSnapshotPromotionCatalog:
             return receipt
         if get_operational_settings().second_gold_reviewer:
             raise IndependentReviewRequired(
-                "Independent review is required. Snapshot promotion cannot prove non-gold "
-                "classification or consume human review evidence; retain the candidates."
+                "Independent review is required. Putting snapshots live cannot prove non-gold "
+                "classification or consume human review evidence; keep the private copies."
             )
         if expected_revision is not None and int(expected_revision) != current_revision:
             raise ReleaseConflictError(
@@ -545,13 +547,13 @@ class PolarisSnapshotPromotionCatalog:
                     f"current revision {current_revision}."
                 ),
                 suggestions=[
-                    "Re-run the audit against the current release state before promoting."
+                    "Re-run the audit against the current release state before you put it live."
                 ],
             )
         pending = _pending_promotions(rows)
         if any(row.get("request_fingerprint") != request_fingerprint for row in pending):
             raise ReleaseConflictError(
-                message="An interrupted promotion belongs to a different request "
+                message="An interrupted release belongs to a different request "
                 "and must be resumed before another release."
             )
         selected = [
@@ -567,7 +569,7 @@ class PolarisSnapshotPromotionCatalog:
 
         if any(row.get("revision") != current_revision for row in selected):
             raise ReleaseConflictError(
-                message="Candidate release revision is stale or missing; stage and audit a new run."
+                message="The private copy is old or missing; write and check a new run."
             )
 
         promoted_at = _now()
@@ -579,7 +581,7 @@ class PolarisSnapshotPromotionCatalog:
         actual = {(str(row["table_name"]), tip) for row, _, tip, _ in prepared}
         if pending and intended != actual:
             raise ReleaseConflictError(
-                message="Pending promotion candidates changed; refusing to publish."
+                message="The private copies that wait to go live changed, so nothing went live."
             )
         if not pending:
             # A process can fail after writing main but before the receipt.
@@ -621,7 +623,7 @@ class PolarisSnapshotPromotionCatalog:
             if released_snapshot is None:
                 raise PhloTableError(
                     message=f"Table {table_name!r} has no snapshot after release overwrite.",
-                    suggestions=["Retry the promotion once the catalog responds."],
+                    suggestions=["Try again once the catalogue responds."],
                 )
             record = ReleaseRecord(
                 table_name=table_name,

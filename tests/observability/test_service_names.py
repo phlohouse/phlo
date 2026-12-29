@@ -1,4 +1,4 @@
-"""Each service that runs Phlo reports itself by its own name."""
+"""Each service that runs phlo reports itself by its own name."""
 
 from __future__ import annotations
 

@@ -23,7 +23,7 @@ class TestFastAPIApp:
         """Test that FastAPI app can be created with its published identity."""
         from phlo_api.main import app
 
-        assert app.title == "Phlo API"
+        assert app.title == "phlo API"
         assert app.version == "0.1.0"
 
     def test_cors_middleware_configured(self):

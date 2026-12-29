@@ -55,7 +55,7 @@ def _matches_installed_plugin(
     "--type",
     "plugin_type",
     type=click.Choice(PLUGIN_TYPE_CHOICES),
-    help="Filter by plugin type",
+    help="Show only what does this job",
 )
 @click.option(
     "--tag",
@@ -73,7 +73,7 @@ def _matches_installed_plugin(
 def search_cmd(
     query: str | None, plugin_type: str | None, tags: tuple[str, ...], output_json: bool
 ):
-    """Search plugin registry."""
+    """Search the packages that could be installed."""
     try:
         logger.info(
             "plugin_search_started",
@@ -115,7 +115,7 @@ def search_cmd(
             return
 
         if not output:
-            console.print("No plugins found.")
+            console.print("No packages found.")
             logger.info("plugin_search_succeeded", result_count=0, output_json=False)
             return
 
@@ -149,7 +149,7 @@ def search_cmd(
             output_json=output_json,
         )
         raise user_error(
-            "Error searching registry.",
+            "The list of packages could not be searched.",
             reason_code="plugin_search_failed",
-            run="phlo plugin search --help",
+            run="phlo packages search --help",
         ) from e

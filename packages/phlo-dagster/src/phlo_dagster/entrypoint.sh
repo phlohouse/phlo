@@ -1,5 +1,5 @@
 #!/bin/bash
-# Phlo Dagster Entrypoint
+# phlo Dagster Entrypoint
 # Syncs dependencies in dev mode before running the main command
 
 set -eo pipefail
@@ -154,10 +154,10 @@ if [ -f /app/pyproject.toml ]; then
 fi
 if [ -n "$project_install_digest" ] && [ "$PHLO_DEV_MODE" != "true" ] \
     && [ "$(cat "$project_install_marker" 2>/dev/null)" = "$project_install_digest" ]; then
-    echo "Mounted Phlo project unchanged; skipping install"
+    echo "Mounted phlo project unchanged; skipping install"
 elif [ -f /app/pyproject.toml ]; then
-    echo "Installing mounted Phlo project..."
-    # A generated project can declare an optional Phlo capability after the
+    echo "Installing mounted phlo project..."
+    # A generated project can declare an optional phlo capability after the
     # stack has started (for example, phlo-pandera after creating an ingestion
     # pipeline). Resolve only those direct workspace dependencies rather than
     # installing every package under /opt/phlo-dev.
@@ -201,14 +201,14 @@ PY
         (cd /app && uv pip install "${uv_target[@]}" -e .)
     fi
     echo "$project_install_digest" > "$project_install_marker"
-    echo "Mounted Phlo project installed"
+    echo "Mounted phlo project installed"
 fi
 
 # Suppress the same warning class without loading Dagster in every Python
 # subprocess, including dbt. Dagster 1.13 re-exports it from dagster_shared.
 SITE_PACKAGES=$(python -c "import site; print(site.getsitepackages()[0])")
 cat > "${SITE_PACKAGES}/sitecustomize.py" << 'EOF'
-# Phlo: Suppress Dagster deprecation warnings for deprecated CLI commands
+# phlo: Suppress Dagster deprecation warnings for deprecated CLI commands
 import warnings
 try:
     from dagster_shared.utils.warnings import SupersessionWarning

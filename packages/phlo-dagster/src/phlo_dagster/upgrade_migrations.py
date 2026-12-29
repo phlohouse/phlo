@@ -12,12 +12,12 @@ UPGRADE_MIGRATIONS = (
         apply=("dagster", "instance", "migrate"),
         stop=("dagster",),
     ),
-    # Phlo's metadata-schema components installed in the Dagster image (run
+    # phlo's metadata-schema components installed in the Dagster image (run
     # evidence, lineage, checkpoints and so on), offline steps included.
     UpgradeMigration(
         id="phlo-dagster.metadata-schema",
         service="dagster-daemon",
-        description="bring Phlo's metadata database schema up to this release",
+        description="bring phlo's metadata database schema up to this release",
         check=("python", "-m", "phlo.metadata_schema", "--check", "--json"),
         apply=("python", "-m", "phlo.metadata_schema", "--apply", "--backup-confirmed", "--json"),
     ),

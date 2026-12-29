@@ -1,12 +1,12 @@
-"""MinIO service and resource provider plugin for Phlo.
+"""MinIO service and resource provider plugin for phlo.
 
-This module provides the complete MinIO integration for Phlo, including:
+This module provides the complete MinIO integration for phlo, including:
 - Service plugin for MinIO server deployment
 - Bucket initialization (setup) service
 - Object storage capability provider
 - Resource provider for S3-compatible storage
 
-The module implements Phlo's plugin interfaces to provide S3-compatible
+The module implements phlo's plugin interfaces to provide S3-compatible
 object storage capabilities for data lake operations.
 
 Examples:
@@ -33,7 +33,7 @@ Examples:
 
 See Also:
     phlo_minio.settings: Configuration management for MinIO connections.
-    phlo.plugins: Phlo plugin framework interfaces.
+    phlo.plugins: phlo plugin framework interfaces.
 
 
     MinIO plugin module; its resource and service plugins register via phlo plugin entry points.
@@ -65,7 +65,7 @@ MinioServicePlugin = service_plugin_class(
     version="0.1.0",
     plugin_api=">=1.0,<2",
     description="S3-compatible object storage for data lake",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["core", "storage", "s3"],
 )
 
@@ -76,7 +76,7 @@ MinioSetupServicePlugin = service_plugin_class(
     version="0.1.0",
     plugin_api=">=1.0,<2",
     description="Initialize MinIO buckets for data lake",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["core", "storage", "bootstrap"],
     service_definition_file="minio-setup.yaml",
 )
@@ -91,7 +91,7 @@ class MinioObjectStoreProvider:
 
     This class provides object storage capabilities compatible with
     S3 SDKs and tools. It handles configuration translation between
-    Phlo settings and various S3 client formats.
+    phlo settings and various S3 client formats.
 
     The provider supports:
     - S3 API operations (boto3, aws-sdk, etc.)
@@ -185,7 +185,7 @@ class MinioObjectStoreProvider:
         config = {
             "type": "s3",
             # Sling refuses an S3 connection without a bucket; the setup
-            # service creates this one for the lake.
+            # service creates this one for the lakehouse.
             "bucket": LAKE_BUCKET,
             "endpoint": settings.minio_url(),
             "access_key_id": settings.minio_root_user,
@@ -199,7 +199,7 @@ class MinioObjectStoreProvider:
         return config
 
     def addressing(self) -> ObjectStoreAddressing:
-        """Where the bundled MinIO keeps the lake: one path-style ``lake`` bucket.
+        """Where the bundled MinIO keeps the lakehouse: one path-style ``lake`` bucket.
 
         The endpoint is the one the stack's services use (the role's value);
         host-side clients map it to the published port themselves.
@@ -247,8 +247,8 @@ class MinioResourceProvider(ResourceProviderPlugin):
     """Resource provider plugin exposing MinIO object storage capabilities.
 
     This plugin implements the ResourceProviderPlugin interface to
-    expose MinIO as an object storage capability within Phlo's
-    capability framework. It enables other Phlo components to
+    expose MinIO as an object storage capability within phlo's
+    capability framework. It enables other phlo components to
     discover and use MinIO for S3-compatible storage operations.
 
     The provider exposes:
@@ -325,7 +325,7 @@ class MinioResourceProvider(ResourceProviderPlugin):
             name="minio",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="MinIO object-store capability for Phlo",
+            description="MinIO object-store capability for phlo",
             tags=["core", "storage", "s3"],
         )
 

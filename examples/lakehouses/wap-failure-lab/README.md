@@ -1,7 +1,7 @@
 # WAP Failure Lab
 
-A runbook-style Phlo lakehouse that exists to answer one question: when a
-Write-Audit-Publish run misbehaves - bad data, flaky sources, schema drift,
+A runbook-style phlo lakehouse that exists to answer one question: when a
+write-audit-publish run misbehaves - bad data, flaky sources, schema drift,
 racing partitions - what exactly happens to the branch, the report in
 `.phlo/wap-reports/`, and main?
 
@@ -55,8 +55,8 @@ batch.
 
 ## Run the lakehouse
 
-Use a full Phlo repository checkout and keep this example in its original
-directory. The locked environment installs Phlo and its providers from relative
+Use a full phlo repository checkout and keep this example in its original
+directory. The locked environment installs phlo and its providers from relative
 editable source paths in that checkout.
 
 From this directory:
@@ -77,7 +77,7 @@ uv run phlo services start --profile observability
 uv run phlo doctor
 ```
 
-Run scenarios (in this order for a fresh catalog):
+Run scenarios (in this order for a fresh catalogue):
 
 ```bash
 uv run python scripts/run_scenario.py valid_publish      # clean promote
@@ -138,7 +138,7 @@ Live outcomes asserted by `run_scenario.py`:
 ## Append semantics and repeat runs
 
 These assets append physical rows. Run this sequence once against a fresh,
-isolated catalog. Repeating a successful fixture adds its rows again; retries
+isolated catalogue. Repeating a successful fixture adds its rows again; retries
 here fail before the source yields any data and do not prove replay safety
 after a committed write. The optional score column may exist from initial
 creation; the schema scenario checks new values and preservation of old rows.
@@ -203,24 +203,24 @@ The runner correlates each WAP report to the exact logical run ID returned by
 `phlo run --json`. Missing and unfinished reports fail the scenario.
 The happy path exports the exact logical run's durable ingestion report to
 `.phlo/lab-run-evidence/` and requires input, staged, output, lineage, artifact,
-snapshot, quality, and catalog evidence. Runner and worker must share the
+snapshot, quality, and catalogue evidence. Runner and worker must share the
 same evidence store configuration. It runs `dbt build` and compares its complete aggregate with SQL
 against main. This separate dbt invocation has no shared WAP run identity;
 it does not claim integrated transformation evidence in the WAP report.
 Concurrent same-table commits may conflict safely even with disjoint batch
 IDs. Submissions overlap before polling; this does not force a particular
-scheduler interleaving or require both catalog commits to succeed.
+scheduler interleaving or require both catalogue commits to succeed.
 
 Failed Dagster runs must terminalize with retained branches. WARN-only checks
 remain non-blocking evidence while the WAP branch still isolates publication.
-Reference inspection uses `NessieResource` because the Iceberg REST catalog
+Reference inspection uses `NessieResource` because the Iceberg REST catalogue
 interface does not enumerate branches. CLI launches submit work to the Dagster
 service, so fixtures and retry markers must be visible to that worker.
 
 ## Data product rules
 
 Run the separate [constraint demonstration](scripts/constraints_demo.py) from
-the **Phlo repository root**, not this example directory. It uses the root
+the **phlo repository root**, not this example directory. It uses the root
 development environment and starts disposable Trino 477, Nessie 0.108.3,
 MinIO, and PostgreSQL containers. Docker must be running. It does not contact
 this example's existing services or require its generated fixtures.

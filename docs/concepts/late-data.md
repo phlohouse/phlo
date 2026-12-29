@@ -33,7 +33,7 @@ With the other two, a number that people have already seen changes. That is righ
 - **When it happened** is what people mean. "Sales on 14 January" should include the order made at 22:30, whenever it arrived.
 - **When it arrived** tells you what is new since the last load.
 
-So store both. Report by the first, and load by the second. Phlo adds `_phlo_ingested_at`, the time a row arrived, to every row it loads with dlt.
+So store both. Report by the first, and load by the second. phlo adds `_phlo_ingested_at`, the time a row arrived, to every row it loads with dlt.
 
 ## How to catch it
 
@@ -45,7 +45,7 @@ The run for 14 January was right when it finished, and wrong the next morning. T
 
 All three load some rows twice. That is harmless as long as [rows are matched on a key](retries-without-duplicates.md).
 
-## How Phlo does it
+## How phlo does it
 
 If your source has a time of last change, name it and say how far to look back:
 
@@ -77,7 +77,7 @@ Tell people too. "Yesterday's number can still go up a little until noon" preven
 
 ## Days and time zones
 
-A day in London starts at a different moment from a day in New York. Decide whose day you mean, store times in UTC, and convert at the end. In Phlo, days and schedules are in UTC until you [choose a time zone](assets-partitions-and-schedules.md#time-zone).
+A day in London starts at a different moment from a day in New York. Decide whose day you mean, store times in UTC, and convert at the end. In phlo, days and schedules are in UTC until you [choose a time zone](assets-partitions-and-schedules.md#time-zone).
 
 ## Related
 

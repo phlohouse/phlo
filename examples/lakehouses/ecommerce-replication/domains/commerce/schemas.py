@@ -21,7 +21,7 @@ class CustomerSchema(pa.DataFrameModel):
     updated_at: Series[str]
 
     class Config:
-        # Replicated tables carry Phlo `_phlo_*` lineage columns alongside
+        # Replicated tables carry phlo `_phlo_*` lineage columns alongside
         # source columns (and snapshot metadata for snapshot-mode streams).
         strict = False
         coerce = True

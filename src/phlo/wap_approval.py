@@ -8,7 +8,7 @@ decorator family carries it the same way and no engine is named here.
 
 Decisions are bound to the candidate identity the promotion sensor will
 publish: a versioned-catalog branch hash, or the candidate snapshot IDs of a
-snapshot-promotion catalog. A candidate that changes after review needs a new
+snapshot-promotion catalogue. A candidate that changes after review needs a new
 decision. Each decision is written once, with an exclusive create, under
 ``.phlo/state/wap-approvals``; the WAP report keeps the copy that travels with
 the run's evidence.
@@ -145,7 +145,7 @@ class WapApprovals:
         if not _ID.fullmatch(logical_run_id):
             raise ApprovalError("Invalid WAP run ID.")
         if not candidate:
-            raise ApprovalError("The candidate to decide on is unknown.")
+            raise ApprovalError("The private copy to decide on is unknown.")
         digest = hashlib.sha256(candidate.encode("utf-8")).hexdigest()[:32]
         return self.directory / f"{logical_run_id}.{digest}.json"
 
@@ -185,7 +185,7 @@ class WapApprovals:
             or not isinstance(decision.actor, str)
             or not decision.actor
         ):
-            raise ApprovalError("Approval record does not match its run and candidate.")
+            raise ApprovalError("The approval does not match its run and private copy.")
         return decision
 
     def record(
@@ -277,7 +277,7 @@ def decide(
     if expected_candidate is not None and expected_candidate != candidate:
         raise ApprovalError(
             f"Run {logical_run_id} changed since it was reviewed: it now waits on "
-            f"candidate {candidate}. Review it again."
+            f"private copy {candidate}. Review it again."
         )
     return WapApprovals(project_root).record(
         logical_run_id,

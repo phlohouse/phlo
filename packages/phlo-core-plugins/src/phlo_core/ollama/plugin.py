@@ -11,7 +11,7 @@ OllamaServicePlugin = service_plugin_class(
     version="0.1.0",
     plugin_api=">=1.0,<2",
     description="Runs a language model on this computer",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["ai"],
     service_definition_package="phlo_core.ollama",
 )

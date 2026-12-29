@@ -20,10 +20,10 @@ def without_commit_retries(table: Table) -> Table:
     """Make commits staged from ``table`` fail on a conflict instead of rebasing.
 
     PyIceberg 0.12 retries a conflicting snapshot commit against the refreshed
-    table. Phlo writes are checked against the revision they read (history
+    table. phlo writes are checked against the revision they read (history
     comparison, merge keys, adoption, release ledger CAS), so a silent rebase
     would publish data that was never checked. Only the in-memory metadata of
-    this ``Table`` changes; the catalog's table properties are untouched.
+    this ``Table`` changes; the catalogue's table properties are untouched.
     """
     properties = {**table.metadata.properties, TableProperties.COMMIT_NUM_RETRIES: "0"}
     table.metadata = table.metadata.model_copy(update={"properties": properties})
@@ -31,7 +31,7 @@ def without_commit_retries(table: Table) -> Table:
 
 
 def validate_schema_policy(policy: str) -> None:
-    """Reject unknown policies before catalog or data changes."""
+    """Reject unknown policies before catalogue or data changes."""
     if policy not in SCHEMA_POLICIES:
         raise ValueError(f"Unknown schema policy {policy!r}; expected {sorted(SCHEMA_POLICIES)}")
 

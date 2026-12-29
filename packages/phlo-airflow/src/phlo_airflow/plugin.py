@@ -14,7 +14,7 @@ AirflowServicePlugin = service_plugin_class(
     version="0.1.0",
     plugin_api=">=1.0,<2",
     description="Apache Airflow API server and UI",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["orchestration", "core"],
 )
 
@@ -24,7 +24,7 @@ AirflowSchedulerServicePlugin = service_plugin_class(
     version="0.1.0",
     plugin_api=">=1.0,<2",
     description="Airflow scheduler running the project's DAGs",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["orchestration", "core"],
     service_definition_file="airflow-scheduler.yaml",
 )
@@ -35,7 +35,7 @@ AirflowDagProcessorServicePlugin = service_plugin_class(
     version="0.1.0",
     plugin_api=">=1.0,<2",
     description="Airflow DAG processor parsing the project's pipelines",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["orchestration", "core"],
     service_definition_file="airflow-dag-processor.yaml",
 )

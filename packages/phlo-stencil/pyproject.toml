@@ -15,7 +15,7 @@ dependencies = [
     "sheetmap>=0.3.0,<0.4",
     "stencilpy[report]>=0.13.1,<0.14",
 ]
-description = "Excel workbooks for Phlo: load the cells and tables of a workbook into typed tables, as a stencil says where they are"
+description = "Excel workbooks for phlo: load the cells and tables of a workbook into typed tables, as a stencil says where they are"
 name = "phlo-stencil"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -24,7 +24,7 @@ version = "0.1.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.file_parsers"]
 stencil = "phlo_stencil.parser:StencilParser"
@@ -40,7 +40,7 @@ dev = [
 
 [project.readme]
 content-type = "text/plain"
-text = "Excel workbooks for Phlo: load the cells and tables of a workbook into typed tables."
+text = "Excel workbooks for phlo: load the cells and tables of a workbook into typed tables."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

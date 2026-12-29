@@ -13,7 +13,7 @@ Amended (2026-12-24): the list in decision 4 has grown. `blessed_core` now also 
   "declare v1 support boundary"); [#895](https://github.com/phlohouse/phlo/pull/895)
   (merged 2026-09-04, supported-surface narrowing and version single-sourcing for
   issue [#859](https://github.com/phlohouse/phlo/issues/859))
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 
@@ -35,7 +35,7 @@ authority.
 
 1. **One authority.** [registry/support/v1.json](../../../registry/support/v1.json),
    validated against `registry/support/schema/v1.json`, is the single source of
-   truth for which packages, services and capabilities Phlo supports, their
+   truth for which packages, services and capabilities phlo supports, their
    current maturity, applicable release gates, runtime claims, production
    status and exclusions. `src/phlo/support_data/v1.json` is a byte-identical
    wheel copy read offline by the `phlo` CLI.

@@ -125,7 +125,7 @@ class NessieResource:
         )
 
     def wap_backend_identity(self) -> dict[str, str]:
-        """Expose the catalog route for WAP binding, without credentials."""
+        """Expose the catalogue route for WAP binding, without credentials."""
         return {"endpoint": canonical_endpoint(self.base_url)}
 
     def wap_writer_identity(self, endpoint: str, resolve: Callable[[str], Any]) -> dict[str, Any]:
@@ -138,7 +138,9 @@ class NessieResource:
                 raise ValueError("WAP Nessie cannot prove this table store's backend routing")
             config = declare()
             if canonical_endpoint(str(config["uri"])) != f"{endpoint}/iceberg/main":
-                raise ValueError("WAP Iceberg writer and catalog have different backend endpoints")
+                raise ValueError(
+                    "WAP Iceberg writer and catalogue have different backend endpoints"
+                )
             identity["table_store"] = {
                 key: config[key]
                 for key in ("type", "warehouse", "s3.region", "gcs.project-id")
@@ -154,7 +156,7 @@ class NessieResource:
             if not callable(route) or not callable(declare):
                 raise ValueError("WAP Nessie cannot prove this query engine's backend routing")
             if canonical_endpoint(route("nessie")) != f"{endpoint}/iceberg":
-                raise ValueError("WAP query engine and catalog have different backend endpoints")
+                raise ValueError("WAP query engine and catalogue have different backend endpoints")
             identity["query_engine"] = declare()
         return identity
 
@@ -472,7 +474,7 @@ class NessieResource:
             raise PermissionError("A non-blank message explaining the merge into main is required.")
         if governance.second_gold_reviewer:
             raise IndependentReviewRequired(
-                "Independent review is required. This catalog merge cannot prove non-gold "
+                "Independent review is required. This catalogue merge cannot prove non-gold "
                 "classification or consume human review evidence; use a governed review pipeline."
             )
         logger.info(

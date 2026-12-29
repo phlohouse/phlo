@@ -28,7 +28,7 @@ _LIMITS_VARIABLE = "phlo_deploy_held_dags"
 def dags_to_hold(limits: dict[str, bool], running: set[str]) -> set[str]:
     """Which DAGs start nothing more, given each DAG's "runs assets" and those with a run.
 
-    A watch or a Write-Audit-Publish batch starts the runs of the assets it
+    A watch or a write-audit-publish batch starts the runs of the assets it
     builds and waits for them: while one is going, asset DAGs still start.
     """
     batch_going = any(not limits[dag_id] for dag_id in running if dag_id in limits)

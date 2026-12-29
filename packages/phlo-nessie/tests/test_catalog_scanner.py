@@ -1,4 +1,4 @@
-"""Tests for Nessie catalog scanner capability resolution.
+"""Tests for Nessie catalogue scanner capability resolution.
 
 Stubs a query engine to verify namespace listing goes through the QueryEngine
 capability, that resolution returns None when the capability is missing, and
@@ -96,7 +96,7 @@ def test_get_query_engine_uses_configured_capability_name(monkeypatch) -> None:
 
 
 class _Catalog:
-    """Nessie's Iceberg REST catalog, one page per item."""
+    """Nessie's Iceberg REST catalogue, one page per item."""
 
     def __init__(self, tables: dict[str, dict]) -> None:
         self.tables = tables

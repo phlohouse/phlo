@@ -99,7 +99,7 @@ def get_authentication_provider() -> AuthenticationProvider | None:
             return None
         if provider_name is None and len(available_providers) > 1:
             raise RuntimeError(
-                "Multiple authentication providers are registered. "
+                "Several authentication providers are registered. "
                 f"Set {_AUTHENTICATION_PROVIDER_ENV} to one of: {', '.join(sorted(available_providers))}."
             )
         logger.debug("no_authentication_provider_configured")
@@ -252,7 +252,7 @@ def get_request_principal(request: Request) -> AuthPrincipal | None:
 
 
 def authenticate_own_token(request: Request) -> AuthResult | None:
-    """Authenticate a token that Phlo itself knows, whatever the sign-in service is."""
+    """Authenticate a token that phlo itself knows, whatever the sign-in service is."""
     return (
         _authenticate_api_token(request)
         or _authenticate_reader(request)
@@ -350,7 +350,7 @@ def _api_tokens(raw: str) -> dict[str, dict[str, Any]]:
 
 
 def _authenticate_managed_service_account(request: Request) -> AuthResult | None:
-    """Authenticate a Phlo-issued service secret against its stored hash."""
+    """Authenticate a phlo-issued service secret against its stored hash."""
     if not get_process_settings().phlo_identity_authority_enabled:
         return None
     token = bearer(request)

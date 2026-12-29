@@ -4,11 +4,11 @@
 
 Accepted (2026-12-02). Amended by [ADR 0072](0072-versioned-metadata-schema-migrations.md), which moves provider migrations before the upgraded stack starts. Supersedes the supported-version-pair upgrade in [ADR 0049](0049-v1-continuity-and-upgrade-contract.md) §5, which only ever ran against a fixture. Builds on [ADR 0069](0069-whole-lakehouse-backup-and-in-place-restore.md) for backups.
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 
-Upgrading a Phlo lakehouse touched five things that each had their own command
+Upgrading a phlo lakehouse touched five things that each had their own command
 or none: the project's locked packages (`uv lock`), generated service files
 (`phlo services upgrade`), service images (`phlo services start`), provider data
 migrations (`python -m phlo_api.migrations`, Dagster's `instance migrate`) and the
@@ -23,7 +23,7 @@ Three facts shape the design:
   replaces its own code halfway through.
 - The *old* release owns its stack: only it knows how to stop and start what it
   generated. The *target* release owns its generated files and migrations.
-- A Phlo release changes package versions, generated files and image tags
+- A phlo release changes package versions, generated files and image tags
   together, so they must move, and move back, as one unit.
 
 ## Decision
@@ -34,11 +34,11 @@ Three facts shape the design:
 2. **The target release drives, from an isolated environment.** When
    `phlo upgrade` runs from any other environment, including the project's
    own, it re-runs itself with `uv tool run --from 'phlo[defaults]==<target>'`
-   plus every other Phlo package the project locks, pinned to its target
+   plus every other phlo package the project locks, pinned to its target
    version. The engine refuses to act otherwise, so a half-replaced driver never
    runs a step.
 3. **Plan is mutation-free and binding.** Plan resolves the target lock in a
-   scratch copy (`uv lock --upgrade-package` for every Phlo package), reviews
+   scratch copy (`uv lock --upgrade-package` for every phlo package), reviews
    generated files with the target's `phlo services upgrade --dry-run` and
    records running services, image changes and registered migrations. Edited
    generated files and provider migrations that `services upgrade` reports are

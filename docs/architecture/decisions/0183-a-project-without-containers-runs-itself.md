@@ -4,7 +4,7 @@
 
 Accepted (2026-12-24).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to `phlo backup`, `phlo restore` and `phlo services boot` in projects without containers.
 
 ## Context

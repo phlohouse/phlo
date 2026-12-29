@@ -85,7 +85,7 @@ class DbtManifestParser:
     def load_catalog(self) -> dict[str, Any]:
         """Load and parse dbt catalog.json for column documentation.
 
-        Raises: json.JSONDecodeError if catalog is invalid JSON.
+        Raises: json.JSONDecodeError if catalogue is invalid JSON.
         """
         if not self.catalog_path or not self.catalog_path.exists():
             logger.warning(
@@ -135,7 +135,7 @@ class DbtManifestParser:
             return {}
 
         def normalize_columns(columns: Any) -> dict[str, dict[str, Any]]:
-            """Normalize catalog column payloads into a name-keyed mapping."""
+            """Normalize catalogue column payloads into a name-keyed mapping."""
             if isinstance(columns, dict):
                 return columns
             if isinstance(columns, list):

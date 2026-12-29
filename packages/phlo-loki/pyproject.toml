@@ -7,7 +7,7 @@ requires = [
 
 [project]
 dependencies = ["phlo>=0.20.0,<0.21"]
-description = "loki service plugin for Phlo"
+description = "Grafana Loki for phlo"
 name = "phlo-loki"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -16,7 +16,7 @@ version = "0.17.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.observatory"]
 loki = "phlo_loki.observatory_plugin:LokiObservatoryExtension"
@@ -36,7 +36,7 @@ observatory = ["phlo-observatory>=0.1.0"]
 
 [project.readme]
 content-type = "text/plain"
-text = "loki service plugin for Phlo."
+text = "Grafana Loki for phlo."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

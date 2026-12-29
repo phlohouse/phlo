@@ -1,4 +1,4 @@
-"""DuckDB Iceberg extension checks against a live Phlo environment.
+"""DuckDB Iceberg extension checks against a live phlo environment.
 
 Offline steps hard-assert: the DuckDB Iceberg extension must install and load,
 and the MinIO session statements must be accepted. Steps that read tables

@@ -677,7 +677,7 @@ def load_project_docker_containers(project_root: Path | None) -> list[DockerPsCo
 
 
 def project_compose_name(project_root: Path | None) -> str | None:
-    """Resolve the compose project name for a Phlo project root."""
+    """Resolve the compose project name for a phlo project root."""
     configured = get_process_settings().phlo_compose_project or os.environ.get(
         "COMPOSE_PROJECT_NAME"
     )

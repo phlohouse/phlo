@@ -1,4 +1,4 @@
-"""Common utility functions for Phlo.
+"""Common utility functions for phlo.
 
 compact_dict() drops None-valued keys; dedupe_preserve_order() keeps first
 occurrences in input order.

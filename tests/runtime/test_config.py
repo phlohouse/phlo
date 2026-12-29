@@ -1,4 +1,4 @@
-"""Tests for core Phlo configuration.
+"""Tests for core phlo configuration.
 
 Covers env-driven settings loading, cache identity within one project root,
 and isolation of cached config between different project roots selected by

@@ -446,7 +446,7 @@ def sync_and_verify(project: Path) -> dict[str, Any]:
 
 
 def _iceberg_env(project: Path) -> None:
-    """Point phlo_iceberg settings at the scratch stack's catalog and MinIO.
+    """Point phlo_iceberg settings at the scratch stack's catalogue and MinIO.
 
     Must run before any phlo_iceberg import so settings resolve this stack.
     The generated env layers carry NESSIE_PORT/MINIO_API_PORT, which the
@@ -485,7 +485,7 @@ def journaled_maintenance(project: Path, journal_dir: Path) -> dict[str, Any]:
     plan through the durable journal's claim → submit → execute → complete
     lifecycle. A fresh table's single protected snapshot yields an accepted
     no-op execution — the full precondition and journal chain still runs
-    against the real catalog.
+    against the real catalogue.
     """
     env = {"PHLO_OPERATIONS_JOURNAL_DIR": str(journal_dir)}
 
@@ -627,7 +627,7 @@ def enforcement_probe(project: Path) -> dict[str, Any]:
     if not minio_allow:
         raise StepError("minio allow probe failed: reader could not list lake/warehouse/*")
     if not minio_deny:
-        raise StepError("minio deny probe failed: reader listed the lake bucket root")
+        raise StepError("minio deny probe failed: reader listed the lakehouse bucket root")
 
     # Nessie: enable authorization, recreate, and record what an anonymous
     # request actually gets. Without an IdP there is no authenticated role,

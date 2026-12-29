@@ -151,7 +151,7 @@ def test_maintenance_executor_protocol_is_provider_neutral() -> None:
 
 
 def test_ref_query_catalog_manager_protocol_is_provider_neutral() -> None:
-    """A structural provider can own query catalogs without core knowing its engine."""
+    """A structural provider can own query catalogues without core knowing its engine."""
 
     class DeltaLikeRefQueryCatalogManager:
         def provision_ref_query_catalog(self, ref: str) -> str:
@@ -561,7 +561,7 @@ def test_resolve_object_store_defaults_to_minio_when_ambiguous() -> None:
     [("catalog", CatalogSpec), ("catalog_scanner", CatalogScannerSpec)],
 )
 def test_resolve_catalog_defaults_to_nessie_when_polaris_is_installed(family, spec_type) -> None:
-    """Adding Polaris next to Nessie must not leave catalog lookups unresolved."""
+    """Adding Polaris next to Nessie must not leave catalogue lookups unresolved."""
     register_capability(family, spec_type(name="polaris", provider=object()))
     register_capability(family, spec_type(name="nessie", provider=object()))
 

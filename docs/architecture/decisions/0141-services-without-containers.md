@@ -4,7 +4,7 @@
 
 Accepted (2026-12-23).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to `infrastructure.container_backend`, the `phlo services` commands, `phlo secrets rotate`, `phlo migrate stack`, and the `dev` section of service manifests.
 - Builds on [ADR 0140](0140-puddle-pond-and-lake.md) (stacks) and [ADR 0136](0136-dbos-as-an-orchestrator-without-services.md) (DBOS without services).
 

@@ -1,7 +1,7 @@
-"""Trino catalog plugins for Nessie-backed Iceberg catalogs.
+"""Trino catalogue plugins for Nessie-backed Iceberg catalogues.
 
-This module provides Trino catalog plugins that configure Iceberg connections
-backed by Nessie's REST catalog API. Supports both production and development
+This module provides Trino catalogue plugins that configure Iceberg connections
+backed by Nessie's REST catalogue API. Supports both production and development
 Nessie references.
 
 Example:
@@ -10,8 +10,8 @@ Example:
     >>> props = plugin.get_properties()
 
 Classes:
-    TrinoNessieIcebergCatalogPlugin: Main production catalog.
-    TrinoNessieIcebergDevCatalogPlugin: Development branch catalog.
+    TrinoNessieIcebergCatalogPlugin: Main production catalogue.
+    TrinoNessieIcebergDevCatalogPlugin: Development branch catalogue.
 
 """
 
@@ -32,10 +32,10 @@ def _nessie_iceberg_rest_uri() -> str:
 
 
 def _base_iceberg_catalog_properties(*, prefix: str | None = None) -> dict[str, str]:
-    """Build shared Trino Iceberg catalog properties for a Nessie backend.
+    """Build shared Trino Iceberg catalogue properties for a Nessie backend.
 
     Configures the Iceberg REST connector plus S3/MinIO warehouse storage;
-    an optional prefix namespaces the catalog (for example "dev").
+    an optional prefix namespaces the catalogue (for example "dev").
 
     Example:
         >>> props = _base_iceberg_catalog_properties()
@@ -91,7 +91,7 @@ def _base_iceberg_catalog_properties(*, prefix: str | None = None) -> dict[str, 
 
 
 class TrinoNessieIcebergCatalogPlugin(CatalogPlugin):
-    """Main Trino catalog backed by Nessie Iceberg REST on the default reference.
+    """Main Trino catalogue backed by Nessie Iceberg REST on the default reference.
 
     Example:
         >>> plugin = TrinoNessieIcebergCatalogPlugin()
@@ -102,12 +102,12 @@ class TrinoNessieIcebergCatalogPlugin(CatalogPlugin):
 
     @property
     def metadata(self) -> PluginMetadata:
-        """Return plugin metadata for catalog registration."""
+        """Return plugin metadata for catalogue registration."""
         return PluginMetadata(
             name="iceberg",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="Trino Iceberg catalog backed by Nessie REST",
+            description="Trino Iceberg catalogue backed by Nessie REST",
             tags=["trino", "iceberg", "nessie", "lakehouse"],
         )
 
@@ -118,7 +118,7 @@ class TrinoNessieIcebergCatalogPlugin(CatalogPlugin):
 
     @property
     def catalog_name(self) -> str:
-        """Return the Trino catalog name."""
+        """Return the Trino catalogue name."""
         return "iceberg"
 
     def get_properties(self) -> dict[str, str]:
@@ -127,7 +127,7 @@ class TrinoNessieIcebergCatalogPlugin(CatalogPlugin):
 
 
 class TrinoNessieIcebergDevCatalogPlugin(CatalogPlugin):
-    """Dev Trino catalog backed by the Nessie dev ref, isolated from production data.
+    """Dev Trino catalogue backed by the Nessie dev ref, isolated from production data.
 
     Example:
         >>> plugin = TrinoNessieIcebergDevCatalogPlugin()
@@ -139,12 +139,12 @@ class TrinoNessieIcebergDevCatalogPlugin(CatalogPlugin):
 
     @property
     def metadata(self) -> PluginMetadata:
-        """Return plugin metadata for catalog registration."""
+        """Return plugin metadata for catalogue registration."""
         return PluginMetadata(
             name="iceberg_dev",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="Trino Iceberg catalog for the Nessie dev ref",
+            description="Trino Iceberg catalogue for the Nessie dev ref",
             tags=["trino", "iceberg", "nessie", "dev"],
         )
 
@@ -155,7 +155,7 @@ class TrinoNessieIcebergDevCatalogPlugin(CatalogPlugin):
 
     @property
     def catalog_name(self) -> str:
-        """Return the Trino catalog name."""
+        """Return the Trino catalogue name."""
         return "iceberg_dev"
 
     def get_properties(self) -> dict[str, str]:

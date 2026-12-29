@@ -1,6 +1,6 @@
 # Set up Observatory locally
 
-Observatory is Phlo's web interface. It shows your tables, runs and checks, and lets you query data and start loads. New projects already include it. This guide shows how to open it, add sign-in, and fix the usual problems.
+Observatory is phlo's web interface. It shows your tables, runs and checks, and lets you query data and start loads. New projects already include it. This guide shows how to open it, add sign-in, and fix the usual problems.
 
 ## Open it
 
@@ -29,7 +29,7 @@ If Observatory is not ready within three minutes, the command fails and says wha
 
 Press `Ctrl+K` (`⌘K` on a Mac) to go straight to a table, a page or an action. To see two pages at once, hold `Alt` and click a link. The page opens [beside the one you are on](../reference/observatory-pages.md#open-pages-beside-each-other).
 
-Lists of tables have a heading for each domain, such as Shop or Diabetes. Click a heading to hide its tables, and click it again to show them. Phlo works out the domain of each table by itself, and [you can change it](govern-a-data-product.md#say-which-domain-a-table-is-in).
+Lists of tables have a heading for each domain, such as Shop or Diabetes. Click a heading to hide its tables, and click it again to show them. phlo works out the domain of each table by itself, and [you can change it](govern-a-data-product.md#say-which-domain-a-table-is-in).
 
 On most pages, what you pick in a list opens beside it. Use the arrow buttons there to go to the next one. On a phone you see one of the two at a time.
 
@@ -60,10 +60,10 @@ Open **Models** to read a model's SQL, change it, see on a private copy which ro
 
 You need a CSV file and nothing else. In a new project, **Home** offers it. Later, open **Data → Sources** and choose **Upload a CSV**.
 
-1. Pick the file. Phlo reads it and works out what each column holds. It asks about what it cannot tell, such as whether `03/12/2026` is in March or December.
+1. Pick the file. phlo reads it and works out what each column holds. It asks about what it cannot tell, such as whether `03/12/2026` is in March or December.
 2. Load it. You get a table and can look at its rows.
-3. Choose what must always be true, for example that every order has a country. Phlo suggests checks from the rows it has.
-4. Choose when Phlo looks for new files. It reads all files in the folder each time, so a corrected file corrects the table.
+3. Choose what must always be true, for example that every order has a country. phlo suggests checks from the rows it has.
+4. Choose when phlo looks for new files. It reads all files in the folder each time, so a corrected file corrects the table.
 
 If a row breaks a check, the load stops and the table keeps the rows it had. The page shows the row. Correct the file, load the other rows without it, or drop the check.
 
@@ -82,7 +82,7 @@ A file can have up to 10 MB. For more than that, or for data that comes from an 
 
 ### Add it to an older project
 
-If your project was made without Observatory, add both packages and let Phlo write the settings:
+If your project was made without Observatory, add both packages and let phlo write the settings:
 
 ```bash
 uv add phlo-api phlo-observatory
@@ -105,7 +105,7 @@ By default there is no sign-in. Only programs on your own machine can reach Obse
 
 The terminal is the one thing that stays off until you [turn it on](monitor-and-debug.md#open-a-terminal-in-the-browser).
 
-The rules are in `access/roles.yaml` and `access/policies.yaml`. Phlo writes these files once and does not overwrite your changes. [Change who may do what](../reference/auth-and-access.md#change-who-may-do-what) shows how to give someone less.
+The rules are in `access/roles.yaml` and `access/policies.yaml`. phlo writes these files once and does not overwrite your changes. [Change who may do what](../reference/auth-and-access.md#change-who-may-do-what) shows how to give someone less.
 
 If you open Observatory to other machines with `--publish-all-interfaces`, anyone who can reach it is signed in as `dev_user`. Turn on sign-in first.
 
@@ -169,7 +169,7 @@ environments:
 | Setting | What to put there |
 | --- | --- |
 | `dagster_location` | The name of the code location in Dagster |
-| `nessie_ref` | The catalog branch to read tables from |
+| `nessie_ref` | The catalogue branch to read tables from |
 | `compose_project` | The name of the project that runs the services |
 
 Each environment needs its own value for all three. Names use lower case letters, digits, `_` and `-`.
@@ -186,7 +186,7 @@ promotion:
 
 ## If something is missing
 
-**The upload or SQL editor says a provider is missing.** The API image was built before you added the package. Build it again:
+**The upload or SQL editor says a package is missing.** The API image was built before you added the package. Build it again:
 
 ```bash
 uv run phlo services init

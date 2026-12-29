@@ -4,7 +4,7 @@
 
 ## Before you start
 
-- A project whose models have run at least once. This works on every [stack](choose-your-stack.md), with models written for dbt or for Phlo Transform.
+- A project whose models have run at least once. This works on every [stack](choose-your-stack.md), with models written for dbt or for phlo-transform.
 - The services running (`phlo services start`). A puddle has none, so skip this there. If you run Dagster yourself with `phlo dev`, add `--local` to the commands below.
 
 You can do this from a page too, without touching the project's files: see [Change a model from Observatory](change-a-model.md).
@@ -63,7 +63,7 @@ models:
             combination_of_columns: [day, country]
 ```
 
-In Phlo Transform, it uses the model's `@key`, or the `key` of an incremental model:
+In phlo-transform, it uses the model's `@key`, or the `key` of an incremental model:
 
 ```sql
 -- @key day, country
@@ -114,8 +114,8 @@ While a try exists, table clean-up keeps the data files it reads, so storage tha
 - **Only models are built.** Sources are not loaded again, and exports downstream are not delivered. The try lists what it left out.
 - **An old live table looks like a difference.** If a live table is older than the data it reads, building it again changes it even without your edit. The try warns you and gives the command that brings it up to date.
 - **An incremental model adds to what is there.** It runs as it would live, on a copy of the live table.
-- **One broken Phlo Transform model stops the try.** Phlo Transform checks every model before it builds any. If your edit breaks a model further down, the error names that model. Fix it, then try again.
-- **dbt models must not name the live catalog.** A model that sets `database`, or a hook with the catalog's name in it, would write to the live tables. The try refuses to start and tells you which model it is. Use `{{ target.database }}` instead.
+- **One broken phlo-transform model stops the try.** phlo-transform checks every model before it builds any. If your edit breaks a model further down, the error names that model. Fix it, then try again.
+- **dbt models must not name the live catalogue.** A model that sets `database`, or a hook with the catalogue's name in it, would write to the live tables. The try refuses to start and tells you which model it is. Use `{{ target.database }}` instead.
 - **Tiny float differences are ignored.** Sums of floating point numbers can differ in their last digits between two runs of the same model, so values that agree to about nine digits count as equal.
 - **Runs stay out of your history.** A try sends no alerts and leaves no run in the orchestrator. `phlo logs --runs` lists it, marked as a private copy, and `phlo why` ignores it unless you give its run id.
 
@@ -128,6 +128,6 @@ While a try exists, table clean-up keeps the data files it reads, so storage tha
 | Tables | A way to make private copies | Iceberg on Nessie; DuckLake with a SQLite or Postgres catalogue |
 | Query engine | A way to query each copy | Trino, DuckDB |
 | Scheduler | A way to run on a copy | Dagster, DBOS |
-| Models | A way to build only on a copy | dbt; Phlo Transform (its incremental models only while it keeps its records in the default SQLite file) |
+| Models | A way to build only on a copy | dbt; phlo-transform (its incremental models only while it keeps its records in the default SQLite file) |
 
 If you write plugins, [ADR 0135](../architecture/decisions/0135-try-a-model-on-a-private-copy.md) describes how to support it.

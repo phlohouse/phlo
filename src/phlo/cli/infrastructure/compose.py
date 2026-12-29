@@ -1,4 +1,4 @@
-"""Build docker/podman compose commands for a Phlo project's selected backend.
+"""Build docker/podman compose commands for a phlo project's selected backend.
 
 Single seam between CLI commands and the container backend: the backend is
 chosen per project (with an optional CLI override) and supplies the base
@@ -23,7 +23,7 @@ def compose_base_cmd(
     backend_name: str | None = None,
     creates_containers: bool = True,
 ) -> list[str]:
-    """Build the base compose command for a Phlo project.
+    """Build the base compose command for a phlo project.
 
     The backend is selected per project unless overridden; profiles enable
     named compose profile groups. A command that creates no container

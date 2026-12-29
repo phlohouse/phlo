@@ -83,7 +83,7 @@ def _without(names: list[str], native: list[str]) -> list[str]:
     return [name for name in names if name not in native]
 
 
-@click.command("restart", help="Restart Phlo infrastructure services.")
+@click.command("restart", help="Restart the project's services.")
 @click.option("--build", is_flag=True, help="Build images before starting")
 @click.option(
     "--profile",
@@ -113,7 +113,7 @@ def restart_cmd(
     backend_name: str | None,
     output_json: bool,
 ):
-    """Restart Phlo infrastructure services.
+    """Restart the project's services.
 
     Combines stop and start in a single command for convenience, and returns
     once the restarted services are ready.
@@ -182,7 +182,7 @@ def restart_cmd(
     if asked:
         click.echo(f"Restarting services: {', '.join(asked)}...")
     else:
-        click.echo(f"Restarting {project_name} infrastructure...")
+        click.echo(f"Restarting the services of {project_name}...")
 
     # A full restart uses `down` so containers orphaned by config changes are
     # removed too; targeting named services only stops those containers.
@@ -284,7 +284,7 @@ def restart_cmd(
             )
         else:
             report(
-                f"{project_name} infrastructure restarted.",
+                f"The services of {project_name} restarted.",
                 output_json=output_json,
                 project=project_name,
                 restarted=[],

@@ -26,7 +26,7 @@ Both keep tables in DuckLake: the rows are Parquet files, and a small database, 
    uv run phlo query "select * from raw.events"
    ```
 
-There are no services to start. The first load may take a little longer, because Phlo downloads the program that builds SQL models (about 100 MB).
+There are no services to start. The first load may take a little longer, because phlo downloads the program that builds SQL models (about 100 MB).
 
 If some of your loads have a schedule, keep this command running. Schedules only run while it does:
 
@@ -38,7 +38,7 @@ To have the loads run while your computer is off, give the puddle [a small machi
 
 ## Add Observatory to a puddle
 
-Observatory is Phlo's web page. It shows your tables and runs, starts loads, and has a page to write queries in. A new puddle does not have it. This adds it, without Docker:
+Observatory is phlo's web page. It shows your tables and runs, starts loads, and has a page to write queries in. A new puddle does not have it. This adds it, without Docker:
 
 ```bash
 uv run phlo services add observatory
@@ -80,7 +80,7 @@ To take Observatory out again, run `uv run phlo services remove observatory`. Yo
 | --- | --- |
 | Another program uses the port | Set `OBSERVATORY_PORT`, `PHLO_API_PORT` or `POSTGRES_PORT` under `env:` in `phlo.yaml`, then start again |
 | Something does not start | Read its log: `uv run phlo services logs phlo-api` |
-| You made the puddle with Phlo 0.20 or older | First put `container_backend: none` under `infrastructure:` in `phlo.yaml` |
+| You made the puddle with phlo 0.20 or older | First put `container_backend: none` under `infrastructure:` in `phlo.yaml` |
 
 Observatory keeps its own records, such as incidents and settings, in `.phlo/postgres/`. The states of your [data products](govern-a-data-product.md) and the snapshots of `phlo contracts` are in `.phlo/state/records.sqlite`, with or without Observatory. They stay in this project. If you move to another stack, they do not move with you.
 
@@ -119,7 +119,7 @@ When you remove the last tool of this kind, its container goes and the puddle ne
    uv run phlo run dlt_events --partition 2025-01-15
    ```
 
-4. Open Observatory, Phlo's web page, at [localhost:3001](http://localhost:3001) to see the table and the run.
+4. Open Observatory, phlo's web page, at [localhost:3001](http://localhost:3001) to see the table and the run.
 
 The five services are PostgreSQL (the catalogue), SeaweedFS (the files), the worker (runs loads and schedules), the API and Observatory. Schedules run in the worker, so there is no extra command to keep open.
 
@@ -135,7 +135,7 @@ Put each model in the `transform/` folder of its domain as a `.sql` file, for ex
 uv run phlo run "+by_name"
 ```
 
-[Transform with Phlo Transform](transform-with-phlo-transform.md) explains how to write them. If you created the project with `--transform dbt`, follow [Transform with dbt](transform-with-dbt.md) instead.
+[Transform with phlo-transform](transform-with-phlo-transform.md) explains how to write them. If you created the project with `--transform dbt`, follow [Transform with dbt](transform-with-dbt.md) instead.
 
 ## Query your tables
 
@@ -147,7 +147,7 @@ uv run phlo query "select * from raw.events limit 10"
 
 You can also use the Query page in Observatory, and on a pond also notebooks. Both can [change tables](change-tables-with-sql.md) too.
 
-To open the tables from Power BI, Tableau, Metabase, DBeaver or another tool, run `uv run phlo connect`. It lists what can connect and prints the steps. These tools read the lake's files themselves, so Phlo's roles and hidden columns do not apply to them. [Connect tools](connect-tools.md) explains more.
+To open the tables from Power BI, Tableau, Metabase, DBeaver or another tool, run `uv run phlo connect`. It lists what can connect and prints the steps. These tools read the lakehouse's files themselves, so phlo's roles and hidden columns do not apply to them. [Connect tools](connect-tools.md) explains more.
 
 ## Use Dagster instead of DBOS
 
@@ -179,18 +179,18 @@ You can also do this in Observatory. Open **Lakehouse**, then **Storage**, and s
 
 This is what happens during the move:
 
-1. Phlo tests the bucket and the keys.
-2. Phlo copies the files you already have. Everything keeps running.
-3. Phlo stops the services that write tables.
-4. Phlo copies the files that are new since step 2.
-5. Phlo reads every table from the bucket.
-6. Phlo starts the services again with the new settings.
+1. phlo tests the bucket and the keys.
+2. phlo copies the files you already have. Everything keeps running.
+3. phlo stops the services that write tables.
+4. phlo copies the files that are new since step 2.
+5. phlo reads every table from the bucket.
+6. phlo starts the services again with the new settings.
 
 If something fails, the tables stay where they were. You can run the command again. It only copies the files that are missing in the bucket.
 
 - `--check` tests the bucket and moves nothing.
 - `--folder NAME` chooses the folder in the bucket. Without it, the folder has the project's name.
-- Phlo does not delete the old files. Delete them yourself when you no longer want them.
+- phlo does not delete the old files. Delete them yourself when you no longer want them.
 - `phlo backup` does not copy the files in a bucket. To protect them, turn on versioning or replication for the bucket.
 
 To bring the files back into the project:
@@ -203,7 +203,7 @@ uv run phlo storage use here
 
 ## Keep the catalogue in MotherDuck
 
-The catalogue lists the tables, and which files belong to them. You can keep it in [MotherDuck](https://motherduck.com), a hosted service for DuckDB. Other computers and people can then open the same tables, and you can query them on MotherDuck's website. Phlo still uses the DuckDB on your machine to load and query data.
+The catalogue lists the tables, and which files belong to them. You can keep it in [MotherDuck](https://motherduck.com), a hosted service for DuckDB. Other computers and people can then open the same tables, and you can query them on MotherDuck's website. phlo still uses the DuckDB on your machine to load and query data.
 
 First, keep the data in a bucket, as described above. MotherDuck cannot reach files on your machine. Then:
 
@@ -218,20 +218,20 @@ You can also do this in Observatory. Open **Lakehouse**, then **Storage**, and s
 
 This is what happens during the move:
 
-1. Phlo tests the token.
-2. Phlo stops the services that write tables.
-3. Phlo copies the catalogue to a new database in MotherDuck.
-4. Phlo reads every table through that database.
-5. Phlo starts the services again.
+1. phlo tests the token.
+2. phlo stops the services that write tables.
+3. phlo copies the catalogue to a new database in MotherDuck.
+4. phlo reads every table through that database.
+5. phlo starts the services again.
 
 The tables keep their history. If something fails, the tables keep using the old catalogue.
 
-- Copies that `phlo try` made cannot move. If there are any, Phlo asks you to delete them first with `phlo try discard --all`.
+- Copies that `phlo try` made cannot move. If there are any, phlo asks you to delete them first with `phlo try discard --all`.
 - `--check` tests the token and moves nothing.
 - `--database NAME` chooses the database's name in MotherDuck. Without it, the database has the project's name.
-- `--keep-keys` does not give the bucket's keys to MotherDuck. Phlo works as usual, but MotherDuck cannot read the tables itself.
+- `--keep-keys` does not give the bucket's keys to MotherDuck. phlo works as usual, but MotherDuck cannot read the tables itself.
 
-A token opens every database in its MotherDuck account. Phlo keeps the token with the project's secrets. When you make a new token, or new keys for the bucket, run the command again.
+A token opens every database in its MotherDuck account. phlo keeps the token with the project's secrets. When you make a new token, or new keys for the bucket, run the command again.
 
 After the move, every load and query asks MotherDuck where the files are. So your machine needs the internet, and everything takes longer. In our test with small tables, a query took 5 to 8 seconds longer. A run of 12 tables took 90 to 150 seconds instead of 20. The extra time grows with the number of tables, not with their size. `phlo backup` does not copy a catalogue in MotherDuck.
 
@@ -241,7 +241,7 @@ To bring the catalogue back into the project:
 uv run phlo storage use motherduck --back
 ```
 
-Phlo then removes the bucket's keys from MotherDuck, and the token from the project. The database stays in MotherDuck, and nothing uses it. Delete it there when you no longer want it. Your project still uses the files that this database lists, so do not delete those files.
+phlo then removes the bucket's keys from MotherDuck, and the token from the project. The database stays in MotherDuck, and nothing uses it. Delete it there when you no longer want it. Your project still uses the files that this database lists, so do not delete those files.
 
 ## Share a lake between machines
 
@@ -255,7 +255,7 @@ For MotherDuck, copy the `env:` settings in `phlo.yaml` and the project's secret
    uv run phlo secrets set DUCKLAKE_CATALOG
    ```
 
-2. Give the catalogue a schema of its own in `phlo.yaml`. Do this before the first load, because Phlo does not find a catalogue that was made in another schema:
+2. Give the catalogue a schema of its own in `phlo.yaml`. Do this before the first load, because phlo does not find a catalogue that was made in another schema:
 
    ```yaml
    env:
@@ -271,7 +271,7 @@ uv run phlo backup create
 uv run phlo backup schedule enable
 ```
 
-The first command makes a backup now. The second makes one every night. A backup holds the tables, their catalogue, the secrets and the record of every run. On a puddle, Phlo waits for loads that are running, and starts no new ones until it is done. See [Back up and restore](back-up-and-restore.md).
+The first command makes a backup now. The second makes one every night. A backup holds the tables, their catalogue, the secrets and the record of every run. On a puddle, phlo waits for loads that are running, and starts no new ones until it is done. See [Back up and restore](back-up-and-restore.md).
 
 ## What these stacks cannot do
 

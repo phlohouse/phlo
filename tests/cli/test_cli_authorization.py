@@ -306,11 +306,11 @@ class TestMutationCommandLists:
         """All plugin subcommands are classified."""
         all_plugin = {
             "plugin.create",
-            "plugin.install",
-            "plugin.update",
-            "plugin.list",
-            "plugin.inspect",
-            "plugin.search",
+            "packages.install",
+            "packages.update",
+            "packages.list",
+            "packages.inspect",
+            "packages.search",
             "plugin.check",
         }
         classified = READ_COMMANDS | MUTATION_COMMANDS
@@ -384,9 +384,10 @@ class TestResourceActionMapping:
             assert COMMAND_RESOURCE_MAP[cmd] == "infrastructure"
 
     def test_plugin_commands_resource_mapping(self):
-        """Plugin commands map to plugin resource."""
-        for cmd in ["plugin.create", "plugin.install", "plugin.update"]:
-            assert COMMAND_RESOURCE_MAP[cmd] == "plugin"
+        """Writing a plugin and installing packages are resources of their own."""
+        assert COMMAND_RESOURCE_MAP["plugin.create"] == "plugin"
+        for cmd in ["packages.install", "packages.update"]:
+            assert COMMAND_RESOURCE_MAP[cmd] == "packages"
 
     def test_authz_commands_resource_mapping(self):
         """Authz commands map to rbac_policy resource."""

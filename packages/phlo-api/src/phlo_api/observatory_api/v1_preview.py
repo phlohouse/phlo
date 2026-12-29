@@ -166,7 +166,7 @@ def _preview_configuration() -> dict[str, dict[str, str]]:
             raise ValueError
         return validated
     except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
-        raise PreviewUnavailable("Preview catalog and server limits are not configured.") from exc
+        raise PreviewUnavailable("Preview catalogue and server limits are not configured.") from exc
 
 
 def preview_preflight(env: str | None = None) -> list[dict[str, str]]:
@@ -215,7 +215,7 @@ def preview_preflight(env: str | None = None) -> list[dict[str, str]]:
         )
         return checks
     for name, present in (
-        ("preview catalog configuration", settings.phlo_v1_preview_catalogs or opted),
+        ("preview catalogue configuration", settings.phlo_v1_preview_catalogs or opted),
         ("PHLO_V1_PREVIEW_TRINO_URL", settings.phlo_v1_preview_trino_url),
         ("phlo.yaml environments", targets),
     ):
@@ -268,13 +268,13 @@ def preview_preflight(env: str | None = None) -> list[dict[str, str]]:
         "configured" if not checks else "unavailable",
         "enforcement_unverified",
         "Local configuration is not proof of deployed preview enforcement.",
-        "Verify authenticated TLS, catalog reads, write/session denial, bounds, evidence, restart and secret/certificate renewal on the deployed coordinator.",
+        "Verify authenticated TLS, catalogue reads, write/session denial, bounds, evidence, restart and secret/certificate renewal on the deployed coordinator.",
     )
     return checks
 
 
 def preview_catalog(env: str, nessie_ref: str) -> str:
-    """Resolve a catalog only from an operator map bound to the current target ref."""
+    """Resolve a catalogue only from an operator map bound to the current target ref."""
     try:
         item = _preview_configuration()[env]
         catalog = item["catalog"]
@@ -283,7 +283,7 @@ def preview_catalog(env: str, nessie_ref: str) -> str:
             raise ValueError
         return catalog
     except (KeyError, ValueError) as exc:
-        raise PreviewUnavailable("Preview catalog and server limits are not configured.") from exc
+        raise PreviewUnavailable("Preview catalogue and server limits are not configured.") from exc
 
 
 def quote_table(catalog: str, asset_id: str) -> str:
@@ -387,7 +387,7 @@ def _preview_auth_headers(catalog: str) -> dict[str, str]:
         None,
     )
     if identity is None:
-        raise PreviewUnavailable("Preview catalog has no environment-scoped server identity.")
+        raise PreviewUnavailable("Preview catalogue has no environment-scoped server identity.")
     env, user = identity
     password = _preview_password(env)
     credentials = f"{user}:{password}".encode()

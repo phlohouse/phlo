@@ -1,7 +1,7 @@
 """CLI infrastructure utilities.
 
 Provides Docker Compose management, command execution, and container utilities
-for the Phlo services CLI.
+for the phlo services CLI.
 """
 
 from phlo.cli.infrastructure.command import CommandError, run_command

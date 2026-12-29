@@ -17,7 +17,7 @@ They often match, but they do not have to. This page is about the second. For th
 
 The table format keeps the lowest and highest value of each column for every file. If a file holds only 15 January, a query for 16 January does not open it. A load that runs once a day writes files that hold one day each, so this works without any setting.
 
-Phlo adds the column `_phlo_partition_date` to tables that are loaded by day. Use it, or your own date column, in the `WHERE` of a large query.
+phlo adds the column `_phlo_partition_date` to tables that are loaded by day. Use it, or your own date column, in the `WHERE` of a large query.
 
 ## An example from the shop
 
@@ -52,7 +52,7 @@ For most tables, do nothing. Consider it when a table is large, tens of gigabyte
 def events(partition_date: str): ...
 ```
 
-This keeps the rows of each day in their own files. It applies when Phlo creates the table.
+This keeps the rows of each day in their own files. It applies when phlo creates the table.
 
 Do not partition by something with many values, such as a customer number. You would get a file per customer, and that is the problem below.
 

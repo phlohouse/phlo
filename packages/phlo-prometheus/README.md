@@ -1,17 +1,17 @@
 # phlo-prometheus
 
-Prometheus metrics collection service plugin for Phlo.
+Prometheus, which collects metrics, for phlo.
 
 ## Description
 
-Metrics collection and monitoring for the Phlo data lakehouse. Uses Docker-based service discovery to automatically scrape metrics from all Phlo services.
+Metrics collection and monitoring for the phlo data lakehouse. Uses Docker-based service discovery to automatically scrape metrics from all phlo services.
 
 ## Installation
 
 ```bash
 uv add phlo-prometheus
 # or
-phlo plugin install prometheus
+phlo packages install prometheus
 ```
 
 ## Profile

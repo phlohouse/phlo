@@ -1,6 +1,6 @@
 # Reference
 
-Look things up here: a setting, a command, an option, a rule. These pages do not teach, and you do not read them in order. To learn Phlo, take [the course](../learn/index.md). To get one job done, use a [how-to guide](../guides/index.md).
+Look things up here: a setting, a command, an option, a rule. These pages do not teach, and you do not read them in order. To learn phlo, take [the course](../learn/index.md). To get one job done, use a [how-to guide](../guides/index.md).
 
 ## Look something up
 
@@ -20,10 +20,10 @@ Look things up here: a setting, a command, an option, a rule. These pages do not
 | --- | --- |
 | The options of a load, model, check or export in Python | [Python API](python-api.md) |
 | What I can write in a SQL model, and how to choose models | [SQL models](sql-models.md) |
-| Which small functions Phlo has for my Python code | [Helper functions](helpers.md) |
+| Which small functions phlo has for my Python code | [Helper functions](helpers.md) |
 | How rows are kept, matched to the table, hidden or deleted | [Load options in detail](load-options.md) |
 | Which checks there are | [Quality checks](quality-checks.md) |
-| When a checked run is published, and why it is held | [Write, audit, publish: the rules](write-audit-publish.md) |
+| When a checked run goes live, and why it is held | [Write, audit, publish: the rules](write-audit-publish.md) |
 | How to go on with a history table that I already have | [Adopt an existing history table](adopt-history-table.md) |
 
 ## Decide who may do what
@@ -39,18 +39,18 @@ Look things up here: a setting, a command, an option, a rule. These pages do not
 | I want to know | Page |
 | --- | --- |
 | How to stop a query that is too big, and see who asked what | [Trino limits and query log](trino-settings.md) |
-| How to change a file that Phlo generates | [Change generated files](change-generated-files.md) |
+| How to change a file that phlo generates | [Change generated files](change-generated-files.md) |
 | What a backup holds, and how a restore works | [Backup and restore](backup-and-restore.md) |
 | What each step of an upgrade does | [What an upgrade does](upgrade-details.md) |
 | Where a puddle or a pond keeps its tables | [DuckLake details](ducklake-details.md) |
 | How to run more than one copy of the API | [Run several copies of the API](api-workers.md) |
-| How to move tested code from staging to production | [Promote code from staging](staging-promotions.md) |
+| How to move tested code from staging to production | [Put tested code live from staging](staging-promotions.md) |
 
-## Build on Phlo
+## Build on phlo
 
 | I want to know | Page |
 | --- | --- |
-| What a plugin can add, and how Phlo finds it | [Plugin API](plugin-api.md) |
+| What a plugin can add, and how phlo finds it | [Plugin API](plugin-api.md) |
 | How to run my code when a load or check finishes | [Run code when something happens](hooks-and-events.md) |
 | Every address of the API | [HTTP API](http-api.md) |
 

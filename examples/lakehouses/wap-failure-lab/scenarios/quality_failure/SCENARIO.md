@@ -22,7 +22,7 @@ uv run python scripts/run_scenario.py quality_failure
 ```
 
 The runner stages both files, launches the same materialization as
-valid_publish, waits for non-promotion evidence, then asserts catalog and
+valid_publish, waits for non-promotion evidence, then asserts catalogue and
 Trino state.
 
 ## Expected outcome

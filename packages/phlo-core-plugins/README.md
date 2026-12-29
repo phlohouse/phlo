@@ -1,6 +1,6 @@
 # phlo-core-plugins
 
-Core plugins for Phlo (quality checks, source connectors, and Ollama for [Ask phlo](https://phlohouse.com/docs/guides/ask-phlo)).
+Core plugins for phlo (quality checks, source connectors, and Ollama for [Ask phlo](https://phlohouse.com/docs/guides/ask-phlo)).
 
 ## Description
 

@@ -1,7 +1,7 @@
-"""Moving the lake's catalogue to MotherDuck and back (``phlo storage use motherduck``).
+"""Moving the lakehouse's catalogue to MotherDuck and back (``phlo storage use motherduck``).
 
-The catalogue is some tables that name each file by its path from the data directory. A lake
-whose catalogue rows were copied to another database is the same lake there, with its
+The catalogue is some tables that name each file by its path from the data directory. A lakehouse
+whose catalogue rows were copied to another database is the same lakehouse there, with its
 history, and its files stay where they are.
 """
 
@@ -135,7 +135,7 @@ class _InMotherDuck:
                 ) from None
 
     def make(self) -> None:
-        """Make the empty lake there, and give MotherDuck the bucket's keys."""
+        """Make the empty lakehouse there, and give MotherDuck the bucket's keys."""
         with _signed_in(self.settings) as conn:
             if not self._there:
                 _create_database(conn, self._database, self.settings.data_path())
@@ -342,10 +342,10 @@ class LakeCatalogueMove:
         }
 
     def check(self) -> None:
-        """Try the target, and see that the lake can move now."""
+        """Try the target, and see that the lakehouse can move now."""
         if not self._there and open_copies(self._before):
             raise CatalogueMoveError(
-                "The lake still has a private copy from phlo try, which cannot move with it. "
+                "The lakehouse still has a private copy from phlo try, which cannot move with it. "
                 "Delete it first: phlo try discard --all"
             )
         self._target.check()

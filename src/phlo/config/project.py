@@ -465,7 +465,7 @@ def get_environment_targets(project_root: Path | None = None) -> dict[str, Envir
 
     A nonempty PHLO_V1_ENVIRONMENTS is an explicit full replacement. A YAML
     default must still exist in that replacement. Empty/missing configuration
-    fails closed rather than inventing a target from a catalog branch.
+    fails closed rather than inventing a target from a catalogue branch.
     """
     project = load_project_model(project_root)
     raw = get_process_settings().get("PHLO_V1_ENVIRONMENTS", "")

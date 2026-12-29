@@ -1,18 +1,18 @@
-"""Iceberg catalog management using Nessie REST catalog.
+"""Iceberg catalogue management using Nessie REST catalogue.
 
-This module provides catalog-level operations for the Iceberg REST catalog
-backed by Nessie. It includes catalog connection management, table listing,
+This module provides catalog-level operations for the Iceberg REST catalogue
+backed by Nessie. It includes catalogue connection management, table listing,
 and namespace operations.
 
-The catalog uses an LRU cache to avoid repeatedly creating connections.
+The catalogue uses an LRU cache to avoid repeatedly creating connections.
 Use :func:`reset_catalog_cache` to clear cached instances when needed.
 
 Example:
-    Catalog operations::
+    Catalogue operations::
 
         from phlo_iceberg.catalog import get_catalog, list_tables, create_namespace
 
-        # Get catalog connection
+        # Get catalogue connection
         catalog = get_catalog(ref="main")
 
         # List tables in namespace
@@ -23,8 +23,8 @@ Example:
         create_namespace("staging", ref="main")
 
 See Also:
-    - Nessie Catalog: https://projectnessie.org/
-    - Iceberg REST Catalog: https://iceberg.apache.org/docs/latest/configuration/
+    - Nessie Catalogue: https://projectnessie.org/
+    - Iceberg REST Catalogue: https://iceberg.apache.org/docs/latest/configuration/
 
 """
 
@@ -59,19 +59,19 @@ def _is_namespace_already_exists_error(exc: BaseException) -> bool:
 
 @lru_cache(maxsize=16)
 def get_catalog(ref: str = "main"):
-    """Get a configured PyIceberg REST catalog instance for a Nessie ref (cached).
+    """Get a configured PyIceberg REST catalogue instance for a Nessie ref (cached).
 
     Up to 16 instances are cached by reference name; call
     :func:`reset_catalog_cache` first to force fresh connections. PyIceberg
     connection errors are logged, then re-raised.
 
     Example:
-        Get catalog for different branches::
+        Get catalogue for different branches::
 
             main_catalog = get_catalog(ref="main")
             dev_catalog = get_catalog(ref="dev-branch")
 
-            # Access tables through catalog
+            # Access tables through catalogue
             table = main_catalog.load_table("raw.events")
 
     """
@@ -97,9 +97,9 @@ def get_catalog(ref: str = "main"):
 
 
 def reset_catalog_cache() -> None:
-    """Clear all cached catalog instances.
+    """Clear all cached catalogue instances.
 
-    Forces fresh catalog connections on next :func:`get_catalog` call.
+    Forces fresh catalogue connections on next :func:`get_catalog` call.
     Useful when switching environments or after configuration changes.
 
     Example:
@@ -116,7 +116,7 @@ def reset_catalog_cache() -> None:
 def list_tables(namespace: str | None = None, ref: str = "main") -> list[str]:
     """List fully qualified table names in one namespace or across all of them.
 
-    Catalog access errors are logged, then re-raised.
+    Catalogue access errors are logged, then re-raised.
 
     Example:
         List tables in specific namespace::
@@ -170,7 +170,7 @@ def list_tables(namespace: str | None = None, ref: str = "main") -> list[str]:
 
 
 def create_namespace(namespace: str, ref: str = "main") -> None:
-    """Create a namespace in the catalog; idempotent when it already exists.
+    """Create a namespace in the catalogue; idempotent when it already exists.
 
     An existing namespace logs a warning instead of raising, so repeated
     calls are safe. Namespaces are the Iceberg analogue of schemas.

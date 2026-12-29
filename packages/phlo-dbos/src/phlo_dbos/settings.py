@@ -54,12 +54,12 @@ class DbosProcessSettings(ProcessOverrides):
     phlo_dbos_in_worker: bool = Field(
         False,
         validation_alias="PHLO_DBOS_IN_WORKER",
-        description="Set by Phlo inside the container that runs your assets.",
+        description="Set by phlo inside the container that runs your assets.",
     )
     phlo_dbos_launched_by: str | None = Field(
         None,
         validation_alias="PHLO_DBOS_LAUNCHED_BY",
-        description="Set by Phlo: who typed `phlo run`.",
+        description="Set by phlo: who typed `phlo run`.",
     )
 
 

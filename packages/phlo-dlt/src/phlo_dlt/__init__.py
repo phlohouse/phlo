@@ -1,16 +1,16 @@
-"""Phlo DLT - DLT-based data ingestion package for Phlo.
+"""phlo DLT - DLT-based data ingestion package for phlo.
 
-This package provides DLT (Data Load Tool) based ingestion capabilities for Phlo,
+This package provides DLT (Data Load Tool) based ingestion capabilities for phlo,
 enabling decorator-driven data extraction and loading into the lakehouse. It
 uses quality-provider capabilities for schema validation and supports multiple
-table store backends through the Phlo capability system.
+table store backends through the phlo capability system.
 
 Key Features:
     - Decorator-based ingestion definition (@phlo_ingestion)
     - Optional schema validation through installed quality providers
     - Support for append and merge strategies
     - Partitioned ingestion with daily scheduling
-    - Write-Audit-Publish (WAP) pattern support
+    - write-audit-publish (WAP) pattern support
     - Metadata column injection for lineage tracking
 
 Main Exports:
@@ -24,7 +24,7 @@ Internal Modules:
     - :mod:`phlo_dlt.pandera_checks`: Optional Pandera-backed validation integration
     - :mod:`phlo_dlt.registry`: Table configuration and registration
     - :mod:`phlo_dlt.settings`: Package configuration settings
-    - :mod:`phlo_dlt.plugin`: Plugin interface for Phlo integration
+    - :mod:`phlo_dlt.plugin`: Plugin interface for phlo integration
     - :mod:`phlo_dlt.scaffold`: Pipeline scaffolding utilities
     - :mod:`phlo_dlt.cli_plugin`: CLI command plugin
     - :mod:`phlo_dlt.cli_pipeline`: Pipeline management CLI commands

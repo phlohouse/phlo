@@ -7,7 +7,7 @@ requires = [
 
 [project]
 dependencies = ["phlo>=0.20.0,<0.21"]
-description = "SQL transformation capability provider for Phlo, backed by the Phlo Transform engine"
+description = "Build tables from SQL files with the phlo-transform engine, for phlo"
 name = "phlo-transform"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -16,7 +16,7 @@ version = "0.3.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.image_builds"]
 transform = "phlo_transform.image_build:image_build"

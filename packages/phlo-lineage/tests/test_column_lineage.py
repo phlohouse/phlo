@@ -427,12 +427,12 @@ class TestRecordColumnLineage:
         assert driver.connections == []
 
     def test_database_failure_propagates_to_the_caller(self, ready_store, driver):
-        driver.connect_error = RuntimeError("catalog offline")
+        driver.connect_error = RuntimeError("catalogue offline")
         mappings = [
             ColumnLineage(source_asset="a", source_column="b", target_asset="c", target_column="d")
         ]
 
-        with pytest.raises(RuntimeError, match="catalog offline"):
+        with pytest.raises(RuntimeError, match="catalogue offline"):
             ready_store.record_column_lineage(mappings)
 
 

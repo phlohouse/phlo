@@ -64,7 +64,7 @@ it.each([401, 403, 404, 409, 503])(
 )
 
 it('does not mistake arbitrary failures or a message-only410 for a reclaimed resource', async () => {
-  const error = new Error('Phlo API request failed (410).')
+  const error = new Error('phlo API request failed (410).')
   api.upload.mockRejectedValue(error)
   await expect(load()).rejects.toBe(error)
 })

@@ -7,7 +7,7 @@ requires = [
 
 [project]
 dependencies = ["phlo>=0.20.0,<0.21", "adlfs>=2026.8.0", "azure-core>=1.41", "azure-storage-blob>=12.31"]
-description = "Azure Storage as a Phlo project's object store"
+description = "Azure Storage as a phlo project's object store"
 name = "phlo-azure"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -16,7 +16,7 @@ version = "0.1.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.resources"]
 azure = "phlo_azure.plugin:AzureResourceProvider"
@@ -26,7 +26,7 @@ azure = "phlo_azure.plugin:AzureServicePlugin"
 
 [project.readme]
 content-type = "text/plain"
-text = "Keep a Phlo project's tables and staged files in an Azure storage container instead of the bundled MinIO."
+text = "Keep a phlo project's tables and staged files in an Azure storage container instead of the bundled MinIO."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

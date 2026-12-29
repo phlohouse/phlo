@@ -1,6 +1,6 @@
 # Delete data past its retention window
 
-Phlo keeps every row until you say otherwise. This guide deletes rows once they reach a certain age, every day, without you having to think about it. You name a date column and how long to keep rows.
+phlo keeps every row until you say otherwise. This guide deletes rows once they reach a certain age, every day, without you having to think about it. You name a date column and how long to keep rows.
 
 ## Before you start
 
@@ -36,7 +36,7 @@ models:
       phlo/retention: {column: event_ts, keep: 400d}
 ```
 
-For a table Phlo did not create, add it to `phlo.yaml`:
+For a table phlo did not create, add it to `phlo.yaml`:
 
 ```yaml
 retention:
@@ -46,7 +46,7 @@ retention:
     snapshots: 30d
 ```
 
-The `phlo.yaml` block is also how Phlo Transform models opt in: name the model's target table there.
+The `phlo.yaml` block is also how phlo-transform models opt in: name the model's target table there.
 
 If you keep tables in more than one place, for example Iceberg and ClickHouse, add `store` to say where this one is:
 
@@ -94,7 +94,7 @@ The oldest row should be newer than the date from step 2.
 
 Iceberg, DuckLake and Delta keep old versions of a table. When you delete rows, they disappear from the table, but the older versions still have them, and anyone who asks for such a version can read them.
 
-With `snapshots: 30d`, Phlo also deletes versions older than 30 days, together with their files. So a row is really gone 30 days after it was deleted from the table. Without `snapshots`, it never is.
+With `snapshots: 30d`, phlo also deletes versions older than 30 days, together with their files. So a row is really gone 30 days after it was deleted from the table. Without `snapshots`, it never is.
 
 Copies elsewhere, such as backups and exports, are not touched.
 
@@ -111,7 +111,7 @@ The column can be a date or a timestamp. In DuckLake, Delta and ClickHouse it ca
 
 In DuckLake, `snapshots` also writes the files that held deleted rows again without them. DuckLake's catalogue keeps the smallest and largest value of each column, and one of these can still come from a deleted row.
 
-A plugin for another store can support this by declaring `supports_row_delete`, and `supports_snapshot_expiry` for `snapshots`.
+A package for another store can support this by declaring `supports_row_delete`, and `supports_snapshot_expiry` for `snapshots`.
 
 ## If retention fails
 

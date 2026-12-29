@@ -25,7 +25,7 @@ charts:
 {{ table:days }}
 ````
 
-Each report is an asset, `report_<name>`. Phlo rebuilds it after its tables load
+Each report is an asset, `report_<name>`. phlo rebuilds it after its tables load
 and when you change it. In Observatory, you can write, preview and share reports.
 
 The optional file `reports/<name>.yml` says who can open it:

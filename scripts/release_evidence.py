@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Canonical Phlo release-candidate evidence bundles.
+"""Canonical phlo release-candidate evidence bundles.
 
 One evidence bundle records every required runtime demonstration executed
 against one immutable candidate BOM: the candidate identity pair, the digest

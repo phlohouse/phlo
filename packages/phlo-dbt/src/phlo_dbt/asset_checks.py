@@ -1,7 +1,7 @@
-"""dbt evidence ownership and conversion to Phlo asset outcomes.
+"""dbt evidence ownership and conversion to phlo asset outcomes.
 
 This module provides utilities for extracting dbt test results from run results
-and converting them into Phlo's check and materialization results. It owns test
+and converting them into phlo's check and materialization results. It owns test
 identity, severity, and per-node evidence requirements for single and grouped runs.
 
 Example:
@@ -231,7 +231,7 @@ class _CheckContract:
     """Minimal check metadata contract used for dbt test outputs.
 
     Internal dataclass for normalizing dbt test result data before converting to
-    Phlo CheckResult objects. Provides a consistent interface for test metadata
+    phlo CheckResult objects. Provides a consistent interface for test metadata
     including failure counts, SQL queries, and sample data. ``source`` identifies
     the origin (always "dbt" for dbt tests); ``failed_count`` counts rows that
     failed the test; ``partition_key`` optionally identifies the test run's
@@ -261,7 +261,7 @@ class _CheckContract:
         """Export contract fields as metadata dict.
 
         Converts the check contract into a metadata dictionary suitable for inclusion
-        in Phlo CheckResult objects. Only includes non-None values to keep metadata
+        in phlo CheckResult objects. Only includes non-None values to keep metadata
         clean.
         """
         metadata: dict[str, Any] = {
@@ -298,7 +298,7 @@ def _dbt_check_name(test_type: str, target: str, identity: str) -> str:
 def _severity_for_dbt_test(
     *, test_type: str | None, tags: Iterable[str] | None, configured: str | None = None
 ) -> str:
-    """Map dbt test metadata to a Phlo severity label.
+    """Map dbt test metadata to a phlo severity label.
 
     Explicit tags take precedence: ``blocking`` forces ``error`` and
     ``warn``/``anomaly`` forces ``warn``. Then ``severity: warn`` in the test's
@@ -327,10 +327,10 @@ def extract_dbt_asset_checks(
     partition_key: str | None,
     max_sql_chars: int = 100_000,
 ) -> list[CheckResult]:
-    """Convert dbt run results into Phlo check results.
+    """Convert dbt run results into phlo check results.
 
     Extracts test results from dbt run_results.json and manifest.json files,
-    converting them into Phlo CheckResult objects. Handles various test types,
+    converting them into phlo CheckResult objects. Handles various test types,
     severity mapping, and SQL extraction for quality reporting. ``run_results``
     and ``manifest`` are the parsed dbt payloads, ``translator`` resolves target
     asset keys from dbt nodes, ``partition_key`` optionally tags emitted checks

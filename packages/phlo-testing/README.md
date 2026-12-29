@@ -1,10 +1,10 @@
 # phlo-testing
 
-Testing utilities for Phlo packages.
+Testing utilities for phlo packages.
 
 ## Description
 
-Shared testing utilities, fixtures, and mocks for developing and testing Phlo packages. This is a development utility library, not a runtime plugin.
+Shared testing utilities, fixtures, and mocks for developing and testing phlo packages. This is a development utility library, not a runtime plugin.
 
 ## Installation
 

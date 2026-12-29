@@ -118,13 +118,13 @@ def _current_snapshot_id(table) -> str | None:
 
 
 def _catalog_system_for_ref() -> str:
-    """Return the catalog system that owns refs written by this process.
+    """Return the catalogue system that owns refs written by this process.
 
     The SDK's ``iceberg_commit`` pins branch entities to the ``nessie``
-    namespace; under a snapshot-promotion catalog (e.g. polaris) every ref —
+    namespace; under a snapshot-promotion catalogue (e.g. polaris) every ref —
     the staging namespace or ``main`` — is owned by that provider, so the
-    entity must name the resolved catalog instead. ``nessie`` remains the
-    default when no catalog capability is installed.
+    entity must name the resolved catalogue instead. ``nessie`` remains the
+    default when no catalogue capability is installed.
     """
     try:
         resolution = resolve_capability("catalog")
@@ -673,7 +673,7 @@ def merge_to_table(
     """Merge (upsert) Parquet data into an Iceberg table with deduplication.
 
     Validate and align the batch, then stage all matching-key deletes and the
-    append in one transaction. Readers see one atomic catalog publication,
+    append in one transaction. Readers see one atomic catalogue publication,
     which may contain multiple snapshots. Precommit failures retain the old
     rows; commit conflicts propagate so callers can retry the complete merge.
     Duplicate keys within the staged batch are first deduplicated
@@ -1153,9 +1153,9 @@ def get_table_schema(table_name: str, ref: str = "main") -> Schema:
 
 
 def delete_table(table_name: str, ref: str = "main") -> None:
-    """Take an Iceberg table out of the catalog. Its files stay in storage.
+    """Take an Iceberg table out of the catalogue. Its files stay in storage.
 
-    A catalog that remembers dropped tables, as Nessie does, can list it again:
+    A catalogue that remembers dropped tables, as Nessie does, can list it again:
     see :mod:`phlo_iceberg.dropped`.
 
     Example:

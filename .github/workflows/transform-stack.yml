@@ -2,7 +2,7 @@ name: phlo-transform stack
 
 # Runs phlo-transform end to end from a fresh `phlo init --transform
 # phlo-transform` project on both supported stacks: the Dagster and API images
-# copy the pinned engine image in, dlt ingests the csv-batch events, Phlo
+# copy the pinned engine image in, dlt ingests the csv-batch events, phlo
 # Transform models are materialised through the real binary (Trino on
 # Iceberg/Nessie, DuckDB on DuckLake), its workspace tests run as asset checks,
 # a daily-partitioned model builds one day per run, a backup restores the

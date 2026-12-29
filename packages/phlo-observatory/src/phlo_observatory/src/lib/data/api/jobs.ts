@@ -398,7 +398,7 @@ export const cancelRun = createServerFn({ method: 'POST' })
             expected_status,
             dry_run: false,
             confirmed: true,
-            reason: 'Canceled by an operator in Phlo Observatory.',
+            reason: 'Canceled by an operator in Observatory.',
           },
         },
       )

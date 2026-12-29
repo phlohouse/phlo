@@ -1,13 +1,13 @@
-"""Trino catalog generator from discovered plugins.
+"""Trino catalogue generator from discovered plugins.
 
-This module generates Trino catalog configuration files (.properties)
-from discovered catalog plugins. It supports both modern plugin discovery
-and legacy entry-point based catalog loading.
+This module generates Trino catalogue configuration files (.properties)
+from discovered catalogue plugins. It supports both modern plugin discovery
+and legacy entry-point based catalogue loading.
 
 Functions:
     discover_trino_catalogs: Discover Trino-compatible catalog plugins.
     generate_catalog_files: Generate catalog .properties files.
-    _load_entry_points: Load catalog plugins from entry points.
+    _load_entry_points: Load catalogue plugins from entry points.
     _filter_catalogs: Filter catalogs by target runtime.
     _to_properties_file: Serialize properties to Java format.
 
@@ -33,7 +33,7 @@ logger = get_logger(__name__)
 
 
 def _load_entry_points(group: str) -> list[CatalogPlugin]:
-    """Load catalog plugins from a Python entry-point group."""
+    """Load catalogue plugins from a Python entry-point group."""
     entry_points = importlib.metadata.entry_points(group=group)
 
     catalogs: list[CatalogPlugin] = []
@@ -61,7 +61,7 @@ def _load_entry_points(group: str) -> list[CatalogPlugin]:
 
 
 def _filter_catalogs(catalogs: list[CatalogPlugin], target: str) -> list[CatalogPlugin]:
-    """Filter catalogs to those that support a target runtime."""
+    """Filter catalogues to those that support a target runtime."""
     filtered: list[CatalogPlugin] = []
     for catalog in catalogs:
         if catalog.supports_target(target):
@@ -82,7 +82,7 @@ def _filter_catalogs(catalogs: list[CatalogPlugin], target: str) -> list[Catalog
 
 
 def discover_trino_catalogs() -> list[CatalogPlugin]:
-    """Discover Trino-compatible catalog plugins via entry points."""
+    """Discover Trino-compatible catalogue plugins via entry points."""
     plugins = discover_plugins(plugin_type="catalogs", auto_register=False)
     catalogs: list[CatalogPlugin] = []
     for plugin in plugins.get("catalogs", []):
@@ -109,7 +109,7 @@ def discover_trino_catalogs() -> list[CatalogPlugin]:
 
 
 def _to_properties_file(properties: dict[str, object]) -> str:
-    """Serialize catalog properties to Java ``.properties`` text."""
+    """Serialize catalogue properties to Java ``.properties`` text."""
 
     def escape_value(value: object) -> str:
         """Escape a value for Java ``.properties`` output."""
@@ -129,7 +129,7 @@ def _to_properties_file(properties: dict[str, object]) -> str:
 
 
 def generate_catalog_files(output_dir: str | Path | None = None) -> dict[str, Path]:
-    """Generate Trino catalog .properties files from discovered plugins."""
+    """Generate Trino catalogue .properties files from discovered plugins."""
     if output_dir is None:
         output_dir = Path(os.environ.get("TRINO_CATALOG_DIR", "./trino/catalog"))
     else:

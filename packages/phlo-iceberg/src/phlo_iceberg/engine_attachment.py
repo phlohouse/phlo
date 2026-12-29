@@ -1,9 +1,9 @@
-"""Let an embedded DuckDB read this store's Iceberg tables through the REST catalog.
+"""Let an embedded DuckDB read this store's Iceberg tables through the REST catalogue.
 
-The attachment is built from the same catalog configuration PyIceberg uses
+The attachment is built from the same catalogue configuration PyIceberg uses
 (``IcebergSettings.get_pyiceberg_catalog_config``), so DuckDB reaches whichever
-REST catalog and object store the project is configured for, with the same
-credentials, and nothing extra to set. DuckDB attaches the catalog read only:
+REST catalogue and object store the project is configured for, with the same
+credentials, and nothing extra to set. DuckDB attaches the catalogue read only:
 pipelines and dbt keep writing through PyIceberg and the stack's other engine.
 Credentials are registered as temporary DuckDB secrets on each connection.
 """
@@ -41,10 +41,10 @@ def _s3_secret(config: dict[str, Any]) -> EngineSecret:
 
 
 def duckdb_attachment(settings: IcebergSettings, *, ref: str) -> EngineAttachment:
-    """Return how DuckDB attaches the Iceberg REST catalog, read only.
+    """Return how DuckDB attaches the Iceberg REST catalogue, read only.
 
-    ``ref`` only locates the catalog's base URI: DuckDB reads the branch the
-    catalog serves by default, which is the store's ``main``.
+    ``ref`` only locates the catalogue's base URI: DuckDB reads the branch the
+    catalogue serves by default, which is the store's ``main``.
     """
     config = settings.get_pyiceberg_catalog_config(ref=ref)
     clients = settings.object_store_clients()

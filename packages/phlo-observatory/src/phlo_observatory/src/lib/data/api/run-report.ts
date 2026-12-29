@@ -86,6 +86,6 @@ export const getRunReport = createServerFn({ method: 'GET' })
       report.run_id !== data.run ||
       report.attempt !== data.attempt
     )
-      throw new Error('Phlo returned evidence for a different run attempt.')
+      throw new Error('phlo returned evidence for a different run attempt.')
     return report
   })

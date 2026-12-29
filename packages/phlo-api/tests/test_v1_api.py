@@ -1535,7 +1535,7 @@ def test_asset_overview_reads_declared_and_ref_scoped_table_evidence(
     node["metadataEntries"] = entries
 
     def unavailable_metadata(name, selected_ref):
-        raise OSError("catalog unavailable")
+        raise OSError("catalogue unavailable")
 
     monkeypatch.setattr(v1_assets, "_iceberg_asset_metadata", unavailable_metadata)
     response = http.get(f"/api/v1/assets/directory?env={env}")
@@ -1548,7 +1548,7 @@ def test_asset_overview_reads_declared_and_ref_scoped_table_evidence(
     assert unavailable["row_count"] is None
     assert unavailable["size_bytes"] is None
     assert unavailable["sort_order"] is None
-    assert "catalog connection" in unavailable["table_metadata_error"]
+    assert "catalogue connection" in unavailable["table_metadata_error"]
 
 
 @pytest.mark.parametrize(
@@ -1689,7 +1689,7 @@ def test_iceberg_history_rejects_invalid_table_and_propagates_unavailable(client
     assert http.get("/api/v1/tables/warehouse.orders;drop/snapshots?env=prod").status_code == 400
 
     def unavailable(*args):
-        raise OSError("catalog unavailable")
+        raise OSError("catalogue unavailable")
 
     monkeypatch.setattr(v1_assets, "_iceberg_history", unavailable)
     response = http.get("/api/v1/tables/warehouse.orders/snapshots?env=prod")
@@ -3615,7 +3615,7 @@ def test_audit_proposal_is_audited_idempotent_and_reviewable_without_git_integra
 
 
 class _OtherOrchestrator:
-    """A run source that is neither Dagster nor backed by a catalog."""
+    """A run source that is neither Dagster nor backed by a catalogue."""
 
     async def locations(self):
         return {"production_jobs"}
@@ -3638,7 +3638,7 @@ def _only_sources(monkeypatch, *declared):
 
 
 def test_feed_follows_declared_sources_not_dagster_or_nessie(client):
-    """An orchestrator other than Dagster, and no catalog, still feeds the events."""
+    """An orchestrator other than Dagster, and no catalogue, still feeds the events."""
     http, _, _, monkeypatch, _ = client
     from phlo_api.event_sources import DeclaredSource
 

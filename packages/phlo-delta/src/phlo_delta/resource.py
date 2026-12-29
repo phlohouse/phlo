@@ -1,7 +1,7 @@
-"""Delta Lake resource wrapper for Phlo table store interface.
+"""Delta Lake resource wrapper for phlo table store interface.
 
 This module provides the DeltaResource class that wraps Delta Lake table
-operations and integrates with the Phlo resource provider system. It handles
+operations and integrates with the phlo resource provider system. It handles
 table lifecycle operations, data ingestion, and maintenance operations.
 
 Example:
@@ -67,7 +67,7 @@ def _load_delta_table() -> type[Any]:
 def _resolve_delta_ref(override_ref: str | None) -> None:
     """Validate the override ref for Delta operations: accept ``None``/``main``
     for table-store interface compatibility and reject branch-like overrides,
-    since Delta tables in Phlo are not branch-aware.
+    since Delta tables in phlo are not branch-aware.
 
     Raises PhloConfigError when an unsupported override_ref is provided.
 
@@ -149,7 +149,7 @@ _ANNOUNCED: set[str] = set()
 
 @dataclass
 class DeltaResource:
-    """Resource wrapper implementing the Phlo table-store protocol for Delta Lake.
+    """Resource wrapper implementing the phlo table-store protocol for Delta Lake.
 
     Example:
         resource = DeltaResource()
@@ -321,7 +321,7 @@ class DeltaResource:
     def _announce(self, table_name: str) -> None:
         """Make the table queryable through the project's query engine, once per process.
 
-        Delta has no catalog service, so an engine only sees a table it has
+        Delta has no catalogue service, so an engine only sees a table it has
         been told about. Which engine that is, and how it registers the
         table, is the engine's business.
         """

@@ -45,7 +45,7 @@ def test_get_client_returns_none_when_configuration_is_unavailable(monkeypatch) 
 
 
 def test_catalog_client_signs_in_with_the_generated_admin_password(monkeypatch) -> None:
-    """The catalog client uses the generated password, never a built-in default."""
+    """The catalogue client uses the generated password, never a built-in default."""
     from phlo_openmetadata import metadata_catalog
 
     settings = SimpleNamespace(

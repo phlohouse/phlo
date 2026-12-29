@@ -4,7 +4,7 @@
 
 Accepted (2026-12-27).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to `phlo.orchestrators`, phlo-dbos, phlo-dagster, phlo-airflow, phlo-api and Observatory.
 
 ## Context

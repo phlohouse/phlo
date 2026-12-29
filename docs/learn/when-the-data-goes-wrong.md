@@ -48,7 +48,7 @@ order_items      skipped      2026-12-23 15:19:41  fresh        6fc7d0df
 orders           success      2026-12-23 15:19:44  fresh        6fc7d0df
 ```
 
-Two failed, and two were *skipped*. Phlo did not build `order_items` and `fct_sales`, because what they need was not there. So ask what people see who look at the report now:
+Two failed, and two were *skipped*. phlo did not build `order_items` and `fct_sales`, because what they need was not there. So ask what people see who look at the report now:
 
 ```bash
 uv run phlo duckdb query "select max(ordered_on) as last_day from gold.fct_sales where ordered_on < '2025-04-01'"
@@ -65,7 +65,7 @@ The report is a day old, and every number in it is right. That is the best resul
 
 ### See what is known about one failure
 
-`phlo why` puts together what Phlo recorded about one asset:
+`phlo why` puts together what phlo recorded about one asset:
 
 ```bash
 uv run phlo why dlt_order_items
@@ -144,7 +144,7 @@ Did not finish *
   order_items: order_items: payments_match_orders failed (test returned 1 row(s))
 ```
 
-This one is different. Every row was fine and every load worked. The check that you wrote in chapter 2 failed: a payment does not agree with its order. Below the message, Phlo shows the rows that your check returned:
+This one is different. Every row was fine and every load worked. The check that you wrote in chapter 2 failed: a payment does not agree with its order. Below the message, phlo shows the rows that your check returned:
 
 ```text
   Rows that failed payments_match_orders:
@@ -218,7 +218,7 @@ Did not finish *
   dlt_orders: ValueError: Unexpected columns for raw.orders: ['channel']; use schema_policy='additive' or explicitly opt into 'drop_extra' (not retried: the same input fails the same way on every attempt)
 ```
 
-Phlo could have added the column by itself. It stops, because it cannot know what the column is. The next one may hold telephone numbers, and then you want to decide before it is in five tables. You have three choices:
+phlo could have added the column by itself. It stops, because it cannot know what the column is. The next one may hold telephone numbers, and then you want to decide before it is in five tables. You have three choices:
 
 - **Keep it.** The table gets the column.
 - **Leave it out**, with `on_schema_change="discard_columns"`. The load works again and the column is ignored.
@@ -313,7 +313,7 @@ Compared with live
   silver.orders: new column channel
 ```
 
-Your numbers are a little different again, but the three columns on the right say the same. Phlo built both tables in a separate place and compared them with the real ones. There is one new column, and not one row is different. That is exactly what you meant to do. If you had removed `ordered_on` as well, you would have read ``gold.fct_sales: unknown column `o.ordered_on` `` here, and not in a message at 06:00.
+Your numbers are a little different again, but the three columns on the right say the same. phlo built both tables in a separate place and compared them with the real ones. There is one new column, and not one row is different. That is exactly what you meant to do. If you had removed `ordered_on` as well, you would have read ``gold.fct_sales: unknown column `o.ordered_on` `` here, and not in a message at 06:00.
 
 Now build it:
 
@@ -343,7 +343,7 @@ These five are typical. When a run fails, ask the same questions in the same ord
 4. **Run the day again.** Nothing needs cleaning up first.
 5. **Would I have noticed?** The late order was found because of a check. When somebody else finds a wrong number before you do, add the check that would have found it.
 
-The last one matters most. Phlo finds only what you told it to look for. Each problem that you turn into a check is one that nobody has to find twice.
+The last one matters most. phlo finds only what you told it to look for. Each problem that you turn into a check is one that nobody has to find twice.
 
 ## What you have now
 

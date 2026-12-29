@@ -23,7 +23,7 @@ logger = get_logger(__name__)
 
 
 class PluginRegistry:
-    """Central registry for Phlo plugins, sharing one lock with lifecycle transitions."""
+    """Central registry for phlo plugins, sharing one lock with lifecycle transitions."""
 
     def __init__(self):
         """Initialize empty plugin registry."""

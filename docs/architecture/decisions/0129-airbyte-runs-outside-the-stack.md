@@ -4,7 +4,7 @@
 
 Accepted (2026-12-17).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Changes how `phlo-airbyte` reaches Airbyte; the asset contract follows [ADR 0115](0115-fivetran-connections-as-ingestion-assets.md).
 
 ## Context

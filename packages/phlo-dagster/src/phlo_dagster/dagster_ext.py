@@ -1,7 +1,7 @@
-"""Dagster extension plugin classes for Phlo.
+"""Dagster extension plugin classes for phlo.
 
 This module defines the plugin architecture for extending Dagster functionality
-within Phlo. It provides base classes for plugins that contribute Dagster
+within phlo. It provides base classes for plugins that contribute Dagster
 definitions, resources, and custom functionality to the orchestration layer.
 
 Plugin Architecture:
@@ -59,7 +59,7 @@ class DagsterExtensionPlugin(OrchestratorExtensionPlugin, ABC):
     Base class for Dagster extension plugins.
 
     These plugins contribute Dagster definitions (assets/resources/schedules/sensors/etc.)
-    to the running Phlo instance. Extensions that must not depend on this package can
+    to the running phlo instance. Extensions that must not depend on this package can
     subclass ``phlo.plugins.OrchestratorExtensionPlugin`` instead.
     """
 

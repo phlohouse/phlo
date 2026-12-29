@@ -45,7 +45,7 @@ def failure_hint(exc: Exception, *, operation: str | None = None) -> list[str]:
         return ["Check table, namespace, branch, and connection names."]
     if operation:
         return [f"Inspect logs for the failed {operation} operation."]
-    return ["Inspect the underlying exception and Phlo service logs."]
+    return ["Inspect the underlying exception and phlo service logs."]
 
 
 @contextmanager

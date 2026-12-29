@@ -31,7 +31,7 @@ _LOOK_EVERY = 2.0
 _HEAD_WITHIN = 30.0
 _MAX_HEAD = 64 * 1024
 _BLOCK = 64 * 1024
-_MARK = "Phlo-Names"
+_MARK = "phlo-Names"
 _COOKIE_FOR_LOCALHOST = re.compile(
     rb"(?im)^(set-cookie:[^\r\n]*?);[ \t]*domain=(?:localhost|127\.0\.0\.1)(?=[;\r])"
 )

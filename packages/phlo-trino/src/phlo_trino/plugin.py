@@ -1,6 +1,6 @@
 """Service and resource provider plugins for Trino.
 
-This module implements the plugin interfaces for Trino integration with Phlo.
+This module implements the plugin interfaces for Trino integration with phlo.
 It provides service orchestration, resource provisioning, and capability
 registration for the Trino query engine.
 
@@ -97,7 +97,7 @@ TrinoServicePlugin = service_plugin_class(
     version="0.1.0",
     plugin_api=">=1.0,<2",
     description="Distributed SQL query engine",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["core", "query"],
     file_generator=_trino_files,
 )
@@ -109,7 +109,7 @@ TrinoPreviewServicePlugin = service_plugin_class(
     version="0.1.0",
     plugin_api=">=1.0,<2",
     description="Read-only Trino for Observatory queries",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["core", "query"],
     service_definition_file="preview-service.yaml",
     file_generator=_preview_files,
@@ -122,7 +122,7 @@ TrinoAuditServicePlugin = service_plugin_class(
     version="0.1.0",
     plugin_api=">=1.0,<2",
     description="Opt-in query audit log sink for Trino",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["core", "query", "audit"],
     service_definition_file="audit-service.yaml",
     file_generator=generate_sink_files,
@@ -187,7 +187,7 @@ class TrinoResourceProvider(ResourceProviderPlugin):
             name="trino",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="Trino resource for Phlo",
+            description="Trino resource for phlo",
             support=TRINO_QUERY_ENGINE_SUPPORT,
         )
 

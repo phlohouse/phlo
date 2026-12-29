@@ -1,11 +1,11 @@
 # Read from and deliver to warehouses
 
-Phlo can copy tables from Snowflake, BigQuery or Databricks into your lakehouse, and copy finished tables back. You describe the warehouse once in `phlo.yaml`, then refer to it by name.
+phlo can copy tables from Snowflake, BigQuery or Databricks into your lakehouse, and copy finished tables back. You describe the warehouse once in `phlo.yaml`, then refer to it by name.
 
 ## Before you start
 
 - A project with its services running.
-- A user or service account in the warehouse for Phlo to sign in as. It needs to read the tables you copy from, and create tables in the schema you copy to.
+- A user or service account in the warehouse for phlo to sign in as. It needs to read the tables you copy from, and create tables in the schema you copy to.
 
 Add Sling, which does the copying, and your warehouse:
 
@@ -56,7 +56,7 @@ connections:
     token: ${DATABRICKS_TOKEN}  # or client_id: and client_secret: for a service principal
 ```
 
-Set exactly one way to sign in. Phlo never uses credentials it happens to find on your machine. For BigQuery, `application_default: true` allows that.
+Set exactly one way to sign in. phlo never uses credentials it happens to find on your machine. For BigQuery, `application_default: true` allows that.
 
 Check the settings, then connect and run a small test query:
 

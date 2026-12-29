@@ -1,4 +1,4 @@
-"""Row-level and column-level lineage store for Phlo.
+"""Row-level and column-level lineage store for phlo.
 
 PostgreSQL-backed persistence for tracking data lineage at both the row and
 column levels. Uses ULIDs (Universally Unique Lexicographically Sortable
@@ -212,7 +212,7 @@ class LineageStore:
         """Create the lineage schema and tables by executing SQL migrations.
 
         Applies the pending steps of the ``phlo-lineage`` metadata-schema
-        component (``phlo_lineage.metadata_schema``), recording each in Phlo's
+        component (``phlo_lineage.metadata_schema``), recording each in phlo's
         migration ledger. Raises when a step fails or the database was migrated
         by a newer release. Typically called automatically by
         _ensure_schema(); manual invocation is useful for explicit schema management

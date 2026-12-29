@@ -54,7 +54,7 @@ This adds up all the files in the folder, so your numbers are higher. The propor
 
 A heavy query on the shop's own database can slow down the shop. That is the first reason to copy the data elsewhere before you analyse it. The second is that you want last year's data too, and the shop may have deleted it.
 
-## How Phlo does it
+## How phlo does it
 
 Your tables are Parquet files on every [stack](../guides/choose-your-stack.md). Trino and DuckDB both read only the columns you name. So name them:
 
@@ -68,7 +68,7 @@ SELECT * FROM raw.orders;
 
 Sometimes an application needs one row of a finished table, quickly and often. Trino is the wrong tool for that. [Copy the table to PostgreSQL](../guides/expose-data.md#publish-tables-to-postgres), which stores it by row, and let the application read it there.
 
-Phlo itself uses both kinds. It keeps your data in Parquet, and its own records, such as runs and settings, in PostgreSQL or SQLite.
+phlo itself uses both kinds. It keeps your data in Parquet, and its own records, such as runs and settings, in PostgreSQL or SQLite.
 
 ## Further reading
 

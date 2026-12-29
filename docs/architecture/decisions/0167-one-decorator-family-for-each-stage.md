@@ -6,7 +6,7 @@ Accepted (back-filled 2026-12-24).
 
 - Original decision: November 2025 (first decorators), May 2026 (families)
 - Evidence: [#20](https://github.com/phlohouse/phlo/pull/20) (2025-11-20); [#512](https://github.com/phlohouse/phlo/pull/512) and [#513](https://github.com/phlohouse/phlo/pull/513) (2026-05-18); [#1714](https://github.com/phlohouse/phlo/pull/1714) (2026-12-23)
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 

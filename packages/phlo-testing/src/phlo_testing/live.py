@@ -84,7 +84,7 @@ class LiveCommandError(RuntimeError):
 
 @dataclass
 class LiveProject:
-    """A fresh Phlo project on disk and the commands a user would run in it."""
+    """A fresh phlo project on disk and the commands a user would run in it."""
 
     directory: Path
     phlo_source: Path | None = None

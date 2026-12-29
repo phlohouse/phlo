@@ -72,7 +72,7 @@ class DagsterSettings(BaseConfig):
     )
     phlo_host_platform: str | None = Field(
         default=None,
-        description="The system that the stack runs on: Darwin (macOS), Linux or Windows. Phlo usually works it out.",
+        description="The system that the stack runs on: Darwin (macOS), Linux or Windows. phlo usually works it out.",
     )
 
     @model_validator(mode="after")
@@ -108,7 +108,7 @@ class DagsterProcessSettings(ProcessOverrides):
     phlo_launched_by: str | None = Field(
         None,
         validation_alias="PHLO_LAUNCHED_BY",
-        description="Set by Phlo: who typed `phlo run`.",
+        description="Set by phlo: who typed `phlo run`.",
     )
     phlo_auto_refresh_contracts: bool = Field(
         False,
@@ -118,7 +118,7 @@ class DagsterProcessSettings(ProcessOverrides):
     phlo_contract_refresh_selection: str | None = Field(
         None,
         validation_alias="PHLO_CONTRACT_REFRESH_SELECTION",
-        description="The assets whose contracts Phlo refreshes by itself, written as for --select.",
+        description="The assets whose contracts phlo refreshes by itself, written as for --select.",
     )
     phlo_dagster_incident_location_env_map: str | None = Field(
         None,
@@ -218,12 +218,12 @@ class WapSensorSettings(BaseSettings):
     cleanup_interval_seconds: int = Field(
         3600,
         validation_alias="PHLO_WAP_CLEANUP_INTERVAL_SECONDS",
-        description="How often Phlo looks for old branches to delete, in seconds.",
+        description="How often phlo looks for old branches to delete, in seconds.",
     )
     promotion_interval_seconds: int = Field(
         60,
         validation_alias="PHLO_WAP_PROMOTION_INTERVAL_SECONDS",
-        description="How often Phlo looks for runs to publish, in seconds.",
+        description="How often phlo looks for data to put live, in seconds.",
     )
 
     @field_validator("cleanup_interval_seconds", "promotion_interval_seconds", mode="before")
@@ -239,12 +239,12 @@ class WapBackfillSettings(BaseSettings):
     timeout_seconds: float = Field(
         3600,
         validation_alias="PHLO_WAP_BACKFILL_TIMEOUT_SECONDS",
-        description="How long a backfill waits for each partition to be published, in seconds.",
+        description="How long a backfill waits for each partition to go live, in seconds.",
     )
     poll_seconds: float = Field(
         2,
         validation_alias="PHLO_WAP_BACKFILL_POLL_SECONDS",
-        description="How often a backfill looks whether a partition is published, in seconds.",
+        description="How often a backfill looks whether a partition is live, in seconds.",
     )
 
 

@@ -1,7 +1,7 @@
-"""Dagster service plugins for Phlo infrastructure management.
+"""Dagster's service plugins.
 
 This module provides ServicePlugin implementations that register Dagster
-services with Phlo's infrastructure management system. It handles service
+services with phlo's infrastructure management system. It handles service
 definition loading from YAML files and provides metadata for the
 Dagster webserver and daemon components.
 
@@ -105,7 +105,7 @@ DagsterServicePlugin = service_plugin_class(
     version="0.1.0",
     plugin_api=">=1.0,<2",
     description="Data orchestration platform for pipelines and pipelines",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["orchestration", "core"],
     file_validator=validate_service_file,
 )
@@ -117,7 +117,7 @@ DagsterDaemonServicePlugin = service_plugin_class(
     version="0.1.0",
     plugin_api=">=1.0,<2",
     description="Dagster daemon for background scheduling and sensors",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["orchestration", "core"],
     service_definition_file="dagster-daemon.yaml",
 )
@@ -129,7 +129,7 @@ DagsterCodeServicePlugin = service_plugin_class(
     version="0.1.0",
     plugin_api=">=1.0,<2",
     description="Dagster pipeline code server",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["orchestration", "core"],
     service_definition_file="dagster-code.yaml",
 )

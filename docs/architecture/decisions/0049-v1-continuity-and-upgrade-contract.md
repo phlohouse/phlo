@@ -5,13 +5,13 @@
 **Accepted**. Sections 3, 4 and 5 are superseded by [ADR 0069](0069-whole-lakehouse-backup-and-in-place-restore.md) (2026-12-02); in-place upgrades are now [ADR 0070](0070-in-place-lakehouse-upgrade.md). Sections 1, 2 and 6 still govern guarded maintenance.
 
 - Date: 2026-09-01
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Scope: the blessed v1 single-project, single-tenant production stack (PostgreSQL, MinIO, Nessie, Iceberg, Trino, Dagster)
 - Supersedes: ad-hoc maintenance/recovery guidance across Dagster jobs, provider CLIs, and operations documentation
 
 ## Context
 
-Phlo already has guarded table-maintenance contracts (plan token/revision), a strong CI recovery drill (SHA-256 verified PostgreSQL/Nessie/lake artifacts), and iceberg maintenance that refuses destructive orphan cleanup. But the operator path is fragmented across Dagster jobs, provider CLIs, and manual operations documentation. Backup and restore are not one neutral, versioned product contract, and existing migration commands do not upgrade a deployment.
+phlo already has guarded table-maintenance contracts (plan token/revision), a strong CI recovery drill (SHA-256 verified PostgreSQL/Nessie/lake artifacts), and iceberg maintenance that refuses destructive orphan cleanup. But the operator path is fragmented across Dagster jobs, provider CLIs, and manual operations documentation. Backup and restore are not one neutral, versioned product contract, and existing migration commands do not upgrade a deployment.
 
 This ADR freezes the continuity contract so Plans 010–013 can implement maintenance, backup, restore, and upgrade without inventing product or safety decisions. It changes no runtime code and promotes no support gate.
 
@@ -65,7 +65,7 @@ Backup-set rules:
 - **Atomic finalization**: the set manifest is written last; a set without a complete manifest is always unusable.
 - **Completeness**: every declared provider artifact must be present and checksum-verified; a partial set is always unusable.
 - **Verification**: `phlo operations backup verify --backup-set <set_id> --format json` independently verifies identity, membership, versions, and checksums without mutating any service.
-- **Retention**: ownership is the operator's; Phlo does not auto-delete backup sets.
+- **Retention**: ownership is the operator's; phlo does not auto-delete backup sets.
 - **Failure cleanup**: a failed backup attempt removes its partial artifacts and records `failed` in the journal.
 
 ### 4. Restore and post-restore reconciliation

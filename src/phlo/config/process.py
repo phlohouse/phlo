@@ -27,13 +27,13 @@ class CoreProcessSettings(ProjectRootProcessSettings):
     phlo_authz_token: SecretStr | None = Field(
         None,
         validation_alias="PHLO_AUTHZ_TOKEN",
-        description="Token with which `phlo authz verify` asks a running service what it allows. Phlo does not keep it.",
+        description="Token with which `phlo authz verify` asks a running service what it allows. phlo does not keep it.",
     )
 
     phlo_private_run: bool = Field(
         False,
         validation_alias="PHLO_PRIVATE_RUN",
-        description="Set by phlo for a run on a private copy of the lake; such a run alerts nobody.",
+        description="Set by phlo for a run on a private copy of the lakehouse; such a run alerts nobody.",
     )
 
     phlo_host_address: str | None = Field(
@@ -93,7 +93,7 @@ class CoreProcessSettings(ProjectRootProcessSettings):
     phlo_service_nonce_db_url: str | None = Field(
         None,
         validation_alias="PHLO_SERVICE_NONCE_DB_URL",
-        description="Database that stops a service request from being used twice. Without it, Phlo uses PHLO_RUN_EVIDENCE_DB_URL.",
+        description="Database that stops a service request from being used twice. Without it, phlo uses PHLO_RUN_EVIDENCE_DB_URL.",
     )
     phlo_authentication_provider: str | None = Field(
         None,
@@ -108,12 +108,12 @@ class CoreProcessSettings(ProjectRootProcessSettings):
     phlo_authorization_mode: str | None = Field(
         None,
         validation_alias="PHLO_AUTHORIZATION_MODE",
-        description="Whether the API checks permissions. Wins over phlo.yaml. With optional, production runs without them, and Phlo warns once.",
+        description="Whether the API checks permissions. Wins over phlo.yaml. With optional, production runs without them, and phlo warns once.",
     )
     phlo_auth_dev_mode: bool | None = Field(
         None,
         validation_alias="PHLO_AUTH_DEV_MODE",
-        description="With 1, true or yes, signs everyone in as a fixed test user. Wins over phlo.yaml. Phlo warns loudly if you use it in production.",
+        description="With 1, true or yes, signs everyone in as a fixed test user. Wins over phlo.yaml. phlo warns loudly if you use it in production.",
     )
     phlo_auth_static_enabled: bool | None = Field(
         None,
@@ -198,7 +198,7 @@ class CoreProcessSettings(ProjectRootProcessSettings):
     phlo_auth_jwt_ca_file: str | None = Field(
         None,
         validation_alias="PHLO_AUTH_JWT_CA_FILE",
-        description="Certificate file to trust when Phlo talks to the sign-in service. Wins over phlo.yaml.",
+        description="Certificate file to trust when phlo talks to the sign-in service. Wins over phlo.yaml.",
     )
     phlo_auth_jwt_allow_insecure_http: bool | None = Field(
         None,
@@ -208,7 +208,7 @@ class CoreProcessSettings(ProjectRootProcessSettings):
     phlo_auth_subject: str | None = Field(
         None,
         validation_alias="PHLO_AUTH_SUBJECT",
-        description="Who you are when you use the phlo command. Without it, Phlo uses the service account or the development user.",
+        description="Who you are when you use the phlo command. Without it, phlo uses the service account or the development user.",
     )
     phlo_auth_type: str | None = Field(
         None,
@@ -243,7 +243,7 @@ class CoreProcessSettings(ProjectRootProcessSettings):
     phlo_operations_journal_dir: str | None = Field(
         None,
         validation_alias="PHLO_OPERATIONS_JOURNAL_DIR",
-        description="Folder where Phlo records maintenance and other operations. Without it, a folder in the project. Computers that start runs for the same stack must share one.",
+        description="Folder where phlo records maintenance and other operations. Without it, a folder in the project. Computers that start runs for the same stack must share one.",
     )
     phlo_trivy_cache_dir: str | None = Field(
         None,
@@ -253,7 +253,7 @@ class CoreProcessSettings(ProjectRootProcessSettings):
     phlo_dev_source: str | None = Field(
         None,
         validation_alias="PHLO_DEV_SOURCE",
-        description="Folder with a copy of Phlo's own code to run the services from, for people who work on Phlo.",
+        description="Folder with a copy of phlo's own code to run the services from, for people who work on phlo.",
     )
     phlo_audit_hmac_key: str | None = Field(
         None,
@@ -263,22 +263,22 @@ class CoreProcessSettings(ProjectRootProcessSettings):
     phlo_evidence_hmac_key: str | None = Field(
         None,
         validation_alias="PHLO_EVIDENCE_HMAC_KEY",
-        description="Secret key that seals evidence. Without it, Phlo uses PHLO_AUDIT_HMAC_KEY.",
+        description="Secret key that seals evidence. Without it, phlo uses PHLO_AUDIT_HMAC_KEY.",
     )
     phlo_signature_hmac_key: str | None = Field(
         None,
         validation_alias="PHLO_SIGNATURE_HMAC_KEY",
-        description="Secret key that seals electronic signatures. Without it, Phlo uses PHLO_AUDIT_HMAC_KEY.",
+        description="Secret key that seals electronic signatures. Without it, phlo uses PHLO_AUDIT_HMAC_KEY.",
     )
     phlo_data_product_state_store: str | None = Field(
         None,
         validation_alias="PHLO_DATA_PRODUCT_STATE_STORE",
-        description="Where Phlo keeps the state of data products. Without it, durable storage.",
+        description="Where phlo keeps the state of data products. Without it, durable storage.",
     )
     phlo_identity_authority_enabled: bool = Field(
         False,
         validation_alias="PHLO_IDENTITY_AUTHORITY_ENABLED",
-        description="With 1, Phlo keeps its own list of people, roles and service accounts, which an administrator changes in Observatory. In the stack, phlo-api has it on unless you set 0.",
+        description="With 1, phlo keeps its own list of people, roles and service accounts, which an administrator changes in Observatory. In the stack, phlo-api has it on unless you set 0.",
     )
     phlo_project_name: str | None = Field(
         None,
@@ -313,7 +313,7 @@ class CoreProcessSettings(ProjectRootProcessSettings):
     phlo_regulated_mode: str | None = Field(
         None,
         validation_alias="PHLO_REGULATED_MODE",
-        description="Removed in 0.19.0. Use PHLO_REGULATED. Phlo stops with an error if only this one is set.",
+        description="Removed in 0.19.0. Use PHLO_REGULATED. phlo stops with an error if only this one is set.",
     )
     phlo_service_credentials_file: str | None = Field(
         None,
@@ -348,7 +348,7 @@ class CoreProcessSettings(ProjectRootProcessSettings):
     phlo_registry_db_url: str | None = Field(
         None,
         validation_alias="PHLO_REGISTRY_DB_URL",
-        description="Database address of the schema registry. Without it, Phlo uses the lineage database, then Dagster's, then the project's own. A project without containers keeps the registry in .phlo/state/records.sqlite.",
+        description="Database address of the schema registry. Without it, phlo uses the lineage database, then Dagster's, then the project's own. A project without containers keeps the registry in .phlo/state/records.sqlite.",
     )
 
     @field_validator("phlo_auth_proxy_trusted_proxies", mode="before")
@@ -447,7 +447,7 @@ class RunEvidencePoolSettings(BaseSettings):
     max_connections: int = Field(
         10,
         validation_alias="PHLO_RUN_EVIDENCE_POOL_MAX",
-        description="The most connections that Phlo opens to the evidence database. At least 1.",
+        description="The most connections that phlo opens to the evidence database. At least 1.",
     )
 
     @field_validator("max_connections", mode="before")
@@ -468,7 +468,7 @@ class JwtTimingSettings(BaseSettings):
     phlo_auth_jwt_jwks_cache_ttl_seconds: int | None = Field(
         None,
         validation_alias="PHLO_AUTH_JWT_JWKS_CACHE_TTL_SECONDS",
-        description="How long Phlo keeps the sign-in service's public keys, in seconds. Wins over phlo.yaml. Without either, 300.",
+        description="How long phlo keeps the sign-in service's public keys, in seconds. Wins over phlo.yaml. Without either, 300.",
     )
     phlo_auth_jwt_refresh_min_interval_seconds: int | None = Field(
         None,

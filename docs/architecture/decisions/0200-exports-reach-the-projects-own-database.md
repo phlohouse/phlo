@@ -4,7 +4,7 @@
 
 Accepted (2026-12-27)
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Builds on [ADR 0119](0119-deliver-exports-to-named-destinations.md) and [ADR 0165](0165-finished-tables-in-postgres-with-generated-apis.md).
 - Applies to `exports.tables`, `deliver_to`, `ServingTarget`, phlo-postgres and phlo-postgrest.
 
@@ -19,7 +19,7 @@ An export to a `postgresql://` destination already worked with every query engin
 1. **A publish target may be an export destination.** One that implements `ServingTarget.export_target(name)` can be named in `to` and `deliver_to` without an entry in `phlo.yaml`. It returns the address, password and schema that work from where the export runs. Core knows no database by name.
 2. **An entry with the same name wins**, so a project can still point the name elsewhere.
 3. **The export stays an export.** The table is read through the selected query engine with its access policies, a write-audit-publish run holds the copy back until it is published, and the files stay in `.phlo/exports`.
-4. **In the project's own database, Phlo keeps its record of deliveries in the schema `phlo`**, using the new setting `ledger_schema`.
+4. **In the project's own database, phlo keeps its record of deliveries in the schema `phlo`**, using the new setting `ledger_schema`.
 5. **PostgREST follows the tables.** An event trigger in PostgreSQL tells it about new, changed and dropped tables, whoever makes them.
 
 ## Consequences

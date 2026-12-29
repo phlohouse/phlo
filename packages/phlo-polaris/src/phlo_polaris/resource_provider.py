@@ -1,9 +1,9 @@
-"""Capability provider for the Polaris catalog.
+"""Capability provider for the Polaris catalogue.
 
-Registers Polaris as a snapshot-promotion catalog capability, plus its client
-resource, catalog scanner, security readiness inspector, and backup
+Registers Polaris as a snapshot-promotion catalogue capability, plus its client
+resource, catalogue scanner, security readiness inspector, and backup
 contributor. Polaris deliberately advertises ``supports_refs=False``: it is a
-snapshot-promotion catalog, not a branch/merge versioned catalog.
+snapshot-promotion catalogue, not a branch/merge versioned catalogue.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ class PolarisResourceProvider(ResourceProviderPlugin):
             name="polaris",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="Apache Polaris catalog with snapshot-based WAP promotion",
+            description="Apache Polaris catalogue with write-audit-publish on snapshots",
         )
 
     def get_resources(self) -> list[ResourceSpec]:
@@ -46,7 +46,7 @@ class PolarisResourceProvider(ResourceProviderPlugin):
         return [ResourceSpec(name="polaris", resource=PolarisResource())]
 
     def get_catalogs(self) -> list[CatalogSpec]:
-        """Expose Polaris as a snapshot-promotion catalog capability."""
+        """Expose Polaris as a snapshot-promotion catalogue capability."""
         support = CapabilitySupport(
             supports_refs=False,
             supports_snapshots=True,

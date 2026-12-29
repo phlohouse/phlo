@@ -418,7 +418,7 @@ def enable_alerts(config: golden.RunConfig) -> None:
 def alert_delivery(config: golden.RunConfig) -> dict[str, object]:
     """Deliver a test alert and a real failed-check alert to a webhook.
 
-    Runs while the stack's containers can still write the lake (before the
+    Runs while the stack's containers can still write the lakehouse (before the
     maintenance step points Nessie's S3 endpoint at the host). The receiver
     stays up for the rest of the run, so the OpenBao step can prove the same
     URL is read back from OpenBao.

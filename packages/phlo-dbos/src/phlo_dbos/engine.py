@@ -761,7 +761,7 @@ def _stop_if_asked(session: Session, requested: list[int]) -> None:
 
 
 def _stage(session: Session, launch: Mapping[str, Any], requested: list[int]) -> str | None:
-    """With Write-Audit-Publish, give the launch its staging ref; returns why it has none."""
+    """With write-audit-publish, give the launch its staging ref; returns why it has none."""
     if not (wap.enabled() or wap.WAP_RUN_ID_TAG in session.plan["tags"]):
         return None
     settled = -math.inf
@@ -789,7 +789,7 @@ def _stage(session: Session, launch: Mapping[str, Any], requested: list[int]) ->
         logger.exception("dbos_wap_stage_failed", launch_id=session.launch_id)
         with suppress(Exception):
             wap.could_not_stage(launch, error)
-        return f"Write-Audit-Publish could not stage this launch, so nothing ran: {error}"
+        return f"write-audit-publish could not stage this launch, so nothing ran: {error}"
     session.emit("wap_staged", ref=session.plan["tags"][wap.WAP_BRANCH_TAG])
     return None
 

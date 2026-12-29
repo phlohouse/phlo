@@ -1,6 +1,6 @@
 """Tools that are only a package: adding one gives the project its package, and nothing runs for it.
 
-Fivetran is one: Phlo's pipelines do its work. The registry has the ``tool`` block of such
+Fivetran is one: phlo's pipelines do its work. The registry has the ``tool`` block of such
 a package, with ``only_package``. It has no service whose manifest could.
 """
 

@@ -3,7 +3,7 @@
 ``python -m phlo_api.native`` is the ``phlo-api`` service's native command. The API listens
 on loopback, and on a socket in ``.phlo/api-socket``, by which a tool in a container reaches
 it. Loopback takes whoever is at this computer for its user, and a container is not at this
-computer: what comes in by the socket needs a token that Phlo gave out, such as that of a tool that reads
+computer: what comes in by the socket needs a token that phlo gave out, such as that of a tool that reads
 tables (``PHLO_API_READER_<TOOL>``) or of a service account. It can do what that token may.
 While ``phlo share`` gives the project an address, loopback takes nobody for its user either:
 see :mod:`phlo_api.shared`.
@@ -49,7 +49,7 @@ def tokens_only_by_socket(app: Any) -> Any:
             if known is not None:
                 await app(scope, receive, send)
                 return
-            said = {"code": "unauthorized", "message": "This takes a token of Phlo's API."}
+            said = {"code": "unauthorized", "message": "This takes a token of phlo's API."}
             refusal = JSONResponse({"error": said}, status_code=401)
         await refusal(scope, receive, send)
 

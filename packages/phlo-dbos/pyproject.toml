@@ -11,7 +11,7 @@ dependencies = [
     "dbos>=3.9.0,<4",
     "sqlalchemy>=2.0.38",
 ]
-description = "DBOS orchestrator for Phlo: durable runs, schedules and recovery without a server or Docker"
+description = "DBOS orchestrator for phlo: durable runs, schedules and recovery without a server or Docker"
 name = "phlo-dbos"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -20,7 +20,7 @@ version = "0.1.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.cli"]
 dbos = "phlo_dbos.cli_plugin:DbosCliPlugin"

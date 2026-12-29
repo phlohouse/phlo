@@ -33,7 +33,7 @@ host_identity:
 # Exports telemetry to whichever collector the stack runs, when it runs one.
 client_of: [telemetry]
 
-# Loading definitions needs run storage only, not the catalog or query engine,
+# Loading definitions needs run storage only, not the catalogue or query engine,
 # so the code server starts while they do (the daemon waits for them).
 depends_on:
   - postgres
@@ -95,7 +95,7 @@ compose:
     AWS_ACCESS_KEY_ID: ${DAGSTER_MINIO_ACCESS_KEY:-{{object_store.access_key?}}}
     AWS_REGION: "{{object_store.region?}}"
     AWS_S3_ENDPOINT: "{{object_store.endpoint}}"
-    # Read by the Trino and Nessie adapters when they create catalogs.
+    # Read by the Trino and Nessie adapters when they create catalogues.
     S3_ENDPOINT: "{{object_store.endpoint}}"
     S3_PATH_STYLE_ACCESS: ${S3_PATH_STYLE_ACCESS:-{{object_store.path_style?}}}
     ICEBERG_S3_ACCESS_KEY: ${DAGSTER_MINIO_ACCESS_KEY:-{{object_store.access_key?}}}

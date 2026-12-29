@@ -1,6 +1,6 @@
 # Tested size
 
-This is how much work Phlo is tested to handle on one computer. The project calls it the scale envelope. It is part of the support boundary: a deployment inside the envelope, on at least the documented host, is one the project checks every night. A larger deployment may work, but nothing tests it.
+This is how much work phlo is tested to handle on one computer. The project calls it the scale envelope. It is part of the support boundary: a deployment inside the envelope, on at least the documented host, is one the project checks every night. A larger deployment may work, but nothing tests it.
 
 The envelope, its workload sizes and its budgets live in [`scale-envelope.json`](../../scripts/benchmarks/scale-envelope.json). The benchmark that enforces them is [`scale_envelope.py`](../../scripts/benchmarks/scale_envelope.py).
 
@@ -52,4 +52,4 @@ It scaffolds a fresh project with `phlo init` in `~/tmp/phlo-scale-envelope`, st
 
 ## Changing the envelope
 
-Raise a workload size or lower a budget when Phlo is measured to handle more. Lower a size or raise a budget only with the measurement that shows why, because either one narrows what the project promises. The test in `tests/scripts/test_scale_benchmark.py` keeps this page and the JSON file in step.
+Raise a workload size or lower a budget when phlo is measured to handle more. Lower a size or raise a budget only with the measurement that shows why, because either one narrows what the project promises. The test in `tests/scripts/test_scale_benchmark.py` keeps this page and the JSON file in step.

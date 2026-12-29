@@ -1,6 +1,6 @@
 # phlo-delta
 
-Delta Lake table-store integration for Phlo.
+Delta Lake table-store integration for phlo.
 
 ## Description
 
@@ -11,7 +11,7 @@ Provides Delta Lake table-store resources using the `deltalake` (delta-rs) Pytho
 ```bash
 uv add phlo-delta
 # or
-phlo plugin install delta
+phlo packages install delta
 ```
 
 ## Configuration

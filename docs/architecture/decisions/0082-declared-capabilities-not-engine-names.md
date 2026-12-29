@@ -4,12 +4,12 @@
 
 Accepted (2026-12-03).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Builds on ADR 0033 (hook-based capability plugins) and ADR 0076 (provider-generated service files).
 
 ## Context
 
-Phlo is plug and play: any engine or service that can support a feature should get it, and swapping one provider for another should be a selection change. An audit found shared code that still asked *which* component it was talking to: schema contracts and full refresh checked for `dlt` and `dbt` asset kinds, and service manifests named `minio`, `nessie` and `trino` in `depends_on` and connection strings. RustFS could be installed but nothing used it, and Sling, Airbyte, Kafka and Phlo Transform assets were invisible to contracts.
+phlo is plug and play: any engine or service that can support a feature should get it, and swapping one provider for another should be a selection change. An audit found shared code that still asked *which* component it was talking to: schema contracts and full refresh checked for `dlt` and `dbt` asset kinds, and service manifests named `minio`, `nessie` and `trino` in `depends_on` and connection strings. RustFS could be installed but nothing used it, and Sling, Airbyte, Kafka and phlo-transform assets were invisible to contracts.
 
 ## Decision
 

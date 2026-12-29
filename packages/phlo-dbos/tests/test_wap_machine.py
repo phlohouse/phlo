@@ -1,6 +1,6 @@
 """Any order of staged launches, stops, approvals and lost answers, against a model.
 
-The launches, their promotion and the cleanup are phlo's own. Only the catalog is small: refs
+The launches, their promotion and the cleanup are phlo's own. Only the catalogue is small: refs
 that point at commits, moved with a compare-and-swap, as Nessie moves them. Whatever happened
 before, main holds exactly what was built, checked and approved, each load once and whole.
 """

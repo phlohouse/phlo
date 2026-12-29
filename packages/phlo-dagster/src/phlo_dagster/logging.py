@@ -1,4 +1,4 @@
-"""Dagster-aware logging helpers for Phlo assets.
+"""Dagster-aware logging helpers for phlo assets.
 
 This module provides structured logging utilities that integrate with
 Dagster's execution context. It extracts correlation fields from Dagster
@@ -8,7 +8,7 @@ Features:
     - Correlation field extraction: run_id, asset_key, job_name, partition_key
     - Context-aware logger binding
     - Automatic start/end logging decorator
-    - Integration with Phlo's structured logging system
+    - Integration with phlo's structured logging system
     - Context binding and cleanup for log correlation
 
 Dagster Context Support:

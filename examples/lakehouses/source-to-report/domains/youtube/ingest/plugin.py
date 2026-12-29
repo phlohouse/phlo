@@ -1,4 +1,4 @@
-"""Register the pack's report asset with Phlo's asset discovery."""
+"""Register the pack's report asset with phlo's asset discovery."""
 
 from __future__ import annotations
 

@@ -20,7 +20,7 @@ from phlo.infrastructure.container_backend import ContainerRuntimeUnavailable
 def test_a_phlo_error_is_shown_without_a_traceback(monkeypatch, capsys):
     def refuse():
         raise PhloConfigError(
-            message="WAP materialization requires a catalog with refs",
+            message="WAP materialization requires a catalogue with refs",
             suggestions=["Set wap.enabled: false in phlo.yaml"],
         )
 
@@ -60,7 +60,7 @@ def test_a_reader_that_stops_early_gets_no_traceback():
     assert done.stdout == '{\n  "data"' and "Traceback" not in done.stderr
 
 
-@pytest.mark.parametrize("below", [("test",), ("backup", "list"), ("plugin", "list")])
+@pytest.mark.parametrize("below", [("test",), ("backup", "list"), ("packages", "list")])
 def test_a_command_inside_a_project_names_the_projects_folder(tmp_path, monkeypatch, below):
     (tmp_path / "phlo.yaml").write_text("name: shop\n")
     (tmp_path / "domains").mkdir()

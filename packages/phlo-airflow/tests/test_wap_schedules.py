@@ -1,4 +1,4 @@
-"""Cron and watch on Airflow under Write-Audit-Publish: one prepared batch per trigger."""
+"""Cron and watch on Airflow under write-audit-publish: one prepared batch per trigger."""
 
 from __future__ import annotations
 
@@ -326,7 +326,7 @@ def test_a_request_started_twice_launches_once(launches, monkeypatch, tmp_path):
         "phlo.orchestrators.wap.launch.write_wap_report",
         lambda logical, **fields: written.setdefault(logical, fields),
     )
-    with pytest.raises(AirflowFailException, match="No Write-Audit-Publish request is queued"):
+    with pytest.raises(AirflowFailException, match="No write-audit-publish request is queued"):
         wap_schedules.start_request(specs, dag_ids, **_request_context("request-unknown"))
     assert len(launches) == 1
     # Nothing else would give the vanished request an outcome.
@@ -359,18 +359,18 @@ def test_a_request_that_fails_to_prepare_ends_rejected(launches, monkeypatch, tm
     )
 
     def start_batch(assets, **kwargs):
-        raise RuntimeError("catalog unavailable")
+        raise RuntimeError("catalogue unavailable")
 
     monkeypatch.setattr(wap, "start_batch", start_batch)
     queue = WapLaunchQueue(tmp_path)
     queued = request_launch(queue, assets=["orders"], requested_by="a", request_id="k")
-    with pytest.raises(RuntimeError, match="catalog unavailable"):
+    with pytest.raises(RuntimeError, match="catalogue unavailable"):
         wap_schedules.start_request(
             [_orders_spec()], {"orders": "phlo_orders"}, **_request_context(queued.logical_run_id)
         )
     fields = written[queued.logical_run_id]
     assert (fields["status"], fields["failure_reason"]) == ("launch_rejected", "launch_failed")
-    assert "catalog unavailable" in fields["launch_error"]
+    assert "catalogue unavailable" in fields["launch_error"]
     assert queue.get(queued.logical_run_id) is None
 
 
@@ -523,7 +523,7 @@ def test_a_request_run_naming_another_kind_of_launch_leaves_it_alone(tmp_path, m
     )
     queue = WapLaunchQueue(tmp_path)
     queue.enqueue("cron-abc", ["orders"], {"kind": "cron"})
-    with pytest.raises(AirflowFailException, match="No Write-Audit-Publish request"):
+    with pytest.raises(AirflowFailException, match="No write-audit-publish request"):
         wap_schedules.start_request(
             [_orders_spec()], {"orders": "phlo_orders"}, **_request_context("cron-abc")
         )

@@ -1,8 +1,8 @@
-"""Phlo Prometheus monitoring package.
+"""phlo Prometheus monitoring package.
 
-Provides Prometheus service integration for the Phlo data platform, enabling
+Provides Prometheus service integration for the phlo data platform, enabling
 metrics collection and monitoring. The package is loaded automatically by the
-Phlo plugin system::
+phlo plugin system::
 
     from phlo.plugins import load_plugin
     plugin = load_plugin("prometheus")

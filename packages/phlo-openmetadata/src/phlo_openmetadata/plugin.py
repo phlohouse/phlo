@@ -1,8 +1,8 @@
 """OpenMetadata service plugin.
 
-Provides OpenMetadata as a managed service within the Phlo plugin framework.
+Provides OpenMetadata as a managed service within the phlo plugin framework.
 This plugin exposes service configuration and metadata for the OpenMetadata
-data catalog and governance platform.
+data catalogue and governance platform.
 
 Example:
     >>> from phlo_openmetadata.plugin import OpenMetadataServicePlugin
@@ -32,8 +32,8 @@ def get_pipeline_wizard_contributions() -> list[PipelineWizardContribution]:
             id="openmetadata.catalog",
             package="phlo-openmetadata",
             stage="publish",
-            label="OpenMetadata catalog",
-            description="Create catalog metadata for generated tables, owners, tags, and lineage handoff.",
+            label="OpenMetadata catalogue",
+            description="Create catalogue metadata for generated tables, owners, tags, and lineage handoff.",
             required_capabilities=["metadata_catalog"],
             fields=[
                 PipelineWizardField(
@@ -48,13 +48,13 @@ def get_pipeline_wizard_contributions() -> list[PipelineWizardContribution]:
                     label="Database",
                     required=True,
                     default="warehouse",
-                    description="Catalog database name.",
+                    description="Catalogue database name.",
                 ),
                 PipelineWizardField(
                     name="schema",
                     label="Schema",
                     required=True,
-                    description="Catalog schema or namespace.",
+                    description="Catalogue schema or namespace.",
                 ),
                 PipelineWizardField(
                     name="owner",
@@ -74,7 +74,7 @@ def get_pipeline_wizard_contributions() -> list[PipelineWizardContribution]:
                     label="Description",
                     field_type="textarea",
                     required=False,
-                    description="Human-readable catalog description.",
+                    description="Human-readable catalogue description.",
                 ),
             ],
             modes={PipelineContributionMode.PROPOSAL, PipelineContributionMode.APPLY},
@@ -88,7 +88,7 @@ OpenMetadataServicePlugin = service_plugin_class(
     name="openmetadata",
     version="0.1.0",
     plugin_api=">=1.0,<2",
-    description="OpenMetadata data catalog and governance",
-    author="Phlo Team",
+    description="OpenMetadata data catalogue and governance",
+    author="phlo Team",
     tags=["catalog", "governance", "metadata"],
 )

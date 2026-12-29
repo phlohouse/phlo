@@ -181,9 +181,9 @@ def _discover_services() -> dict[str, ServiceDefinition]:
     except Exception as exc:
         logger.error("services_list_discovery_failed", exc_info=True)
         raise user_error(
-            "Failed to discover services. Verify service plugins are installed.",
+            "Failed to discover services. Check that the packages are installed.",
             reason_code="plugin_discovery_failed",
-            run="phlo plugin list",
+            run="phlo packages list",
         ) from exc
 
 

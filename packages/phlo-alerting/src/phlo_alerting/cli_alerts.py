@@ -1,7 +1,7 @@
 """CLI commands for alert management.
 
 This module provides the Click command implementations for managing
-alerts through the Phlo CLI. It includes commands for testing alert
+alerts through the phlo CLI. It includes commands for testing alert
 configuration, listing destinations, and checking system status.
 
 Commands:
@@ -65,7 +65,7 @@ def _project_destinations():
 def alerts_group():
     """Alert management and configuration.
 
-    Command group for managing Phlo alert destinations and testing
+    Command group for managing phlo alert destinations and testing
     configuration. Supports Slack, PagerDuty, and Email destinations.
 
     Examples:
@@ -128,7 +128,7 @@ def test_alerts(severity: str, destination: str | None, output_json: bool) -> No
                     AlertEvent(
                         kind="test",
                         key="test",
-                        title="Phlo test alert",
+                        title="phlo test alert",
                         message="This is a test alert from `phlo alerts test`. Alerts are working.",
                         severity=cast(AlertSeverityName, severity),
                     )
@@ -158,8 +158,8 @@ def test_alerts(severity: str, destination: str | None, output_json: bool) -> No
 
     # Create test alert
     alert = Alert(
-        title="Phlo Test Alert",
-        message="This is a test alert from the Phlo CLI. If you see this, alerts are working!",
+        title="phlo Test Alert",
+        message="This is a test alert from the phlo CLI. If you see this, alerts are working!",
         severity=AlertSeverity(severity),
         asset_name="phlo_test",
         run_id="test_run_123",

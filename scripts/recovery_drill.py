@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run an isolated Phlo backup, total-loss and restore drill.
+"""Run an isolated phlo backup, total-loss and restore drill.
 
 The drill builds a small phlo-shaped project (Postgres, MinIO and Nessie with
 generated credentials and a project state directory), writes an Iceberg table,
@@ -100,7 +100,7 @@ def compose_yaml(stack: Stack) -> str:
     """Render the compose file defining Postgres, MinIO, and Nessie on a shared network.
 
     Credentials come from the project's secrets env file, as in a generated
-    Phlo project, so a restore must bring the matching secrets back with the data.
+    phlo project, so a restore must bring the matching secrets back with the data.
     """
     return f"""name: {stack.project}
 services:
@@ -302,7 +302,7 @@ def mc(
 
 
 def prepare_bucket(stack: Stack, probe: Path, key: str) -> None:
-    """Create the lake bucket and copy the probe file into it under key."""
+    """Create the lakehouse bucket and copy the probe file into it under key."""
     mc(
         stack,
         f"mc mb --ignore-existing lake/lake >/dev/null && mc cp /probe/{probe.name} lake/lake/{key} >/dev/null",
@@ -311,7 +311,7 @@ def prepare_bucket(stack: Stack, probe: Path, key: str) -> None:
 
 
 def object_checksum(stack: Stack, key: str) -> str:
-    """Return the sha256 hex digest of the lake object stored under key."""
+    """Return the sha256 hex digest of the lakehouse object stored under key."""
     return mc(stack, f"mc cat lake/lake/{key} | sha256sum").stdout.decode().split()[0]
 
 
@@ -475,7 +475,7 @@ def verify_fixture(
 
 
 def verify_evidence(store: Any, fixture: dict[str, Any]) -> None:
-    """Assert the stored pipeline run, resources, and catalog changes match the fixture."""
+    """Assert the stored pipeline run, resources, and catalogue changes match the fixture."""
     project_id, run_id, snapshot_id = fixture["project_id"], "fixture", fixture["snapshot_id"]
     run_evidence = store.get_run(project_id, run_id)
     if (
@@ -632,7 +632,7 @@ def drill(root: Path, *, keep_artifacts: bool = False) -> dict[str, float]:
 def main() -> int:
     """Parse CLI arguments, run the drill, and return the process exit code."""
     parser = argparse.ArgumentParser(
-        description="Run an isolated Phlo backup and recovery continuity drill."
+        description="Run an isolated phlo backup and recovery continuity drill."
     )
     parser.add_argument(
         "--root",

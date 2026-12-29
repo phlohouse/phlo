@@ -4,7 +4,7 @@
 
 Accepted (2026-12-05).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Builds on ADR 0070 (phlo upgrade), ADR 0074 (PostgreSQL major and Nessie upgrades) and ADR 0082 (declared capabilities).
 
 ## Context

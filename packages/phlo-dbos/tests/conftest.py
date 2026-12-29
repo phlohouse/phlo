@@ -270,7 +270,7 @@ class Branches:
             if trouble != "request lost":
                 self.heads[target] = self.heads[source]
             if trouble is not None:
-                raise ConnectionError(f"the catalog went away: {trouble}")
+                raise ConnectionError(f"the catalogue went away: {trouble}")
             return True
 
     def _history(self, commit):
@@ -320,13 +320,13 @@ def _only_catalog(catalog: Any, support: CapabilitySupport) -> Callable[..., Any
 
 @pytest.fixture
 def only_catalog() -> Callable[..., Any]:
-    """Makes a capability lookup that finds one catalog and nothing else."""
+    """Makes a capability lookup that finds one catalogue and nothing else."""
     return _only_catalog
 
 
 @pytest.fixture
 def lake_of(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[Shop], Branches]]:
-    """Turns Write-Audit-Publish on for a shop and returns its catalog."""
+    """Turns write-audit-publish on for a shop and returns its catalogue."""
     registry = get_capability_registry()
 
     def turn_on(shop: Shop) -> Branches:

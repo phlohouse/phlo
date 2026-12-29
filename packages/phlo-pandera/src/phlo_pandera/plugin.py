@@ -1,7 +1,7 @@
 """Pandera quality provider plugin.
 
 This module implements the PanderaQualityProvider plugin class that integrates
-the Phlo Quality Framework with Phlo's plugin system. The provider exposes:
+the phlo quality framework with phlo's plugin system. The provider exposes:
 
 1. **Decorator**: The ``@phlo_pandera`` decorator for declarative quality checks
 2. **Check Classes**: All built-in quality check implementations
@@ -9,7 +9,7 @@ the Phlo Quality Framework with Phlo's plugin system. The provider exposes:
 4. **Reconciliation Checks**: Cross-table validation checks
 
 The plugin is registered via the ``phlo.quality_providers`` entry point and is
-discovered automatically by Phlo's plugin system.
+discovered automatically by phlo's plugin system.
 
 Example:
     The plugin is typically not used directly. Instead, users interact with
@@ -162,13 +162,13 @@ class PanderaQualityProvider(QualityProviderPlugin):
         )
         return [EvidenceProfileContributionSpec(name="pandera.check", provider=contribution)]
 
-    """Pandera-based quality provider for Phlo.
+    """Pandera-based quality provider for phlo.
 
-    This plugin class integrates the Phlo Quality Framework with Phlo's plugin
+    This plugin class integrates the phlo quality framework with phlo's plugin
     system. It provides access to all quality check classes, the ``@phlo_pandera``
     decorator, schema extraction, and reconciliation checks.
 
-    The plugin is automatically discovered by Phlo's plugin system via the
+    The plugin is automatically discovered by phlo's plugin system via the
     ``phlo.quality_providers`` entry point.
 
     Example:
@@ -286,7 +286,7 @@ class PanderaQualityProvider(QualityProviderPlugin):
         return [SchemaDiscoverySpec(name="pandera", provider=PanderaSchemaDiscoveryProvider())]
 
     def get_schema_base_import(self) -> tuple[str, str]:
-        """Return the Phlo schema base class used by generated project schemas."""
+        """Return the phlo schema base class used by generated project schemas."""
         return ("phlo_pandera.schemas", "PhloSchema")
 
     def render_schema_field(
@@ -443,7 +443,7 @@ class PanderaSchemaDiscoveryProvider:
     """Discover and normalize Pandera schemas for schema migration commands."""
 
     def extract(self, native_schema: Any) -> Any:
-        """Extract and normalize a Pandera schema into Phlo's schema form."""
+        """Extract and normalize a Pandera schema into phlo's schema form."""
         from phlo_pandera.schema_extractor import PanderaSchemaExtractor
 
         return PanderaSchemaExtractor().extract(native_schema)

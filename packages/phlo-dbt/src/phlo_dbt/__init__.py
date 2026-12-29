@@ -1,6 +1,6 @@
-"""Phlo dbt integration package.
+"""phlo dbt integration package.
 
-This package provides dbt integration for the Phlo data platform, including:
+This package provides dbt integration for the phlo data platform, including:
 - Asset specification generation from dbt manifests
 - Runtime configuration management for dbt profiles
 - Project scaffolding utilities

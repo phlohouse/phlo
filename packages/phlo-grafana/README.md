@@ -1,6 +1,6 @@
 # phlo-grafana
 
-Grafana visualization service for Phlo.
+Grafana visualization service for phlo.
 
 ## Description
 

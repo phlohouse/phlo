@@ -731,7 +731,7 @@ def test_catalog_providers_refuse_unprovable_automatic_review(monkeypatch):
     polaris = PolarisSnapshotPromotionCatalog(
         store=store, table_opener=lambda _name: pytest.fail("table mutation")
     )
-    with pytest.raises(IndependentReviewRequired, match="retain the candidates"):
+    with pytest.raises(IndependentReviewRequired, match="keep the private copies"):
         polaris.promote_candidates(namespace="pipeline-run-one", release_id="one")
     _settings(second_gold_reviewer=False)
     assert not nessie.merge_branch("pipeline-run-one")
@@ -799,7 +799,7 @@ def test_wap_review_required_is_actionable_and_retained_past_cleanup(
     catalog.get_branch_hash.return_value = "head"
     if race:
         catalog.merge_branch.side_effect = IndependentReviewRequired(
-            "Independent review is required; retain this branch."
+            "Independent review is required; keep the private copy."
         )
     monkeypatch.setattr(wap_sensors, "_load_wap_catalog", lambda: catalog)
     monkeypatch.setattr(
@@ -822,7 +822,7 @@ def test_wap_review_required_is_actionable_and_retained_past_cleanup(
     assert report["status"] == "promotion_blocked"
     assert report["failure_reason"] == "independent_gold_review_required"
     assert report["review_required"] is True
-    assert "retain" in report["review_message"].lower()
+    assert "keep the private copy" in report["review_message"].lower()
     assert report.get("merge_state") != "merge_started"
     assert catalog.merge_branch.call_count == int(race)
     catalog.promote_candidates.assert_not_called()
@@ -851,7 +851,7 @@ def test_wap_review_required_is_actionable_and_retained_past_cleanup(
         catalog.merge_branch.assert_called_with(
             source=branch,
             target="main",
-            message="Publish validated WAP run one: all required quality checks passed.",
+            message="Put WAP run one live: all required quality checks passed.",
             expected_target_hash="head",
             expected_source_hash="head",
             commit_meta=ANY,
@@ -859,7 +859,7 @@ def test_wap_review_required_is_actionable_and_retained_past_cleanup(
         report = wap_sensors._evidence().read_report("one")
         assert report["status"] == "promoted"
         assert report["publication_reason"] == (
-            "Publish validated WAP run one: all required quality checks passed."
+            "Put WAP run one live: all required quality checks passed."
         )
         assert "review_required" not in report
         assert "review_message" not in report

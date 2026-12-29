@@ -1,4 +1,4 @@
-"""Submit a prepared Write-Audit-Publish launch to Dagster.
+"""Submit a prepared write-audit-publish launch to Dagster.
 
 The launch itself (staging ref, manifests, reports) is orchestrator-neutral and
 lives in :mod:`phlo.orchestrators.wap.launch`.

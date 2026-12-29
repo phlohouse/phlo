@@ -17,7 +17,7 @@ Supported type mappings:
     - Decimal -> decimal128(38, 9), or the precision and scale set on the field
 
 The conversion automatically appends the standard metadata columns for DLT and
-Phlo traceability: ``_dlt_load_id``, ``_dlt_id``, ``_phlo_ingested_at``,
+phlo traceability: ``_dlt_load_id``, ``_dlt_id``, ``_phlo_ingested_at``,
 ``_phlo_row_id``, ``_phlo_partition_date``, and ``_phlo_run_id``.
 
 Example:
@@ -78,7 +78,7 @@ def pandera_to_arrow(
 
     Maps column annotations through :func:`_map_type`, preserves nullability
     from the instantiated Pandera schema, and optionally appends the reserved
-    DLT and Phlo metadata columns.
+    DLT and phlo metadata columns.
     """
     try:
         annotations = column_annotations(pandera_schema)

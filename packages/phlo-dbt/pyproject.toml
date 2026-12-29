@@ -12,7 +12,7 @@ dependencies = [
     "dbt-trino>=1.9.3",
     "dbt-postgres>=1.9.1",
 ]
-description = "dbt integration capability plugin for Phlo"
+description = "dbt for phlo"
 name = "phlo-dbt"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -21,7 +21,7 @@ version = "0.19.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.assets"]
 dbt = "phlo_dbt.plugin:DbtAssetProvider"
@@ -45,7 +45,7 @@ quality = ["phlo-pandera>=0.1.0"]
 
 [project.readme]
 content-type = "text/plain"
-text = "dbt integration capability plugin for Phlo."
+text = "dbt for phlo."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

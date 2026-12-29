@@ -108,7 +108,7 @@ class HookBus:
     def _ordered_hooks(self) -> list[RegisteredHook]:
         """The hooks to call now, in order.
 
-        A run on a private copy of the lake reaches only the hooks that declare
+        A run on a private copy of the lakehouse reaches only the hooks that declare
         they record and do nothing else.
         """
         from phlo.config.process import get_process_settings

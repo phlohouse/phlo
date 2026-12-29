@@ -70,7 +70,7 @@ def _stable_id(*parts: str) -> str:
 
 
 class CoreRunEvidenceHookProvider:
-    """Persist the provider-neutral lifecycle events already emitted by Phlo."""
+    """Persist the provider-neutral lifecycle events already emitted by phlo."""
 
     def __init__(self, store: _SqlRunEvidenceStore | None = None) -> None:
         self._store = store
@@ -404,7 +404,7 @@ def _catalog_change_for_event(
     values.setdefault("attempt", event.correlation.attempt)
     values["resource_ref"] = _resource_ref_from_mapping(values.get("resource_identity"), project_id)
     if values["resource_ref"] is None:
-        raise ValueError("catalog change requires canonical project-scoped resource_identity")
+        raise ValueError("catalogue change requires canonical project-scoped resource_identity")
     allowed = {
         "project_id",
         "run_id",

@@ -4,7 +4,7 @@
 
 ### Changed
 - phlo: enabling one object store by name in `services.enabled` puts it in place of the bundled MinIO, so `services.disabled: [minio]` is no longer needed, and commands on the host use that store too
-- phlo-ducklake: `DUCKLAKE_S3_ACCESS_KEY_ID` and `DUCKLAKE_S3_SECRET_ACCESS_KEY` are read as a pair. With only one set, the lake is refused rather than completing it from the project's `S3_*` secrets
+- phlo-ducklake: `DUCKLAKE_S3_ACCESS_KEY_ID` and `DUCKLAKE_S3_SECRET_ACCESS_KEY` are read as a pair. With only one set, the lakehouse is refused rather than completing it from the project's `S3_*` secrets
 
 ### Fixed
 - phlo: a native service's `dev.environment` can now read project values and secrets (`${NAME}`), and a value its environment, command or health check needs but cannot find stops that service's start instead of failing with a traceback. `${NAME:?why}` also refuses an empty value, and an empty value takes the `${NAME:-default}` default, as in Compose

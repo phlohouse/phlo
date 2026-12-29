@@ -1,7 +1,7 @@
 """Observatory extension for Dagster lineage UI.
 
 This module provides an ObservatoryExtensionPlugin that exposes Dagster
-asset information to Phlo's Observatory web UI. It registers the extension
+asset information to phlo's Observatory web UI. It registers the extension
 with the Observatory plugin system and provides static assets for the
 Dagster lineage view.
 
@@ -59,7 +59,7 @@ class DagsterObservatoryExtension(ObservatoryExtensionPlugin):
             name="dagster",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="Observatory UI extension for Dagster lineage",
+            description="Adds Dagster's lineage to Observatory",
         )
 
     @property

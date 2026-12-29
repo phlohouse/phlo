@@ -282,7 +282,7 @@ def test_cli_docs_resource_includes_unloaded_builtin_commands(monkeypatch) -> No
 
     assert "`phlo doctor`" in rendered
     assert "`phlo services`" in rendered
-    assert "Manage Phlo infrastructure services" in rendered
+    assert "Add tools, and start, stop and look at the project" in rendered
 
 
 def test_package_docs_resource_reads_matching_section(tmp_path, monkeypatch) -> None:

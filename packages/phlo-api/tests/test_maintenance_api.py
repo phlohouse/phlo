@@ -191,7 +191,7 @@ def test_resolve_maintenance_read_model_requires_selection_when_ambiguous(monkey
         "maintenance_read_model", MaintenanceReadModelSpec(name="custom", provider=object())
     )
 
-    with pytest.raises(RuntimeError, match="Multiple maintenance_read_model providers"):
+    with pytest.raises(RuntimeError, match="Multiple maintenance_read_model packages"):
         maintenance._resolve_maintenance_read_model()
 
     clear_all_capabilities()

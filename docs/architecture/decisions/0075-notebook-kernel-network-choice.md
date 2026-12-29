@@ -6,7 +6,7 @@ Accepted (2026-12-03). Amends the notebook kernel isolation introduced with
 Observatory notebooks (the `phlo-notebook-kernels` service), whose "no weaker
 mode" rule is replaced by three explicit modes. The default is unchanged.
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 
@@ -16,7 +16,7 @@ connection from kernel users, probed that at startup and refused to start
 otherwise: "There is no weaker mode." That is the right default for notebooks
 that run other people's code. It also meant a project that wanted a Python cell
 to read from MinIO directly, or to call an external API, had no supported way
-to say so. Phlo is a framework; hardening is opt-in and an explicit choice is
+to say so. phlo is a framework; hardening is opt-in and an explicit choice is
 warned about, not refused.
 
 ## Decision

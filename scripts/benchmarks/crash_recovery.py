@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Kill Phlo's services mid-write and mid-publish on a live stack and check the data.
+"""Kill phlo's services mid-write and mid-publish on a live stack and check the data.
 
 The crash test scaffolds a fresh ``phlo init`` project, writes a generated
 daily ingestion asset into it, starts the project's own stack and then, one
 scenario at a time, kills a service at a key point:
 
-- the orchestrator, the catalog, the object store or the query engine while
+- the orchestrator, the catalogue, the object store or the query engine while
   an ingestion writes straight to its table;
-- the orchestrator or the object store while a Write-Audit-Publish (WAP)
+- the orchestrator or the object store while a write-audit-publish (WAP)
   run writes its audit branch;
-- the orchestrator, the catalog, the object store or the query engine while
+- the orchestrator, the catalogue, the object store or the query engine while
   the promotion sensor publishes an audited branch;
 - every service while a run is held for approval, then the orchestrator
   while the approved candidate is published.
@@ -252,7 +252,7 @@ def write_workload(project_dir: Path, rows: int) -> None:
 
 
 def wap_config(location: str, repository: str) -> str:
-    """Return the phlo.yaml block that turns on Write-Audit-Publish."""
+    """Return the phlo.yaml block that turns on write-audit-publish."""
     return (
         "\nwap:\n"
         "  enabled: true\n"
@@ -300,7 +300,7 @@ def _now() -> float:
 
 
 class Stack:
-    """A golden-path project under test: its containers, CLI, catalog and reports."""
+    """A golden-path project under test: its containers, CLI, catalogue and reports."""
 
     def __init__(self, run: Any) -> None:
         self.run = run
@@ -368,7 +368,7 @@ class Stack:
                     raise CrashRecoveryError(f"{service} did not become healthy: {state}")
                 time.sleep(2)
 
-    # Phlo -----------------------------------------------------------------
+    # phlo -----------------------------------------------------------------
 
     def phlo(self, args: Sequence[str], *, timeout: int = 900) -> subprocess.CompletedProcess[str]:
         """Run a phlo command in the project, raising with its output on failure."""
@@ -559,13 +559,13 @@ class Stack:
         raise CrashRecoveryError(f"WAP run {logical_run_id} never reached {what}: {_brief(report)}")
 
     def nessie(self, path: str) -> Any:
-        """GET a Nessie REST path on the project's catalog."""
+        """GET a Nessie REST path on the project's catalogue."""
         port = self.run.reload_env().get("NESSIE_PORT", "19120")
         with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=10) as response:
             return json.loads(response.read())
 
     def ref_hash(self, ref: str) -> str | None:
-        """Return a catalog ref's head, or None when it does not exist."""
+        """Return a catalogue ref's head, or None when it does not exist."""
         try:
             return str(self.nessie(f"/api/v2/trees/{ref}")["reference"]["hash"])
         except Exception:
@@ -752,7 +752,7 @@ class Scenarios:
                 "wap",
                 "approve",
                 logical,
-                "--candidate",
+                "--copy",
                 candidate,
                 "--reason",
                 "Crash recovery test: candidate checked after a full restart",
@@ -770,7 +770,7 @@ class Scenarios:
 
 
 def enable_wap(stack: Stack) -> None:
-    """Turn on Write-Audit-Publish in phlo.yaml and start the sensors' daemon."""
+    """Turn on write-audit-publish in phlo.yaml and start the sensors' daemon."""
     config = stack.project_dir / "phlo.yaml"
     if "\nwap:\n" not in config.read_text(encoding="utf-8"):
         with config.open("a", encoding="utf-8") as handle:
@@ -783,15 +783,15 @@ SCENARIOS: list[tuple[str, str, tuple[str, ...], str]] = [
     # name, stage, killed services, scenario method
     ("ingest: orchestrator", "ingest", ("dagster",), "ingest_crash"),
     ("ingest replay: orchestrator", "ingest", ("dagster",), "ingest_replay"),
-    ("ingest: catalog", "ingest", CATALOG, "ingest_crash"),
+    ("ingest: catalogue", "ingest", CATALOG, "ingest_crash"),
     ("ingest: object store", "ingest", OBJECT_STORE, "ingest_crash"),
     ("ingest: query engine", "ingest", QUERY_ENGINE, "ingest_crash"),
     ("WAP write: orchestrator", "wap-write", ("dagster-code",), "wap_write_crash"),
     ("WAP write: object store", "wap-write", OBJECT_STORE, "wap_write_crash"),
-    ("WAP publish: orchestrator", "wap-publish", ("dagster-code",), "wap_publish_crash"),
-    ("WAP publish: catalog", "wap-publish", CATALOG, "wap_publish_crash"),
-    ("WAP publish: object store", "wap-publish", OBJECT_STORE, "wap_publish_crash"),
-    ("WAP publish: query engine", "wap-publish", QUERY_ENGINE, "wap_publish_crash"),
+    ("Going live: orchestrator", "wap-publish", ("dagster-code",), "wap_publish_crash"),
+    ("Going live: catalogue", "wap-publish", CATALOG, "wap_publish_crash"),
+    ("Going live: object store", "wap-publish", OBJECT_STORE, "wap_publish_crash"),
+    ("Going live: query engine", "wap-publish", QUERY_ENGINE, "wap_publish_crash"),
     ("approval: everything, then orchestrator", "approval", ALL_SERVICES, "approval_crash"),
 ]
 

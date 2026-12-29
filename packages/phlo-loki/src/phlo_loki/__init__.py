@@ -1,6 +1,6 @@
-"""Phlo Loki logging package.
+"""phlo Loki logging package.
 
-This package provides a Loki logging service integration for the Phlo data platform,
+This package provides a Loki logging service integration for the phlo data platform,
 including a Docker Compose service definition and an Observatory UI extension for
 log viewing and querying.
 
@@ -9,7 +9,7 @@ Modules:
     observatory_plugin: Observatory UI extension for log visualization.
 
 Example:
-    Service plugin is auto-discovered by Phlo plugin system::
+    Service plugin is auto-discovered by phlo plugin system::
 
         from phlo.plugins import load_plugin
         plugin = load_plugin("phlo_loki")

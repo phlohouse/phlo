@@ -809,7 +809,7 @@ export const runAsset = createServerFn({ method: 'POST' })
     )
     if (!('run_ids' in response.result))
       throw new Error(
-        'Phlo did not return the requested materialization plan outcome.',
+        'phlo did not return the requested materialization plan outcome.',
       )
     return { ...response, result: response.result }
   })

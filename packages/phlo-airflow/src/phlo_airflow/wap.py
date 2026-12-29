@@ -1,4 +1,4 @@
-"""Write-Audit-Publish on Airflow.
+"""write-audit-publish on Airflow.
 
 ``phlo run`` on a WAP project stages the whole selection on one
 staging ref: it prepares the launch (:mod:`phlo.orchestrators.wap.launch`),

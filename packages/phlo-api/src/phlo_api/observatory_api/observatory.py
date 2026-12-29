@@ -78,7 +78,7 @@ def _observatory_state_dir() -> Path:
 
 
 def _import_project_pipelines(project_root: Path) -> None:
-    """Import project pipeline files so Phlo-native specs enter the registry."""
+    """Import project pipeline files so phlo-native specs enter the registry."""
     domains_path = domains_folder(project_root)
     if not domains_path.is_dir():
         return

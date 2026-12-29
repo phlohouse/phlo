@@ -1,4 +1,4 @@
-"""Locate, install, and invoke the Phlo Transform CLI binary.
+"""Locate, install, and invoke the phlo-transform CLI binary.
 
 The Python provider is a thin adapter over the Rust engine: every semantic
 answer comes from the binary's JSON reports rather than a reimplementation.

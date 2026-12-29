@@ -1,6 +1,6 @@
 """CLI plugin for dbt-related commands.
 
-This module provides the dbt CLI command group for the Phlo CLI, enabling
+This module provides the dbt CLI command group for the phlo CLI, enabling
 dbt operations like compile, run, and test to be executed either locally or
 within the orchestrator container. It also handles lineage import after successful runs.
 
@@ -72,7 +72,7 @@ def _should_run_in_container(local: bool) -> bool:
     """Choose the default execution environment for dbt commands.
 
     Determines whether dbt commands should run in the orchestrator container
-    or on the local host. Container execution is preferred when a Phlo
+    or on the local host. Container execution is preferred when a phlo
     project directory exists and the orchestrator runs assets in a container.
 
     Example:

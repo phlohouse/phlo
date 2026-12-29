@@ -1,4 +1,4 @@
-"""DuckDB instances are reused between operations; the lake is not kept open."""
+"""DuckDB instances are reused between operations; the lakehouse is not kept open."""
 
 from __future__ import annotations
 

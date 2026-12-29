@@ -12,7 +12,7 @@ dependencies = [
     "pyyaml>=6.0.1",
     "requests>=2.32.5",
 ]
-description = "hasura service plugin for Phlo"
+description = "Hasura for phlo"
 name = "phlo-hasura"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -21,7 +21,7 @@ version = "0.18.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.cli"]
 hasura = "phlo_hasura.cli_plugin:HasuraCliPlugin"
@@ -41,7 +41,7 @@ postgres = ["phlo-postgres>=0.1.0"]
 
 [project.readme]
 content-type = "text/plain"
-text = "hasura service plugin for Phlo."
+text = "Hasura for phlo."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

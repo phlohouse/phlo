@@ -4,7 +4,7 @@
 
 Accepted (2026-12-05).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Builds on ADR 0082 (declared capabilities, not engine names) and ADR 0056 (core layering).
 
 ## Context

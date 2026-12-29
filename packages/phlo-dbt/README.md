@@ -1,17 +1,17 @@
 # phlo-dbt
 
-dbt transformation integration for Phlo.
+dbt transformation integration for phlo.
 
 ## Description
 
-Integrates dbt (data build tool) with the Phlo lakehouse. Provides asset specs from dbt models, CLI commands, and automatic project discovery. Orchestrator adapters (for example `phlo-dagster`) translate the specs into runtime assets when installed.
+Integrates dbt (data build tool) with the phlo lakehouse. Provides asset specs from dbt models, CLI commands, and automatic project discovery. Orchestrator adapters (for example `phlo-dagster`) translate the specs into runtime assets when installed.
 
 ## Installation
 
 ```bash
 uv add phlo-dbt
 # or
-phlo plugin install dbt
+phlo packages install dbt
 ```
 
 ## Configuration
@@ -21,7 +21,7 @@ phlo plugin install dbt
 | `DBT_PROJECT_DIR`   | `dbt`                      | Path to dbt project directory |
 | `DBT_PROFILES_DIR`  | `dbt/profiles`             | Path to dbt profiles          |
 | `DBT_MANIFEST_PATH` | `dbt/target/manifest.json` | Path to dbt manifest          |
-| `DBT_CATALOG_PATH`  | `dbt/target/catalog.json`  | Path to dbt catalog           |
+| `DBT_CATALOG_PATH`  | `dbt/target/catalog.json`  | Path to dbt catalogue           |
 | `DBT_GROUP_EXECUTION` | `true` | Build compatible assets in one dbt invocation |
 
 ### Grouped execution

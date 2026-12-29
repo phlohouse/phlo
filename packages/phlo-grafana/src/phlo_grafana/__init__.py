@@ -1,4 +1,4 @@
-"""Grafana observability package for Phlo: metrics visualization, dashboard
+"""Grafana observability package for phlo: metrics visualization, dashboard
 management, and service integration as the primary visualization layer for
 Prometheus-collected metrics.
 

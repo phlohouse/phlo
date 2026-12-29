@@ -1,4 +1,4 @@
-"""``phlo duckdb``: query the lake in-process and check transform SQL for Trino.
+"""``phlo duckdb``: query the lakehouse in-process and check transform SQL for Trino.
 
 Queries run on this machine with DuckDB against the selected table store; no
 service has to be running. ``portability`` checks compiled transform SQL so a
@@ -56,7 +56,7 @@ def _format(value: object) -> str:
 
 @click.group(name="duckdb")
 def duckdb_group() -> None:
-    """Query the lake with DuckDB and check SQL portability."""
+    """Query the lakehouse with DuckDB and check SQL portability."""
 
 
 @duckdb_group.command(name="query")
@@ -78,7 +78,7 @@ def duckdb_group() -> None:
 def duckdb_query(
     query: str | None, query_file: Path | None, output_format: str, output_json: bool
 ) -> None:
-    """Run SQL with DuckDB on the lake (tables are lake.NAMESPACE.TABLE).
+    """Run SQL with DuckDB on the lakehouse (tables are lake.NAMESPACE.TABLE).
 
     Example:
         $ phlo duckdb query "SELECT count(*) FROM raw.events"
@@ -123,7 +123,7 @@ def _told_apart(columns: list[str]) -> list[str]:
 
 @contextmanager
 def _errors_in_words() -> Generator[None, None, None]:
-    """Report what DuckDB says, about the lake or the query, without a traceback."""
+    """Report what DuckDB says, about the lakehouse or the query, without a traceback."""
     try:
         yield
     except duckdb.Error as exc:
@@ -135,7 +135,7 @@ def _errors_in_words() -> Generator[None, None, None]:
     "--json", "output_json", is_flag=True, help="Return the tables as a structured result."
 )
 def duckdb_tables(output_json: bool) -> None:
-    """List the lake's tables."""
+    """List the lakehouse's tables."""
     from phlo_duckdb.engine import DuckDBEngine
 
     engine = DuckDBEngine(read_only=True)

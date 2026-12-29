@@ -1,6 +1,6 @@
 # Add quality checks
 
-Phlo can check new rows before it writes them, and check the table afterwards. This guide adds both to a load you already have, then makes one fail so that you know what it looks like.
+phlo can check new rows before it writes them, and check the table afterwards. This guide adds both to a load you already have, then makes one fail so that you know what it looks like.
 
 | You want to | Use | Runs |
 | --- | --- | --- |
@@ -34,7 +34,7 @@ class EventsSchema(pa.DataFrameModel):
 
 `isin` limits `name` to known values and `ge=0` refuses a negative `value`. Columns refuse nulls unless you write `pa.Field(nullable=True)`.
 
-If your table has no such file yet, Phlo can write a first version. It loads up to 200 rows and works out the columns from them. Give it the function that does the load, and look at the result before you keep it:
+If your table has no such file yet, phlo can write a first version. It loads up to 200 rows and works out the columns from them. Give it the function that does the load, and look at the result before you keep it:
 
 ```bash
 uv run phlo schema generate --dry-run \
@@ -91,7 +91,7 @@ def events_quality():
     return None
 ```
 
-The function only gives the check its name, so its body stays empty. Phlo finds the asset that writes `raw.events` and runs the rules with it. On a partitioned asset they read the partition that was just loaded; pass `full_table=True` to read every row.
+The function only gives the check its name, so its body stays empty. phlo finds the asset that writes `raw.events` and runs the rules with it. On a partitioned asset they read the partition that was just loaded; pass `full_table=True` to read every row.
 
 | Rule | Passes when |
 | --- | --- |
@@ -144,7 +144,7 @@ Change the rule back before you continue. In Dagster at `http://localhost:10006`
 
 Stop the run when nobody should use the data. Warn when someone should take a look.
 
-Checks on the stored table run after the rows are written, so a failure stops later steps but the bad rows are already there. To keep them out as well, use [write-audit-publish](../concepts/write-audit-publish.md). It writes to a private copy and publishes that only when the checks pass.
+Checks on the stored table run after the rows are written, so a failure stops later steps but the bad rows are already there. To keep them out as well, use [write-audit-publish](../concepts/write-audit-publish.md). It writes to a private copy and puts that live only when the checks pass.
 
 ## Related
 

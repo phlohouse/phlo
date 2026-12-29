@@ -100,7 +100,7 @@ def _check_layers(base: list[str], path: Path) -> None:
 @click.command(name="migrate-image")
 @click.option("--apply", is_flag=True, help="Pull, stop MinIO, repair ownership, and restart it.")
 def migrate_image(apply: bool) -> None:
-    """Preview or apply the published Phlo image to existing MinIO services.
+    """Preview or apply the published phlo image to existing MinIO services.
 
     Back up object storage first and pause lakehouse writers before --apply.
     This command never removes a volume or changes credentials or data paths.

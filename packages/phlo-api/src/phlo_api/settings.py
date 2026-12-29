@@ -116,7 +116,7 @@ class ApiDeploymentSettings(BaseSettings):
     on_host: bool = Field(
         False,
         validation_alias="PHLO_API_ON_HOST",
-        description="The API runs on the lakehouse's computer itself, not in a container, so it can start phlo's helper. Phlo sets this.",
+        description="The API runs on the lakehouse's computer itself, not in a container, so it can start phlo's helper. phlo sets this.",
     )
     actions_single_replica: bool = Field(
         False,
@@ -252,7 +252,7 @@ class ApiDeploymentSettings(BaseSettings):
     staging_single_replica: bool = Field(
         False,
         validation_alias="PHLO_STAGING_SINGLE_REPLICA",
-        description="With true, you state that only one copy of the API runs. Promoting code from staging needs this.",
+        description="With true, you state that only one copy of the API runs. Putting staging live needs this.",
     )
 
     def notebook_gateway_token(self) -> str | None:
@@ -363,42 +363,42 @@ class ApiProcessSettings(ProcessOverrides):
     phlo_promotion_dagster_check_jobs: Annotated[list[str], NoDecode] = Field(
         default_factory=list,
         validation_alias="PHLO_PROMOTION_DAGSTER_CHECK_JOBS",
-        description="The three Dagster jobs that must pass before code is promoted, separated by commas, in the order tests, contracts, audits.",
+        description="The three Dagster jobs that must pass before staging goes live, separated by commas, in the order tests, contracts, audits.",
     )
     phlo_promotion_prod_worktree: str | None = Field(
         None,
         validation_alias="PHLO_PROMOTION_PROD_WORKTREE",
-        description="Folder with the production version of the code, for promoting code.",
+        description="Folder with the production version of the code, for putting staging live.",
     )
     phlo_promotion_staging_worktree: str | None = Field(
         None,
         validation_alias="PHLO_PROMOTION_STAGING_WORKTREE",
-        description="Folder with the staging version of the code, for promoting code.",
+        description="Folder with the staging version of the code, for putting staging live.",
     )
     phlo_promotion_prod_ref: str | None = Field(
         None,
         validation_alias="PHLO_PROMOTION_PROD_REF",
-        description="The Nessie branch of production, for promoting code. It must be the one in phlo.yaml.",
+        description="The Nessie branch of production, for putting staging live. It must be the one in phlo.yaml.",
     )
     phlo_promotion_staging_ref: str | None = Field(
         None,
         validation_alias="PHLO_PROMOTION_STAGING_REF",
-        description="The Nessie branch of staging, for promoting code. It must be the one in phlo.yaml.",
+        description="The Nessie branch of staging, for putting staging live. It must be the one in phlo.yaml.",
     )
     phlo_promotion_dagster_location: str | None = Field(
         None,
         validation_alias="PHLO_PROMOTION_DAGSTER_LOCATION",
-        description="The Dagster code location of production, for promoting code. It must be the one in phlo.yaml.",
+        description="The Dagster code location of production, for putting staging live. It must be the one in phlo.yaml.",
     )
     phlo_compose_project: str | None = Field(
         None,
         validation_alias="PHLO_COMPOSE_PROJECT",
-        description="The name of the Docker Compose project. Without it, Phlo uses COMPOSE_PROJECT_NAME, then works it out.",
+        description="The name of the Docker Compose project. Without it, phlo uses COMPOSE_PROJECT_NAME, then works it out.",
     )
     phlo_uv_project: str | None = Field(
         None,
         validation_alias="PHLO_UV_PROJECT",
-        description="The folder with the pyproject.toml that Observatory installs packages into. Without it, Phlo uses UV_PROJECT, then works it out.",
+        description="The folder with the pyproject.toml that Observatory installs packages into. Without it, phlo uses UV_PROJECT, then works it out.",
     )
     phlo_v1_preview_catalogs: str | None = Field(
         None,
@@ -418,7 +418,7 @@ class ApiProcessSettings(ProcessOverrides):
     phlo_v1_preview_trino_password_files: str | None = Field(
         None,
         validation_alias="PHLO_V1_PREVIEW_TRINO_PASSWORD_FILES",
-        description="The file with the Query page's password for each environment, as JSON. Phlo reads them again when they change.",
+        description="The file with the Query page's password for each environment, as JSON. phlo reads them again when they change.",
     )
     phlo_v1_preview_state_dir: str | None = Field(
         None,

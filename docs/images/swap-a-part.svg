@@ -34,7 +34,7 @@
 <rect x="158" y="240" width="96" height="36" rx="8" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
 <text x="206" y="262.76" font-size="14" fill="#93dcb3" text-anchor="middle" font-weight="600">dbt</text>
 <rect x="272" y="240" width="148" height="36" rx="8" fill="none" stroke="#4a5160" stroke-width="1.5" stroke-dasharray="5 4"/>
-<text x="346" y="263" font-size="13" fill="#aeb2ba" text-anchor="middle">Phlo Transform</text>
+<text x="346" y="263" font-size="13" fill="#aeb2ba" text-anchor="middle">phlo-transform</text>
 <rect x="20" y="286" width="122" height="36" rx="8" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
 <text x="31" y="309" font-size="13" fill="#eceef1" text-anchor="start" font-weight="600">Keep files</text>
 <path d="M142 304 L155 304" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>

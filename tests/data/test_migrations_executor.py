@@ -246,7 +246,7 @@ def test_execute_requires_configured_default_when_multiple_table_stores_register
         lambda *_args, **_kwargs: None,
     )
 
-    with pytest.raises(MigrationExecutionError, match="Multiple table_store providers"):
+    with pytest.raises(MigrationExecutionError, match="Several table_store packages"):
         MigrationExecutor().execute(_spec(dry_run=False))
 
 
@@ -267,7 +267,7 @@ def test_validate_requires_configured_default_when_multiple_table_stores_registe
 
     errors = MigrationExecutor().validate(_spec(dry_run=False))
 
-    assert any("Multiple table_store providers are registered" in error for error in errors)
+    assert any("Several table_store packages are registered" in error for error in errors)
 
 
 def test_policy_advertiser_cannot_overwrite_before_append_conformance(monkeypatch):

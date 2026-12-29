@@ -118,7 +118,7 @@ def test_statements_are_read(sql: str, expected: object) -> None:
     [
         ("GRANT INSERT ON gold.orders TO ROLE a", "all of it"),
         ("GRANT SELECT ON gold.orders TO USER ben", "Only roles"),
-        ("GRANT SELECT ON iceberg.gold.orders TO ROLE a", "leave a catalog out"),
+        ("GRANT SELECT ON iceberg.gold.orders TO ROLE a", "leave a catalogue out"),
         ("GRANT SELECT ON gold.* TO ROLE a", "without wildcards"),
         ("CREATE USER ben PASSWORD = 'x'", "no passwords"),
         ("CREATE OR REPLACE ROLE a", "does not replace"),

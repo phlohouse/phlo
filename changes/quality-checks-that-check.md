@@ -17,7 +17,7 @@
 - phlo-pandera: `phlo schema validate` counts missing descriptions and constraints as suggestions in its last line
 - phlo-transform: `phlo transform run --ref dev` builds into the branch on Trino. It is refused where the query engine has
   no such branch, as in a puddle; both built into the live tables
-- phlo-trino: a session on a branch names the catalog of that branch
+- phlo-trino: a session on a branch names the catalogue of that branch
 - phlo: `phlo.quality.rules` takes `phlo.ref(...)` as its table for every rule
 - phlo: `phlo.ref("dlt_orders")` names the table with its schema, `"raw"."orders"`; it said only `"orders"`
 

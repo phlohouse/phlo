@@ -33,7 +33,7 @@ When memory or a disk runs short, that is a line under what needs someone.
 | **Metrics** | Pick a number such as revenue, and what to split it by. [Make a metric](../guides/define-metrics.md#make-a-metric-in-observatory) there, or [in a file](../guides/define-metrics.md) |
 | **Map** | See what a table is built from and what is built from it |
 | **Connect** | Get the steps for Power BI, Tableau, DBeaver and [other tools](../guides/connect-tools.md) |
-| **Catalogue** | Search what is known about every table, and write descriptions, owners and terms. It is there once you [add Phlo Catalog](../guides/fill-a-data-catalogue.md) |
+| **Catalogue** | Search what is known about every table, and write descriptions, owners and terms. It is there once you [add phlo-catalog](../guides/fill-a-data-catalogue.md) |
 
 ## Build
 
@@ -70,7 +70,7 @@ A number beside **Runs** in the menu says how many runs are going.
 
 A load of many days has a page of its own. It shows each day, how many are done, about how long is left and why days failed. **Stop the load** stops all of it, and what is loaded stays. A stopped load shows the command that loads the rest.
 
-**Run report** shows the [evidence](../guides/collect-evidence.md) that Phlo kept about one run. Open it from the page of the run.
+**Run report** shows the [evidence](../guides/collect-evidence.md) that phlo kept about one run. Open it from the page of the run.
 
 ## Lakehouse
 
@@ -81,7 +81,7 @@ These pages are mostly for administrators.
 | **Services** | See whether each program runs and how much memory it uses, and [stop, start or restart one](../guides/monitor-and-debug.md#start-stop-or-restart-a-service-from-the-browser) |
 | **System health** | See how much memory, processor and disk the [lakehouse's computer](../guides/monitor-and-debug.md#see-whether-the-computer-runs-short) has left, and what uses it |
 | **Tools** | [Add or remove a tool](../guides/add-a-tool.md) such as Superset |
-| **Upgrades** | [Move to a newer Phlo](../guides/upgrade-phlo.md), or to [another stack](../guides/move-between-stacks.md), and go back |
+| **Upgrades** | [Move to a newer phlo](../guides/upgrade-phlo.md), or to [another stack](../guides/move-between-stacks.md), and go back |
 | **Backups** | [Make a backup](../guides/back-up-and-restore.md), check it, put it back, or make one every day |
 | **Storage** | See what takes up space, and [tidy tables](../guides/maintain-a-table.md) |
 | **People and access** | [Give people roles](auth-and-access.md#change-who-may-do-what), make roles, and make tokens for programs. Pick a person to see what they can do |
@@ -108,7 +108,7 @@ Look at a failed run next to its table, or keep a map open while you write a que
 
 - The menu, the search box and Ask phlo act on the page you used last. That page has a darker bar.
 - Query, Notebooks, Terminal, Settings and Table files can each be open only once, so your work stays in one place. If one is already open, a link to it takes you there.
-- If a page has changes that you have not saved, Phlo asks before you close it.
+- If a page has changes that you have not saved, phlo asks before you close it.
 - If the window gets too small, you see one page at a time, with the others as tabs above it. On a phone, pages do not open beside each other.
 - Your pages are still there when you reload the browser tab. If you change the environment, only one page stays open.
 
@@ -144,6 +144,6 @@ Below the pages, the menu lists the tools of your lakehouse that have a web page
 
 - Some tools also open beside the page that you are on. To do this, point at the tool and choose the button on the right, or hold Alt (Option on a Mac) while you click. ClickStack, Grafana, MinIO and Superset do not allow this, so they open only in a tab.
 - A tool that is stopped or not working has a mark. Click it to see why, and to start it again.
-- A tool may ask you to sign in. Under **Services**, or beside your page, Observatory says what to do first and links to the password that Phlo made.
+- A tool may ask you to sign in. Under **Services**, or beside your page, Observatory says what to do first and links to the password that phlo made.
 - On a puddle you can [open them by name](../guides/run-a-puddle-or-pond.md#open-it-by-name). If you opened Observatory by name, its links use the names too.
 - Most tools work only on the computer that runs the lakehouse. If you use another computer, the menu tells you this. [Open it to other machines](../guides/secure-the-stack.md#open-it-to-other-machines) says how to change that.

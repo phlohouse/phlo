@@ -1,4 +1,4 @@
-"""Utilities for Phlo test harnesses.
+"""Utilities for phlo test harnesses.
 
 Re-exports the stdlib-only helpers from ``phlo_testing.harness_core`` (shared
 with the repo's golden-path scripts) and adds the pieces that need the phlo

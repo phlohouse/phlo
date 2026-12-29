@@ -1,10 +1,10 @@
 """Tests for phlo-observe instrumentation of the WAP lifecycle.
 
 ``_emit_wap_observation`` must carry the physical Dagster run id, the run's
-audit branch, and the owning catalog system in ``catalog_change`` so the
+audit branch, and the owning catalogue system in ``catalog_change`` so the
 observe hook plugin can bind translated events to the correct run row and
 ``branch://<system>/`` entity. ``prepare_wap_launch`` emits
-``wap.branch.create`` around catalog ref creation.
+``wap.branch.create`` around catalogue ref creation.
 """
 
 from __future__ import annotations
@@ -201,7 +201,7 @@ def test_branch_launch_restamps_entity_with_catalog_system(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Any
 ) -> None:
     """wap_branch_create pins the branch entity to nessie; the launch path
-    must restamp it with the resolved catalog system so a non-Nessie
+    must restamp it with the resolved catalogue system so a non-Nessie
     VersionedCatalog owns its branch entities (snapshot-path convention)."""
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     entities: dict[str, str] = {}
@@ -243,7 +243,7 @@ def test_branch_launch_restamps_entity_with_catalog_system(
 def test_snapshot_launch_names_catalog_system(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Any
 ) -> None:
-    """The snapshot strategy must tag the run with the resolved catalog's
+    """The snapshot strategy must tag the run with the resolved catalogue's
     name so downstream entities read branch://polaris/... — not Nessie."""
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     emitted_events: list[dict[str, Any]] = []

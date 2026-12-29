@@ -186,7 +186,7 @@ function StagingOverview({
               }
               onClick={() => setDialog('promote')}
             >
-              Bring it live…
+              Put it live…
             </ActionButton>
           </>
         }
@@ -334,9 +334,7 @@ function ConfirmDialog({
         >
           <DialogHeader>
             <DialogTitle>
-              {promote
-                ? 'Bring these files live?'
-                : 'Copy the live data again?'}
+              {promote ? 'Put these files live?' : 'Copy the live data again?'}
             </DialogTitle>
             <DialogDescription className="break-all">
               {promote
@@ -389,7 +387,7 @@ function ConfirmDialog({
               {busy
                 ? 'Working…'
                 : promote
-                  ? 'Sign and bring live'
+                  ? 'Sign and put live'
                   : 'Copy it again'}
             </Button>
           </DialogFooter>
@@ -429,8 +427,8 @@ function Differences({ candidate }: { candidate: StagingCandidate }) {
         </div>
       ) : (
         <Said>
-          Nothing differs, so there is nothing to bring live. Tables are not
-          part of this: only the project’s files are.
+          Nothing differs, so there is nothing to put live. Tables are not part
+          of this: only the project’s files are.
         </Said>
       )}
     </Block>

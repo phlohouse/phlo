@@ -6,7 +6,7 @@ Accepted (back-filled 2026-12-24).
 
 - Original decision: October 2026
 - Evidence: issues [#1065](https://github.com/phlohouse/phlo/issues/1065) and [#1066](https://github.com/phlohouse/phlo/issues/1066); [#1075](https://github.com/phlohouse/phlo/pull/1075) and [#1077](https://github.com/phlohouse/phlo/pull/1077) (2026-10-08); [#1137](https://github.com/phlohouse/phlo/pull/1137) (2026-10-19)
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 

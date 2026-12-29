@@ -97,7 +97,7 @@ def _resolve_migrator() -> SchemaMigrationSpec:
     migrators = registry.list("schema_migrator")
     if not migrators:
         raise click.ClickException(
-            "No schema migrator registered. Install a storage provider (e.g. phlo-iceberg) that implements SchemaMigrator."
+            "No schema migrator registered. Install a storage package (e.g. phlo-iceberg) that implements SchemaMigrator."
         )
 
     migrators_by_name = {migrator.name: migrator for migrator in migrators}
@@ -233,7 +233,7 @@ def _resolve_desired_schema(
 
     if extractor is None:
         raise click.ClickException(
-            "schema_discovery capability is unavailable. Install a provider that supplies schema discovery."
+            "schema_discovery capability is unavailable. Install a package that supplies schema discovery."
         )
 
     native_schema = _find_native_schema(table_name, schema_class)
@@ -826,7 +826,7 @@ def export_contract(
     force: bool,
     output_json: bool,
 ) -> None:
-    """Export a Phlo contract snapshot for a table."""
+    """Export a phlo contract snapshot for a table."""
     try:
         destination = export_contract_for_table(
             table_name=table_name,
@@ -876,7 +876,7 @@ def scaffold_yaml(
     force: bool,
     output_json: bool,
 ) -> None:
-    """Generate migration scaffold YAML from a Phlo contract."""
+    """Generate migration scaffold YAML from a phlo contract."""
     try:
         destination = artifacts.scaffold_contract(
             table_name=table_name,

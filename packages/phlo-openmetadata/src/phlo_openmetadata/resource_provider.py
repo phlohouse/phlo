@@ -1,6 +1,6 @@
 """Resource provider plugin for OpenMetadata capabilities.
 
-Exposes OpenMetadata as a metadata catalog capability that can be discovered
+Exposes OpenMetadata as a metadata catalogue capability that can be discovered
 and used by the phlo capability system for publishing metadata, lineage,
 and quality results.
 
@@ -8,11 +8,11 @@ Example:
     >>> from phlo_openmetadata.resource_provider import OpenMetadataResourceProvider
     >>> provider = OpenMetadataResourceProvider()
     >>> catalogs = provider.get_metadata_catalogs()
-    >>> len(catalogs)
+    >>> len(catalogues)
     1
 
 Loaded through the phlo plugin entry-point mechanism at startup rather than
-imported directly; registers its metadata catalog through phlo.capabilities.
+imported directly; registers its metadata catalogue through phlo.capabilities.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from phlo_openmetadata.metadata_catalog import OpenMetadataCatalogProvider
 
 
 class OpenMetadataResourceProvider(ResourceProviderPlugin):
-    """Expose OpenMetadata as a metadata catalog capability.
+    """Expose OpenMetadata as a metadata catalogue capability.
 
     This plugin registers OpenMetadataCatalogProvider with the phlo
     capability system, allowing other components to publish metadata
@@ -53,7 +53,7 @@ class OpenMetadataResourceProvider(ResourceProviderPlugin):
         return []
 
     def get_metadata_catalogs(self) -> list[MetadataCatalogSpec]:
-        """Expose OpenMetadata as a metadata catalog capability."""
+        """Expose OpenMetadata as a metadata catalogue capability."""
         return [
             MetadataCatalogSpec(
                 name="openmetadata",

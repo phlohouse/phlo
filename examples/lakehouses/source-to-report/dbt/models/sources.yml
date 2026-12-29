@@ -1,5 +1,5 @@
 # Raw tables the ingestion assets write. `phlo_asset_key` binds each dbt
-# source to the Phlo asset that produces it, so `+air_quality_report` pulls
+# source to the phlo asset that produces it, so `+air_quality_report` pulls
 # the ingestion into the run instead of treating the table as external.
 version: 2
 

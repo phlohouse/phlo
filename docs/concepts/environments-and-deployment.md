@@ -2,7 +2,7 @@
 
 People use your tables while you want to change the code that makes them. An environment is a place where the project runs. You work in one where a mistake hurts nobody, and move the change to the one that people use when you are sure.
 
-![A change is tried on your machine, tested in CI and read by somebody, then put live as v12 with phlo deploy. Phlo deploy --back returns to v11.](../images/from-laptop-to-live.svg)
+![A change is tried on your machine, tested in CI and read by somebody, then put live as v12 with phlo deploy. phlo deploy --back returns to v11.](../images/from-laptop-to-live.svg)
 
 ## Data makes this harder
 
@@ -11,7 +11,7 @@ A web site can be tested with ten made-up users. A change to a SQL model often l
 1. **Does the code work?** Tests answer this.
 2. **What does it do to the real data?** Only the real data answers this.
 
-## How Phlo does it
+## How phlo does it
 
 **On your machine,** change a model and try it. `phlo try` builds the model, and everything after it, on a private copy of the tables. Then it shows which rows would be different. The live tables are not touched.
 

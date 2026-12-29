@@ -1,5 +1,5 @@
 """
-Tests for spec 004: Schema & Catalog Management CLI commands.
+Tests for spec 004: Schema & Catalogue Management CLI commands.
 
 Tests cover:
 - phlo schema commands (list, show, diff, validate)

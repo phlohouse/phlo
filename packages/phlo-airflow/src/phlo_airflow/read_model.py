@@ -716,7 +716,7 @@ class AirflowReadModel:
             )
         if dag.get("is_paused"):
             raise OrchestratorActionRefused(
-                f"{dag_id} is paused in Airflow, so queued Write-Audit-Publish runs would not "
+                f"{dag_id} is paused in Airflow, so queued write-audit-publish runs would not "
                 "start. Resume it first."
             )
         try:
@@ -742,8 +742,8 @@ class AirflowReadModel:
             raise OrchestratorActionRefused("Airflow has no such run.")
         if run.tags.get("phlo/wap_branch") or run.tags.get(BATCH_TAG):
             raise OrchestratorActionRefused(
-                "A Write-Audit-Publish run is retried with a new phlo run, "
-                "which stages a fresh branch."
+                "A write-audit-publish run is retried with a new phlo run, "
+                "which writes to a private copy of its own."
             )
         if run.status not in {"FAILURE", "CANCELED"}:
             raise OrchestratorActionRefused("Only failed or cancelled runs can be retried.")

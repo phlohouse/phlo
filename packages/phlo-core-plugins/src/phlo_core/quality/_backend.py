@@ -12,6 +12,6 @@ def create_check(kind: str, **parameters: Any) -> Any:
     backend = require_capability(
         "quality_backend",
         needed_for=f"The {kind!r} quality check",
-        install_hint="install a quality provider such as phlo-pandera",
+        install_hint="install a quality package such as phlo-pandera",
     ).provider
     return backend.create_check(kind, **parameters)

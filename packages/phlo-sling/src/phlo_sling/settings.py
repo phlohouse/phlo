@@ -39,7 +39,7 @@ class SlingProcessSettings(BaseSettings):
 class SlingSettings(BaseConfig):
     """Configuration for Sling replication defaults.
     This class defines the configuration schema and defaults for Sling
-    replication operations within the Phlo platform. Settings are loaded
+    replication operations within the phlo platform. Settings are loaded
     from environment variables prefixed appropriately and validated
     using Pydantic.
 
@@ -66,7 +66,7 @@ class SlingSettings(BaseConfig):
     )
     sling_auto_connections: bool = Field(
         default=True,
-        description="Auto-generate Sling connections from Phlo capability metadata.",
+        description="Auto-generate Sling connections from phlo capability metadata.",
     )
 
 

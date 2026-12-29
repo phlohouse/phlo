@@ -71,7 +71,7 @@ export function SourceKindPicker({
         <Said>
           No installed package adds sources from here. <MoreKinds />
         </Said>
-        <CommandLine command="phlo plugin search ingestion" />
+        <CommandLine command="phlo packages search ingestion" />
       </ListPad>
     )
   const { flow } = kind

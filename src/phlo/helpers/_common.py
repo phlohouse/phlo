@@ -69,7 +69,7 @@ def redact_mapping(
 
 
 def require_mapping(value: Any, *, label: str) -> Mapping[str, Any]:
-    """Return a mapping or raise a Phlo configuration error."""
+    """Return a mapping or raise a phlo configuration error."""
     if isinstance(value, Mapping):
         return value
     raise PhloConfigError(

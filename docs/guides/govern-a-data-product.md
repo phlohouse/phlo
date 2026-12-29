@@ -57,7 +57,7 @@ A table can only be published after its checks pass, so load it first:
 uv run phlo run dlt_events --partition 2025-01-15
 ```
 
-Phlo calls a table with this information a data product. These commands keep their records in PostgreSQL. A puddle has none until you run `uv run phlo services add phlo-api`.
+phlo calls a table with this information a data product. These commands keep their records in PostgreSQL. A puddle has none until you run `uv run phlo services add phlo-api`.
 
 List the data products, then look at one:
 
@@ -89,7 +89,7 @@ To turn a table down, use `reject` in place of `promote`. To take a published ta
 - `--expected-state` is the state that the data product is in now. If someone else has changed it since, the command stops.
 - `--action-id` is a name you choose. If you run the command twice with the same one, it takes effect once.
 
-Phlo records who made the change and when. The records are in the project's PostgreSQL, or in `.phlo/state/records.sqlite` on a [puddle](run-a-puddle-or-pond.md). The person needs permission to make it, if you [decide who may do what](secure-the-stack.md#decide-who-may-do-what).
+phlo records who made the change and when. The records are in the project's PostgreSQL, or in `.phlo/state/records.sqlite` on a [puddle](run-a-puddle-or-pond.md). The person needs permission to make it, if you [decide who may do what](secure-the-stack.md#decide-who-may-do-what).
 
 ## 5. Look at it
 
@@ -99,20 +99,20 @@ In Observatory, at `http://localhost:3001`, open the table. It now shows the own
 
 You can also name a table's owner without changing any code. In Observatory, open the table and select **Choose an owner**. If the table already has an owner, select the pencil beside the name. Pick one of the suggested owners, type a name, or choose **Me**.
 
-Phlo saves the owner in your project, in the table's file in `descriptions/`:
+phlo saves the owner in your project, in the table's file in `descriptions/`:
 
 ```yaml
 table: raw.events
 owner: data-platform
 ```
 
-This owner wins over one set in the code, and `phlo governance check` uses it too. If you remove it, Phlo uses the owner from the code again. If you [require a review](change-a-model.md#require-a-review), a new owner waits for one.
+This owner wins over one set in the code, and `phlo governance check` uses it too. If you remove it, phlo uses the owner from the code again. If you [require a review](change-a-model.md#require-a-review), a new owner waits for one.
 
 In the same way, you can [set when a table counts as late](../concepts/freshness-and-service-levels.md#how-phlo-does-it). You can also [say what it is](ask-phlo.md#descriptions-without-a-model).
 
 ## Say which domain a table is in
 
-A domain is what a table is about, such as Shop or Diabetes. Observatory puts the tables of each domain under one heading, so that you can tell them apart. Phlo looks for a table's domain in these places, in this order, and uses the first one that it finds:
+A domain is what a table is about, such as Shop or Diabetes. Observatory puts the tables of each domain under one heading, so that you can tell them apart. phlo looks for a table's domain in these places, in this order, and uses the first one that it finds:
 
 1. The domain that somebody chose, in Observatory or on the command line.
 2. A `domain` that the code gives: under `meta` of a dbt model, or as a tag of an asset.
@@ -129,7 +129,7 @@ uv run phlo assets list --domain Diabetes
 uv run phlo assets domain "" dlt_entries
 ```
 
-The last command removes your choice, so that Phlo finds the domain again. Phlo saves your choice as `domain` in the table's file in `descriptions/`. If you [require a review](change-a-model.md#require-a-review), a new domain waits for one.
+The last command removes your choice, so that phlo finds the domain again. phlo saves your choice as `domain` in the table's file in `descriptions/`. If you [require a review](change-a-model.md#require-a-review), a new domain waits for one.
 
 A domain is only used to group tables. It does not change who owns them or who may see them.
 

@@ -201,7 +201,7 @@ def test_a_build_reports_the_table_and_the_checks_of_each_model(dbt_project_dir,
 
 
 def test_isolated_builds_reuse_parsing_and_validate_changed_inputs(dbt_project_dir):
-    """Real dbt owns cache invalidation; Phlo must never reuse build outputs."""
+    """Real dbt owns cache invalidation; phlo must never reuse build outputs."""
     import json
 
     from phlo_dbt.transformer import DbtTransformer

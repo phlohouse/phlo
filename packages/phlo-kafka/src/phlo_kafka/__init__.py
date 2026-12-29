@@ -1,4 +1,4 @@
-"""Phlo Kafka ingestion package.
+"""phlo Kafka ingestion package.
 
 Provides the KRaft-mode Kafka broker service, the checkpoint-driven consumer
 asset lifecycle (claim offset range → staged candidate → audit → promote →

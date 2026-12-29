@@ -32,7 +32,7 @@ def parse_transport(value: str) -> Transport:
 
 @dataclass(frozen=True, slots=True)
 class McpConfig:
-    """Runtime configuration for the Phlo MCP server."""
+    """Runtime configuration for the phlo MCP server."""
 
     api_base_url: str = _DEFAULT_API_BASE_URL
     api_token: str | None = None

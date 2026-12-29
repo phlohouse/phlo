@@ -284,7 +284,7 @@ def confirm_action(
 def missing_phlo_project_error() -> click.ClickException:
     """Return the standard error for commands that require `.phlo/`."""
     return user_error(
-        "Phlo services have not been initialized",
+        "phlo services have not been initialized",
         missing=".phlo/",
         run="phlo services init",
         reason_code="project_not_initialized",
@@ -294,7 +294,7 @@ def missing_phlo_project_error() -> click.ClickException:
 def missing_compose_file_error(compose_file: str | Path) -> click.ClickException:
     """Return the standard error for commands that require generated Compose config."""
     return user_error(
-        "Phlo services have not been initialized",
+        "phlo services have not been initialized",
         missing=compose_file,
         run="phlo services init",
         reason_code="project_not_initialized",

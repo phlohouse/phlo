@@ -27,7 +27,7 @@ class SnowflakeResourceProvider(ResourceProviderPlugin):
             name="snowflake",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="Snowflake query engine for Phlo",
+            description="Snowflake query engine for phlo",
             support=CapabilitySupport(),
         )
 

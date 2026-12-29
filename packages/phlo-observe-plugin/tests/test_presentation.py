@@ -1,4 +1,4 @@
-"""Tests for Phlo's observe-core pretty-rendering presentation rules.
+"""Tests for phlo's observe-core pretty-rendering presentation rules.
 
 These cover the mapping only — generic renderer mechanics live in
 observe-core's own suite. The golden sequence mirrors the canonical history
@@ -146,18 +146,18 @@ def test_wap_run_golden() -> None:
     renderer = pretty_renderer(color="never", symbols="unicode", stream=io.StringIO())
     assert renderer.render_many(_wap_history()) == (
         f"── Run: {RUN[:16]}…\n"
-        f"10:03:28.871 ✓ WAP branch  Branch: {BRANCH}  Strategy: branch  Catalog: nessie\n"
+        f"10:03:28.871 ✓ Private copy  Branch: {BRANCH}  Strategy: branch  Catalogue: nessie\n"
         "10:03:30.543 ✓ Extract  Table: bronze.users  Group: bronze\n"
         "10:03:30.544 ✓ Load  bronze.users\n"
         "    Rows   12,481\n"
         "    Group  bronze\n"
-        "10:03:31.300 ✓ WAP validate  Decision: passed  Check: wap.aggregate\n"
-        f"10:03:31.367 ✓ WAP promote  {BRANCH}\n"
-        "    Target   main\n"
-        "    Merge    promoted\n"
-        "    From     a1b2c3d4e5f6a1b2…\n"
-        "    To       f6e5d4c3b2a1f6e5…\n"
-        "    Catalog  nessie\n"
+        "10:03:31.300 ✓ Checked  Decision: passed  Check: wap.aggregate\n"
+        f"10:03:31.367 ✓ Put live  {BRANCH}\n"
+        "    Target     main\n"
+        "    Merge      promoted\n"
+        "    From       a1b2c3d4e5f6a1b2…\n"
+        "    To         f6e5d4c3b2a1f6e5…\n"
+        "    Catalogue  nessie\n"
         "10:03:31.384 ✓ Run  Job: ingest_job  Status: SUCCESS  8.47s"
     )
 
@@ -171,8 +171,8 @@ def test_wap_run_golden_verbose() -> None:
     # Extract is a primary operational event, not indented.
     assert "10:03:30.543 ✓ Extract  Table: bronze.users  Group: bronze" in out
     # Secondary fields join the stacked blocks only in verbose.
-    assert "    Catalog  nessie" in out
-    assert "    Hook     ingestion.end" in out
+    assert "    Catalogue  nessie" in out
+    assert "    Hook       ingestion.end" in out
 
 
 def test_default_hides_internal_bookkeeping() -> None:
@@ -337,7 +337,7 @@ def test_failure_escalation_and_error_block() -> None:
         "error": {"message": "merge conflict", "why": "schema drift on branch"},
     }
     out = pretty_renderer(color="never", stream=io.StringIO()).render(event)
-    assert out.startswith("✕ WAP promote")
+    assert out.startswith("✕ Put live")
     assert "    merge conflict" in out
     assert "    schema drift on branch" in out
 
@@ -383,7 +383,7 @@ def test_drain_protocol_surface() -> None:
     drain.flush()
     drain.close()
     out = stream.getvalue()
-    assert "WAP branch" in out and "WAP validate" in out
+    assert "Private copy" in out and "Checked" in out
     # Context tracked across batch boundaries: one Run header total.
     assert out.count("── Run:") == 1
 
@@ -399,5 +399,5 @@ def test_render_jsonl_round_trip(tmp_path) -> None:
     path = tmp_path / "events.jsonl"
     path.write_text("\n".join(json.dumps(e) for e in _wap_history()[:2]) + "\n\nnot json\n")
     out = render_jsonl(str(path), color="never", symbols="unicode")
-    assert "WAP branch" in out
+    assert "Private copy" in out
     assert "unrenderable" in out

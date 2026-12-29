@@ -7,7 +7,7 @@ block becomes Trino's built-in file-based access control: an
 the per-column ``mask`` expressions and the row ``filter`` predicate.
 
 The same rules are handed to the read-only ``trino-preview`` server behind
-Observatory's Query page and notebook SQL cells. Phlo knows who reads there, and
+Observatory's Query page and notebook SQL cells. phlo knows who reads there, and
 puts the entries that do not apply to them in the name of the user
 (``phlo_api_preview_prod.<key>.<key>``). A user without a key gets that entry's
 masks, so whatever phlo does not say stays hidden.
@@ -165,7 +165,7 @@ def in_catalog(entry: TableAccessPolicy, catalog: str) -> bool:
 
 
 def _named(name: str) -> str:
-    """The pattern for one catalog, schema or table. Trino's own names have no capitals."""
+    """The pattern for one catalogue, schema or table. Trino's own names have no capitals."""
     return re.escape(name.lower())
 
 
@@ -176,9 +176,9 @@ def _with_branches(catalog: str) -> str:
 def _by_catalog(
     entries: Sequence[TableAccessPolicy], *, branches: bool = False
 ) -> list[tuple[str, list[TableAccessPolicy]]]:
-    """The entries of one table that hold in each catalog, with what matches the catalog.
+    """The entries of one table that hold in each catalogue, with what matches the catalogue.
 
-    Trino takes the first rule that matches, so catalogs with entries of their
+    Trino takes the first rule that matches, so catalogues with entries of their
     own come before all others, and a longer name before one that it begins with.
     """
     names = {entry.catalog.lower(): entry.catalog for entry in entries if entry.catalog}

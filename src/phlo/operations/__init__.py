@@ -1,4 +1,4 @@
-"""Ingestion, transformation, and operation-journal primitives for Phlo.
+"""Ingestion, transformation, and operation-journal primitives for phlo.
 
 Exposes sync and async ingester/transformer base classes and the durable
 operation journal (ADR 0049 §1). Whole-lakehouse backup and restore live in

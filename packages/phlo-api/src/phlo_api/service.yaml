@@ -42,7 +42,7 @@ provides:
 # The API reads table files itself, from whichever object store the stack runs.
 uses: [data_catalog, object_store]
 
-# With the sign-in gateway in the stack, the Phlo API is published through it
+# With the sign-in gateway in the stack, the phlo API is published through it
 # and only after sign-in.
 sign_in: [4000]
 
@@ -158,7 +158,7 @@ compose:
         # itself stays immutable inside a release container.
         - ../.phlo/observatory:/app/.phlo/observatory
         - ../.phlo/state:/app/.phlo/state
-        # Write-Audit-Publish launches the Observatory asks for; the
+        # write-audit-publish launches the Observatory asks for; the
         # orchestrator prepares and starts them from this queue.
         - ../.phlo/wap-queue:/app/.phlo/wap-queue
         - ../.phlo/audit:/app/.phlo/audit
@@ -278,14 +278,14 @@ env_vars:
     PHLO_VERSION:
         default: ""
         package: phlo
-        description: Phlo package version to install in service images
+        description: phlo package version to install in service images
     PHLO_API_VERSION:
         default: ""
         package: phlo-api
         description: phlo-api package version to install in the service image
     PHLO_API_PORT:
         default: 4000
-        description: Phlo API port
+        description: phlo API port
     PHLO_API_HOST:
         default: ""
         description: Hostname Traefik routes to the API (empty means `api.` and then `TRAEFIK_DOMAIN`)
@@ -329,7 +329,7 @@ env_vars:
         description: Minimum interval between OIDC JWKS refresh attempts in seconds (empty means phlo.yaml, then 5)
     PHLO_IDENTITY_AUTHORITY_ENABLED:
         default: "1"
-        description: Use Phlo's durable shared identity authority for managed role assignments and service accounts
+        description: Use phlo's durable shared identity authority for managed role assignments and service accounts
     PHLO_AUDIT_HMAC_KEY:
         default: ""
         description: Secret HMAC key that seals API audit records (used once api.audit is on in phlo.yaml)
@@ -582,7 +582,7 @@ secret_env:
             TRINO_PASSWORD: ${PHLO_API_TRINO_PASSWORD:?Run phlo services init to generate PHLO_API_TRINO_PASSWORD}
 
 # With query sign-in on, Trino accepts the API (Query page, checks of
-# a model's SQL) as this identity. Candidates create catalogs, so it needs write.
+# a model's SQL) as this identity. Candidates create catalogues, so it needs write.
 query_identity:
     user: ${PHLO_API_TRINO_USER:-phlo-api}
     access: write

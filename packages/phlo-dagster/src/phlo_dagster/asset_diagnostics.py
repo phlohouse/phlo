@@ -1,6 +1,6 @@
 """Diagnostics for ambiguous Dagster asset definition failures.
 
-Duplicate asset keys become Phlo discovery errors that name each spec's
+Duplicate asset keys become phlo discovery errors that name each spec's
 provider/module/file origin; Definitions.merge failures are re-inspected so the
 same guidance replaces Dagster's opaque duplicate-key error.
 
@@ -63,7 +63,7 @@ def raise_duplicate_asset_specs_if_present(asset_specs: Iterable[AssetSpec]) -> 
 
 
 def merge_definitions_with_duplicate_diagnostics(*definitions: dg.Definitions) -> dg.Definitions:
-    """Merge Dagster definitions and replace duplicate-key errors with Phlo guidance."""
+    """Merge Dagster definitions and replace duplicate-key errors with phlo guidance."""
     duplicate = _find_duplicate_definition_asset(definitions)
     if duplicate is not None:
         key, origins = duplicate
@@ -95,7 +95,7 @@ def _duplicate_asset_error(
     return PhloDiscoveryError(
         message=message,
         suggestions=[
-            "Rely on Phlo auto-discovery for this asset, or keep it only in explicit Dagster Definitions.",
+            "Rely on phlo auto-discovery for this asset, or keep it only in explicit Dagster Definitions.",
             "Do not include the same asset through both imported pipeline modules and Definitions.merge.",
         ],
         cause=cause,

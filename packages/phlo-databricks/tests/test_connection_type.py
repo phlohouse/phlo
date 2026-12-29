@@ -128,5 +128,5 @@ def test_probe_reports_catalog_and_schema(monkeypatch: pytest.MonkeyPatch) -> No
     kind = DatabricksConnectionType()
     monkeypatch.setattr(kind, "sqlalchemy_engine", lambda _c: Engine())
     assert kind.probe(connection(token="t")) == (
-        f"Databricks {BASE['host']} (catalog main, schema raw)"
+        f"Databricks {BASE['host']} (catalogue main, schema raw)"
     )

@@ -265,8 +265,8 @@ def _materialization_failure(
 @click.option(
     "--wait",
     is_flag=True,
-    help="With WAP, return only once the run is published, blocked or failed; "
-    "exit non-zero unless it was published",
+    help="With WAP, return only once the run is live, blocked or failed; "
+    "exit non-zero unless it went live",
 )
 @click.option(
     "--timeout",
@@ -450,9 +450,9 @@ def _report_partitions(
 
 
 def _dagster_asset_path(asset_name: str) -> str:
-    """Return a Phlo asset key (``group.name``) in Dagster's ``group/name`` form.
+    """Return a phlo asset key (``group.name``) in Dagster's ``group/name`` form.
 
-    Phlo turns dots in asset keys into key path components, and the run output
+    phlo turns dots in asset keys into key path components, and the run output
     prints keys with dots, so the name a user copies from it must resolve.
     """
     if "/" in asset_name:
@@ -586,7 +586,7 @@ def _materialize_wap(
         select_wap_target(environment)
     except ValueError as exc:
         raise click.ClickException(
-            f"{exc}. Write-audit-publish publishes to one of them: "
+            f"{exc}. Write-audit-publish puts data live in one of them: "
             "see `environments` in the configuration reference."
         ) from exc
     if not wap_config.dagster_url and not in_stack_network():
@@ -733,7 +733,7 @@ DEFAULT_WAIT_TIMEOUT_SECONDS = 3600.0
 def _report_wap_outcome(
     outcome: WapOutcome, launched: dict[str, Any], what: str, output_json: bool
 ) -> None:
-    """Say how a waited-on WAP run ended; exit non-zero unless it was published."""
+    """Say how a waited-on WAP run ended; exit non-zero unless it went live."""
     if output_json:
         click.echo(
             json_envelope(
@@ -742,7 +742,7 @@ def _report_wap_outcome(
                 reason_code="run_published" if outcome.published else outcome.reason_code,
                 errors=()
                 if outcome.published
-                else [f"Not published: {outcome.reason_code}"]
+                else [f"Not live: {outcome.reason_code}"]
                 + ([outcome.message] if outcome.message else []),
             )
         )
@@ -765,7 +765,7 @@ def _report_wap_outcome(
         )
         raise user_error(
             f"{what} passed its checks and is waiting for approval{changed}, "
-            "so it is not published yet.",
+            "so it is not live yet.",
             details=[f"Turn it down with: phlo wap reject {outcome.logical_run_id} --reason '...'"],
             run=f"phlo wap approve {outcome.logical_run_id}",
             reason_code=outcome.reason_code,
@@ -988,7 +988,7 @@ def in_stack_phlo_command(
 ) -> list[str]:
     """Run a ``phlo`` command in the Dagster container, as the host user on Linux.
 
-    WAP launches bind the catalog and engine routes they see, and the run and
+    WAP launches bind the catalogue and engine routes they see, and the run and
     its promotion check them from inside the stack, so launchers run there.
     """
     import platform

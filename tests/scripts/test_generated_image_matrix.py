@@ -72,7 +72,7 @@ def test_publication_matrix_rejects_unpublished_build(tmp_path: Path) -> None:
         }
     }
 
-    with pytest.raises(ValueError, match="has no Phlo GHCR image"):
+    with pytest.raises(ValueError, match="has no phlo GHCR image"):
         generated_image_matrix.publication_matrix(compose, tmp_path)
 
 

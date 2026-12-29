@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run every Write-Audit-Publish path a real lakehouse uses, live, and check the data.
+"""Run every write-audit-publish path a real lakehouse uses, live, and check the data.
 
 The WAP matrix scaffolds a fresh ``phlo init`` lakehouse (csv-batch template,
 Dagster, Airflow or DBOS), adds a fixture that touches every kind of asset WAP

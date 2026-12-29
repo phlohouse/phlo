@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the complete Phlo golden path pipeline end-to-end with live output.
+"""Run the complete phlo golden path pipeline end-to-end with live output.
 
 Script version of the golden path E2E test for easier debugging. Pass
 --test-api, --test-observability, --test-superset, --test-openmetadata,
@@ -75,7 +75,7 @@ _COMMON_PORTS = {
 
 
 def _check_phlo_containers(*, auto_cleanup: bool) -> bool:
-    """Report running Phlo containers; stop them when auto-cleanup is enabled."""
+    """Report running phlo containers; stop them when auto-cleanup is enabled."""
     log_info(f"Checking for running {container_cli()} containers...")
     try:
         result = subprocess.run(
@@ -101,7 +101,7 @@ def _check_phlo_containers(*, auto_cleanup: bool) -> bool:
             return False
         log_info("Auto-cleanup enabled, stopping containers...")
         removed = cleanup_phlo_containers()
-        log_success(f"Stopped and removed {removed} Phlo containers")
+        log_success(f"Stopped and removed {removed} phlo containers")
     except Exception as e:
         log_warning(f"Could not check {container_cli()} containers: {e}")
     return True
@@ -302,7 +302,7 @@ def _build_parser() -> argparse.ArgumentParser:
         default="dbt",
         help=(
             "Transformation engine: dbt (the default path) or phlo-transform, which runs "
-            "a focused end-to-end check of the Phlo Transform engine on the chosen stack"
+            "a focused end-to-end check of the phlo-transform engine on the chosen stack"
         ),
     )
     parser.add_argument(
@@ -316,7 +316,7 @@ def _build_parser() -> argparse.ArgumentParser:
         choices=["local", "bucket"],
         default="local",
         help=(
-            "With --stack puddle: keep the lake's data on local disk or in an S3 bucket "
+            "With --stack puddle: keep the lakehouse's data on local disk or in an S3 bucket "
             "(an S3 emulator; needs '127.0.0.1 localstack' in /etc/hosts)"
         ),
     )
@@ -351,7 +351,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--test-openmetadata",
         action="store_true",
-        help="Test OpenMetadata data catalog (requires 6GB+ RAM)",
+        help="Test OpenMetadata data catalogue (requires 6GB+ RAM)",
     )
     parser.add_argument(
         "--test-alerting",
@@ -445,7 +445,7 @@ def _log_run_header(run: GoldenPathRun) -> None:
     log_info(f"Mode: {run.args.mode}")
     log_info(f"Stack: {run.args.stack}")
     log_info(f"Project dir: {run.project_dir}")
-    log_info(f"Phlo source: {run.phlo_source}")
+    log_info(f"phlo source: {run.phlo_source}")
     optional_tests = [
         label for flag, label in _OPTIONAL_TEST_LABELS.items() if getattr(run.args, flag)
     ]
@@ -562,7 +562,7 @@ def _lineage_env_updates(run: GoldenPathRun, env_updates: dict[str, str]) -> dic
 def _resolve_ports(run: GoldenPathRun) -> None:
     """Pick free ports for every service and write them into the .phlo env files."""
     args = run.args
-    env_updates: dict[str, str] = {"PHLO_API_PORT": str(resolve_port("Phlo API", 54000))}
+    env_updates: dict[str, str] = {"PHLO_API_PORT": str(resolve_port("phlo API", 54000))}
     for key, default_port in _CORE_PORT_DEFAULTS.items():
         env_updates[key] = str(resolve_port(key, default_port))
     store = OBJECT_STORES[run.object_store]
@@ -1160,7 +1160,7 @@ def _lookup_openmetadata_table(om: _OpenMetadataTarget) -> dict | list | str | N
 
 
 def _emit_openmetadata_smoke_events(run: GoldenPathRun, om: _OpenMetadataTarget) -> None:
-    """Emit lineage and quality events through the Phlo hooks into OpenMetadata."""
+    """Emit lineage and quality events through the phlo hooks into OpenMetadata."""
     log_info("Emitting OpenMetadata lineage + quality smoke events...")
     source_fqn = om.source_fqn
     table_fqn = om.table_fqn
@@ -1465,7 +1465,7 @@ _OPTIONAL_STEPS: tuple[tuple[str, str, Callable[[GoldenPathRun], None]], ...] = 
     ("test_api", "Test API Layer (Hasura + PostgREST)", _test_api_layer),
     ("test_observability", "Test Observability Stack", _test_observability),
     ("test_superset", "Test Superset BI", _test_superset),
-    ("test_openmetadata", "Test OpenMetadata Catalog", _test_openmetadata),
+    ("test_openmetadata", "Test OpenMetadata Catalogue", _test_openmetadata),
     ("test_alerting", "Test Alerting Plugin", _test_alerting),
     ("test_lineage", "Test Lineage Tracking", _test_lineage),
 )

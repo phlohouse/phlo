@@ -4,7 +4,7 @@
 
 Accepted (2026-12-03). Adds a step to the apply order in [ADR 0070](0070-in-place-lakehouse-upgrade.md) §5: the phlo.yaml rewrite runs after packages are installed and before generated files change.
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 

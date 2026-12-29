@@ -1,7 +1,7 @@
 """Active transformation provider selection.
 
 A project can carry more than one transformation representation at once: a
-dbt project and a native Phlo Transform workspace, for example. Exactly one
+dbt project and a native phlo-transform workspace, for example. Exactly one
 of them may own the transform asset graph, so the active provider is a
 project decision rather than an install-order accident.
 

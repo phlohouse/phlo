@@ -17,7 +17,7 @@ from phlo.config.layout import SHARED_LAYOUT_MARKER
 from phlo.config.yaml_blocks import render_changes
 
 _FILE = """\
-# Phlo Project Configuration
+# phlo Project Configuration
 format_version: 2
 name: lake
 # Which services run, and why.
@@ -50,7 +50,7 @@ def test_changed_nested_keys_are_rewritten_and_comments_kept() -> None:
 
     assert yaml.safe_load(text) == updated
     for comment in (
-        "Phlo Project Configuration",
+        "phlo Project Configuration",
         "Which services run, and why.",
         "pgweb stays off until the team needs it",
         "set by ops",
@@ -68,7 +68,7 @@ def test_removed_keys_go_and_the_rest_stays_as_written() -> None:
 
     assert yaml.safe_load(text) == updated
     assert "inline note" not in text
-    assert text.startswith("# Phlo Project Configuration\nformat_version: 2\n")
+    assert text.startswith("# phlo Project Configuration\nformat_version: 2\n")
     assert '      A: "1"   # set by ops' in text
 
 
@@ -113,7 +113,7 @@ def test_services_add_and_remove_keep_phlo_yaml_comments(
     assert removed.exit_code == 0, removed.output
     text = (tmp_path / "phlo.yaml").read_text(encoding="utf-8")
     assert "pgweb" in yaml.safe_load(text)["services"]["disabled"]
-    assert "Phlo Project Configuration" in text
+    assert "phlo Project Configuration" in text
     assert "set by ops" in text
 
 

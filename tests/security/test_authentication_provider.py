@@ -1027,7 +1027,7 @@ class TestProviderSelection:
             assert "proxy" in names
 
             monkeypatch.delenv("PHLO_AUTHENTICATION_PROVIDER", raising=False)
-            with pytest.raises(RuntimeError, match="Multiple authentication providers"):
+            with pytest.raises(RuntimeError, match="Several authentication providers"):
                 get_authentication_provider()
 
             monkeypatch.setenv("PHLO_AUTHENTICATION_PROVIDER", "static")

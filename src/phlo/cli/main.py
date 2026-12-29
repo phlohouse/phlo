@@ -1,7 +1,7 @@
 """
-Phlo CLI Main Entry Point
+phlo CLI Main Entry Point
 
-Provides command-line interface for Phlo pipelines.
+Provides command-line interface for phlo pipelines.
 Entry module for the phlo console script; imported by the phlo-mcp server and
 covered extensively by the CLI and integration test suites.
 """
@@ -46,7 +46,7 @@ logger = get_logger(__name__, service="phlo-cli")
 @click.pass_context
 def cli(ctx: click.Context, no_color: bool) -> None:
     """
-    Phlo - Modern Data Lakehouse Framework
+    phlo - Modern Data Lakehouse Framework
 
     Build and inspect lakehouse pipelines locally with minimal boilerplate.
 
@@ -129,7 +129,7 @@ _BUILTIN_COMMANDS = {
         "phlo.cli.commands.assistant:assistant_group",
         "Choose the language model that helps in Observatory, or turn it off.",
     ),
-    "audit": ("phlo.cli.commands.audit:audit_group", "Inspect local Phlo audit records."),
+    "audit": ("phlo.cli.commands.audit:audit_group", "Inspect local phlo audit records."),
     "authz": (
         "phlo.cli.commands.authz:authz_group",
         "Manage RBAC authorization policies and backend synchronization.",
@@ -176,7 +176,7 @@ _BUILTIN_COMMANDS = {
     ),
     "governance": (
         "phlo.cli.commands.governance:governance_group",
-        "Check and export governance readiness from Phlo declarations.",
+        "Check and export governance readiness from phlo declarations.",
     ),
     "metrics": (
         "phlo.cli.commands.metrics:metrics_group",
@@ -187,7 +187,14 @@ _BUILTIN_COMMANDS = {
         "phlo.cli.commands.operations:operations_group",
         "Guarded plan-first operations (table maintenance).",
     ),
-    "plugin": ("phlo.cli.commands.plugin:plugin_group", "Manage Phlo plugins."),
+    "packages": (
+        "phlo.cli.commands.packages:packages_group",
+        "Find, install and update the packages of this project.",
+    ),
+    "plugin": (
+        "phlo.cli.commands.plugin:plugin_group",
+        "Write a plugin for phlo, and check it.",
+    ),
     "query": (
         "phlo.cli.commands.query:query_cmd",
         "Run one read-only SQL query on the lakehouse and print the rows.",
@@ -230,7 +237,7 @@ _BUILTIN_COMMANDS = {
     ),
     "services": (
         "phlo.cli.commands.services:_register_commands",
-        "Manage Phlo infrastructure services (Docker).",
+        "Add tools, and start, stop and look at the project's services.",
     ),
     "share": (
         "phlo.cli.commands.share:share_group",
@@ -238,7 +245,7 @@ _BUILTIN_COMMANDS = {
     ),
     "logs": (
         "phlo.cli.commands.services.logs:logs_cmd",
-        "View logs from Phlo infrastructure services.",
+        "Show the logs of the project's services.",
     ),
     "why": (
         "phlo.cli.commands.why:why_cmd",
@@ -246,15 +253,15 @@ _BUILTIN_COMMANDS = {
     ),
     "try": (
         "phlo.cli.commands.try_model:try_group",
-        "Try a changed model on a private copy of the lake and see what differs.",
+        "Try a changed model on a private copy of the lakehouse and see what differs.",
     ),
     "upgrade": (
         "phlo.cli.commands.upgrade:upgrade_group",
-        "Upgrade this lakehouse to a newer Phlo release, with backup and rollback.",
+        "Upgrade this lakehouse to a newer phlo release, with backup and rollback.",
     ),
     "wap": (
         "phlo.cli.commands.wap:wap_group",
-        "Review Write-Audit-Publish runs that were not published.",
+        "Look at write-audit-publish runs whose data did not go live.",
     ),
     "pipeline": ("phlo.cli.commands.pipeline:pipeline_group", "Manage pipelines."),
     "config": ("phlo.cli.config:config", "Manage infrastructure configuration."),
@@ -395,7 +402,7 @@ def test(
     output_json: bool,
 ):
     """
-    Run tests for Phlo pipelines.
+    Run tests for phlo pipelines.
 
     Examples:
         phlo test                          # Run all tests
@@ -405,7 +412,7 @@ def test(
         phlo test -m integration           # Run integration tests only
     """
     say = (lambda *args, **kwargs: None) if output_json else click.echo
-    say("Running Phlo tests...\n")
+    say("Running phlo tests...\n")
 
     # Build pytest command
     pytest_args = ["pytest"]
@@ -560,7 +567,7 @@ def _has_existing_content(project_dir: Path) -> bool:
     show_default="phlo-transform on puddle and pond, dbt on lake and in dbt templates",
     help=(
         "SQL transformation engine: dbt, or phlo-transform (a phlo.toml workspace "
-        "run by the Phlo Transform engine)."
+        "run by the phlo-transform engine)."
     ),
 )
 @click.option(
@@ -617,9 +624,9 @@ def init(
     output_json: bool,
 ):
     """
-    Initialize a new Phlo project.
+    Initialize a new phlo project.
 
-    Creates a minimal project structure for using Phlo as an installable package.
+    Creates a minimal project structure for using phlo as an installable package.
     Users only need to maintain pipeline files, not the entire framework.
 
     Examples:
@@ -655,7 +662,7 @@ def init(
         return
 
     if not output_json:
-        click.echo("Phlo Project Initializer\n")
+        click.echo("phlo Project Initializer\n")
 
     # Determine project directory and metadata-safe project name
     if project_name is None or project_name == ".":
@@ -734,7 +741,7 @@ def init(
             )
             return
 
-        click.echo(f"\nSuccessfully initialized Phlo project: {project_dir}\n")
+        click.echo(f"\nSuccessfully initialized phlo project: {project_dir}\n")
         click.echo(f"Stack: {stack}. {STACKS[stack].description}\n")
         _display_created_structure(project_dir, selected_template, notes)
 
@@ -922,9 +929,9 @@ def _no_settings_store() -> str:
     from phlo.config.project import runs_without_containers
 
     if runs_without_containers(Path.cwd()):
-        return no_service_here_error("Phlo's settings in Postgres").message
+        return no_service_here_error("phlo's settings in Postgres").message
     return (
-        "Can't read Phlo's settings: the PostgreSQL that holds them does not answer.\n\n"
+        "Can't read phlo's settings: the PostgreSQL that holds them does not answer.\n\n"
         "Start the project's services, then run the command again:\n    phlo services start"
     )
 

@@ -1,6 +1,6 @@
-"""Phlo configuration module.
+"""phlo configuration module.
 
-This module provides centralized configuration management for the Phlo framework.
+This module provides centralized configuration management for the phlo framework.
 It exports configuration classes and utilities for settings management, network
 resolution, and base configuration patterns.
 

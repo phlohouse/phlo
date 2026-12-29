@@ -26,7 +26,7 @@ async function refusal(answer: Response) {
   try {
     return refusedSchema.parse(JSON.parse(text)).error.message
   } catch {
-    return text || `Phlo API request failed (${answer.status}).`
+    return text || `phlo API request failed (${answer.status}).`
   }
 }
 

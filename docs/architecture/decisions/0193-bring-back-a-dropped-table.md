@@ -4,7 +4,7 @@
 
 Accepted (2026-12-25)
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to `phlo.storage.dropped`, `UNDROP TABLE`, `/api/v1/dropped-tables`, `phlo storage dropped` and `undrop`, and the table stores.
 
 ## Context
@@ -15,7 +15,7 @@ People can change tables with SQL, and each change to the rows has a way back. A
 
 1. **The table store finds and restores dropped tables.** `DroppedTableStore` is an optional capability. Core, the API and Observatory name no store.
 2. **An Iceberg store asks its catalogue.** The files stay after a drop, and only the catalogue knows which metadata file the name had. That is the capability `CatalogDroppedTables`, and Nessie has it.
-3. **Phlo keeps no list of its own.** The stores' history also knows about drops from Trino, dbt or a script. A list by Phlo would miss those, and could name tables that are gone.
+3. **phlo keeps no list of its own.** The stores' history also knows about drops from Trino, dbt or a script. A list by phlo would miss those, and could name tables that are gone.
 4. **A table comes back whole or not at all.** The Iceberg store checks that every file is there before it changes the catalogue.
 5. **A name that is taken is refused.** The table that is there now is never replaced. The person gives another name.
 6. **`UNDROP TABLE` needs the right to change the table**, and is refused for a table with rows or columns hidden from the person. A table that needs approval may come back under its own name, because its rows were approved before. No other table may take its name.
@@ -31,6 +31,6 @@ People can change tables with SQL, and each change to the rows has a way back. A
 
 ## Alternatives considered
 
-- **Rename a table on `DROP`, and delete it later.** Rejected: it works only for drops that go through Phlo, and leaves names that other tools list.
+- **Rename a table on `DROP`, and delete it later.** Rejected: it works only for drops that go through phlo, and leaves names that other tools list.
 - **Go back to an earlier commit of the whole catalogue.** Rejected: it would undo every other change since then.
-- **Support Delta too.** Nothing in Phlo remembers the name of a dropped Delta table. Left out until a catalogue does.
+- **Support Delta too.** Nothing in phlo remembers the name of a dropped Delta table. Left out until a catalogue does.

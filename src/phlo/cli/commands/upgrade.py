@@ -131,7 +131,7 @@ def _emit(data: dict[str, Any], status: str) -> None:
 )
 @click.pass_context
 def upgrade_group(ctx: click.Context, relaunched: bool = False) -> None:
-    """Upgrade this lakehouse to a newer Phlo release, with backup and rollback.
+    """Upgrade this lakehouse to a newer phlo release, with backup and rollback.
 
     `plan` shows exactly what will change and changes nothing. `apply` backs the
     lakehouse up, installs the new packages, updates generated service files,

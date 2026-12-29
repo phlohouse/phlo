@@ -1,6 +1,6 @@
 # phlo-azure
 
-Keep a Phlo project's tables and staged files in an Azure storage container instead of the bundled MinIO.
+Keep a phlo project's tables and staged files in an Azure storage container instead of the bundled MinIO.
 
 ## Install
 

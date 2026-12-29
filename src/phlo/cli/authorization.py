@@ -1,6 +1,6 @@
 """CLI regulated surface adapter.
 
-This module provides the regulated surface adapter for the Phlo CLI,
+This module provides the regulated surface adapter for the phlo CLI,
 declaring mutation commands that require authorization and enforcing
 through core enforcement.
 
@@ -11,7 +11,7 @@ Principal resolution strategy:
 
 Mutation commands (require authorization):
 - services init/start/stop/add/remove/reset/exec/restart
-- plugin create/install/update
+- packages install/update, plugin create
 - authz sync/sql
 - change live/undo
 - assets off/on/domain
@@ -21,7 +21,7 @@ Mutation commands (require authorization):
 
 Read commands (no authorization):
 - services status/list/logs/ports
-- plugin list/info/search/check
+- packages list/inspect/search, plugin check
 - authz validate/plan/verify
 - config/env/metrics
 - pipeline (read-only operations)
@@ -64,8 +64,8 @@ MUTATION_COMMANDS: frozenset[str] = frozenset(
         "share.on",
         "share.off",
         "plugin.create",
-        "plugin.install",
-        "plugin.update",
+        "packages.install",
+        "packages.update",
         "authz.sync",
         "authz.sql",
         "change.live",
@@ -142,9 +142,9 @@ READ_COMMANDS: frozenset[str] = frozenset(
         "services.list",
         "services.logs",
         "services.ports",
-        "plugin.list",
-        "plugin.inspect",
-        "plugin.search",
+        "packages.list",
+        "packages.inspect",
+        "packages.search",
         "plugin.check",
         "authz.validate",
         "authz.plan",
@@ -187,8 +187,8 @@ COMMAND_RESOURCE_MAP: dict[str, str] = {
     "share.on": "infrastructure",
     "share.off": "infrastructure",
     "plugin.create": "plugin",
-    "plugin.install": "plugin",
-    "plugin.update": "plugin",
+    "packages.install": "packages",
+    "packages.update": "packages",
     "authz.sync": "rbac_policy",
     "authz.sql": "rbac_policy",
     "change.live": "lakehouse",
@@ -273,8 +273,8 @@ COMMAND_ACTION_MAP: dict[str, str] = {
     "share.on": "infrastructure.configure",
     "share.off": "infrastructure.configure",
     "plugin.create": "plugin.create",
-    "plugin.install": "plugin.install",
-    "plugin.update": "plugin.update",
+    "packages.install": "packages.install",
+    "packages.update": "packages.update",
     "authz.sync": "rbac.sync",
     "authz.sql": "rbac.change",
     "change.live": "lakehouse.change",
@@ -431,7 +431,7 @@ def _is_regulated_for_principal_resolution() -> bool:
 
 
 class CliSurfaceAdapter:
-    """Regulated surface adapter for Phlo CLI.
+    """Regulated surface adapter for phlo CLI.
 
     Declares mutation commands and enforces authorization through core
     enforcement for privileged operations.

@@ -2,7 +2,7 @@
 
 This module provides Pandera schema validation integration for DLT-based
 ingestion pipelines. It handles the evaluation of data contracts against
-staged Parquet files and converts validation results into Phlo-compatible
+staged Parquet files and converts validation results into phlo-compatible
 check results.
 
 Key Components:
@@ -12,12 +12,12 @@ Key Components:
     - :func:`evaluate_pandera_contract_parquet`: Validate single Parquet file
     - :func:`evaluate_pandera_contract_parquet_files`: Validate multiple Parquet files
     - :func:`reject_failing_rows`: Take the failing rows out of the staged files
-    - :func:`pandera_contract_asset_check_result`: Convert to Phlo check result
+    - :func:`pandera_contract_asset_check_result`: Convert to phlo check result
 
 Validation Flow:
     1. DLT extracts data to Parquet files
     2. Parquet files are validated against Pandera schema
-    3. Results are converted to Phlo check results
+    3. Results are converted to phlo check results
     4. In strict mode, failures abort before data is visible
 
 See Also:
@@ -55,7 +55,7 @@ if TYPE_CHECKING:
 PANDERA_CONTRACT_CHECK_NAME = "pandera_contract"
 _ISO_TIMESTAMP_LIKE = re.compile(r"\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2})?")
 _PANDERA_INSTALL_HINT = (
-    "pandera is required for validation; install the quality provider "
+    "pandera is required for validation; install the quality package "
     "(for example, pip install phlo-pandera or pip install pandera)"
 )
 
@@ -617,7 +617,7 @@ def pandera_contract_asset_check_result(
     blocking: bool = True,
     validation_mode: ValidationMode = "materialized",
 ) -> CheckResult:
-    """Build a normalized Phlo check result from Pandera evaluation output.
+    """Build a normalized phlo check result from Pandera evaluation output.
 
     Converts an evaluation into a CheckResult for the orchestrator and UI,
     tagging it with the asset key, partition key, schema name, source

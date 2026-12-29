@@ -1,4 +1,4 @@
-"""Phlo releases publish the bytes their smoke tested; MinIO has an independent publisher."""
+"""phlo releases publish the bytes their smoke tested; MinIO has an independent publisher."""
 
 import json
 import os

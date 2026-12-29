@@ -16,6 +16,6 @@ TraefikServicePlugin = service_plugin_class(
     version="0.1.0",
     plugin_api=">=1.0,<2",
     description="Local reverse proxy for named service URLs",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["networking", "proxy", "traefik"],
 )

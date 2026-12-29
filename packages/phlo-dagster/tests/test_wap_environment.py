@@ -473,7 +473,7 @@ def test_publication_lost_before_assignment_is_retried_once(environment, monkeyp
     publish = environment.catalog.merge_branch
 
     def crash_before_assignment(*args, **kwargs):
-        raise ConnectionError("process died before the assignment reached the catalog")
+        raise ConnectionError("process died before the assignment reached the catalogue")
 
     monkeypatch.setattr(environment.catalog, "merge_branch", crash_before_assignment)
     context = sensor_context([run])
@@ -497,7 +497,7 @@ def test_publication_intent_stays_unknown_when_the_target_moved_elsewhere(enviro
     publish = environment.catalog.merge_branch
 
     def crash_before_assignment(*args, **kwargs):
-        raise ConnectionError("process died before the assignment reached the catalog")
+        raise ConnectionError("process died before the assignment reached the catalogue")
 
     monkeypatch.setattr(environment.catalog, "merge_branch", crash_before_assignment)
     context = sensor_context([run])
@@ -849,7 +849,7 @@ def test_approve_policy_refuses_a_run_that_would_publish_directly(monkeypatch, t
 
 
 class RecordingCatalog(Catalog):
-    """A catalog that publishes onto a commit naming who published and the run."""
+    """A catalogue that publishes onto a commit naming who published and the run."""
 
     def __init__(self):
         super().__init__()
@@ -945,7 +945,7 @@ def test_crash_before_publication_onto_an_earlier_publication_commit_retries(
     publish = recording.catalog.merge_branch
 
     def crash_before_assignment(*args, **kwargs):
-        raise ConnectionError("process died before the assignment reached the catalog")
+        raise ConnectionError("process died before the assignment reached the catalogue")
 
     monkeypatch.setattr(recording.catalog, "merge_branch", crash_before_assignment)
     context = sensor_context([run])
@@ -1497,7 +1497,7 @@ def test_a_run_a_second_person_published_is_finished_once_they_say_so(
     assert environment.evidence.read_report("gold")["status"] == "promotion_blocked"
     assert launch.branch in environment.catalog.refs
     [item] = unpublished_runs(tmp_path)
-    assert "nothing was published" in item["note"]
+    assert "nothing went live" in item["note"]
 
     environment.catalog.refs["qa"] = "merged-by-a-reviewer"
     _settle(tmp_path, "gold", "published")
@@ -1526,7 +1526,7 @@ def test_nobody_can_say_published_while_the_target_never_moved(
 
     report = environment.evidence.read_report("cut-off")
     assert report["failure_reason"] == "merge_outcome_unknown"
-    assert "nothing was published" in report["settlement_refused"]
+    assert "nothing went live" in report["settlement_refused"]
     assert launch.branch in environment.catalog.refs
 
 
@@ -1539,7 +1539,7 @@ def test_a_settlement_answers_only_the_hold_it_was_given_for(
     _, run = _staged(environment, "cut-off")
     with pytest.raises(SettleError, match="No such WAP run"):
         _settle(tmp_path, "unknown", "published")
-    with pytest.raises(SettleError, match="Phlo knows how this run stands"):
+    with pytest.raises(SettleError, match="phlo knows how this run stands"):
         _settle(tmp_path, "cut-off", "published")
     _cut_off_while_publishing(environment, monkeypatch, run)
     environment.catalog.refs["qa"] = "someone-else"

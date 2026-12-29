@@ -2,15 +2,15 @@
 
 This module provides functions for evaluating Pandera schema contracts against
 pandas DataFrames and parquet files. It handles schema validation, error collection,
-and conversion to Phlo's standardized CheckResult format.
+and conversion to phlo's standardized CheckResult format.
 
 The module is designed to integrate Pandera's powerful schema validation with
-Phlo's quality check framework, providing:
+phlo's quality check framework, providing:
 
 1. **Schema Evaluation**: Validate DataFrames against Pandera DataFrameModel classes
 2. **Type Coercion**: Automatic datetime conversion for improved compatibility
 3. **Parquet Support**: Load and validate parquet files directly
-4. **Result Conversion**: Convert Pandera results to Phlo CheckResult format
+4. **Result Conversion**: Convert Pandera results to phlo CheckResult format
 
 Example:
     ```python
@@ -33,7 +33,7 @@ Example:
 
     evaluation = evaluate_pandera_contract(df, schema_class=CustomerSchema)
 
-    # Convert to Phlo CheckResult
+    # Convert to phlo CheckResult
     result = pandera_contract_asset_check_result(
         evaluation=evaluation,
         partition_key="2024-01-15",
@@ -242,9 +242,9 @@ def pandera_contract_asset_check_result(
     schema_class: type[DataFrameModel],
     query_or_sql: str,
 ) -> CheckResult:
-    """Build a Phlo quality check result from Pandera evaluation output.
+    """Build a phlo quality check result from Pandera evaluation output.
 
-    Converts a PanderaContractEvaluation into a standardized Phlo CheckResult
+    Converts a PanderaContractEvaluation into a standardized phlo CheckResult
     with proper metadata, severity assignment, and contract information;
     severity is None when passed and "error" when failed.
 

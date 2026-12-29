@@ -68,7 +68,7 @@ class OpenMetadataSettings(BaseConfig):
     )
     openmetadata_service_name: str = Field(
         default="phlo",
-        description="OpenMetadata database service name for Phlo metadata sync",
+        description="OpenMetadata database service name for phlo metadata sync",
     )
     openmetadata_service_type: str | None = Field(
         default=None,
@@ -76,7 +76,7 @@ class OpenMetadataSettings(BaseConfig):
     )
     openmetadata_catalog_scanner: str | None = Field(
         default=None,
-        description="Catalog scanner capability name to use for sync operations",
+        description="Catalogue scanner capability name to use for sync operations",
     )
     openmetadata_query_engine: str | None = Field(
         default=None,
@@ -84,7 +84,7 @@ class OpenMetadataSettings(BaseConfig):
     )
     openmetadata_database_name: str | None = Field(
         default=None,
-        description="OpenMetadata database name (required unless a query_engine capability declares catalog metadata)",
+        description="OpenMetadata database name (required unless a query_engine capability declares catalogue metadata)",
     )
     openmetadata_dbt_manifest_path: str = Field(
         default="dbt/target/manifest.json",

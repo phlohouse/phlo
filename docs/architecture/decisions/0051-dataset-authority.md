@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Approval:** _Maintainer sign-off recorded here by the programme controller on acceptance._
 - **Date:** 2026-09-03
-- **Task:** T4-01 (Phlo-V1 roadmap, Phase 4 — Dataset product centre); GitHub issue #838
+- **Task:** T4-01 (phlo-V1 roadmap, Phase 4 — Dataset product centre); GitHub issue #838
 - **Supersedes:** Observatory's de-facto authority over Dataset workflow state. No earlier ADR
   records that authority; before this ADR it existed only as behavior in
   `packages/phlo-api/src/phlo_api/observatory_api/observatory.py` (its own governance matrix,
@@ -165,7 +165,7 @@ read-model client and may render but never derive or decide.
   renderers and thin dispatchers over core read models (successor seams below). UI and core
   can no longer disagree by construction.
 - Readiness is computed once, in core, from declarations and evidence; the readiness contract
-  the PRD assigns to core (the four-features PRD no longer exists on `main`; the Phlo-V1
+  the PRD assigns to core (the four-features PRD no longer exists on `main`; the phlo-V1
   roadmap Phase 4 exit is the authoritative statement) is realized here.
 - `retired` becoming terminal is a behavior tightening: re-publication of a retired Dataset
   is a conflict, not a silent allowed transition.

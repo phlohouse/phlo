@@ -1,6 +1,6 @@
 # Stability and upgrade policy
 
-This page says what Phlo keeps stable between releases, how a name is retired, and which releases you can upgrade from in one step. It applies to the Python API, the `phlo` CLI, `phlo.yaml`, the HTTP API and the plugin API. The decisions are in [ADR 0053](../architecture/decisions/0053-what-1-0-promises.md) (what 1.0 covers) and [ADR 0100](../architecture/decisions/0100-stability-deprecation-and-upgrade-paths.md) (how it is enforced).
+This page says what phlo keeps stable between releases, how a name is retired, and which releases you can upgrade from in one step. It applies to the Python API, the `phlo` CLI, `phlo.yaml`, the HTTP API and the plugin API. The decisions are in [ADR 0053](../architecture/decisions/0053-what-1-0-promises.md) (what 1.0 covers) and [ADR 0100](../architecture/decisions/0100-stability-deprecation-and-upgrade-paths.md) (how it is enforced).
 
 ## What is covered
 
@@ -10,7 +10,7 @@ This page says what Phlo keeps stable between releases, how a name is retired, a
 | CLI | Command paths, options, arguments, defaults, exit status, and the `--json` envelope | Human-readable text, log lines and error wording |
 | `phlo.yaml` | The `phlo.yaml` models and their `format_version` | Generated files under `.phlo/` |
 | HTTP API | Every `/api/v1` method and path, request and response schemas, status codes, the error envelope, and `/health` | The deprecated unversioned families listed in the [HTTP API reference](http-api.md#unversioned-route-replacements) |
-| Plugin API | Plugin base classes, entry-point groups, capability specifications, the hook envelope and `service.yaml`, versioned as the plugin API | Provider-native shapes Phlo passes through |
+| Plugin API | Plugin base classes, entry-point groups, capability specifications, the hook envelope and `service.yaml`, versioned as the plugin API | Provider-native shapes phlo passes through |
 
 Only packages in the `blessed_core` profile of the [support matrix](support-matrix.md) are covered. `preview` and `development_only` packages may change in any release.
 
@@ -18,7 +18,7 @@ Only packages in the `blessed_core` profile of the [support matrix](support-matr
 
 ## Versions
 
-Phlo uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+phlo uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **Before 1.0** (`0.x`), each minor release is a release line. A minor release may remove or change a covered name, but only after it was deprecated in an earlier release, unless the maintainer records an exception in the register (below).
 - **From 1.0**, a patch release only fixes defects. A minor release may add to a covered surface and may deprecate a name. Only a major release removes or incompatibly changes a covered name, and only one that a minor release deprecated first. There are no exceptions.

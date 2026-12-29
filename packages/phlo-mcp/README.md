@@ -1,6 +1,6 @@
 # phlo-mcp
 
-MCP server for Phlo observability and lakehouse operations.
+MCP server for phlo observability and lakehouse operations.
 
 ## Overview
 
@@ -131,7 +131,7 @@ environment:
 The tools that return spans need a trace store, such as ClickStack, behind
 `phlo-api`. Trace tools can be filtered by run id, asset key, job name, service name, span
 name, status code, and start/end time.
-Resource URIs are read-only and deterministic so MCP clients can attach Phlo
+Resource URIs are read-only and deterministic so MCP clients can attach phlo
 runtime context without invoking parameterized tools.
 `phlo://runtime/operations/{operation_id}` returns the same v1 operation
 observability contract exposed by `phlo-api`, including stable operation, trace,
@@ -141,7 +141,7 @@ When real spans are available, rendered trees include:
 - span kind
 - status code
 - duration
-- selected Phlo attributes like stage, asset key, job name, and operation
+- selected phlo attributes like stage, asset key, job name, and operation
 
 ## Usage
 

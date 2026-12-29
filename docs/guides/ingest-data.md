@@ -1,8 +1,8 @@
 # Write a load in Python
 
-To load data with Phlo, you write a Python function that returns the records for one day. Phlo checks them, writes them to a table, and runs the function on a schedule. Phlo calls such a function an *ingestion asset*. This guide explains each part of one, how to load past days, and how to read from sources other than an API.
+To load data with phlo, you write a Python function that returns the records for one day. phlo checks them, writes them to a table, and runs the function on a schedule. phlo calls such a function an *ingestion asset*. This guide explains each part of one, how to load past days, and how to read from sources other than an API.
 
-For an API, [Load from an API](connect-your-first-api.md) is quicker: Phlo writes most of the code.
+For an API, [Load from an API](connect-your-first-api.md) is quicker: phlo writes most of the code.
 
 ## Before you start
 
@@ -10,7 +10,7 @@ You need a project. If you have none, [create one](../getting-started/first-pipe
 
 ## 1. Declare the schema
 
-The schema lists the columns your data must have. Phlo creates the table from it, and checks every load against it. Create `domains/users/schemas.py`:
+The schema lists the columns your data must have. phlo creates the table from it, and checks every load against it. Create `domains/users/schemas.py`:
 
 ```python
 from __future__ import annotations
@@ -85,7 +85,7 @@ uv run phlo run dlt_users --partition 2025-01-15
 
 The command streams the run and ends with `Successfully ran dlt_users`. If it fails, the output names the step, the cause, and the command that shows more.
 
-`--partition` is the day to load. It must have ended. If you leave it out, Phlo loads the latest complete day.
+`--partition` is the day to load. It must have ended. If you leave it out, phlo loads the latest complete day.
 
 ## 4. Look at the table
 
@@ -151,7 +151,7 @@ schedules:
 
 If the computer was off, or a day failed, the next scheduled run loads the missed days too. It looks back [seven days](../reference/configuration.md#schedules).
 
-If your project uses [write-audit-publish](../concepts/write-audit-publish.md) (`wap.enabled` in `phlo.yaml`), assets with the same `cron` and partitioning run and publish together, from a schedule named `phlo_wap_cron_<hash>`. See [scheduled and watched runs](../reference/write-audit-publish.md#scheduled-and-watched-runs). Assets with `isolated_write` have no schedule there, and start only from `phlo run`.
+If your project uses [write-audit-publish](../concepts/write-audit-publish.md) (`wap.enabled` in `phlo.yaml`), assets with the same `cron` and partitioning run and go live together, from a schedule named `phlo_wap_cron_<hash>`. See [scheduled and watched runs](../reference/write-audit-publish.md#scheduled-and-watched-runs). Assets with `isolated_write` have no schedule there, and start only from `phlo run`.
 
 ## Next
 

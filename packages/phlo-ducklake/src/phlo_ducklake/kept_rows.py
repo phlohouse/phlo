@@ -25,12 +25,12 @@ _SAMPLE = "phlo_kept_rows"
 
 @dataclass
 class KeptRows:
-    """One of the catalogue's tables with rows of a lake's table."""
+    """One of the catalogue's tables with rows of a lakehouse's table."""
 
     name: str
     table_id: int
     schema_version: int
-    # The lake's table as it was then, and the names and types of its columns.
+    # The lakehouse's table as it was then, and the names and types of its columns.
     schema: str
     table: str
     version: int

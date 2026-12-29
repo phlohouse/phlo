@@ -2,7 +2,7 @@
 
 Kafka is a service that programs send messages to, such as "this order was paid". It keeps the messages in lists, called *topics*. This guide loads the messages of a topic into a table, every few minutes.
 
-Phlo reads messages in batches. It does not react to each message as it arrives. If you are not sure whether batches are enough for you, read [Batch and streaming](../concepts/batch-and-streaming.md).
+phlo reads messages in batches. It does not react to each message as it arrives. If you are not sure whether batches are enough for you, read [Batch and streaming](../concepts/batch-and-streaming.md).
 
 ## Before you start
 
@@ -47,7 +47,7 @@ If your Kafka needs no sign-in, the `KAFKA_BOOTSTRAP_SERVERS` line is enough. Th
 uv run phlo services add kafka
 ```
 
-Check that Phlo can reach it, and see which topics it has:
+Check that phlo can reach it, and see which topics it has:
 
 ```bash
 uv run phlo kafka status
@@ -90,7 +90,7 @@ The first run starts with the oldest message that Kafka still has. Each later ru
 
 ## What happens to each message
 
-- **The same message twice** gives one row. Kafka sometimes delivers a message again, and Phlo then updates the row with that `unique_key`. If a batch has several messages with one key, the last one counts.
+- **The same message twice** gives one row. Kafka sometimes delivers a message again, and phlo then updates the row with that `unique_key`. If a batch has several messages with one key, the last one counts.
 - **A new field** becomes a new column.
 - **A message that is not a JSON object, or has no `unique_key`,** goes to another topic, called `clicks.dlq`, which collects the messages that could not be loaded. The rest of the batch is loaded.
 - **A value that does not fit `schema`,** such as text where a number belongs, stops the load. The message goes to `clicks.dlq`, and none of that batch counts as read. Change `schema`, or ask whoever sends the messages to fix them, then run the load again.
@@ -102,4 +102,4 @@ Look in `clicks.dlq` now and then, with whichever tool you use to read Kafka. If
 
 - [Every option and setting](../../packages/phlo-kafka/README.md)
 - [Send alerts](send-alerts.md), to hear when a load stops
-- [Transform with Phlo Transform](transform-with-phlo-transform.md) or [with dbt](transform-with-dbt.md), to shape what was loaded
+- [Transform with phlo-transform](transform-with-phlo-transform.md) or [with dbt](transform-with-dbt.md), to shape what was loaded

@@ -190,7 +190,7 @@ def test_wap_sensors_follow_project_policy_changed_after_definitions_load(
 
 
 def test_snapshot_catalog_serves_wap_sensors_enabled_after_load(monkeypatch, tmp_path) -> None:
-    """A snapshot-only catalog loaded with WAP disabled still registers sensors (#1261)."""
+    """A snapshot-only catalogue loaded with WAP disabled still registers sensors (#1261)."""
 
     from phlo.capabilities.resolver import ResolutionResult
     from phlo.capabilities.support import CapabilitySupport

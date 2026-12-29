@@ -46,9 +46,9 @@ There are two ways to give an orchestrator that graph:
 - **Tasks.** You list steps: run this script, then that one. The orchestrator knows about scripts, and nothing about tables.
 - **Assets.** You say which tables should exist and what each is made from. The order follows from that.
 
-## How Phlo does it
+## How phlo does it
 
-Phlo uses assets. You never write the order down. A dbt model that says `source('raw', 'events')` runs after the load that writes `raw.events`.
+phlo uses assets. You never write the order down. A dbt model that says `source('raw', 'events')` runs after the load that writes `raw.events`.
 
 Say in `phlo.yaml` when everything runs:
 
@@ -57,7 +57,7 @@ schedules:
   cron: 0 6 * * *
 ```
 
-Phlo then runs the loads, the models and the exports in order, and leaves out what depends on a failure. If the computer was off for three days, the next run loads all three. An asset can also have [a time of its own](assets-partitions-and-schedules.md#schedules).
+phlo then runs the loads, the models and the exports in order, and leaves out what depends on a failure. If the computer was off for three days, the next run loads all three. An asset can also have [a time of its own](assets-partitions-and-schedules.md#schedules).
 
 To build a model and everything it needs yourself, in order:
 

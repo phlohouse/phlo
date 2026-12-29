@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://registry.phlohouse.com/schema/support/v1.json",
-  "title": "Phlo v1 support boundary",
+  "title": "phlo v1 support boundary",
   "type": "object",
   "additionalProperties": false,
   "required": [

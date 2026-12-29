@@ -574,7 +574,7 @@ class _RefSessionEngine(_SessionEngine):
         return "phlo_" + ref.replace("/", "_")
 
     def drop_ref_query_catalog(self, ref: str) -> None:
-        """Match the query-engine ref catalog protocol."""
+        """Match the query-engine ref catalogue protocol."""
 
     def for_ref(self, ref: str) -> _SessionEngine:
         catalog = self.provision_ref_query_catalog(ref)

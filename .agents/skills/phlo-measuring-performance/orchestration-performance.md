@@ -348,7 +348,7 @@ uses individual builds, skips descendants of failures, and continues independent
 branches. Group retries can repeat successful siblings. Legacy per-op run
 configuration can opt out with `DBT_GROUP_EXECUTION=false`.
 
-A follow-up executed the actual Phlo adapter with Nightscout's unchanged
+A follow-up executed the actual phlo adapter with Nightscout's unchanged
 `cgm_marts_job` and schedule definitions on disposable copies. Five
 materialisations and nine passing checks shared one dbt invocation ID. Every
 model output matched a direct dbt baseline. The candidate used 6.708 child

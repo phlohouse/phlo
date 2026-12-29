@@ -55,7 +55,7 @@ def check_targets(tables: Sequence[str], as_name: str | None = None) -> dict[str
     store_name, store = _store()
     if get_operational_settings().protect_main:
         raise PhloConfigError(
-            message="This project's settings allow no direct changes to its published tables "
+            message="This project's settings allow no direct changes to its live tables "
             "(audit.protect_main), and putting a table back is one"
         )
     present = set(store.list_table_names())

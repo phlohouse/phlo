@@ -251,7 +251,7 @@ class GovernanceCompiler(ABC):
         name: str,
         context: CompilerContext,
     ) -> bool:
-        """Check if an artifact name is managed by Phlo."""
+        """Check if an artifact name is managed by phlo."""
         return name.startswith(context.managed_prefix)
 
     def _artifact_equivalent(

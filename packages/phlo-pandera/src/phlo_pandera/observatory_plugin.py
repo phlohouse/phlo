@@ -1,7 +1,7 @@
 """Observatory extension for quality UI.
 
 This module provides the PanderaObservatoryExtension class which integrates
-the Phlo Quality Framework with the Observatory UI. It defines navigation items,
+the phlo quality framework with the Observatory UI. It defines navigation items,
 static assets, and metadata for the quality dashboard.
 
 The extension adds a "Quality" navigation item to the Observatory UI that
@@ -79,7 +79,7 @@ class PanderaObservatoryExtension(ObservatoryExtensionPlugin):
             name="quality",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="Observatory UI extension for data quality",
+            description="Adds data quality to Observatory",
         )
 
     @property

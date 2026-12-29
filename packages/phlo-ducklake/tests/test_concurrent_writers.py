@@ -1,4 +1,4 @@
-"""Writers that start together on a new lake retry the moments they collide."""
+"""Writers that start together on a new lakehouse retry the moments they collide."""
 
 from __future__ import annotations
 

@@ -1,1 +1,1 @@
-"""Versioned migrations for the tables Phlo keeps in Postgres; see :mod:`phlo.metadata_schema.ledger`."""
+"""Versioned migrations for the tables phlo keeps in Postgres; see :mod:`phlo.metadata_schema.ledger`."""

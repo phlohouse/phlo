@@ -55,9 +55,9 @@ uv run phlo run dlt_events --partition 2025-01-15
 uv run phlo query "SELECT * FROM raw.events LIMIT 5"
 ```
 
-Loading the same day again updates its rows and adds none, as everywhere in Phlo.
+Loading the same day again updates its rows and adds none, as everywhere in phlo.
 
-`phlo query` can only read. To run any other kind of statement, or one that only ClickHouse understands, use a ClickHouse command. For a ClickHouse that you run yourself, use `clickhouse-client`. For one that Phlo started in a container, use the Phlo command:
+`phlo query` can only read. To run any other kind of statement, or one that only ClickHouse understands, use a ClickHouse command. For a ClickHouse that you run yourself, use `clickhouse-client`. For one that phlo started in a container, use the phlo command:
 
 ```bash
 uv run phlo clickhouse query "SHOW DATABASES"
@@ -67,7 +67,7 @@ uv run phlo clickhouse query \
 
 ## 4. Build models
 
-Phlo Transform needs no further settings. For dbt, add its ClickHouse adapter:
+phlo-transform needs no further settings. For dbt, add its ClickHouse adapter:
 
 ```bash
 uv add "phlo-clickhouse[dbt]"

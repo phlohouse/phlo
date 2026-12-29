@@ -4,7 +4,7 @@
 
 Accepted (2026-12-08).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Builds on ADR 0084 (engine-agnostic column masks and row filters), ADR 0088 (read-only query per engine) and ADR 0089 (DuckLake and DuckDB local stack).
 
 ## Context
@@ -20,7 +20,7 @@ ADR 0084 added `access_policies` with one enforcer, Trino. The DuckLake stack qu
 
 ## Consequences
 
-- An engine with users (Trino) keeps per-user rules; an engine without them (DuckDB) protects what Phlo serves to people. The reference says which applies.
+- An engine with users (Trino) keeps per-user rules; an engine without them (DuckDB) protects what phlo serves to people. The reference says which applies.
 - DuckDB has no server boundary: whoever can open the lake's files reads raw data, as with object storage on the default stack.
 - DuckDB reads `phlo.yaml` in-process, so a changed policy applies once the API restarts.
 - ClickHouse holds published copies under its own names, not lake tables, so it declares nothing; selecting it as the query engine with `access_policies` set fails the shared check.

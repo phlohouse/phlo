@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="560" height="374" viewBox="0 0 440 294" role="img" font-family="Geist, Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
-<title>A run writes to a private copy, which is published only if the checks pass</title>
+<title>A run writes to a private copy, which goes live only if the checks pass</title>
 <rect x="0.75" y="0.75" width="438.5" height="292.5" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
 <text x="20" y="34" font-size="14" fill="#93dcb3" text-anchor="start" font-weight="600">What people read</text>
 <path d="M20 64 L418 64" fill="none" stroke="#4fa97b" stroke-width="4" stroke-linejoin="round"/>

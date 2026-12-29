@@ -1,6 +1,6 @@
 """Shared partition definitions for phlo-dagster assets.
 
-This module provides standard partition definitions used across Phlo's
+This module provides standard partition definitions used across phlo's
 Dagster-based orchestration layer. Partitions enable time-based slicing
 of data assets for incremental processing and backfills.
 

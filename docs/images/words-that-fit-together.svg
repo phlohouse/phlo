@@ -13,7 +13,7 @@
 <text x="218" y="101" font-size="13" fill="#aeb2ba" text-anchor="middle">has</text>
 <rect x="246" y="62" width="160" height="96" rx="8" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
 <text x="326" y="98.1" font-size="15" fill="#a9cdf8" text-anchor="middle" font-weight="600">Asset</text>
-<text x="326" y="116.1" font-size="13" fill="#aeb2ba" text-anchor="middle">something Phlo</text>
+<text x="326" y="116.1" font-size="13" fill="#aeb2ba" text-anchor="middle">something phlo</text>
 <text x="326" y="133.1" font-size="13" fill="#aeb2ba" text-anchor="middle">can build</text>
 <path d="M366 158 L366 239" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
 <polygon points="366.0,241.0 360.5,231.0 371.5,231.0" fill="#aeb2ba"/>

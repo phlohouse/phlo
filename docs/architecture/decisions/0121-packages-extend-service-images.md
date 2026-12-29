@@ -4,7 +4,7 @@
 
 Accepted (2026-12-15).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Amends [ADR 0113](0113-phlo-transform-as-a-supported-transform-engine.md), decision 3 (how the engine reaches the images).
 - [ADR 0126](0126-phlo-transform-in-blessed-core.md) adds a sibling entry point group, `phlo.project_state`, for state packages keep inside the project.
 - Decision 6 amended by [ADR 0122](0122-phlo-api-follows-installed-providers.md): unknown extras fail the build outside development stacks.
@@ -15,7 +15,7 @@ ADR 0113 compiled the phlo-transform engine into the Dagster and API images with
 
 ## Decision
 
-1. **Images offer extension points.** A service manifest sets `build.extension_point` (Dagster, its code server and daemon, and the Phlo API offer `phlo-runtime`). The bundled Dockerfile marks `# phlo:image-build-stages` before its runtime stage and `# phlo:image-build-runtime` inside it, and names its base `phlo-runtime-base` so contributed stages match the runtime's libc without repeating its digest.
+1. **Images offer extension points.** A service manifest sets `build.extension_point` (Dagster, its code server and daemon, and the phlo API offer `phlo-runtime`). The bundled Dockerfile marks `# phlo:image-build-stages` before its runtime stage and `# phlo:image-build-runtime` inside it, and names its base `phlo-runtime-base` so contributed stages match the runtime's libc without repeating its digest.
 2. **Packages contribute through one entry point group.** `phlo.image_builds` entries are called with the project root and return an `ImageBuildContribution` (name, extension points, stages, runtime steps, build arguments) or `None` when the project does not need one. Core never names a package.
 3. **`phlo services init` renders and builds locally.** Contributions are inserted after the markers in the generated Dockerfile; with none, the file is byte-identical to the bundled one. Contributed build arguments reach Compose as `${NAME:-value}`, so `phlo.yaml` `env:` still wins, and an extended image gets a name of its own, made from what goes into it, so it is built rather than pulled, and built again after a change. A project's own Dockerfile override is left alone.
 4. **Fail closed.** A contributor that raises or returns the wrong type stops generation; an image is never quietly built without what an in-use package needs.

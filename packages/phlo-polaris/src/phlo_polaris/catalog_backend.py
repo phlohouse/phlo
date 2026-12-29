@@ -1,4 +1,4 @@
-"""PyIceberg REST catalog configuration for Polaris.
+"""PyIceberg REST catalogue configuration for Polaris.
 
 Both dlt ingestion and snapshot promotion configure PyIceberg identically:
 the writer principal authenticates against Polaris's OAuth2 token endpoint
@@ -73,7 +73,7 @@ def _pyiceberg_catalog_config() -> dict[str, Any]:
 
 @lru_cache(maxsize=4)
 def load_pyiceberg_catalog():
-    """Load the Polaris-backed PyIceberg REST catalog."""
+    """Load the Polaris-backed PyIceberg REST catalogue."""
     from pyiceberg.catalog import load_catalog
 
     config = _pyiceberg_catalog_config()

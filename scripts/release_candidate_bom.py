@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage and validate one immutable Phlo release-candidate BOM.
+"""Stage and validate one immutable phlo release-candidate BOM.
 
 A release candidate is an exact, enumerable artifact set: the release commit
 source identity, one sdist and one wheel per published release-set package,

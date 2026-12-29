@@ -1,4 +1,4 @@
-"""Validate the source, distribution, and PyPI identities of a Phlo release.
+"""Validate the source, distribution, and PyPI identities of a phlo release.
 
 Hashes sdist/wheel artifacts, cross-checks project name and version across
 pyproject metadata, packaged metadata, and PyPI listings, verifies remote

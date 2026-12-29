@@ -262,7 +262,7 @@ def test_wap_promotion_observation(plugin: Any, captured: list, fake_identifiers
 def test_wap_observation_uses_catalog_system(
     plugin: Any, captured: list, fake_identifiers: Any
 ) -> None:
-    """Snapshot-strategy WAP refs are owned by the resolved catalog, so the
+    """Snapshot-strategy WAP refs are owned by the resolved catalogue, so the
     branch entity must name that system rather than hardcoding Nessie."""
     plugin._handle(
         _observation(
@@ -284,7 +284,7 @@ def test_wap_observation_uses_catalog_system(
 
 
 def test_ingestion_uses_catalog_system(plugin: Any, captured: list, fake_identifiers: Any) -> None:
-    """Ingestion events carry the staging ref's owning catalog so snapshot
+    """Ingestion events carry the staging ref's owning catalogue so snapshot
     WAP runs do not emit phantom branch://nessie entities."""
     plugin._handle(
         _ingestion(

@@ -30,9 +30,9 @@ The owner looks at the numbers each morning. For that, one load at 06:00 is as g
 
 Now the shop starts to pack orders on the same day, and the packers need a list. That is a reason to load more often, because somebody does something else when the data is newer. Load `orders` every ten minutes for them, and leave the products and the report as they are. You choose for each table, not for the whole project.
 
-## How Phlo does it
+## How phlo does it
 
-Phlo is made for batch and micro-batch.
+phlo is made for batch and micro-batch.
 
 **Batch** is the default. With `cron="0 6 * * *"`, a load runs every day at 06:00 and fetches the day before, which is complete by then. That slice is called a [partition](assets-partitions-and-schedules.md).
 

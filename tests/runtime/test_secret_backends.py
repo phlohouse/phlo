@@ -176,9 +176,9 @@ def test_an_interrupted_move_refuses_to_run_until_it_is_finished(backend, phlo_d
 def test_a_backend_that_is_not_installed_fails_closed_and_says_how_to_find_it(backend, phlo_dir):
     (phlo_dir.parent / "phlo.yaml").write_text("name: demo\nsecrets:\n  provider: nowhere\n")
 
-    with pytest.raises(store.ProjectSecretsError, match="no installed plugin provides") as exc:
+    with pytest.raises(store.ProjectSecretsError, match="no installed package provides") as exc:
         store.read_project_secrets(phlo_dir)
-    assert "phlo plugin search nowhere" in str(exc.value)
+    assert "phlo packages search nowhere" in str(exc.value)
     assert "memory" in str(exc.value)
 
 

@@ -66,7 +66,7 @@ def validate_schema_policy(policy: str) -> None:
 
 
 def pandera_to_arrow(model: type[Any], *, add_metadata: bool = True) -> pa.Schema:
-    """Return the Arrow schema for a Pandera ``DataFrameModel``, with dlt and Phlo columns."""
+    """Return the Arrow schema for a Pandera ``DataFrameModel``, with dlt and phlo columns."""
     try:
         annotations = column_annotations(model)
         built = model.to_schema()

@@ -203,7 +203,7 @@ function MergeSignals({ env, evidence, incident }: SignalProps) {
           [
             'Why not',
             text(evidenceObject(evidence.response).message) ??
-              'The catalog did not say',
+              'The catalogue did not say',
           ],
         ]}
       />

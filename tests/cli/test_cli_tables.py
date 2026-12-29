@@ -161,7 +161,7 @@ def test_a_store_that_does_not_answer_gives_the_reason(
     store = Store()
 
     def fail(**_kwargs: Any) -> list[str]:
-        raise ConnectionError("no route to the lake")
+        raise ConnectionError("no route to the lakehouse")
 
     monkeypatch.setattr(store, "list_table_names", fail)
     _project(monkeypatch, store, None, refs=False)
@@ -169,7 +169,7 @@ def test_a_store_that_does_not_answer_gives_the_reason(
     result = _run("list")
 
     assert result.exit_code == 1
-    assert "no route to the lake" in result.output
+    assert "no route to the lakehouse" in result.output
     assert ("phlo services status" in result.output) is hint
 
 

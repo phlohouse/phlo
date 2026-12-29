@@ -49,7 +49,7 @@ class HookRegistration:
     """Registration details for a hook handler.
 
     ``private_runs`` says the handler only records what happened, so it may
-    also see runs on a private copy of the lake (``phlo try``). Leave it off
+    also see runs on a private copy of the lakehouse (``phlo try``). Leave it off
     for a handler that alerts someone or updates what others see: such a run
     must not reach them.
     """

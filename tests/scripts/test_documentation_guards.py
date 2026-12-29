@@ -188,5 +188,30 @@ def test_another_tools_own_word_is_not_a_retired_one() -> None:
     assert check_vocabulary.retired_words(text) == []
 
 
+def test_a_command_or_option_with_its_old_name_is_found() -> None:
+    text = (
+        "phlo plugin install phlo-trino\n"
+        "phlo plugin create mydb\n"
+        "phlo wap approve r-1 --candidate abc\n"
+        "phlo wap settle r-1 --not-published\n"
+        "Phlo starts the lake.\n"
+        "PhloConfigError, X-Phlo-Run and # Phlo shared layout v1\n"
+    )
+    found = check_vocabulary.retired_words(text)
+    assert [(number, instead) for number, _word, instead in found] == [
+        (1, "phlo packages"),
+        (3, "--copy"),
+        (4, "--live or --not-live"),
+        (5, "phlo"),
+        (5, "lakehouse, or a lake"),
+    ]
+
+
+def test_catalog_is_a_retired_word_only_in_sentences() -> None:
+    text = "The catalog lists tables.\n\nSet `the catalog`:\n\n```yaml\n# the catalog\n```\n"
+    assert check_vocabulary.retired_words(text, prose=True) == [(1, "The catalog", "catalogue")]
+    assert check_vocabulary.retired_words(text) == []
+
+
 def test_no_retired_word_is_in_the_repository(capsys) -> None:
     assert check_vocabulary.main() == 0, capsys.readouterr().err

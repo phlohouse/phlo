@@ -14,7 +14,7 @@ from pydantic import Field, PrivateAttr
 
 
 class PolarisSettings(BaseConfig):
-    """Settings for the Phlo Polaris catalog service."""
+    """Settings for the phlo Polaris catalogue service."""
 
     _credential_path: Path = PrivateAttr(
         default_factory=lambda: resolve_project_root() / ".phlo" / "polaris-principals.json"
@@ -22,7 +22,7 @@ class PolarisSettings(BaseConfig):
     polaris_host: str = Field(default="polaris", description="Polaris API host")
     polaris_port: int = Field(default=8181, description="Polaris API port")
     polaris_catalog: str = Field(
-        default="phlo", description="Polaris catalog name backing the Phlo warehouse"
+        default="phlo", description="Polaris catalogue name backing the phlo warehouse"
     )
     polaris_root_credentials: str = Field(
         default="",
@@ -56,11 +56,11 @@ class PolarisSettings(BaseConfig):
         return f"http://{self.polaris_host}:{self.polaris_port}"
 
     def polaris_rest_catalog_uri(self) -> str:
-        """Return the Iceberg REST catalog endpoint exposed by Polaris."""
+        """Return the Iceberg REST catalogue endpoint exposed by Polaris."""
         return f"{self.polaris_api_uri()}/api/catalog"
 
     def oauth_token_uri(self) -> str:
-        """Return the OAuth2 token endpoint used by REST catalog clients."""
+        """Return the OAuth2 token endpoint used by REST catalogue clients."""
         return f"{self.polaris_rest_catalog_uri()}/v1/oauth/tokens"
 
     def writer_credential(self) -> str:

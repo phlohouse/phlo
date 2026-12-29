@@ -265,7 +265,7 @@ def test_isolated_candidate_rejects_identity_or_promotion_tag_changes(
     )
     tags = {"phlo/ref": "sandbox-upload-abc", "phlo/actor": "alice", **changes}
     context = SimpleNamespace(run=SimpleNamespace(run_id="candidate-run", tags=tags))
-    with pytest.raises(PhloConfigError, match="restricted"):
+    with pytest.raises(PhloConfigError, match="may only write to its reviewed"):
         list(adapter._execute_asset(context, spec))
     assert writes == []
 
@@ -360,7 +360,7 @@ def test_isolated_contract_cannot_write_configured_custom_primary(
             run_id="candidate-run", tags={"phlo/ref": "release_test", "phlo/actor": "alice"}
         )
     )
-    with pytest.raises(PhloConfigError, match="restricted"):
+    with pytest.raises(PhloConfigError, match="may only write to its reviewed"):
         list(adapter._execute_asset(context, spec))
     assert writes == []
 

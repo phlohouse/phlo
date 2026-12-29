@@ -1753,7 +1753,7 @@ def test_production_preflight_reads_report_from_cli_envelope(tmp_path, monkeypat
         "environment": "production",
         "checks": [{"id": "storage", "state": "pass"}],
     }
-    # This standalone harness also runs without Phlo installed on Windows.
+    # This standalone harness also runs without phlo installed on Windows.
     envelope = {
         "schema_version": 1,
         "status": "success",

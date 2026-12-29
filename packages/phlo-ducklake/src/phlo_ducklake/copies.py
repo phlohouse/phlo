@@ -1,4 +1,4 @@
-"""Private copies of the lake (``phlo.capabilities.LakeCopyStore``).
+"""Private copies of the lakehouse (``phlo.capabilities.LakeCopyStore``).
 
 DuckLake keeps every table's state in a small catalogue database that points
 at immutable Parquet files. A copy is therefore a copy of that database alone:
@@ -6,11 +6,11 @@ it reads the same files, and whatever is written to it adds files only the
 copy knows. SQLite catalogues are copied to a file beside the live one, and
 catalogues in Postgres or MotherDuck to a schema of the same database.
 
-Two things keep the lake and its copies apart:
+Two things keep the lakehouse and its copies apart:
 
-- the live lake deletes no file while a copy exists, since the copy may read
+- the live lakehouse deletes no file while a copy exists, since the copy may read
   it (:func:`release_files`);
-- the files a copy wrote are handed to the live lake's own list of files to
+- the files a copy wrote are handed to the live lakehouse's own list of files to
   delete when the copy goes, so they are not left behind.
 """
 
@@ -45,7 +45,7 @@ _SUFFIX = ".sqlite"
 _PARTIAL = ".partial"
 # Kept next to DuckLake's own tables in a copy: the snapshot it started from.
 _ORIGIN_TABLE = "phlo_copy_origin"
-# Above any id a lake reaches, and still a BIGINT.
+# Above any id a lakehouse reaches, and still a BIGINT.
 _COPY_FILE_IDS = 1 << 60
 
 
@@ -75,7 +75,7 @@ def copy_settings(settings: DuckLakeSettings, ref: str) -> DuckLakeSettings:
     """Return the settings that open the copy ``ref``, over the same data directory."""
     _check(ref)
     backend, location = _backend(settings)
-    # Resolved once here, so the copy keeps reading the live lake's data.
+    # Resolved once here, so the copy keeps reading the live lakehouse's data.
     update: dict[str, Any] = {"ducklake_data_path": settings.data_path()}
     if backend == "sqlite":
         update["ducklake_catalog"] = f"sqlite:{_copies_dir(location) / (ref + _SUFFIX)}"
@@ -136,10 +136,10 @@ def create_copy(settings: DuckLakeSettings, ref: str, *, source: str) -> None:
     _check(ref)
     backend, _ = _backend(settings)
     if ref in open_copies(settings):
-        raise PhloConfigError(message=f"The lake already has a copy {ref!r}")
+        raise PhloConfigError(message=f"The lakehouse already has a copy {ref!r}")
     origin = settings if source == "main" else copy_settings(settings, source)
     if settings.local_catalog_missing():
-        # A lake nothing has written to yet is an empty lake.
+        # A lakehouse nothing has written to yet is an empty lakehouse.
         with lake_connection(settings):
             pass
     if backend == "sqlite":
@@ -296,7 +296,7 @@ def _finished(copy: DuckLakeSettings) -> bool:
 
 
 def drop_copy(settings: DuckLakeSettings, ref: str) -> None:
-    """Delete the copy and queue the files only it wrote for the live lake to delete."""
+    """Delete the copy and queue the files only it wrote for the live lakehouse to delete."""
     _check(ref)
     backend, _ = _backend(settings)
     if ref not in open_copies(settings):
@@ -307,7 +307,7 @@ def drop_copy(settings: DuckLakeSettings, ref: str) -> None:
     if written:
         queue = f"{settings.metadata_database()}.ducklake_files_scheduled_for_deletion"
         with lake_connection(settings) as conn:
-            # The copy numbered its files as the live lake numbers its own: keep them apart.
+            # The copy numbered its files as the live lakehouse numbers its own: keep them apart.
             conn.executemany(
                 f"INSERT INTO {queue} (data_file_id, path, path_is_relative, schedule_start) "
                 "VALUES (?, ?, ?, now())",
@@ -323,7 +323,7 @@ def drop_copy(settings: DuckLakeSettings, ref: str) -> None:
 
 
 def release_files(settings: DuckLakeSettings) -> bool:
-    """Whether the live lake may delete files no snapshot of its own uses.
+    """Whether the live lakehouse may delete files no snapshot of its own uses.
 
     Copies past their keep time are dropped first. While another one is open
     the files stay queued, and the next clean-up after it goes deletes them.

@@ -1809,7 +1809,7 @@ async def _asset_page_with_table_stats(page: AssetPage, ref: str) -> AssetPage:
         except Exception:
             return asset.model_copy(
                 update={
-                    "table_metadata_error": "Ref-scoped table statistics are unavailable. Check the catalog connection.",
+                    "table_metadata_error": "Ref-scoped table statistics are unavailable. Check the catalogue connection.",
                     "freshness_reason": "catalog_unavailable"
                     if asset.freshness_source is None
                     else asset.freshness_reason,
@@ -2138,7 +2138,7 @@ async def _engine_preview(
 
     Trino previews run on the dedicated read-only preview Trino; an in-process
     engine (DuckDB) or another engine with a read-only path reads the table itself,
-    with that path's validation, file and catalog limits.
+    with that path's validation, file and catalogue limits.
     """
     from phlo.capabilities.read_only_query import (
         ReadOnlyQueryBudget,
@@ -2944,7 +2944,7 @@ async def _read_model_operation_node(
 
 
 def _wap_launches_queued() -> bool:
-    """Whether materializations are Write-Audit-Publish launches (``wap.enabled``)."""
+    """Whether materializations are write-audit-publish launches (``wap.enabled``)."""
     from phlo.infrastructure import load_wap_config
 
     return load_wap_config().enabled
@@ -3041,10 +3041,10 @@ async def _gather(awaitables: Any) -> None:
 async def _queue_wap_launch(
     model: Any, asset_id: str, request: dict[str, Any], *, start: bool = True
 ) -> dict[str, Any]:
-    """Ask the orchestrator for a Write-Audit-Publish launch of one planned run.
+    """Ask the orchestrator for a write-audit-publish launch of one planned run.
 
     The API cannot prepare a WAP launch itself: it neither writes WAP reports
-    nor sees the catalog routes the run will. A run it started directly would
+    nor sees the catalogue routes the run will. A run it started directly would
     have no staging branch and be refused, so it queues the launch, and the
     orchestrator prepares and starts it (``phlo.orchestrators.wap.serial``),
     after any earlier run of the same assets has settled. An orchestrator
@@ -3074,7 +3074,7 @@ async def _queue_wap_launch(
         )
     except OSError as exc:
         raise BackendUnavailableError(
-            "The Write-Audit-Publish launch queue is not writable; nothing was launched."
+            "The write-audit-publish launch queue is not writable; nothing was launched."
         ) from exc
     if start and model is not None and FEATURE_WAP_QUEUE in model.features:
         await orchestrator_call(_start_queued(model, queue, queued.logical_run_id))
@@ -3087,7 +3087,7 @@ async def _queue_wap_launch(
         "run_id": None,
         "status": "QUEUED",
         "logical_run_id": queued.logical_run_id,
-        "message": f"Queued as Write-Audit-Publish run {queued.logical_run_id}. The "
+        "message": f"Queued as write-audit-publish run {queued.logical_run_id}. The "
         "orchestrator starts it once no earlier run of these assets is still going, and "
         "phlo publishes it after its checks pass.",
     }
@@ -3590,8 +3590,8 @@ async def v1_asset_run(
         # environment's ref; it takes no other ref and no caller run config.
         raise HTTPException(
             status_code=422,
-            detail="Write-Audit-Publish is on: runs stage on their own branch and publish "
-            f"to {target.nessie_ref} after their checks pass, so choose {target.nessie_ref} "
+            detail="write-audit-publish is on: runs write to a private copy of their own and go live "
+            f"on {target.nessie_ref} after their checks pass, so choose {target.nessie_ref} "
             "as the write ref and no run config.",
         )
 
@@ -3862,7 +3862,7 @@ async def _queue_wap_backfill(
     idempotency_key: str,
     environment: str,
 ) -> dict[str, Any]:
-    """A Write-Audit-Publish backfill: one queued launch per partition, oldest first."""
+    """A write-audit-publish backfill: one queued launch per partition, oldest first."""
     from phlo_api.api.operation_controls import before_change
 
     keys = sorted(dict.fromkeys(partitions))
@@ -3905,7 +3905,7 @@ async def _queue_wap_backfill(
         "accepted": True,
         "run_id": None,
         "status": "QUEUED",
-        "message": f"Queued {len(queued)} Write-Audit-Publish runs, one per partition. The "
+        "message": f"Queued {len(queued)} write-audit-publish runs, one per partition. The "
         "orchestrator starts each once the run before it has settled; phlo publishes each "
         "after its checks pass.",
         "details": {"partitions": keys, "partition_count": len(keys), "logical_run_ids": queued},
@@ -4028,7 +4028,7 @@ async def v1_transform(request: Request, env: Environment = Query()) -> Transfor
 async def v1_assets(
     request: Request, env: Environment = Query(), limit: Limit = 100, cursor: str | None = None
 ) -> AssetPage:
-    """List the assets: tables, files and models that Phlo builds."""
+    """List the assets: tables, files and models that phlo builds."""
     assets = await _assets(request, env, allowed_query=frozenset({"env", "limit", "cursor"}))
     return await _described_page(request, env, _page(env, "assets", assets, limit, cursor))
 
@@ -4839,7 +4839,7 @@ async def v1_asset_detail(
             )
         except Exception:
             table_metadata_error = (
-                "Ref-scoped table metadata is unavailable. Check the catalog connection."
+                "Ref-scoped table metadata is unavailable. Check the catalogue connection."
             )
         if not table_metadata_error:
             table_metadata_error = _table_stats_reason(table_metadata)

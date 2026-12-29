@@ -4,7 +4,7 @@
 
 Accepted (2026-12-28).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to `phlo-files`, `phlo-stencil`, the capability `workbook_reader`, `/api/v1/workbooks`, and the tab Excel under Sources in Observatory.
 - Extends [ADR 0110](0110-files-as-a-first-class-source.md).
 
@@ -25,7 +25,7 @@ A files source writes two tables. One lists the files. The other holds their tex
 
 - Each load reads and writes the whole table. That suits forms, which are small. It does not suit millions of rows.
 - One wrong workbook blocks the others in its folder. Observatory shows which one, and can move it out.
-- If you rename a column in the layout, it becomes a new column. Phlo never drops the old one by itself.
+- If you rename a column in the layout, it becomes a new column. phlo never drops the old one by itself.
 - `phlo-stencil` brings stencil and Sheetmap, so a project has them only when it adds the package.
 
 ## Alternatives considered

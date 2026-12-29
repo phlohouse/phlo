@@ -6,7 +6,7 @@
 
 ## Context
 
-We need a repeatable, end-to-end verification of the default Phlo experience: project scaffolding,
+We need a repeatable, end-to-end verification of the default phlo experience: project scaffolding,
 service orchestration, ingestion, transformation, publishing, and optional service wiring.
 Earlier investigations introduced a Trino-specific diagnostic test to pinpoint startup issues, but
 that approach duplicates responsibility and fragments the system-level workflow story.

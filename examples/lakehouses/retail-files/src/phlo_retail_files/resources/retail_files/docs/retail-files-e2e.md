@@ -1,13 +1,13 @@
 # From retail files to promoted Iceberg tables
 
 The Retail Files example started with a deliberately ordinary question: what
-happens when a real batch lakehouse—not a hello-world pipeline—meets Phlo's
+happens when a real batch lakehouse—not a hello-world pipeline—meets phlo's
 public interfaces?
 
 The answer is a standalone project that turns deterministic retail files into
 12 Iceberg tables. DLT ingests five assets, dbt builds seven transformations,
-Dagster orchestrates daily partitions and native quality checks, and Phlo's
-write-audit-publish (WAP) lifecycle isolates every write on its own Nessie
+Dagster orchestrates daily partitions and native quality checks, and phlo's
+Write-audit-publish (WAP) lifecycle isolates every write on its own Nessie
 branch before promotion.
 
 This is an end-to-end result, not a direct provider demo. Every write described
@@ -66,7 +66,7 @@ outputs.
 
 Dagster discovers all seven transformation assets as daily-partitioned assets:
 
-![Dagster catalog filtered to the seven Retail Files transformation assets](images/retail-transform-catalog.png)
+![Dagster catalogue filtered to the seven Retail Files transformation assets](images/retail-transform-catalog.png)
 
 The source behaviors are intentionally different. Sales lines and reference
 records use stable merge keys, while inventory is an append ledger. Replaying
@@ -85,12 +85,12 @@ partition `2025-01-01`.
 | `product_dimension` | `2025-01-01` | Passed | Promoted |
 | `sales_facts` | `2025-01-01` | Five checks passed | Promoted |
 
-Each asset writes to an isolated version of the catalog. Once the run and its
-quality checks succeed, Phlo promotes the result atomically and removes the
+Each asset writes to an isolated version of the catalogue. Once the run and its
+quality checks succeed, phlo promotes the result atomically and removes the
 temporary source branch.
 
 This sequence is the important WAP guarantee: Dagster success is necessary but
-not sufficient. Phlo validates the immutable launch manifest and native asset
+not sufficient. phlo validates the immutable launch manifest and native asset
 check evidence, promotes the branch, persists the durable report, and only then
 considers the lifecycle complete.
 
@@ -116,7 +116,7 @@ not accidentally execute or report a relationship check owned by
 
 ## The resulting lakehouse
 
-The published catalog contained 12 tables:
+The published catalogue contained 12 tables:
 
 | Table | Rows |
 |---|---:|
@@ -145,7 +145,7 @@ commits, Nessie promotion, dbt SQL, and Trino queries.
 
 A two-day sales backfill ran sequentially with `--parallel 1`. Both partitions
 promoted and removed their temporary branches. The second partition started
-from the catalog state published by the first.
+from the catalogue state published by the first.
 
 That ordering prevents a later partition from building on stale data. If the
 process is interrupted, `--resume` continues the accepted in-flight run instead
@@ -177,7 +177,7 @@ together without hiding provider behavior:
 - source-specific ingestion contracts can share one orchestrated project;
 - append history can remain available while curated models stay idempotent;
 - dbt tests can become visible, actionable orchestration evidence;
-- sequential backfills can publish each partition from the latest catalog
+- sequential backfills can publish each partition from the latest catalogue
   state; and
 - failed runs can preserve diagnostics without exposing partial data.
 
@@ -207,7 +207,7 @@ queries, expected failures, and shutdown command.
 ## Result
 
 Example 1 is complete. It is deterministic, network-independent after package
-installation, runnable as a real consumer, and green through Phlo's public
+installation, runnable as a real consumer, and green through phlo's public
 orchestration path. More importantly, it now demonstrates both halves of WAP:
 good data publishes atomically, and bad runs terminate with durable evidence
 without exposing partial results.

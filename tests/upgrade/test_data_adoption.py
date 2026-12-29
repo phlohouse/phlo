@@ -22,7 +22,7 @@ ADOPTION = DataAdoption(
     service="catalog-db",
     path="/var/lib/catalog",
     volume="catalog-data",
-    description="the catalog",
+    description="the catalogue",
 )
 
 
@@ -120,7 +120,7 @@ def test_a_copy_that_failed_on_either_side_leaves_no_volume(
         "run",
         lambda argv, **_k: subprocess.CompletedProcess(argv, target[0], b"", target[1]),
     )
-    with pytest.raises(UpgradeError, match=f"could not move the catalog onto.*\n{said}"):
+    with pytest.raises(UpgradeError, match=f"could not move the catalogue onto.*\n{said}"):
         adopted.adopt(ADOPTION)
     assert tool.ran[-2:] == [
         ["podman", "rm", "--force", "lake-adopt-catalog-data"],

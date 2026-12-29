@@ -1,6 +1,6 @@
-"""Phlo Sling package for data replication.
+"""phlo Sling package for data replication.
 
-Provides Sling-based data replication capabilities for the Phlo platform,
+Provides Sling-based data replication capabilities for the phlo platform,
 enabling declarative and programmatic definitions of replication pipelines
 from various sources to target data stores. Exposes decorators for
 registering Sling-backed assets and functions for retrieving registered

@@ -1,4 +1,4 @@
-"""Run ``cron`` and ``watch`` assets unattended when Write-Audit-Publish is on.
+"""Run ``cron`` and ``watch`` assets unattended when write-audit-publish is on.
 
 A WAP run must be prepared before Dagster starts it: a staging ref, a sealed
 launch manifest naming its assets, a journal claim and the routing tags.

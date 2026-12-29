@@ -1,6 +1,6 @@
 """Offline support-status CLI command.
 
-Compares installed Phlo artifacts against the bundled release manifest
+Compares installed phlo artifacts against the bundled release manifest
 without network access. Exit codes are contractual: 0 compatible,
 1 incompatible, 2 unknown (no manifest). JSON output is stable and
 sorted for machine consumption.
@@ -21,7 +21,7 @@ from phlo.capabilities.support_status import support_status
 def _render_human(status: dict[str, Any]) -> str:
     manifest = status["manifest"]
     lines = [
-        "Phlo Support Status",
+        "phlo Support Status",
         "",
         f"Compatible: {status['compatible']}",
         f"Production ready: {status['production_ready']}",
@@ -56,7 +56,7 @@ def support_group() -> None:
 @support_group.command("status")
 @click.option("--json", "output_json", is_flag=True, help="Emit stable JSON output.")
 def status_cmd(output_json: bool) -> None:
-    """Compare installed Phlo artifacts with the bundled release set."""
+    """Compare installed phlo artifacts with the bundled release set."""
     status = support_status()
     click.echo(json.dumps(status, sort_keys=True) if output_json else _render_human(status))
     if status["compatible"] is None:

@@ -1,9 +1,9 @@
-"""The snapshots of a table, wherever the catalog keeps them.
+"""The snapshots of a table, wherever the catalogue keeps them.
 
-Iceberg metadata normally lists every snapshot of a table. A catalog that keeps
+Iceberg metadata normally lists every snapshot of a table. A catalogue that keeps
 its own commit history (Nessie) serves metadata with the current snapshot only,
 and answers :class:`~phlo.capabilities.interfaces.CatalogTableVersions` with the
-metadata file of each earlier commit. No catalog is named here.
+metadata file of each earlier commit. No catalogue is named here.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ _READERS = 8
 
 
 def version_catalog(table: Any) -> CatalogTableVersions | None:
-    """Return the catalog that keeps ``table``'s earlier versions, if one does."""
+    """Return the catalogue that keeps ``table``'s earlier versions, if one does."""
     from phlo_iceberg.live_files import gc_disabled
 
     # Such a catalog marks its tables: their files are shared with its history.

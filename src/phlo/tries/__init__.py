@@ -1,9 +1,9 @@
-"""Try a changed model on a private copy of the lake (``phlo try``).
+"""Try a changed model on a private copy of the lakehouse (``phlo try``).
 
 A try makes two copies of the live tables: one it never writes, which is what
 "before" means, and one it builds the model and everything downstream on. The
-two are then compared. Every step goes through a capability (lake copies,
-query catalogs per ref, private runs), so this package names no engine, table
+two are then compared. Every step goes through a capability (lakehouse copies,
+query catalogues per ref, private runs), so this package names no engine, table
 store or orchestrator, and refuses when a selected one offers no such thing.
 """
 

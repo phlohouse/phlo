@@ -156,7 +156,7 @@ def test_init_list_templates_outputs_metadata() -> None:
     assert result.exit_code == 0
     assert "minimal" in result.output
     assert "basic" in result.output
-    assert "dbt-ready Phlo project" in result.output
+    assert "dbt-ready phlo project" in result.output
 
 
 def test_init_list_templates_json_outputs_envelope() -> None:

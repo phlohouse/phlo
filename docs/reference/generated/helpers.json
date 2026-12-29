@@ -792,7 +792,7 @@
           "call": "row_id_columns()",
           "kind": "function",
           "name": "row_id_columns",
-          "summary": "Return standard Phlo lineage metadata column names."
+          "summary": "Return standard phlo lineage metadata column names."
         }
       ],
       "module": "phlo.helpers.lineage",
@@ -930,7 +930,7 @@
           "call": "ensure_branch(branch, *, from_ref='main', catalog=None)",
           "kind": "function",
           "name": "ensure_branch",
-          "summary": "Ensure a versioned catalog branch exists."
+          "summary": "Ensure a versioned catalogue branch exists."
         },
         {
           "call": "ensure_candidate(*, table_name, run_id, catalog=None)",
@@ -960,7 +960,7 @@
           "call": "resolve_snapshot_promotion_catalog(name=None)",
           "kind": "function",
           "name": "resolve_snapshot_promotion_catalog",
-          "summary": "Resolve a snapshot-promotion catalog provider, failing closed."
+          "summary": "Resolve a snapshot-promotion catalogue provider, failing closed."
         },
         {
           "call": "snapshot_write_audit_publish(*, run_id, tables, catalog=None)",
@@ -1044,7 +1044,7 @@
           "call": "default_object_store_layout(*, bucket='lake')",
           "kind": "function",
           "name": "default_object_store_layout",
-          "summary": "Return Phlo's default lakehouse object-store layout."
+          "summary": "Return phlo's default lakehouse object-store layout."
         },
         {
           "call": "ensure_bucket_layout(layout=None, *, provider=None)",

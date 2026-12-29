@@ -1,7 +1,7 @@
 # Run Observatory
 
-This frontend belongs to the `phlo-observatory` package in the Phlo repository.
-It uses the public Phlo `/api/v1` contract. It does not query Dagster, Nessie,
+This frontend belongs to the `phlo-observatory` package in the phlo repository.
+It uses the public phlo `/api/v1` contract. It does not query Dagster, Nessie,
 Trino, or PostgreSQL directly.
 
 From `packages/phlo-observatory/src/phlo_observatory`, install dependencies
@@ -21,13 +21,13 @@ PHLO_API_URL=http://127.0.0.1:4000 npm start
 
 `PHLO_API_URL` must be reachable from the server. Protected API calls need the
 user's bearer token in `Authorization` or `x-auth-request-access-token` from
-the authenticated proxy. The server forwards that token to Phlo API, which
+the authenticated proxy. The server forwards that token to phlo API, which
 verifies it independently. Do not configure provider or database credentials
 in this frontend. Never expose a bypass around the authenticated proxy.
 
-With Phlo services, rebuild the existing `observatory` service. This is the
+With phlo services, rebuild the existing `observatory` service. This is the
 only bundled UI; the old frontend and its selector have been removed.
-Configure the authenticated proxy and Phlo API before exposing the service.
+Configure the authenticated proxy and phlo API before exposing the service.
 Rollback requires deploying the previous image, not changing an environment variable.
 This cutover does not migrate data or remove legacy backend API routes.
 

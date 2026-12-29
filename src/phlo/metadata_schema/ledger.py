@@ -1,6 +1,6 @@
-"""Versioned, forward-only migrations for the tables Phlo keeps in Postgres.
+"""Versioned, forward-only migrations for the tables phlo keeps in Postgres.
 
-Phlo's services keep their own state (run evidence, incidents, operation
+phlo's services keep their own state (run evidence, incidents, operation
 controls, lineage, settings and so on) in the stack's Postgres database. Each
 owner declares that state as a :class:`SchemaComponent`: an ordered list of
 numbered SQL :class:`Step` objects. One ledger table,
@@ -23,7 +23,7 @@ Two kinds of step exist:
   data or writers to protect. Otherwise startup refuses with
   :class:`MigrationRequired` instead of serving against the old shape.
 
-Everything fails closed: a database migrated by a newer Phlo (a version this
+Everything fails closed: a database migrated by a newer phlo (a version this
 code does not know), a step whose recorded checksum differs from the shipped
 SQL, or a gap in the recorded versions all raise :class:`SchemaStateError`.
 There are no down migrations; going back is ``phlo upgrade rollback``, which

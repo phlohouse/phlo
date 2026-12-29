@@ -83,7 +83,7 @@ def test_every_page_is_read():
 
 ## 4. Check the definitions
 
-Two commands check the parts that Phlo reads, without running anything:
+Two commands check the parts that phlo reads, without running anything:
 
 ```bash
 uv run phlo pipeline check domains/

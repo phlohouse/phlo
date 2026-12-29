@@ -187,8 +187,8 @@ def test_tables_and_columns_are_listed_to_the_last_page(phlo_sql, api) -> None:
     for missing in (("three", "gold"), ("one", None)):
         with pytest.raises(sqlalchemy.exc.NoSuchTableError):
             dialect.get_columns(Connected, *missing)
-    api.update(status=502, answer={"error": {"message": "Query catalog is unavailable."}})
-    with pytest.raises(sqlalchemy.exc.OperationalError, match="Query catalog is unavailable"):
+    api.update(status=502, answer={"error": {"message": "Query catalogue is unavailable."}})
+    with pytest.raises(sqlalchemy.exc.OperationalError, match="Query catalogue is unavailable"):
         dialect.get_schema_names(Connected)
     # SQLAlchemy gives the schema by its place.
     assert dialect.get_pk_constraint(Connected, "one", "gold")["constrained_columns"] == []

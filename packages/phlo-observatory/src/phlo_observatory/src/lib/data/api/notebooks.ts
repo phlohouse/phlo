@@ -1,4 +1,4 @@
-/** Reads, saves and manages project notebooks and drives their Jupyter kernels through the Phlo API. */
+/** Reads, saves and manages project notebooks and drives their Jupyter kernels through the phlo API. */
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { PhloApiError, environmentSchema, phloApi } from './client'
@@ -218,8 +218,8 @@ async function readKernels(env: string) {
 
 function unreadable(status: number) {
   if (status === 404) return 'This notebook does not exist.'
-  if (status === 400) return 'That is not a notebook path Phlo can open.'
-  return 'This file is not a notebook Phlo can open. Only nbformat 4 notebooks up to 2 MB are supported.'
+  if (status === 400) return 'That is not a notebook path phlo can open.'
+  return 'This file is not a notebook phlo can open. Only nbformat 4 notebooks up to 2 MB are supported.'
 }
 
 async function readNotebook(env: string, path: string) {

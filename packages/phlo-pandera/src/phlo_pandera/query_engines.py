@@ -9,7 +9,7 @@ engine comes from, in order:
    resource, or how tests hand over a DuckDB connection);
 2. the ``query_engine`` capability registered under that name by any engine
    plugin (Trino, ClickHouse, ...);
-3. a local in-process engine Phlo bundles for tests (``duckdb``).
+3. a local in-process engine phlo bundles for tests (``duckdb``).
 
 Engines that implement :class:`phlo.capabilities.TabularQueryEngine` are used
 directly. Other resources only need a DB-API ``cursor()`` or ``execute()``; their NaN predicate
@@ -108,7 +108,7 @@ def _install_hint(engine_name: str) -> str:
         extras = []
     if engine_name in extras:
         return f"install 'phlo-pandera[{engine_name}]'"
-    return "install its plugin"
+    return "install its package"
 
 
 def query_engine_name(runtime: RuntimeContext, name: str | None = None) -> str:

@@ -32,7 +32,7 @@ async function optionalPermittedRead<T>(request: Promise<T>) {
       // Not a fault: the person, or the role they work in, may not read it.
       denied: error instanceof PhloApiError && error.status === 403,
       error:
-        error instanceof Error ? error.message : 'Phlo API is unavailable.',
+        error instanceof Error ? error.message : 'phlo API is unavailable.',
     }
   }
 }
@@ -126,7 +126,7 @@ export const getEnvironments = createServerFn({ method: 'GET' })
       !discovery.items.some((item) => item.env === selected)
     ) {
       throw new Error(
-        'Phlo API access denied (403). This environment is configured but not permitted.',
+        'phlo API access denied (403). This environment is configured but not permitted.',
       )
     }
     const fallback =

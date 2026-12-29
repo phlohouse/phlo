@@ -4,7 +4,7 @@
 
 Accepted (2026-12-08). ADR 0208 changes point 4: the watcher is always registered and reads the setting on each tick.
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Builds on ADR 0082 (declared capabilities, not engine names) and ADR 0086 (opt-in, off by default).
 - Roadmap: Phase 3 "alerting on by one config line", pulled forward for v1.
 

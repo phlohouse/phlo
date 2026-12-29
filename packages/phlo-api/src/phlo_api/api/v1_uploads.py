@@ -646,7 +646,7 @@ def v1_csv_upload_review(
     data = _verified_bytes(record)
     if record.destination_table is not None:
         raise ConflictError(
-            "This review has an immutable candidate destination. Upload again to change its recipe."
+            "This review has a fixed private copy to load into. Upload again to change its recipe."
         )
     header, rows, parse_errors = _parse(data)
     if parse_errors:

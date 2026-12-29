@@ -19,7 +19,7 @@ Mapping (ADR 0123):
 * ``watch`` -> a polling DAG that starts the asset's DAG (and ``with_assets``)
   when the source reports a change.
 
-Under Write-Audit-Publish an asset run needs a prepared launch, so cron and
+Under write-audit-publish an asset run needs a prepared launch, so cron and
 ``watch`` start batch DAGs instead (:mod:`phlo_airflow.wap_schedules`): assets
 sharing a cron form one ``phlo_wap_cron_<hash>`` DAG, and a watched asset's
 DAG launches it and its ``with_assets``; each trigger is one WAP batch,
@@ -395,7 +395,7 @@ def _wap_requests_dag(assets: list[AssetSpec], dag_ids: Mapping[str, str]) -> An
         catchup=False,
         max_active_runs=16,
         is_paused_upon_creation=False,
-        description="Starts Write-Audit-Publish runs asked for from the Observatory.",
+        description="Starts write-audit-publish runs asked for from the Observatory.",
         tags=sorted({naming.TAG, "wap"}),
         auto_register=False,
     )
@@ -413,7 +413,7 @@ def _wap_request_sweep_dag() -> Any:
         catchup=False,
         max_active_runs=1,
         is_paused_upon_creation=False,
-        description="Starts Observatory Write-Audit-Publish requests whose start was lost.",
+        description="Starts Observatory write-audit-publish requests whose start was lost.",
         tags=sorted({naming.TAG, "wap"}),
         auto_register=False,
     )

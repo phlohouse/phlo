@@ -53,8 +53,8 @@ RUN if [ -f /context/Dockerfile ]; then \
         cp /context/src/phlo_minio/Dockerfile /sources/Dockerfile; \
     fi \
     && printf '%s\n' \
-        'Phlo modified the MinIO and mc dependency manifests and vendored dependencies on 2026-11-19.' \
-        'These are Phlo builds, not official MinIO binaries. See Dockerfile for the dependency changes.' \
+        'phlo modified the MinIO and mc dependency manifests and vendored dependencies on 2026-11-19.' \
+        'These are phlo builds, not official MinIO binaries. See Dockerfile for the dependency changes.' \
         > /sources/PHLO-NOTICE
 
 # Cache distributable files separately so runtime refreshes need not restore the
@@ -69,7 +69,7 @@ FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c
 
 LABEL org.opencontainers.image.source="https://github.com/phlohouse/phlo" \
     org.opencontainers.image.licenses="AGPL-3.0-or-later" \
-    org.opencontainers.image.title="Phlo MinIO community server and client"
+    org.opencontainers.image.title="phlo MinIO community server and client"
 
 # hadolint ignore=DL3018
 RUN apk upgrade --no-cache \

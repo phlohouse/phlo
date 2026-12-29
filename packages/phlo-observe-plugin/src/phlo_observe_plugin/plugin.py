@@ -15,8 +15,8 @@ PhloObserverServicePlugin = service_plugin_class(
     name="phlo-observer",
     version="0.1.0",
     plugin_api=">=1.0,<2",
-    description="Phlo observability ingestion and query service",
-    author="Phlo Team",
+    description="phlo observability ingestion and query service",
+    author="phlo Team",
     tags=["observability", "phlo-observe"],
 )
 
@@ -26,7 +26,7 @@ PhloObserverDbSetupPlugin = service_plugin_class(
     version="0.1.0",
     plugin_api=">=1.0,<2",
     description="Provision the phlo-observer PostgreSQL database",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["observability", "phlo-observe", "setup"],
     service_definition_file="db-setup.yaml",
 )

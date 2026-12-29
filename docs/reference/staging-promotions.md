@@ -1,6 +1,6 @@
-# Promote code from staging
+# Put tested code live from staging
 
-For a team that keeps two copies of a project, staging and production, on one lake. It moves code that was tested in staging to production, after three groups of tests pass and a person signs.
+For a team that keeps two copies of a project, staging and production, on one lakehouse. It moves code that was tested in staging to production, after three groups of tests pass and a person signs.
 
 Most projects do not need this. To put a Git version live, and go back if it is wrong, follow [Put a version live](../guides/put-a-version-live.md).
 
@@ -53,7 +53,7 @@ defs = dg.Definitions(
 
 This makes the jobs `phlo_promotion_tests`, `phlo_promotion_contracts` and `phlo_promotion_audits`. Set `PHLO_PROMOTION_DAGSTER_CHECK_JOBS` to those three names. Install `pytest` where Dagster runs, reload the staging code location, and check that Dagster lists the jobs.
 
-## Promote
+## Put it live
 
 In each request, `env` is the name of the staging environment. Each `POST` also needs an `Idempotency-Key` header: a text you make up, so that sending the request twice does the work once.
 
@@ -65,9 +65,9 @@ In each request, `env` is the name of the staging environment. Each `POST` also 
     {"candidate_id": "<candidate_id>"}
     ```
 
-3. **Sign.** Approve `staging.promote` for this candidate. This gives a signature id. If the lakehouse [asks for a second sign-in step](auth-and-access.md#ask-for-a-second-sign-in-step), you need to have done that in the last 5 minutes.
+3. **Sign.** Approve `staging.promote` for this `candidate_id`. This gives a signature id. If the lakehouse [asks for a second sign-in step](auth-and-access.md#ask-for-a-second-sign-in-step), you need to have done that in the last 5 minutes.
 
-4. **Promote.** `POST /api/v1/staging/promotions?env=staging` needs the `project:write` permission. The reason must be the one you signed.
+4. **Put it live.** `POST /api/v1/staging/promotions?env=staging` needs the `project:write` permission. The reason must be the one you signed.
 
     ```json
     {
@@ -78,7 +78,7 @@ In each request, `env` is the name of the staging environment. Each `POST` also 
     }
     ```
 
-Phlo moves the production worktree to the tested version and reloads production in Dagster. It moves **code only**. The tables in production change when the next run builds them.
+phlo moves the production worktree to the tested version and reloads production in Dagster. It moves **code only**. The tables in production change when the next run builds them.
 
 ## When it refuses
 
@@ -87,8 +87,8 @@ Phlo moves the production worktree to the tested version and reloads production 
 | A worktree has uncommitted changes | Commit or remove them |
 | Production has commits that staging lacks | Merge production into staging, and test again |
 | A changed file is a link, a Git submodule, a password file or a generated file | Take it out of Git |
-| A test failed, or ran for an earlier candidate | Run the tests again |
-| The code changed while the tests ran | Start again with the new candidate |
+| A test failed, or ran for earlier code | Run the tests again |
+| The code changed while the tests ran | Start again with the new `candidate_id` |
 | You used an `Idempotency-Key` again for something else (`409`) | Use a new key |
 
 ## Make staging a copy of production again

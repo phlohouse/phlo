@@ -23,7 +23,7 @@ from phlo.governance.surface import build_governance_surface
 
 @click.group(name="governance")
 def governance_group() -> None:
-    """Check and export governance readiness from Phlo declarations."""
+    """Check and export governance readiness from phlo declarations."""
 
 
 def _data_products_section() -> dict[str, Any]:

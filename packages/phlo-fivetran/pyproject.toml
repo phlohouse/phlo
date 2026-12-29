@@ -10,7 +10,7 @@ dependencies = [
     "phlo>=0.20.0,<0.21",
     "requests>=2.32.5",
 ]
-description = "Fivetran connections as Phlo ingestion assets: start or record syncs, wait for them, and record the tables they land"
+description = "Fivetran connections as phlo ingestion assets: start or record syncs, wait for them, and record the tables they land"
 name = "phlo-fivetran"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -19,7 +19,7 @@ version = "0.2.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.assets"]
 fivetran = "phlo_fivetran.plugin:FivetranAssetProvider"
@@ -38,7 +38,7 @@ dev = [
 
 [project.readme]
 content-type = "text/plain"
-text = "Fivetran connections as Phlo ingestion assets."
+text = "Fivetran connections as phlo ingestion assets."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

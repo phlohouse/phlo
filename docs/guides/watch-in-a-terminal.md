@@ -70,7 +70,7 @@ If your project has several environments, choose one with `--env`:
 uv run phlo monitor --env staging
 ```
 
-`phlo monitor` needs a real terminal. In a script, use `uv run phlo logs --runs --json` and `uv run phlo services status --json`. See [Use Phlo in scripts](use-phlo-in-scripts.md).
+`phlo monitor` needs a real terminal. In a script, use `uv run phlo logs --runs --json` and `uv run phlo services status --json`. See [Use phlo in scripts](use-phlo-in-scripts.md).
 
 ## Related
 

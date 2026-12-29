@@ -36,7 +36,7 @@ S3ServicePlugin = service_plugin_class(
     version="0.1.0",
     plugin_api=">=1.0,<2",
     description="Amazon S3 or an S3-compatible service as the object store, outside the stack",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["storage", "s3", "cloud"],
     provides_generator=generate_provides,
 )

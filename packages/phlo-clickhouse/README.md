@@ -1,10 +1,10 @@
 # phlo-clickhouse
 
-ClickHouse service and resource plugin for Phlo.
+ClickHouse for phlo.
 
 ## Overview
 
-`phlo-clickhouse` provides ClickHouse as a combined `table_store`, `query_engine`, and `publish_target` capability in Phlo. One service then stores the tables, answers queries and serves dashboards. [Keep tables in ClickHouse](../../docs/guides/keep-tables-in-clickhouse.md) has the steps.
+`phlo-clickhouse` provides ClickHouse as a combined `table_store`, `query_engine`, and `publish_target` capability in phlo. One service then stores the tables, answers queries and serves dashboards. [Keep tables in ClickHouse](../../docs/guides/keep-tables-in-clickhouse.md) has the steps.
 
 ## Installation
 
@@ -51,7 +51,7 @@ The following environment variables can be used to configure ClickHouse:
 
 ## Capabilities
 
-This plugin registers the following capabilities:
+This package registers the following capabilities:
 
 - **Table Store**: ClickHouse MergeTree engine
 - **Query Engine**: ClickHouse SQL

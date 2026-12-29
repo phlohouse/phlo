@@ -1,18 +1,18 @@
 # phlo-polaris
 
-Apache Polaris catalog service plugin for Phlo — an Iceberg REST catalog with
-OAuth/RBAC and credential vending, plus snapshot-based Write-Audit-Publish.
+The Apache Polaris catalogue for phlo — an Iceberg REST catalogue with
+OAuth/RBAC and credential vending, plus snapshot-based write-audit-publish.
 
 ## Description
 
-`phlo-polaris` is a **catalog alternative** to `phlo-nessie`, not a Nessie
+`phlo-polaris` is a **catalogue alternative** to `phlo-nessie`, not a Nessie
 emulation. It provides the pinned Apache Polaris service with a PostgreSQL
-metastore and MinIO/RustFS-compatible S3 storage, and implements Phlo's
+metastore and MinIO/RustFS-compatible S3 storage, and implements phlo's
 snapshot promotion contract: runs stage immutable candidate Iceberg snapshots,
 quality checks audit those exact snapshots, and a durable release pointer
 (compare-and-swap guarded) exposes them only after promotion.
 
-A project selects one catalog per warehouse: `catalog: nessie` (branch/merge
+A project selects one catalogue per warehouse: `catalog: nessie` (branch/merge
 WAP) or `catalog: polaris` (snapshot WAP). Both may not be the default writer
 for the same warehouse. Nessie remains fully supported; use
 `phlo polaris migrate-from-nessie` (dry-run by default) to move metadata.
@@ -22,7 +22,7 @@ for the same warehouse. Nessie remains fully supported; use
 ```bash
 uv add phlo-polaris
 # or
-phlo plugin install polaris
+phlo packages install polaris
 ```
 
 ## Configuration
@@ -47,18 +47,18 @@ configured client secrets. Bootstrap refuses to replace saved credentials;
 restore the matching realm if its persistent database is lost.
 
 Existing in-memory projects require an operator-managed realm and credential
-migration before adopting PostgreSQL persistence. Phlo does not discard their
+migration before adopting PostgreSQL persistence. phlo does not discard their
 saved principal file or silently recreate those principals during the upgrade.
 
-The Trino adapter generates the catalog configuration explicitly; install that
-configuration in Trino's catalog directory before starting the query engine.
+The Trino adapter generates the catalogue configuration explicitly; install that
+configuration in Trino's catalogue directory before starting the query engine.
 Treat the generated properties as a secret: it contains the writer credential.
 Do not commit it or make it readable to other users.
 
 Snapshot WAP additionally requires `wap.strategy: snapshot` in `phlo.yaml`
 alongside `wap.enabled: true`.
 
-Snapshot publication uses the shared Phlo PostgreSQL database to serialize
+Snapshot publication uses the shared phlo PostgreSQL database to serialize
 publishers across destination writes and the Iceberg release-ledger commit.
 All writers for a warehouse must use the same PostgreSQL database. The ledger
 commit also checks the exact Iceberg snapshot read before publication. A
@@ -87,6 +87,6 @@ phlo polaris migrate-from-nessie
 phlo polaris migrate-from-nessie --confirm
 ```
 
-Trino and PyIceberg authenticate through the REST catalog with the writer
+Trino and PyIceberg authenticate through the REST catalogue with the writer
 principal and OAuth2; Trino uses Polaris credential vending so no static S3
 keys are embedded in query-engine configuration.

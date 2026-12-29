@@ -334,7 +334,7 @@ def settings_of(
 ) -> list[SettingCard]:
     """What someone can choose in a project that runs these services.
 
-    Without ``branches`` in its catalog, new data has no private copy to wait in.
+    Without ``branches`` in its catalogue, new data has no private copy to wait in.
     """
     services = list(services)
     found = [card for card in _PROJECT if branches or not card.key.startswith("wap.")]

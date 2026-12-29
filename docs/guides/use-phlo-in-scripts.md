@@ -1,4 +1,4 @@
-# Use Phlo in scripts
+# Use phlo in scripts
 
 Every `phlo` command can run without a person: in CI, in cron, or in a program of your own. This guide shows how to read the answer, how to see that something failed, and how to keep a command from waiting for you.
 
@@ -65,7 +65,7 @@ fi
 
 ## Keep it from asking
 
-Phlo asks nothing when it runs with `--json` or `--non-interactive`, when the variable `CI` is set, or when there is no terminal. If it needs an answer, it stops with exit code `2` and names the option that gives it.
+phlo asks nothing when it runs with `--json` or `--non-interactive`, when the variable `CI` is set, or when there is no terminal. If it needs an answer, it stops with exit code `2` and names the option that gives it.
 
 - **To agree to something that deletes or replaces**, add `--yes`:
 
@@ -98,5 +98,5 @@ The first prints the help of one command. The second lists all commands of your 
 
 - [Commands](../reference/cli.md)
 - [Test a project](test-a-project.md#5-run-it-all-in-ci) in CI
-- [Use Phlo with coding agents](../getting-started/coding-agents.md)
+- [Use phlo with coding agents](../getting-started/coding-agents.md)
 - [HTTP API](../reference/http-api.md), for a program on another machine

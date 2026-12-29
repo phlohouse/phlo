@@ -223,7 +223,7 @@ def parse_phlo_json_command(command: list[str], *, cwd: Path, env: dict[str, str
         or result.get("errors") != []
         or "data" not in result
     ):
-        raise RuntimeError(f"Invalid or unsuccessful Phlo JSON result for {command!r}")
+        raise RuntimeError(f"Invalid or unsuccessful phlo JSON result for {command!r}")
     return result["data"]
 
 

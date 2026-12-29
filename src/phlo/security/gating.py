@@ -23,7 +23,7 @@ UI Surface Classifications (Phase 3):
 
 - observatory: approved, inside regulated boundary via ingress + phlo-api
 - superset: ingress_optional, requires ingress/IdP integration for regulated deployments
-- pgweb: unsupported, blocked due to direct Postgres access without Phlo auth mediation
+- pgweb: unsupported, blocked due to direct Postgres access without phlo auth mediation
 """
 
 from __future__ import annotations
@@ -221,7 +221,7 @@ def _warn_unsupported_surface_allowed(service_name: str) -> None:
         service=service_name,
         note=(
             "Operator set surfaces.<service>.allow: true. This service is not an approved "
-            "regulated entry point and is not mediated by Phlo authorization."
+            "regulated entry point and is not mediated by phlo authorization."
         ),
     )
 

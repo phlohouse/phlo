@@ -4,7 +4,7 @@
 
 Accepted (2026-12-12).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Builds on ADR 0082 (declared capabilities, not engine names), ADR 0086 (opt-in, off by default) and ADR 0104 (destinations chosen by URL).
 - Roadmap: 0.21.0 "deliver data out".
 

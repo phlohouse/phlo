@@ -1,9 +1,9 @@
 apiVersion: 1
 
 providers:
-  - name: "Phlo Dashboards"
+  - name: "phlo Dashboards"
     orgId: 1
-    folder: "Phlo Lakehouse"
+    folder: "phlo Lakehouse"
     type: file
     disableDeletion: false
     updateIntervalSeconds: 10

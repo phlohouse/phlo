@@ -178,7 +178,7 @@ def prepare(data: Path, user: str, password: str, database: str) -> tuple[list[s
         # From the data directory: a socket's path is limited to about 100 characters.
         "-c",
         f"unix_socket_directories=../{SOCKET_DIRECTORY}",
-        # One person's metadata, not the lake: the defaults are sized for a server.
+        # One person's metadata, not the lakehouse: the defaults are sized for a server.
         "-c",
         "shared_buffers=32MB",
         # In the data directory, not /dev/shm: systemd clears a person's files there when

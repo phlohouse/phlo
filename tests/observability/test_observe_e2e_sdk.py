@@ -8,7 +8,7 @@ and asserts the captured canonical payloads form the coherent, correlated
 history a WAP-launched run should leave for the observer:
 
     dagster run
-      ├─ wap.branch.create        (staging ref, owned by the real catalog)
+      ├─ wap.branch.create        (staging ref, owned by the real catalogue)
       ├─ ingestion.extract/load   (asset + table + branch entities)
       ├─ wap.validate             (quality gate verdict)
       ├─ wap.promote              (critical delivery)

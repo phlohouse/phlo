@@ -1,5 +1,5 @@
 """
-Automated tests for Phlo GraphQL API (Hasura).
+Automated tests for phlo GraphQL API (Hasura).
 
 Tests authentication, queries, and GraphQL-specific functionality.
 """

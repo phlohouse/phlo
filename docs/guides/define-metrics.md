@@ -54,7 +54,7 @@ The first part describes each table:
 - `dimensions` are the columns you group and filter by, such as status, date or region.
 - `measures` are the columns you add up or count. `agg` can be `sum`, `count`, `count_distinct`, `avg`, `min`, `max` or `sum_boolean`.
 - `entities` are the columns that link tables. `customer` is in both tables, so revenue from `orders` can be grouped by the `region` in `customers`.
-  The `primary` one must be unique in its table. If two rows have the same value, Phlo refuses a metric that joins the table, because it would count rows twice.
+  The `primary` one must be unique in its table. If two rows have the same value, phlo refuses a metric that joins the table, because it would count rows twice.
 - `expr` is the column or SQL to use. Leave it out if the name is the same.
 
 The second part defines the metrics:
@@ -93,7 +93,7 @@ You do not write `GROUP BY`. Two things to know about names:
 
 A day, and anything longer, starts at midnight in your project's `timezone` when the column has a time zone. A column without one is taken as it is, and an hour is always an hour in UTC. To filter by days, use the day too: `WHERE ordered_at__day >= '2026-07-01'`.
 
-`WHERE` can compare dimensions with values, but cannot use functions or subqueries. `HAVING`, `ORDER BY`, `LIMIT` and `OFFSET` work on the result, and empty values come last. Phlo refuses anything else, such as a join or a `QUALIFY`, instead of leaving it out.
+`WHERE` can compare dimensions with values, but cannot use functions or subqueries. `HAVING`, `ORDER BY`, `LIMIT` and `OFFSET` work on the result, and empty values come last. phlo refuses anything else, such as a join or a `QUALIFY`, instead of leaving it out.
 
 From the **command line**:
 
@@ -125,7 +125,7 @@ You can also make a metric without writing the file:
 1. On the **Metrics** page, choose **Drafts**, then **New draft**.
 2. Pick a table, what to count and what to split it by. Save the draft. At this point, only the Metrics page uses it.
 3. Run the draft. Change it until the numbers are right.
-4. Choose **Add to the project**. Phlo writes the metric to the domain's `metrics/` folder and opens the change. If you [require a review](change-a-model.md#require-a-review), it waits for one.
+4. Choose **Add to the project**. phlo writes the metric to the domain's `metrics/` folder and opens the change. If you [require a review](change-a-model.md#require-a-review), it waits for one.
 
 After that, everything can use the metric. The draft is not removed, so delete it when you no longer need it.
 
@@ -140,7 +140,7 @@ uv run phlo semantic publish --dry-run  # what would change
 
 This works with Superset. Each table you described becomes a Superset dataset with the same name, with your dimensions as columns and your metrics ready to use. `phlo services start` publishes them too, once the tables have data.
 
-Phlo changes only what it published itself. Metrics that you add in Superset stay. If you already have a dataset with the same name, publishing stops and tells you.
+phlo changes only what it published itself. Metrics that you add in Superset stay. If you already have a dataset with the same name, publishing stops and tells you.
 
 A metric that uses more than one table cannot be shown in Superset. The command lists it as skipped, and it still works everywhere else.
 

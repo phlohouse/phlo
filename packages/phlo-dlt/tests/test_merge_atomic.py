@@ -1,7 +1,7 @@
 """Exercise atomic merges through DLT ingestion and the public Iceberg resource.
 
-Real DLT staging, SQLite catalogs and local data files run without services.
-The catalog routing seam maps main and dev to isolated local catalogs.
+Real DLT staging, SQLite catalogues and local data files run without services.
+The catalogue routing seam maps main and dev to isolated local catalogues.
 """
 
 from typing import cast

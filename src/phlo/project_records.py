@@ -57,7 +57,7 @@ def open_records(project_root: Path, schema: str) -> Generator[sqlite3.Cursor]:
         connection.execute("COMMIT")
     except (sqlite3.Error, OSError) as exc:
         raise ProjectRecordsUnavailable(
-            message=f"Phlo's records in {path} cannot be used: {exc}",
+            message=f"phlo's records in {path} cannot be used: {exc}",
             code=PhloErrorCode.INFRASTRUCTURE_ERROR,
         ) from exc
     finally:

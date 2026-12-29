@@ -1,4 +1,4 @@
-"""Test read-only query validation, catalog isolation, and result bounds."""
+"""Test read-only query validation, catalogue isolation, and result bounds."""
 
 import pytest
 
@@ -28,7 +28,7 @@ def test_query_rejects_writes_or_references_outside_selected_catalog(sql: str) -
 
 
 def test_another_catalog_is_refused_with_the_name_to_use_instead() -> None:
-    """The lake's own catalog name is refused under a ref-scoped catalog, so say what works."""
+    """The lakehouse's own catalogue name is refused under a ref-scoped catalogue, so say what works."""
     with pytest.raises(InvalidWorkspaceQuery, match=r"'iceberg'.*for example raw\.orders"):
         validate_workspace_query("select * from iceberg.raw.orders", "iceberg_main")
 

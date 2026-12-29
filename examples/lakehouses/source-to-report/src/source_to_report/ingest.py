@@ -54,7 +54,7 @@ def quiet_library_logs() -> None:
     """Keep plugin discovery from narrating a build.
 
     ``phlo.logging_context.get_logger`` — used by plugin discovery — does not go
-    through ``phlo.logging.setup_logging`` in Phlo 0.18.0, so it ignores the
+    through ``phlo.logging.setup_logging`` in phlo 0.18.0, so it ignores the
     configured level. Filtering here keeps the preset's output to its own
     stages; warnings and errors still pass.
     """

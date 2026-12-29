@@ -1,4 +1,4 @@
-# Troubleshoot Phlo errors
+# Troubleshoot phlo errors
 
 Start with what went wrong first: later errors are often caused by it.
 
@@ -36,7 +36,7 @@ The names are members of `PhloErrorCode` in `phlo.exceptions`.
 **Symptom:** Dagster does not load an expected asset.
 
 1. Import the pipeline module directly and fix the first import exception.
-2. Run `phlo plugin list` and confirm that the asset's provider package is installed.
+2. Run `phlo packages list` and confirm that the package that loads or builds the asset is installed.
 3. Check the pipeline path and decorator arguments.
 4. Run `phlo doctor` and reload the Dagster code location.
 
@@ -44,7 +44,7 @@ Verify that the asset appears in the Dagster asset graph.
 
 ## PHLO-005
 
-**Symptom:** Phlo refuses a setting or an argument. The message says which one, and what to write. For a load:
+**Symptom:** phlo refuses a setting or an argument. The message says which one, and what to write. For a load:
 
 1. Add `validation_schema` or `table_schema` where required.
 2. Confirm that `unique_key` names a field in the validation schema.
@@ -56,29 +56,29 @@ Verify that the pipeline module imports and appears in the asset graph.
 
 **Symptom:** An ingestion run fails after it starts.
 
-1. Inspect the underlying cause and the ingestion provider log.
+1. Inspect the underlying cause and the log of the tool that loads the data.
 2. Test source connectivity and credentials from the same execution environment.
 3. Check source rate limits, response shape, and the failed partition boundary.
 4. Check destination availability, capacity, and write permissions.
 
-Retry only the failed partition, then confirm the run and catalog snapshot.
+Retry only the failed partition, then confirm the run and catalogue snapshot.
 
 ## PHLO-007
 
-**Symptom:** Phlo cannot find a table, or cannot publish it.
+**Symptom:** phlo cannot find a table, or cannot write to it.
 
 1. Run `phlo tables list` and confirm the namespace and table name.
 2. Check the active Nessie reference.
-3. Confirm that the upstream asset published the expected partition.
+3. Confirm that the upstream asset wrote the expected partition.
 
 Verify the table with `phlo tables inspect <schema.table>` before retrying the operation.
 
 ## PHLO-008
 
-**Symptom:** A service is unavailable or Phlo cannot initialise a required capability.
+**Symptom:** A service is unavailable or phlo cannot initialise a required capability.
 
 1. Run `phlo services status` and `phlo doctor`.
-2. Check that the selected capability provider is installed and configured.
+2. Check that the package for the capability is installed and configured.
 3. Inspect the affected service's endpoint, port, credentials, health check, and container log.
 4. Correct the first failed dependency before restarting the affected service.
 

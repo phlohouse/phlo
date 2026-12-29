@@ -8,7 +8,7 @@ Amended (2026-12-24): the base classes are now in the folder `src/phlo/plugins/b
 
 ## Context
 
-Phlo has a unified plugin registry and multiple plugin types (services, sources, quality, transforms,
+phlo has a unified plugin registry and multiple plugin types (services, sources, quality, transforms,
 hooks, Dagster extensions, CLI). Today, capability packages (ingestion, quality, dbt) build Dagster
 assets directly and import Dagster in core-facing modules. This creates tight coupling:
 

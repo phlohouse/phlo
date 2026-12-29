@@ -1,4 +1,4 @@
-"""Trino's entrypoint must leave the generated catalog directory owned by the host user."""
+"""Trino's entrypoint must leave the generated catalogue directory owned by the host user."""
 
 from __future__ import annotations
 

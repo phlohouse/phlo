@@ -1,6 +1,6 @@
-"""Phlo Quality Framework - Declarative data quality checks.
+"""phlo quality framework - Declarative data quality checks.
 
-This module provides the Phlo Quality Framework, a declarative approach to data quality
+This module provides the phlo quality framework, a declarative approach to data quality
 checks that reduces boilerplate by approximately 70% compared to manual implementations.
 
 The framework integrates with Dagster to automatically generate asset checks from

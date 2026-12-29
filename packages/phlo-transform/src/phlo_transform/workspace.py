@@ -1,4 +1,4 @@
-"""Discovery and typed parsing of Phlo Transform workspaces.
+"""Discovery and typed parsing of phlo-transform workspaces.
 
 A workspace is a directory containing ``phlo.toml``; the CLI owns discovery,
 SQL compilation, and dependency resolution. This module only locates the
@@ -312,7 +312,7 @@ def load_source_assets(root: Path) -> dict[str, str]:
     """Read which asset writes a source table, where the project says so itself.
 
     An asset that loads a table declares it, so most projects need no entry.
-    ``[phlo_transform.sources]`` is for a table whose writer Phlo cannot know,
+    ``[phlo_transform.sources]`` is for a table whose writer phlo cannot know,
     such as an asset defined straight in the orchestrator. It maps the source
     (``raw.orders``) to that asset's key and wins over what assets declare. The
     engine ignores it.
@@ -394,7 +394,7 @@ def _provider_table(root: Path, name: str) -> dict[str, Any]:
             root,
             unknown[0],
             ["nothing reads it"],
-            f"Phlo reads {' and '.join(f'[phlo_transform.{known}]' for known in _PROVIDER_TABLES)}",
+            f"phlo reads {' and '.join(f'[phlo_transform.{known}]' for known in _PROVIDER_TABLES)}",
         )
     table = section.get(name) if isinstance(section, dict) else None
     return table if isinstance(table, dict) else {}

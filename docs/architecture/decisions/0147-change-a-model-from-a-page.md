@@ -4,7 +4,7 @@
 
 Accepted (2026-12-23).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to `phlo.changes`, `phlo change`, `phlo try run --change`, the `changes` block in `phlo.yaml`, `/api/v1/changes`, the change tools of phlo-mcp, `ModelPromotion`, and Observatory's Models and Changes pages.
 - Replaces the editor that phlo-transform added to Observatory, and point 4 of [ADR 0122](0122-phlo-api-follows-installed-providers.md).
 
@@ -31,7 +31,7 @@ Observatory had two ways to write a model. phlo-transform brought an editor of i
 - The API no longer mounts a folder of models. `PHLO_NOTEBOOK_MODELS_DIR`, `.phlo/editors` and `/api/v1/notebooks/promote` are gone.
 - Someone who may put a change live can run any SQL that the project's models may run. That needs `asset.manage`. A try runs that SQL too, before anyone has read it, so it needs `asset.execute`.
 - When a model that is put live fails to build, its file stays written, as it would after an edit by hand. The page offers the undo.
-- Undoing a new model leaves its table. Phlo does not delete a table as a side effect.
+- Undoing a new model leaves its table. phlo does not delete a table as a side effect.
 
 ## Alternatives considered
 

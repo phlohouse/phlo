@@ -1,4 +1,4 @@
-"""Turn a query into a native Phlo Transform model."""
+"""Turn a query into a native phlo-transform model."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ def _body(sql: str, catalog: str, dialect: str) -> str:
     for table in statement.find_all(exp.Table):
         named = table.args.get("catalog")
         if named is not None and named.name != catalog:
-            raise ModelPromotionInvalid("The SQL reads a catalog outside this environment.")
+            raise ModelPromotionInvalid("The SQL reads a catalogue outside this environment.")
         table.set("catalog", None)
     return statement.sql(dialect=dialect, pretty=True)
 
@@ -45,7 +45,7 @@ def _body(sql: str, catalog: str, dialect: str) -> str:
 class QueryModels:
     """Make a query a model in the ``queries`` schema, in the workspace's folder for what several domains share."""
 
-    label = "Phlo Transform"
+    label = "phlo-transform"
     notes = "Tables stay as schema.table, which is how one model reads another."
 
     def plan(
@@ -65,7 +65,7 @@ class QueryModels:
             raise ModelPromotionInvalid("Model names use lowercase letters, digits and '_'.")
         workspace = find_workspace(project, get_settings(project))
         if workspace is None:
-            raise ModelPromotionInvalid("This project has no Phlo Transform workspace.")
+            raise ModelPromotionInvalid("This project has no phlo-transform workspace.")
         folders = [workspace / "transforms", *folders_of(workspace, TRANSFORM)]
         if any(file.stem == model for folder in folders for file in folder.rglob("*.sql")):
             raise ModelPromotionConflict(f"There is a model called {model} already.")

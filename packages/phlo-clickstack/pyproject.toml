@@ -11,7 +11,7 @@ dependencies = [
     "phlo-otel>=0.16.2",
     "requests>=2.32.5",
 ]
-description = "clickstack service plugin for Phlo"
+description = "ClickStack for phlo"
 name = "phlo-clickstack"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -20,7 +20,7 @@ version = "0.17.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.cli"]
 clickstack = "phlo_clickstack.cli_plugin:ClickStackCliPlugin"
@@ -39,7 +39,7 @@ dev = [
 
 [project.readme]
 content-type = "text/plain"
-text = "clickstack service plugin for Phlo."
+text = "ClickStack for phlo."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

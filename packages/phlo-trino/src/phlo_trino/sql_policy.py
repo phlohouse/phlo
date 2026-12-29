@@ -54,7 +54,7 @@ def require_governed_sql(sql: str, *, ref: str | None, catalog: str | None) -> N
         or any(table.catalog and table.catalog != catalog for table in named)
     ):
         raise PermissionError(
-            "SQL mutation does not prove the selected branch catalog; use a branch-scoped table operation."
+            "SQL mutation does not prove the selected branch catalogue; use a branch-scoped table operation."
         )
 
 

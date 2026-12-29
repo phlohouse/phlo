@@ -1,4 +1,4 @@
-"""Hook plugin pushing Phlo asset, lineage, and signal events to phlo-catalog.
+"""Hook plugin pushing phlo asset, lineage, and signal events to phlo-catalog.
 
 Fail-open by design (``FailurePolicy.LOG``): if ``PHLO_CATALOG_URL`` is unset or
 the catalogue service is unreachable, pipeline execution continues unaffected.
@@ -61,7 +61,7 @@ def _default_project_name() -> str:
 
 
 def build_asset_urn(asset_key: str, *, project: str | None = None) -> str:
-    """Build canonical ``phlo:<project>:<namespace>.<name>`` URN from a Phlo asset key."""
+    """Build canonical ``phlo:<project>:<namespace>.<name>`` URN from a phlo asset key."""
     key = asset_key.strip()
     if key.startswith(("phlo:", "ext:")):
         return key
@@ -116,7 +116,7 @@ def _collapse_content_addressed(edges: list[tuple[str, str]]) -> list[tuple[str,
     """Route lineage through content-addressed run objects (staged files) directly.
 
     Returns ``(upstream, downstream, upstream_is_external)``: an upstream that
-    only fed content-addressed objects is an external source, not a Phlo asset.
+    only fed content-addressed objects is an external source, not a phlo asset.
     """
     incoming: dict[str, list[str]] = {}
     for upstream, downstream in edges:
@@ -551,7 +551,7 @@ def translate_hook_event(
     facts: dict[str, AssetFacts] | None = None,
     masks: Any = None,
 ) -> list[dict[str, Any]]:
-    """Translate one Phlo hook event into zero or more phlo-catalog push events.
+    """Translate one phlo hook event into zero or more phlo-catalog push events.
 
     ``columns`` maps model or table names to observed columns for transform
     events; for ingestion events it may be the observed column list itself.
@@ -622,7 +622,7 @@ def push_translated_events(client: CatalogClient, payloads: list[dict[str, Any]]
 
 
 class CatalogHookPlugin(HookPlugin):
-    """Push Phlo pipeline lifecycle events to phlo-catalog."""
+    """Push phlo pipeline lifecycle events to phlo-catalog."""
 
     def __init__(self, client: CatalogClient | None = None) -> None:
         self._client = client
@@ -634,7 +634,7 @@ class CatalogHookPlugin(HookPlugin):
             name="catalog",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="Push Phlo asset, lineage, and signal events to phlo-catalog",
+            description="Push phlo asset, lineage, and signal events to phlo-catalog",
         )
 
     def get_hooks(self) -> list[HookRegistration]:

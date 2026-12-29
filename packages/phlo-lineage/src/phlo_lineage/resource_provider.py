@@ -1,7 +1,7 @@
 """Resource provider plugin for phlo-lineage capabilities.
 
 This module provides the LineageResourceProvider class, which exposes phlo-lineage
-capabilities through the Phlo plugin system. It enables other Phlo components to
+capabilities through the phlo plugin system. It enables other phlo components to
 discover and use lineage tracking functionality as a capability provider.
 
 Capabilities Exposed:
@@ -11,7 +11,7 @@ Plugin Registration:
     This provider is auto-discovered via entry points. No manual registration required.
 
 Example:
-    The lineage sink is accessible through Phlo's capability system:
+    The lineage sink is accessible through phlo's capability system:
 
     >>> from phlo.capabilities import get_lineage_sink
     >>> sink = get_lineage_sink("phlo-lineage")

@@ -1,6 +1,6 @@
 ---
 name: phlo-upstream-sync
-description: Resolve Phlo dependency advisories with a verified draft pull request, then check upstream compatibility. Use at the start of every scheduled maintenance run.
+description: Resolve phlo dependency advisories with a verified draft pull request, then check upstream compatibility. Use at the start of every scheduled maintenance run.
 ---
 
 # Upstream sync
@@ -62,8 +62,8 @@ preview, then development-only integrations.
 
 Read authoritative release notes and migration guides. Map removed APIs,
 changed defaults, deprecations, security notices, and support-window changes
-to the exact Phlo adapters, services, tests, docs, and constraints they touch.
-Ignore version churn with no demonstrable effect on Phlo, and leave routine
+to the exact phlo adapters, services, tests, docs, and constraints they touch.
+Ignore version churn with no demonstrable effect on phlo, and leave routine
 bumps to Renovate.
 
 - A mechanical lock or constraint update that Renovate does not cover: run the

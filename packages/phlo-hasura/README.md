@@ -1,6 +1,6 @@
 # phlo-hasura
 
-Hasura GraphQL engine for Phlo.
+Hasura GraphQL engine for phlo.
 
 ## Description
 
@@ -11,7 +11,7 @@ GraphQL API engine with real-time subscriptions. Exposes PostgreSQL tables as Gr
 ```bash
 uv add phlo-hasura
 # or
-phlo plugin install hasura
+phlo packages install hasura
 ```
 
 ## Profile

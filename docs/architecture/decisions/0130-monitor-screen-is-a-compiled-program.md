@@ -4,7 +4,7 @@
 
 Accepted (2026-12-17). Amended 2026-12-18 and 2026-12-26: see the amendments at the end.
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 

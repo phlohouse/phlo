@@ -1182,7 +1182,7 @@ class TestBackfillStateManagement:
 
 
 def test_host_wap_backfill_runs_its_launcher_inside_the_stack(monkeypatch):
-    """From the host the catalog and engine routes differ from the stack's, so a WAP
+    """From the host the catalogue and engine routes differ from the stack's, so a WAP
     backfill runs in the Dagster container with the same arguments and takes no host lock."""
     from click.testing import CliRunner
     from phlo.config_schema import WapConfig

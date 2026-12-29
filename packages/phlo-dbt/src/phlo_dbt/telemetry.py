@@ -17,7 +17,7 @@ _INTEGRATION = "phlo_observe.integrations.dbt"
 
 
 def emit_dbt_run_results(path_or_dict: Any) -> int:
-    """Emit dbt results, keeping nested invocations in the ambient Phlo run."""
+    """Emit dbt results, keeping nested invocations in the ambient phlo run."""
     emit_results = phlo_observe.integration_helper(_INTEGRATION, "emit_run_results")
     if emit_results is None:
         return 0

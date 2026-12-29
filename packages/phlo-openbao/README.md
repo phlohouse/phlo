@@ -1,6 +1,6 @@
 # phlo-openbao
 
-Keeps a Phlo project's secrets in [OpenBao](https://openbao.org) or HashiCorp Vault instead of a file in the project.
+Keeps a phlo project's secrets in [OpenBao](https://openbao.org) or HashiCorp Vault instead of a file in the project.
 
 Out of the box, `phlo services init` generates every credential the stack needs and writes them to `.phlo/secrets/.env`. That is all a local or internal lakehouse needs. Use this package when your organisation already runs OpenBao or Vault and you want the secrets there: nothing secret is stored in the project, a teammate signs in with `bao login` instead of copying a file, and every change is versioned on the server.
 
