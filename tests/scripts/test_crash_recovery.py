@@ -489,7 +489,7 @@ def test_phlo_failure_carries_output_and_recent_errors(tmp_path, monkeypatch) ->
     stack = _stack(tmp_path, phlo=lambda *_a, **_k: result)
     monkeypatch.setattr(crash.envelope, "recent_errors", lambda _p: ["boom"])
     with pytest.raises(crash.CrashRecoveryError, match="boom"):
-        stack.phlo(["materialize"])
+        stack.phlo(["run"])
     ok = _stack(tmp_path, phlo=lambda *_a, **_k: _completed("fine"))
     assert ok.phlo(["status"]).stdout == "fine"
 

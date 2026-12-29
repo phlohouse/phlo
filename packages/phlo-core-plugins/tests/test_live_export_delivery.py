@@ -309,9 +309,7 @@ def test_a_refusing_destination_fails_the_run_but_not_the_others(delivered: Live
     before = delivered.psql("select count(*) from acme.phlo_export_deliveries").strip()
     _docker("stop", SERVERS["sftp"])
     try:
-        result = delivered.phlo(
-            "materialize", "--select", "monthly_sky_survey", timeout=900, check=False
-        )
+        result = delivered.phlo("run", "--select", "monthly_sky_survey", timeout=900, check=False)
     finally:
         _docker("start", SERVERS["sftp"])
     assert result.returncode != 0

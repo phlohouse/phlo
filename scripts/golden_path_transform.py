@@ -285,7 +285,7 @@ def _mart_rows(run: GoldenPathRun, env: str) -> list[dict[str, Any]]:
 
 
 def _materialize(run: GoldenPathRun, asset: str, *, partition: str | None = None) -> None:
-    command = ["materialize", asset]
+    command = ["run", asset]
     if partition:
         command.extend(["--partition", partition])
     run.phlo(command, timeout=1500)

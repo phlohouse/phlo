@@ -198,19 +198,20 @@ def apply(planned: Plan) -> None:
     for path in planned.dropped:
         (root / path).unlink()
     for name in (OLD, "transforms", "semantic", "reports", "tests"):
-        _remove_empty(root / name)
+        remove_empty(root / name)
 
 
-def _remove_empty(folder: Path) -> None:
+def remove_empty(folder: Path) -> None:
+    """Remove ``folder`` when no file is left in it, with its empty folders and compiled files."""
     if not folder.is_dir() or folder.is_symlink():
         return
     for path in list(folder.iterdir()):
         if path.name == "__pycache__":
             for compiled in path.glob("*.pyc"):
                 compiled.unlink()
-            _remove_empty(path)
+            remove_empty(path)
         elif path.is_dir():
-            _remove_empty(path)
+            remove_empty(path)
     if not any(folder.iterdir()):
         folder.rmdir()
 

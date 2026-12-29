@@ -53,6 +53,8 @@ def refuse_old_layout(root: Path) -> None:
             suggestions=[
                 "See what would move to a folder for each domain: phlo migrate domains",
                 "Then move it: phlo migrate domains --write",
+                "If your phlo has no such command: uvx --python 3.14 --from "
+                "'phlo @ git+https://github.com/phlohouse/phlo' phlo migrate domains --write",
             ],
         )
 

@@ -592,7 +592,7 @@ def materialize_partition(config: RunConfig) -> None:
     run(
         command(
             str(config.operator_bin),
-            "materialize",
+            "run",
             "dlt_events",
             "--partition",
             config.partition,
@@ -606,7 +606,7 @@ def materialize_transform(config: RunConfig) -> None:
     run(
         command(
             str(config.operator_bin),
-            "materialize",
+            "run",
             "events_mart",
             "--partition",
             config.partition,

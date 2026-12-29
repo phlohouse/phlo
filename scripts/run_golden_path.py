@@ -806,7 +806,7 @@ def _start_core_services(run: GoldenPathRun) -> None:
 def _ingest_and_transform(run: GoldenPathRun, partition_date: str) -> None:
     """Steps 5-8: ingest, verify in Trino, transform, and publish to Postgres."""
     log_step("Step 5: Run DLT Ingestion")
-    run.phlo(["materialize", "dlt_posts", "--partition", partition_date], timeout=1200)
+    run.phlo(["run", "dlt_posts", "--partition", partition_date], timeout=1200)
     log_success("DLT ingestion completed")
 
     log_step("Step 6: Verify Trino Data")
@@ -821,7 +821,7 @@ def _ingest_and_transform(run: GoldenPathRun, partition_date: str) -> None:
     log_success(f"Data verified: {count} rows in Trino")
 
     log_step("Step 7: Run dbt Transform")
-    run.phlo(["materialize", "posts_mart", "--partition", partition_date], timeout=1200)
+    run.phlo(["run", "posts_mart", "--partition", partition_date], timeout=1200)
     log_success("dbt transform completed")
 
     rows = trino.execute("SELECT count(*) FROM posts_mart", schema="raw_marts")
@@ -829,7 +829,7 @@ def _ingest_and_transform(run: GoldenPathRun, partition_date: str) -> None:
     log_info(f"Row count in raw_marts.posts_mart: {mart_count}")
 
     log_step("Step 8: Publish to PostgreSQL")
-    run.phlo(["materialize", "publish_jsonplaceholder_marts"], timeout=1200)
+    run.phlo(["run", "publish_jsonplaceholder_marts"], timeout=1200)
     log_success("Published to PostgreSQL")
 
 

@@ -692,7 +692,7 @@ class Scenarios:
         self, args: Sequence[str], *, selecting: str, outcome: Outcome
     ) -> list[tuple[str, dict[str, Any]]]:
         before = set(self.lake.reports())
-        self.lake.phlo(["materialize", *args, "--wait"], timeout=WAP_TIMEOUT + 300)
+        self.lake.phlo(["run", *args, "--wait"], timeout=WAP_TIMEOUT + 300)
         runs = self.lake.new_reports(before, selecting=selecting)
         outcome.reports += [logical for logical, _ in runs]
         if not runs:
@@ -753,7 +753,7 @@ class Scenarios:
     def failing_check(self, outcome: Outcome) -> None:
         before = set(self.lake.reports())
         result = self.lake.phlo(
-            ["materialize", "dlt_bad_rows", "--partition", self.partition(10), "--wait"],
+            ["run", "dlt_bad_rows", "--partition", self.partition(10), "--wait"],
             timeout=WAP_TIMEOUT,
             check=False,
         )
@@ -807,7 +807,7 @@ class Scenarios:
         before = set(self.lake.reports())
         held = self.lake.phlo(
             [
-                "materialize",
+                "run",
                 "dlt_gated_orders",
                 "--partition",
                 self.partition(10),
@@ -846,7 +846,7 @@ class Scenarios:
     def overlap(self, outcome: Outcome) -> None:
         before = set(self.lake.reports())
         partition = self.partition(7)
-        argv = [self.lake.phlo_bin, "materialize", "dlt_events", "--partition", partition, "--wait"]
+        argv = [self.lake.phlo_bin, "run", "dlt_events", "--partition", partition, "--wait"]
         env = {**os.environ, "PHLO_PROJECT_PATH": str(self.lake.project_dir)}
         processes = []
         for _ in range(2):
@@ -923,7 +923,7 @@ class Scenarios:
         before = set(self.lake.reports())
         if self.lake.orchestrator != "dagster":
             args = [
-                "materialize",
+                "run",
                 "--select",
                 "+events_export,+region_names",
                 "--partition-range",
@@ -983,9 +983,7 @@ class Scenarios:
     def ctrl_c_in_line(self, outcome: Outcome) -> None:
         """Ctrl-C on a launch waiting in line stops it in the stack too: it never runs."""
         before = set(self.lake.reports())
-        first = self._start(
-            ["materialize", "dlt_slow_rows", "--partition", self.partition(20), "--wait"]
-        )
+        first = self._start(["run", "dlt_slow_rows", "--partition", self.partition(20), "--wait"])
         [(running, _)] = self.lake.wait_for(
             lambda reports: [
                 (logical, report)
@@ -996,7 +994,7 @@ class Scenarios:
             what="the first dlt_slow_rows run to launch",
         )
         outcome.reports.append(running)
-        second = self._start(["materialize", "dlt_slow_rows", "--partition", self.partition(21)])
+        second = self._start(["run", "dlt_slow_rows", "--partition", self.partition(21)])
         deadline = time.monotonic() + 120
         while not self.lake.queue_files():
             if time.monotonic() > deadline or second.poll() is not None:
@@ -1251,7 +1249,7 @@ class Scenarios:
     def _held(self, args: Sequence[str], outcome: Outcome) -> str:
         """Materialize one asset that needs approval; return the run that waits for it."""
         before = set(self.lake.reports())
-        self.lake.phlo(["materialize", *args], timeout=WAP_TIMEOUT)
+        self.lake.phlo(["run", *args], timeout=WAP_TIMEOUT)
         [(logical, _)] = self.lake.wait_for(
             lambda reports: [
                 (logical, report)

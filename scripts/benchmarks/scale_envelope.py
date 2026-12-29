@@ -565,7 +565,7 @@ class Stack:
     def materialize(self, args: Sequence[str], *, timeout: int) -> float:
         """Materialize a selection and return its wall time."""
         started = time.perf_counter()
-        self.phlo(["materialize", *args], timeout=timeout)
+        self.phlo(["run", *args], timeout=timeout)
         return time.perf_counter() - started
 
 

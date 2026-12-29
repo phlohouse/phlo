@@ -83,6 +83,7 @@ from phlo.plugins.compose.git_source import git_source_env
 from phlo.plugins.compose.native import forget_stopped, stopped_processes
 from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
+from phlo.project_layout import refuse_old_layout
 from phlo.yaml_reader import load_yaml
 
 if TYPE_CHECKING:
@@ -769,6 +770,7 @@ def start_cmd(
     """
     from phlo.cli.commands.services.preflight import prepare_observatory_start
 
+    refuse_old_layout(Path.cwd())
     if runs_without_containers(Path.cwd()):
         from phlo.cli.commands.services import containerless
 

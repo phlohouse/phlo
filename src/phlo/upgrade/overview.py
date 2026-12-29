@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -131,7 +132,7 @@ def _what_changes(plan: UpgradePlan) -> dict[str, Any]:
             if before != after
         ],
         "reloaded": [{"name": name, **majors} for name, majors in plan.major_changes.items()],
-        "settings": plan.config.get("changes", []),
+        "settings": [*plan.config.get("changes", []), *_code_moved(plan.domains)],
         "files": [
             {"path": change["path"], "state": change["state"]} for change in plan.stack_changes
         ],
@@ -139,6 +140,13 @@ def _what_changes(plan: UpgradePlan) -> dict[str, Any]:
         "services": plan.running_services,
         "blockers": plan.blockers,
     }
+
+
+def _code_moved(domains: Mapping[str, Any]) -> list[str]:
+    if not domains:
+        return []
+    count = len(domains["moves"])
+    return [f"The project's code moves into a folder for each domain, in domains/ ({count} files)"]
 
 
 def _not_answering(plan: UpgradePlan, stack: Stack | None) -> list[str]:

@@ -349,7 +349,7 @@ def test_transform_materialization_preserves_the_partition(tmp_path: Path, monke
     assert commands == [
         [
             str(config.operator_bin),
-            "materialize",
+            "run",
             "events_mart",
             "--partition",
             config.partition,

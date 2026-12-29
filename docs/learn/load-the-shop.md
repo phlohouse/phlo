@@ -5,7 +5,7 @@ In this chapter you create the project and load five tables from two sources. Yo
 ## 1. Create the project
 
 ```bash
-uvx --python 3.14 --from "phlo[puddle,dbos,transform] @ git+https://github.com/phlohouse/phlo" phlo init shop --stack puddle --template online-shop
+uvx --python 3.14 --from "phlo[puddle] @ git+https://github.com/phlohouse/phlo" phlo init shop --stack puddle --template online-shop
 cd shop
 uv sync
 ```

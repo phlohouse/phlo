@@ -421,7 +421,7 @@ class Stack:
     def ingest_argv(self, table: str, partition: str) -> list[str]:
         """Return the exact command ``phlo run`` runs, with file rotation on."""
         result = self.phlo(
-            ["materialize", f"dlt_{table}", "--partition", partition, "--dry-run", "--json"],
+            ["run", f"dlt_{table}", "--partition", partition, "--dry-run", "--json"],
             timeout=120,
         )
         argv = json.loads(result.stdout)["data"]["argv"]

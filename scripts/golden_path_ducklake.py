@@ -356,7 +356,7 @@ def _duckdb_rows(run: GoldenPathRun, sql: str) -> list[dict[str, Any]]:
 
 
 def _materialize(run: GoldenPathRun, asset: str) -> None:
-    run.phlo(["materialize", asset, "--partition", PARTITION], timeout=1500)
+    run.phlo(["run", asset, "--partition", PARTITION], timeout=1500)
 
 
 def _run_pipeline(run: GoldenPathRun) -> None:

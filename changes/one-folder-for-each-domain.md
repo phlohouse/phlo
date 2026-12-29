@@ -1,6 +1,6 @@
 ### Added
 - phlo: keep everything about one topic in one folder, `domains/<name>/`, with `ingest`, `transform`, `checks`, `metrics`, `reports` and `exports` in it. What is in the folder belongs to that domain (ADR 0223)
-- phlo: add `phlo migrate domains`, which moves an older project to these folders and names. It shows the changes, and makes them with `--write`
+- phlo: add `phlo migrate domains`, which moves an older project to these folders and names. It shows the changes, and makes them with `--write`. `phlo upgrade apply` does the same for a project older than 0.21, and `phlo upgrade rollback` undoes it
 - phlo-observatory: put a heading for each domain in the lists of data products, reports and metrics too
 
 ### Changed

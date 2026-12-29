@@ -214,7 +214,7 @@ def materialize(asset: str, partition: str, timeout_seconds: float = 300.0) -> s
     """Submit asynchronously and return its exact logical run identity."""
     command = [
         os.getenv("PHLO_EXECUTABLE", "phlo"),
-        "materialize",
+        "run",
         asset,
         "--partition",
         partition,

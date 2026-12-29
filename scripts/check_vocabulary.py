@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # What people and project code read: the old name, and what to write.
 RETIRED = (
     (re.compile(r"\bphlo materiali[sz]e\b"), "phlo run"),
+    (re.compile(r"phlo(?:_bin)?(?:[\"'],|\(\[|, \[?)\s*[\"']materialize[\"']"), "phlo run"),
     (re.compile(r"\bphlo workflow\b"), "phlo pipeline"),
     (re.compile(r"\bphlo dataset\b"), "phlo products"),
     (re.compile(r"\bworkflows/(?!\*|[\w.-]+\.(?:lock\.)?ya?ml)"), "domains/<name>/"),
@@ -44,6 +45,8 @@ EXEMPT = (
     "docs/contributing/agent-automation.md",
     "docs/contributing/ci.md",
     "docs/contributing/domain-vocabulary.md",
+    "docs/getting-started/install.md",
+    "docs/guides/upgrade-phlo.md",
     "docs/reference/cli.md",
     "docs/reference/http-api.md",
     "docs/reference/project-layout.md",
@@ -54,7 +57,10 @@ EXEMPT = (
     "src/phlo/cli/commands/migrate.py",
     "src/phlo/codemods/",
     "src/phlo/project_layout.py",
+    "scripts/release_observatory_acceptance.py",
+    "scripts/release_upgrade_acceptance.py",
     "tests/codemods/",
+    "tests/upgrade/test_upgrade_engine.py",
     "tests/scripts/",
     "tests/tooling/",
 )

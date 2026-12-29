@@ -75,9 +75,7 @@ def test_good_rows_load_and_bad_ones_are_kept_once(project: LiveProject) -> None
 
 
 def test_a_load_over_its_limit_publishes_nothing(project: LiveProject) -> None:
-    failed = project.phlo(
-        "materialize", "dlt_strict_orders", "--partition", DAY, timeout=600, check=False
-    )
+    failed = project.phlo("run", "dlt_strict_orders", "--partition", DAY, timeout=600, check=False)
 
     assert failed.returncode != 0
     assert "2 of 4 rows for raw.strict_orders were rejected" in failed.stdout + failed.stderr
