@@ -3262,9 +3262,15 @@ def _materialization_partition_keys(
         payload.from_time is not None or payload.to_time is not None
     ):
         raise HTTPException(status_code=422, detail="Time ranges are only valid in backfill mode.")
-    if any(node.get("partitionDefinition") != root.get("partitionDefinition") for node in nodes):
+    # A table without parts is built whole after the part it reads, whichever part that is.
+    # One with other parts has none that belongs to the part asked for.
+    if any(
+        node.get("partitionDefinition") not in (None, root.get("partitionDefinition"))
+        for node in nodes
+    ):
         raise HTTPException(
-            status_code=422, detail="Selected assets must share a partition definition."
+            status_code=422,
+            detail="A table built from this one is loaded in other parts. Update it on its own.",
         )
     return keys
 
