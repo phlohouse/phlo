@@ -190,7 +190,7 @@ def repair() -> None:
     database = connect()
     with database:
         fixed = database.execute(
-            "update order_items set quantity = -quantity where quantity < 1"
+            "update order_items set quantity = -quantity where quantity < 0"
         ).rowcount
     database.close()
     arrived = [file.rename(file.with_suffix(".csv")) for file in SOURCE.glob("payments/*.late")]

@@ -484,12 +484,17 @@ def _workspace_errors(payload: dict[str, Any]) -> WorkspaceRefused:
         + ("; ".join(found[:5]) or "the engine did not name them"),
         suggestions=["See them all: phlo transform plan"],
     )
-    if not reported_errors(payload, of_parts=False):
+    errors = [
+        item
+        for item in payload.get("diagnostics") or ()
+        if isinstance(item, dict) and item.get("severity") == "error"
+    ]
+    # A mistake in a test, or in the project itself, is not one to go on without.
+    if not payload.get("error") and all(
+        item.get("models") and not item.get("test") for item in errors
+    ):
         refused.broken = {
-            str(name): str(item.get("message"))
-            for item in payload.get("diagnostics") or ()
-            if isinstance(item, dict) and item.get("severity") == "error"
-            for name in item.get("models") or ()
+            str(name): str(item.get("message")) for item in errors for name in item["models"]
         }
     return refused
 

@@ -1124,6 +1124,7 @@ def test_a_mistake_that_shows_only_in_the_run_stops_its_model_and_readers_alone(
     workspace = replace(fake_workspace, models=(staging, orders, broken, reader))
     monkeypatch.setattr(assets_module, "load_workspace", lambda *args, **kwargs: workspace)
     refusal = {"severity": "error", "message": "unknown column `nme`", "path": "analytics.bad"}
+    others: list[dict[str, str]] = []
     ran: list[list[str]] = []
 
     def answer(binary, args, **kwargs):
@@ -1133,7 +1134,7 @@ def test_a_mistake_that_shows_only_in_the_run_stops_its_model_and_readers_alone(
         ran.append(chosen)
         if "analytics.bad" in chosen or "analytics.on_bad" in chosen:
             found = {**refusal, "models": ["analytics.bad"]}
-            return {"blocked": True, "diagnostics": [found]}, _invocation(returncode=1)
+            return {"blocked": True, "diagnostics": [found, *others]}, _invocation(returncode=1)
         models = [{"model": name, "status": "passed"} for name in chosen]
         tests = [{"test": fake_workspace.tests[0].name, "status": "passed"}]
         return {"status": "passed", "models": models, "tests": tests}, _invocation()
@@ -1160,6 +1161,13 @@ def test_a_mistake_that_shows_only_in_the_run_stops_its_model_and_readers_alone(
     ran.clear()
     with pytest.raises(PhloConfigError, match="unknown column `nme`"):
         group(FakeRuntimeContext(), frozenset({"bad", "on_bad"}))
+    assert len(ran) == 1
+
+    # Nor when something else is wrong as well, which must not go unsaid.
+    ran.clear()
+    others.append({"severity": "error", "message": "no such table", "test": "t", "path": "t.sql"})
+    with pytest.raises(PhloConfigError, match="no such table"):
+        group(FakeRuntimeContext(), frozenset(specs))
     assert len(ran) == 1
 
 

@@ -10,8 +10,10 @@ import importlib.util
 import json
 import runpy
 import shutil
+import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -76,6 +78,26 @@ def test_shop_trades_and_breaks_the_same_way_every_time(tmp_path: Path) -> None:
     shop("trouble", "sent-twice", "2025-03-18")
     assert "order 7799 arrived" in shop("trouble", "late-order", "2025-03-19")
     assert "channel" in shop("trouble", "new-column", "2025-03-20")
+
+
+def test_repair_gives_a_bad_item_the_quantity_that_was_paid_for(tmp_path: Path) -> None:
+    program = shutil.copy(SHOP, tmp_path)
+
+    def shop(*arguments: str) -> None:
+        subprocess.run([sys.executable, program, *arguments], capture_output=True, check=True)
+
+    def quantities() -> dict[str, int]:
+        with closing(sqlite3.connect(tmp_path / "source" / "shop.db")) as database:
+            return dict(database.execute("select item_id, quantity from order_items"))
+
+    shop("open")
+    shop("trade", "2025-03-10", "2025-03-17")
+    before = quantities()
+    assert before["7501-1"] > 1
+    shop("trouble", "bad-item", "2025-03-17")
+    assert quantities()["7501-1"] < 0
+    shop("repair")
+    assert quantities() == before
 
 
 @pytest.mark.parametrize("zone", ["Pacific/Kiritimati", "Pacific/Pago_Pago"])
