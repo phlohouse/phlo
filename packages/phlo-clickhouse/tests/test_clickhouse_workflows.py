@@ -7,6 +7,7 @@ call in order.
 
 from __future__ import annotations
 
+import inspect
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,6 +16,7 @@ from typing import Any
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
+from phlo.capabilities.interfaces import DroppedTable, TableExport
 from phlo.capabilities.specs import FieldSpec, NormalizedSchema
 from phlo.exceptions import PhloConfigError
 
@@ -200,18 +202,37 @@ def test_clickhouse_ensure_table_evolve_append_observe_describe_and_close_lifecy
     assert all(c.closed for c in clients)
 
 
-@pytest.mark.parametrize(
-    "operation",
-    [
-        "ensure_table",
-        "append_parquet",
-        "merge_parquet",
-        "list_table_names",
-        "describe_table",
-        "count_rows",
-        "export_table",
-    ],
+_CLICKHOUSE_REFUSAL_OPERATIONS = (
+    "ensure_table",
+    "list_table_names",
+    "describe_table",
+    "append_parquet",
+    "merge_parquet",
+    "count_rows",
+    "export_table",
+    "import_table",
+    "dropped_tables",
+    "names_in_use",
+    "restore_dropped_table",
+    "count_rows_older_than",
+    "delete_rows_older_than",
 )
+
+
+def test_clickhouse_override_ref_table_covers_every_refusing_method() -> None:
+    # observe_table_state and expire_history accept override_ref for protocol compatibility without refusing.
+    non_refusing = {"observe_table_state", "expire_history"}
+    methods_with_ref = {
+        name
+        for name, member in ClickHouseResource.__dict__.items()
+        if inspect.isfunction(member)
+        and not name.startswith("_")
+        and "override_ref" in inspect.signature(member).parameters
+    }
+    assert methods_with_ref - non_refusing == set(_CLICKHOUSE_REFUSAL_OPERATIONS)
+
+
+@pytest.mark.parametrize("operation", _CLICKHOUSE_REFUSAL_OPERATIONS)
 def test_clickhouse_override_ref_refuses_without_calling_client(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, operation: str
 ) -> None:
@@ -221,24 +242,56 @@ def test_clickhouse_override_ref_refuses_without_calling_client(
     schema = pa.schema([("id", pa.int64())])
     pq_path = tmp_path / "one.parquet"
     pq.write_table(pa.table({"id": [1]}, schema=schema), pq_path)
+    export = TableExport(
+        table_name="raw.t",
+        schema=schema,
+        files=(pq_path,),
+        rows=1,
+        partition_spec=(),
+    )
+    dropped = DroppedTable(
+        table="raw.t",
+        drop_id="drop-1",
+        dropped_at=datetime(2026, 12, 1, tzinfo=UTC),
+    )
+    cutoff = datetime(2026, 12, 1, tzinfo=UTC)
 
-    with pytest.raises(PhloConfigError):
+    with pytest.raises(
+        PhloConfigError,
+        match="ClickHouse table_store does not support refs; got override_ref='dev'",
+    ):
         if operation == "ensure_table":
             resource.ensure_table(table_name="raw.t", schema=schema, override_ref="dev")
+        elif operation == "list_table_names":
+            resource.list_table_names(override_ref="dev")
+        elif operation == "describe_table":
+            resource.describe_table(table_name="raw.t", override_ref="dev")
         elif operation == "append_parquet":
             resource.append_parquet(table_name="raw.t", data_path=pq_path, override_ref="dev")
         elif operation == "merge_parquet":
             resource.merge_parquet(
                 table_name="raw.t", data_path=pq_path, unique_key="id", override_ref="dev"
             )
-        elif operation == "list_table_names":
-            resource.list_table_names(override_ref="dev")
-        elif operation == "describe_table":
-            resource.describe_table(table_name="raw.t", override_ref="dev")
         elif operation == "count_rows":
             resource.count_rows(table_name="raw.t", override_ref="dev")
         elif operation == "export_table":
             resource.export_table(table_name="raw.t", directory=tmp_path, override_ref="dev")
+        elif operation == "import_table":
+            resource.import_table(export=export, override_ref="dev")
+        elif operation == "dropped_tables":
+            list(resource.dropped_tables(override_ref="dev"))
+        elif operation == "names_in_use":
+            resource.names_in_use(["raw.t"], override_ref="dev")
+        elif operation == "restore_dropped_table":
+            resource.restore_dropped_table(dropped=dropped, override_ref="dev")
+        elif operation == "count_rows_older_than":
+            resource.count_rows_older_than(
+                table_name="raw.t", column="ts", cutoff=cutoff, override_ref="dev"
+            )
+        elif operation == "delete_rows_older_than":
+            resource.delete_rows_older_than(
+                table_name="raw.t", column="ts", cutoff=cutoff, override_ref="dev"
+            )
 
     assert transcript == []
 
