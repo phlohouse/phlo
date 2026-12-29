@@ -131,7 +131,7 @@ class Orchestrator:
         here = self.repository.here
         self.loaded.append(here)
         if here in self.broken:
-            raise RuntimeError(f"{here} cannot reach the lake")
+            raise RuntimeError(f"{here} cannot reach the lakehouse")
         return 1
 
 

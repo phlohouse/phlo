@@ -155,7 +155,7 @@ def test_under_wap_the_schedule_launches_missed_days_before_its_own_run(monkeypa
     def launch(trigger, keys, partition, partitioned=None):
         launched.append((trigger.occurrence, keys, partition))
         if partition == "2026-03-07":
-            raise RuntimeError("no catalog")
+            raise RuntimeError("no catalogue")
         return "ok"
 
     monkeypatch.setattr(wap_schedules, "launch_unattended_wap", launch)

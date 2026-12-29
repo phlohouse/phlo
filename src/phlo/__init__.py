@@ -1,14 +1,14 @@
-"""Phlo - A modern data lakehouse platform.
+"""phlo - A modern data lakehouse platform.
 
-Phlo is a decorator-driven data lakehouse framework that combines Apache Iceberg,
+phlo is a decorator-driven data lakehouse framework that combines Apache Iceberg,
 Project Nessie, Trino, dbt, and Dagster into an integrated platform.
 
-This package provides the core Phlo API with lazy-loaded exports to defer
+This package provides the core phlo API with lazy-loaded exports to defer
 optional dependencies until first use. All major functionality is
 available through this top-level module.
 
 Key Features:
-    - Write-Audit-Publish pattern with Git-like branching
+    - write-audit-publish pattern with Git-like branching
     - Type-safe data quality with automatic validation
     - Production-oriented building blocks; v1 production readiness remains gated
     - Schema-first development with Pandera
@@ -26,9 +26,9 @@ Direct Exports:
     - Quality check classes: NullCheck, RangeCheck, FreshnessCheck, etc.
 
 Plugin Entry Points:
-    Phlo discovers plugins through the ``phlo.plugins.*`` entry-point groups:
+    phlo discovers plugins through the ``phlo.plugins.*`` entry-point groups:
     - ``phlo.plugins.assets``: Asset definitions
-    - ``phlo.plugins.catalogs``: Metadata catalogs
+    - ``phlo.plugins.catalogs``: Metadata catalogues
     - ``phlo.plugins.cli``: CLI command extensions
     - ``phlo.plugins.hooks``: Hook handlers
     - ``phlo.plugins.ingestion_providers``: Ingestion providers
@@ -41,7 +41,7 @@ Plugin Entry Points:
     - ``phlo.plugins.transforms`` / ``phlo.plugins.transformation_providers``: Transform providers
 
 Version Information:
-    - ``__version__``: Current Phlo version string
+    - ``__version__``: Current phlo version string
 
 Example:
     ```python

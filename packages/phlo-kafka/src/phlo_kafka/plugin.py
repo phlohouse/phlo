@@ -19,7 +19,7 @@ KafkaServicePlugin = service_plugin_class(
     version="0.1.0",
     plugin_api=">=1.0,<2",
     description="KRaft-mode Kafka broker for streaming ingestion into Iceberg",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["ingestion", "kafka", "streaming"],
 )
 
@@ -34,7 +34,7 @@ class KafkaAssetProvider(AssetProviderPlugin):
             name="kafka",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="Kafka consumer assets for Phlo",
+            description="Kafka consumer assets for phlo",
         )
 
     def get_assets(self) -> Iterable[AssetSpec]:

@@ -1,4 +1,4 @@
-"""Pre-launch Write-Audit-Publish coordination shared by every orchestrator.
+"""Pre-launch write-audit-publish coordination shared by every orchestrator.
 
 Prepares an isolated WAP staging ref and tags before the orchestrator starts
 work, then keeps content-addressed launch manifests and lifecycle reports under
@@ -552,22 +552,22 @@ def _prepare_snapshot_wap_launch(
     asset_selection: tuple[str, ...] | None = None,
     partitioning: WapPartitioning | None = None,
 ) -> WapLaunch:
-    """Open a run-scoped candidate namespace on a snapshot-promotion catalog."""
+    """Open a run-scoped candidate namespace on a snapshot-promotion catalogue."""
     resolution = resolve_capability("catalog")
     if resolution is None or not (
         resolution.support.supports_promote and resolution.support.supports_snapshots
     ):
         raise PhloConfigError(
-            message=("WAP snapshot strategy requires a catalog with snapshot promotion support."),
+            message=("WAP snapshot strategy requires a catalogue with snapshot promotion support."),
             suggestions=[
-                "Configure a snapshot-promotion catalog such as phlo-polaris, or set "
-                "wap.strategy to 'branch' for a versioned catalog such as phlo-nessie."
+                "Configure a snapshot-promotion catalogue such as phlo-polaris, or set "
+                "wap.strategy to 'branch' for a versioned catalogue such as phlo-nessie."
             ],
         )
     catalog: Any = resolution.provider
     if not isinstance(catalog, SnapshotPromotionCatalog):
         raise PhloConfigError(
-            message="Configured catalog does not implement snapshot-based WAP promotion.",
+            message="Configured catalogue does not implement snapshot-based WAP promotion.",
             suggestions=[
                 "Configure a SnapshotPromotionCatalog-compatible provider, or set "
                 "wap.strategy to 'branch'."
@@ -676,22 +676,22 @@ def prepare_wap_launch(
     if resolution is None or not (
         resolution.support.supports_refs and resolution.support.supports_promote
     ):
-        active = f" (the active catalog, {resolution.name}, has none)" if resolution else ""
+        active = f" (the active catalogue, {resolution.name}, has none)" if resolution else ""
         raise PhloConfigError(
             message=(
-                "WAP materialization requires a catalog with refs and promotion support"
+                "WAP materialization requires a catalogue with refs and promotion support"
                 f"{active}. Nothing was written."
             ),
             suggestions=[
-                "Configure a versioned catalog such as phlo-nessie before enabling wap.",
-                "Or set wap.enabled: false in phlo.yaml to write to the catalog directly.",
+                "Configure a versioned catalogue such as phlo-nessie before enabling wap.",
+                "Or set wap.enabled: false in phlo.yaml to write to the catalogue directly.",
             ],
         )
 
     catalog: Any = resolution.provider
     if not isinstance(catalog, VersionedCatalog):
         raise PhloConfigError(
-            message="Configured catalog does not implement the WAP branch lifecycle.",
+            message="Configured catalogue does not implement the WAP branch lifecycle.",
             suggestions=["Configure a VersionedCatalog-compatible provider before using --wap."],
         )
 
@@ -722,7 +722,9 @@ def prepare_wap_launch(
         ):
             raise PhloConfigError(
                 message=f"Could not create WAP branch {branch!r} from {context.target_ref!r}.",
-                suggestions=["Confirm the configured catalog can create branches from the target."],
+                suggestions=[
+                    "Confirm the configured catalogue can create branches from the target."
+                ],
             )
         # wap_branch_create pins the branch entity to nessie; restamp it with
         # the resolved catalog system so a non-Nessie VersionedCatalog owns its
@@ -792,7 +794,7 @@ def bind_wap_audit(run: Any) -> Generator[dict[str, Any], None, None]:
         return
     resolution = resolve_capability("catalog")
     if resolution is None:
-        raise ValueError("WAP audit catalog unavailable")
+        raise ValueError("WAP audit catalogue unavailable")
     catalog = resolution.provider
     branch = run.tags[WAP_BRANCH_TAG]
     source_hash = catalog.get_branch_hash(branch)
@@ -818,8 +820,8 @@ def verify_wap_execution(
         # Started by the orchestrator itself (its UI's materialize button, a
         # job of its own): no launch prepared a staging ref for it.
         raise PhloConfigError(
-            message="Write-Audit-Publish is on and this run was not started by phlo, so it "
-            "has no staging branch to write to. Nothing was written.",
+            message="write-audit-publish is on and this run was not started by phlo, so it "
+            "has no private copy to write to. Nothing was written.",
             suggestions=[
                 "Start the run with `phlo run <asset>` or from the Observatory; "
                 "a cron or watch on the asset starts its own runs.",

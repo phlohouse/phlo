@@ -1,7 +1,7 @@
 # Retail Files lakehouse
 
 A production-shaped, network-independent retail lakehouse built as a standalone
-Phlo consumer. It ingests four file formats, validates five independently
+phlo consumer. It ingests four file formats, validates five independently
 configured assets, builds seven dbt models, and promotes successful writes from
 isolated Nessie branches through WAP.
 
@@ -21,7 +21,7 @@ table counts, WAP lifecycle evidence, native dbt checks, and Dagster screenshots
 | Transforms | Product/store dimensions, sales facts, append-ledger inventory deduplication, daily store revenue, category performance, and stockout/reorder outputs |
 | Quality | Missing-file completeness, duplicate and reference failures, sales arithmetic, accepted values, inventory bounds, dbt uniqueness/not-null/relationship checks |
 | Orchestration | Daily partitions, a sequential WAP backfill, five jobs, and five stopped-by-default schedules with hourly/daily/weekly cadences |
-| Data plane | Iceberg tables in MinIO, Nessie branches, Trino query catalogs, Dagster checks, and WAP promotion/cleanup |
+| Data plane | Iceberg tables in MinIO, Nessie branches, Trino query catalogues, Dagster checks, and WAP promotion/cleanup |
 
 The default generator creates 25 stores × 500 products × 30 days × 80 sales
 lines per store/day: 60,000 sales lines in 750 CSV files and 375,000 inventory
@@ -57,7 +57,7 @@ uv run phlo doctor
 uv run phlo dbt compile
 ```
 
-Materialize the first daily partition through Phlo—not DLT or dbt directly:
+Materialize the first daily partition through phlo—not DLT or dbt directly:
 
 ```bash
 uv run phlo run dlt_retail_products --partition 2025-01-01
@@ -91,7 +91,7 @@ uv run phlo backfill dlt_retail_sales_lines \
 The second report's `target_hash_before` must equal the first report's
 `target_hash_after`; both reports must be promoted before the command succeeds.
 
-## Expected catalog results
+## Expected catalogue results
 
 ```bash
 uv run phlo tables list
@@ -113,7 +113,7 @@ discount 62.84, tax 483.03, and net amount 6,520.99.
 - Fixtures under `generated-data/failures/` cover duplicate lines, unknown
   products, bad arithmetic, and malformed NDJSON.
 - Raw inventory is intentionally append-only. Replaying a partition can create
-  duplicate raw snapshots; `inventory_balances` ranks by Phlo ingestion metadata
+  duplicate raw snapshots; `inventory_balances` ranks by phlo ingestion metadata
   and keeps the newest stable snapshot ID. Removing that deduplication makes its
   blocking dbt uniqueness check fail and prevents WAP promotion.
 - A terminal failed Dagster run updates its durable WAP report to `failed` with

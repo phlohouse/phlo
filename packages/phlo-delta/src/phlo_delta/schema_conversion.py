@@ -51,10 +51,10 @@ def pandera_to_delta(
     """Convert a Pandera DataFrameModel schema to a PyArrow schema for Delta Lake.
 
     Transforms Pandera field annotations and constraints into equivalent PyArrow
-    types. Optionally injects DLT and Phlo metadata columns. ``pandera_schema`` is
+    types. Optionally injects DLT and phlo metadata columns. ``pandera_schema`` is
     the source Pandera model class with field annotations, ``add_dlt_metadata``
     controls appending standard DLT metadata columns (_dlt_load_id, _dlt_id), and
-    ``add_phlo_metadata`` controls appending standard Phlo metadata columns
+    ``add_phlo_metadata`` controls appending standard phlo metadata columns
     (_phlo_row_id, _phlo_ingested_at, _phlo_partition_date, _phlo_run_id). Returns
     an equivalent PyArrow schema ready for Delta Lake table creation. Raises
     SchemaConversionError when conversion fails due to missing annotations, type

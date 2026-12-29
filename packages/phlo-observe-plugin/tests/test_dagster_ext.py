@@ -131,7 +131,7 @@ def test_wap_branch_tag_links_branch_entity(captured: list) -> None:
 
 
 def test_wap_catalog_system_tag_names_branch_owner(captured: list) -> None:
-    """Snapshot-strategy runs tag the ref's owning catalog; the branch entity
+    """Snapshot-strategy runs tag the ref's owning catalogue; the branch entity
     must follow it rather than defaulting to nessie."""
     from phlo_observe_plugin.dagster_ext import _emit_pipeline_run
 

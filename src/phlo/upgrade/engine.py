@@ -1,6 +1,6 @@
-"""Plan, apply and roll back an in-place upgrade of a Phlo lakehouse project.
+"""Plan, apply and roll back an in-place upgrade of a phlo lakehouse project.
 
-The upgrade is driven by the target Phlo release running from its own isolated
+The upgrade is driven by the target phlo release running from its own isolated
 environment (``uv tool run``), never from the project's ``.venv``: applying an
 upgrade replaces that environment, and the driver must survive it. Everything
 the *old* release owns (stopping and starting its own stack) runs through the
@@ -100,7 +100,7 @@ class NothingNewer(UpgradeError):
 
 
 class DriverMismatch(UpgradeError):
-    """The running Phlo is not the target release, so it must not drive the upgrade."""
+    """The running phlo is not the target release, so it must not drive the upgrade."""
 
     def __init__(self, packages: Mapping[str, str]) -> None:
         super().__init__(
@@ -435,7 +435,7 @@ def _write_json(path: Path, data: Mapping[str, Any]) -> None:
 
 
 def _phlo_packages(lock_path: Path) -> dict[str, str]:
-    """Return the Phlo distributions pinned in a uv lock file."""
+    """Return the phlo distributions pinned in a uv lock file."""
     try:
         document = tomllib.loads(lock_path.read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as exc:
@@ -483,7 +483,7 @@ def _require_project(root: Path) -> None:
             ".phlo/docker-compose.yml": "run `phlo services init` first",
         }
         raise UpgradeError(
-            f"not an upgradable Phlo project: missing {', '.join(missing)}",
+            f"not an upgradable phlo project: missing {', '.join(missing)}",
             hint="; ".join(hints[name] for name in missing if name in hints) or None,
         )
 

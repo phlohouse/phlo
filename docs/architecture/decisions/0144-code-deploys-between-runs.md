@@ -4,7 +4,7 @@
 
 Accepted (2026-12-23).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to `phlo deploy`, `phlo.deploy`, `phlo.runs.code_version`, the `CodeDeployOrchestrator` capability, and the orchestrator packages that implement it.
 
 ## Context
@@ -28,7 +28,7 @@ Every service mounts the project's folder, so whatever is in that folder is live
 
 - Nothing runs while the services restart, about half a minute with containers.
 - The version's committed `.phlo/docker-compose.yml` decides its services: a service it adds is started, and one it no longer has is stopped.
-- Another Phlo release or another orchestrator is refused, since both change more than code. `phlo upgrade` stays the way to change the release.
+- Another phlo release or another orchestrator is refused, since both change more than code. `phlo upgrade` stays the way to change the release.
 - An orchestrator that does not implement the capability cannot be deployed to, and says so.
 
 ## Alternatives considered

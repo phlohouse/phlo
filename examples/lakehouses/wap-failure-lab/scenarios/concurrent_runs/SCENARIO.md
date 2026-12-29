@@ -11,7 +11,7 @@ serial publications as overlap.
 Run `python scripts/run_scenario.py concurrent_runs` against the running lab.
 Both files stay staged until both reports reach a terminal state. Distinct
 batch IDs do not guarantee merge compatibility for concurrent table metadata
-updates: at least one run must publish, and a catalog conflict may safely
+updates: at least one run must publish, and a catalogue conflict may safely
 reject the other. The scheduler controls actual execution interleaving.
 
 Each successful batch adds exactly its expected rows and removes its branch.

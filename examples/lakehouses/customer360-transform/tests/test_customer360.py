@@ -24,7 +24,7 @@ from domains.marketing.checks import (
 )
 from domains.shared.schedules import customer360 as customer360_schedules
 
-# reason: importing the module registers its ingestion assets with Phlo.
+# reason: importing the module registers its ingestion assets with phlo.
 from domains.support import ingest as support_ingestion  # noqa: F401  # reason: registers dlt assets
 from domains.support.checks import assert_resolved_after_created
 from scripts.generate_fixtures import build_update_set, generate, write_failure_fixtures

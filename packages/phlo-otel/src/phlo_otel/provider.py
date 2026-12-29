@@ -115,10 +115,10 @@ def span_ids(trace_id: int | None, span_id: int | None) -> Generator[None]:
 
 
 def _build_resource_attributes() -> dict[str, str]:
-    """Build OTel resource attributes for Phlo process metadata.
+    """Build OTel resource attributes for phlo process metadata.
 
     Attributes follow the OpenTelemetry resource semantic conventions with
-    precedence OTEL_* environment variables over Phlo settings over package
+    precedence OTEL_* environment variables over phlo settings over package
     defaults. Includes service.name, service.namespace, service.version,
     service.instance.id, deployment.environment, and phlo-specific keys.
 
@@ -261,7 +261,7 @@ def _ensure_initialized() -> None:
 
 
 def get_tracer() -> Tracer:
-    """Return the Phlo OTel tracer.
+    """Return the phlo OTel tracer.
 
     Returns a no-op tracer when tracing is disabled; otherwise lazily
     initializes the global TracerProvider on first call.
@@ -277,7 +277,7 @@ def get_tracer() -> Tracer:
 
 
 def get_meter() -> Meter:
-    """Return the Phlo OTel meter.
+    """Return the phlo OTel meter.
 
     Returns a no-op meter when metrics export is disabled; otherwise lazily
     initializes the global MeterProvider on first call.
@@ -294,7 +294,7 @@ def get_meter() -> Meter:
 
 
 def get_log_emitter() -> Any:
-    """Return the Phlo OTel log emitter.
+    """Return the phlo OTel log emitter.
 
     Returns None when log export is disabled; otherwise lazily initializes
     the LoggerProvider on first call.

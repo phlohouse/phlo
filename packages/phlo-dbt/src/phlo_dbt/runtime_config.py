@@ -1,7 +1,7 @@
-"""Canonical dbt runtime configuration derived from Phlo settings.
+"""Canonical dbt runtime configuration derived from phlo settings.
 
 This module manages dbt runtime configuration, profile generation, and target
-resolution. It bridges Phlo's settings system with dbt's profile format,
+resolution. It bridges phlo's settings system with dbt's profile format,
 enabling seamless integration between the two platforms.
 
 Example:
@@ -183,8 +183,8 @@ def resolve_dbt_runtime_config(
 ) -> DbtRuntimeConfig:
     """Resolve canonical dbt runtime config from query-engine settings and routing.
 
-    Combines Phlo settings with runtime context to produce a complete dbt
-    runtime configuration. Handles catalog name resolution based on runtime
+    Combines phlo settings with runtime context to produce a complete dbt
+    runtime configuration. Handles catalogue name resolution based on runtime
     references. When ``project_dir`` is given, the profile name is read from
     that project's ``dbt_project.yml`` instead of the globally activated
     project — required for multi-project federation where each project
@@ -195,7 +195,7 @@ def resolve_dbt_runtime_config(
         >>> print(f"Catalog: {config.catalog}, Target: {config.target_name}")
         >>> # With runtime that has a branch reference
         >>> config = resolve_dbt_runtime_config(runtime=ctx)
-        >>> # Catalog will include branch suffix if not "main"
+        >>> # Catalogue will include branch suffix if not "main"
     """
     settings = get_dbt_settings()
     target_name = resolve_dbt_target_name(runtime, target=target)
@@ -299,7 +299,7 @@ def _engine_sign_in(
 
 
 def _require_selected_engine(runtime: RuntimeContext | None, engine_type: str) -> None:
-    """Refuse a private copy when dbt is pointed at an engine that did not make its catalog.
+    """Refuse a private copy when dbt is pointed at an engine that did not make its catalogue.
 
     ``DBT_QUERY_*`` settings can send dbt to another warehouse, where the
     copy does not exist and a build would write that warehouse's live tables.
@@ -596,7 +596,7 @@ def run_dbt_profile(
     """Write a profile for one run on another ref, and return its directory.
 
     The project's ``profiles.yml`` is shared by every dbt process in it. A run
-    on a branch or a private copy that wrote its catalog there would redirect a
+    on a branch or a private copy that wrote its catalogue there would redirect a
     live build starting at the same moment, and the other way round. So such a
     run gets a file of its own, which starts from the project's.
     """

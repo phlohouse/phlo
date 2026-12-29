@@ -2,7 +2,7 @@
 
 Use `phlo trino preview provision` to generate a separate Trino 484 deployment.
 The command never starts services or changes the ingestion coordinator, its
-catalogs, or its budgets. Generated files are configuration evidence, not proof
+catalogues, or its budgets. Generated files are configuration evidence, not proof
 that deployment enforcement works. Keep production security readiness checks.
 
 ## Configure the inputs
@@ -23,11 +23,11 @@ that deployment enforcement works. Keep production security readiness checks.
    ```
 
    Target file paths resolve relative to the project directory. Use distinct
-   catalog names and passwords. The generated identity is
-   `phlo_api_preview_<environment-id>` and can read only its own catalog.
+   catalogue names and passwords. The generated identity is
+   `phlo_api_preview_<environment-id>` and can read only its own catalogue.
    The parent target supplies the ref. Never select a ref through SQL.
 
-2. Supply an approved Iceberg REST catalog properties file. Its
+2. Supply an approved Iceberg REST catalogue properties file. Its
    `iceberg.rest-catalog.prefix` must equal the parent `nessie_ref` exactly.
    Set the approved REST endpoint, warehouse, storage endpoint, authentication,
    and storage credentials. The generator forces `iceberg.security=READ_ONLY`.
@@ -54,7 +54,7 @@ that deployment enforcement works. Keep production security readiness checks.
    ```
 
    These paths resolve relative to the input file. The network must already
-   exist and permit access to the approved catalog and storage endpoints.
+   exist and permit access to the approved catalogue and storage endpoints.
 
 ## Generate and inspect the deployment
 
@@ -66,7 +66,7 @@ docker compose -p phlo-preview -f .phlo/preview-new/compose.yaml config --quiet
 ```
 
 The output directory must not exist. The command creates private directories
-and mode `0600` files, including catalog credentials, a PBKDF2 password database,
+and mode `0600` files, including catalogue credentials, a PBKDF2 password database,
 the server keystore, an authenticated CA-verifying health check, and
 `api-settings.json`. Preserve file privacy when making files readable by the
 Trino container UID. Never make secrets world-readable to repair a mount.
@@ -98,7 +98,7 @@ Only `PHLO_V1_PREVIEW_TRINO_URL` selects the preview endpoint.
 `PHLO_V1_PREVIEW_TRINO_CA_FILE` selects its trusted CA bundle, otherwise platform
 trust applies. Certificate verification cannot be disabled.
 
-The API reads catalogs and credential paths from canonical `phlo.yaml` preview
+The API reads catalogues and credential paths from canonical `phlo.yaml` preview
 stanzas. Generated `PHLO_V1_PREVIEW_CATALOGS` and
 `PHLO_V1_PREVIEW_TRINO_PASSWORD_FILES` are runtime overrides for mounted output.
 Their keys must match the opted-in targets exactly and refs must match the
@@ -129,9 +129,9 @@ environment. `WEB_CONCURRENCY` must equal `1`. Verify the installed coordinator
 limits before setting `PHLO_V1_PREVIEW_SERVER_LIMITS_CONFIGURED=1`.
 Generation intentionally sets none of these assertions.
 
-Verify catalog browsing and a real table read, completed query evidence in the
+Verify catalogue browsing and a real table read, completed query evidence in the
 configured PostgreSQL evidence store, rejection of DDL and DML, cross-catalog
-denial, and rejection of system and catalog session overrides. Verify row caps,
+denial, and rejection of system and catalogue session overrides. Verify row caps,
 timeouts, cancellation, and concurrent admission. A successful health check or
 `SELECT 1` alone does not prove those controls.
 

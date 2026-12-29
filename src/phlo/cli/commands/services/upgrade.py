@@ -394,7 +394,7 @@ def _derived_values(
     derived_env: dict,
     file_env: dict[str, str],
 ) -> dict[str, str]:
-    """Return the Phlo-derived settings the project's env files leave empty.
+    """Return the phlo-derived settings the project's env files leave empty.
 
     These are the values `phlo services init` writes for a new stack (actions,
     query preview, notebook providers). An upgrade never edits the operator's

@@ -276,7 +276,7 @@ def _lake(url: str = "s3://lake/shop/") -> Bucket:
 def test_a_lake_moves_to_a_bucket_and_back_unchanged(
     source: Folder, tmp_path: Path, s3: _S3
 ) -> None:
-    others = {"shop-old/raw/orders/1": b"another lake", "other": b"x"}
+    others = {"shop-old/raw/orders/1": b"another lakehouse", "other": b"x"}
     s3.objects.update(others)
     s3.objects["shop/raw/"] = b""  # What a console makes to show a folder.
     bucket = _lake()

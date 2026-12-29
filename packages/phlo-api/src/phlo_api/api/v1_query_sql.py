@@ -9,7 +9,7 @@ from sqlglot.errors import SqlglotError
 
 
 class InvalidWorkspaceQuery(ReadOnlyQueryInvalid):
-    """The submitted SQL is not one read-only query for the selected catalog."""
+    """The submitted SQL is not one read-only query for the selected catalogue."""
 
 
 def _unparenthesized(statement: exp.Query) -> exp.Query:
@@ -71,8 +71,8 @@ def validate_workspace_query(sql: str, catalog: str) -> str:
         reference = table.args.get("catalog")
         if reference is not None and reference.name != catalog:
             raise InvalidWorkspaceQuery(
-                f"Query references catalog {reference.name!r}, outside the selected "
-                "environment. Leave the catalog out, for example "
+                f"Query references catalogue {reference.name!r}, outside the selected "
+                "environment. Leave the catalogue out, for example "
                 f"{table.db or 'schema'}.{table.name}, to read this environment's data."
             )
     _limit_count(statements[0])

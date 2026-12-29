@@ -1,5 +1,5 @@
 """
-Pytest fixtures for testing Phlo assets and pipelines.
+Pytest fixtures for testing phlo assets and pipelines.
 
 Provides reusable fixtures for common test scenarios including mock resources,
 test data, and temporary directories.
@@ -286,9 +286,9 @@ def setup_test_catalog(
     sample_dataframe: pd.DataFrame,
 ) -> MockIcebergCatalog:
     """
-    Provide a pre-populated test catalog.
+    Provide a pre-populated test catalogue.
 
-    Creates sample tables in the catalog.
+    Creates sample tables in the catalogue.
 
     Example:
         >>> def test_with_setup_catalog(setup_test_catalog):
@@ -422,7 +422,7 @@ def session_temp_dir() -> Iterator[Path]:
 @pytest.fixture(scope="session")
 def session_catalog() -> Iterator[MockIcebergCatalog]:
     """
-    Provide a catalog shared across all tests in session.
+    Provide a catalogue shared across all tests in session.
 
     Use carefully - tests should clean up their own tables.
 

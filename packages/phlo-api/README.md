@@ -1,17 +1,17 @@
 # phlo-api
 
-Backend API service for Phlo Observatory.
+Backend API service for Observatory.
 
 ## Description
 
-FastAPI-based backend service exposing Phlo internals to the Observatory UI. Provides endpoints for lineage, quality checks, assets, and metadata.
+FastAPI-based backend service exposing phlo internals to the Observatory UI. Provides endpoints for lineage, quality checks, assets, and metadata.
 
 ## Installation
 
 ```bash
 uv add phlo-api
 # or
-phlo plugin install api
+phlo packages install api
 ```
 
 ## Configuration
@@ -102,8 +102,8 @@ The candidate endpoints below use the same upload path and environment:
   plan identity, table snapshot, and reviewed row count before recording a
   loaded result. It never launches a run or retries a write. Without an exact
   run receipt, an uncertain launch remains unresolved. A partially prepared
-  catalog can recover only from a complete recorded binding with no later
-  branch writes. Reconciliation never adopts an unrecorded catalog.
+  catalogue can recover only from a complete recorded binding with no later
+  branch writes. Reconciliation never adopts an unrecorded catalogue.
 - `GET .../candidate/handoff` exports the attested contract and pipeline files
   with checksums and candidate evidence. The generated files remain
   candidate-specific until a source review adapts and commits them. Existing

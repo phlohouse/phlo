@@ -1,8 +1,8 @@
 """The changes that a person writes in SQL, on DuckDB.
 
 Each change runs on a fresh connection in one transaction, with every file and
-URL but the lake's own closed and the settings locked, as a query does. The
-lake's history then names the person who made it.
+URL but the lakehouse's own closed and the settings locked, as a query does. The
+lakehouse's history then names the person who made it.
 
 DuckDB has no users, so who may change which table is checked before the
 change gets here. ``access_policies`` are applied here: a table with hidden
@@ -92,7 +92,7 @@ def _change(change: SqlChange, by: ChangedBy, session: Session) -> SqlChangeResu
                 conn.execute("ROLLBACK")
             if any(sign in str(exc).lower() for sign in _LOST_A_RACE):
                 raise ReadOnlyQueryRejected(
-                    "Something else changed the lake at the same moment, so nothing was "
+                    "Something else changed the lakehouse at the same moment, so nothing was "
                     "changed. Run it again.",
                     error_name=type(exc).__name__,
                 ) from exc

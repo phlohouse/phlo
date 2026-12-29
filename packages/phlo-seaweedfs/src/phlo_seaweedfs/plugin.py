@@ -23,7 +23,7 @@ SeaweedfsServicePlugin = service_plugin_class(
     version="0.1.0",
     plugin_api=">=1.0,<2",
     description="S3-compatible object storage for data lake (SeaweedFS)",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["core", "storage", "s3"],
 )
 
@@ -37,7 +37,7 @@ class SeaweedfsObjectStoreProvider:
     """S3 connection details for the SeaweedFS gateway."""
 
     def to_sling_connection(self) -> dict[str, Any]:
-        """Return a Sling-compatible S3 connection definition for the lake bucket."""
+        """Return a Sling-compatible S3 connection definition for the lakehouse bucket."""
         from phlo_seaweedfs.settings import get_settings
 
         settings = get_settings()
@@ -54,7 +54,7 @@ class SeaweedfsObjectStoreProvider:
         }
 
     def addressing(self) -> ObjectStoreAddressing:
-        """Where SeaweedFS keeps the lake: one path-style ``lake`` bucket.
+        """Where SeaweedFS keeps the lakehouse: one path-style ``lake`` bucket.
 
         The endpoint is the one the stack's services use (the role's value);
         host-side clients map it to the published port themselves.
@@ -105,7 +105,7 @@ class SeaweedfsResourceProvider(ResourceProviderPlugin):
             name="seaweedfs",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="SeaweedFS object-store capability for Phlo",
+            description="SeaweedFS object-store capability for phlo",
             tags=["core", "storage", "s3"],
         )
 

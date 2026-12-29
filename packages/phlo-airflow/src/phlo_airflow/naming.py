@@ -57,7 +57,7 @@ def cron_dag_id(cron: str) -> str:
 
 
 def wap_cron_dag_id(cron: str) -> str:
-    """The DAG that launches one cron's assets as Write-Audit-Publish batches."""
+    """The DAG that launches one cron's assets as write-audit-publish batches."""
     return f"{WAP_CRON_DAG_PREFIX}{hashlib.sha256(cron.encode()).hexdigest()[:10]}"
 
 

@@ -1,6 +1,6 @@
-# Use Phlo with coding agents
+# Use phlo with coding agents
 
-This page sets up a coding agent, such as Claude Code, Cursor or Codex, to work on a Phlo project. The agent gets two things: documentation it can read as plain text, and, if you want it, an MCP server that reads your running lakehouse and can ask you to approve changes.
+This page sets up a coding agent, such as Claude Code, Cursor or Codex, to work on a phlo project. The agent gets two things: documentation it can read as plain text, and, if you want it, an MCP server that reads your running lakehouse and can ask you to approve changes.
 
 ## Give the agent the docs
 
@@ -28,7 +28,7 @@ uv run phlo doctor --json
 uv run phlo run dlt_events --partition 2025-01-15 --dry-run
 ```
 
-`--json` prints one machine-readable result, and `--dry-run` previews a command without running it. The [CLI reference](../reference/cli.md) lists which commands support each, and [Use Phlo in scripts](../guides/use-phlo-in-scripts.md) says what the result holds.
+`--json` prints one machine-readable result, and `--dry-run` previews a command without running it. The [CLI reference](../reference/cli.md) lists which commands support each, and [Use phlo in scripts](../guides/use-phlo-in-scripts.md) says what the result holds.
 
 ## Let the agent query the data
 

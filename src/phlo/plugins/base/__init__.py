@@ -1,8 +1,8 @@
-"""Base classes for Phlo plugins.
+"""Base classes for phlo plugins.
 
 This module defines the abstract base classes that all plugin types must inherit
 from and implement. These interfaces provide a standardized contract for extending
-Phlo's functionality through plugins.
+phlo's functionality through plugins.
 
 Plugin Types:
     - :class:`Plugin`: Base class for all plugins
@@ -12,7 +12,7 @@ Plugin Types:
     - :class:`IngestionProviderPlugin`: Data ingestion providers
     - :class:`TransformationProviderPlugin`: Transformation providers
     - :class:`ServicePlugin`: Infrastructure services
-    - :class:`CatalogPlugin`: Metadata catalogs
+    - :class:`CatalogPlugin`: Metadata catalogues
     - :class:`GovernancePlugin`: Data governance features
     - :class:`AssetProviderPlugin`: Asset definitions
     - :class:`ResourceProviderPlugin`: Resource definitions
@@ -36,7 +36,7 @@ Example:
             return PluginMetadata(
                 name="my-plugin",
                 version="1.0.0",
-                description="A custom Phlo plugin",
+                description="A custom phlo plugin",
                 author="My Name",
                 support=CapabilitySupport()
             )

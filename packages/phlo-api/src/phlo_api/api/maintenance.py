@@ -67,12 +67,10 @@ def _resolve_maintenance_read_model() -> MaintenanceReadModel:
     if resolution is None:
         available = list_capabilities("maintenance_read_model")
         if name:
-            raise RuntimeError(
-                f"Maintenance read model '{name}' not found. Available providers: {available}"
-            )
+            raise RuntimeError(f"Maintenance read model '{name}' not found. Installed: {available}")
         if available:
             raise RuntimeError(
-                "Multiple maintenance_read_model providers are installed. "
+                "Multiple maintenance_read_model packages are installed. "
                 f"Set {_DEFAULT_READ_MODEL_ENV} to select one: {available}"
             )
         raise RuntimeError(

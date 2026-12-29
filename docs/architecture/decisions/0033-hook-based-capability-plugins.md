@@ -8,7 +8,7 @@ Amended (2026-12-24): discovery is now in `src/phlo/plugins/discovery/`, and `sr
 
 ## Context
 
-Phlo already supports a unified plugin system with entry-point discovery, a registry,
+phlo already supports a unified plugin system with entry-point discovery, a registry,
 and base classes for sources, quality checks, transformations, services, Dagster
 extensions, and CLI commands. Service lifecycle hooks exist in `service.yaml`, but
 there is no first-class, typed hook system for data-lake capabilities such as

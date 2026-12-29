@@ -6,7 +6,7 @@ sensors evaluate in the Dagster daemon, so the terminal ``pipeline.run`` is
 emitted with explicit correlation rather than ambient context.
 
 Run identity is the *physical* Dagster ``run_id`` — one observer run per
-attempt. The logical Phlo run id (``phlo/run_id`` tag) and attempt number are
+attempt. The logical phlo run id (``phlo/run_id`` tag) and attempt number are
 carried as attributes so retries group logically without violating the
 observer's monotonic run-status precedence (a failed attempt must not pin a
 later successful attempt to "failed").

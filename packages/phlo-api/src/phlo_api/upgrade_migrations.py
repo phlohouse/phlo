@@ -10,7 +10,7 @@ UPGRADE_MIGRATIONS = (
     UpgradeMigration(
         id="phlo-api.metadata-schema",
         service="phlo-api",
-        description="bring Phlo's metadata database schema up to this release",
+        description="bring phlo's metadata database schema up to this release",
         check=(*_COMMAND, "--check", "--json"),
         apply=(*_COMMAND, "--apply", "--backup-confirmed", "--json"),
     ),

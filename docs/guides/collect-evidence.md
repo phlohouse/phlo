@@ -1,10 +1,10 @@
 # Collect and verify evidence
 
-Sometimes you have to show what happened to your data: which runs loaded it, who changed what, and that nobody altered the records afterwards. Phlo records this as it works. This guide shows where the records are and how to hand them to an auditor as one signed file.
+Sometimes you have to show what happened to your data: which runs loaded it, who changed what, and that nobody altered the records afterwards. phlo records this as it works. This guide shows where the records are and how to hand them to an auditor as one signed file.
 
 ## 1. Keep run records in a database
 
-Phlo records each run, with what it read, wrote and checked. On your own machine these records are in `.phlo/run-evidence.sqlite`, and you can skip this step.
+phlo records each run, with what it read, wrote and checked. On your own machine these records are in `.phlo/run-evidence.sqlite`, and you can skip this step.
 
 On a server, keep them in PostgreSQL, so that they are not lost with a container. The bundled database will do. Set its address:
 
@@ -12,11 +12,11 @@ On a server, keep them in PostgreSQL, so that they are not lost with a container
 uv run phlo secrets set PHLO_RUN_EVIDENCE_DB_URL
 ```
 
-Type it as `postgresql://<user>:<password>@<host>:<port>/<database>`, then run `uv run phlo services start`. When `PHLO_ENVIRONMENT` is `production` or `staging`, Phlo does not start without it.
+Type it as `postgresql://<user>:<password>@<host>:<port>/<database>`, then run `uv run phlo services start`. When `PHLO_ENVIRONMENT` is `production` or `staging`, phlo does not start without it.
 
 ## 2. See who did what
 
-Phlo writes down every command that changes the project or its services, with who ran it and whether it worked:
+phlo writes down every command that changes the project or its services, with who ran it and whether it worked:
 
 ```bash
 uv run phlo audit query --since 1h

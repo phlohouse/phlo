@@ -30,7 +30,7 @@ def load_support_manifest() -> dict[str, Any]:
 
 
 def support_status() -> dict[str, Any]:
-    """Evaluate locally installed Phlo distributions against the bundled manifest."""
+    """Evaluate locally installed phlo distributions against the bundled manifest."""
     try:
         manifest = load_support_manifest()
     except (FileNotFoundError, json.JSONDecodeError, ValueError) as exc:

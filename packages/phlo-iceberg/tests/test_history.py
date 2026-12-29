@@ -1,6 +1,6 @@
-"""Exercise immutable history against a real local Iceberg catalog.
+"""Exercise immutable history against a real local Iceberg catalogue.
 
-Competing writers and lost commit responses are injected at the catalog boundary;
+Competing writers and lost commit responses are injected at the catalogue boundary;
 rows, snapshots, policy properties and operation evidence remain real.
 """
 

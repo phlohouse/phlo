@@ -6,7 +6,7 @@ Accepted (back-filled 2026-12-24).
 
 - Original decision: October 2025
 - Evidence: [#12](https://github.com/phlohouse/phlo/pull/12) (2025-10-14, DuckLake added); [`f35e088b`](https://github.com/phlohouse/phlo/commit/f35e088b319947f59e2cee67e044d32065f37d51) (2025-10-16, notes on what failed); [#13](https://github.com/phlohouse/phlo/pull/13) (2025-10-21, commit [`6e57423a`](https://github.com/phlohouse/phlo/commit/6e57423ace03719584a0cbb1df57591c9a03d1a7), DuckLake replaced), with `spec.md` and `task.md` in that commit
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 

@@ -182,7 +182,7 @@ class MockConnection:
 class MockTrinoResource:
     """Drop-in TrinoResource replacement backed by DuckDB for SQL tests without a server.
 
-    Connection attributes (host, port, user, catalog, trino_schema) exist for
+    Connection attributes (host, port, user, catalogue, trino_schema) exist for
     compatibility and are ignored.
 
     Example:

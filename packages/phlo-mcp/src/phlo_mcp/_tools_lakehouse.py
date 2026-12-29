@@ -64,7 +64,7 @@ def _register_lakehouse_tools(
     @mcp.tool()
     @trace_tool
     def list_checked_runs(env: Environment) -> dict[str, Any]:
-        """List runs that check data on a branch before publishing it (write, audit, publish).
+        """List runs that check data on a private copy before it goes live (write, audit, publish).
 
         approval.state is awaiting for a run held for a decision.
         """
@@ -74,7 +74,7 @@ def _register_lakehouse_tools(
     @mcp.tool()
     @trace_tool
     def list_branches(env: Environment) -> dict[str, Any]:
-        """List catalog branches. A lake without branches answers with none."""
+        """List catalogue branches. A lakehouse without branches answers with none."""
         with tracer.start_as_current_span("phlo.catalog.branches"):
             return answer(client.read("/api/v1/branches", env))
 

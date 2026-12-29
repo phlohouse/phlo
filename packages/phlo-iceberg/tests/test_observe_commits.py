@@ -82,8 +82,8 @@ def test_commit_scope_forwards_table_ref_and_operation(monkeypatch) -> None:
 
 def test_commit_scope_restamps_branch_with_resolved_catalog_system(monkeypatch) -> None:
     """The SDK pins branch entities to ``branch://nessie/<ref>``; under a
-    snapshot-promotion catalog the ref is owned by that provider, so the scope
-    must restamp the entity against the resolved catalog system."""
+    snapshot-promotion catalogue the ref is owned by that provider, so the scope
+    must restamp the entity against the resolved catalogue system."""
     calls, scopes = _patched_scope(monkeypatch)
     monkeypatch.setattr(
         "phlo_iceberg.tables.resolve_capability",
@@ -103,7 +103,7 @@ def test_commit_scope_restamps_branch_with_resolved_catalog_system(monkeypatch) 
 
 
 def test_commit_scope_defaults_branch_system_to_nessie(monkeypatch) -> None:
-    """No configured catalog capability keeps the historical Nessie naming."""
+    """No configured catalogue capability keeps the historical Nessie naming."""
     calls, scopes = _patched_scope(monkeypatch)
     monkeypatch.setattr("phlo_iceberg.tables.resolve_capability", lambda _type: None)
     monkeypatch.setattr(
@@ -155,7 +155,7 @@ def test_finish_commit_skips_when_no_snapshot() -> None:
 def test_finish_commit_survives_snapshot_failure() -> None:
     scope = _RecordingScope()
     table = MagicMock()
-    table.current_snapshot.side_effect = RuntimeError("catalog gone")
+    table.current_snapshot.side_effect = RuntimeError("catalogue gone")
 
     _finish_iceberg_commit(scope, table)
     assert scope.sets == []

@@ -308,7 +308,7 @@ async def _count(counting: _Counting, catalog: SemanticCatalog) -> SemanticByDay
 
 
 def _short(relation: str) -> str:
-    """``schema.table``, without the catalog that some engines put before it."""
+    """``schema.table``, without the catalogue that some engines put before it."""
     return ".".join(relation.lower().split(".")[-2:])
 
 

@@ -1,6 +1,6 @@
-"""Phlo PostgreSQL metadata store package.
+"""phlo PostgreSQL metadata store package.
 
-This package provides the PostgreSQL integration for Phlo, including:
+This package provides the PostgreSQL integration for phlo, including:
 - Service plugin for managing PostgreSQL containers
 - Resource management with connection pooling
 - CLI commands for database operations

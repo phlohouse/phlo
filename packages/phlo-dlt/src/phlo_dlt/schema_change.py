@@ -3,7 +3,7 @@
 ``on_schema_change`` selects what happens when upstream data no longer matches the
 destination table. Enforcement is DLT's own ``schema_contract`` applied to the
 resource; this module only seeds DLT's schema with the destination table's
-columns, because Phlo runs each partition in a fresh pipeline that cannot
+columns, because phlo runs each partition in a fresh pipeline that cannot
 remember earlier loads. The same value also fixes the table store's write
 ``schema_policy`` so both layers always agree.
 """
@@ -47,7 +47,7 @@ _DLT_MODE = {
     "discard_columns": "discard_value",
     "discard_rows": "discard_row",
 }
-# Columns DLT and Phlo add themselves; they are not part of the source contract.
+# Columns DLT and phlo add themselves; they are not part of the source contract.
 _MANAGED_PREFIXES = ("_dlt_", "_phlo_")
 _CONTRACT_MARKER = re.compile(r"Contract on `(?P<entity>\w+)`")
 

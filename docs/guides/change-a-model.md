@@ -2,9 +2,9 @@
 
 A model is a SQL query that phlo keeps as a table. In Observatory you can change one, see what the change does to your tables, and put it live. You need no terminal and no editor. One button undoes it.
 
-A change can hold several models. Phlo then tries them together and puts them live together.
+A change can hold several models. phlo then tries them together and puts them live together.
 
-This works for models written for dbt and for Phlo Transform. The files stay yours: Observatory writes the same files that you edit by hand.
+This works for models written for dbt and for phlo-transform. The files stay yours: Observatory writes the same files that you edit by hand.
 
 ## Before you start
 
@@ -21,11 +21,11 @@ If a file can only be changed in your own editor, the page says why.
 
 ## 2. Try it
 
-Choose **Try it**. Phlo builds the changed model, and every model that depends on it, on a private copy of your tables. The live tables stay as they are.
+Choose **Try it**. phlo builds the changed model, and every model that depends on it, on a private copy of your tables. The live tables stay as they are.
 
 Then you see each table with its rows before and after, and how many were added, removed or changed. Pick a table to see the rows themselves.
 
-If a model fails, the page says why. Sometimes the SQL names a column that does not exist, but there is a column with a similar name. Then the page shows the corrected line. Choose **Use this fix** to accept it. Phlo then tries the change again.
+If a model fails, the page says why. Sometimes the SQL names a column that does not exist, but there is a column with a similar name. Then the page shows the corrected line. Choose **Use this fix** to accept it. phlo then tries the change again.
 
 [Try a model change](try-a-model-change.md) explains how phlo knows which row is which, and what a try leaves out.
 
@@ -34,10 +34,10 @@ If a model fails, the page says why. Sometimes the SQL names a column that does 
 This step is optional. Use it when models belong together, for example when a new model reads another new one.
 
 - **To add a model**, choose **Add a model** in the change. You can change an existing model, write a new one as a query, or pick one that phlo [suggests](ask-phlo.md#suggestions-wait-for-you). A change holds up to 20 models.
-- **To leave a model out**, open it and choose **Leave it out**. It moves to **Left out**, with its SQL. Phlo does not try it or put it live.
+- **To leave a model out**, open it and choose **Leave it out**. It moves to **Left out**, with its SQL. phlo does not try it or put it live.
 - **To put it back**, open it under **Left out** and choose **Put it in**.
 
-If one model fails, you can also choose **Put 2 live without it** (the number depends on your change). Phlo leaves out the model that fails.
+If one model fails, you can also choose **Put 2 live without it** (the number depends on your change). phlo leaves out the model that fails.
 
 ## 4. Ask for a review
 

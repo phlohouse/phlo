@@ -1,6 +1,6 @@
-"""Catalog scanner for Polaris-backed Iceberg tables.
+"""Catalogue scanner for Polaris-backed Iceberg tables.
 
-Lists namespaces and tables through the PyIceberg REST catalog. Unavailable
+Lists namespaces and tables through the PyIceberg REST catalogue. Unavailable
 endpoints surface as empty results rather than errors so metadata
 synchronization degrades gracefully.
 """
@@ -35,7 +35,7 @@ class PolarisTableScanner:
         return load_pyiceberg_catalog()
 
     def list_namespaces(self) -> list[str]:
-        """List namespaces visible through the REST catalog."""
+        """List namespaces visible through the REST catalogue."""
         try:
             catalog = self._load_catalog()
             return [".".join(namespace) for namespace in catalog.list_namespaces() if namespace]

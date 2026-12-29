@@ -1,9 +1,9 @@
-"""``phlo try``: run a changed model on a private copy of the lake and see what differs.
+"""``phlo try``: run a changed model on a private copy of the lakehouse and see what differs.
 
 ``run`` builds the model and everything downstream on a copy and compares the
 result with the live tables. ``list``, ``inspect`` and ``discard`` manage the
 tries that still exist. Every command runs in the active orchestrator's
-service container by default, where the lake is reachable; ``--local`` runs it
+service container by default, where the lakehouse is reachable; ``--local`` runs it
 in this process.
 
 Wired into the phlo CLI command tree by src/phlo/cli/main.py.
@@ -38,7 +38,7 @@ _VALUE_WIDTH = 40
 
 @click.group("try", cls=PhloGroup)
 def try_group() -> None:
-    """Try a changed model on a private copy of the lake and see what differs."""
+    """Try a changed model on a private copy of the lakehouse and see what differs."""
 
 
 def _local_option(command: Callable[..., Any]) -> Callable[..., Any]:
@@ -354,7 +354,7 @@ def run_cmd(
 
     The live tables are never written. The copy costs no extra storage beyond
     what the models write, and is kept for 7 days so you can look again.
-    A try is never published: when you like the result, run the model as usual.
+    A try never goes live: when you like the result, run the model as usual.
 
     \b
     Examples:
@@ -507,7 +507,9 @@ def discard_cmd(
         raise click.UsageError("Give the name of one try, or --all.")
     what = name or "every try"
     if not yes and not output_json:
-        click.echo(f"This deletes {what}: its copy of the lake and what it built there.", err=True)
+        click.echo(
+            f"This deletes {what}: its copy of the lakehouse and what it built there.", err=True
+        )
     confirm_action(f"Discard {what}?", yes=yes, abort=True)
     _dispatch(
         ["discard", name or "--all", "--yes"],

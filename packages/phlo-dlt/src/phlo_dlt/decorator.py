@@ -1,7 +1,7 @@
 """Core ingestion decorator for DLT-based data pipelines.
 
 This module provides the primary ``@phlo_ingestion`` decorator used to define
-DLT-based data ingestion pipelines in Phlo. It handles asset registration,
+DLT-based data ingestion pipelines in phlo. It handles asset registration,
 validation configuration, merge strategy setup, and runtime execution.
 
 Public entry points are ``phlo_ingestion`` (the registration decorator) along
@@ -10,8 +10,8 @@ global ``_INGESTION_ASSETS`` registry. Internal helpers validate unique keys
 and merge configuration, build merge defaults, and resolve the table-store
 capability for each run.
 
-The decorator integrates with Phlo's capability system for table store resolution,
-supports Write-Audit-Publish (WAP) patterns with strict validation, and provides
+The decorator integrates with phlo's capability system for table store resolution,
+supports write-audit-publish (WAP) patterns with strict validation, and provides
 comprehensive Pandera schema validation.
 
 See Also:
@@ -217,7 +217,7 @@ def _default_merge_config(
 def _resolve_table_store_capability(context: RuntimeContext) -> tuple[Any, str]:
     """Resolve the effective table-store capability for an ingestion run.
 
-    Queries the Phlo capability system for a table-store provider matching the
+    Queries the phlo capability system for a table-store provider matching the
     runtime context, honouring capability overrides in the runtime context, the
     ``PHLO_DEFAULT_CAPABILITIES`` environment variable, then the registry
     default, in that order.
@@ -260,7 +260,7 @@ def _resolve_table_store_capability(context: RuntimeContext) -> tuple[Any, str]:
         )
     if available:
         raise PhloConfigError(
-            message="Multiple table_store providers are installed but none was selected",
+            message="Multiple table_store packages are installed but none was selected",
             suggestions=[
                 f'Set PHLO_DEFAULT_CAPABILITIES={{"table_store": "{available[0]}"}}',
                 "Or set pipeline tag phlo/capability/table_store=<provider>",
@@ -269,7 +269,7 @@ def _resolve_table_store_capability(context: RuntimeContext) -> tuple[Any, str]:
         )
     raise PhloConfigError(
         message="No table_store capability is installed",
-        suggestions=["Install a table-store provider such as phlo-iceberg or phlo-delta"],
+        suggestions=["Install a table-store package such as phlo-iceberg or phlo-delta"],
     )
 
 
@@ -310,7 +310,7 @@ def _validate_registration_options(
 def _require_reviewed_actor(runtime: RuntimeContext, required_actor: str | None) -> None:
     """Reject another actor before the retained source function can read bytes."""
     if required_actor is not None and runtime.tags.get("phlo/actor") != required_actor:
-        raise PhloConfigError(message="This ingestion is restricted to its reviewed actor.")
+        raise PhloConfigError(message="This load may only write to its reviewed actor.")
 
 
 def phlo_ingestion(
@@ -357,7 +357,7 @@ def phlo_ingestion(
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Register a function as a DLT-backed ingestion asset.
 
-    This is the primary decorator for defining data ingestion pipelines in Phlo.
+    This is the primary decorator for defining data ingestion pipelines in phlo.
     It wraps a source function that returns DLT-compatible data and creates a
     fully configured ingestion asset with validation, scheduling, and table store
     integration. The default asset key is ``dlt_{table_name}`` (a table named
@@ -459,7 +459,7 @@ def phlo_ingestion(
           this run in one commit, or immutable ``"history"``. History requires
           `merge_config` with entity_key, version_key and exactly one of
           payload_columns or payload_hash_column, excluding arrival metadata.
-        - With `add_metadata_columns` enabled, Phlo injects `_phlo_row_id`,
+        - With `add_metadata_columns` enabled, phlo injects `_phlo_row_id`,
           `_phlo_ingested_at`, `_phlo_partition_date`, and `_phlo_run_id`.
         - `freshness_hours` is a (warning_hours, error_hours) tuple used for SLA
           monitoring; `sla` carries additional freshness/quality alerting metadata.
@@ -638,10 +638,10 @@ def phlo_ingestion(
     normalized_consumers = normalize_consumers(consumers)
 
     def decorator(func: Callable[..., Any]) -> Any:
-        """Wrap an ingestion source function as a Phlo asset definition.
+        """Wrap an ingestion source function as a phlo asset definition.
 
         This inner function is the actual decorator that processes the user's
-        source function and registers it as a Phlo asset. It creates the
+        source function and registers it as a phlo asset. It creates the
         AssetSpec with all configuration and adds it to the global registry.
         A partitioned source function must accept a ``partition_date: str``
         parameter (an unpartitioned one may leave it out) and
@@ -686,7 +686,7 @@ def phlo_ingestion(
             """Execute one partitioned ingestion run for the wrapped source function.
 
             This inner function is the actual asset execution logic called by the
-            Phlo orchestrator (e.g., Dagster) when the asset is materialized. It
+            phlo orchestrator (e.g., Dagster) when the asset is materialized. It
             orchestrates the full ingestion flow:
 
             Execution Steps:
@@ -740,7 +740,7 @@ def phlo_ingestion(
                 branch_name != required_write_ref or write_branch_name != required_write_ref
             ):
                 raise PhloConfigError(
-                    message="This ingestion is restricted to its reviewed candidate reference."
+                    message="This load may only write to its reviewed private copy."
                 )
             routing = routing_from_context(runtime)
             run_id = routing.run_id or "unknown"

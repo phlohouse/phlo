@@ -82,7 +82,7 @@ def test_duplicate_asset_specs_include_key_and_metadata_origins() -> None:
     assert "file=domains/orders/ingest/orders.py" in message
     assert "auto-discovery" in message
     assert "explicit Dagster Definitions" in message
-    assert "Rely on Phlo auto-discovery" in message
+    assert "Rely on phlo auto-discovery" in message
 
 
 def test_duplicate_definition_assets_include_object_origins() -> None:

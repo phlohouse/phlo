@@ -1,6 +1,6 @@
 """Quality check classes for declarative data validation.
 
-This module provides the core quality check classes for the Phlo Quality Framework.
+This module provides the core quality check classes for the phlo quality framework.
 These classes define validation rules that can be applied to data tables and
 integrated into Dagster pipelines via the ``@phlo_pandera`` decorator.
 

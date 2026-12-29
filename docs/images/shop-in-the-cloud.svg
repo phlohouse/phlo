@@ -2,7 +2,7 @@
 <title>The shop&#x27;s tables in a bucket, and the list of them in MotherDuck</title>
 <rect x="0.75" y="0.75" width="438.5" height="386.5" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
 <rect x="20" y="24" width="400" height="66" rx="8" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
-<text x="220" y="53.6" font-size="15" fill="#eceef1" text-anchor="middle" font-weight="600">Phlo on your computer</text>
+<text x="220" y="53.6" font-size="15" fill="#eceef1" text-anchor="middle" font-weight="600">phlo on your computer</text>
 <text x="220" y="71.6" font-size="13" fill="#aeb2ba" text-anchor="middle">loads, checks and builds</text>
 <path d="M105 90 L105 154" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
 <polygon points="105.0,156.0 99.5,146.0 110.5,146.0" fill="#aeb2ba"/>

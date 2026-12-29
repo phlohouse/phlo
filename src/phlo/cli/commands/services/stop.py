@@ -54,7 +54,7 @@ def _remaining_project_containers(project_name: str, backend_name: str | None) -
         return []
 
 
-@click.command("stop", help="Stop Phlo infrastructure services.")
+@click.command("stop", help="Stop the project's services.")
 @click.option(
     "-v",
     "--volumes",
@@ -98,7 +98,7 @@ def stop_cmd(
     backend_name: str | None,
     output_json: bool,
 ):
-    """Stop Phlo infrastructure services.
+    """Stop the project's services.
 
     Examples:
         phlo services stop
@@ -220,7 +220,7 @@ def _stop_compose_services(
     if services_list:
         click.echo(f"Stopping services: {', '.join(services_list)}...")
     else:
-        click.echo(f"Stopping {project_name} infrastructure...")
+        click.echo(f"Stopping the services of {project_name}...")
 
     docker_targets = services_list
     if not docker_targets:
@@ -316,7 +316,7 @@ def _stop_compose_services(
             if not profile:
                 stop_with_services(Path.cwd())
             report(
-                f"{project_name} infrastructure stopped.",
+                f"The services of {project_name} stopped.",
                 output_json=output_json,
                 project=project_name,
                 stopped=docker_targets,

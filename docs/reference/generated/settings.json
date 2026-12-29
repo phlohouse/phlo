@@ -51,7 +51,7 @@
           "alias": "PHLO_AUTH_DEV_MODE",
           "annotation": "bool | None",
           "default": null,
-          "description": "With 1, true or yes, signs everyone in as a fixed test user. Wins over phlo.yaml. Phlo warns loudly if you use it in production.",
+          "description": "With 1, true or yes, signs everyone in as a fixed test user. Wins over phlo.yaml. phlo warns loudly if you use it in production.",
           "environment_names": [
             "PHLO_AUTH_DEV_MODE"
           ],
@@ -95,7 +95,7 @@
           "alias": "PHLO_AUTH_JWT_CA_FILE",
           "annotation": "str | None",
           "default": null,
-          "description": "Certificate file to trust when Phlo talks to the sign-in service. Wins over phlo.yaml.",
+          "description": "Certificate file to trust when phlo talks to the sign-in service. Wins over phlo.yaml.",
           "environment_names": [
             "PHLO_AUTH_JWT_CA_FILE"
           ],
@@ -271,7 +271,7 @@
           "alias": "PHLO_AUTH_SUBJECT",
           "annotation": "str | None",
           "default": null,
-          "description": "Who you are when you use the phlo command. Without it, Phlo uses the service account or the development user.",
+          "description": "Who you are when you use the phlo command. Without it, phlo uses the service account or the development user.",
           "environment_names": [
             "PHLO_AUTH_SUBJECT"
           ],
@@ -315,7 +315,7 @@
           "alias": "PHLO_AUTHORIZATION_MODE",
           "annotation": "str | None",
           "default": null,
-          "description": "Whether the API checks permissions. Wins over phlo.yaml. With optional, production runs without them, and Phlo warns once.",
+          "description": "Whether the API checks permissions. Wins over phlo.yaml. With optional, production runs without them, and phlo warns once.",
           "environment_names": [
             "PHLO_AUTHORIZATION_MODE"
           ],
@@ -326,7 +326,7 @@
           "alias": "PHLO_AUTHZ_TOKEN",
           "annotation": "pydantic.types.SecretStr | None",
           "default": null,
-          "description": "Token with which `phlo authz verify` asks a running service what it allows. Phlo does not keep it.",
+          "description": "Token with which `phlo authz verify` asks a running service what it allows. phlo does not keep it.",
           "environment_names": [
             "PHLO_AUTHZ_TOKEN"
           ],
@@ -348,7 +348,7 @@
           "alias": "PHLO_DATA_PRODUCT_STATE_STORE",
           "annotation": "str | None",
           "default": null,
-          "description": "Where Phlo keeps the state of data products. Without it, durable storage.",
+          "description": "Where phlo keeps the state of data products. Without it, durable storage.",
           "environment_names": [
             "PHLO_DATA_PRODUCT_STATE_STORE"
           ],
@@ -370,7 +370,7 @@
           "alias": "PHLO_DEV_SOURCE",
           "annotation": "str | None",
           "default": null,
-          "description": "Folder with a copy of Phlo's own code to run the services from, for people who work on Phlo.",
+          "description": "Folder with a copy of phlo's own code to run the services from, for people who work on phlo.",
           "environment_names": [
             "PHLO_DEV_SOURCE"
           ],
@@ -392,7 +392,7 @@
           "alias": "PHLO_EVIDENCE_HMAC_KEY",
           "annotation": "str | None",
           "default": null,
-          "description": "Secret key that seals evidence. Without it, Phlo uses PHLO_AUDIT_HMAC_KEY.",
+          "description": "Secret key that seals evidence. Without it, phlo uses PHLO_AUDIT_HMAC_KEY.",
           "environment_names": [
             "PHLO_EVIDENCE_HMAC_KEY"
           ],
@@ -425,7 +425,7 @@
           "alias": "PHLO_IDENTITY_AUTHORITY_ENABLED",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "With 1, Phlo keeps its own list of people, roles and service accounts, which an administrator changes in Observatory. In the stack, phlo-api has it on unless you set 0.",
+          "description": "With 1, phlo keeps its own list of people, roles and service accounts, which an administrator changes in Observatory. In the stack, phlo-api has it on unless you set 0.",
           "environment_names": [
             "PHLO_IDENTITY_AUTHORITY_ENABLED"
           ],
@@ -480,7 +480,7 @@
           "alias": "PHLO_OPERATIONS_JOURNAL_DIR",
           "annotation": "str | None",
           "default": null,
-          "description": "Folder where Phlo records maintenance and other operations. Without it, a folder in the project. Computers that start runs for the same stack must share one.",
+          "description": "Folder where phlo records maintenance and other operations. Without it, a folder in the project. Computers that start runs for the same stack must share one.",
           "environment_names": [
             "PHLO_OPERATIONS_JOURNAL_DIR"
           ],
@@ -491,7 +491,7 @@
           "alias": "PHLO_PRIVATE_RUN",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Set by phlo for a run on a private copy of the lake; such a run alerts nobody.",
+          "description": "Set by phlo for a run on a private copy of the lakehouse; such a run alerts nobody.",
           "environment_names": [
             "PHLO_PRIVATE_RUN"
           ],
@@ -513,7 +513,7 @@
           "alias": "PHLO_REGISTRY_DB_URL",
           "annotation": "str | None",
           "default": null,
-          "description": "Database address of the schema registry. Without it, Phlo uses the lineage database, then Dagster's, then the project's own. A project without containers keeps the registry in .phlo/state/records.sqlite.",
+          "description": "Database address of the schema registry. Without it, phlo uses the lineage database, then Dagster's, then the project's own. A project without containers keeps the registry in .phlo/state/records.sqlite.",
           "environment_names": [
             "PHLO_REGISTRY_DB_URL"
           ],
@@ -535,7 +535,7 @@
           "alias": "PHLO_REGULATED_MODE",
           "annotation": "str | None",
           "default": null,
-          "description": "Removed in 0.19.0. Use PHLO_REGULATED. Phlo stops with an error if only this one is set.",
+          "description": "Removed in 0.19.0. Use PHLO_REGULATED. phlo stops with an error if only this one is set.",
           "environment_names": [
             "PHLO_REGULATED_MODE"
           ],
@@ -601,7 +601,7 @@
           "alias": "PHLO_SERVICE_NONCE_DB_URL",
           "annotation": "str | None",
           "default": null,
-          "description": "Database that stops a service request from being used twice. Without it, Phlo uses PHLO_RUN_EVIDENCE_DB_URL.",
+          "description": "Database that stops a service request from being used twice. Without it, phlo uses PHLO_RUN_EVIDENCE_DB_URL.",
           "environment_names": [
             "PHLO_SERVICE_NONCE_DB_URL"
           ],
@@ -623,7 +623,7 @@
           "alias": "PHLO_SIGNATURE_HMAC_KEY",
           "annotation": "str | None",
           "default": null,
-          "description": "Secret key that seals electronic signatures. Without it, Phlo uses PHLO_AUDIT_HMAC_KEY.",
+          "description": "Secret key that seals electronic signatures. Without it, phlo uses PHLO_AUDIT_HMAC_KEY.",
           "environment_names": [
             "PHLO_SIGNATURE_HMAC_KEY"
           ],
@@ -679,7 +679,7 @@
           "alias": "PHLO_AUTH_JWT_JWKS_CACHE_TTL_SECONDS",
           "annotation": "int | None",
           "default": null,
-          "description": "How long Phlo keeps the sign-in service's public keys, in seconds. Wins over phlo.yaml. Without either, 300.",
+          "description": "How long phlo keeps the sign-in service's public keys, in seconds. Wins over phlo.yaml. Without either, 300.",
           "environment_names": [
             "PHLO_AUTH_JWT_JWKS_CACHE_TTL_SECONDS"
           ],
@@ -745,7 +745,7 @@
           "alias": "PHLO_RUN_EVIDENCE_POOL_MAX",
           "annotation": "<class 'int'>",
           "default": 10,
-          "description": "The most connections that Phlo opens to the evidence database. At least 1.",
+          "description": "The most connections that phlo opens to the evidence database. At least 1.",
           "environment_names": [
             "PHLO_RUN_EVIDENCE_POOL_MAX"
           ],
@@ -861,7 +861,7 @@
           "alias": "phlo_catalog_url",
           "annotation": "str | None",
           "default": null,
-          "description": "Base URL of the phlo-catalog service used by Phlo hooks, CLI, and phlo-api proxy",
+          "description": "Base URL of the phlo-catalog service used by phlo hooks, CLI, and phlo-api proxy",
           "environment_names": [
             "PHLO_CATALOG_URL"
           ],
@@ -1021,7 +1021,7 @@
           "alias": "plugin_registry_cache_ttl_seconds",
           "annotation": "<class 'int'>",
           "default": 3600,
-          "description": "How long Phlo keeps the list of packages that can be installed, in seconds.",
+          "description": "How long phlo keeps the list of packages that can be installed, in seconds.",
           "environment_names": [
             "PLUGIN_REGISTRY_CACHE_TTL_SECONDS"
           ],
@@ -1032,7 +1032,7 @@
           "alias": "plugin_registry_timeout_seconds",
           "annotation": "<class 'int'>",
           "default": 10,
-          "description": "How long Phlo waits for the list of packages that can be installed, in seconds.",
+          "description": "How long phlo waits for the list of packages that can be installed, in seconds.",
           "environment_names": [
             "PLUGIN_REGISTRY_TIMEOUT_SECONDS"
           ],
@@ -1054,7 +1054,7 @@
           "alias": "plugins_blacklist",
           "annotation": "list[str]",
           "default": [],
-          "description": "Plugins that Phlo must not load, as a JSON list of names.",
+          "description": "Plugins that phlo must not load, as a JSON list of names.",
           "environment_names": [
             "PLUGINS_BLACKLIST"
           ],
@@ -1065,7 +1065,7 @@
           "alias": "plugins_enabled",
           "annotation": "<class 'bool'>",
           "default": true,
-          "description": "With false, Phlo loads no plugins at all.",
+          "description": "With false, phlo loads no plugins at all.",
           "environment_names": [
             "PLUGINS_ENABLED"
           ],
@@ -1076,7 +1076,7 @@
           "alias": "plugins_whitelist",
           "annotation": "list[str]",
           "default": [],
-          "description": "The only plugins that Phlo may load, as a JSON list of names. Empty means all of them.",
+          "description": "The only plugins that phlo may load, as a JSON list of names. Empty means all of them.",
           "environment_names": [
             "PLUGINS_WHITELIST"
           ],
@@ -1141,7 +1141,7 @@
           "alias": "PHLO_RUN_JOURNAL_DAYS",
           "annotation": "<class 'int'>",
           "default": 14,
-          "description": "How many days Phlo keeps the record of each run.",
+          "description": "How many days phlo keeps the record of each run.",
           "environment_names": [
             "PHLO_RUN_JOURNAL_DAYS"
           ],
@@ -1163,7 +1163,7 @@
           "alias": "PHLO_RUN_SESSION",
           "annotation": "str | None",
           "default": null,
-          "description": "Set by Phlo, so that a command can follow the runs it started.",
+          "description": "Set by phlo, so that a command can follow the runs it started.",
           "environment_names": [
             "PHLO_RUN_SESSION"
           ],
@@ -1184,7 +1184,7 @@
           "alias": "AliasChoices(choices=['PHLO_OBSERVATORY_SETTINGS_DB_URL'])",
           "annotation": "str | None",
           "default": null,
-          "description": "PostgreSQL address for Observatory's settings. Without it, Phlo uses the project's database.",
+          "description": "PostgreSQL address for Observatory's settings. Without it, phlo uses the project's database.",
           "environment_names": [
             "PHLO_OBSERVATORY_SETTINGS_DB_URL"
           ],
@@ -1622,7 +1622,7 @@
           "alias": "PHLO_API_ON_HOST",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "The API runs on the lakehouse's computer itself, not in a container, so it can start phlo's helper. Phlo sets this.",
+          "description": "The API runs on the lakehouse's computer itself, not in a container, so it can start phlo's helper. phlo sets this.",
           "environment_names": [
             "PHLO_API_ON_HOST"
           ],
@@ -1666,7 +1666,7 @@
           "alias": "PHLO_STAGING_SINGLE_REPLICA",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "With true, you state that only one copy of the API runs. Promoting code from staging needs this.",
+          "description": "With true, you state that only one copy of the API runs. Putting staging live needs this.",
           "environment_names": [
             "PHLO_STAGING_SINGLE_REPLICA"
           ],
@@ -1720,7 +1720,7 @@
           "alias": "PHLO_COMPOSE_PROJECT",
           "annotation": "str | None",
           "default": null,
-          "description": "The name of the Docker Compose project. Without it, Phlo uses COMPOSE_PROJECT_NAME, then works it out.",
+          "description": "The name of the Docker Compose project. Without it, phlo uses COMPOSE_PROJECT_NAME, then works it out.",
           "environment_names": [
             "PHLO_COMPOSE_PROJECT"
           ],
@@ -1764,7 +1764,7 @@
           "alias": "PHLO_PROMOTION_DAGSTER_CHECK_JOBS",
           "annotation": "list[str]",
           "default": [],
-          "description": "The three Dagster jobs that must pass before code is promoted, separated by commas, in the order tests, contracts, audits.",
+          "description": "The three Dagster jobs that must pass before staging goes live, separated by commas, in the order tests, contracts, audits.",
           "environment_names": [
             "PHLO_PROMOTION_DAGSTER_CHECK_JOBS"
           ],
@@ -1775,7 +1775,7 @@
           "alias": "PHLO_PROMOTION_DAGSTER_LOCATION",
           "annotation": "str | None",
           "default": null,
-          "description": "The Dagster code location of production, for promoting code. It must be the one in phlo.yaml.",
+          "description": "The Dagster code location of production, for putting staging live. It must be the one in phlo.yaml.",
           "environment_names": [
             "PHLO_PROMOTION_DAGSTER_LOCATION"
           ],
@@ -1786,7 +1786,7 @@
           "alias": "PHLO_PROMOTION_PROD_REF",
           "annotation": "str | None",
           "default": null,
-          "description": "The Nessie branch of production, for promoting code. It must be the one in phlo.yaml.",
+          "description": "The Nessie branch of production, for putting staging live. It must be the one in phlo.yaml.",
           "environment_names": [
             "PHLO_PROMOTION_PROD_REF"
           ],
@@ -1797,7 +1797,7 @@
           "alias": "PHLO_PROMOTION_PROD_WORKTREE",
           "annotation": "str | None",
           "default": null,
-          "description": "Folder with the production version of the code, for promoting code.",
+          "description": "Folder with the production version of the code, for putting staging live.",
           "environment_names": [
             "PHLO_PROMOTION_PROD_WORKTREE"
           ],
@@ -1808,7 +1808,7 @@
           "alias": "PHLO_PROMOTION_STAGING_REF",
           "annotation": "str | None",
           "default": null,
-          "description": "The Nessie branch of staging, for promoting code. It must be the one in phlo.yaml.",
+          "description": "The Nessie branch of staging, for putting staging live. It must be the one in phlo.yaml.",
           "environment_names": [
             "PHLO_PROMOTION_STAGING_REF"
           ],
@@ -1819,7 +1819,7 @@
           "alias": "PHLO_PROMOTION_STAGING_WORKTREE",
           "annotation": "str | None",
           "default": null,
-          "description": "Folder with the staging version of the code, for promoting code.",
+          "description": "Folder with the staging version of the code, for putting staging live.",
           "environment_names": [
             "PHLO_PROMOTION_STAGING_WORKTREE"
           ],
@@ -1830,7 +1830,7 @@
           "alias": "PHLO_UV_PROJECT",
           "annotation": "str | None",
           "default": null,
-          "description": "The folder with the pyproject.toml that Observatory installs packages into. Without it, Phlo uses UV_PROJECT, then works it out.",
+          "description": "The folder with the pyproject.toml that Observatory installs packages into. Without it, phlo uses UV_PROJECT, then works it out.",
           "environment_names": [
             "PHLO_UV_PROJECT"
           ],
@@ -1940,7 +1940,7 @@
           "alias": "PHLO_V1_PREVIEW_TRINO_PASSWORD_FILES",
           "annotation": "str | None",
           "default": null,
-          "description": "The file with the Query page's password for each environment, as JSON. Phlo reads them again when they change.",
+          "description": "The file with the Query page's password for each environment, as JSON. phlo reads them again when they change.",
           "environment_names": [
             "PHLO_V1_PREVIEW_TRINO_PASSWORD_FILES"
           ],
@@ -2276,7 +2276,7 @@
           "alias": "PHLO_CONTRACT_REFRESH_SELECTION",
           "annotation": "str | None",
           "default": null,
-          "description": "The assets whose contracts Phlo refreshes by itself, written as for --select.",
+          "description": "The assets whose contracts phlo refreshes by itself, written as for --select.",
           "environment_names": [
             "PHLO_CONTRACT_REFRESH_SELECTION"
           ],
@@ -2410,7 +2410,7 @@
           "alias": "PHLO_LAUNCHED_BY",
           "annotation": "str | None",
           "default": null,
-          "description": "Set by Phlo: who typed `phlo run`.",
+          "description": "Set by phlo: who typed `phlo run`.",
           "environment_names": [
             "PHLO_LAUNCHED_BY"
           ],
@@ -2487,7 +2487,7 @@
           "alias": "phlo_host_platform",
           "annotation": "str | None",
           "default": null,
-          "description": "The system that the stack runs on: Darwin (macOS), Linux or Windows. Phlo usually works it out.",
+          "description": "The system that the stack runs on: Darwin (macOS), Linux or Windows. phlo usually works it out.",
           "environment_names": [
             "PHLO_HOST_PLATFORM"
           ],
@@ -2529,7 +2529,7 @@
           "alias": "PHLO_WAP_BACKFILL_POLL_SECONDS",
           "annotation": "<class 'float'>",
           "default": 2,
-          "description": "How often a backfill looks whether a partition is published, in seconds.",
+          "description": "How often a backfill looks whether a partition is live, in seconds.",
           "environment_names": [
             "PHLO_WAP_BACKFILL_POLL_SECONDS"
           ],
@@ -2540,7 +2540,7 @@
           "alias": "PHLO_WAP_BACKFILL_TIMEOUT_SECONDS",
           "annotation": "<class 'float'>",
           "default": 3600,
-          "description": "How long a backfill waits for each partition to be published, in seconds.",
+          "description": "How long a backfill waits for each partition to go live, in seconds.",
           "environment_names": [
             "PHLO_WAP_BACKFILL_TIMEOUT_SECONDS"
           ],
@@ -2561,7 +2561,7 @@
           "alias": "PHLO_WAP_CLEANUP_INTERVAL_SECONDS",
           "annotation": "<class 'int'>",
           "default": 3600,
-          "description": "How often Phlo looks for old branches to delete, in seconds.",
+          "description": "How often phlo looks for old branches to delete, in seconds.",
           "environment_names": [
             "PHLO_WAP_CLEANUP_INTERVAL_SECONDS"
           ],
@@ -2572,7 +2572,7 @@
           "alias": "PHLO_WAP_PROMOTION_INTERVAL_SECONDS",
           "annotation": "<class 'int'>",
           "default": 60,
-          "description": "How often Phlo looks for runs to publish, in seconds.",
+          "description": "How often phlo looks for data to put live, in seconds.",
           "environment_names": [
             "PHLO_WAP_PROMOTION_INTERVAL_SECONDS"
           ],
@@ -2593,7 +2593,7 @@
           "alias": "PHLO_DBOS_IN_WORKER",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Set by Phlo inside the container that runs your assets.",
+          "description": "Set by phlo inside the container that runs your assets.",
           "environment_names": [
             "PHLO_DBOS_IN_WORKER"
           ],
@@ -2604,7 +2604,7 @@
           "alias": "PHLO_DBOS_LAUNCHED_BY",
           "annotation": "str | None",
           "default": null,
-          "description": "Set by Phlo: who typed `phlo run`.",
+          "description": "Set by phlo: who typed `phlo run`.",
           "environment_names": [
             "PHLO_DBOS_LAUNCHED_BY"
           ],
@@ -2722,7 +2722,7 @@
           "alias": "dbt_keep_build_snapshots",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "With true, keeps the versions of the lake that a dbt build makes halfway. By default they are removed once the build works. Only a lake with one shared history, such as DuckLake, has them.",
+          "description": "With true, keeps the versions of the lakehouse that a dbt build makes halfway. By default they are removed once the build works. Only a lakehouse with one shared history, such as DuckLake, has them.",
           "environment_names": [
             "DBT_KEEP_BUILD_SNAPSHOTS"
           ],
@@ -2788,7 +2788,7 @@
           "alias": "dbt_query_catalog",
           "annotation": "<class 'str'>",
           "default": "iceberg",
-          "description": "Base query engine catalog for generated dbt profiles",
+          "description": "Base query engine catalogue for generated dbt profiles",
           "environment_names": [
             "DBT_QUERY_CATALOG"
           ],
@@ -3093,7 +3093,7 @@
           "alias": "ducklake_catalog_name",
           "annotation": "<class 'str'>",
           "default": "lake",
-          "description": "Catalog name the lake's tables are queried under (lake.raw.events).",
+          "description": "Catalogue name the lakehouse's tables are queried under (lake.raw.events).",
           "environment_names": [
             "DUCKLAKE_CATALOG_NAME"
           ],
@@ -3137,7 +3137,7 @@
           "alias": "ducklake_metadata_schema",
           "annotation": "<class 'str'>",
           "default": "",
-          "description": "The database schema for DuckLake's own tables. Without it, ducklake in the project's PostgreSQL, and the usual schema elsewhere. Set it before you make the lake. It does not work with sqlite.",
+          "description": "The database schema for DuckLake's own tables. Without it, ducklake in the project's PostgreSQL, and the usual schema elsewhere. Set it before you make the lakehouse. It does not work with sqlite.",
           "environment_names": [
             "DUCKLAKE_METADATA_SCHEMA"
           ],
@@ -3397,7 +3397,7 @@
           "alias": "AliasChoices(choices=['iceberg_catalog_uri', 'PHLO_ICEBERG_CATALOG_URI', 'ICEBERG_CATALOG_URI'])",
           "annotation": "<class 'str'>",
           "default": "http://nessie:19120/iceberg",
-          "description": "Iceberg REST catalog endpoint base URI",
+          "description": "Iceberg REST catalogue endpoint base URI",
           "environment_names": [
             "ICEBERG_CATALOG_URI",
             "PHLO_ICEBERG_CATALOG_URI"
@@ -3420,7 +3420,7 @@
           "alias": "iceberg_default_ref",
           "annotation": "<class 'str'>",
           "default": "main",
-          "description": "Default catalog ref/branch for Iceberg operations",
+          "description": "Default catalogue ref/branch for Iceberg operations",
           "environment_names": [
             "ICEBERG_DEFAULT_REF"
           ],
@@ -3646,7 +3646,7 @@
           "alias": "kafka_ssl_certificate_location",
           "annotation": "<class 'str'>",
           "default": "",
-          "description": "File with the certificate that Phlo shows the broker",
+          "description": "File with the certificate that phlo shows the broker",
           "environment_names": [
             "KAFKA_SSL_CERTIFICATE_LOCATION"
           ],
@@ -3960,7 +3960,7 @@
           "alias": "openmetadata_catalog_scanner",
           "annotation": "str | None",
           "default": null,
-          "description": "Catalog scanner capability name to use for sync operations",
+          "description": "Catalogue scanner capability name to use for sync operations",
           "environment_names": [
             "OPENMETADATA_CATALOG_SCANNER"
           ],
@@ -3971,7 +3971,7 @@
           "alias": "openmetadata_database_name",
           "annotation": "str | None",
           "default": null,
-          "description": "OpenMetadata database name (required unless a query_engine capability declares catalog metadata)",
+          "description": "OpenMetadata database name (required unless a query_engine capability declares catalogue metadata)",
           "environment_names": [
             "OPENMETADATA_DATABASE_NAME"
           ],
@@ -4048,7 +4048,7 @@
           "alias": "openmetadata_service_name",
           "annotation": "<class 'str'>",
           "default": "phlo",
-          "description": "OpenMetadata database service name for Phlo metadata sync",
+          "description": "OpenMetadata database service name for phlo metadata sync",
           "environment_names": [
             "OPENMETADATA_SERVICE_NAME"
           ],
@@ -4134,7 +4134,7 @@
           "alias": "polaris_catalog",
           "annotation": "<class 'str'>",
           "default": "phlo",
-          "description": "Polaris catalog name backing the Phlo warehouse",
+          "description": "Polaris catalogue name backing the phlo warehouse",
           "environment_names": [
             "POLARIS_CATALOG"
           ],
@@ -4557,7 +4557,7 @@
           "alias": "sling_auto_connections",
           "annotation": "<class 'bool'>",
           "default": true,
-          "description": "Auto-generate Sling connections from Phlo capability metadata.",
+          "description": "Auto-generate Sling connections from phlo capability metadata.",
           "environment_names": [
             "SLING_AUTO_CONNECTIONS"
           ],
@@ -4622,7 +4622,7 @@
           "alias": "snowflake_database",
           "annotation": "<class 'str'>",
           "default": "",
-          "description": "Default database (catalog)",
+          "description": "Default database (catalogue)",
           "environment_names": [
             "SNOWFLAKE_DATABASE"
           ],
@@ -4916,7 +4916,7 @@
           "alias": "AliasChoices(choices=['PHLO_TRANSFORM_ROOT'])",
           "annotation": "str | None",
           "default": null,
-          "description": "Folder that has phlo.toml. Without it, Phlo looks for it.",
+          "description": "Folder that has phlo.toml. Without it, phlo looks for it.",
           "environment_names": [
             "PHLO_TRANSFORM_ROOT"
           ],
@@ -5057,7 +5057,7 @@
           "alias": "trino_catalog",
           "annotation": "<class 'str'>",
           "default": "iceberg",
-          "description": "Trino catalog name for Iceberg",
+          "description": "Trino catalogue name for Iceberg",
           "environment_names": [
             "TRINO_CATALOG"
           ],
@@ -5112,7 +5112,7 @@
           "alias": "trino_user",
           "annotation": "str | None",
           "default": null,
-          "description": "The user that Phlo signs in to Trino as. In the stack, Dagster and phlo-api have their own: DAGSTER_TRINO_USER and PHLO_API_TRINO_USER.",
+          "description": "The user that phlo signs in to Trino as. In the stack, Dagster and phlo-api have their own: DAGSTER_TRINO_USER and PHLO_API_TRINO_USER.",
           "environment_names": [
             "TRINO_USER"
           ],
@@ -5215,7 +5215,7 @@
     },
     {
       "default": "",
-      "description": "Phlo version to install (empty for latest)",
+      "description": "phlo version to install (empty for latest)",
       "environment_names": [
         "PHLO_VERSION"
       ],
@@ -5311,7 +5311,7 @@
     },
     {
       "default": 4000,
-      "description": "Phlo API port",
+      "description": "phlo API port",
       "environment_names": [
         "PHLO_API_PORT"
       ],
@@ -5455,7 +5455,7 @@
     },
     {
       "default": "",
-      "description": "Phlo package version to install in service images",
+      "description": "phlo package version to install in service images",
       "environment_names": [
         "PHLO_VERSION"
       ],
@@ -5659,7 +5659,7 @@
     },
     {
       "default": null,
-      "description": "Password of the read-only account Phlo queries ClickStack's telemetry with",
+      "description": "Password of the read-only account phlo queries ClickStack's telemetry with",
       "environment_names": [
         "CLICKSTACK_QUERY_PASSWORD"
       ],
@@ -5731,7 +5731,7 @@
     },
     {
       "default": "",
-      "description": "Phlo version to install (empty for latest)",
+      "description": "phlo version to install (empty for latest)",
       "environment_names": [
         "PHLO_VERSION"
       ],
@@ -5791,7 +5791,7 @@
     },
     {
       "default": "",
-      "description": "Phlo version to install (empty for latest)",
+      "description": "phlo version to install (empty for latest)",
       "environment_names": [
         "PHLO_VERSION"
       ],

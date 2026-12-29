@@ -1,5 +1,5 @@
 name: wap-failure-lab
-description: Write-Audit-Publish scenario lab covering branch lifecycle, blocking versus warning checks, retries, additive schema change, and concurrent runs
+description: Write-audit-publish scenario lab covering branch lifecycle, blocking versus warning checks, retries, additive schema change, and concurrent runs
 
 env:
   PHLO_PROJECT: wap-failure-lab

@@ -155,7 +155,7 @@ class IngestionProviderPlugin(Plugin, ABC):
 
     @property
     def ingestion_support(self) -> IngestionSupport:
-        """Declare whether Phlo can apply row policies (``pii``, ``on_schema_change``).
+        """Declare whether phlo can apply row policies (``pii``, ``on_schema_change``).
 
         The default is ``none``: an engine opts in by declaring ``in_flight`` or
         ``staged``. Shared code decides from this declaration, never from the

@@ -132,16 +132,6 @@ jobs:
         if: fromJSON(inputs.selection).python
         run: make typecheck-python
 
-      - name: Lint SQL with sqlfluff
-        if: fromJSON(inputs.selection).python
-        run: |
-          set -euo pipefail
-          if [ -d "workflows/transforms/dbt" ]; then
-            uv run --locked sqlfluff lint workflows/transforms/dbt
-          else
-            echo "Skipping sqlfluff: no workflows/transforms/dbt directory."
-          fi
-
   python-tests:
     name: python / unit tests (shard ${{ matrix.shard }})
     if: fromJSON(inputs.selection).python

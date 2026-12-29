@@ -1,4 +1,4 @@
-"""Tests that the Nessie catalog advertises its Iceberg REST compatibility
+"""Tests that the Nessie catalogue advertises its Iceberg REST compatibility
 checks as capability metadata."""
 
 from __future__ import annotations

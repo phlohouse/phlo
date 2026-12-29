@@ -1165,7 +1165,7 @@ def _type_differences(tree: exp.Expr) -> Generator[tuple[str, bool]]:
 
 
 def depends_on_types(read: str, write: str) -> bool:
-    """Whether some findings only show with the types of the lake's columns."""
+    """Whether some findings only show with the types of the lakehouse's columns."""
     return (read, write) == ("duckdb", "trino")
 
 
@@ -1462,7 +1462,7 @@ def check_paths(
 
     ``inherited`` maps a model file to its dbt config from outside the file.
     ``catalogs`` are databases that the SQL may name, and ``columns`` the types of the
-    lake's columns (see ``check_sql``).
+    lakehouse's columns (see ``check_sql``).
     """
     files = sql_files(paths)
     issues: list[PortabilityIssue] = []

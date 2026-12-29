@@ -8,16 +8,16 @@ deployment, not renamed Mission Control records or an HTTP fixture server.
 
 The project used environment `research`, primary Nessie reference `release_test`,
 and Compose project `independent-observatory`. It had its own PostgreSQL database,
-Nessie catalog, MinIO storage, Trino, Dagster, authorization policies and API.
+Nessie catalogue, MinIO storage, Trino, Dagster, authorization policies and API.
 Observatory was served on port 3011 and the API on 4010. Preview used a separate
 authenticated TLS coordinator on 10125 with newly generated credentials and CA.
 No Mission Control data, state volumes, credentials, policies or saved entities
 were copied into it.
 
-Python imports were inspected in the running service. Phlo, API, Dagster, DLT,
+Python imports were inspected in the running service. phlo, API, Dagster, DLT,
 Nessie and Trino all resolved under the current checkout mounted at
 `/opt/phlo-dev`. Existing container dependency layers were reused; installed
-PyPI Phlo code was not the execution source. Observatory used the locally built
+PyPI phlo code was not the execution source. Observatory used the locally built
 production bundle from this branch.
 
 The independent project explicitly selected its providers:
@@ -38,7 +38,7 @@ default_environment: research
 ```
 
 Explicit provider selection matters when a development image contains multiple
-catalog or object-store providers. Container clients use internal service ports;
+catalogue or object-store providers. Container clients use internal service ports;
 the API's writable Trino connection used `trino:8080`, independently of host port
 10105. Preview remained a separate read-only TLS connection.
 
@@ -46,7 +46,7 @@ the API's writable Trino connection used `trino:8080`, independently of host por
 
 The IoT example's deterministic generator supplied device/site registry data,
 compressed hourly telemetry and late corrections. The four source assets were
-launched through the current Phlo CLI with `--environment research` and partition
+launched through the current phlo CLI with `--environment research` and partition
 `2026-08-20`. Each run succeeded and its verified WAP report recorded promotion
 to `release_test`.
 
@@ -58,7 +58,7 @@ to `release_test`.
 | Real preview SQL | Device count was 8; telemetry count was 533, checked against the original compressed source files |
 | Source and transform inventory | Independent device/telemetry ownership, contracts, source names and dbt models were discovered without Mission Control identifiers |
 | Draft product | A new `fleet_registry` collection referenced `raw.device_registry`; it remained a draft without sharing or publication |
-| Draft metric SQL | Device counts grouped by site were 3, 3 and 2; generated SQL ran against the independent preview catalog |
+| Draft metric SQL | Device counts grouped by site were 3, 3 and 2; generated SQL ran against the independent preview catalogue |
 | Branch comparison | `research-inspection` was created from `release_test`; its actual comparison graph named the configured target |
 | Reviewed CSV candidate | A new three-row sensor calibration CSV was retained, reviewed, loaded and previewed on `research-upload-…`; `release_test` remained unchanged |
 | Empty state isolation | Initial incidents, products and metrics were empty; no Mission Control records appeared |
@@ -89,7 +89,7 @@ that Observatory assumes for a project.
   ref. Caller tags alone cannot create an exemption, and ordinary assets retain
   the WAP-manifest gate. DLT still checks identity before reading private bytes.
 
-Initial direct GraphQL launches lacked Phlo's launch manifest and failed. Those
+Initial direct GraphQL launches lacked phlo's launch manifest and failed. Those
 attempts were retained, not relabelled successful. A candidate attempt blocked by
 the global WAP gate was also retained; its explicit retry required a new plan,
 verification that no candidate table had been written, and confirmation.

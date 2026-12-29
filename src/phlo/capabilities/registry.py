@@ -494,7 +494,7 @@ class _TableWriters:
     def of(self, table: str) -> builtins.list[str]:
         """Return the keys of the assets that write ``table``, in registration order.
 
-        Schema and table are compared, so a catalog prefix on either side is ignored.
+        Schema and table are compared, so a catalogue prefix on either side is ignored.
         """
         wanted = _relation_parts(table)
         keys = []

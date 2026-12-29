@@ -5,7 +5,7 @@
 Accepted (2026-12-03). Off by default; a plain `phlo init` and `phlo services init`
 render exactly as before.
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 
@@ -13,7 +13,7 @@ Services in the generated Compose stack talk to each other in plain text on the
 project network. That is a fair default for one machine, but a project that wants
 encrypted traffic between its own services (or to run beyond a laptop) had no
 supported way to ask for it: `TRINO_HTTPS_ENABLED`, `POSTGRES_SSL_MODE` and
-`MINIO_SERVER_URL` existed as environment knobs that wired nothing. Phlo is a
+`MINIO_SERVER_URL` existed as environment knobs that wired nothing. phlo is a
 framework: hardening is opt-in, never refused, and generated defaults stay safe.
 
 ## Decision

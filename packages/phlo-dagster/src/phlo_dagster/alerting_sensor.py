@@ -36,7 +36,7 @@ def _load_alert_sink(name: str = "alerting") -> AlertSink:
     if resolution is None:
         raise RuntimeError(
             "Alerting integration requires an alert_sink:alerting capability. "
-            "Install phlo-alerting or another provider exposing that capability."
+            "Install phlo-alerting or another package exposing that capability."
         )
     return resolution.provider
 

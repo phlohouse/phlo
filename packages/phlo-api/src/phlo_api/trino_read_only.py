@@ -3,7 +3,7 @@
 Registered under the ``read_only_query`` capability as ``trino`` (see
 ``phlo_api.plugin``), so the Query page and notebooks reach it only because
 Trino is the selected query engine, never by name. Besides running queries it
-lists and describes the preview catalog (``ReadOnlyCatalog``), explains plans
+lists and describes the preview catalogue (``ReadOnlyCatalog``), explains plans
 (``ReadOnlyExplain``) and checks its own setup (``ReadOnlyQueryPreflight``).
 """
 
@@ -231,4 +231,4 @@ class TrinoReadOnlyQuery:
             storage.append("location = " + _text(values["location"]))
         if storage:
             ddl += "\nWITH (\n   " + ",\n   ".join(storage) + "\n)"
-        return "-- Rebuilt from the catalog; partitioning and sort order are not shown\n" + ddl
+        return "-- Rebuilt from the catalogue; partitioning and sort order are not shown\n" + ddl

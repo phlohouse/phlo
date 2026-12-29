@@ -182,9 +182,9 @@ def secret_backend(name: str) -> SecretBackend:
         if not found:
             installed = sorted(set(_backends) | {ep.name for ep in available})
             raise ProjectSecretsError(
-                f"phlo.yaml secrets.provider is {name!r}, but no installed plugin provides a "
+                f"phlo.yaml secrets.provider is {name!r}, but no installed package provides a "
                 f"secret backend called {name!r} (installed: {', '.join(installed) or 'none'}). "
-                f"Find the package that provides it with `phlo plugin search {name}` and add it "
+                f"Find the package that provides it with `phlo packages search {name}` and add it "
                 "to the project."
             )
         loaded = found[0].load()

@@ -4,7 +4,7 @@
 
 Accepted (2026-12-17).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Builds on [ADR 0123](0123-airflow-as-a-second-orchestrator.md) (Airflow as a second orchestrator) and [ADR 0093](0093-approval-before-publish.md) (approval before publish).
 
 ## Context

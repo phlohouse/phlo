@@ -4,7 +4,7 @@
 
 Accepted (2026-12-03). Builds on generated credentials and file-mounted secrets (#984), [ADR 0069](0069-whole-lakehouse-backup-and-in-place-restore.md) for backups and [ADR 0070](0070-in-place-lakehouse-upgrade.md) for upgrades.
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 

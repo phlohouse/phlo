@@ -1,6 +1,6 @@
 # phlo-lineage
 
-Records which table each run read and wrote, for Phlo.
+Records which table each run read and wrote, for phlo.
 
 ## Description
 
@@ -11,7 +11,7 @@ Keeps in PostgreSQL what every load, model and publish step reads and writes. `p
 ```bash
 uv add phlo-lineage
 # or
-phlo plugin install lineage
+phlo packages install lineage
 ```
 
 ## Configuration
@@ -27,7 +27,7 @@ There is nothing to write in your code:
 | Feature               | How It Works                                                  |
 | --------------------- | ------------------------------------------------------------- |
 | **Hook Registration** | Receives `lineage.edges` events via HookBus                   |
-| **Event Capture**     | Records what loads, Phlo Transform, dbt and publishing read and wrote |
+| **Event Capture**     | Records what loads, phlo-transform, dbt and publishing read and wrote |
 
 > **Note:** Without a PostgreSQL database, nothing is recorded, and runs go on as before.
 

@@ -4,7 +4,7 @@
 
 Accepted (2026-12-18).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to `connections:` in `phlo.yaml`, `phlo.connections`, the `connection_type` capability, `phlo-snowflake`, `phlo-bigquery`, `phlo-databricks`, and `phlo-sling`'s `connection://` export destination ([ADR 0119](0119-deliver-exports-to-named-destinations.md)).
 
 ## Context

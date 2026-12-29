@@ -1,24 +1,24 @@
 # Adopt a dbt project
 
-If you have a dbt project that runs on Snowflake, BigQuery, Databricks, Postgres or another warehouse, you can move it into Phlo. `phlo dbt adopt` copies the project and changes the SQL that your lakehouse would not understand. It then lists what you have to change by hand.
+If you have a dbt project that runs on Snowflake, BigQuery, Databricks, Postgres or another warehouse, you can move it into phlo. `phlo dbt adopt` copies the project and changes the SQL that your lakehouse would not understand. It then lists what you have to change by hand.
 
 ## Before you start
 
-- A Phlo project with its services running.
-- A copy of the dbt project on your machine. Phlo reads it and never changes it.
+- A phlo project with its services running.
+- A copy of the dbt project on your machine. phlo reads it and never changes it.
 - A way to load the tables that your models read. See [Write a load in Python](ingest-data.md) and [Sync Fivetran connections](sync-fivetran-connections.md).
 
 ## 1. See what would change
 
-From your Phlo project's folder, give the path to the dbt project. With `--dry-run`, nothing is written:
+From your phlo project's folder, give the path to the dbt project. With `--dry-run`, nothing is written:
 
 ```bash
 uv run phlo dbt adopt ../analytics-dbt --source-schema raw --dry-run
 ```
 
-`--source-schema raw` says that the tables your models read will be in the `raw` schema, which is where Phlo loads data by default.
+`--source-schema raw` says that the tables your models read will be in the `raw` schema, which is where phlo loads data by default.
 
-Phlo finds out which warehouse the project was written for from dbt's `profiles.yml`. It reads the warehouse type and schema, and no passwords. If you have no `profiles.yml`, add `--from snowflake`, or `bigquery`, `databricks` or `postgres`.
+phlo finds out which warehouse the project was written for from dbt's `profiles.yml`. It reads the warehouse type and schema, and no passwords. If you have no `profiles.yml`, add `--from snowflake`, or `bigquery`, `databricks` or `postgres`.
 
 ## 2. Copy the project
 
@@ -26,7 +26,7 @@ Phlo finds out which warehouse the project was written for from dbt's `profiles.
 uv run phlo dbt adopt ../analytics-dbt --source-schema raw
 ```
 
-This copies the project into `dbt`. Choose another folder with `--into`. In the copy, Phlo changes the following:
+This copies the project into `dbt`. Choose another folder with `--into`. In the copy, phlo changes the following:
 
 | Part | What changes |
 | --- | --- |
@@ -40,8 +40,8 @@ This copies the project into `dbt`. Choose another folder with `--into`. In the 
 The report then lists what is left for you:
 
 - **Port by hand**: SQL that will not run, with a suggestion where there is one. Files with `{% if %}` or `{% for %}` blocks are always yours to change.
-- **Notes**: settings that now do nothing, such as `snowflake_warehouse` and `cluster_by`, and a `require-dbt-version` that does not allow the version Phlo uses.
-- **Source tables**: every table the project reads. Load each one into the same schema. Phlo sees which load writes which table, so the models run after it.
+- **Notes**: settings that now do nothing, such as `snowflake_warehouse` and `cluster_by`, and a `require-dbt-version` that does not allow the version phlo uses.
+- **Source tables**: every table the project reads. Load each one into the same schema. phlo sees which load writes which table, so the models run after it.
 
 ## 3. Check the SQL
 
@@ -74,10 +74,10 @@ uv run phlo run --select '*'
 
 This builds all the models and runs their tests. From here on, everything in [Transform with dbt](transform-with-dbt.md) applies.
 
-If a model would overwrite a table that one of your sources reads, Phlo refuses to load the project and names both.
+If a model would overwrite a table that one of your sources reads, phlo refuses to load the project and names both.
 
 ## Related
 
-- [Transform with dbt](transform-with-dbt.md) for how dbt runs in Phlo.
+- [Transform with dbt](transform-with-dbt.md) for how dbt runs in phlo.
 - [Write a load in Python](ingest-data.md) and [Sync Fivetran connections](sync-fivetran-connections.md) for loading the source tables.
 - [Run a puddle or a pond](run-a-puddle-or-pond.md) for the two stacks that use DuckDB.

@@ -142,7 +142,7 @@ export function PackagesDialog({
         <DialogHeader>
           <DialogTitle>Packages</DialogTitle>
           <DialogDescription>
-            Requirements this notebook installs on top of the Phlo API&apos;s
+            Requirements this notebook installs on top of the phlo API&apos;s
             own Python, one per line, saved in the .ipynb file.
           </DialogDescription>
         </DialogHeader>

@@ -48,7 +48,7 @@ from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, enforce_http_operati
 from phlo_api.sql_access import access_of
 from phlo_api.v1_contract import Environment, WireModel
 
-router = APIRouter(tags=["v1 CSV candidate ingestion"])
+router = APIRouter(tags=["v1 CSV loads to a private copy"])
 _COLLECTION = "v1_csv_candidates"
 _LOCK = asyncio.Lock()
 
@@ -66,7 +66,7 @@ def _require_load_runtime() -> None:
         _dagster_operations()
     except ImportError as exc:
         raise BackendUnavailableError(
-            "CSV candidate loading requires 'phlo-api[dagster]'; install that extra."
+            "Loading a CSV to a private copy needs 'phlo-api[dagster]'; install that extra."
         ) from exc
 
 
@@ -129,7 +129,9 @@ def _all() -> list[CandidateReceipt]:
     values = _known_receipts()
     retained_ids = {item.upload_id for item in uploads._records() if not item.reclaimed_at}
     if sum(value.upload_id in retained_ids for value in values) > 100:
-        raise BackendUnavailableError("CSV candidate collection exceeds its configured limit.")
+        raise BackendUnavailableError(
+            "There are more loads of CSV files than the configured limit."
+        )
     return values
 
 
@@ -154,13 +156,15 @@ def _require_frozen_recipe(record: uploads.CsvUpload, receipt: CandidateReceipt)
         or record.checksum != receipt.checksum
         or _recipe(record) != receipt.recipe_digest
     ):
-        raise ConflictError("The retained review differs from the immutable candidate recipe.")
+        raise ConflictError(
+            "The retained review differs from the fixed recipe of the private copy."
+        )
 
 
 def _known_receipts() -> list[CandidateReceipt]:
     values = load_collection(project_root(), _COLLECTION, require_known_state=True)
     if any(set(item) - CandidateReceipt.model_fields.keys() for item in values):
-        raise ConflictError("Unknown candidate evidence prevents lifecycle changes.")
+        raise ConflictError("Unknown evidence of the private copy prevents lifecycle changes.")
     return [CandidateReceipt.model_validate(item) for item in values]
 
 
@@ -175,7 +179,7 @@ def legacy_destination_tables(records: list[uploads.CsvUpload]) -> dict[str, str
     upload_ids = {record.upload_id for record in records}
     for receipt in _known_receipts():
         if receipt.upload_id not in upload_ids or receipt.upload_id in tables:
-            raise ConflictError("Legacy candidate ownership is unavailable or ambiguous.")
+            raise ConflictError("Legacy ownership of the private copy is unavailable or ambiguous.")
         tables[receipt.upload_id] = receipt.table
     return tables
 
@@ -186,7 +190,9 @@ def reclamation_targets(record: uploads.CsvUpload) -> list[tuple[str, str]]:
     if not matches and record.destination_table is None:
         return []
     if len(matches) != 1:
-        raise ConflictError("Incomplete candidate preparation must retain its local inputs.")
+        raise ConflictError(
+            "Incomplete preparation of the private copy must retain its local inputs."
+        )
     receipt = matches[0]
     _require_frozen_recipe(record, receipt)
     if (
@@ -194,7 +200,9 @@ def reclamation_targets(record: uploads.CsvUpload) -> list[tuple[str, str]]:
         or (receipt.attempts and not receipt.loaded)
         or (receipt.loaded and not receipt.snapshot_id)
     ):
-        raise ConflictError("Unresolved candidate mutations must retain their local inputs.")
+        raise ConflictError(
+            "Unresolved mutations of the private copy must retain their local inputs."
+        )
     return [
         (operation, f"{record.env}:{receipt.asset_id}@{receipt.base_ref}")
         for operation in ("v1_run_asset", "v1_backfill_asset")
@@ -244,7 +252,9 @@ def _save(receipt: CandidateReceipt, *, previous: CandidateReceipt | None) -> Ca
                 current is not None
                 or sum(item.get("upload_id") in retained_ids for item in items) >= 100
             ):
-                raise ConflictError("CSV candidate already exists or collection is full.")
+                raise ConflictError(
+                    "This load of a CSV file already exists, or there are too many."
+                )
             if any(item.get("asset_id") == receipt.asset_id for item in items):
                 raise ConflictError(
                     "Destination asset identity is already reserved. Choose a new table."
@@ -254,7 +264,7 @@ def _save(receipt: CandidateReceipt, *, previous: CandidateReceipt | None) -> Ca
             current is None
             or CandidateReceipt.model_validate(current).model_dump() != previous.model_dump()
         ):
-            raise ConflictError("CSV candidate changed; reload before continuing.")
+            raise ConflictError("This load of a CSV file changed; reload before continuing.")
         return [receipt.model_dump() if item is current else item for item in items]
 
     mutate_collection(project_root(), _COLLECTION, update, require_known_state=True)
@@ -274,7 +284,9 @@ async def _permission(request: Request, name: str, **params: str) -> None:
 async def _head(ref: str) -> str:
     reference = await branches._reference(ref)
     if not reference or reference.get("type") != "BRANCH" or not reference.get("hash"):
-        raise ConflictError("Candidate reference is missing or is not a writable branch.")
+        raise ConflictError(
+            "The reference of the private copy is missing or is not a writable branch."
+        )
     return reference["hash"]
 
 
@@ -287,7 +299,7 @@ async def _assert_head(receipt: CandidateReceipt) -> None:
     if receipt.candidate_ref == receipt.base_ref or not receipt.candidate_ref.startswith(
         f"{receipt.env}-upload-"
     ):
-        raise ConflictError("Invalid candidate reference binding.")
+        raise ConflictError("Invalid reference binding of the private copy.")
     if (
         await verify_candidate(
             receipt.candidate_binding,
@@ -296,7 +308,9 @@ async def _assert_head(receipt: CandidateReceipt) -> None:
         )
         != receipt.candidate_hash
     ):
-        raise ConflictError("Candidate branch changed. Prepare a new reviewed upload.")
+        raise ConflictError(
+            "The branch of the private copy changed. Prepare a new reviewed upload."
+        )
     await _assert_new_on_base(receipt)
 
 
@@ -317,7 +331,9 @@ async def _table_exists(ref: str, table: str) -> bool:
         "GET", f"/api/v1/trees/tree/{quote(ref, safe='')}/entries", params={"maxRecords": 10000}
     )
     if not isinstance(entries, dict) or entries.get("hasMore"):
-        raise BackendUnavailableError("Cannot verify the complete candidate table inventory.")
+        raise BackendUnavailableError(
+            "Cannot verify the complete table inventory of the private copy."
+        )
     return any(
         entry.get("name", {}).get("elements") == ["bronze", table]
         for entry in entries.get("entries", [])
@@ -398,7 +414,7 @@ async def v1_csv_destination(
             _save(updated, previous=receipt)
             receipt = updated
         elif receipt.candidate_binding != binding:
-            raise ConflictError("Managed candidate binding changed.")
+            raise ConflictError("Managed binding of the private copy changed.")
         await _assert_head(receipt)
         await _new_relation(receipt.candidate_ref, receipt.table)
         record_key = "upload_record_id"
@@ -491,11 +507,13 @@ async def v1_csv_candidate_plan(
             status, _ = await _run(receipt)
             if status not in {"FAILURE", "CANCELED"} or receipt.loaded:
                 raise ConflictError(
-                    "Only an attested failed run with no candidate write can be replanned."
+                    "Only an attested failed run with no private copy write can be replanned."
                 )
             await _new_relation(receipt.candidate_ref, receipt.table)
             if len(attempts) >= 10:
-                raise ConflictError("CSV candidate retry limit reached.")
+                raise ConflictError(
+                    "This CSV file cannot be loaded another time: the limit is reached."
+                )
             attempts.append(
                 CandidateAttempt(
                     run_id=receipt.run_id,
@@ -554,7 +572,7 @@ async def v1_csv_candidate_load(
         if receipt.run_id:
             return receipt
         if receipt.status != "planned":
-            raise ConflictError("Estimate the candidate load before confirming.")
+            raise ConflictError("Estimate the load to a private copy before confirming.")
         _require_load_runtime()
         await _assert_head(receipt)
         result = await v1_assets.v1_asset_run(
@@ -572,7 +590,9 @@ async def v1_csv_candidate_load(
         )
         run_ids = result.result.get("run_ids", [])
         if result.result.get("accepted") is not True or len(run_ids) != 1:
-            raise BackendUnavailableError("Dagster did not acknowledge exactly one candidate run.")
+            raise BackendUnavailableError(
+                "Dagster did not acknowledge exactly one run for the private copy."
+            )
         updated = receipt.model_copy(update={"status": "queued", "run_id": run_ids[0]})
         _save(updated, previous=receipt)
         audit_operation(
@@ -612,7 +632,7 @@ async def _run(receipt: CandidateReceipt) -> tuple[str, str | None]:
         or tags.get("phlo/ref_hash") != receipt.launch_ref_hash
         or tags.get("phlo/actor") != receipt.actor
     ):
-        raise ConflictError("Dagster run identity differs from the confirmed CSV candidate plan.")
+        raise ConflictError("Dagster run identity differs from the confirmed plan of the CSV load.")
     status = run.get("status", "UNKNOWN")
     if status != "SUCCESS":
         return status, None
@@ -633,7 +653,7 @@ async def _run(receipt: CandidateReceipt) -> tuple[str, str | None]:
         ):
             snapshots.append(str(metadata["snapshot_id"]))
     if len(snapshots) != 1:
-        raise ConflictError("The exact run did not attest one candidate table snapshot.")
+        raise ConflictError("The exact run did not attest one table snapshot of the private copy.")
     return status, snapshots[0]
 
 
@@ -668,14 +688,14 @@ async def v1_csv_candidate_preview(
         record, receipt = _receipt(request, env, upload_id)
         await _may_see_rows(request, receipt)
         if not receipt.run_id:
-            raise ConflictError("No candidate load has been launched.")
+            raise ConflictError("No load to a private copy has been started.")
         status, run_snapshot = await _run(receipt)
         if status != "SUCCESS":
             next_status = "failed" if status in {"FAILURE", "CANCELED"} else "running"
             if receipt.status != next_status:
                 _save(receipt.model_copy(update={"status": next_status}), previous=receipt)
             raise ConflictError(
-                f"Candidate run is {status.lower()}; no loaded result is available."
+                f"The run that loads the private copy is {status.lower()}; no loaded result is available."
             )
         preview = await preview_candidate(
             receipt.candidate_binding,
@@ -686,7 +706,9 @@ async def v1_csv_candidate_preview(
             limit=25,
         )
         if preview["row_count"] != record.row_count:
-            raise ConflictError("Observed candidate table row count differs from the reviewed CSV.")
+            raise ConflictError(
+                "Observed table row count of the private copy differs from the reviewed CSV."
+            )
         if not receipt.loaded:
             updated = receipt.model_copy(
                 update={
@@ -782,7 +804,9 @@ async def v1_csv_candidate_reconcile(
                     require_current_base=False,
                 )
                 if preview["row_count"] != record.row_count:
-                    raise ConflictError("Candidate rows differ from the immutable CSV review.")
+                    raise ConflictError(
+                        "The rows on the private copy differ from the immutable CSV review."
+                    )
                 updated = receipt.model_copy(
                     update={
                         "status": "loaded",
@@ -809,11 +833,11 @@ async def v1_csv_candidate_reconcile(
                         receipt.model_copy(update={"candidate_binding": binding}), previous=receipt
                     )
                 resolution["reason"] = (
-                    "Catalog binding verified. Destination preparation remains incomplete; no load was launched."
+                    "Catalogue binding verified. Destination preparation remains incomplete; no load was launched."
                 )
             except Exception:
                 resolution["reason"] = (
-                    "Complete catalog preparation evidence is unavailable; the candidate stays fenced."
+                    "Complete catalogue preparation evidence is unavailable; the private copy stays fenced."
                 )
         review = await _candidate_review(request, env, upload_id)
         review["reconciliation"] = resolution

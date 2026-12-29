@@ -1,6 +1,6 @@
 # Run several copies of the API
 
-One copy of the Phlo API is enough for most projects. Then you need nothing on this page.
+One copy of the phlo API is enough for most projects. Then you need nothing on this page.
 
 If you need more than one process or copy, they must agree on who is doing what. They do that through a shared PostgreSQL database. Without it, run one copy, with `WEB_CONCURRENCY=1`.
 
@@ -43,7 +43,7 @@ Do not run maintenance from the command line and through the API on the same tab
 | An action whose result is unknown | Blocks a new try until someone records what happened |
 | Too many requests | `429`. At most 4,096 pairs of person and action are counted at once; one that is idle for 60 seconds makes room. |
 | The audit log | Each copy writes its own files, and waits for the disk before it answers. Collect the files of every copy. |
-| The change worked but could not be logged | `mutation_succeeded_audit_failed`. Phlo does not run it again. |
+| The change worked but could not be logged | `mutation_succeeded_audit_failed`. phlo does not run it again. |
 | Windows without WSL | Creating pipelines from Observatory is not possible, and answers `501` |
 
 Back the database up with your other PostgreSQL databases. Do not delete rows of unfinished actions to get rid of a conflict: they are what stops the action from running twice.
@@ -60,8 +60,8 @@ Each check has a state, a message, and what to do about it:
 
 | State | Meaning |
 | --- | --- |
-| `configured` | It is set up, but Phlo did not try it |
-| `ready` | Phlo tried it, and it works |
+| `configured` | It is set up, but phlo did not try it |
+| `ready` | phlo tried it, and it works |
 | `degraded` | Part of it works |
 | `unavailable` | It does not work |
 | `disabled` | You turned it off |

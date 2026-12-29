@@ -7,7 +7,7 @@ There are four ways to let people and programs read your tables. Find the one yo
 | A BI tool, SQL client or another engine | [`phlo connect`](#connect-a-bi-tool-or-sql-client), straight to the query engine | Yes |
 | An application that wants REST | [PostgREST](#serve-tables-over-rest) over published tables | No |
 | An application that wants GraphQL | [Hasura](#serve-tables-over-graphql) over published tables | No |
-| A script that wants assets, runs and previews | [The Phlo API](#read-assets-through-the-phlo-api) | With Observatory |
+| A script that wants assets, runs and previews | [The phlo API](#read-assets-through-the-phlo-api) | With Observatory |
 
 REST and GraphQL read copies in Postgres, which answers many small lookups faster than Trino or DuckDB. You choose which tables to copy.
 
@@ -43,7 +43,7 @@ Metabase, through Trino SQL
 uv run phlo services add superset
 ```
 
-This works on a puddle, a pond and a lake. Superset comes up with your tables already connected. On a lake, it sends its queries to Trino. On a puddle and a pond, DuckDB runs inside Phlo's API, so Superset sends them to the API. You do not install a driver or type an address.
+This works on a puddle, a pond and a lake. Superset comes up with your tables already connected. On a lake, it sends its queries to Trino. On a puddle and a pond, DuckDB runs inside phlo's API, so Superset sends them to the API. You do not install a driver or type an address.
 
 - **It only reads.** Loads carry on while people look at charts.
 - **It sees what you let it see.** To hide columns or rows from Superset, name the user `superset` in your [access rules](../reference/access-policies.md#superset).
@@ -69,7 +69,7 @@ exports:
 - `events` is a name that you choose. It becomes the name of the table in PostgreSQL and of its address in the API. It cannot be the name of an asset that you already have, such as a model.
 - `table` is the table in your lakehouse, as `schema.table`.
 - `columns` is optional. Without it, all columns are copied.
-- `to: postgres` is the project's own PostgreSQL. Phlo knows the address and the password.
+- `to: postgres` is the project's own PostgreSQL. phlo knows the address and the password.
 
 ```bash
 uv run phlo run events
@@ -81,7 +81,7 @@ If the project has a [schedule](../reference/configuration.md#schedules), each s
 
 **When the columns change.** As long as the columns stay the same, the views, grants and indexes that you made on the copy stay too. If the columns change, the copy is made again from the start. This stops with an error while a view reads the copy. You also have to make your grants and indexes again.
 
-**Large tables.** Phlo holds the whole table in memory while it copies. For millions of rows, copy a summary, or fewer columns. On a lake, you can instead write an asset in Python that uses `publish_marts_to_postgres` from `phlo_trino.publishing`. It copies in small batches.
+**Large tables.** phlo holds the whole table in memory while it copies. For millions of rows, copy a summary, or fewer columns. On a lake, you can instead write an asset in Python that uses `publish_marts_to_postgres` from `phlo_trino.publishing`. It copies in small batches.
 
 `uv run phlo exports test postgres` checks the connection. [Export and send files](export-files.md#export-a-table) has the other settings, and shows how to send the same table to other places as well.
 
@@ -160,9 +160,9 @@ The first command applies the file. The second saves all of Hasura's settings to
 
 You can keep `hasura.json` in git. To load it again, use `phlo hasura apply --input hasura.json`.
 
-## Read assets through the Phlo API
+## Read assets through the phlo API
 
-The Phlo API serves what phlo knows about the data: assets, runs, checks, lineage and a preview of rows. Observatory is built on it. If `phlo services status` does not list it, run `phlo services add phlo-api`.
+The phlo API serves what phlo knows about the data: assets, runs, checks, lineage and a preview of rows. Observatory is built on it. If `phlo services status` does not list it, run `phlo services add phlo-api`.
 
 Every request names an environment. Ask for yours first:
 
@@ -189,7 +189,7 @@ All ports listen on this machine only unless you change that.
 | --- | --- |
 | Trino | Read and change every table. |
 | PostgREST, Hasura | Read published tables. Not write, and not see any other schema. |
-| Phlo API | In development, act as the development user. Otherwise, nothing. |
+| phlo API | In development, act as the development user. Otherwise, nothing. |
 
 `phlo services init --auth` puts PostgREST, Hasura and the API behind one sign-in page, and `phlo services init --query-auth` gives Trino users and passwords. [Secure the stack](secure-the-stack.md) explains both.
 

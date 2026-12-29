@@ -5,7 +5,7 @@ high-level interface for Iceberg operations within Dagster assets and resources.
 It wraps table operations, snapshot management, and schema conversion in a
 convenient API suitable for use as a Dagster resource.
 
-The resource is designed to work with Phlo's capability system and supports
+The resource is designed to work with phlo's capability system and supports
 branching via Nessie references.
 
 Example:
@@ -372,7 +372,7 @@ def _retention_execute_refusal(
     """Decide ordered retention refusals before any executor interaction."""
     plan_token = str(plan["plan_token"])
     if not catalog:
-        return "catalog_required", "Execute mode requires an explicit catalog."
+        return "catalog_required", "Execute mode requires an explicit catalogue."
     # A cleanup deletes the exact files its token names, proved unreachable by
     # the plan just read. A commit in between does not matter to them, and a
     # table without any snapshot can hold files a failed write left behind.
@@ -397,7 +397,7 @@ def _retention_execute_refusal(
     if plan.get("catalog_ref_evidence") == "unavailable":
         return (
             "catalog_ref_evidence_unavailable",
-            "The catalog keeps references or history this plan could not read; "
+            "The catalogue keeps references or history this plan could not read; "
             "deletion is refused.",
         )
     try:
@@ -769,7 +769,7 @@ def _write_export_part(
 
 @dataclass
 class IcebergResource:
-    """Resource wrapper for Iceberg REST catalog operations.
+    """Resource wrapper for Iceberg REST catalogue operations.
 
     High-level interface for common Iceberg table operations: data ingestion
     (append, merge, overwrite), snapshot management, and schema conversion.
@@ -782,7 +782,7 @@ class IcebergResource:
 
             iceberg = IcebergResource(ref="main")
 
-            # Work with catalog
+            # Work with catalogue
             catalog = iceberg.get_catalog()
 
             # Convert Pandera schema
@@ -865,17 +865,17 @@ class IcebergResource:
         )
 
     def get_catalog(self, override_ref: str | None = None) -> Catalog:
-        """Return an Iceberg catalog client for the active branch.
+        """Return an Iceberg catalogue client for the active branch.
 
         Uses ``override_ref`` when given, otherwise ``self.ref``.
 
         Example:
-            Access catalog directly::
+            Access catalogue directly::
 
                 iceberg = IcebergResource(ref="main")
                 catalog = iceberg.get_catalog()
 
-                # Access low-level catalog methods
+                # Access low-level catalogue methods
                 table = catalog.load_table("raw.events")
 
                 # Or use different branch
@@ -915,7 +915,7 @@ class IcebergResource:
             ) from exc
 
     def table_snapshots(self, *, table_name: str, ref: str, limit: int) -> list[Any]:
-        """Return the table's snapshots on ``ref``, newest first, from table or catalog history."""
+        """Return the table's snapshots on ``ref``, newest first, from table or catalogue history."""
         from phlo_iceberg.table_history import table_snapshots
 
         table = self.get_catalog(override_ref=ref).load_table(table_name)
@@ -926,9 +926,9 @@ class IcebergResource:
     def engine_attachment(
         self, engine: str, *, read_only: bool = False, ref: str | None = None
     ) -> EngineAttachment | None:
-        """Let DuckDB read the tables through the REST catalog; writes stay with PyIceberg.
+        """Let DuckDB read the tables through the REST catalogue; writes stay with PyIceberg.
 
-        DuckDB reads the branch the catalog serves by default, so any other
+        DuckDB reads the branch the catalogue serves by default, so any other
         ``ref`` is not attachable.
         """
         if ref not in (None, "", self.ref):
@@ -944,12 +944,12 @@ class IcebergResource:
         return get_settings().warehouse_path
 
     def list_tables(self, *, namespace: str, ref: str) -> list[str]:
-        """List fully qualified tables through the provider's catalog."""
+        """List fully qualified tables through the provider's catalogue."""
         tables = self.get_catalog(override_ref=ref).list_tables(namespace)
         return [f"{namespace}.{table[1]}" for table in tables]
 
     def list_namespaces(self, *, ref: str) -> list[str]:
-        """List namespaces through the provider's catalog."""
+        """List namespaces through the provider's catalogue."""
         return [namespace[0] for namespace in self.get_catalog(override_ref=ref).list_namespaces()]
 
     def outside_backup(self) -> str | None:
@@ -1129,8 +1129,8 @@ class IcebergResource:
     def observe_table_schema(self, *, table_name: str, override_ref: str | None = None) -> Any:
         """Return the table's current Arrow schema on the ref, or ``None`` when absent.
 
-        Raises: any catalog error other than a missing table, so callers never
-        mistake an unreachable catalog for a new table.
+        Raises: any catalogue error other than a missing table, so callers never
+        mistake an unreachable catalogue for a new table.
         """
 
         try:
@@ -1145,7 +1145,7 @@ class IcebergResource:
         """Return the largest value of ``column`` on the ref, or ``None``.
 
         ``None`` means the table or the column does not exist yet, or holds no
-        values. Other catalog errors propagate.
+        values. Other catalogue errors propagate.
         """
 
         try:
@@ -1673,7 +1673,7 @@ class IcebergResource:
         )
 
     def drop_table(self, *, table_name: str, override_ref: str | None = None) -> bool:
-        """Remove the table from one ref; other refs and the catalog's history keep it."""
+        """Remove the table from one ref; other refs and the catalogue's history keep it."""
 
         from phlo_iceberg.tables import delete_table
 
@@ -1786,7 +1786,7 @@ class IcebergResource:
         operation_id: str | None = None,
         executor: MaintenanceExecutor | None = None,
     ) -> dict[str, object]:
-        """Compact small files through the configured Trino Iceberg catalog.
+        """Compact small files through the configured Trino Iceberg catalogue.
 
         A dry run reads metadata and returns the snapshot token required for an
         execute call; execute mode takes an optimistic snapshot precondition and

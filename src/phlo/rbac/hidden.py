@@ -228,7 +228,7 @@ class HiddenEditor:
     ) -> set[_Member]:
         """Change what is hidden from ``wanted`` alone; return those who had an entry.
 
-        An entry for one catalog says nothing about the others, so without
+        An entry for one catalogue says nothing about the others, so without
         ``all_`` it does not count.
         """
         found: set[_Member] = set()

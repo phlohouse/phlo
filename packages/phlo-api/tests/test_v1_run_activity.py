@@ -646,12 +646,12 @@ def test_an_error_that_a_run_got_over_is_unusual_and_every_count_follows_the_fil
 ) -> None:
     http, house = lakehouse
     house.ran("fine", "shop_0", 30)
-    _log(house, "fine", 30, [("error", "could not tell the catalog"), ("info", "all is well")])
+    _log(house, "fine", 30, [("error", "could not tell the catalogue"), ("info", "all is well")])
     house.ran("broke", "shop_1", 20, failed=DOWN.format(1))
     _log(house, "broke", 20, [("error", "gave up")])
     found = _get(http, "run-activity/logs?hours=6")
     said = {(item["kind"], item["text"]) for item in found["unusual"] if item["kind"] == "error"}
-    assert said == {("error", "could not tell the catalog")}
+    assert said == {("error", "could not tell the catalogue")}
     everything = found["lines"]
     one = _get(http, "run-activity/logs?hours=6&q=catalog")
     assert (one["lines"], everything > 1) == (1, True)

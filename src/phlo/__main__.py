@@ -1,4 +1,4 @@
-"""Run the Phlo CLI with ``python -m phlo``."""
+"""Run the phlo CLI with ``python -m phlo``."""
 
 from phlo.cli.main import main
 

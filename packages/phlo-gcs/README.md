@@ -1,6 +1,6 @@
 # phlo-gcs
 
-Keep a Phlo project's tables and staged files in a Google Cloud Storage bucket instead of the bundled MinIO.
+Keep a phlo project's tables and staged files in a Google Cloud Storage bucket instead of the bundled MinIO.
 
 ## Install
 

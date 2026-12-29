@@ -67,7 +67,7 @@ Before you write any SQL, finish this sentence: *one row in this table is one ..
 
 If sales and deliveries both use the same customer table, you can compare them per customer. If each team makes its own, "customer" means two things. A dimension that several facts share is called *conformed*.
 
-## How Phlo does it
+## How phlo does it
 
 Facts and dimensions are SQL models in your gold stage. This one is `fct_sales.sql`, for dbt:
 

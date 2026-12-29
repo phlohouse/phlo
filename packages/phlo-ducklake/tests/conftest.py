@@ -85,7 +85,7 @@ def bucket_fs(port: int) -> fs.S3FileSystem:
 
 @pytest.fixture
 def open_buckets(minio_port: int) -> fs.S3FileSystem:
-    """What is in MinIO, read past the lake."""
+    """What is in MinIO, read past the lakehouse."""
     return bucket_fs(minio_port)
 
 

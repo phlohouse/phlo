@@ -95,7 +95,7 @@ class RestAPIPlugin(SourceConnectorPlugin):
             version="0.1.0",
             plugin_api=">=1.0,<2",
             description="Generic REST API source connector",
-            author="Phlo Team",
+            author="phlo Team",
             tags=["source", "api"],
         )
 

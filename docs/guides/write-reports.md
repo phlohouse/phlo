@@ -45,7 +45,7 @@ The quickest way is to start from a query:
 4. Choose **Preview** to see your changes, or press Ctrl+Enter (⌘+Enter on a Mac).
 5. Choose **Save**.
 
-The first build takes a few seconds. After that, Phlo builds the report again about a minute after one of its tables loads.
+The first build takes a few seconds. After that, phlo builds the report again about a minute after one of its tables loads.
 
 **How to write one**, at the top of the editor, lists everything you can put in a report. You can also ask [Ask phlo](ask-phlo.md) or [another agent](let-agents-ask.md) to write it.
 
@@ -57,7 +57,7 @@ Only you and administrators can open a new report. To let others in, open it and
 | --- | --- |
 | **Who it is for** | People, by name or email address, and roles. They can read the report. Choose **Can change it** for someone who should also edit the text. |
 | **When it is updated** | Each time its tables load, or at a time that you choose |
-| **Where it goes** | Phlo also sends a copy of each build to the places you pick. Add places under [`exports.destinations`](export-files.md#5-describe-the-destinations) in `phlo.yaml`. |
+| **Where it goes** | phlo also sends a copy of each build to the places you pick. Add places under [`exports.destinations`](export-files.md#5-describe-the-destinations) in `phlo.yaml`. |
 | **Make a PDF of each build too** | The PDF is sent with the page |
 
 Readers see what the person who saved the report last can see. If you let somebody change your report, that can be them. If a [rule](../reference/access-policies.md) hides a column from you, the report cannot show it to them. If you can see a column that they cannot, they will see it in your report. So check the page before you share it.
@@ -79,7 +79,7 @@ deliver_to: [client]
 pdf: true
 ```
 
-You can write both by hand. Phlo then does not know whose access to use, so it builds the report as a person with no role: hidden columns stay hidden, and tables with limited access cannot be read. Open the report in Observatory and choose **Edit**, then **Save**, so that Phlo builds it with your access. Only its author and administrators can do this.
+You can write both by hand. phlo then does not know whose access to use, so it builds the report as a person with no role: hidden columns stay hidden, and tables with limited access cannot be read. Open the report in Observatory and choose **Edit**, then **Save**, so that phlo builds it with your access. Only its author and administrators can do this.
 
 Each report is also an asset, called `report_<name>`. To build one from a terminal, run `uv run phlo run report_<name>`.
 
@@ -101,6 +101,6 @@ If you [decide yourself who may do what](secure-the-stack.md#decide-who-may-do-w
 | **Its file has a mistake** in the list | Open the report. It says what is wrong. The last good build stays until you fix the file. |
 | **The last build failed** | Follow the link to see why. Often, a column has been renamed. |
 | **Its file was changed outside Observatory** | If you are its author or an administrator, choose **Edit**, read the text, and save it. |
-| "PDF output needs Chrome, Chromium or Edge" | On a puddle, or a pond without containers, Phlo prints with a browser on that computer. Install one of these. |
+| "PDF output needs Chrome, Chromium or Edge" | On a puddle, or a pond without containers, phlo prints with a browser on that computer. Install one of these. |
 
 To hide the page from everybody, turn off **Reports** in **Settings**.

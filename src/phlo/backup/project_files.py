@@ -40,12 +40,15 @@ from phlo.config.layout import project_env_paths
 from phlo.config.project_secrets import ENCRYPTED_SECRETS_FILE
 from phlo.hostjobs.store import REQUESTS as HOST_REQUESTS
 from phlo.logging import get_logger
+from phlo.project_layout import DOMAINS
 
 logger = get_logger(__name__)
 
 ARCHIVE_NAME = "files.tar.gz"
 _BASELINE = Path(".phlo/upgrade-baseline.json")
-_EXCLUDED = (Path(".phlo/logs"), Path(".phlo/backups"))
+# Observatory may write in the domains, but the code there belongs in git: a restore must
+# not put an older version of a model or pipeline over what somebody wrote since.
+_EXCLUDED = (Path(".phlo/logs"), Path(".phlo/backups"), Path(DOMAINS))
 _SECRETS_DIR = Path(".phlo/secrets")
 _ENCRYPTED_SECRETS = Path(".phlo") / ENCRYPTED_SECRETS_FILE
 PERSONAL_COMPOSE = (Path(".phlo/overrides/compose.yaml"), Path(".phlo/compose.local.yaml"))

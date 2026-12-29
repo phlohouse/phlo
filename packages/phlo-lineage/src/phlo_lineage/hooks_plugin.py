@@ -1,7 +1,7 @@
 """Hook plugin for updating the lineage graph from events.
 
 This module implements the LineageHookPlugin class, which integrates with the
-Phlo hooks system to receive lineage events and update both the in-memory graph
+phlo hooks system to receive lineage events and update both the in-memory graph
 and persistent store. It enables real-time lineage tracking as assets are
 materialized in the pipeline.
 
@@ -73,7 +73,7 @@ class LineageHookPlugin(HookPlugin):
         )
 
     def get_hooks(self) -> list[HookRegistration]:
-        """Register hook handlers with the Phlo event system.
+        """Register hook handlers with the phlo event system.
 
         One takes the edges that packages report, the other the table that a
         finished load wrote.

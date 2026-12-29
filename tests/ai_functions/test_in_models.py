@@ -138,7 +138,7 @@ class _WithCopies(_Engine):
         return f"copy_{ref}"
 
     def drop_ref_query_catalog(self, ref: str) -> None:
-        """Part of the catalog protocol."""
+        """Part of the catalogue protocol."""
 
 
 @pytest.fixture

@@ -316,7 +316,7 @@ def title_of(action: Action, given: Mapping[str, Any]) -> str:
         return "Turn a schedule on" if given.get("action") == "resume" else "Turn a schedule off"
     if action.name == "wap_approval":
         approves = given.get("decision") == "approved"
-        return "Publish held data" if approves else "Reject held data"
+        return "Put held data live" if approves else "Reject held data"
     if action.name == "change_review":
         return "Approve a change" if given.get("approved") else "Ask for something different"
     if action.name == "csv_upload_archive":

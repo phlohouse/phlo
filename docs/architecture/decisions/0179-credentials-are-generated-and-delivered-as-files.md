@@ -6,7 +6,7 @@ Accepted (back-filled 2026-12-24).
 
 - Original decision: October and December 2026
 - Evidence: issue [#984](https://github.com/phlohouse/phlo/issues/984); [#1101](https://github.com/phlohouse/phlo/pull/1101) (2026-10-11); [#1320](https://github.com/phlohouse/phlo/pull/1320) and [#1329](https://github.com/phlohouse/phlo/pull/1329) (2026-12-03)
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 
@@ -14,7 +14,7 @@ Superset, Hasura and Polaris had passwords in their manifests as a fallback. If 
 
 ## Decision
 
-1. **Phlo generates a password for each service of each project**, and keeps them in `.phlo/secrets/`.
+1. **phlo generates a password for each service of each project**, and keeps them in `.phlo/secrets/`.
 2. **A missing password is an error.** No manifest has a fallback.
 3. **Passwords reach a container as files** and not as environment variables. A changed password restarts the services that use it.
 4. **A container gets as little access as it can work with.** It does not run as root where the image allows that, and a filter stands between it and the Docker socket.

@@ -90,7 +90,7 @@ not a production readiness attestation or a fresh-example startup result.
 
 | Check | Observed result |
 | --- | --- |
-| Authenticated catalog reads and evidence | Actual QC result counts were 96 rows and 37 out of spec; query evidence remained readable after the API restarted |
+| Authenticated catalogue reads and evidence | Actual QC result counts were 96 rows and 37 out of spec; query evidence remained readable after the API restarted |
 | TLS and authentication | Untrusted CA, wrong hostname, absent credentials and wrong credentials were rejected |
 | Read-only isolation | API and coordinator rejected writes, cross-catalog system reads and session overrides |
 | Bounds and cancellation | Five-row cap retained truncation evidence; an oversized response was rejected; a CPU-bound read hit Trino's `EXCEEDED_TIME_LIMIT` at its 20-second limit; cancellation succeeded |

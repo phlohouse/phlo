@@ -10,7 +10,7 @@
   (closed 2026-10-10, scope transferred); issue [#998](https://github.com/phlohouse/phlo/issues/998)
   and [#1111](https://github.com/phlohouse/phlo/pull/1111) (merged 2026-10-11,
   adapter boundary and forwarding tests)
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 

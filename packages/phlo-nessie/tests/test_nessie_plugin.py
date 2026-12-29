@@ -1,7 +1,7 @@
 """Tests for the Nessie service plugin.
 
 Verifies the service definition (pinned upstream image, no local build) and
-that NessieResourceProvider registers a single versioned catalog capability
+that NessieResourceProvider registers a single versioned catalogue capability
 supporting refs and promotion.
 """
 
@@ -45,7 +45,7 @@ def test_nessie_jdbc_schema_does_not_follow_the_database_user() -> None:
 
 
 def test_nessie_resource_provider_registers_catalog_capability() -> None:
-    """Nessie should register as a versioned catalog capability."""
+    """Nessie should register as a versioned catalogue capability."""
     provider = NessieResourceProvider()
 
     resources = provider.get_resources()

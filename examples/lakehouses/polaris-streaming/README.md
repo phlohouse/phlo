@@ -1,7 +1,7 @@
 # polaris-streaming
 
-Streaming lakehouse showcasing Phlo's snapshot-WAP stack end to end:
-Apache Polaris as the Iceberg REST catalog, Kafka events landing through
+Streaming lakehouse showcasing phlo's snapshot-WAP stack end to end:
+Apache Polaris as the Iceberg REST catalogue, Kafka events landing through
 durable checkpoints into candidate branches, audited releases exposed via a
 compare-and-swap release pointer.
 
@@ -10,7 +10,7 @@ compare-and-swap release pointer.
 | Feature | Package | Proof |
 | ------- | ------- | ----- |
 | Polaris service, principals, grants | phlo-polaris | live health + bootstrap |
-| Iceberg REST catalog writes on MinIO | phlo-polaris | PyIceberg via REST |
+| Iceberg REST catalogue writes on MinIO | phlo-polaris | PyIceberg via REST |
 | Snapshot WAP: readers see data only at promotion | phlo-polaris | row counts before/after |
 | Failed audit: candidates discoverable, release unchanged | phlo-polaris | ledger + pointer |
 | CAS refusal on stale revision | phlo-polaris | ReleaseConflictError |
@@ -48,5 +48,5 @@ uv run --locked --with confluent-kafka python scripts/e2e.py
 ```
 
 Dagster-sensor automation of the same WAP
-lifecycle is the production path; this example drives the identical catalog
+lifecycle is the production path; this example drives the identical catalogue
 contract directly for a compact, deterministic demo.

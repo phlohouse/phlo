@@ -1,8 +1,8 @@
-"""DuckDB as Phlo's ``query_engine``: queries run in-process on the selected table store.
+"""DuckDB as phlo's ``query_engine``: queries run in-process on the selected table store.
 
 DuckDB holds no data of its own here. Each connection asks the selected
 ``table_store`` how to attach its tables (``EngineAttachableTableStore``) and
-makes that catalog the default, so ``raw.events`` and ``lake.raw.events`` both
+makes that catalogue the default, so ``raw.events`` and ``lake.raw.events`` both
 resolve. A store that cannot be attached is refused with a message naming it.
 """
 
@@ -294,9 +294,9 @@ def load_extensions(conn: duckdb.DuckDBPyConnection, names: tuple[str, ...]) -> 
 
 
 def use_attachment(conn: duckdb.DuckDBPyConnection, attachment: EngineAttachment) -> None:
-    """Make the attached catalog the default, so ``raw.events`` needs no catalog name.
+    """Make the attached catalogue the default, so ``raw.events`` needs no catalogue name.
 
-    A catalog without a ``main`` schema (an Iceberg REST catalog, say) is selected
+    A catalogue without a ``main`` schema (an Iceberg REST catalogue, say) is selected
     through the attachment's ``schema``, or any schema it has; one with no schemas
     yet is left unselected, and its tables are named in full.
     """
@@ -437,8 +437,8 @@ class DuckDBEngine:
     def for_ref(self, ref: str) -> DuckDBEngine:
         """Return an engine on ``ref``, with only that attached.
 
-        A private copy goes by the live catalog's name, so a query written for
-        the live tables reads the copy, whether or not it names the catalog.
+        A private copy goes by the live catalogue's name, so a query written for
+        the live tables reads the copy, whether or not it names the catalogue.
         """
         return DuckDBEngine(read_only=self.read_only, ref=ref)
 
@@ -462,7 +462,7 @@ class DuckDBEngine:
 
     @property
     def catalog(self) -> str:
-        """Return the catalog name the table store is attached under."""
+        """Return the catalogue name the table store is attached under."""
         return table_store_attachment(read_only=True, ref=self.ref).alias
 
     @contextmanager

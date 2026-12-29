@@ -15,7 +15,7 @@ dependencies = [
     # Ollama's releases for Linux are packed with it.
     "zstandard>=0.23; sys_platform == 'linux'",
 ]
-description = "Core plugin package for Phlo"
+description = "The parts of phlo that every project uses"
 name = "phlo-core-plugins"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -24,7 +24,7 @@ version = "0.17.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.quality"]
 freshness_check = "phlo_core.quality.freshness_check:FreshnessCheckPlugin"
@@ -54,7 +54,7 @@ quality = ["phlo-pandera>=0.1.0"]
 
 [project.readme]
 content-type = "text/plain"
-text = "Core plugin package for Phlo."
+text = "The parts of phlo that every project uses."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

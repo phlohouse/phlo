@@ -36,7 +36,7 @@ class TelemetryProcessSettings(BaseSettings):
         14,
         ge=1,
         validation_alias="PHLO_RUN_JOURNAL_DAYS",
-        description="How many days Phlo keeps the record of each run.",
+        description="How many days phlo keeps the record of each run.",
     )
     run_keep_debug: bool = Field(
         True,
@@ -46,7 +46,7 @@ class TelemetryProcessSettings(BaseSettings):
     run_session: str | None = Field(
         None,
         validation_alias="PHLO_RUN_SESSION",
-        description="Set by Phlo, so that a command can follow the runs it started.",
+        description="Set by phlo, so that a command can follow the runs it started.",
     )
     _log_level: str | None = PrivateAttr(None)
 

@@ -1,4 +1,4 @@
-"""May 2026 codemod for migrating legacy Phlo decorators.
+"""May 2026 codemod for migrating legacy phlo decorators.
 
 Rewrites imports of ``phlo_ingestion`` (from ``phlo_dlt``, ``phlo_dlt.decorator``,
 ``phlo`` or the removed ``phlo.ingestion`` module), ``get_ingestion_assets`` (from
@@ -29,7 +29,7 @@ class Decorators202605Migration:
 
 
 def migrate_decorators_2026_05_source(source: str) -> Decorators202605Migration:
-    """Migrate legacy Phlo decorators to the May 2026 API style."""
+    """Migrate legacy phlo decorators to the May 2026 API style."""
     cst = _load_libcst()
     try:
         module = cst.parse_module(source)
@@ -55,7 +55,7 @@ def _load_libcst() -> Any:
 
 def _decorators_202605_transformer(cst: Any) -> Any:  # noqa: C901
     class Decorators202605Transformer(cst.CSTTransformer):
-        """Rewrite legacy Phlo decorator references.
+        """Rewrite legacy phlo decorator references.
 
         Works in two phases: visit_Import/visit_ImportFrom first record every
         local name bound to phlo_ingestion/phlo_quality, then leave_* rewrites

@@ -40,7 +40,7 @@ def test_pandera_to_arrow_maps_scalar_types() -> None:
 
 
 def test_pandera_to_arrow_appends_metadata_columns() -> None:
-    """DLT and Phlo traceability columns are appended after user columns."""
+    """DLT and phlo traceability columns are appended after user columns."""
     schema = pandera_to_arrow(OrderSchema)
     names = schema.names[-6:]
     assert names == [

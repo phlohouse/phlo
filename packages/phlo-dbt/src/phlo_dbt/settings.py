@@ -1,7 +1,7 @@
 """dbt settings and configuration management.
 
 This module provides Pydantic-based configuration management for dbt integration
-within the Phlo platform. It handles query engine settings, project paths, and
+within the phlo platform. It handles query engine settings, project paths, and
 derived artifact locations.
 
 Example:
@@ -164,7 +164,7 @@ class DbtSettings(BaseConfig):
     )
     dbt_query_catalog: str = Field(
         default="iceberg",
-        description="Base query engine catalog for generated dbt profiles",
+        description="Base query engine catalogue for generated dbt profiles",
     )
     dbt_query_schema: str = Field(
         default="raw",
@@ -192,7 +192,7 @@ class DbtSettings(BaseConfig):
     dbt_keep_build_snapshots: bool = Field(
         default=False,
         description=(
-            "With true, keeps the versions of the lake that a dbt build makes halfway. By default they are removed once the build works. Only a lake with one shared history, such as DuckLake, has them."
+            "With true, keeps the versions of the lakehouse that a dbt build makes halfway. By default they are removed once the build works. Only a lakehouse with one shared history, such as DuckLake, has them."
         ),
     )
 

@@ -4,7 +4,7 @@
 
 Accepted (2026-12-28).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to `phlo.changes`, `phlo.tries`, `phlo change`, `phlo try run`, `/api/v1/changes`, and Observatory's Changes page and suggested models.
 - Extends [ADR 0147](0147-change-a-model-from-a-page.md).
 
@@ -21,7 +21,7 @@ A try also ended at the first thing that was wrong. Someone who had two good mod
 3. **It goes live once.** All files are written or none, and each table is built once.
 4. **It is undone whole, or one model at a time.** Undoing one model writes back that model's files and builds what depends on it. The others stay live.
 5. **What is left out is kept.** A model that someone takes out, or a suggestion that nobody ticked, stays in the change with its text. It is not in the digest, so it is not tried, reviewed or put live. It can be put back, start a change of its own after the change is live, or be deleted.
-6. **Phlo offers a fix only where it can be sure of the kind of mistake.** When a model names a column that none of its tables has, and one of them has a column with a similar name, the try records that name. The page shows the corrected line, and nothing changes until someone takes it.
+6. **phlo offers a fix only where it can be sure of the kind of mistake.** When a model names a column that none of its tables has, and one of them has a column with a similar name, the try records that name. The page shows the corrected line, and nothing changes until someone takes it.
 7. **The steps are recorded.** What went live names each step, the time it took, and the time that each table took.
 
 ## Consequences
@@ -29,7 +29,7 @@ A try also ended at the first thing that was wrong. Someone who had two good mod
 - Models that belong together are reviewed and undone together.
 - A change can be larger to review. The page therefore shows one model at a time, and says for each what the try found.
 - An approval covers all models of the change. Adding or leaving out a model needs a new approval, as any edit does.
-- A new model that another model reads by now cannot be undone first. Phlo names what reads it, and writes nothing.
+- A new model that another model reads by now cannot be undone first. phlo names what reads it, and writes nothing.
 
 ## Alternatives considered
 

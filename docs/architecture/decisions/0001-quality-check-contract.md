@@ -8,7 +8,7 @@ Accepted
 
 ## Context
 
-Phlo produces quality signals from multiple sources (Pandera validation, dbt tests, and custom checks).
+phlo produces quality signals from multiple sources (Pandera validation, dbt tests, and custom checks).
 Observability surfaces (Dagster UI, GraphQL consumers, and Observatory) need a consistent way to:
 
 - Identify checks across runs and assets.

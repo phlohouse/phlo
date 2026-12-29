@@ -31,7 +31,7 @@ def test_superset_database_name_is_configurable(monkeypatch) -> None:
 
 
 def test_superset_database_name_uses_query_engine_metadata(monkeypatch) -> None:
-    """Database name should fall back to query-engine catalog metadata."""
+    """Database name should fall back to query-engine catalogue metadata."""
     monkeypatch.delenv("SUPERSET_DATABASE_NAME", raising=False)
     monkeypatch.delenv("SUPERSET_QUERY_ENGINE", raising=False)
     monkeypatch.setattr(hooks, "discover_capabilities", lambda: None)

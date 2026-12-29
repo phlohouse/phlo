@@ -15,7 +15,7 @@ dependencies = [
     "click>=8.3.0",
     "rich>=14.2.0",
 ]
-description = "Quality checks and schema utilities for Phlo"
+description = "Quality checks and schema utilities for phlo"
 name = "phlo-pandera"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -24,7 +24,7 @@ version = "0.18.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.cli"]
 pandera = "phlo_pandera.cli_plugin:PanderaCliPlugin"
@@ -46,7 +46,7 @@ trino = ["phlo-trino>=0.1.0"]
 
 [project.readme]
 content-type = "text/plain"
-text = "Quality checks and Pandera utilities for Phlo."
+text = "Quality checks and Pandera utilities for phlo."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

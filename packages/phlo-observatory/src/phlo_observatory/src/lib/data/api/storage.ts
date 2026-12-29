@@ -50,7 +50,7 @@ const storageSchema = z.object({
   home: z
     .object({ place: z.string(), url: z.string(), in_project: z.boolean() })
     .nullable(),
-  // Where the lake's catalogue is when a service keeps it, or null when no service can.
+  // Where the lakehouse's catalogue is when a service keeps it, or null when no service can.
   catalogue: z
     .object({
       service: z.string().nullable(),

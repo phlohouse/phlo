@@ -43,7 +43,7 @@ class TrinoSettings(BaseConfig):
 
     trino_port: int = Field(default=10005, description="Trino HTTP port")
     trino_host: str = Field(default="trino", description="Trino service hostname")
-    trino_catalog: str = Field(default="iceberg", description="Trino catalog name for Iceberg")
+    trino_catalog: str = Field(default="iceberg", description="Trino catalogue name for Iceberg")
     trino_default_ref: str = Field(
         default="main",
         description="The branch that Trino reads.",
@@ -56,7 +56,7 @@ class TrinoSettings(BaseConfig):
     )
     trino_user: str | None = Field(
         default=None,
-        description="The user that Phlo signs in to Trino as. In the stack, Dagster and phlo-api have their own: DAGSTER_TRINO_USER and PHLO_API_TRINO_USER.",
+        description="The user that phlo signs in to Trino as. In the stack, Dagster and phlo-api have their own: DAGSTER_TRINO_USER and PHLO_API_TRINO_USER.",
     )
     trino_password: SecretStr | None = Field(default=None, description="Password of TRINO_USER.")
     trino_admin_password: SecretStr | None = Field(

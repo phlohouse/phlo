@@ -1,7 +1,7 @@
-"""Exercise merge publication and rollback against a real local Iceberg catalog.
+"""Exercise merge publication and rollback against a real local Iceberg catalogue.
 
 SQLite metadata and filesystem data need no external services. Readers reload
-the catalog at commit boundaries rather than inspecting staged table metadata.
+the catalogue at commit boundaries rather than inspecting staged table metadata.
 """
 
 from contextlib import contextmanager

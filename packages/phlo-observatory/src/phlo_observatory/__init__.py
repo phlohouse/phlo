@@ -1,6 +1,6 @@
-"""Phlo Observatory UI package.
+"""Observatory UI package.
 
-The Observatory is Phlo's web-based UI for data observability, lineage visualization,
+The Observatory is phlo's web-based UI for data observability, lineage visualization,
 and system monitoring. This package provides the core infrastructure for the
 Observatory web interface, including extension discovery, settings management,
 and service orchestration.

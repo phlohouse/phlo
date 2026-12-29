@@ -1,6 +1,6 @@
 """Pipeline Scaffolding.
 
-Generates Phlo pipeline files from templates for DLT-based ingestion.
+Generates phlo pipeline files from templates for DLT-based ingestion.
 This module provides the scaffolding logic used by the CLI to create
 initial file structures for new data pipelines.
 

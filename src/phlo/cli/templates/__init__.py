@@ -1,4 +1,4 @@
-"""Public API for discovering and rendering Phlo project templates.
+"""Public API for discovering and rendering phlo project templates.
 
 Re-exports template models and the registry lookup/list functions as the
 package's stable surface.

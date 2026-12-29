@@ -4,7 +4,7 @@
 
 Accepted (2026-12-02). Supersedes sections 3, 4 and 5 of [ADR 0049](0049-v1-continuity-and-upgrade-contract.md).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 

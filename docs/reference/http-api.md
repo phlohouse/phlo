@@ -84,7 +84,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 
 | Request | What it does |
 | --- | --- |
-| `GET /api/v1/assets` | List the assets: tables, files and models that Phlo builds. |
+| `GET /api/v1/assets` | List the assets: tables, files and models that phlo builds. |
 | `GET /api/v1/assets/{asset_id}` | Describe one asset: owner, columns, state and latest run. |
 | `POST /api/v1/assets/{asset_id}/audits` | Propose a new quality check as a change to review. Nothing is installed. |
 | `GET /api/v1/assets/{asset_id}/audits/{proposal_id}` | Read a proposed quality check. |
@@ -199,7 +199,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `POST /api/v1/changes/{change_id}/throw-away` | Close it without putting it live. Nothing in the project moves. |
 | `DELETE /api/v1/changes/{change_id}/tries/{name}` | Delete a try's copy before its seven days are over. |
 | `GET /api/v1/changes/{change_id}/tries/{name}/rows` | Some rows of one table that a try made different. |
-| `POST /api/v1/changes/{change_id}/try` | Build it and what depends on it in a copy of the lake, and compare with live. |
+| `POST /api/v1/changes/{change_id}/try` | Build it and what depends on it in a copy of the lakehouse, and compare with live. |
 | `POST /api/v1/changes/{change_id}/undo` | Write back what the files said before, and build the tables again. |
 
 ### config
@@ -487,7 +487,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 
 | Request | What it does |
 | --- | --- |
-| `GET /api/v1/operations` | List the operations that Phlo recorded, such as maintenance and publishing, newest first. |
+| `GET /api/v1/operations` | List the operations that phlo recorded, such as maintenance and publishing, newest first. |
 | `GET /api/v1/operations/{operation_id}/agent-context` | Collect what a coding agent needs to look into one operation. |
 
 ### overview
@@ -554,7 +554,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `GET /api/v1/query/catalog/details` | Columns with comments, the definition, and the size and snapshot the engine knows. |
 | `GET /api/v1/query/catalog/objects` | Browse the databases, schemas and tables one level at a time. |
 | `GET /api/v1/query/catalog/sample` | Read the first rows of a table or view. |
-| `GET /api/v1/query/catalog/search` | Find schemas, tables, views and columns by name across the whole catalog. |
+| `GET /api/v1/query/catalog/search` | Find schemas, tables, views and columns by name across the whole catalogue. |
 | `GET /api/v1/query/engines` | Name the engine that runs the queries, and what it can do. |
 | `GET /api/v1/query/refs` | Name the branch that queries read. |
 
@@ -662,10 +662,10 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 
 | Request | What it does |
 | --- | --- |
-| `GET /api/v1/staging/promotions` | List the promotions from staging to production. |
-| `POST /api/v1/staging/promotions` | Promote what is in staging to production. |
-| `GET /api/v1/staging/promotions/candidate` | Say what would be promoted from staging. |
-| `POST /api/v1/staging/promotions/candidate/checks` | Run the checks on what would be promoted. |
+| `GET /api/v1/staging/promotions` | List what went live from staging. |
+| `POST /api/v1/staging/promotions` | Put what is in staging live. |
+| `GET /api/v1/staging/promotions/candidate` | Say what would go live from staging. |
+| `POST /api/v1/staging/promotions/candidate/checks` | Run the checks on what would go live. |
 | `POST /api/v1/staging/resync` | Bring staging back in line with production. |
 
 ### table-lists
@@ -732,8 +732,8 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 
 | Request | What it does |
 | --- | --- |
-| `GET /api/v1/wap/runs` | List the runs that check rows on a branch before they are published. |
-| `POST /api/v1/wap/runs/{logical_run_id}/approval` | Approve or reject the candidate a held WAP run is waiting on. |
+| `GET /api/v1/wap/runs` | List the runs that check rows on a private copy before they go live. |
+| `POST /api/v1/wap/runs/{logical_run_id}/approval` | Approve or reject the private copy a held WAP run is waiting on. |
 
 ### work
 

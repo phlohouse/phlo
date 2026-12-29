@@ -354,7 +354,7 @@ async def _runs(request: Request, env: Environment) -> WapRunPage:
 
 @router.get("/wap/runs", response_model=WapRunPage)
 async def v1_wap_runs(request: Request, env: Environment = Query()) -> WapRunPage:
-    """List the runs that check rows on a branch before they are published."""
+    """List the runs that check rows on a private copy before they go live."""
     require_scope(request, "lakehouse:read")
     return await _runs(request, env)
 
@@ -367,7 +367,7 @@ async def v1_wap_approval(
     env: Environment = Query(),
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> WapApprovalResult:
-    """Approve or reject the candidate a held WAP run is waiting on.
+    """Approve or reject the private copy a held WAP run is waiting on.
 
     The run must be one of this environment's verified WAP runs, and
     ``candidate`` must be what the run waits on now, so a decision never lands

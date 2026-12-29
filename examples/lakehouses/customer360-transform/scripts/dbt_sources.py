@@ -1,6 +1,6 @@
 """Derive ingestion asset bindings from a dbt project's source metadata.
 
-Phlo Transform resolves sources to physical relations; Phlo orchestrators also
+phlo-transform resolves sources to physical relations; phlo orchestrators also
 need the asset that produces each relation so the ingestion -> transform edge
 survives a provider switch. dbt source metadata already records that binding
 (``meta.phlo_asset_key``), so the migration script carries it into the native

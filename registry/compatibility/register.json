@@ -222,7 +222,7 @@
       "subject": "phlo plugin info",
       "change": "removed",
       "removed_in": "0.21.0",
-      "replacement": "phlo plugin inspect",
+      "replacement": "phlo packages inspect",
       "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so CLI commands were renamed outright to one name per concept (one verb for listing, `inspect` for one item's details), with no aliases.",
       "without_deprecation": true
     },
@@ -627,7 +627,7 @@
       "subject": "phlo.transform",
       "change": "removed",
       "removed_in": "0.21.0",
-      "replacement": "A .sql model for Phlo Transform or dbt",
+      "replacement": "A .sql model for phlo-transform or dbt",
       "decision": "phlo.transform.sql reported success without running its SQL, so no working use of it exists. Pre-1.0 with no users outside the maintainer, so it went outright.",
       "without_deprecation": true
     },
@@ -761,7 +761,7 @@
       "surface": "cli",
       "subject": "phlo authz plan --backend",
       "change": "changed",
-      "replacement": "Give a backend that Phlo knows; the error lists them.",
+      "replacement": "Give a backend that phlo knows; the error lists them.",
       "decision": "An unknown name was accepted and then did nothing. Pre-1.0 with no users outside the maintainer, so it is refused outright.",
       "without_deprecation": true,
       "changed_in": "0.21.0"
@@ -770,7 +770,7 @@
       "surface": "cli",
       "subject": "phlo authz sync --backend",
       "change": "changed",
-      "replacement": "Give a backend that Phlo knows; the error lists them.",
+      "replacement": "Give a backend that phlo knows; the error lists them.",
       "decision": "An unknown name was accepted and then did nothing. Pre-1.0 with no users outside the maintainer, so it is refused outright.",
       "without_deprecation": true,
       "changed_in": "0.21.0"
@@ -779,7 +779,7 @@
       "surface": "cli",
       "subject": "phlo authz verify --backend",
       "change": "changed",
-      "replacement": "Give a backend that Phlo knows; the error lists them.",
+      "replacement": "Give a backend that phlo knows; the error lists them.",
       "decision": "An unknown name was accepted and then did nothing. Pre-1.0 with no users outside the maintainer, so it is refused outright.",
       "without_deprecation": true,
       "changed_in": "0.21.0"
@@ -962,6 +962,87 @@
       "removed_in": "0.21.0",
       "replacement": "POST /api/v1/authoring/pipelines/validate",
       "decision": "ADR 0223 (2026-12-29): one folder for each domain and one word for each thing. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases. `phlo migrate domains` moves a project.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo plugin list",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo packages list",
+      "decision": "ADR 0224 (2026-12-29): one word for each part of the running system. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo plugin search",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo packages search",
+      "decision": "ADR 0224 (2026-12-29): one word for each part of the running system. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo plugin inspect",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo packages inspect",
+      "decision": "ADR 0224 (2026-12-29): one word for each part of the running system. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo plugin install",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo packages install",
+      "decision": "ADR 0224 (2026-12-29): one word for each part of the running system. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo plugin update",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo packages update",
+      "decision": "ADR 0224 (2026-12-29): one word for each part of the running system. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo wap approve --candidate",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo wap approve --copy",
+      "decision": "ADR 0224 (2026-12-29): one word for each part of the running system. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo wap reject --candidate",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo wap reject --copy",
+      "decision": "ADR 0224 (2026-12-29): one word for each part of the running system. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo wap settle --published",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo wap settle --live",
+      "decision": "ADR 0224 (2026-12-29): one word for each part of the running system. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo wap settle --not-published",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo wap settle --not-live",
+      "decision": "ADR 0224 (2026-12-29): one word for each part of the running system. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases.",
       "without_deprecation": true
     }
   ]

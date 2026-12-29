@@ -1,6 +1,6 @@
 # phlo-pandera
 
-Data quality checks and validation for Phlo.
+Data quality checks and validation for phlo.
 
 ## Description
 
@@ -11,7 +11,7 @@ Define and execute data quality checks using the `@phlo.quality.pandera` decorat
 ```bash
 uv add phlo-pandera
 # or
-phlo plugin install pandera
+phlo packages install pandera
 ```
 
 ## Configuration

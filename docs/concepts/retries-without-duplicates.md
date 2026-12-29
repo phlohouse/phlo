@@ -37,7 +37,7 @@ Two more things help:
 - **A key.** Something that identifies each row and never changes, such as an order number.
 - **The date as input.** A load that asks for "yesterday" gives something else tomorrow. A load that is told `2025-01-15` does not.
 
-## How Phlo does it
+## How phlo does it
 
 `unique_key` is required on every ingestion asset. By default, a row with a key that is already there replaces the old row, and other rows are added. The write is [one commit](transactions-and-concurrent-writes.md), so a run that fails halfway leaves nothing behind.
 
@@ -60,7 +60,7 @@ SQL models are built again from their sources, so they are safe too. Exports go 
 
 ## Automatic retries
 
-Phlo tries again by itself when the cause is probably temporary: a timeout, a refused connection, an error from the server at the other end. It does not try again when the same input would fail in the same way, such as a row that breaks the schema. Set `max_retries` and `retry_delay_seconds` to change how often.
+phlo tries again by itself when the cause is probably temporary: a timeout, a refused connection, an error from the server at the other end. It does not try again when the same input would fail in the same way, such as a row that breaks the schema. Set `max_retries` and `retry_delay_seconds` to change how often.
 
 ## Further reading
 

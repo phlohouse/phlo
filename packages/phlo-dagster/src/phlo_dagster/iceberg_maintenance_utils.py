@@ -1,7 +1,7 @@
 """Shared utilities for Iceberg table maintenance operations.
 
 MaintenanceConfig models the maintenance parameters; the remaining helpers
-build telemetry tags, list catalog tables, and resolve the configured
+build telemetry tags, list catalogue tables, and resolve the configured
 durable journal. Callers resolve ``table_store:iceberg`` at runtime rather
 than importing a concrete provider package.
 """
@@ -360,7 +360,7 @@ def list_tables(namespace: str, ref: str) -> list[str]:
 
 
 def list_namespaces(ref: str) -> list[str]:
-    """List catalog namespaces for a Nessie reference.
+    """List catalogue namespaces for a Nessie reference.
 
     Log failures and return an empty list rather than raising.
     """

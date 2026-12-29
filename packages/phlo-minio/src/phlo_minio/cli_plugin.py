@@ -1,7 +1,7 @@
 """MinIO CLI plugin registration.
 
 Declares the plugin-neutral CLI command plugin that exposes the minio
-command group to the Phlo CLI.
+command group to the phlo CLI.
 
 Loaded through the phlo plugin entry-point mechanism at startup rather than
 imported directly.

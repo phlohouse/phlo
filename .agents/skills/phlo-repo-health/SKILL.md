@@ -1,6 +1,6 @@
 ---
 name: phlo-repo-health
-description: Audit Phlo main for grounded maintenance findings and deliver at most one issue or draft pull request. Use in a scheduled maintenance run after phlo-upstream-sync.
+description: Audit phlo main for grounded maintenance findings and deliver at most one issue or draft pull request. Use in a scheduled maintenance run after phlo-upstream-sync.
 ---
 
 # Repository health

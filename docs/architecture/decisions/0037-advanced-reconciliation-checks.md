@@ -6,7 +6,7 @@
 
 ## Context
 
-Phlo currently ships reconciliation checks that compare row counts and aggregates between source
+phlo currently ships reconciliation checks that compare row counts and aggregates between source
 and target tables. These catch bulk loss or aggregation drift, but they do not detect silent
 row-level mismatches when counts and aggregates still align (for example, incorrect values for a
 subset of rows). Users can build checksum comparisons with ad-hoc SQL, but this is repetitive and

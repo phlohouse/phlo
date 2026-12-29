@@ -17,6 +17,6 @@ AlloyServicePlugin = service_plugin_class(
     version="0.1.0",
     plugin_api=">=1.0,<2",
     description="Grafana Alloy for log collection and shipping to Loki",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["observability", "logs", "agent"],
 )

@@ -6,7 +6,7 @@ Accepted (back-filled 2026-12-24).
 
 - Original decision: October 2026
 - Evidence: issue [#1035](https://github.com/phlohouse/phlo/issues/1035); the plan `docs/architecture/unified-api-phase-0.md` in [`363d07a0`](https://github.com/phlohouse/phlo/commit/363d07a08cd7439aeae585ae4131be06bb289e69) (2026-10-04); [#1040](https://github.com/phlohouse/phlo/pull/1040) to [#1051](https://github.com/phlohouse/phlo/pull/1051) (2026-10-04); [#1236](https://github.com/phlohouse/phlo/pull/1236) (2026-10-31, agents); [#1433](https://github.com/phlohouse/phlo/pull/1433) (2026-12-08, old routes removed); [#1694](https://github.com/phlohouse/phlo/pull/1694) (2026-12-23)
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 

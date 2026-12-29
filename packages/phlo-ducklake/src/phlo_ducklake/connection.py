@@ -1,11 +1,11 @@
 """Open DuckDB connections with the project's DuckLake attached.
 
-Every operation attaches the lake for itself and detaches it afterwards, so a
-Dagster run, the API and a person at the CLI never hold the lake open between
+Every operation attaches the lakehouse for itself and detaches it afterwards, so a
+Dagster run, the API and a person at the CLI never hold the lakehouse open between
 operations. The DuckDB underneath is kept for the next operation: loading its
 extensions takes longer than most writes, and keeps every other thread waiting.
 The catalogue keeps paths relative to the data directory, and each attach names
-the data directory this process sees, so the same lake opens from the host and
+the data directory this process sees, so the same lakehouse opens from the host and
 from inside the stack's containers.
 """
 
@@ -221,7 +221,7 @@ def attach_catalogue(
 def lake_attachment(
     settings: DuckLakeSettings | None = None, *, read_only: bool = False
 ) -> EngineAttachment:
-    """Return how DuckDB attaches this project's lake."""
+    """Return how DuckDB attaches this project's lakehouse."""
     settings = (settings or get_settings()).for_one_attach()
     settings.refuse_data_left_on_disk()
     # Paths are stored relative to the data directory; the directory this
@@ -239,7 +239,7 @@ def lake_attachment(
         extensions=settings.extensions(),
         settings=settings.engine_settings(),
         secrets=(secret,) if secret else (),
-        # An engine locked away from other files and URLs still reads the lake's own.
+        # An engine locked away from other files and URLs still reads the lakehouse's own.
         locations=(settings.data_path(),),
         path_is_secret=settings.catalog_has_password(),
         turn=(lambda: _turns.take(read_only=read_only))
@@ -269,7 +269,7 @@ def new_connection(extension_directory: str) -> duckdb.DuckDBPyConnection:
     )
 
 
-# What a borrower can leave in the DuckDB itself, outside the lake and its own session.
+# What a borrower can leave in the DuckDB itself, outside the lakehouse and its own session.
 # Not macros: they hold no data, and listing functions takes longer than all of this.
 # MotherDuck adds a database about itself, and lists the secrets that are kept there.
 _LEFTOVERS = """
@@ -294,7 +294,7 @@ class _Engine:
 
     root: duckdb.DuckDBPyConnection
     ready: bool = False
-    # As they are once the lake was attached: the first attach can add some of its own.
+    # As they are once the lakehouse was attached: the first attach can add some of its own.
     settings: dict[str, str | None] = field(default_factory=dict)
 
     def unchanged(self) -> bool:
@@ -314,13 +314,13 @@ class _Engine:
         return dict(self.root.execute("SELECT name, value FROM duckdb_settings()").fetchall())
 
     def attach(self, attachment: EngineAttachment) -> None:
-        """Attach the lake to an engine that is ready."""
+        """Attach the lakehouse to an engine that is ready."""
         attach(self.root, attachment)
         if not self.settings:
             self.settings = self.read_settings()
 
     def detach(self, attachment: EngineAttachment) -> bool:
-        """Let go of the lake; return whether that worked.
+        """Let go of the lakehouse; return whether that worked.
 
         The operation is already done, so trouble here must not fail it: a
         write reported as failed would be written again.
@@ -381,7 +381,7 @@ def _borrowed(
 
     The session's temporary tables and registered data go with it. An engine
     whose operation raised is closed, whatever state it was left in. Only what
-    needs the lake happens during its turn, not starting or checking an engine.
+    needs the lakehouse happens during its turn, not starting or checking an engine.
     """
     engine, idle = _take_engine(extension_directory, attachment)
     reusable = False
@@ -402,7 +402,7 @@ def _borrowed(
 
 @dataclass(eq=False)
 class _Shared:
-    """An engine that everyone who reads the same lake at the same time uses together.
+    """An engine that everyone who reads the same lakehouse at the same time uses together.
 
     An engine each would take about 8 MB and 19 threads, and longer to start
     than most reads: a page of Observatory that reads many tables at once would
@@ -483,7 +483,7 @@ def _leave(shared: _Shared, *, spoiled: bool) -> bool:
         shared.readers -= 1
         shared.spoiled = shared.spoiled or spoiled
         last = shared.readers == 0
-        # Nobody joins an engine that is spoiled or about to let go of the lake.
+        # Nobody joins an engine that is spoiled or about to let go of the lakehouse.
         if (last or shared.spoiled) and shared in _shared:
             _shared.remove(shared)
         return last
@@ -495,7 +495,7 @@ def _reading(
 ) -> Generator[duckdb.DuckDBPyConnection, None, None]:
     """Yield a session that reads ``attachment``, in one engine with whoever else reads it now.
 
-    Each reader has its own turn, and the last one to leave lets go of the lake
+    Each reader has its own turn, and the last one to leave lets go of the lakehouse
     before its turn is over, so a writer never finds it open. An engine that
     raised for one reader serves the others to the end, and is closed then.
     """
@@ -509,7 +509,7 @@ def _reading(
                 yield session
                 spoiled = False
             except LookupError:
-                # The lake has no such table, which is an answer.
+                # The lakehouse has no such table, which is an answer.
                 spoiled = False
                 raise
             finally:
@@ -524,12 +524,12 @@ def _reading(
 
 
 class _Turns:
-    """Let one writer, or any number of readers, open the lake at a time.
+    """Let one writer, or any number of readers, open the lakehouse at a time.
 
     They go in the order they came, so neither kind can keep the other waiting
     for ever.
 
-    A thread that has the lake open opens it again without waiting: cleaning up
+    A thread that has the lakehouse open opens it again without waiting: cleaning up
     a private copy does so inside another write.
     """
 
@@ -596,16 +596,16 @@ if hasattr(os, "register_at_fork"):
     os.register_at_fork(after_in_child=_forget_parent_locks)
 
 
-# What DuckLake says when a read-only ATTACH finds a catalogue without a lake in it.
+# What DuckLake says when a read-only ATTACH finds a catalogue without a lakehouse in it.
 _NO_LAKE_YET = "creating a new ducklake is explicitly disabled"
-# The lakes this process has seen: once made, a lake is not checked again.
+# The lakehouses this process has seen: once made, a lakehouse is not checked again.
 _made: set[tuple[str, str]] = set()
 
 
 def make_lake_if_missing(settings: DuckLakeSettings) -> None:
-    """Create the empty lake when nothing has written to this project yet.
+    """Create the empty lakehouse when nothing has written to this project yet.
 
-    A read-only ATTACH refuses a lake that is not there, so the first read of a
+    A read-only ATTACH refuses a lakehouse that is not there, so the first read of a
     fresh project makes it, as the first write would. Without this, everything
     that only reads fails until something is loaded.
     """
@@ -632,7 +632,7 @@ def make_lake_if_missing(settings: DuckLakeSettings) -> None:
 def lake_connection(
     settings: DuckLakeSettings | None = None, *, read_only: bool = False
 ) -> Generator[duckdb.DuckDBPyConnection, None, None]:
-    """Yield a connection with the lake attached; let go of the lake afterwards.
+    """Yield a connection with the lakehouse attached; let go of the lakehouse afterwards.
 
     With a catalogue that is a file, one writer or several readers of this process
     have it at a time; the others wait here.

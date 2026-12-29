@@ -55,7 +55,7 @@ def stopped_elsewhere() -> None:
 
 
 def refuse_timeout_without_wap(timeout: float | None) -> None:
-    """Without Write-Audit-Publish nothing waits for a publication, so a limit on it says nothing."""
+    """Without write-audit-publish nothing waits for a publication, so a limit on it says nothing."""
     from phlo.config.project import load_wap_config
 
     if timeout is not None and not load_wap_config().enabled:
@@ -182,7 +182,7 @@ def backfill_command(
     @click.option(
         "--timeout",
         type=click.FloatRange(min=1),
-        help="With Write-Audit-Publish, seconds to wait for publication",
+        help="With write-audit-publish, seconds to wait until the data is live",
     )
     @click.option("--dry-run", is_flag=True, help="Show what would run without running it")
     @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")

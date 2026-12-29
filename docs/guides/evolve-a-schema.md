@@ -1,25 +1,25 @@
 # Evolve a schema
 
-When your data gains, loses or renames a column, two things have to change: the schema file in your project, and the table. You edit the schema file. Phlo shows how the table differs and changes it when you say so.
+When your data gains, loses or renames a column, two things have to change: the schema file in your project, and the table. You edit the schema file. phlo shows how the table differs and changes it when you say so.
 
 You need a project and a table. If the project has services, they have to run. This works for tables in Iceberg, DuckLake, ClickHouse and Delta, so on a lake, a puddle and a pond alike. The examples add and then rename a column of `raw.events`, whose schema is `EventsSchema` in `domains/csv/schemas.py`. Put your own names in their place.
 
 ## Know which changes are safe
 
-| Change | What Phlo does |
+| Change | What phlo does |
 | --- | --- |
 | Add a column that may be null | Adds it. Old rows read null. |
 | Rename a column | Renames it and keeps the values, if you name both columns with `--rename`. |
 | Accept nulls in a column | Changes the column. |
 | Widen a number, such as 32-bit to 64-bit, or a decimal to more digits | Changes the type. |
-| Drop a column | Warns, then drops it. Old values stay readable through earlier snapshots until those expire. ClickHouse has no snapshots, so there Phlo asks for approval. |
+| Drop a column | Warns, then drops it. Old values stay readable through earlier snapshots until those expire. ClickHouse has no snapshots, so there phlo asks for approval. |
 | Stop accepting nulls | Asks for approval. Refused while the column holds nulls. |
 | Change to another type, such as number to text | Refused, also with approval. Add a new column instead. |
 | Add a column that may not be null | Asks for approval. Refused while the table has rows, because they hold no value for it. |
 
 A change applies completely or not at all. ClickHouse renames first and makes the other changes after that, so there a failure can leave only the renames.
 
-On Delta, Phlo can add a column that may be null. It shows other changes but does not make them.
+On Delta, phlo can add a column that may be null. It shows other changes but does not make them.
 
 ## 1. Edit the schema
 
@@ -67,14 +67,14 @@ The first command changes the table. The run uses the edited schema, and proves 
 
 ## Rename a column
 
-Rename the field in the schema, for example from `source` to `origin`. On its own, that looks to Phlo like one column dropped and another added, and the plan says so:
+Rename the field in the schema, for example from `source` to `origin`. On its own, that looks to phlo like one column dropped and another added, and the plan says so:
 
 ```text
 │ origin │ add    │        │ string │ safe           │
 │ source │ drop   │ string │        │ warning        │
 ```
 
-Applied like that, the old values would be lost. Tell Phlo that it is a rename:
+Applied like that, the old values would be lost. Tell phlo that it is a rename:
 
 ```bash
 uv run phlo migrate schema plan raw.events --rename source=origin
@@ -105,7 +105,7 @@ renames:
 
 ## Change a type
 
-Phlo changes a type only when every value stays the same:
+phlo changes a type only when every value stays the same:
 
 | Table store | What can change |
 | --- | --- |
@@ -134,5 +134,5 @@ The steps above are for changes that you decide. When a source adds a column by 
 ## Related
 
 - [Schema changes and contracts](../concepts/schema-changes-and-contracts.md) explains why the two descriptions are kept apart.
-- [Manage catalog branches and migrations](manage-catalog-branches-and-migrations.md) to try a change on a branch first.
+- [Manage catalogue branches and migrations](manage-catalog-branches-and-migrations.md) to try a change on a branch first.
 - [Errors](troubleshoot-errors.md) for schema and table error codes.

@@ -14,7 +14,7 @@ State vocabulary (ADR 0047, decision 4):
   passed.
 - ``not_applicable``: the selected stack genuinely does not use this component.
 - ``not_enabled``: hardening the project has not turned on (sign-in, TLS,
-  signed audit, an RBAC policy, separate workload identities). Phlo never
+  signed audit, an RBAC policy, separate workload identities). phlo never
   decides these for the user, so an option left off passes with a warning;
   once the project turns it on, it is checked and fails closed.
 
@@ -318,7 +318,7 @@ def _project_config(project_root: Path) -> dict[str, Any]:
 
 
 def load_effective_environment(phlo_dir: Path, project_root: Path) -> dict[str, str]:
-    """Return the effective environment with standard Phlo precedence.
+    """Return the effective environment with standard phlo precedence.
 
     Precedence, lowest to highest: legacy env files, overrides, secrets,
     ``phlo.yaml`` ``env:`` overrides, then the process environment.
@@ -510,7 +510,7 @@ def _compose_services(context: _CheckContext) -> dict[str, Mapping[str, Any]]:
 
 
 def _http_api_services(context: _CheckContext) -> dict[str, dict[str, str]]:
-    """Selected services that enforce Phlo HTTP authorization.
+    """Selected services that enforce phlo HTTP authorization.
 
     A service is one when its generated environment declares
     ``PHLO_AUTHORIZATION_MODE``; the service definition, not a name list here,
@@ -534,7 +534,7 @@ def _sign_in(context: _CheckContext) -> tuple[str, str]:
     """
     services = _http_api_services(context)
     if not services:
-        return "not_applicable", "no selected service serves the Phlo HTTP API"
+        return "not_applicable", "no selected service serves the phlo HTTP API"
     opt_out = _explicit_auth_opt_out(context)
     if opt_out:
         return "off", opt_out
@@ -546,7 +546,7 @@ def _sign_in_off_check(
 ) -> ProductionReadinessCheck:
     """Build the result for sign-in the user turned off."""
     message = (
-        f"WARNING: sign-in is off ({choice}); anyone who can reach the Phlo API "
+        f"WARNING: sign-in is off ({choice}); anyone who can reach the phlo API "
         "and web UIs uses them with admin rights"
     )
     logger.warning(

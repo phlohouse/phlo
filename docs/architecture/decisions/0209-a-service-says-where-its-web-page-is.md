@@ -4,7 +4,7 @@
 
 Accepted (2026-12-27).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to `service.yaml`, `phlo.connect`, the host helper, `/api/v1/services` and Observatory.
 
 ## Context

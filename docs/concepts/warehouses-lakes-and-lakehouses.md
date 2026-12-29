@@ -33,9 +33,9 @@ uv run phlo duckdb query "select count(*) from gold.fct_sales"
 
 The first says 5,508 and the second 723. The files are the same. Eight of them are older versions of the table, and only the table format knows that. Someone who just reads the folder gets a number that is more than seven times too high.
 
-## How Phlo does it
+## How phlo does it
 
-Phlo builds a lakehouse on your machine or your server. There are three sizes, and your code is the same on each:
+phlo builds a lakehouse on your machine or your server. There are three sizes, and your code is the same on each:
 
 | Stack | Files | Table format | Catalogue | Queries |
 | --- | --- | --- | --- | --- |
@@ -45,7 +45,7 @@ Phlo builds a lakehouse on your machine or your server. There are three sizes, a
 
 If you are not sure, start small. [One command](../guides/move-between-stacks.md) moves the tables to a bigger stack.
 
-You may already have a warehouse. Phlo can [copy tables out of it and back](../guides/connect-warehouses.md).
+You may already have a warehouse. phlo can [copy tables out of it and back](../guides/connect-warehouses.md).
 
 ## Which one do you need
 

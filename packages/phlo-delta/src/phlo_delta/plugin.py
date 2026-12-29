@@ -1,7 +1,7 @@
-"""Delta Lake plugin for Phlo resource provider system.
+"""Delta Lake plugin for phlo resource provider system.
 
 This module provides the DeltaResourceProvider plugin that integrates
-Delta Lake table storage capabilities into the Phlo framework.
+Delta Lake table storage capabilities into the phlo framework.
 
 Example:
     from phlo_delta.plugin import DeltaResourceProvider
@@ -35,7 +35,7 @@ class DeltaResourceProvider(ResourceProviderPlugin):
 
         return [SlingConnectionSpec(name="delta", provider=get_settings())]
 
-    """Resource provider plugin exposing Delta Lake access to Phlo.
+    """Resource provider plugin exposing Delta Lake access to phlo.
 
     Provides table storage, schema migration, and time travel capabilities
     through the plugin's capability specs.
@@ -53,7 +53,7 @@ class DeltaResourceProvider(ResourceProviderPlugin):
             name="delta",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="Delta Lake table-store resource for Phlo",
+            description="Delta Lake table-store resource for phlo",
             support=CapabilitySupport(
                 supports_snapshots=True,
                 supports_schema_evolution=True,

@@ -1,6 +1,6 @@
 # Configuration
 
-Every key you can put in `phlo.yaml`, and the files Phlo reads settings from. All of it is optional: a project made by `phlo init` works as it is.
+Every key you can put in `phlo.yaml`, and the files phlo reads settings from. All of it is optional: a project made by `phlo init` works as it is.
 
 After you change `phlo.yaml` in a project with services, run `uv run phlo services init` and then `uv run phlo services start`. A project without services reads the file each time you run a command.
 
@@ -14,7 +14,7 @@ uv run phlo settings set wap.enabled=true --check
 uv run phlo settings set wap.enabled=true
 ```
 
-`--check` says what would restart. Without it, Phlo writes the new value, keeps your comments, and restarts only the services that need it. If one does not start, the old settings come back. `phlo settings set wap.enabled=` goes back to the default.
+`--check` says what would restart. Without it, phlo writes the new value, keeps your comments, and restarts only the services that need it. If one does not start, the old settings come back. `phlo settings set wap.enabled=` goes back to the default.
 
 An administrator can also use SQL, on the Query page or in a notebook:
 
@@ -56,23 +56,23 @@ alerts:
 ```
 
 - Paths are inside the project and start at the folder of `phlo.yaml`. A link that leads out of the project is an error. `*` and `?` stand for any part of a name, and `**/` for any folders.
-- **A setting can be in one file only.** Phlo stops and names both files if it finds one twice. Parts of a block, such as two entries of `services`, can be in different files.
+- **A setting can be in one file only.** phlo stops and names both files if it finds one twice. Parts of a block, such as two entries of `services`, can be in different files.
 - An entry that finds no file is an error, so a wrong name does not go unnoticed. So is the same name twice in one block.
 - Only `phlo.yaml` can include files, and `format_version` stays there.
 
 `phlo settings set`, `phlo services add` and Observatory change a setting in the file that has it. New settings go to the file with the block they belong to, or else to `phlo.yaml`.
 
-Files in `access/tables/` need no `include`. They hold only the rules about [who sees what](access-policies.md). `phlo.toml` can be split in the same way: see [Transform with Phlo Transform](../guides/transform-with-phlo-transform.md#split-phlotoml).
+Files in `access/tables/` need no `include`. They hold only the rules about [who sees what](access-policies.md). `phlo.toml` can be split in the same way: see [Transform with phlo-transform](../guides/transform-with-phlo-transform.md#split-phlotoml).
 
 ## Find the key you need
 
 | To do this | Use | Guide |
 | --- | --- | --- |
 | Choose when a day starts, and whose clock schedules go by | [`timezone`](#project) | [Partitions and schedules](../concepts/assets-partitions-and-schedules.md#time-zone) |
-| Set an environment variable for Phlo | [`env`](#env) | |
+| Set an environment variable for phlo | [`env`](#env) | |
 | Choose which package does a job, such as running queries | [`capabilities`](#capabilities) | |
 | Change a service: its port, memory or image | [`services`](#services) | |
-| Change a file that Phlo generates for a service | `infrastructure.services.<name>.files` | [Change generated files](change-generated-files.md) |
+| Change a file that phlo generates for a service | `infrastructure.services.<name>.files` | [Change generated files](change-generated-files.md) |
 | Run services with Podman, or without containers | [`infrastructure`](#infrastructure) | [Choose your stack](../guides/choose-your-stack.md) |
 | Hold new data back until its checks pass | [`wap`](#wap) | [Write, audit, publish](write-audit-publish.md) |
 | Ask for a second person before a model changes | [`changes`](#changes) | [Change a model](../guides/change-a-model.md) |
@@ -87,7 +87,7 @@ Files in `access/tables/` need no `include`. They hold only the rules about [who
 | Encrypt traffic between services | [`tls`](#tls) | [Secure the stack](../guides/secure-the-stack.md) |
 | Make people sign in to run queries | [`query_auth`](#query_auth) | [Secure the stack](../guides/secure-the-stack.md) |
 | Hide columns, rows or tables from some people | `access_policies` | [Limit who sees what](access-policies.md) |
-| Keep Phlo from suggesting to hide a column | `not_personal_data` | [Find personal data](access-policies.md#find-personal-data) |
+| Keep phlo from suggesting to hide a column | `not_personal_data` | [Find personal data](access-policies.md#find-personal-data) |
 | Decide who may use the API and Observatory | [`authentication`](#authentication), [`api`](#api) | [Sign-in and permissions](auth-and-access.md) |
 | Stop long queries, or record every query | `trino` | [Trino limits and query log](trino-settings.md) |
 | Let a language model write SQL and drafts in Observatory | [`assistant`](#assistant) | [Ask phlo](../guides/ask-phlo.md) |
@@ -112,7 +112,7 @@ Files in `access/tables/` need no `include`. They hold only the rules about [who
 
 ### `env`
 
-Environment variables for Phlo, as names and values:
+Environment variables for phlo, as names and values:
 
 ```yaml
 env:
@@ -134,7 +134,7 @@ capabilities:
     query_engine: duckdb
 ```
 
-`phlo init` writes this for the stack you chose. See [Plugins and capabilities](../concepts/plugins-and-capabilities.md).
+`phlo init` writes this for the stack you chose. See [Packages and capabilities](../concepts/plugins-and-capabilities.md).
 
 ### `settings`
 
@@ -227,7 +227,7 @@ Without this block, passwords stay in the project. `uv run phlo secrets use open
 
 ### `schedules`
 
-What runs by itself, and what Phlo does when a run was missed. It works the same on Dagster, Airflow and DBOS. On a puddle, `uv run phlo worker` or a running `dbos-worker` service starts the runs.
+What runs by itself, and what phlo does when a run was missed. It works the same on Dagster, Airflow and DBOS. On a puddle, `uv run phlo worker` or a running `dbos-worker` service starts the runs.
 
 ```yaml
 schedules:
@@ -240,20 +240,20 @@ schedules:
 | `cron` | none | When every load, model and export runs that has no `cron` of its own, each after what it reads. Without it, only assets with a `cron` run by themselves. `cron="never"` on an asset keeps it out. To stop an asset completely, [turn it off](../concepts/assets-partitions-and-schedules.md#turn-an-asset-off). |
 | `catch_up_days` | `7` | How many days back a scheduled run looks for days that were missed, to load them too, also after you paused a schedule. `0` loads only the latest day. |
 | `late_after_hours` | `2` | How long after its scheduled time a table counts as late. A table with `freshness_hours` goes by those. `phlo status --stale` uses the same limits. |
-| `heartbeat` | none | A web address that Phlo requests every 5 minutes while schedules run. An outside service then tells you when the requests stop. |
+| `heartbeat` | none | A web address that phlo requests every 5 minutes while schedules run. An outside service then tells you when the requests stop. |
 | `tidy` | none | When to [tidy every table](../guides/maintain-a-table.md#tidy-on-a-schedule). To keep old versions for longer than 7 days, write `{cron: 0 4 * * 0, keep_days: 30}`. |
 
 Times are in the project's `timezone`.
 
 ### `wap`
 
-*Write, audit, publish*: new data goes to a branch that nobody reads, and is published once its checks pass.
+*Write, audit, publish*: new data goes to a private copy that nobody reads, and goes live once its checks pass.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `enabled` | `false` | Every materialise and backfill goes through a branch first. |
-| `require_approval` | `false` | A person must approve each run before it is published. Needs `enabled`. |
-| `require_candidate_bound_checks` | `false` | Publishes only if the checks ran on exactly the data that is waiting. Needs the `branch` strategy. |
+| `require_approval` | `false` | A person must approve each run before it goes live. Needs `enabled`. |
+| `require_candidate_bound_checks` | `false` | The run goes live only if the checks ran on exactly the data that is waiting. Needs the `branch` strategy. |
 | `strategy` | `branch` | `branch` uses Nessie branches. `snapshot` is for catalogues without branches, such as Polaris. |
 | `job_name` | `__ASSET_JOB` | The Dagster job that is launched. |
 | `repository_location_name` | the orchestrator's own | The code location to launch in. |
@@ -293,7 +293,7 @@ alerts: [observatory, "${SLACK_WEBHOOK_URL}"]
 
 ### `environments`
 
-The environments that Observatory can show and that you can promote code between.
+The environments that Observatory can show and that you can move tested code between.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -303,7 +303,7 @@ The environments that Observatory can show and that you can promote code between
 | `environments.<name>.service_health_urls` | none | Service names and the addresses that say whether they are well. |
 | `environments.<name>.preview` | none | `catalog`, `catalog_file` and `password_file`, to let people query it read-only. |
 | `default_environment` | none | The one that Observatory opens with. |
-| `promotion` | none | `source_environment` and `target_environment`. See [Promote code from staging](staging-promotions.md). |
+| `promotion` | none | `source_environment` and `target_environment`. See [Put tested code live from staging](staging-promotions.md). |
 
 Two environments cannot share a code location, a branch or a Compose project.
 
@@ -392,7 +392,7 @@ The bucket's keys never go in `phlo.yaml`. Store them as the secrets `BACKUP_REM
 
 ### `retention`
 
-Deletes old rows from tables that Phlo did not create. For a table that Phlo loads, use the `retention` argument of its loader instead.
+Deletes old rows from tables that phlo did not create. For a table that phlo loads, use the `retention` argument of its loader instead.
 
 ```yaml
 retention:
@@ -429,7 +429,7 @@ retention:
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `enabled` | `false` | Lets administrators open a shell on this computer from Observatory. It is the shell of the person who started Phlo. Observatory can turn it off, and can turn it on only while no other computer can open it. Anywhere else, use `uv run phlo settings set terminal.enabled=true`. It needs macOS or Linux, and the helper. |
+| `enabled` | `false` | Lets administrators open a shell on this computer from Observatory. It is the shell of the person who started phlo. Observatory can turn it off, and can turn it on only while no other computer can open it. Anywhere else, use `uv run phlo settings set terminal.enabled=true`. It needs macOS or Linux, and the helper. |
 
 ### `agents`
 
@@ -454,7 +454,7 @@ The language models that help in Observatory and [read texts in SQL](../guides/a
 | --- | --- | --- |
 | `enabled` | `false` | Turns on the drafts of descriptions, SQL, models and metrics, and **Ask phlo**, the chat, when a hosted model is there for it. |
 | `provider` | `own` | Who writes SQL and drafts: `own` for a server that speaks OpenAI's chat completions, such as Ollama, `openai`, `anthropic`, or one that another package adds. |
-| `address` | none | Where your own server is, as the computer that runs Phlo opens it, such as `http://localhost:11434/v1`. A hosted provider needs none. |
+| `address` | none | Where your own server is, as the computer that runs phlo opens it, such as `http://localhost:11434/v1`. A hosted provider needs none. |
 | `model` | none | The model that writes SQL and drafts. |
 | `chat_provider` | `provider`, when it is hosted | Who answers in the chat: a hosted provider, such as `openai` or `anthropic`. Without one, a server of your own gives you no chat. |
 | `chat_model` | same as `model` | The model that answers in the chat. Needed when `chat_provider` is not the same as `provider`. |
@@ -466,15 +466,15 @@ The language models that help in Observatory and [read texts in SQL](../guides/a
 | `show_errors` | `false` | Lets the model see the error of a failed run or query. |
 | `show_logs` | `false` | Lets the model see the last lines of a failed run's log. |
 | `monthly_limit` | `0` | The most tokens a month, read and written together. `0` means no limit. |
-| `keep_days` | `90` | Days that Phlo keeps chats and the record of what the model was sent. An answer of an `ai_` function goes when nothing has used it for as long. |
+| `keep_days` | `90` | Days that phlo keeps chats and the record of what the model was sent. An answer of an `ai_` function goes when nothing has used it for as long. |
 
-The key of `provider` is the project secret `PHLO_ASSISTANT_KEY`: `uv run phlo secrets set PHLO_ASSISTANT_KEY`. A different `chat_provider` has its own, `PHLO_ASSISTANT_CHAT_KEY`. Each key goes only to the provider that it is for. Phlo reads `assistant` again for each question, so nothing restarts when you change it.
+The key of `provider` is the project secret `PHLO_ASSISTANT_KEY`: `uv run phlo secrets set PHLO_ASSISTANT_KEY`. A different `chat_provider` has its own, `PHLO_ASSISTANT_CHAT_KEY`. Each key goes only to the provider that it is for. phlo reads `assistant` again for each question, so nothing restarts when you change it.
 
 ### `tls`
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `enabled` | `false` | Encrypts traffic to PostgreSQL, MinIO, Nessie and Trino, with certificates that Phlo makes in `.phlo/certs`. `uv run phlo services init --tls` sets it. |
+| `enabled` | `false` | Encrypts traffic to PostgreSQL, MinIO, Nessie and Trino, with certificates that phlo makes in `.phlo/certs`. `uv run phlo services init --tls` sets it. |
 
 ### `query_auth`
 
@@ -491,7 +491,7 @@ A user's password is made for you. The secret is called `QUERY_USER_<USER>_PASSW
 
 ## Where settings come from
 
-Besides `phlo.yaml`, Phlo reads environment variables. The same variable can be set in several places. The highest one in this list wins:
+Besides `phlo.yaml`, phlo reads environment variables. The same variable can be set in several places. The highest one in this list wins:
 
 1. The shell that you type the command in.
 2. The project's secrets: `.phlo/secrets/.env`, or `.phlo/secrets.sops.env` once you ran `phlo secrets encrypt`.
@@ -500,7 +500,7 @@ Besides `phlo.yaml`, Phlo reads environment variables. The same variable can be 
 5. The `env` block of `phlo.yaml`.
 6. The default in the code.
 
-Upper and lower case make no difference in a variable's name. A name that Phlo does not know is ignored. [All settings](settings.md) lists every variable with its default.
+Upper and lower case make no difference in a variable's name. A name that phlo does not know is ignored. [All settings](settings.md) lists every variable with its default.
 
 ## Tenant scope
 

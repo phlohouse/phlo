@@ -1,8 +1,8 @@
 # Plugin API
 
-The classes a Phlo plugin can use. [Write a plugin](../guides/write-a-plugin.md) builds one step by step, and [Plugins and capabilities](../concepts/plugins-and-capabilities.md) explains the idea. Use this page to look up a class or a method.
+The classes a phlo plugin can use. [Write a plugin](../guides/write-a-plugin.md) builds one step by step, and [Packages and capabilities](../concepts/plugins-and-capabilities.md) explains the idea. Use this page to look up a class or a method.
 
-A plugin is a Python class in a package. The package names the class in its `pyproject.toml`, and Phlo finds it there once the package is installed.
+A plugin is a Python class in a package. The package names the class in its `pyproject.toml`, and phlo finds it there once the package is installed.
 
 ## Choose a class
 
@@ -47,13 +47,13 @@ widget = "acme_widget.plugin:WidgetService"
 PluginMetadata(name="mydb", version="0.1.0", plugin_api=">=1.0,<2")
 ```
 
-A plugin without a range, or with one that leaves out the running version, is not loaded. Phlo says which plugin it is and gives both versions. The [stability policy](stability-policy.md) says when the version changes.
+A plugin without a range, or with one that leaves out the running version, is not loaded. phlo says which plugin it is and gives both versions. The [stability policy](stability-policy.md) says when the version changes.
 
 ### How plugins are loaded
 
 1. `PLUGINS_ENABLED=false` turns all plugins off.
 2. A name in `PLUGINS_BLACKLIST` is never loaded. If `PLUGINS_WHITELIST` has names, only those are loaded.
-3. Phlo imports the class, creates it without arguments, and checks that it has the right type.
+3. phlo imports the class, creates it without arguments, and checks that it has the right type.
 4. If two plugins have the same name, the later one replaces the earlier one.
 
 A plugin that fails is logged and left out, and the others still load. `uv run phlo plugin check` shows what is wrong.
@@ -119,7 +119,7 @@ class WidgetAssets(AssetProviderPlugin):
 
 ## Capabilities
 
-A *capability* is a job, such as storing tables. `ResourceProviderPlugin` says which jobs your package can do. Core Phlo asks for a job, never for a package by name, so your package works everywhere that the job is needed.
+A *capability* is a job, such as storing tables. `ResourceProviderPlugin` says which jobs your package can do. Core phlo asks for a job, never for a package by name, so your package works everywhere that the job is needed.
 
 ```python
 from phlo.capabilities import ObjectStoreSpec, ResourceSpec
@@ -175,7 +175,7 @@ Each method returns a list. Write only those that you need.
 
 What the provider object must be able to do is in [`phlo.capabilities.interfaces`](../../src/phlo/capabilities/interfaces.py). The values that these methods return are in [`phlo.capabilities.specs`](../../src/phlo/capabilities/specs.py).
 
-A package that brings a new kind of endpoint can also teach the tools that Phlo already knows to use it. Return a `ConnectClient` with the tool's name, such as `metabase`, and a `ClientRoute` for the endpoint's protocol. Phlo adds it to the ways that the tool has.
+A package that brings a new kind of endpoint can also teach the tools that phlo already knows to use it. Return a `ConnectClient` with the tool's name, such as `metabase`, and a `ClientRoute` for the endpoint's protocol. phlo adds it to the ways that the tool has.
 
 ### A language model
 
@@ -202,11 +202,11 @@ A package that keeps descriptions of tables in files of its own, as dbt does, ca
 
 `get_private_networks` adds a network through which people open Observatory with [`phlo share on`](../guides/share-a-puddle.md). Return a `PrivateNetworkSpec` with a provider. It says what this computer is called in the network and whose it is, passes paths of that address on to local ports, and says who sent a request. Any program on the computer can send headers, so the provider has to check them with the network itself, and raise `NotRecognisedError` when it cannot. The methods are in [`phlo.capabilities.private_networks`](../../src/phlo/capabilities/private_networks.py), and Tailscale in `phlo-core-plugins` is an example.
 
-A provider that also has the methods of `InstallsItself` works on a machine of [`phlo host add`](../guides/run-a-puddle-on-fly.md), which starts with nothing. `bring` installs the network's program there and runs it, `join` adds the machine to somebody's network by a link that they open, and `stop` ends the program. Phlo never calls them on a person's own computer.
+A provider that also has the methods of `InstallsItself` works on a machine of [`phlo host add`](../guides/run-a-puddle-on-fly.md), which starts with nothing. `bring` installs the network's program there and runs it, `join` adds the machine to somebody's network by a link that they open, and `stop` ends the program. phlo never calls them on a person's own computer.
 
 ### Which package is used
 
-If two installed packages can do the same job, Phlo chooses like this:
+If two installed packages can do the same job, phlo chooses like this:
 
 1. The one that the asset names in its own `capabilities`.
 2. The one in `PHLO_DEFAULT_CAPABILITIES`.
@@ -214,9 +214,9 @@ If two installed packages can do the same job, Phlo chooses like this:
 4. For storing files, the one whose service you turned on, or else MinIO.
 5. The only one that is installed.
 
-If this gives no answer, Phlo does not guess. The feature that needed it says what is missing.
+If this gives no answer, phlo does not guess. The feature that needed it says what is missing.
 
-Say honestly what your package can do: every spec has a `support` value for that, a `CapabilitySupport`. Phlo refuses an option that the package does not declare, before any data is touched.
+Say honestly what your package can do: every spec has a `support` value for that, a `CapabilitySupport`. phlo refuses an option that the package does not declare, before any data is touched.
 
 ### Store tables
 
@@ -233,7 +233,7 @@ A table store says which [load options](load-options.md) it can do:
 
 A table store that implements `TableSizeStore` is also on Observatory's Storage page and in [`phlo storage`](../guides/maintain-a-table.md): `list_table_names` names every table, `lake_size` says what they take up, and `join_small_files` joins the files of one.
 
-A table store can also do these jobs. Add the methods, and the feature works with your store. Without them, Phlo says that the store cannot do it:
+A table store can also do these jobs. Add the methods, and the feature works with your store. Without them, phlo says that the store cannot do it:
 
 | Class | Methods | Used for |
 | --- | --- | --- |
@@ -257,9 +257,9 @@ These are optional for a query engine:
 
 | Class | Methods | Used for |
 | --- | --- | --- |
-| `SessionQueryEngine` | `engine_session` | Tools that run SQL in their own process, such as Phlo Transform and notebooks. It says how to connect. |
+| `SessionQueryEngine` | `engine_session` | Tools that run SQL in their own process, such as phlo-transform and notebooks. It says how to connect. |
 | `RelationColumnsEngine` | `relation_columns` | Comparing the columns of two tables |
-| `PublishedViewRebinder` | `rebind_published_views` | Views that a [checked run](write-audit-publish.md) publishes. They then read the live tables, not the branch of the run. |
+| `PublishedViewRebinder` | `rebind_published_views` | Views that a [checked run](write-audit-publish.md) puts live. They then read the live tables, not the run's private copy. |
 
 ### Run people's queries safely
 
@@ -271,13 +271,13 @@ Observatory's Query page and notebooks run SQL that people type. The engine need
 | `validate(sql, scope)` | Refuses anything but one query that reads inside the scope. |
 | `run(...)` | Runs it, with a limit on rows, bytes and time. |
 
-If the project's engine has no such path, the page says so. Phlo does not use another engine instead.
+If the project's engine has no such path, the page says so. phlo does not use another engine instead.
 
 ### Protect tables in your query engine
 
 `get_access_policy_enforcers` says that your engine applies `access_policies`. The provider needs `validate(policies)`, which raises `ValueError` with the key for a mask or filter that your engine cannot run. Your service plugin writes the rules into the engine's own files with `generate_service_files`.
 
-- `surfaces` says where the rules apply and to whom: `readers` if Phlo tells the engine who reads, `listed_users` if the engine knows its users, or else `everyone` or `nobody`. Set `roles_hold=False` where a rule that names roles hides nothing. Observatory shows this under **Who can see it**.
+- `surfaces` says where the rules apply and to whom: `readers` if phlo tells the engine who reads, `listed_users` if the engine knows its users, or else `everyone` or `nobody`. Set `roles_hold=False` where a rule that names roles hides nothing. Observatory shows this under **Who can see it**.
 - `phlo.security.reader.current_reader()` says who reads now, with their names and roles. `policies.for_reader(reader)` gives the rules that count for them. If nobody is known, all of them count.
 - If your engine reads the rules from files, add `change_while_running(before, after)`. It returns a `PolicyChange` with the new files, the services that have to restart, and `notes` for whoever makes the change.
 - If your engine's own table preview applies the rules, set `previews_apply_access_policies = True`. Otherwise Observatory does not show a preview of a protected table.
@@ -307,9 +307,9 @@ Raise `LogStoreUnavailableError` if the tool cannot be reached, and `LogStoreRes
 | `regions`, `sizes` | What can be chosen, the default first. |
 | `private_variables` | Variables on the machine that only `before_sleep` needs, such as a token. |
 | `check(plan)`, `ready()` | Refuse a machine that cannot be made, or a computer that is not signed in. |
-| `price(plan)` | What it costs, in sentences. Phlo shows them before it asks. |
+| `price(plan)` | What it costs, in sentences. phlo shows them before it asks. |
 | `create(plan, boot, progress)` | Make what is missing. The machine starts with the files and the command in `boot`, keeps `boot.disk`, and cannot be reached from the internet. |
-| `taken(plan)` | Whether something has the plan's name there already. Phlo then refuses to make a new machine under it. |
+| `taken(plan)` | Whether something has the plan's name there already. phlo then refuses to make a new machine under it. |
 | `resize`, `remove`, `state`, `wake` | Change it, delete it, say how it is, start it. |
 | `command(plan, command, terminal=...)` | What to run on this computer to run `command` there. |
 | `before_sleep(plan, wake_at)` | Runs on the machine. See that it starts again at `wake_at`. |
@@ -328,7 +328,7 @@ A method that fails raises `HostError`, with a `hint` that says what to do. `phl
 | --- | --- |
 | `guide` | How to write a report in this format, in Markdown. People and agents read it. |
 | `outline(path, text, root=...)` | The title, the queries and the parameters, without running anything. |
-| `render(path, text, ...)` | The page, as one self-contained HTML file. It must get its rows from `run` and never open the data itself, because `run` applies Phlo's rules about who sees what. |
+| `render(path, text, ...)` | The page, as one self-contained HTML file. It must get its rows from `run` and never open the data itself, because `run` applies phlo's rules about who sees what. |
 | `pdf(html)` | The page as a PDF. |
 | `starter(title, sql)` | The text of a new report based on one query. |
 
@@ -360,7 +360,7 @@ Raise `WorkbookInvalid` with a message for the person when the workbook or the l
 | --- | --- |
 | `get_decorator()` | The decorator. |
 | `get_asset_retriever()` | A function that returns the assets it made. |
-| `ingestion_support` | Whether `pii` and `on_schema_change` work: `in_flight`, `staged` or `none`. The default is `none`, and Phlo then refuses the two options. |
+| `ingestion_support` | Whether `pii` and `on_schema_change` work: `in_flight`, `staged` or `none`. The default is `none`, and phlo then refuses the two options. |
 | `check_pipeline(pipeline)` | Looks for mistakes in a pipeline file. An `error` makes the file invalid, a `warning` is shown. |
 | `build_row_asset(request)` | Makes an asset that loads rows from Python, for other packages to use. |
 
@@ -384,9 +384,9 @@ Say which tables an asset writes in its `metadata`, with the schema: `"phlo/rela
 | --- | --- |
 | `get_decorator()` | The decorator. |
 | `get_check_classes()` | Check classes, by name. |
-| `build_checks_from_rules(rules)` | Checks made from [Phlo's own rules](quality-checks.md#rules). Without it, `@phlo.quality.rules` does not work with this tool. |
+| `build_checks_from_rules(rules)` | Checks made from [phlo's own rules](quality-checks.md#rules). Without it, `@phlo.quality.rules` does not work with this tool. |
 | `get_reconciliation_checks()` | Checks that compare tables. |
-| `get_schema_extractor()`, `get_schema_base_import()`, `render_schema_field(...)`, `render_schema_module(...)` | What Phlo needs to read and write schema files for this tool. |
+| `get_schema_extractor()`, `get_schema_base_import()`, `render_schema_field(...)`, `render_schema_module(...)` | What phlo needs to read and write schema files for this tool. |
 
 ## SQL models
 
@@ -394,7 +394,7 @@ Say which tables an asset writes in its `metadata`, with the schema: `"phlo/rela
 
 | Method | Returns |
 | --- | --- |
-| `get_asset_retriever()` | A function that returns the models as assets. Put the tables a model reads in `AssetSpec(reads={"raw.orders": None})`, and Phlo finds the assets that write them. |
+| `get_asset_retriever()` | A function that returns the models as assets. Put the tables a model reads in `AssetSpec(reads={"raw.orders": None})`, and phlo finds the assets that write them. |
 | `get_cli_plugin()` | Its commands. |
 | `get_compiler()` | A function that turns a model into SQL. |
 | `get_manifest_loader()` | A function that reads the tool's description of the project. |
@@ -426,7 +426,7 @@ Only the first is required.
 
 | Member | Meaning |
 | --- | --- |
-| `build_definitions(...)` | Turns Phlo's assets, checks and schedules into the orchestrator's own. |
+| `build_definitions(...)` | Turns phlo's assets, checks and schedules into the orchestrator's own. |
 | `load_user_pipelines()` | Imports the project's pipeline files. |
 | `code_location` | The name under which it serves the assets. |
 | `exec_service_name()` | The container that commands run in, if there is one. |
@@ -458,7 +458,7 @@ To add ready-made definitions, such as a Dagster sensor, to an existing orchestr
 
 ## A place for secrets
 
-A package can keep a project's secrets in a secret manager, as `phlo-openbao` does. Phlo needs the secrets before it loads plugins, so secret managers have an entry point group of their own:
+A package can keep a project's secrets in a secret manager, as `phlo-openbao` does. phlo needs the secrets before it loads plugins, so secret managers have an entry point group of their own:
 
 ```toml
 [project.entry-points."phlo.secret_backends"]
@@ -480,7 +480,7 @@ No error message may contain a secret. `phlo.capabilities.secrets` has the class
 
 ## Data that a new version cannot read
 
-Some services, such as PostgreSQL, cannot read the files written by their previous major version. If your service is one of them, write `upgrade: {major_change: reload-from-backup}` in its `service.yaml`, and tell Phlo how to load the data again. To do that, register a `phlo.upgrade.migrations.DataReload` in the group `phlo.upgrade_reloads`:
+Some services, such as PostgreSQL, cannot read the files written by their previous major version. If your service is one of them, write `upgrade: {major_change: reload-from-backup}` in its `service.yaml`, and tell phlo how to load the data again. To do that, register a `phlo.upgrade.migrations.DataReload` in the group `phlo.upgrade_reloads`:
 
 | Field | Meaning |
 | --- | --- |

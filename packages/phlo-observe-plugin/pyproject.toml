@@ -10,7 +10,7 @@ dependencies = [
     "phlo>=0.20.0,<0.21",
     "phlo-observe>=0.3.0,<0.4",
 ]
-description = "phlo-observe SDK integration and phlo-observer service for Phlo"
+description = "phlo-observe SDK integration and phlo-observer service for phlo"
 name = "phlo-observe-plugin"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -19,7 +19,7 @@ version = "0.3.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.dagster"]
 observe = "phlo_observe_plugin.dagster_ext:ObserveDagsterExtension"
@@ -40,7 +40,7 @@ dev = [
 
 [project.readme]
 content-type = "text/plain"
-text = "Canonical event emission and observer service wiring for Phlo."
+text = "Canonical event emission and observer service wiring for phlo."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

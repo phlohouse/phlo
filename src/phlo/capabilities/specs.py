@@ -1,7 +1,7 @@
 """Capability specs for orchestrator-agnostic assets and checks.
 
 Frozen dataclass contracts describing assets, checks, runs, and every
-provider capability (auth, observability, table stores, catalogs, query
+provider capability (auth, observability, table stores, catalogues, query
 engines, quality backends, and more). Orchestrator adapters translate
 these specs into their own primitives, so nothing here imports a
 specific orchestrator.
@@ -190,7 +190,7 @@ class IsolatedWriteSpec:
             or not self.actor.strip()
             or self.actor != self.actor.strip()
         ):
-            raise ValueError("An isolated write requires a candidate ref and an exact actor.")
+            raise ValueError("An isolated write requires a private copy and an exact actor.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -345,7 +345,7 @@ class TableStoreSpec:
 
 @dataclass(frozen=True, slots=True)
 class CatalogSpec:
-    """Catalog capability (for example Nessie, Hive Metastore, Glue)."""
+    """Catalogue capability (for example Nessie, Hive Metastore, Glue)."""
 
     name: str
     provider: VersionedCatalog | SnapshotPromotionCatalog
@@ -355,7 +355,7 @@ class CatalogSpec:
 
 @dataclass(frozen=True, slots=True)
 class CatalogScannerSpec:
-    """Catalog scanner capability for metadata sync and table discovery."""
+    """Catalogue scanner capability for metadata sync and table discovery."""
 
     name: str
     provider: CatalogScanner
@@ -512,7 +512,7 @@ class MaintenanceReadModelSpec:
 
 @dataclass(frozen=True, slots=True)
 class MetadataCatalogSpec:
-    """Metadata catalog capability (for example OpenMetadata)."""
+    """Metadata catalogue capability (for example OpenMetadata)."""
 
     name: str
     provider: MetadataCatalog

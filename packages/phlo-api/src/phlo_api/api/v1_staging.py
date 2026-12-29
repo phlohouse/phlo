@@ -173,7 +173,7 @@ def _promotion_environments() -> tuple[str, str]:
     )
     targets = v1._targets()
     if source == target or not {source, target} <= targets.keys():
-        raise HTTPException(503, "Configure two explicit promotion environments in phlo.yaml.")
+        raise HTTPException(503, "Configure a staging and a production environment in phlo.yaml.")
     return source, target
 
 
@@ -181,7 +181,7 @@ def _promotion_target(request: Request, env: str) -> EnvironmentTarget:
     target = v1._target(request, env)
     source, _ = _promotion_environments()
     if env != source:
-        raise HTTPException(422, "Promotion selector must name the configured source environment.")
+        raise HTTPException(422, "Name the staging environment that phlo.yaml has.")
     return target
 
 
@@ -191,7 +191,7 @@ def _configured() -> tuple[Path, Path, str, str, str]:
         or os.environ.get("WEB_CONCURRENCY", "1") != "1"
     ):
         raise HTTPException(
-            503, "Staging promotion requires an asserted single API replica/process."
+            503, "Putting staging live needs a setting that says only one copy of the API runs."
         )
     values = [
         get_process_settings().get(name, "")
@@ -204,7 +204,7 @@ def _configured() -> tuple[Path, Path, str, str, str]:
         )
     ]
     if not all(values):
-        raise HTTPException(503, "Staging promotion is not configured.")
+        raise HTTPException(503, "Putting staging live is not set up.")
     targets = v1._targets()
     source, target = _promotion_environments()
     if (
@@ -212,10 +212,10 @@ def _configured() -> tuple[Path, Path, str, str, str]:
         or values[3] != targets[source].nessie_ref
         or values[4] != targets[target].dagster_location
     ):
-        raise HTTPException(503, "Promotion targets must match the environment allowlist.")
+        raise HTTPException(503, "The two environments must be ones that phlo.yaml allows.")
     prod, staging = Path(values[0]).resolve(), Path(values[1]).resolve()
     if prod == staging or not prod.is_dir() or not staging.is_dir():
-        raise HTTPException(503, "Configured promotion worktrees are invalid.")
+        raise HTTPException(503, "The configured folders of staging and production are not valid.")
     return prod, staging, values[2], values[3], values[4]
 
 
@@ -236,9 +236,7 @@ async def _git(path: Path, *args: str) -> str:
     except TimeoutError as exc:
         process.kill()
         await process.wait()
-        raise BackendUnavailableError(
-            "Git promotion did not finish within its time limit."
-        ) from exc
+        raise BackendUnavailableError("Git did not finish within its time limit.") from exc
     if process.returncode:
         logger.warning(
             "staging_git_failed", command=args[0], error=stderr.decode(errors="replace").strip()
@@ -247,7 +245,9 @@ async def _git(path: Path, *args: str) -> str:
             409, f"Git could not finish `git {args[0]}`. The API's log says why. Nothing went live."
         )
     if len(stdout) > 1024 * 1024:
-        raise BackendUnavailableError("Git promotion inventory exceeds its supported bound.")
+        raise BackendUnavailableError(
+            "Too many files changed in staging to put them live from here."
+        )
     return stdout.decode()
 
 
@@ -287,7 +287,9 @@ async def _release_signing_config(prod: Path) -> None:
             "Signed release evidence requires Git user.signingkey and an available signing key.",
         ) from exc
     if not key.strip():
-        raise HTTPException(503, "Configure Git user.signingkey before promoting a signed release.")
+        raise HTTPException(
+            503, "Configure Git user.signingkey before you put a signed release live."
+        )
 
 
 async def _signed_release_tag(prod: Path, state: dict[str, Any], signature_id: str) -> str:
@@ -335,7 +337,9 @@ async def _state() -> dict[str, Any]:
     )
     prod_head, staging_head = prod_head.strip(), staging_head.strip()
     if Path(prod_common.strip()).resolve() != Path(staging_common.strip()).resolve():
-        raise HTTPException(503, "Promotion worktrees do not share a Git object store.")
+        raise HTTPException(
+            503, "The folders of staging and production are not worktrees of one Git repository."
+        )
     if prod_status or staging_status:
         raise HTTPException(
             409, "Someone has changes in staging or production that are not in Git yet."
@@ -345,23 +349,32 @@ async def _state() -> dict[str, Any]:
         await _git(prod, "diff", "--name-status", "--no-renames", "-z", prod_head, staging_head)
     ).split("\0")[:-1]
     if len(changed) > 2000 or len(changed) % 2:
-        raise BackendUnavailableError("Promotion path inventory exceeds its supported bound.")
+        raise BackendUnavailableError(
+            "Too many files changed in staging to put them live from here."
+        )
     paths = changed[1::2]
     for value in paths:
         if any(character in value for character in "\r\n\t") or any(
             part in _DENIED_PARTS or part.startswith(".env") or part in {"..", "."}
             for part in Path(value).parts
         ):
-            raise HTTPException(422, f"Promotion contains a prohibited path: {value}")
+            raise HTTPException(
+                422, f"Staging changes a file that may not go live from here: {value}"
+            )
         for root in (prod, staging):
             path = root / value
             if not path.resolve(strict=False).is_relative_to(root) or any(
                 parent.is_symlink() for parent in [path, *path.parents] if parent != root
             ):
-                raise HTTPException(422, "Promotion contains a symlink or path escape.")
+                raise HTTPException(
+                    422,
+                    "Staging holds a link, or a path outside the project, which cannot go live from here.",
+                )
         modes = await _git(staging, "ls-tree", staging_head, "--", value)
         if modes.startswith(("120000 ", "160000 ")):
-            raise HTTPException(422, f"Promotion contains a symlink: {value}")
+            raise HTTPException(
+                422, f"Staging holds a link, which cannot go live from here: {value}"
+            )
     prod_nessie, staging_nessie = await asyncio.gather(
         _reference(prod_ref), _reference(staging_ref)
     )
@@ -408,7 +421,7 @@ async def _state() -> dict[str, Any]:
 
 @router.get("/staging/promotions", name="v1_staging_promotions", response_model=PromotionHistory)
 async def promotions(request: Request, env: StagingEnvironment) -> dict[str, Any]:
-    """List the promotions from staging to production."""
+    """List what went live from staging."""
     _promotion_target(request, env)
     require_scope(request, "lakehouse:read")
     return {
@@ -421,7 +434,7 @@ async def promotions(request: Request, env: StagingEnvironment) -> dict[str, Any
     "/staging/promotions/candidate", name="v1_staging_candidate", response_model=PromotionCandidate
 )
 async def candidate(request: Request, env: StagingEnvironment) -> dict[str, Any]:
-    """Say what would be promoted from staging."""
+    """Say what would go live from staging."""
     _promotion_target(request, env)
     require_scope(request, "lakehouse:read")
     state = await _state()
@@ -603,7 +616,7 @@ def _check_run_readiness(
             "job_name": name,
             "status": "ready",
             "run_id": run_id,
-            "message": "Candidate-bound check passed.",
+            "message": "The check passed on what is in staging.",
         }
     if status in {"STARTED", "QUEUED", "NOT_STARTED", "MANAGED"}:
         return {
@@ -644,7 +657,7 @@ async def checks(
     env: StagingEnvironment,
     idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
 ) -> dict[str, Any]:
-    """Run the checks on what would be promoted."""
+    """Run the checks on what would go live."""
     environment_target = _promotion_target(request, env)
     auth = require_scope(request, "lakehouse:operate")
     state = await _state()
@@ -658,7 +671,7 @@ async def checks(
     if missing_jobs:
         raise HTTPException(
             503,
-            "Configured candidate check jobs are missing from the staging Dagster location: "
+            "Configured check jobs are missing from the staging Dagster location: "
             + ", ".join(missing_jobs),
         )
 
@@ -781,7 +794,7 @@ async def promote(
     env: StagingEnvironment,
     idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
 ) -> dict[str, Any]:
-    """Promote what is in staging to production."""
+    """Put what is in staging live."""
     _promotion_target(request, env)
     auth = require_scope(request, "project:write")
     principal = get_request_principal(request)

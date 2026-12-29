@@ -7,7 +7,7 @@ requires = [
 
 [project]
 dependencies = ["phlo>=0.20.0,<0.21", "s3fs>=2026.6.0"]
-description = "Amazon S3 (or an S3-compatible service) as a Phlo project's object store"
+description = "Amazon S3 (or an S3-compatible service) as a phlo project's object store"
 name = "phlo-s3"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -16,7 +16,7 @@ version = "0.1.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.resources"]
 s3 = "phlo_s3.plugin:S3ResourceProvider"
@@ -26,7 +26,7 @@ s3 = "phlo_s3.plugin:S3ServicePlugin"
 
 [project.readme]
 content-type = "text/plain"
-text = "Keep a Phlo project's tables and staged files in an Amazon S3 bucket, or in any S3-compatible service, instead of the bundled MinIO."
+text = "Keep a phlo project's tables and staged files in an Amazon S3 bucket, or in any S3-compatible service, instead of the bundled MinIO."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

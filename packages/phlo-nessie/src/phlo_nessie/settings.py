@@ -1,7 +1,7 @@
 """Nessie configuration settings module.
 
 This module provides Pydantic-based configuration management for the Nessie
-catalog service, including host resolution, port configuration, and URI builders
+catalogue service, including host resolution, port configuration, and URI builders
 for various Nessie API endpoints.
 
 Example:
@@ -28,7 +28,7 @@ from pydantic import Field
 
 
 class NessieSettings(BaseConfig):
-    """Nessie catalog configuration."""
+    """Nessie catalogue configuration."""
 
     nessie_port: int = Field(default=19120, description="Nessie REST API port")
     nessie_host: str = Field(default="nessie", description="Nessie service hostname")
@@ -71,7 +71,7 @@ class NessieSettings(BaseConfig):
         return f"{self.nessie_scheme()}://{self.nessie_host}:{self.nessie_port}/api/{self.nessie_api_version}"
 
     def nessie_iceberg_rest_uri(self) -> str:
-        """Return the Nessie Iceberg REST catalog URI."""
+        """Return the Nessie Iceberg REST catalogue URI."""
         return f"{self.nessie_scheme()}://{self.nessie_host}:{self.nessie_port}/iceberg"
 
 

@@ -88,7 +88,7 @@ def test_ambiguous_preparation_is_not_adopted_or_replayed(runtime):
     state, _, calls, provider = runtime
 
     def fail(*args):
-        raise TimeoutError("catalog response lost")
+        raise TimeoutError("catalogue response lost")
 
     provider.create_catalog = fail
     with pytest.raises(TimeoutError):
@@ -173,7 +173,7 @@ def test_preview_snapshot_mismatch_stops_before_query(runtime, monkeypatch):
         lambda *args: {"snapshot_id": "9007199254740993", "row_count": 1},
     )
     provider.preview = lambda *args: pytest.fail("SQL must not run for a different snapshot")
-    with pytest.raises(ConflictError, match="snapshot changed"):
+    with pytest.raises(ConflictError, match="snapshot of the private copy changed"):
         asyncio.run(
             candidates.preview_candidate(
                 binding, "bronze.raw", expected_hash=BASE, expected_snapshot_id="9007199254740992"

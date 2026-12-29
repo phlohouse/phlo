@@ -1,6 +1,6 @@
 # phlo-duckdb
 
-DuckDB as Phlo's query engine. Queries run in-process against the selected table store, which DuckDB attaches: DuckLake (read and write) or Iceberg through its REST catalog (read only).
+DuckDB as phlo's query engine. Queries run in-process against the selected table store, which DuckDB attaches: DuckLake (read and write) or Iceberg through its REST catalogue (read only).
 
 ## Installation
 
@@ -10,11 +10,11 @@ uv add "phlo-duckdb[dbt]"
 
 Select it with `capabilities.defaults.query_engine: duckdb`. A table store that cannot be attached to DuckDB is refused with a message naming it.
 
-On the default Iceberg stack, install it next to Trino and leave `query_engine: trino`: DuckDB then reads the same tables under the catalog name `iceberg` (for example `iceberg.raw.events`), from the catalog's default branch, with the object-store credentials PyIceberg already uses. It does not write Iceberg tables.
+On the default Iceberg stack, install it next to Trino and leave `query_engine: trino`: DuckDB then reads the same tables under the catalogue name `iceberg` (for example `iceberg.raw.events`), from the catalogue's default branch, with the object-store credentials PyIceberg already uses. It does not write Iceberg tables.
 
 ## What it provides
 
-- `query_engine`: `query`, `execute`, `preview` and pandera quality checks on the lake.
+- `query_engine`: `query`, `execute`, `preview` and pandera quality checks on the lakehouse.
 - `read_only_query`: notebook SQL cells and Observatory asset previews, one validated read-only statement with file access off and the configuration locked.
 - `access_policy_enforcer`: `access_policies` column masks and row filters apply to everyone reading through notebooks, asset previews and Observatory table previews (DuckDB has no users). Pipelines and `phlo duckdb query` read the raw tables. See [Column masks and row filters](../../docs/reference/access-policies.md).
 - dbt: the engine writes the dbt-duckdb output (lake attached, extensions, settings), so `profiles.yml` needs no edits.

@@ -19,7 +19,7 @@ runtime_waivers:
       except CHOWN, DAC_OVERRIDE, FOWNER, KILL, NET_ADMIN, SETGID and SETUID;
       no-new-privileges, a read-only root filesystem, pids and memory limits apply.
       The host refuses to start unless its rules stop a kernel user connecting out.
-      The container holds no Phlo secrets other than its own API token, has no
+      The container holds no phlo secrets other than its own API token, has no
       Docker socket, publishes its port on loopback and is off unless the notebooks
       profile is enabled.
     owner: phlohouse

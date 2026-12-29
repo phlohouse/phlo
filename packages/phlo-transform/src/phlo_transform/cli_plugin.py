@@ -196,7 +196,7 @@ def _say(words: str) -> None:
 
 @click.group("transform")
 def transform_group() -> None:
-    """Phlo Transform workspace commands (check, plan, run, test, lineage)."""
+    """phlo-transform workspace commands (check, plan, run, test, lineage)."""
 
 
 @transform_group.command("install")
@@ -643,6 +643,6 @@ TransformCliPlugin = cli_command_plugin_class(
     name="transform",
     version="0.1.0",
     plugin_api=">=1.0,<2",
-    description="Phlo Transform workspace CLI commands",
+    description="phlo-transform workspace CLI commands",
     commands=[transform_group],
 )

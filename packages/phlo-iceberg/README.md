@@ -1,6 +1,6 @@
 # phlo-iceberg
 
-Apache Iceberg catalog integration for Phlo.
+Apache Iceberg catalogue integration for phlo.
 
 ## Description
 
@@ -11,7 +11,7 @@ Provides PyIceberg table-store resources for adapters. Enables ACID transactions
 ```bash
 uv add phlo-iceberg
 # or
-phlo plugin install iceberg
+phlo packages install iceberg
 ```
 
 ## Configuration
@@ -20,8 +20,8 @@ phlo plugin install iceberg
 | --------------------------- | -------- | --------------------- | ----------------------------- |
 | `ICEBERG_WAREHOUSE_PATH`    | Yes      | `s3://lake/warehouse` | S3 path for Iceberg warehouse |
 | `ICEBERG_DEFAULT_NAMESPACE` | No       | `raw`                 | Default namespace/schema      |
-| `ICEBERG_DEFAULT_REF`       | No       | `main`                | Default catalog ref/branch    |
-| `ICEBERG_CATALOG_URI`       | No       | `http://nessie:19120/iceberg` | Iceberg REST catalog URI |
+| `ICEBERG_DEFAULT_REF`       | No       | `main`                | Default catalogue ref/branch    |
+| `ICEBERG_CATALOG_URI`       | No       | `http://nessie:19120/iceberg` | Iceberg REST catalogue URI |
 
 > **S3 Access**: The address and keys come from the object store the project runs. Set `ICEBERG_S3_ENDPOINT`, `ICEBERG_S3_ACCESS_KEY` and `ICEBERG_S3_SECRET_KEY` only to use different ones.
 

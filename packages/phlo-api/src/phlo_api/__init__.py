@@ -1,6 +1,6 @@
-"""Phlo REST API package.
+"""phlo REST API package.
 
-This package provides the FastAPI-based REST API service for Phlo,
+This package provides the FastAPI-based REST API service for phlo,
 exposing platform internals to the Observatory web application.
 
 Modules:

@@ -1,6 +1,6 @@
 # Public Data Research lakehouse
 
-A source-oriented Phlo lakehouse that lands three public-shaped feeds - a
+A source-oriented phlo lakehouse that lands three public-shaped feeds - a
 paginated civic place API, monthly ZIP/CSV weather bulk archives, and annual
 demographic files - into Iceberg and rebuilds subject-oriented research
 models on top. It exists to answer one question: can researchers reproduce
@@ -50,8 +50,8 @@ model-paths:
 
 ## Run the lakehouse
 
-Use a full Phlo repository checkout and keep this example in its original
-directory. The locked environment installs Phlo and its providers from relative
+Use a full phlo repository checkout and keep this example in its original
+directory. The locked environment installs phlo and its providers from relative
 editable source paths in that checkout.
 
 From this directory:

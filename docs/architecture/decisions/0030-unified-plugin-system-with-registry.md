@@ -8,7 +8,7 @@ Amended (2026-12-24): some paths below have moved. The base classes are in `src/
 
 ## Context
 
-Phlo's plugin system originally supported three Python-based plugin types (source connectors, quality checks, transformations). Docker-based services (postgres, dagster, minio, nessie, trino) were managed separately via `service.yaml` files in `services/core/`.
+phlo's plugin system originally supported three Python-based plugin types (source connectors, quality checks, transformations). Docker-based services (postgres, dagster, minio, nessie, trino) were managed separately via `service.yaml` files in `services/core/`.
 
 This created:
 

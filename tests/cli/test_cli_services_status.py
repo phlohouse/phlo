@@ -193,7 +193,7 @@ def test_services_status_requires_initialized_project(monkeypatch, tmp_path) -> 
     result = CliRunner().invoke(status_module.status_cmd)
 
     assert result.exit_code == 1
-    assert "Phlo services have not been initialized" in result.output
+    assert "phlo services have not been initialized" in result.output
     assert "Missing: .phlo/" in result.output
     assert "Run: phlo services init" in result.output
 

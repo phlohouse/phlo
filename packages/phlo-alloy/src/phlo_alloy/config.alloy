@@ -1,4 +1,4 @@
-// Grafana Alloy Configuration for Phlo
+// Grafana Alloy Configuration for phlo
 // Collects Docker container logs and ships to Loki
 
 // Log discovery from Docker

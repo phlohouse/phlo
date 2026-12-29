@@ -99,7 +99,7 @@ def test_apply_partition_scope_full_table_noop() -> None:
 
 
 def test_own_partition_column_is_compared_as_text() -> None:
-    """Phlo's column holds ISO text in every store; other columns stay dates."""
+    """phlo's column holds ISO text in every store; other columns stay dates."""
 
     def scoped(column: str) -> str:
         scope = PartitionScope(

@@ -5,7 +5,7 @@ pipeline from DLT extraction through Parquet staging to table store loading.
 It orchestrates the helpers from :mod:`phlo_dlt.dlt_helpers` and validation
 from :mod:`phlo_dlt.pandera_checks` to execute complete ingestion runs.
 
-The executor follows the Write-Audit-Publish (WAP) pattern when strict
+The executor follows the write-audit-publish (WAP) pattern when strict
 validation is enabled, writing to isolated branches for validation before
 promotion to the main branch.
 
@@ -21,7 +21,7 @@ Execution Flow:
     6. Emit telemetry and return results
 
 Hook Integration:
-    The executor integrates with Phlo's hook system for event emission:
+    The executor integrates with phlo's hook system for event emission:
     - IngestionEventEmitter: Lifecycle events (start, end)
     - TelemetryEventEmitter: Metrics and logs
 
@@ -1126,7 +1126,7 @@ class DltIngester(BaseIngester):
             self._warn_about_unmatched_pii(parquet_paths)
             rejected = self._reject_rows(parquet_paths)
 
-            # Inventory after Phlo metadata mutation, immediately before
+            # Inventory after phlo metadata mutation, immediately before
             # validation/write, so evidence describes the loaded artifacts.
             staged_objects = staged_object_inventory(parquet_paths)
             known_record_counts = [item.get("record_count") for item in staged_objects]

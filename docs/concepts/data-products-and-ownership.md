@@ -25,7 +25,7 @@ Finance asks the shop in the [course](../learn/index.md) for the sales. There ar
 | Two people who add it up | May get two numbers | Get the same number |
 | The shop may change it | At any time | Only after asking finance |
 
-The second is the product. It has an owner, five columns that are promised, and a line that says who uses it. When somebody at the shop renames `city` to `town`, Phlo keeps the promise for them:
+The second is the product. It has an owner, five columns that are promised, and a line that says who uses it. When somebody at the shop renames `city` to `town`, phlo keeps the promise for them:
 
 ```text
 Nothing was built, because the transform
@@ -45,7 +45,7 @@ An owner is not the same as a domain. The domain says what a table is about, suc
 
 It only works when the owners have time for it. If nobody can be named, the table is not ready to be offered.
 
-## How Phlo does it
+## How phlo does it
 
 Write the promise next to the code:
 

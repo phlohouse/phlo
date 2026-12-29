@@ -42,7 +42,7 @@ def _plugin_name_key(value: str) -> str:
     "--type",
     "plugin_type",
     type=click.Choice(PLUGIN_TYPE_CHOICES),
-    help="Plugin type (auto-detected if not specified)",
+    help="The job it does, when two have the same name",
 )
 @click.option(
     "--json",
@@ -52,12 +52,12 @@ def _plugin_name_key(value: str) -> str:
     help="Output as JSON",
 )
 def info_cmd(plugin_name: str, plugin_type: str | None, output_json: bool) -> None:
-    """Show detailed plugin information.
+    """Show what one package does, its version and what it needs.
 
     Examples:
-        phlo plugin inspect github              # Show info for 'github' plugin
-        phlo plugin inspect custom --type quality
-        phlo plugin inspect github --json
+        phlo packages inspect github              # Show the package called github
+        phlo packages inspect custom --type quality
+        phlo packages inspect github --json
     """
     try:
         discover_plugins(auto_register=True)
@@ -81,9 +81,9 @@ def info_cmd(plugin_name: str, plugin_type: str | None, output_json: bool) -> No
                     "plugin_info_not_found", plugin_name=plugin_name, reason="not_detected"
                 )
                 raise user_error(
-                    f"Plugin '{plugin_name}' not found",
+                    f"There is no installed package called {plugin_name}",
                     reason_code="plugin_not_found",
-                    run="phlo plugin list",
+                    run="phlo packages list",
                 )
 
         if plugin_type_provided:
@@ -104,9 +104,9 @@ def info_cmd(plugin_name: str, plugin_type: str | None, output_json: bool) -> No
         if internal_type is None or display_type is None:
             logger.warning("plugin_info_not_found", plugin_name=plugin_name, reason="invalid_type")
             raise user_error(
-                f"Plugin '{plugin_name}' not found",
+                f"There is no installed package called {plugin_name}",
                 reason_code="plugin_not_found",
-                run="phlo plugin list",
+                run="phlo packages list",
             )
 
         info = get_plugin_info(internal_type, plugin_name)
@@ -116,9 +116,9 @@ def info_cmd(plugin_name: str, plugin_type: str | None, output_json: bool) -> No
                 "plugin_info_not_found", plugin_name=plugin_name, reason="missing_metadata"
             )
             raise user_error(
-                f"Plugin '{plugin_name}' not found",
+                f"There is no installed package called {plugin_name}",
                 reason_code="plugin_not_found",
-                run="phlo plugin list",
+                run="phlo packages list",
             )
 
         if output_json:
@@ -139,9 +139,9 @@ def info_cmd(plugin_name: str, plugin_type: str | None, output_json: bool) -> No
             output_json=output_json,
         )
         raise user_error(
-            "Error getting plugin info.",
+            "The package could not be read.",
             reason_code="plugin_info_failed",
-            run="phlo plugin inspect --help",
+            run="phlo packages inspect --help",
         ) from e
 
 

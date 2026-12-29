@@ -1,7 +1,7 @@
-"""Moving the lake's Parquet files to a bucket and back (``phlo storage use``).
+"""Moving the lakehouse's Parquet files to a bucket and back (``phlo storage use``).
 
-The catalogue names each file by its path from the data directory, so a lake whose files
-were copied to another place under the same names is the same lake there, with its history.
+The catalogue names each file by its path from the data directory, so a lakehouse whose files
+were copied to another place under the same names is the same lakehouse there, with its history.
 """
 
 from __future__ import annotations
@@ -47,7 +47,7 @@ def first_line(error: Exception) -> str:
 
 
 def files_home(settings: DuckLakeSettings) -> FilesHome:
-    """Where the lake's files are now."""
+    """Where the lakehouse's files are now."""
     url = settings.data_path()
     if "://" not in url:
         return FilesHome(url, in_project=settings.lake_dir() in Path(url).parents)
@@ -72,7 +72,7 @@ def _tree(settings: DuckLakeSettings) -> FileTree:
 
 
 def _with(settings: DuckLakeSettings, bucket: BucketAddress | None) -> DuckLakeSettings:
-    """The same lake with its files in ``bucket``, or in the project's own place."""
+    """The same lakehouse with its files in ``bucket``, or in the project's own place."""
     fields = DuckLakeSettings.model_fields
     update: dict[str, Any] = {name: fields[name].default for name in (*_SETTINGS, *_SECRETS)}
     if bucket is not None:
@@ -87,14 +87,14 @@ def _with(settings: DuckLakeSettings, bucket: BucketAddress | None) -> DuckLakeS
     try:
         after.refuse_data_left_on_disk()
     except PhloConfigError:
-        # The old files stay on disk after the move, so the settings say that the lake is not
+        # The old files stay on disk after the move, so the settings say that the lakehouse is not
         # there any more.
         after = after.model_copy(update={"ducklake_data_path": after.data_path()})
     return after
 
 
 def read_every_table(settings: DuckLakeSettings, error: type[RuntimeError]) -> int:
-    """Read a row of every table of the lake that ``settings`` open; return how many there are."""
+    """Read a row of every table of the lakehouse that ``settings`` open; return how many there are."""
     catalog = quote_identifier(settings.ducklake_catalog_name)
     with lake_connection(settings, read_only=True) as conn:
         tables = conn.execute(
@@ -114,10 +114,10 @@ def read_every_table(settings: DuckLakeSettings, error: type[RuntimeError]) -> i
 
 
 class LakeFilesMove:
-    """A move of the lake's files to where ``after`` has them (``FilesMove``)."""
+    """A move of the lakehouse's files to where ``after`` has them (``FilesMove``)."""
 
     def __init__(self, before: DuckLakeSettings, bucket: BucketAddress | None) -> None:
-        """Plan the move of the lake at ``before`` to ``bucket``, or back into the project."""
+        """Plan the move of the lakehouse at ``before`` to ``bucket``, or back into the project."""
         self._before = before
         self._after = _with(before, bucket)
         self.source = files_home(before)

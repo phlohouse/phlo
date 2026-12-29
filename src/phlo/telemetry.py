@@ -1,6 +1,6 @@
-"""Phlo bridge to the phlo-observe SDK (``observe-core`` + ``phlo-observe``).
+"""phlo bridge to the phlo-observe SDK (``observe-core`` + ``phlo-observe``).
 
-All Phlo-internal canonical logs, metrics, and operation events route through
+All phlo-internal canonical logs, metrics, and operation events route through
 this module. Emission remains fail-open when observability is disabled or its
 runtime cannot initialize, so telemetry never breaks pipeline execution.
 
@@ -9,7 +9,7 @@ Configuration is environment-driven via ``configure_phlo``:
 - ``OBSERVE_HTTP_ENDPOINT`` enables emission and appends an HTTP drain
   (``OBSERVE_HTTP_TOKEN`` / ``OBSERVE_HTTP_API_KEY`` supply credentials).
 - ``OBSERVE_DRAINS`` selects drains explicitly (``console,http,...``). The
-  name ``pretty`` is also accepted: it is Phlo's own human-readable drain
+  name ``pretty`` is also accepted: it is phlo's own human-readable drain
   (``phlo_observe_plugin.presentation.PrettyDrain``), filtered out of the
   drain list the SDK parses (passed as an explicit override — the env var
   itself is never mutated) and registered on the runtime afterwards.
@@ -35,7 +35,7 @@ drain cannot run (missing or too-old SDK), the console is restored to
 reshapes what the console *renders* — the Dagster event log and captured
 ``context.log`` records keep every event.
 
-SDK surfaces are resolved lazily through ``importlib`` so importing Phlo does
+SDK surfaces are resolved lazily through ``importlib`` so importing phlo does
 not initialize the observability runtime.
 """
 
@@ -187,7 +187,7 @@ def enabled() -> bool:
 def _hidden_env(name: str) -> Generator[None, None, None]:
     """Unset one environment variable for the block, restoring it verbatim.
 
-    Used to keep a Phlo-only drain name (``pretty``) out of the SDK's
+    Used to keep a phlo-only drain name (``pretty``) out of the SDK's
     OBSERVE_DRAINS env parse — pydantic-settings prepares the value before
     init precedence applies, so hiding the var is the only way an
     application-named drain can survive ``ObserveSettings`` construction.
@@ -220,7 +220,7 @@ def _framework_debug_requested(env: Mapping[str, str] | None = None) -> bool:
     """Whether verbose/debug configuration asks for the full framework log.
 
     ``PHLO_OBSERVE_PRETTY_VERBOSE`` requests the verbose pretty surface and
-    ``PHLO_LOG_LEVEL=DEBUG`` is Phlo's general debug switch — either means the
+    ``PHLO_LOG_LEVEL=DEBUG`` is phlo's general debug switch — either means the
     user opted into maximum terminal detail.
     """
     if _pretty_verbose(env):
@@ -287,7 +287,7 @@ def configure(**overrides: Any) -> bool:
     try:
         if not requested():
             overrides.setdefault("enabled", False)
-        # ``pretty`` is Phlo's human-readable drain, not an observe-core drain
+        # ``pretty`` is phlo's human-readable drain, not an observe-core drain
         # name — the SDK's OBSERVE_DRAINS env source rejects unknown names
         # outright, before init values can take precedence. The name is
         # therefore split out here: the remaining drains go through an
@@ -421,7 +421,7 @@ def _clean(value: Any) -> Any:
 
 
 def _attach_pretty_drain(runtime: Any) -> None:
-    """Register the Phlo pretty drain on a configured observe runtime.
+    """Register the phlo pretty drain on a configured observe runtime.
 
     The drain lives in ``phlo_observe_plugin.presentation`` — imported
     lazily like every SDK surface — and registers through observe-core's
@@ -731,7 +731,7 @@ def bind_context(**values: Any) -> Any:
 
 
 def bind_logging_context(**values: Any) -> None:
-    """Mirror Phlo's imperative logging context into observe-core."""
+    """Mirror phlo's imperative logging context into observe-core."""
     bind = _import_optional("observe_core.context", "bind_context_token")
     if bind is not None:
         try:
@@ -742,7 +742,7 @@ def bind_logging_context(**values: Any) -> None:
 
 
 def clear_logging_context() -> None:
-    """Reset only context previously mirrored from Phlo logging."""
+    """Reset only context previously mirrored from phlo logging."""
     tokens = _logging_context_tokens.get()
     _logging_context_tokens.set(())
     for token in reversed(tokens):
@@ -753,7 +753,7 @@ def clear_logging_context() -> None:
 
 
 def logging_correlation() -> dict[str, str]:
-    """Return effective observe-core correlation for Phlo hook events."""
+    """Return effective observe-core correlation for phlo hook events."""
     effective = _import_optional("observe_core.context", "effective_correlation")
     if effective is None:
         return {}
@@ -832,8 +832,8 @@ def bind_run_entity(scope: Any) -> None:
 def branch_entity_id(branch: str, *, system: str = "nessie") -> str | None:
     """Return the canonical ``branch://<system>/<branch>`` entity id.
 
-    ``system`` identifies the catalog that owns the staging ref: ``nessie``
-    for branch-strategy WAP, the snapshot-promotion catalog's provider name
+    ``system`` identifies the catalogue that owns the staging ref: ``nessie``
+    for branch-strategy WAP, the snapshot-promotion catalogue's provider name
     (e.g. ``polaris``) for snapshot-strategy candidate namespaces.
     """
     if not branch:
@@ -886,7 +886,7 @@ def _set_if_supported(
                 "phlo_observe_sdk_surface_unsupported",
                 builder_method=method,
                 event_name=event_name,
-                hint="installed phlo-observe SDK predates the V2 entity/tag model; those fields are dropped. Upgrade Phlo to restore them.",
+                hint="installed phlo-observe SDK predates the V2 entity/tag model; those fields are dropped. Upgrade phlo to restore them.",
             )
         return
     for key, value in items.items():
@@ -1103,7 +1103,7 @@ def dagster_run_config(
     run_config: dict[str, Any] | None = None,
     env: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Merge Phlo's Dagster console-log level into a run config.
+    """Merge phlo's Dagster console-log level into a run config.
 
     In-process launch sites (``dagster.materialize``) pass their run config
     through here so the console level applies from run start. A no-op when
@@ -1205,7 +1205,7 @@ def _caller_console_level(context: Any) -> int | None:
 
     ``context.run.run_config`` is the resolved run config — Dagster adds no
     ``loggers`` section of its own, so a level there is the caller's
-    explicit choice and always wins over Phlo's alignment. Older contexts
+    explicit choice and always wins over phlo's alignment. Older contexts
     without ``.run`` fall back to the deprecated ``context.run_config``.
     """
     run = getattr(context, "run", None)

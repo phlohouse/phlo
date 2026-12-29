@@ -11,7 +11,7 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('./data/api/assistant', () => api)
 
-const away = new Error('Phlo API is unreachable.')
+const away = new Error('phlo API is unreachable.')
 const working = { id: 'a1', state: 'working', doing: 'Saving' }
 
 beforeEach(() => {
@@ -51,7 +51,7 @@ it('lets people ask again when phlo stays away', async () => {
   api.getAsk.mockRejectedValue(away)
   const result = await asking()
   await wait(130_000)
-  expect(result.current.trouble).toBe('Phlo API is unreachable.')
+  expect(result.current.trouble).toBe('phlo API is unreachable.')
   expect(result.current.busy).toBe(false)
   expect(result.current.asked?.state).toBe('failed')
 })

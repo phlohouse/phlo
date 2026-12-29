@@ -1,10 +1,10 @@
 # phlo-minio
 
-MinIO S3-compatible object storage plugin for Phlo.
+MinIO object storage for phlo.
 
 ## Description
 
-Provides S3-compatible object storage for the data lake. Stores Iceberg table data, staging files, and backups.
+Provides S3-compatible object storage for the data lakehouse. Stores Iceberg table data, staging files, and backups.
 
 ## Container image
 
@@ -33,16 +33,16 @@ CVE-2026-97054, `golang.org/x/net` v0.62.0 for CVE-2026-78661,
 `github.com/go-jose/go-jose/v4` v4.1.6, and the Alpine package fixes from
 `0.17.3`, including CVE-2026-111943, CVE-2026-63209, CVE-2026-78669,
 CVE-2026-116587, and CVE-2026-92392.
-Publish this image before publishing the Python plugin or upgrading consumers;
+Publish this image before publishing the Python package or upgrading consumers;
 the earlier `0.17.0` to `0.17.5` images remain immutable.
-These are Phlo builds, not official upstream binaries. Phlo must maintain
+These are phlo builds, not official upstream binaries. phlo must maintain
 the dependency pins and runtime compatibility while it distributes this image.
 
-MinIO image versions are independent of both Phlo and the Python plugin.
+MinIO image versions are independent of both phlo and the Python package.
 The initial image version is `0.17.0`. An image-only fix can advance to
 `0.17.7` without releasing either Python distribution. Published tags are
-immutable. Phlo release staging consumes the published MinIO image by digest
-as a provider dependency and does not rebuild or promote it.
+immutable. phlo release staging consumes the published MinIO image by digest
+as a dependency and does not rebuild or promote it.
 
 ### Publish an image-only fix
 
@@ -50,12 +50,12 @@ as a provider dependency and does not rebuild or promote it.
 2. Advance the MinIO image version in both service YAML files, both support
    manifests, and the matching documentation and integration fixtures.
    Find the pins with `git grep 'ghcr.io/phlohouse/phlo-minio:'`.
-   Do not change the Phlo or Python plugin version for an image-only fix.
+   Do not change the phlo or Python package version for an image-only fix.
 3. Run the MinIO integration tests and merge the reviewed changes to `main`.
 4. Dispatch the independent publisher:
 
    ```bash
-   gh pipeline run publish-minio.yml --repo phlohouse/phlo --ref main
+   gh workflow run publish-minio.yml --repo phlohouse/phlo --ref main
    ```
 
 The publisher builds native amd64 and arm64 images, scans each immutable
@@ -66,16 +66,16 @@ acceptance runs. The first publication also requires making the GHCR package
 public before consumers can pull anonymously.
 
 A weekly rescan covers the latest published MinIO image, even before the next
-Phlo release. Registry and scanner failures also fail the rescan.
+phlo release. Registry and scanner failures also fail the rescan.
 
-### Publish the MinIO plugin independently
+### Publish the MinIO package independently
 
 The initial rollout requires publishing `phlo-minio` 0.16.1. This does not
-require a Phlo core release or publishing any lakehouse example. After this
-change merges to `main`, publish image `0.17.5` first, then dispatch the plugin publisher:
+require a phlo core release or publishing any lakehouse example. After this
+change merges to `main`, publish image `0.17.5` first, then dispatch the package publisher:
 
 ```bash
-gh pipeline run publish-minio-plugin.yml --repo phlohouse/phlo --ref main
+gh workflow run publish-minio-plugin.yml --repo phlohouse/phlo --ref main
 ```
 
 The publisher validates metadata, runs focused tests, builds the MinIO
@@ -87,15 +87,15 @@ the existing `PYPI_API_TOKEN` in the `release` environment. The token must
 permit publishing `phlo-minio`. No reviewer protection is
 required, and dispatching the image publisher does not dispatch this workflow.
 Existing PyPI versions cannot be overwritten; advance the package version
-for a subsequent plugin fix.
+for a subsequent package fix.
 
 ### Create a lakehouse with the published image
 
-The GHCR image and Python plugin are separate publications. The following
+The GHCR image and Python package are separate publications. The following
 commands require `phlo-minio` 0.16.1 or later to be available on PyPI.
-Publishing the container alone does not update an installed plugin.
+Publishing the container alone does not update an installed package.
 
-In a new lakehouse project, install the plugin explicitly:
+In a new lakehouse project, install the package explicitly:
 
 ```bash
 uv add 'phlo[defaults]==0.17.0' 'phlo-minio>=0.16.1,<0.17'
@@ -103,9 +103,9 @@ uv run phlo services init
 uv run phlo services start --service minio --service minio-setup
 ```
 
-The plugin generates GHCR image references for both services and prepares
+The package generates GHCR image references for both services and prepares
 the named volume for UID 1001. Existing example lockfiles need the upgrade below;
-do not assume a frozen lock selects the latest plugin.
+do not assume a frozen lock selects the latest package.
 
 ### Migrate an existing lakehouse
 
@@ -113,7 +113,7 @@ Back up object storage and pause all lakehouse writers before applying this
 migration. Do not run `services init --force`, delete a volume, or change the
 Compose project name during the upgrade.
 
-1. Update the plugin dependency and lockfile:
+1. Update the package dependency and lockfile:
 
    ```bash
    uv add 'phlo-minio>=0.16.1,<0.17'
@@ -153,7 +153,7 @@ and fix the deployment before retrying. Restoring the Compose backup does
 not reverse ownership changes or an upstream data-format upgrade; restore
 your storage backup if you need to roll back.
 
-### Use an image-only fix without upgrading Phlo
+### Use an image-only fix without upgrading phlo
 
 After migrating ownership, an existing development project can set both images in
 `.phlo/overrides/compose.yaml`. Replace `<published-image-version>` with the
@@ -170,7 +170,7 @@ services:
 Then run `phlo services start --service minio --service minio-setup` without
 `--build`. Existing projects retain their pinned image until you choose an
 upgrade. The override preserves the data volume, health checks, and bucket
-setup. Phlo rejects development Compose layers in production and staging.
+setup. phlo rejects development Compose layers in production and staging.
 For those environments, update the image references in your reviewed,
 deployment-managed Compose configuration instead.
 
@@ -180,7 +180,7 @@ Before publication, or to rebuild locally, use:
 phlo services start --service minio --build
 ```
 
-MinIO and `mc` are AGPL-3.0-or-later, independently of the plugin's MIT licence.
+MinIO and `mc` are AGPL-3.0-or-later, independently of the package's own licence.
 The image includes licences and credits in `/usr/share/licenses/minio`, plus
 corresponding source archives with vendored dependencies and the build recipe
 in `/usr/share/minio-source`. Preserve these files when redistributing the
@@ -192,7 +192,7 @@ modify MinIO or distribute a derived image.
 ```bash
 uv add phlo-minio
 # or
-phlo plugin install minio
+phlo packages install minio
 ```
 
 ## Configuration
@@ -211,7 +211,7 @@ phlo plugin install minio
 
 ### Encryption at rest
 
-Set `MINIO_AUTO_ENCRYPTION: "on"` under `env:` in `phlo.yaml`. Phlo generates a
+Set `MINIO_AUTO_ENCRYPTION: "on"` under `env:` in `phlo.yaml`. phlo generates a
 static key, `MINIO_KMS_SECRET_KEY`, into the project's secrets file and passes
 it to MinIO only while encryption is on (MinIO also encrypts its own
 configuration once it has a key). Every object written after that is encrypted
@@ -249,7 +249,7 @@ phlo services start --service minio
 
 ## Audit Logging
 
-The bundled MinIO service exposes Phlo's supported storage audit-log path:
+The bundled MinIO service exposes phlo's supported storage audit-log path:
 
 ```bash
 MINIO_AUDIT_ENABLED=on

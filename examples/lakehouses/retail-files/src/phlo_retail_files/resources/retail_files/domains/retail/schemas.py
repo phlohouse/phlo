@@ -30,7 +30,7 @@ class SalesSchema(pa.DataFrameModel):
     partition_date: Series[str]
 
     class Config:
-        # Phlo validates staged parquet after adding its four `_phlo_*` lineage columns.
+        # phlo validates staged parquet after adding its four `_phlo_*` lineage columns.
         strict = False
         coerce = True
 

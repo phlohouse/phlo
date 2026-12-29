@@ -254,7 +254,7 @@ def test_status_lists_the_catalogs_and_hides_nothing(polaris, monkeypatch) -> No
     assert shown.exit_code == 0 and "ok" in shown.output and "- phlo" in shown.output
     polaris.broken = 500
     refused = status()
-    assert refused.exit_code == 1 and "Could not list Polaris catalogs" in refused.output
+    assert refused.exit_code == 1 and "Could not list Polaris catalogues" in refused.output
     monkeypatch.setattr(PolarisResource, "health_check", lambda _self: False)
     assert "unavailable" in status().output
 
@@ -273,7 +273,7 @@ def test_a_principal_without_credentials_is_an_error() -> None:
 
 
 class Tables:
-    """A catalog of two tables, one of which cannot be read."""
+    """A catalogue of two tables, one of which cannot be read."""
 
     def list_namespaces(self):
         return [("raw",), ("empty",), ()]

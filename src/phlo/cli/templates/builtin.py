@@ -1,4 +1,4 @@
-"""Built-in project template: scaffolds a minimal starter Phlo project.
+"""Built-in project template: scaffolds a minimal starter phlo project.
 
 MinimalTemplate is the base every other template composes. It writes
 phlo.yaml, pyproject.toml, a README, and a .env.example that lists
@@ -39,7 +39,7 @@ def _build_env_example_content() -> str:
     from phlo.plugins.discovery.services import ServiceDiscovery
 
     lines = [
-        "# Phlo Local Secrets Template",
+        "# phlo local secrets Template",
         "# `phlo services init` generates these; change one with `phlo secrets set NAME`.",
         "",
     ]
@@ -115,7 +115,7 @@ def _pyproject_toml(project_name: str, required_packages: tuple[str, ...]) -> st
     return f"""[project]
 name = "{package_name(project_name)}"
 version = "0.1.0"
-description = "Phlo data pipelines"
+description = "phlo data pipelines"
 requires-python = "{PROJECT_REQUIRES_PYTHON}"
 dependencies = [
 {dependencies}
@@ -178,11 +178,11 @@ def _write_project_readme(
         project_dir / "README.md",
         f"""# {project_name}
 
-Phlo data pipelines for {project_name}.
+phlo data pipelines for {project_name}.
 
 ## Getting Started
 
-1. **Install project dependencies** (Phlo and the packages of its stack):
+1. **Install project dependencies** (phlo and the packages of its stack):
    ```bash
    uv sync
    ```
@@ -220,7 +220,7 @@ Phlo data pipelines for {project_name}.
 
 ## Documentation
 
-- [Phlo Documentation](https://phlohouse.com/docs)
+- [phlo documentation](https://phlohouse.com/docs)
 - [Write a load in Python](https://phlohouse.com/docs/guides/ingest-data)
 """,
     )
@@ -286,7 +286,7 @@ This is a phlo lakehouse project. phlo is alpha software, so read the docs inste
 - Debug a run with `uv run phlo logs --run RUN_ID` or `uv run phlo why ASSET`.
 - Ask before deleting data, removing volumes or changing a production lakehouse.
 
-If the Phlo MCP server (`phlo-mcp`) is connected, prefer its tools for inspecting assets, runs, lineage, metrics and tables.
+If the phlo MCP server (`phlo-mcp`) is connected, prefer its tools for inspecting assets, runs, lineage, metrics and tables.
 """,
     )
 
@@ -299,11 +299,11 @@ If the Phlo MCP server (`phlo-mcp`) is connected, prefer its tools for inspectin
 
 
 class MinimalTemplate:
-    """Project template generating the smallest runnable Phlo project skeleton."""
+    """Project template generating the smallest runnable phlo project skeleton."""
 
     metadata = TemplateMetadata(
         name="minimal",
-        description="Empty Phlo project",
+        description="Empty phlo project",
         required_packages=("phlo",),
         generated_paths=(
             "phlo.yaml",

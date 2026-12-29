@@ -4,19 +4,19 @@
 
 Accepted (2026-12-25)
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to `phlo.security.personal_data`, `not_personal_data`, `SHOW PERSONAL DATA`, `phlo authz personal-data`, `/api/v1/admin/personal-data` and the page Personal data in Observatory.
 - Builds on [ADR 0084](0084-access-policies-column-masks-and-row-filters.md) and [ADR 0185](0185-hide-data-by-role-and-more-with-sql.md), which hide columns.
 
 ## Context
 
-Phlo can hide a column from people, but someone has to know that the column needs it. In a lakehouse with hundreds of tables nobody reads them all, and a column `contact` or `note` does not say that it has email addresses in it. Snowflake solves this with sensitive data classification: it samples a table, names the kind of data and can put tags and masks on by itself.
+phlo can hide a column from people, but someone has to know that the column needs it. In a lakehouse with hundreds of tables nobody reads them all, and a column `contact` or `note` does not say that it has email addresses in it. Snowflake solves this with sensitive data classification: it samples a table, names the kind of data and can put tags and masks on by itself.
 
 A program that looks for personal data is wrong in both directions. It misses some, and it takes a template's name for a person's.
 
 ## Decision
 
-1. **Phlo suggests, and a person decides.** Nothing is hidden, tagged or changed by a look. There is no setting that hides by itself. A wrong mask breaks reports without anyone having asked for it, and a list that hides by itself would be taken for complete.
+1. **phlo suggests, and a person decides.** Nothing is hidden, tagged or changed by a look. There is no setting that hides by itself. A wrong mask breaks reports without anyone having asked for it, and a list that hides by itself would be taken for complete.
 2. **Hiding is the masking that exists.** Each suggestion is one `ALTER TABLE ... SET MASK` statement, which goes through the same check, file and audit as one written by hand. There is no second kind of rule and there are no tags.
 3. **"Not personal data" is an answer too.** It is kept in `not_personal_data`, in the same file as the table's masks, so it is reviewed and in Git. Without it the same wrong suggestions would come back each time, and people would stop reading them.
 4. **Names and values count together.** Values that can be only one thing, such as email addresses or card numbers with a right check digit, count whatever the column is called. Kinds that values alone cannot show, such as a date of birth, need a name that says so, and values that fit. Values that do not fit overrule a name.
@@ -27,9 +27,9 @@ A program that looks for personal data is wrong in both directions. It misses so
 
 ## Consequences
 
-- An empty list is no proof. The page and the docs say how far Phlo has looked.
+- An empty list is no proof. The page and the docs say how far phlo has looked.
 - The first rows of a table are read, not a random sample: engines sample in different ways, and some read the whole table for it. Personal data that is only in later rows can be missed.
-- The names that Phlo knows are English. Other languages are found by their values only.
+- The names that phlo knows are English. Other languages are found by their values only.
 - Columns whose names a rule cannot hold, such as ones with a space, are listed but cannot be hidden.
 - Suggestions follow the table: a new column is suggested by its name right away, and by its values after the next look.
 

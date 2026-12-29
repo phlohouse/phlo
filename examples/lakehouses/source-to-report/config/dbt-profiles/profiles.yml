@@ -1,7 +1,7 @@
 # Local dbt profile for the key-free DuckDB build.
 #
 # This directory is owned by the local runner (`source_to_report.dbt`). It is
-# deliberately outside the dbt project: Phlo generates its own Trino profile in
+# deliberately outside the dbt project: phlo generates its own Trino profile in
 # `dbt/profiles` on the full stack, and the two must not
 # overwrite each other.
 phlo:

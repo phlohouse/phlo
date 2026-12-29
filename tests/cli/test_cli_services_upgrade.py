@@ -50,7 +50,7 @@ def _compose_validation(request, monkeypatch):
 def _init(tmp_path: Path, monkeypatch, *options: str, release: str = "") -> Path:
     """Give ``tmp_path`` its own copy of a project that init generates once per worker.
 
-    ``release`` keeps apart projects generated while a test stands in for an older Phlo.
+    ``release`` keeps apart projects generated while a test stands in for an older phlo.
     """
     # pytest makes every test's folder under one base folder per worker.
     generated = tmp_path.parent / f"generated{release}{''.join(options)}" / "project"

@@ -1,12 +1,12 @@
 # SaaS Product Analytics lakehouse
 
-This Phlo lakehouse replays a paginated SaaS API and an account-plan
+This phlo lakehouse replays a paginated SaaS API and an account-plan
 CSV into Iceberg, then builds six product analytics tables through dbt.
 
 ## Run it
 
-Use a full Phlo repository checkout and keep this example in its original
-directory. The locked environment installs Phlo and its providers from relative
+Use a full phlo repository checkout and keep this example in its original
+directory. The locked environment installs phlo and its providers from relative
 editable source paths in that checkout.
 
 Start the deterministic replay API in one terminal. The baseline fixture has no
@@ -78,12 +78,12 @@ appearing without duplicating or dropping existing events.
 Run the replay API with `failures/invalid_event.json`, then materialize the
 events asset. Its unsupported event type fails the blocking Pandera contract.
 Dagster and the WAP report retain the failure evidence, while the published
-catalog remains at the last valid eight-row snapshot.
+catalogue remains at the last valid eight-row snapshot.
 
 Three stopped schedules model hourly events, daily cohorts, and weekly full
 publication. Invalid replay fixtures under `generated-data/failures/` exercise
 the blocking quality path; a failed WAP report retains audit evidence while
-leaving the published catalog unchanged.
+leaving the published catalogue unchanged.
 
 The illustrated [end-to-end case study](docs/saas-product-analytics-e2e.md)
 explains the architecture, analytics results, quality checks, schema evolution,

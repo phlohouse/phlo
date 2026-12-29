@@ -10,7 +10,7 @@
   (2026-07-14, authenticated API and Dagster boundaries);
   [#600](https://github.com/phlohouse/phlo/pull/600) (2026-07-18, scoped service
   token core); [#611](https://github.com/phlohouse/phlo/pull/611) (2026-07-18)
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Later changes: [ADR 0047](0047-v1-production-trust-and-readiness.md)
   (2026-08-31) replaces the production trust topology and requires workload-key
   rotation, implemented by [#813](https://github.com/phlohouse/phlo/pull/813)
@@ -62,7 +62,7 @@ caller could spoof.
 
 ## Consequences
 
-- Operators know which surfaces Phlo enforces directly and which remain their
+- Operators know which surfaces phlo enforces directly and which remain their
   responsibility through ingress and backend configuration.
 - ADR 0047 decided that production HTTP authorisation must not depend on regulated
   mode. `requires_http_authorization()` is now true for `prod`, `production`,

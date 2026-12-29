@@ -29,9 +29,9 @@ def _missing_provider_error(name: str) -> ModuleNotFoundError:
     installed = providers()
     installed_text = ", ".join(installed) if installed else "none"
     return ModuleNotFoundError(
-        f"Ingestion provider '{name}' is not installed. "
-        f"Installed ingestion providers: {installed_text}. "
-        f"Install phlo-{name} or choose one of the installed providers."
+        f"Ingestion package '{name}' is not installed. "
+        f"Installed ingestion packages: {installed_text}. "
+        f"Install phlo-{name} or choose one of the installed packages."
     )
 
 

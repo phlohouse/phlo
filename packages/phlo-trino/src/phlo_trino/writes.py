@@ -1,7 +1,7 @@
 """The changes that a person writes in SQL, on the main Trino.
 
 People read through the ``trino-preview`` server, which can only read. A change
-runs on the main Trino instead, in the catalog of the same branch, as a user
+runs on the main Trino instead, in the catalogue of the same branch, as a user
 named after the person (``person:ana@example.com``). Trino's own query list and
 the table's snapshots then name them.
 
@@ -205,7 +205,7 @@ def _policies() -> AccessPolicies | None:
 
 
 def _in_catalog(sql: str, scope: str, catalog: str) -> str:
-    """``sql`` with the name of the catalog that people read replaced by the one to change."""
+    """``sql`` with the name of the catalogue that people read replaced by the one to change."""
     statement = sqlglot.parse_one(sql, read="trino")
     for table in statement.find_all(exp.Table):
         if table.catalog.lower() == scope.lower():

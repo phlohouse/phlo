@@ -13,7 +13,7 @@ Amended (2026-12-24): decisions 1, 2 and 4 have changed. Python 3.12, 3.13 and 3
   (2026-07-13, runtime and exclusion claims); [#962](https://github.com/phlohouse/phlo/pull/962)
   (2026-09-22, minimum raised from Python 3.11 to 3.12);
   [#1104](https://github.com/phlohouse/phlo/pull/1104) (2026-10-14, typed service topology)
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 
@@ -69,7 +69,7 @@ For Docker Compose. No reason was written down at the time. The ones below were 
   whole stack. Kubernetes needs a cluster and someone who looks after it.
 - **Each package can describe its own service.** Compose files are plain YAML
   that can be put together from parts, which is what the plug-in packages need.
-- **The people Phlo is for often have no platform team.**
+- **The people phlo is for often have no platform team.**
 
 What speaks against it: Compose does not spread services over several machines
 and does not replace a failed one, so high availability stays out of scope.
@@ -84,7 +84,7 @@ and does not replace a failed one, so high availability stays out of scope.
 - The Windows Compose portability workflow checks that generated configuration
   and launchers are portable. It does not make native Windows a supported runtime.
 - Kubernetes users need their own translation of the generated Compose
-  configuration; Phlo makes no support claim for it.
+  configuration; phlo makes no support claim for it.
 
 ## Alternatives Considered
 
@@ -101,4 +101,4 @@ and does not replace a failed one, so high availability stays out of scope.
 - [ADR 0030](0030-unified-plugin-system-with-registry.md): package-owned service manifests.
 - [ADR 0047](0047-v1-production-trust-and-readiness.md): the production deployment scope.
 - [ADR 0058](0058-support-manifest-as-support-authority.md): where runtime claims are recorded.
-- [Service topology](../service-topology.md) and [Install Phlo](../../getting-started/install.md).
+- [Service topology](../service-topology.md) and [Install phlo](../../getting-started/install.md).

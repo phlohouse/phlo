@@ -67,7 +67,7 @@ class DbosOrchestratorAdapter(OrchestratorAdapterPlugin):
     def run_privately(
         self, assets: Sequence[str], *, ref: str, partition: str | None = None
     ) -> PrivateRunResult:
-        """Run ``assets`` on a private copy of the lake (``PrivateRunOrchestrator``)."""
+        """Run ``assets`` on a private copy of the lakehouse (``PrivateRunOrchestrator``)."""
         from phlo_dbos.private_run import run_privately
 
         return run_privately(assets, ref=ref, partition=partition)

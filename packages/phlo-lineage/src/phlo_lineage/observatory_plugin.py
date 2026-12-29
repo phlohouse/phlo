@@ -69,7 +69,7 @@ class LineageObservatoryExtension(ObservatoryExtensionPlugin):
             name="lineage",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="Observatory UI extension for lineage graph",
+            description="Adds the lineage graph to Observatory",
         )
 
     @property

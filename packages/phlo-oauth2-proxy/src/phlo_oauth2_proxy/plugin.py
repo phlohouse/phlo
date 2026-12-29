@@ -15,8 +15,8 @@ Oauth2ProxyServicePlugin = service_plugin_class(
     name="oauth2-proxy",
     version="0.1.0",
     plugin_api=">=1.0,<2",
-    description="OAuth2/OIDC authentication proxy for Phlo services",
-    author="Phlo Team",
+    description="OAuth2/OIDC authentication proxy for phlo services",
+    author="phlo Team",
     tags=["auth", "proxy", "oidc"],
 )
 
@@ -26,7 +26,7 @@ DexServicePlugin = service_plugin_class(
     version="0.1.0",
     plugin_api=">=1.0,<2",
     description="Local identity provider for signing in to the generated stack",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["auth", "oidc", "identity-provider"],
     service_definition_file="dex.yaml",
 )
@@ -36,8 +36,8 @@ GatewayServicePlugin = service_plugin_class(
     name="gateway",
     version="0.1.0",
     plugin_api=">=1.0,<2",
-    description="Sign-in gateway in front of the stack's web UIs and the Phlo API",
-    author="Phlo Team",
+    description="Sign-in gateway in front of the stack's web UIs and the phlo API",
+    author="phlo Team",
     tags=["auth", "proxy"],
     service_definition_file="gateway.yaml",
 )

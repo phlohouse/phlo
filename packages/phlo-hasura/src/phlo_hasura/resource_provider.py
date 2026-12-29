@@ -1,10 +1,10 @@
 """Resource provider plugin for phlo-hasura capabilities.
 
 This module provides the HasuraResourceProvider class that exposes Hasura
-as an API backend capability through the Phlo resource provider system.
+as an API backend capability through the phlo resource provider system.
 
 The provider allows Hasura to be discovered and used as a swappable
-GraphQL API backend by other components in the Phlo ecosystem.
+GraphQL API backend by other components in the phlo ecosystem.
 
 Example:
     >>> from phlo_hasura.resource_provider import HasuraResourceProvider
@@ -29,7 +29,7 @@ from phlo_hasura.api_backend import HasuraApiBackend
 class HasuraResourceProvider(ResourceProviderPlugin):
     """Expose Hasura as a swappable API backend capability.
 
-    This provider integrates Hasura with the Phlo capability system,
+    This provider integrates Hasura with the phlo capability system,
     allowing it to be discovered and used as a GraphQL API backend.
 
     Example:

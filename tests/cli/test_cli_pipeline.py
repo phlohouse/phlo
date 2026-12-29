@@ -476,7 +476,7 @@ def test_pipeline_check_missing_pandera_dependency_is_actionable(tmp_path, monke
 
         assert result.exit_code == 1
         assert "pipeline_validation capability is unavailable" in result.output
-        assert "Install a provider that supplies pipeline validation." in result.output
+        assert "Install a package that supplies pipeline validation." in result.output
         assert "Run: uv add phlo-pandera" in result.output
         assert "Traceback" not in result.output
     finally:
@@ -484,7 +484,7 @@ def test_pipeline_check_missing_pandera_dependency_is_actionable(tmp_path, monke
 
 
 def test_pipeline_check_rejects_files_without_ingestion_pipeline(tmp_path, monkeypatch) -> None:
-    """Fails strict checks when a file has no Phlo ingestion asset."""
+    """Fails strict checks when a file has no phlo ingestion asset."""
     pipeline_file = tmp_path / "domains" / "weather" / "ingest" / "notes.py"
     schema_file = tmp_path / "domains" / "weather" / "schemas.py"
     pipeline_file.parent.mkdir(parents=True, exist_ok=True)
@@ -585,7 +585,7 @@ def test_pipeline_create_says_which_provider_to_choose(monkeypatch, tmp_path) ->
     from phlo.pipeline_authoring import PipelineProviderChoiceError
 
     def ambiguous(**_kwargs):
-        raise PipelineProviderChoiceError("Multiple pipeline authoring providers are available.")
+        raise PipelineProviderChoiceError("Several packages can write pipelines.")
 
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("phlo.cli.commands.pipeline.create_pipeline_with_provider", ambiguous)
@@ -594,7 +594,7 @@ def test_pipeline_create_says_which_provider_to_choose(monkeypatch, tmp_path) ->
     )
 
     assert result.exit_code == 1
-    assert "Multiple pipeline authoring providers are available." in result.output + result.stderr
+    assert "Several packages can write pipelines." in result.output + result.stderr
 
 
 _CREATE = ("pipeline", "create", "--provider", "dlt", "--domain", "w", "--table", "t")

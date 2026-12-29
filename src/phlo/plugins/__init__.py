@@ -1,9 +1,9 @@
 """
-Phlo Plugin System
+phlo plugin system
 
 Enable community contributions through a plugin architecture.
 
-Phlo provides a plugin system that allows developers to extend
+phlo provides a plugin system that allows developers to extend
 the framework with custom:
 - Source connectors (ingest data from new APIs/databases)
 - Quality checks (custom validation logic)
@@ -12,7 +12,7 @@ the framework with custom:
 ## Plugin Types
 
 ### 1. Source Connector Plugins
-Extend Phlo with new data sources (APIs, databases, file formats).
+Extend phlo with new data sources (APIs, databases, file formats).
 
 ```python
 from phlo.plugins import SourceConnectorPlugin

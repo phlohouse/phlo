@@ -38,21 +38,21 @@ A few things should happen before the data is stored:
 - **Personal data you do not need.** Once it is stored, it is in the files, the old versions and the backups. Remove it on the way in. See [Privacy and access](privacy-and-access.md).
 - **Rows that cannot be right.** See [Data quality](data-quality.md).
 
-## How Phlo does it
+## How phlo does it
 
-Phlo follows ELT, and does those two on the way in.
+phlo follows ELT, and does those two on the way in.
 
-| Step | In Phlo |
+| Step | In phlo |
 | --- | --- |
 | Extract and load | A function with `@phlo.ingest`, which fills a table such as `raw.orders` |
 | Before the write | `validation_schema` checks each row, and `pii` hashes or drops personal data |
-| Transform | A SQL model, run by dbt or Phlo Transform |
+| Transform | A SQL model, run by dbt or phlo-transform |
 
 Keep the function small. It fetches rows and hands them over. If you find yourself joining and adding up in Python, that part probably belongs in a SQL model, where you can build it again without calling the source.
 
 ## Reverse ETL
 
-Sometimes the finished table has to go back to a tool that people work in, such as a customer system or a partner's database. This is called reverse ETL. In Phlo it is an [export](../guides/export-files.md#4-store-the-passwords-of-the-destinations).
+Sometimes the finished table has to go back to a tool that people work in, such as a customer system or a partner's database. This is called reverse ETL. In phlo it is an [export](../guides/export-files.md#4-store-the-passwords-of-the-destinations).
 
 ## Related
 

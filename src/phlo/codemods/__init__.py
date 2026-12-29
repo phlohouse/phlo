@@ -1,6 +1,6 @@
-"""Source migrations for Phlo user code.
+"""Source migrations for phlo user code.
 
-Package for codemods that migrate user project sources across Phlo
+Package for codemods that migrate user project sources across phlo
 releases; currently no migrations are registered.
 """
 

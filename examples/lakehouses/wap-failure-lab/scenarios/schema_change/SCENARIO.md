@@ -32,6 +32,6 @@ uv run python scripts/run_scenario.py schema_change
 - Every row recorded BEFORE this run has `reading_quality_score IS NULL`
   (count of old rows equals count of NULL-score rows): old readers see the
   same data plus one nullable column.
-- Run once per fresh catalog: repeating the fixture re-appends the
+- Run once per fresh catalogue: repeating the fixture re-appends the
   same batch ids under append semantics, doubling the partition like any raw
   replay.

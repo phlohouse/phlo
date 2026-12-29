@@ -1,4 +1,4 @@
-"""Derived governance surface from existing Phlo declarations.
+"""Derived governance surface from existing phlo declarations.
 
 Folds every registered flow, contract, access-policy, and observability
 declaration into one immutable GovernanceSurface of GovernedTable entries,

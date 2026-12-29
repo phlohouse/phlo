@@ -4,14 +4,14 @@
 
 Accepted (2026-12-24).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to the `TableSizeStore` capability, `phlo storage`, and Observatory's Storage page.
 
 ## Context
 
 A lakehouse fills its disk without anyone noticing. Every load leaves the version before it, and frequent small loads leave a table in thousands of small files. Loads fail when nothing is left.
 
-Phlo could already compact an Iceberg table and delete files nothing uses. That takes a plan, a token and limits for each table and each step, and works for one table format. Nobody could see which tables need it, or how much space they would get back.
+phlo could already compact an Iceberg table and delete files nothing uses. That takes a plan, a token and limits for each table and each step, and works for one table format. Nobody could see which tables need it, or how much space they would get back.
 
 ## Decision
 

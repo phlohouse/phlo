@@ -1,4 +1,4 @@
-"""Phlo MCP package root.
+"""phlo MCP package root.
 
 Exposes only the package version; implementation lives in submodules such as
 server, models, and config.

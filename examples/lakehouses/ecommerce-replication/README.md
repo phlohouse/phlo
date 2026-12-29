@@ -1,6 +1,6 @@
 # E-commerce Replication lakehouse
 
-A source-style Phlo lakehouse that replicates a small commerce PostgreSQL
+A source-style phlo lakehouse that replicates a small commerce PostgreSQL
 database through Sling and exercises every replication mode the platform
 supports. It exists to answer one question: do full-refresh, incremental, and
 snapshot replications coexist predictably when the source mutates under them?
@@ -18,7 +18,7 @@ example's runtime state.
 | Transforms | Central dbt project: customer dimension (snapshot history collapse), order lifecycle facts, daily revenue mart, payment reconciliation evidence |
 | Quality | Composite-key uniqueness, order-line arithmetic and referential integrity, payment reconciliation, watermark monotonicity, labeled invalid fixtures that must fail their named invariant |
 | Orchestration | 15-minute incremental job, nightly reference refresh, weekly customer snapshot, daily transforms, weekly full WAP reconciliation; all schedules stopped by default |
-| Data plane | Iceberg tables in MinIO via Nessie catalog, Trino query engine, WAP branch promotion |
+| Data plane | Iceberg tables in MinIO via Nessie catalogue, Trino query engine, WAP branch promotion |
 
 ## Layout
 
@@ -35,8 +35,8 @@ tests/                                fast deterministic contract/failure tests
 
 ## Run the lakehouse
 
-Use a full Phlo repository checkout and keep this example in its original
-directory. The locked environment installs Phlo and its providers from relative
+Use a full phlo repository checkout and keep this example in its original
+directory. The locked environment installs phlo and its providers from relative
 editable source paths in that checkout.
 
 From this directory:
@@ -65,7 +65,7 @@ uv run phlo doctor
 uv run phlo dbt compile
 ```
 
-Materialize the initial replication through Phlo — not Sling directly:
+Materialize the initial replication through phlo — not Sling directly:
 
 ```bash
 uv run phlo run sling_commerce_products

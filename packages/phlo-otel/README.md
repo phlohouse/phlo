@@ -1,6 +1,6 @@
 # phlo-otel
 
-OpenTelemetry instrumentation for Phlo. Translates hook events into OTel traces and metrics.
+OpenTelemetry instrumentation for phlo. Translates hook events into OTel traces and metrics.
 
 ## Install
 
@@ -10,7 +10,7 @@ uv pip install -e packages/phlo-otel
 
 ## Configuration
 
-Uses standard OTel environment variables, with Phlo settings as defaults when
+Uses standard OTel environment variables, with phlo settings as defaults when
 the OTel variables are unset:
 
 | Variable | Default | Description |
@@ -25,11 +25,11 @@ the OTel variables are unset:
 | `OTEL_LOGS_EXPORTER` | `none` | Set to `otlp` to enable OTLP log export |
 | `PHLO_PROJECT` | `PHLO_PROJECT` setting or service name | Project identifier attached to resources |
 
-Additional resource metadata comes from Phlo settings and `OTEL_RESOURCE_ATTRIBUTES`,
+Additional resource metadata comes from phlo settings and `OTEL_RESOURCE_ATTRIBUTES`,
 including `deployment.environment`, `phlo.package`, `phlo.runtime`, and
 `phlo.project`.
 
-Phlo settings supported for resource defaults:
+phlo settings supported for resource defaults:
 
 - `PHLO_LOG_SERVICE_NAME`
 - `PHLO_SERVICE_NAMESPACE`
@@ -51,7 +51,7 @@ Phlo settings supported for resource defaults:
 | `SchemaMigrationEvent` | `schema_migration.<table>` | `phlo.schema_migration.runs`, `phlo.schema_migration.changes` |
 | `DataMigrationEvent` | `data_migration.<migration>` | `phlo.data_migration.runs`, `phlo.data_migration.rows_read`, `phlo.data_migration.rows_written`, `phlo.data_migration.duration` |
 | `TelemetryEvent` | — | `phlo.telemetry.<name>` fallback (`gauge` by default; `counter`, `histogram`, and `up_down_counter` supported via payload) |
-| `LogEvent` | — | OTLP log records with Phlo correlation attributes |
+| `LogEvent` | — | OTLP log records with phlo correlation attributes |
 | `WorkEvent` | `run <job>`, the name of the step, the name of the stage | — (a log record for each run and step) |
 
 A run is one trace. Its steps are the children of the run, and the stages, loads, models and

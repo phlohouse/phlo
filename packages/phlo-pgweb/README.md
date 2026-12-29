@@ -1,6 +1,6 @@
 # phlo-pgweb
 
-pgweb database browser service plugin for Phlo.
+pgweb, a database browser, for phlo.
 
 ## Description
 
@@ -11,7 +11,7 @@ Web-based PostgreSQL database browser for exploring metadata, lineage store, and
 ```bash
 uv add phlo-pgweb
 # or
-phlo plugin install pgweb
+phlo packages install pgweb
 ```
 
 ## Configuration
@@ -26,7 +26,7 @@ phlo plugin install pgweb
 
 ## Allow only reading
 
-pgweb signs in as the project's main database user, so whoever opens it can change and delete Phlo's own records. To allow only reading, set this in `phlo.yaml`:
+pgweb signs in as the project's main database user, so whoever opens it can change and delete phlo's own records. To allow only reading, set this in `phlo.yaml`:
 
 ```yaml
 env:
@@ -35,7 +35,7 @@ env:
 
 Then run `phlo services init --force` and `phlo services start --service pgweb`. pgweb now signs in as `pgweb_reader`, a PostgreSQL role that may read every table and change none. The page still shows everything in the database to whoever can open it, so [turn on sign-in](../../docs/guides/secure-the-stack.md) if others can reach it.
 
-Regulated mode keeps pgweb off, also when it can only read, because it goes around Phlo's permissions.
+Regulated mode keeps pgweb off, also when it can only read, because it goes around phlo's permissions.
 
 ## Auto-Configuration
 
@@ -43,7 +43,7 @@ This package is **fully auto-configured**:
 
 | Feature                  | How It Works                                            |
 | ------------------------ | ------------------------------------------------------- |
-| **Database Connection**  | Auto-connects to Phlo's PostgreSQL using `DATABASE_URL` |
+| **Database Connection**  | Auto-connects to phlo's PostgreSQL using `DATABASE_URL` |
 | **Service Dependencies** | Depends on `postgres` service                           |
 
 ## Usage

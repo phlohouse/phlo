@@ -1,6 +1,6 @@
 ---
 name: phlo-measuring-performance
-description: "Measures Phlo work counts, latency, and peak memory against a reproducible baseline. Use for slow CLI, discovery, ingestion, quality checks, queries, or Observatory flows, and proposed caches."
+description: "Measures phlo work counts, latency, and peak memory against a reproducible baseline. Use for slow CLI, discovery, ingestion, quality checks, queries, or Observatory flows, and proposed caches."
 ---
 
 # Measure performance

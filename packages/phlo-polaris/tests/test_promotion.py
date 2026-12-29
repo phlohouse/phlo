@@ -35,7 +35,7 @@ class FakeStore:
 
     def append_if_unchanged(self, rows, version):
         if version != len(self._rows):
-            raise ReleaseConflictError(message="Release ledger changed during promotion.")
+            raise ReleaseConflictError(message="Release ledger changed while the data went live.")
         self.append(rows)
 
     def append(self, rows: list[dict]) -> None:
@@ -271,7 +271,7 @@ def test_a_released_run_can_stage_again_under_a_new_release() -> None:
     tables["bronze.events"].append(
         FakeArrow([{"event_id": "e2"}]), branch=candidate_ref_for_run("run-1")
     )
-    with pytest.raises(ReleaseConflictError, match="staged new rows"):
+    with pytest.raises(ReleaseConflictError, match="wrote new rows"):
         catalog.promote_candidates(**request)
     (record,) = catalog.promote_candidates(namespace="pipeline-run-run-1", release_id="r2")
     assert record.revision == 2
@@ -305,7 +305,7 @@ def test_promote_revalidates_every_table_before_any_publication(change: str) -> 
     orders = tables["bronze.orders"]
     if change == "missing_branch":
         orders.refs.clear()
-        message = "Candidate branch .* is missing"
+        message = "private copy .* is missing"
     else:
         orders.snapshot_id = 99
         # The release marker alone must not permit resuming a different snapshot.

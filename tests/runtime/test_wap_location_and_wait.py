@@ -186,5 +186,5 @@ def test_a_rebuilt_catalogue_still_matches_but_another_provider_does_not(
     if accepted:
         context.validate_wap_context(run, binding, loaded)
     else:
-        with pytest.raises(ValueError, match="process catalog"):
+        with pytest.raises(ValueError, match="process catalogue"):
             context.validate_wap_context(run, binding, loaded)

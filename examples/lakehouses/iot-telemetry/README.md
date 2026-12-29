@@ -1,6 +1,6 @@
 # IoT Telemetry lakehouse
 
-A pipeline-stage Phlo lakehouse that ingests hourly compressed telemetry
+A pipeline-stage phlo lakehouse that ingests hourly compressed telemetry
 deliveries, repairs late data, and publishes fleet health products. It exists
 to answer one question: when deliveries arrive late or get retransmitted, can
 reprocessing repair aggregates without duplicating events - and where are the
@@ -19,7 +19,7 @@ another example's runtime state.
 | Quality | Physical bounds via blocking Pandera contracts at ingest; sequence monotonicity, duplicate ratio, known-device, and file-count-pressure validators over plain DataFrames; labeled failure fixtures per invariant |
 | Orchestration | Hourly ingestion, rolling late-data repair, daily fleet build, weekly full WAP reconciliation; all schedules stopped by default |
 | Partitions | Raw telemetry is identity-partitioned by `event_hour`; runs are daily with bounded parallel backfills |
-| Data plane | Iceberg tables in MinIO via Nessie catalog, Trino query engine, WAP branch promotion |
+| Data plane | Iceberg tables in MinIO via Nessie catalogue, Trino query engine, WAP branch promotion |
 
 ## Layout
 
@@ -47,8 +47,8 @@ model-paths:
 
 ## Run the lakehouse
 
-Use a full Phlo repository checkout and keep this example in its original
-directory. The locked environment installs Phlo and its providers from relative
+Use a full phlo repository checkout and keep this example in its original
+directory. The locked environment installs phlo and its providers from relative
 editable source paths in that checkout.
 
 From this directory:
@@ -141,8 +141,8 @@ def telemetry_event_freshness():
 
 The explicit SLA creates a blocking freshness check without duplicating its
 threshold, column, or reference in a native provider check. The `schema.table`
-relation lets the Trino runtime select its catalog and candidate ref. An explicit
-catalog prefix can pin the query to that catalog instead.
+relation lets the Trino runtime select its catalogue and candidate ref. An explicit
+catalogue prefix can pin the query to that catalogue instead.
 For live runs, omit
 `freshness_reference_time` to use the current clock. For historical runs, supply
 the intended evaluation instant. No partition-to-reference inference occurs.
@@ -212,7 +212,7 @@ invariant, proven by `tests/test_iot_telemetry.py`:
 
 - `readings_out_of_bounds.ndjson.gz`: temperature 999 fails the blocking
   physical-bound contract. Materializing it leaves the WAP report in terminal
-  `failed` while the published catalog stays untouched (verified: main held
+  `failed` while the published catalogue stays untouched (verified: main held
   1,066 rows after the failed run).
 - `readings_sequence_regression.ndjson.gz`: a device sequence number moves
   backwards and fails `assert_sequence_monotonic`.
@@ -226,7 +226,7 @@ invariant, proven by `tests/test_iot_telemetry.py`:
 
 To reproduce the fail-closed path live, copy the out-of-bounds file into a new
 `generated-data/telemetry/hour=<label>/readings.ndjson.gz`, re-materialize the
-readings asset, and observe the failed WAP report plus an unchanged catalog.
+readings asset, and observe the failed WAP report plus an unchanged catalogue.
 
 ## Schedules
 

@@ -1,16 +1,16 @@
-# ADR 0122: The Phlo API follows the project's providers, not lists in core
+# ADR 0122: The phlo API follows the project's providers, not lists in core
 
 ## Status
 
 Accepted (2026-12-15).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Amends [ADR 0121](0121-packages-extend-service-images.md), decision 6 (unknown API extras now fail the build).
 - Point 4 is replaced by [ADR 0147](0147-change-a-model-from-a-page.md): the API no longer mounts or writes a folder of models.
 
 ## Context
 
-After ADR 0121 three places still named packages for the Phlo API:
+After ADR 0121 three places still named packages for the phlo API:
 
 - The CLI kept `DEFAULT_API_EXTRAS` (`dagster,dlt,iceberg,nessie,trino`), an `API_PROVIDER_EXTRAS` allow-list and an always-on `dagster,dlt` pair to choose `PHLO_API_EXTRAS`. A new provider package needed a core edit before the API image would install it.
 - The development entrypoint mapped each extra to workspace packages with a hand-kept `case` list (and a special case for ClickStack's exporter).

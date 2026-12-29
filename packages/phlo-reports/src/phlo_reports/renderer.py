@@ -1,6 +1,6 @@
 """Reports in QueryMD's format, drawn by QueryMD from rows that phlo hands it.
 
-QueryMD opens no database here. Phlo runs each query, so the project's access
+QueryMD opens no database here. phlo runs each query, so the project's access
 rules hold, and ``sources`` in a report are refused.
 """
 

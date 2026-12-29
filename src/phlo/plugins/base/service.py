@@ -17,7 +17,7 @@ class ServicePlugin(Plugin, ABC):
     """Base class for service plugins.
 
     Service plugins provide Docker-based infrastructure components
-    that can be composed into a Phlo stack.
+    that can be composed into a phlo stack.
     """
 
     @property

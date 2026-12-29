@@ -271,7 +271,7 @@ def _transaction() -> Generator[Any, None, None]:
 
 
 def initialize_incidents() -> None:
-    """Bring the API's tables in the configured Phlo database up to date.
+    """Bring the API's tables in the configured phlo database up to date.
 
     Applies pending additive steps; refuses (``MigrationRequired``) when a step
     that needs stopped writers is pending, so the API never serves an old shape.

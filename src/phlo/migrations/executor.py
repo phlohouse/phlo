@@ -79,12 +79,12 @@ class MigrationExecutor:
                     )
                 elif available:
                     errors.append(
-                        "Multiple table_store providers are registered. "
+                        "Several table_store packages are registered. "
                         f"Configure a default table_store provider: {available}"
                     )
                 else:
                     errors.append(
-                        "No table store registered. Install a table-store provider or run with --dry-run"
+                        "No table store registered. Install a table-store package or run with --dry-run"
                     )
 
         if spec.options.quality_schema:
@@ -124,11 +124,11 @@ class MigrationExecutor:
                     )
                 if available:
                     raise MigrationExecutionError(
-                        "Multiple table_store providers are registered. "
+                        "Several table_store packages are registered. "
                         f"Configure PHLO_DEFAULT_CAPABILITIES to select one: {available}"
                     )
                 raise MigrationExecutionError(
-                    "No table store registered. Install a table-store provider or run with --dry-run"
+                    "No table store registered. Install a table-store package or run with --dry-run"
                 )
             table_store = resolution.provider
 

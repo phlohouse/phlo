@@ -1,7 +1,7 @@
-"""Hook plugin that translates Phlo events into OTel spans and metrics.
+"""Hook plugin that translates phlo events into OTel spans and metrics.
 
-This module implements the OtelHookPlugin, which integrates Phlo's hook system
-with OpenTelemetry. It translates various Phlo events (ingestion, transforms,
+This module implements the OtelHookPlugin, which integrates phlo's hook system
+with OpenTelemetry. It translates various phlo events (ingestion, transforms,
 quality checks, lineage, etc.) into OTel spans and metrics for comprehensive
 observability across the data platform.
 
@@ -10,11 +10,11 @@ collection, ensuring distributed traces can follow data pipelines across
 multiple services and operations.
 
 Example:
-    The plugin is automatically discovered and loaded by Phlo's plugin system:
+    The plugin is automatically discovered and loaded by phlo's plugin system:
 
     from phlo.plugins.hooks import HookPlugin
 
-    # Events are emitted via Phlo's hook bus and automatically translated:
+    # Events are emitted via phlo's hook bus and automatically translated:
     bus.emit(IngestionEvent(...))  # Creates OTel span + metrics
 
 """
@@ -82,9 +82,9 @@ _LONGEST_BODY = 1_000
 
 
 class OtelHookPlugin(HookPlugin):
-    """Emit OTel traces and metrics from Phlo hook events.
+    """Emit OTel traces and metrics from phlo hook events.
 
-    Translates Phlo hook events (ingestion, transforms, quality checks,
+    Translates phlo hook events (ingestion, transforms, quality checks,
     lineage, publish, service lifecycle, schema/data migrations, telemetry,
     and logs) into OpenTelemetry spans and metrics, correlating events and
     propagating trace context so distributed traces follow pipelines across
@@ -105,11 +105,11 @@ class OtelHookPlugin(HookPlugin):
             name="otel",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="OpenTelemetry instrumentation for Phlo",
+            description="OpenTelemetry instrumentation for phlo",
         )
 
     def get_hooks(self) -> list[HookRegistration]:
-        """Return registrations mapping each supported Phlo event to its handler."""
+        """Return registrations mapping each supported phlo event to its handler."""
         return [
             HookRegistration(
                 hook_name="otel_ingestion",
@@ -1076,7 +1076,7 @@ class OtelHookPlugin(HookPlugin):
 
         counter = self._get_counter(
             "phlo.errors",
-            description="Number of failed Phlo pipeline events",
+            description="Number of failed phlo pipeline events",
         )
         counter.add(1, {"event": event_name, "status": status or "error"})
 

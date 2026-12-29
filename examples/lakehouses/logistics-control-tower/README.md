@@ -1,6 +1,6 @@
 # Logistics Control Tower lakehouse
 
-A hybrid Phlo lakehouse that converges three heterogeneous sources - Sling
+A hybrid phlo lakehouse that converges three heterogeneous sources - Sling
 replication from a PostgreSQL order database, DLT polling of two carrier event
 APIs, and DLT ingestion of warehouse scan CSVs - into one canonical shipment
 state with SLA marts. It exists to answer one question: when carriers report
@@ -21,7 +21,7 @@ local source database. It does not depend on another example's runtime state.
 | Convergence | Explicit cross-folder dependencies: the control-tower grid depends on orders, carriers, and warehouses outputs at once |
 | Quality | Blocking `quality_checks` gate unknown-carrier references at carrier ingestion; the orders status-regression gate runs in the first Python transform (Sling assets expose no quality hook - see Platform notes); canonical-state ordering rejects ambiguous timestamp ties; labeled failure fixtures each break exactly one invariant |
 | Orchestration | 20-minute order increments, hourly ATLAS vs four-hourly CORSAIR carrier polls, nightly reference refresh, daily marts, weekly WAP reconciliation; all schedules stopped |
-| Data plane | Iceberg tables in MinIO via Nessie catalog, Trino query engine, WAP branch promotion |
+| Data plane | Iceberg tables in MinIO via Nessie catalogue, Trino query engine, WAP branch promotion |
 
 ## Layout
 
@@ -55,8 +55,8 @@ docstrings and asserted by a test.
 
 ## Run the lakehouse
 
-Use a full Phlo repository checkout and keep this example in its original
-directory. The locked environment installs Phlo and its providers from relative
+Use a full phlo repository checkout and keep this example in its original
+directory. The locked environment installs phlo and its providers from relative
 editable source paths in that checkout.
 
 From this directory:

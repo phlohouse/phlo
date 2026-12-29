@@ -348,6 +348,23 @@ def test_state_paths_cover_secrets_env_layers_and_writable_project_binds(tmp_pat
     ]
 
 
+def test_state_paths_leave_the_domains_a_service_writes_in_to_git(tmp_path) -> None:
+    """A restore must not put an older model over what somebody wrote since the backup."""
+    project = _project(tmp_path)
+    model = _model(project)
+    api = model.services["dagster"]
+    mounts = [
+        replace(api.mounts[0], type="bind", source=str(project / folder), read_only=False)
+        for folder in ("domains", "domains/shop/reports", "domains-notes")
+    ]
+    model.services["dagster"] = replace(api, mounts=mounts)
+
+    paths = project_files.state_paths(FakeStack(project, running=[], model=model))
+
+    assert Path("domains-notes") in paths
+    assert not [path for path in paths if path.parts[0] == "domains"]
+
+
 def test_project_files_restore_replaces_exactly(tmp_path) -> None:
     project = _project(tmp_path)
     stack = FakeStack(project, running=[], model=_model(project))

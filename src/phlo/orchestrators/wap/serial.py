@@ -494,7 +494,7 @@ def request_launch(
     """Queue a WAP launch for the orchestrator to prepare and start.
 
     A process that cannot prepare a launch itself (the API: it neither
-    writes WAP reports nor sees the orchestrator's catalog routes) asks for
+    writes WAP reports nor sees the orchestrator's catalogue routes) asks for
     one here. The orchestrator's queued-launch consumer starts it once no
     earlier run of its assets is unsettled, exactly as a scheduled launch.
     ``request_id`` (the caller's idempotency key) makes a retried request

@@ -12,7 +12,7 @@ dependencies = [
     "opentelemetry-sdk>=1.46.0",
     "opentelemetry-exporter-otlp-proto-grpc>=1.46.0",
 ]
-description = "OpenTelemetry traces and metrics for Phlo"
+description = "OpenTelemetry traces and metrics for phlo"
 name = "phlo-otel"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -21,7 +21,7 @@ version = "0.17.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.hooks"]
 otel = "phlo_otel.hooks_plugin:OtelHookPlugin"
@@ -34,7 +34,7 @@ dev = [
 
 [project.readme]
 content-type = "text/plain"
-text = "OpenTelemetry instrumentation for Phlo hook events."
+text = "OpenTelemetry instrumentation for phlo hook events."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

@@ -101,8 +101,8 @@ def synthetic_key(
 ) -> str:
     """Render a deterministic SHA-256 synthetic row-key SQL expression.
 
-    The rendered expression is part of Phlo's compatibility contract: for a
-    given supported dialect, namespace, field order, and field values, Phlo will
+    The rendered expression is part of phlo's compatibility contract: for a
+    given supported dialect, namespace, field order, and field values, phlo will
     preserve the canonical payload semantics across releases. Each field is
     tagged as null or value, non-null values are cast with dialect-stable string
     casts, and values are length-prefixed before hashing so adjacent fields

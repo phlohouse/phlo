@@ -1,4 +1,4 @@
-"""Write-Audit-Publish (WAP) sensors for Dagster.
+"""write-audit-publish (WAP) sensors for Dagster.
 
 Promotion, approval holds and staging-ref cleanup live in
 :mod:`phlo.orchestrators.wap.promotion`, shared with every orchestrator.
@@ -137,7 +137,7 @@ def _asset_tags(context: Any) -> dict[str, dict[str, str]] | None:
 
 @dg.sensor(
     name="wap_auto_promotion_sensor",
-    description="Publishes WAP branches to their bound environment ref after asset checks pass",
+    description="Puts private copies live once their checks pass",
     minimum_interval_seconds=DEFAULT_PROMOTION_INTERVAL_SECONDS,
     default_status=dg.DefaultSensorStatus.RUNNING,
 )
@@ -170,7 +170,7 @@ def wap_branch_cleanup_sensor(context: dg.SensorEvaluationContext):
 
 @dg.sensor(
     name="wap_candidate_cleanup_sensor",
-    description="Aborts stale snapshot-strategy candidate namespaces past retention",
+    description="Deletes old private copies that never went live (snapshot strategy)",
     minimum_interval_seconds=DEFAULT_CLEANUP_INTERVAL_SECONDS,
     default_status=dg.DefaultSensorStatus.RUNNING,
 )

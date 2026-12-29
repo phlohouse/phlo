@@ -48,7 +48,7 @@ def test_injected_metadata_preserves_order_types_and_docs() -> None:
     ] == [
         ("_dlt_load_id", 100, "string", True, "DLT load identifier"),
         ("_dlt_id", 101, "string", True, "DLT record identifier"),
-        ("_phlo_row_id", 103, "string", True, "Phlo row-level lineage identifier (ULID)"),
+        ("_phlo_row_id", 103, "string", True, "phlo row-level lineage identifier (ULID)"),
         (
             "_phlo_ingested_at",
             102,

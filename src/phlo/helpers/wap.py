@@ -1,8 +1,8 @@
 """Write-audit-publish helper primitives.
 
 Derives deterministic per-run staging branch names and drives a versioned
-catalog capability through the WAP cycle: ensure a branch off the target
-ref, then publish (merge) only when all checks pass. Catalog providers
+catalogue capability through the WAP cycle: ensure a branch off the target
+ref, then publish (merge) only when all checks pass. Catalogue providers
 lacking branch or merge support raise PhloConfigError.
 
 A parallel snapshot strategy drives a SnapshotPromotionCatalog capability:
@@ -39,23 +39,23 @@ def branch_for_run(asset_key: str, run_id: str | None, *, prefix: str = "phlo") 
 
 
 def resolve_versioned_catalog(name: str | None = None) -> Any:
-    """Resolve a versioned catalog provider."""
+    """Resolve a versioned catalogue provider."""
     resolution = active_capability("catalog", name)
     if resolution is None:
         raise PhloConfigError(
-            message="No catalog capability could be resolved",
-            suggestions=["Install/configure a versioned catalog such as phlo-nessie."],
+            message="No catalogue capability could be resolved",
+            suggestions=["Install/configure a versioned catalogue such as phlo-nessie."],
         )
     return resolution.provider
 
 
 def ensure_branch(branch: str, *, from_ref: str = "main", catalog: Any = None) -> str | None:
-    """Ensure a versioned catalog branch exists."""
+    """Ensure a versioned catalogue branch exists."""
     provider = catalog or resolve_versioned_catalog()
     if hasattr(provider, "get_branch_hash") and provider.get_branch_hash(branch):
         return provider.get_branch_hash(branch)
     if not hasattr(provider, "create_branch"):
-        raise PhloConfigError(message="Catalog provider does not support branch creation")
+        raise PhloConfigError(message="Catalogue provider does not support branch creation")
     return provider.create_branch(branch, from_ref=from_ref)
 
 
@@ -69,7 +69,7 @@ def publish_branch(
     """Merge a staged branch into the target ref, recording ``commit_meta`` when given."""
     provider = catalog or resolve_versioned_catalog()
     if not hasattr(provider, "merge_branch"):
-        raise PhloConfigError(message="Catalog provider does not support branch merges")
+        raise PhloConfigError(message="Catalogue provider does not support branch merges")
     if commit_meta is None:
         return bool(provider.merge_branch(branch, target=target_ref))
     return bool(provider.merge_branch(branch, target=target_ref, commit_meta=commit_meta))
@@ -110,21 +110,21 @@ def candidate_namespace_for_run(logical_run_id: str, *, prefix: str = "phlo_cand
 
 
 def resolve_snapshot_promotion_catalog(name: str | None = None) -> SnapshotPromotionCatalog:
-    """Resolve a snapshot-promotion catalog provider, failing closed."""
+    """Resolve a snapshot-promotion catalogue provider, failing closed."""
     resolution = active_capability("catalog", name)
     if resolution is None:
         raise PhloConfigError(
-            message="No catalog capability could be resolved",
+            message="No catalogue capability could be resolved",
             suggestions=[
-                "Install/configure a snapshot-promotion catalog such as phlo-polaris.",
+                "Install/configure a snapshot-promotion catalogue such as phlo-polaris.",
             ],
         )
     provider = resolution.provider
     if not isinstance(provider, SnapshotPromotionCatalog):
         raise PhloConfigError(
-            message="Configured catalog does not implement snapshot-based WAP promotion.",
+            message="Configured catalogue does not implement snapshot-based WAP promotion.",
             suggestions=[
-                "Set wap.strategy to 'branch' for branch-based catalogs, or configure a "
+                "Set wap.strategy to 'branch' for branch-based catalogues, or configure a "
                 "SnapshotPromotionCatalog-compatible provider such as phlo-polaris.",
             ],
         )
@@ -148,7 +148,7 @@ def promote_snapshots(
 ) -> list[Any]:
     """Promote audited candidate snapshots only when all checks pass.
 
-    Returns the release records written by the catalog; an empty list means
+    Returns the release records written by the catalogue; an empty list means
     checks failed and candidates remain discoverable for audit but are not
     exposed through the release pointer.
     """

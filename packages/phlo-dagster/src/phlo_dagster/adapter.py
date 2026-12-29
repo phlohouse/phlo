@@ -1,6 +1,6 @@
-"""Dagster orchestrator adapter for Phlo capability specs.
+"""Dagster orchestrator adapter for phlo capability specs.
 
-This module provides the core translation layer between Phlo's capability-based
+This module provides the core translation layer between phlo's capability-based
 architecture and Dagster's asset-centric execution model. It converts capability
 specifications (AssetSpec, AssetCheckSpec, ResourceSpec) into Dagster definitions.
 
@@ -18,7 +18,7 @@ Key Components:
     - Metadata conversion helpers for Dagster-compatible types
 
 Dagster Integration Points:
-    - AssetExecutionContext: Wrapped to provide Phlo RuntimeContext interface
+    - AssetExecutionContext: Wrapped to provide phlo RuntimeContext interface
     - MaterializeResult/CheckResult: Converted to Dagster result types
     - Retry policies and op tags from spec configuration
     - Dependencies mapped to AssetKey relationships
@@ -436,7 +436,7 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
             name="dagster",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="Dagster orchestrator adapter for Phlo capability specs",
+            description="Dagster orchestrator adapter for phlo capability specs",
         )
 
     def build_definitions(
@@ -1009,7 +1009,7 @@ def _may_still_run(context: Any, members: list[AssetSpec]) -> list[AssetSpec]:
 def _asset_runtime(context: dg.AssetExecutionContext, spec: AssetSpec) -> DagsterRuntime:
     """Validate asset-specific routing and WAP before any provider execution."""
     # Dagster's multiprocess worker replaces root handlers after module
-    # import. Reattach Phlo's router in the worker so provider and user
+    # import. Reattach phlo's router in the worker so provider and user
     # logs join the canonical run history instead of remaining only in
     # Dagster's local event log.
     setup_logging(force=True)

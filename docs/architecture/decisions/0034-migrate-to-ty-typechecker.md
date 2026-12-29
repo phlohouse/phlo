@@ -6,14 +6,14 @@
 
 ## Context
 
-When this decision was proposed, Phlo used basedpyright for Python type
+When this decision was proposed, phlo used basedpyright for Python type
 checking. The project already used Astral's Ruff and uv, and ty offered a
 type-checking tool from the same toolchain. The migration also required
 replacing basedpyright's configuration and mapping its disabled rules to ty.
 
 ## Decision
 
-Phlo adopted ty as its Python type checker. The migration removed basedpyright,
+phlo adopted ty as its Python type checker. The migration removed basedpyright,
 added ty configuration, updated CI, and scoped checks across the core and
 workspace packages.
 

@@ -1,6 +1,6 @@
 """Exercise release conflicts against real Iceberg metadata and local storage.
 
-SQLite supplies the catalog and tmp_path supplies object storage; no external
+SQLite supplies the catalogue and tmp_path supplies object storage; no external
 service is required. Separate table handles expose optimistic-commit races.
 """
 
@@ -100,7 +100,7 @@ def test_only_one_ledger_writer_can_commit_the_version_it_read(catalog, existing
     _, second = store.read_for_update()
     store.append_if_unchanged(_state("winner"), first)
 
-    with pytest.raises(ReleaseConflictError, match="changed during promotion"):
+    with pytest.raises(ReleaseConflictError, match="changed while the data went live"):
         store.append_if_unchanged(_state("loser"), second)
 
     assert [row["release_id"] for row in store.rows() if row["kind"] == "state"] == ["winner"]
@@ -123,7 +123,7 @@ def test_reopening_a_stale_candidate_cannot_erase_a_newer_release(catalog):
     )
     reopened = provider.create_candidate(table_name="bronze.events", run_id="second")
     assert reopened.metadata["release_revision"] == 0
-    with pytest.raises(ReleaseConflictError, match="stale or missing"):
+    with pytest.raises(ReleaseConflictError, match="old or missing"):
         provider.promote_candidates(
             namespace="pipeline-run-second",
             release_id="second",
@@ -173,7 +173,7 @@ def test_concurrent_release_cannot_write_before_winning_publication_lock(
         finally:
             finish_first.set()
         assert winner.result(timeout=5)[0].release_id == "first"
-        with pytest.raises(ReleaseConflictError, match="stale or missing"):
+        with pytest.raises(ReleaseConflictError, match="old or missing"):
             loser.result(timeout=5)
 
     assert set(
@@ -245,7 +245,7 @@ def test_interrupted_publication_blocks_other_releases_until_resumed(catalog, mo
 
     restarted = _provider(catalog)
     assert restarted.abort_candidates(namespace="pipeline-run-first") is False
-    with pytest.raises(ReleaseConflictError, match="interrupted promotion"):
+    with pytest.raises(ReleaseConflictError, match="interrupted release"):
         restarted.promote_candidates(namespace="pipeline-run-second", release_id="second")
     assert catalog.load_table("bronze.orders").scan().to_arrow().to_pylist() == [
         {"event_id": "seed"}

@@ -39,7 +39,7 @@ def dbt_dir() -> Path:
 def local_dbt_profiles_dir() -> Path:
     """Return the dbt profile directory the local runner owns.
 
-    Kept outside ``dbt/profiles``: Phlo generates its
+    Kept outside ``dbt/profiles``: phlo generates its
     Trino profile there on the full stack, and neither file may clobber the
     other.
     """

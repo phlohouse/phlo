@@ -111,7 +111,7 @@ def main(argv: list[str] | None = None) -> int:
         help="rewrite the deterministic channel export even when it exists",
     )
     parser.add_argument("--quiet", action="store_true", help="only print the report path")
-    parser.add_argument("--verbose", action="store_true", help="show Phlo's plugin discovery logs")
+    parser.add_argument("--verbose", action="store_true", help="show phlo's plugin discovery logs")
     args = parser.parse_args(argv)
 
     if not args.verbose:

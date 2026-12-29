@@ -158,7 +158,7 @@ def evaluate_audit_rules(
     backend = require_capability(
         "quality_backend",
         needed_for="Audit rule evaluation",
-        install_hint="install a quality provider such as phlo-pandera",
+        install_hint="install a quality package such as phlo-pandera",
     ).provider
 
     require_fitting_rules(rules, columns)

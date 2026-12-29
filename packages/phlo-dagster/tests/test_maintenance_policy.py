@@ -494,7 +494,7 @@ def test_optimize_table_files_execute_journals_failed_result(monkeypatch) -> Non
 
 
 class StatefulCompactionProvider:
-    """A simulated catalog implementing the table-store and executor contracts."""
+    """A simulated catalogue implementing the table-store and executor contracts."""
 
     def __init__(self) -> None:
         self.revision: int | None = 42
@@ -518,7 +518,7 @@ class StatefulCompactionProvider:
         executor: MaintenanceExecutor | None = None,
     ) -> dict[str, Any]:
         if not self.catalog_available:
-            raise ConnectionError("catalog unavailable")
+            raise ConnectionError("catalogue unavailable")
         assert override_ref is not None
         if dry_run:
             return MaintenanceOperationResult(

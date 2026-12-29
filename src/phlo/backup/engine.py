@@ -5,7 +5,7 @@ A backup is one directory, by default ``.phlo/backups/<id>/``, holding:
 - ``postgres/``: roles plus a dump of every database (Nessie catalogue,
   Dagster, API and plugin databases);
 - ``volumes/``: byte-exact archives of every other named volume (the object
-  store with the lake's data and Iceberg metadata, and optional services);
+  store with the lakehouse's data and Iceberg metadata, and optional services);
 - ``project/``: generated secrets, env layers and runtime state files;
 - ``manifest.json``: what was captured, image references per service, row
   counts and content digests used to verify the set and prove a restore.

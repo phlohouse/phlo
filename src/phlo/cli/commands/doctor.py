@@ -1,4 +1,4 @@
-"""Phlo doctor: diagnose the local environment and running services.
+"""phlo doctor: diagnose the local environment and running services.
 
 Runs grouped probes (container backend, project config, plugin
 discovery, ports, live services) that each yield a DiagnosticResult with
@@ -112,7 +112,7 @@ def render_json(results: list[DiagnosticResult]) -> str:
 
 def render_terminal(results: list[DiagnosticResult]) -> str:
     """Render diagnostics as human-readable terminal text."""
-    lines = ["Phlo Doctor", ""]
+    lines = ["phlo doctor", ""]
     groups = list(dict.fromkeys(result.group for result in results))
     for group in groups:
         lines.append(group)
@@ -414,7 +414,7 @@ def check_project(*, verbose: bool = False) -> list[DiagnosticResult]:
                 "Project",
                 DiagnosticStatus.SKIP,
                 "phlo.yaml not found",
-                "Run this command inside a Phlo project, or create one with phlo init.",
+                "Run this command inside a phlo project, or create one with phlo init.",
             )
         ]
 
@@ -1054,7 +1054,7 @@ def _run_diagnostics_quietly(*, verbose: bool = False) -> list[DiagnosticResult]
     help="With --security, exit non-zero when any check warns (for CI gating).",
 )
 def doctor_cmd(output_json: bool, verbose: bool, security: bool, strict: bool) -> None:
-    """Diagnose local Phlo setup and service health.
+    """Diagnose local phlo setup and service health.
 
     Exits with status 1 when any diagnostic reports a failure. With
     --security, only the security advisor runs and the exit status is 0

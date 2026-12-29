@@ -1,6 +1,6 @@
 # CI contracts
 
-Phlo separates **safe to merge**, **source health**, **artifact readiness** and
+phlo separates **safe to merge**, **source health**, **artifact readiness** and
 **maintenance health**. A passing source check does not mean a release will pass.
 
 ## Merge safety
@@ -276,7 +276,7 @@ maintenance pull request picks up the others. An advisory without a fix opens
 nothing. The weekly agent maintenance run
 ([agent automation](agent-automation.md)) assesses current main before routine
 work. It resolves and verifies the fixes that no open pull request covers, and
-opens one draft pull request. Neither Phlo agent nor Renovate owns the scanner
+opens one draft pull request. Neither phlo agent nor Renovate owns the scanner
 verdict or approves its own risk exception. The agent workflows run only once
 `OPENCODE_CLIENT_ID` is set as a repository variable or secret.
 
@@ -365,7 +365,7 @@ an isolated job publishes the same bytes to PyPI.
 It also requires real Docker migration tests. This bounded publisher uses the
 existing `release` environment and `PYPI_API_TOKEN`, without a core release or
 mandatory reviewer protection. It does not publish images or lakehouse examples.
-See [plugin publication](../../packages/phlo-minio/README.md#publish-the-minio-plugin-independently).
+See [package publication](../../packages/phlo-minio/README.md#publish-the-minio-package-independently).
 
 ## Measurement
 

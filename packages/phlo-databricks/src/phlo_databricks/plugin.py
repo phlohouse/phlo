@@ -23,7 +23,7 @@ class DatabricksResourceProvider(ResourceProviderPlugin):
             name="databricks",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="Databricks connections for Phlo pipelines",
+            description="Databricks connections for phlo pipelines",
             support=CapabilitySupport(),
         )
 

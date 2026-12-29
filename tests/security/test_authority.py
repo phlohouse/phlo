@@ -1,4 +1,4 @@
-"""Behavioral tests for Phlo's durable identity authority contract."""
+"""Behavioral tests for phlo's durable identity authority contract."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Managed service-account lookup is only for Phlo-issued secrets."""
+"""Managed service-account lookup is only for phlo-issued secrets."""
 
 from __future__ import annotations
 

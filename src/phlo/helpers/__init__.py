@@ -1,7 +1,7 @@
-"""Public lakehouse helper utilities for Phlo pipeline authors.
+"""Public lakehouse helper utilities for phlo pipeline authors.
 
 The helpers in this package are deliberately small, dependency-light building
-blocks. They compose the existing Phlo capability system while staying useful in
+blocks. They compose the existing phlo capability system while staying useful in
 plain unit tests and notebooks.
 """
 

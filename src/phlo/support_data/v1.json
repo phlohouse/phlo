@@ -779,7 +779,7 @@
       "scope": "blessed_core",
       "target_status": "supported",
       "current_maturity": "alpha",
-      "reason": "The default observability bridge translates Phlo hooks and provider instrumentation into phlo-observe events; focused tests cover the integration while shared release gates still control readiness.",
+      "reason": "The default observability bridge translates phlo hooks and provider instrumentation into phlo-observe events; focused tests cover the integration while shared release gates still control readiness.",
       "evidence": [
         "packages/phlo-observe-plugin/pyproject.toml",
         "packages/phlo-observe-plugin/tests"
@@ -790,7 +790,7 @@
       "scope": "outside_v1",
       "target_status": "preview",
       "current_maturity": "preview",
-      "reason": "Optional Phlo data catalogue plugin and Observatory UI extension.",
+      "reason": "Optional phlo data catalogue plugin and Observatory UI extension.",
       "evidence": [
         "packages/phlo-catalog-plugin/pyproject.toml",
         "packages/phlo-catalog-plugin/tests"
@@ -905,7 +905,7 @@
       "scope": "optional",
       "target_status": "supported",
       "current_maturity": "alpha",
-      "reason": "A nightly live run starts it in a fresh project, reads a table through its page, and checks that PostgreSQL refuses changes once PGWEB_READ_ONLY is on. Regulated mode blocks it, as it reads the database without Phlo's permissions. The shared release gates still control readiness.",
+      "reason": "A nightly live run starts it in a fresh project, reads a table through its page, and checks that PostgreSQL refuses changes once PGWEB_READ_ONLY is on. Regulated mode blocks it, as it reads the database without phlo's permissions. The shared release gates still control readiness.",
       "evidence": [
         "packages/phlo-pgweb/pyproject.toml",
         "packages/phlo-pgweb/tests/test_live_pgweb.py",
@@ -929,7 +929,7 @@
       "scope": "blessed_core",
       "target_status": "supported",
       "current_maturity": "alpha",
-      "reason": "Phlo Transform engine, blessed next to dbt (dbt stays the `phlo init` default; ADR 0126), chosen with `phlo init --transform phlo-transform`. The engine reports its adapters and features, so the package passes it any query engine's session (Trino, DuckDB/DuckLake, ClickHouse, and Snowflake through the preview phlo-snowflake package), with full refresh and daily-partitioned models. The Dagster and API images copy the pinned engine image by digest, so nothing is compiled. Transform runs emit the transform lifecycle, relations and lineage events and fill the WAP run-evidence transform slot; the engine state store is declared for backup. The phlo-transform stack lane runs it nightly and on changes from a fresh project on Trino/Iceberg/Nessie and DuckLake/DuckDB: ingestion, a full model and a daily-partitioned model through the real binary, workspace tests as asset checks, an idle re-run, backup and restore with an idle re-run after it, and the marts read back through the API. Shared release gates still control readiness.",
+      "reason": "phlo-transform engine, blessed next to dbt (dbt stays the `phlo init` default; ADR 0126), chosen with `phlo init --transform phlo-transform`. The engine reports its adapters and features, so the package passes it any query engine's session (Trino, DuckDB/DuckLake, ClickHouse, and Snowflake through the preview phlo-snowflake package), with full refresh and daily-partitioned models. The Dagster and API images copy the pinned engine image by digest, so nothing is compiled. Transform runs emit the transform lifecycle, relations and lineage events and fill the WAP run-evidence transform slot; the engine state store is declared for backup. The phlo-transform stack lane runs it nightly and on changes from a fresh project on Trino/Iceberg/Nessie and DuckLake/DuckDB: ingestion, a full model and a daily-partitioned model through the real binary, workspace tests as asset checks, an idle re-run, backup and restore with an idle re-run after it, and the marts read back through the API. Shared release gates still control readiness.",
       "evidence": [
         "packages/phlo-transform/pyproject.toml",
         "packages/phlo-transform/tests",
@@ -1594,7 +1594,7 @@
       "scope": "blessed_core",
       "target_status": "supported",
       "current_maturity": "alpha",
-      "reason": "Publishes the web UIs and the Phlo API only through oauth2-proxy, on loopback, from generated routes; it needs no access to Docker.",
+      "reason": "Publishes the web UIs and the phlo API only through oauth2-proxy, on loopback, from generated routes; it needs no access to Docker.",
       "evidence": [
         "packages/phlo-oauth2-proxy/src/phlo_oauth2_proxy/gateway.yaml",
         "tests/plugins/test_sign_in_gateway.py"
@@ -1665,7 +1665,7 @@
       "scope": "optional",
       "target_status": "preview",
       "current_maturity": "preview",
-      "reason": "Optional Phlo data catalogue service.",
+      "reason": "Optional phlo data catalogue service.",
       "evidence": [
         "packages/phlo-catalog-plugin/src/phlo_catalog_plugin/service.yaml"
       ]
@@ -1747,7 +1747,7 @@
       "scope": "blessed_core",
       "target_status": "supported",
       "current_maturity": "alpha",
-      "reason": "Phlo Transform model execution (full, incremental, full refresh and one-day partition runs) through the engine-reported adapters, with transform run evidence in the WAP profile's transform slot when the project selects phlo-transform.",
+      "reason": "phlo-transform model execution (full, incremental, full refresh and one-day partition runs) through the engine-reported adapters, with transform run evidence in the WAP profile's transform slot when the project selects phlo-transform.",
       "evidence": [
         "packages/phlo-transform/tests",
         "packages/phlo-transform/tests/test_evidence.py",
@@ -1770,7 +1770,7 @@
       "scope": "blessed_core",
       "target_status": "required",
       "current_maturity": "planned",
-      "reason": "Phlo API serves the authenticated durable per-run report at /api/v1/projects/{project}/runs/{run}/attempts/{attempt}/report. The Observatory /runs/report page projects it for an exact project, logical run, and attempt, and run detail links to it when the run carries phlo/project_id, phlo/run_id, and phlo/attempt tags. The release golden path verifies the report and a scoped-token denial through the API, and the installed-artifact Observatory acceptance opens /runs/report for a run recorded through the run-evidence store (header and terminal outcome shown) and for an unknown run (explicit unavailable state), on the fresh and the upgraded stack.",
+      "reason": "phlo API serves the authenticated durable per-run report at /api/v1/projects/{project}/runs/{run}/attempts/{attempt}/report. The Observatory /runs/report page projects it for an exact project, logical run, and attempt, and run detail links to it when the run carries phlo/project_id, phlo/run_id, and phlo/attempt tags. The release golden path verifies the report and a scoped-token denial through the API, and the installed-artifact Observatory acceptance opens /runs/report for a run recorded through the run-evidence store (header and terminal outcome shown) and for an unknown run (explicit unavailable state), on the fresh and the upgraded stack.",
       "evidence": [
         "packages/phlo-api/src/phlo_api/observatory_api/run_report.py",
         "packages/phlo-api/tests/test_observatory_api.py",
@@ -2650,7 +2650,7 @@
         "Podman machine and Docker Desktop on macOS or Windows",
         "native Windows container paths"
       ],
-      "reason": "The nightly platform lanes run the golden path on rootless Podman and on arm64 Docker, and check that every vendor runtime and base image ships linux/amd64 and linux/arm64; build-service-images.yml publishes the Phlo-built images for both, and the release build runs the artifact golden path on arm64. Colima on macOS runs those same images and is not tested in CI.",
+      "reason": "The nightly platform lanes run the golden path on rootless Podman and on arm64 Docker, and check that every vendor runtime and base image ships linux/amd64 and linux/arm64; build-service-images.yml publishes the phlo-built images for both, and the release build runs the artifact golden path on arm64. Colima on macOS runs those same images and is not tested in CI.",
       "evidence": [
         "docs/getting-started/install.md",
         "tests/runtime/test_container_backend.py",

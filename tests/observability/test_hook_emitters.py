@@ -94,7 +94,7 @@ def test_deterministic_identity_uses_the_emitted_run_and_attempt() -> None:
 
 
 def test_ingestion_emitter_carries_catalog_system() -> None:
-    """Snapshot-strategy WAP tags the staging ref's owning catalog; the field
+    """Snapshot-strategy WAP tags the staging ref's owning catalogue; the field
     must survive onto the emitted event so hook translation builds
     branch://<system>/<ref> against the real owner."""
     bus = RecordingBus()

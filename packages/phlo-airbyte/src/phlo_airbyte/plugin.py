@@ -23,7 +23,7 @@ class AirbyteAssetProvider(AssetProviderPlugin):
             name="airbyte",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="Airbyte connection assets for Phlo",
+            description="Airbyte connection assets for phlo",
         )
 
     def get_assets(self) -> Iterable[AssetSpec]:
@@ -58,7 +58,7 @@ class AirbyteIngestionProvider(IngestionProviderPlugin):
 
     @property
     def ingestion_support(self) -> IngestionSupport:
-        """Airbyte's destination connector writes rows without passing through Phlo."""
+        """Airbyte's destination connector writes rows without passing through phlo."""
         from phlo_airbyte.assets import AIRBYTE_INGESTION_SUPPORT
 
         return AIRBYTE_INGESTION_SUPPORT

@@ -139,10 +139,10 @@ def _sign_in(request: Request, sharing: Sharing, root: Path) -> Response:
         visitor = _visitor(request, sharing)
     except NotRecognisedError as exc:
         logger.warning("shared_sign_in_refused", reason=str(exc))
-        return _page("Phlo does not know who you are.", str(exc), status=403)
+        return _page("phlo does not know who you are.", str(exc), status=403)
     except PrivateNetworkError as exc:
         logger.error("shared_sign_in_failed", reason=str(exc))
-        return _page("Phlo cannot find out who you are right now.", str(exc), status=503)
+        return _page("phlo cannot find out who you are right now.", str(exc), status=503)
     if not _roles_of(visitor, root):
         logger.warning("shared_sign_in_refused", reason="no role", subject=visitor.login)
         return _no_role(visitor)

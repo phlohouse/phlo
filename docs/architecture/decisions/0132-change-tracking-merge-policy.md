@@ -4,12 +4,12 @@
 
 Accepted (2026-12-18).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to `phlo.ingest.dlt`, `phlo.ingest.sling` and any table store that declares merge policies; DuckLake is the first ([ADR 0089](0089-local-stack-ducklake-duckdb.md)).
 
 ## Context
 
-Many sources can only be fetched in full. A plain merge replaces every incoming row, so each run rewrites the table, records every row as changed in the table's history, and keeps a record the source has removed live forever. On DuckLake each such run also adds a snapshot with a full set of new files. Users worked around it with their own hash columns and deletion passes outside Phlo (issue #1623). Separately, dlt splits lists of objects into child tables (`papers__authors`), and Phlo staged their parquet together with the parent's, mixing child rows into the parent table.
+Many sources can only be fetched in full. A plain merge replaces every incoming row, so each run rewrites the table, records every row as changed in the table's history, and keeps a record the source has removed live forever. On DuckLake each such run also adds a snapshot with a full set of new files. Users worked around it with their own hash columns and deletion passes outside phlo (issue #1623). Separately, dlt splits lists of objects into child tables (`papers__authors`), and phlo staged their parquet together with the parent's, mixing child rows into the parent table.
 
 ## Decision
 
@@ -31,4 +31,4 @@ Many sources can only be fetched in full. A plain merge replaces every incoming 
 
 - **Hash and delete in the ingestion engines.** Rejected: each engine would reimplement it, and only the store can avoid a commit when nothing changed.
 - **Compare every column in SQL.** Rejected: wide tables make the predicate large and NULL-unsafe; one hash column is also useful to readers.
-- **Load dlt child tables as their own Phlo tables.** Deferred: it needs one asset to own several tables. Failing fast stops the silent corruption now.
+- **Load dlt child tables as their own phlo tables.** Deferred: it needs one asset to own several tables. Failing fast stops the silent corruption now.

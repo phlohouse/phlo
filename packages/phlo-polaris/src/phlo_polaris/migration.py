@@ -1,8 +1,8 @@
 """Nessie-to-Polaris migration (dry-run by default).
 
-Inventories tables on the Nessie REST catalog and, only after explicit
-confirmation, registers them into the Polaris REST catalog. The migration is
-metadata-only: Nessie catalog metadata and Iceberg object data are never
+Inventories tables on the Nessie REST catalogue and, only after explicit
+confirmation, registers them into the Polaris REST catalogue. The migration is
+metadata-only: Nessie catalogue metadata and Iceberg object data are never
 modified or deleted, so the source project remains fully intact.
 """
 
@@ -32,7 +32,7 @@ class MigrationPlanEntry:
 
 
 def _load_source_catalog() -> Any:
-    """Load the Nessie REST catalog as the migration source."""
+    """Load the Nessie REST catalogue as the migration source."""
     import os
 
     from phlo.plugins.object_store import keep_client_storage_address, object_store_addressing
@@ -60,7 +60,7 @@ def _load_source_catalog() -> Any:
 
 
 def _load_target_catalog() -> Any:
-    """Load the Polaris REST catalog as the migration target."""
+    """Load the Polaris REST catalogue as the migration target."""
     from phlo_polaris.catalog_backend import load_pyiceberg_catalog
 
     return load_pyiceberg_catalog()

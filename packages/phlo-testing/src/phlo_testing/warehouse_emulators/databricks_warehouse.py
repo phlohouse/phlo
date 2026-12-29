@@ -5,11 +5,11 @@ SQLAlchemy through the connector) talk to a SQL warehouse with the HiveServer2
 Thrift protocol over HTTPS, posting to ``/sql/1.0/warehouses/<id>``. No local
 emulator of that protocol exists, so this one answers it: each statement is
 translated from the Databricks dialect to DuckDB with sqlglot and run on one
-shared in-memory DuckDB database, where a Unity Catalog catalog is an attached
+shared in-memory DuckDB database, where a Unity Catalog catalogue is an attached
 database.
 
 It covers what a client needs to read and write tables: sessions with an
-initial catalog and schema, statements with native parameters, column-based
+initial catalogue and schema, statements with native parameters, column-based
 results, ``SHOW``/``DESCRIBE``/``USE`` and ``information_schema``. Volumes,
 staging (``PUT``/``GET``) and cloud fetch are not emulated, so clients must
 load with plain inserts (Sling's ``use_bulk: false``).
@@ -57,7 +57,7 @@ class _Result:
 
 
 class _Session:
-    """One client session: a DuckDB cursor with its own current catalog and schema."""
+    """One client session: a DuckDB cursor with its own current catalogue and schema."""
 
     def __init__(self, database: duckdb.DuckDBPyConnection, catalog: str, schema: str) -> None:
         self.cursor = database.cursor()

@@ -197,7 +197,7 @@ def test_trino_query_requires_initialized_services(monkeypatch, tmp_path) -> Non
     result = CliRunner().invoke(trino_group, ["query", "SELECT 1"])
 
     assert result.exit_code != 0
-    assert "Error: Phlo services have not been initialized" in result.output
+    assert "Error: phlo services have not been initialized" in result.output
     assert "Missing: .phlo/docker-compose.yml" in result.output
     assert "Run: phlo services init" in result.output
     assert "couldn't find env file" not in result.output

@@ -317,7 +317,7 @@ def test_protected_main_denies_api_and_provider_before_catalog_read(rollback_dat
     )
 
     def unexpected_catalog(ref):
-        pytest.fail("Protected main must be rejected before catalog reads")
+        pytest.fail("Protected main must be rejected before catalogue reads")
 
     monkeypatch.setattr(tables, "get_catalog", unexpected_catalog)
     with pytest.raises(PermissionError, match="protected"):

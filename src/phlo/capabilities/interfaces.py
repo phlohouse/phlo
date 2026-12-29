@@ -1,7 +1,7 @@
 """Runtime capability interfaces used by capability providers.
 
 Declares the Protocol contracts every provider-backed capability must satisfy
-(table stores, versioned catalogs, snapshot-promotion catalogs, ingestion
+(table stores, versioned catalogues, snapshot-promotion catalogues, ingestion
 checkpoint stores, governance, authn/authz, orchestration, query engines,
 maintenance, lineage sinks) plus the neutral dataclasses exchanged across them.
 Imported by phlo-api (observatory lineage), phlo-dagster (framework definitions),
@@ -493,13 +493,13 @@ class DefinitionsReloader(Protocol):
 class TableRevisionStore(Protocol):
     """Optional table-store capability for reading and rolling back tables per ref.
 
-    ``get_catalog(ref)`` returns a catalog whose ``load_table(identifier)`` gives
+    ``get_catalog(ref)`` returns a catalogue whose ``load_table(identifier)`` gives
     a snapshot table (``snapshots()``, ``current_snapshot()``, ``schemas()``,
     ``metadata`` and ``metadata_location``), the shape Iceberg tables have.
     """
 
     def get_catalog(self, override_ref: str | None = None) -> Any:
-        """Return the table catalog for ``override_ref`` (or the store's ref)."""
+        """Return the table catalogue for ``override_ref`` (or the store's ref)."""
         ...
 
     def rollback_table(
@@ -579,13 +579,13 @@ class EngineAttachment:
     """How an embedded query engine opens a table store's tables in its own process.
 
     ``path`` is what the engine attaches (for DuckDB, an ``ATTACH`` target such as
-    ``ducklake:sqlite:/lake/catalog.sqlite``), ``alias`` the catalog name the tables
+    ``ducklake:sqlite:/lake/catalog.sqlite``), ``alias`` the catalogue name the tables
     then live under, ``options`` the attach options, ``extensions`` the engine
     extensions to load first, and ``secrets`` the credentials the engine needs to
-    reach the store's catalog and files (for example object storage).
-    ``schema`` is the schema unqualified names resolve in, for a catalog that
+    reach the store's catalogue and files (for example object storage).
+    ``schema`` is the schema unqualified names resolve in, for a catalogue that
     has no default schema of its own. ``locations`` are the folders and URL prefixes
-    the engine reads while querying (the catalog's endpoint, the table files),
+    the engine reads while querying (the catalogue's endpoint, the table files),
     so a connection locked away from every other file or URL can still reach them.
     ``filesystems`` are the fsspec filesystems the engine registers to read the
     table files when no secret of its own reaches them. ``path_is_secret`` says
@@ -647,8 +647,8 @@ class LakeCopyStore(Protocol):
     files, and takes writes the live tables never see. Copies are named by a
     try ref (``phlo.capabilities.refs``). While a copy exists the store keeps
     every data file the copy reads, whatever clean-up runs on the live tables.
-    A table store on a versioned catalog needs none of this: phlo branches the
-    catalog for it (``phlo.capabilities.lake_copies``).
+    A table store on a versioned catalogue needs none of this: phlo branches the
+    catalogue for it (``phlo.capabilities.lake_copies``).
     """
 
     def create_lake_copy(self, ref: str, *, source: str) -> None:
@@ -697,7 +697,7 @@ class FileTableRegistrar(Protocol):
     """Optional query-engine capability: make a table that lives as files queryable by name.
 
     Some table formats keep everything in the table's own directory and have no
-    catalog service (Delta Lake, for one). A table store for such a format
+    catalogue service (Delta Lake, for one). A table store for such a format
     announces each table it creates, and an engine that implements this makes
     it queryable. Neither names the other.
     """
@@ -1048,16 +1048,16 @@ class SchemaPolicyTableStore(TableStore, Protocol):
 
 
 class IndependentReviewRequired(PermissionError):
-    """A catalog cannot prove classification or consume required human review."""
+    """A catalogue cannot prove classification or consume required human review."""
 
 
 @dataclass(frozen=True, slots=True)
 class CommitMetadata:
-    """Who made a catalog change and why, recorded on the commit that publishes it.
+    """Who made a catalogue change and why, recorded on the commit that publishes it.
 
     ``authors`` names the person or service that triggered the change;
     ``properties`` carries provenance such as the run ID, the job or asset
-    selection and the code version. Catalogs that keep commit history record
+    selection and the code version. Catalogues that keep commit history record
     both on the commit that makes the change visible on the target.
     """
 
@@ -1145,7 +1145,7 @@ class PrivateRunResult:
 
 @runtime_checkable
 class PrivateRunOrchestrator(Protocol):
-    """Optional orchestrator capability: run assets on a private copy of the lake.
+    """Optional orchestrator capability: run assets on a private copy of the lakehouse.
 
     The run uses the orchestrator's own execution of the project's assets, on
     the ref it is given. It leaves no trace the orchestrator acts on: no
@@ -1326,13 +1326,13 @@ class ReleaseRecord:
 
 @runtime_checkable
 class SnapshotPromotionCatalog(Protocol):
-    """Protocol for snapshot-based write-audit-publish catalogs.
+    """Protocol for snapshot-based write-audit-publish catalogues.
 
     Unlike :class:`VersionedCatalog` (branch/merge on a mutable ref), a
-    snapshot-promotion catalog writes immutable candidate snapshots, audits
+    snapshot-promotion catalogue writes immutable candidate snapshots, audits
     those exact snapshots, and publishes them through a durable release
     pointer advanced with compare-and-swap protection. Providers implement
-    this contract instead of faking branch semantics on a catalog that has
+    this contract instead of faking branch semantics on a catalogue that has
     none.
     """
 
@@ -1355,7 +1355,7 @@ class SnapshotPromotionCatalog(Protocol):
         """Publish audited candidate snapshots by advancing the release pointer.
 
         ``expected_revision`` is a compare-and-swap guard: when supplied and
-        the release pointer has moved, the catalog must refuse to promote
+        the release pointer has moved, the catalogue must refuse to promote
         rather than publish against a stale view.
         """
         ...
@@ -1464,7 +1464,7 @@ class IngestionCheckpointStore(Protocol):
 
 @runtime_checkable
 class CatalogScanner(Protocol):
-    """Protocol for catalog scanners used by metadata synchronization flows."""
+    """Protocol for catalogue scanners used by metadata synchronization flows."""
 
     def scan_all_tables(self) -> dict[str, list[dict[str, Any]]]:
         """Return all discovered tables grouped by namespace."""
@@ -1579,22 +1579,22 @@ class OrchestratorOperationsProvider(Protocol):
 
 @runtime_checkable
 class MetadataCatalog(Protocol):
-    """Protocol for metadata catalog providers."""
+    """Protocol for metadata catalogue providers."""
 
     def health_check(self) -> bool:
         """Check provider connectivity and readiness."""
         ...
 
     def upsert_table(self, *, namespace: str, table: Any) -> Any:
-        """Create or update one table definition in the metadata catalog."""
+        """Create or update one table definition in the metadata catalogue."""
         ...
 
     def publish_quality_result(self, *, event: Any) -> None:
-        """Publish one quality result payload to the metadata catalog."""
+        """Publish one quality result payload to the metadata catalogue."""
         ...
 
     def publish_lineage_edges(self, *, edges: list[tuple[str, str]]) -> None:
-        """Publish directed lineage edges to the metadata catalog."""
+        """Publish directed lineage edges to the metadata catalogue."""
         ...
 
 
@@ -1717,7 +1717,7 @@ class SessionQueryEngine(Protocol):
     def engine_session(self, *, read_only: bool = False, ref: str | None = None) -> EngineSession:
         """Return how to open a session; ``read_only`` asks for one that cannot write.
 
-        ``ref`` names a private copy of the lake. The session's ``catalog`` is
+        ``ref`` names a private copy of the lakehouse. The session's ``catalog`` is
         then the copy, so unqualified names never reach the live tables. An
         engine without copies (``RefQueryCatalogManager``) refuses it.
         """
@@ -1726,18 +1726,18 @@ class SessionQueryEngine(Protocol):
 
 @runtime_checkable
 class RefQueryCatalogManager(Protocol):
-    """Provider-neutral lifecycle for query catalogs owned by one runtime ref.
+    """Provider-neutral lifecycle for query catalogues owned by one runtime ref.
 
-    Implementations derive a deterministic catalog identity from ``ref`` and
+    Implementations derive a deterministic catalogue identity from ``ref`` and
     must reject cleanup for references they do not own.
     """
 
     def provision_ref_query_catalog(self, ref: str) -> str:
-        """Provision and return the query catalog owned by ``ref``."""
+        """Provision and return the query catalogue owned by ``ref``."""
         ...
 
     def drop_ref_query_catalog(self, ref: str) -> None:
-        """Drop only the query catalog owned by ``ref``."""
+        """Drop only the query catalogue owned by ``ref``."""
         ...
 
 
@@ -1745,14 +1745,14 @@ class RefQueryCatalogManager(Protocol):
 class PublishedViewRebinder(Protocol):
     """Point views published from a runtime ref at the ref they were published to.
 
-    An engine whose view definitions name the catalog they were built in
-    (Trino stores the run catalog, ``iceberg_pipeline-run-<id>``) publishes
-    views that read a catalog which goes away with the run. After a WAP merge
-    the engine rewrites them to name the target's catalog instead.
+    An engine whose view definitions name the catalogue they were built in
+    (Trino stores the run catalogue, ``iceberg_pipeline-run-<id>``) publishes
+    views that read a catalogue which goes away with the run. After a WAP merge
+    the engine rewrites them to name the target's catalogue instead.
     """
 
     def rebind_published_views(self, ref: str, target_ref: str) -> list[str]:
-        """Rewrite views in ``target_ref`` that read ``ref``'s query catalog; return their names."""
+        """Rewrite views in ``target_ref`` that read ``ref``'s query catalogue; return their names."""
         ...
 
 
@@ -1800,12 +1800,12 @@ class MaintenanceExecutor(Protocol):
 
 @runtime_checkable
 class CatalogLiveMetadata(Protocol):
-    """A versioned catalog's evidence of which table metadata is still live.
+    """A versioned catalogue's evidence of which table metadata is still live.
 
-    A catalog that keeps history or references outside a table's own metadata
+    A catalogue that keeps history or references outside a table's own metadata
     (branches, tags, commit history) shares data files between those states,
     so a table store cannot tell garbage from live files by reading one
-    table's metadata. Such a catalog declares ``supports_refs`` and answers
+    table's metadata. Such a catalogue declares ``supports_refs`` and answers
     this protocol; storage cleanup refuses when it cannot.
     """
 
@@ -1820,7 +1820,7 @@ class CatalogLiveMetadata(Protocol):
 
 @dataclass(frozen=True)
 class TableVersion:
-    """One version of a table, as a versioned catalog's commit recorded it."""
+    """One version of a table, as a versioned catalogue's commit recorded it."""
 
     commit: str
     committed_at: datetime | None
@@ -1830,10 +1830,10 @@ class TableVersion:
 
 @runtime_checkable
 class CatalogTableVersions(Protocol):
-    """A versioned catalog's own history of a table.
+    """A versioned catalogue's own history of a table.
 
-    Such a catalog may serve table metadata with the current snapshot only, so
-    the earlier versions are known to the catalog and not to the table.
+    Such a catalogue may serve table metadata with the current snapshot only, so
+    the earlier versions are known to the catalogue and not to the table.
     """
 
     def table_versions(self, table_name: str, *, ref: str) -> Iterator[TableVersion]:
@@ -1861,7 +1861,7 @@ class CatalogTableVersions(Protocol):
 class BranchRowWriter(Protocol):
     """A table store that can write rows to one snapshot branch of a table.
 
-    A catalog that keeps candidates as branches of a table lands their rows
+    A catalogue that keeps candidates as branches of a table lands their rows
     through this, so they are typed and matched as in every other load.
     """
 
@@ -1876,7 +1876,7 @@ class BranchRowWriter(Protocol):
     ) -> None:
         """Replace the rows of ``branch`` that have the same key and add the others, in one commit.
 
-        ``table`` is the catalog's own open table. Raises ValueError for rows
+        ``table`` is the catalogue's own open table. Raises ValueError for rows
         that do not fit its columns or lack a key.
         """
         ...
@@ -1884,7 +1884,7 @@ class BranchRowWriter(Protocol):
 
 @runtime_checkable
 class CatalogDroppedTables(Protocol):
-    """A catalog that still knows the tables that were dropped from it.
+    """A catalogue that still knows the tables that were dropped from it.
 
     A table store whose catalogue does this answers :class:`DroppedTableStore`
     from it, and checks first that the files of the table are there.
@@ -1982,7 +1982,7 @@ class ObjectInventoryStore(Protocol):
 
 @runtime_checkable
 class MaintenanceDiscovery(Protocol):
-    """Provider-neutral catalog discovery and table-statistics contract."""
+    """Provider-neutral catalogue discovery and table-statistics contract."""
 
     def list_tables(self, *, namespace: str, ref: str) -> list[str]:
         """List fully qualified tables in a namespace and reference."""
@@ -2568,7 +2568,7 @@ class ExecutableQualityCheck(Protocol):
 class QualityBackend(Protocol):
     """Builds, runs and describes quality checks.
 
-    Consumers (quality plugins, API audits, catalog sync) ask the registered
+    Consumers (quality plugins, API audits, catalogue sync) ask the registered
     backend for checks by neutral ``kind`` and never import the backend package.
     """
 

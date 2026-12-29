@@ -54,7 +54,7 @@ def _project_mount(service: dict, compose_dir: Path) -> str | None:
     "exec",
     context_settings={"ignore_unknown_options": True},
     help=(
-        "Run a command inside a running Phlo service container. It starts in the "
+        "Run a command inside a running phlo service container. It starts in the "
         "project directory when the service mounts it, as the Dagster services do."
     ),
 )
@@ -85,7 +85,7 @@ def exec_cmd(
     exec_user: str | None,
     backend_name: str | None,
 ) -> None:
-    """Run a command inside a running Phlo service container.
+    """Run a command inside a running phlo service container.
 
     Examples:
         phlo services exec <service> -- dbt run --select my_model

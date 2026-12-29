@@ -99,15 +99,15 @@ def _resolve_lineage_sink() -> LineageSink:
     if resolution is None:
         available = list_capabilities("lineage_sink")
         if name:
-            raise RuntimeError(f"Lineage sink '{name}' not found. Available providers: {available}")
+            raise RuntimeError(f"Lineage sink '{name}' not found. Installed: {available}")
         if available:
             raise RuntimeError(
-                "Multiple lineage_sink providers are installed. "
+                "Multiple lineage_sink packages are installed. "
                 f"Set {_DEFAULT_LINEAGE_SINK_ENV} to select one: {available}"
             )
         raise RuntimeError(
             "Lineage APIs require a lineage_sink capability. "
-            "Install phlo-lineage or another provider."
+            "Install phlo-lineage or another package."
         )
     return resolution.provider
 

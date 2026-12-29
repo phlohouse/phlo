@@ -1,7 +1,7 @@
 """Project scaffold helpers for dbt assets.
 
 This module provides utilities for scaffolding new dbt projects with
-Phlo-compatible configuration. It generates dbt_project.yml files with
+phlo-compatible configuration. It generates dbt_project.yml files with
 appropriate settings and SQLFluff configuration for linting.
 
 Example:
@@ -25,7 +25,7 @@ DBT_ROOT = "dbt"
 
 
 def build_dbt_project(project_name: str) -> str:
-    """Render dbt_project.yml content with Phlo-compatible defaults.
+    """Render dbt_project.yml content with phlo-compatible defaults.
 
     Hyphens in the project name become underscores for dbt configuration.
 

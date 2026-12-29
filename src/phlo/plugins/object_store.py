@@ -151,9 +151,9 @@ def object_store_clients(
     raise PhloConfigError(
         message=(
             f"The object store at {store.root} is reached over {store.protocol}://, "
-            "but no installed provider configures phlo's storage clients for it"
+            "but no installed package configures phlo's storage clients for it"
         ),
-        suggestions=["Install the provider phlo.yaml's object_store block names"],
+        suggestions=["Install the package phlo.yaml's object_store block names"],
     )
 
 
@@ -209,9 +209,9 @@ _CLIENT_ADDRESS_KEYS = ("s3.endpoint",)
 
 
 def keep_client_storage_address(catalog: Any) -> Any:
-    """Make a PyIceberg REST catalog read table files at this process's address.
+    """Make a PyIceberg REST catalogue read table files at this process's address.
 
-    A REST catalog server (Nessie, Polaris) returns, with every table, the
+    A REST catalogue server (Nessie, Polaris) returns, with every table, the
     object store address the stack's services use, and PyIceberg prefers it to
     the client's own. On the host that address does not resolve, so table reads
     from a host-side command fail. The client's address is the one that is

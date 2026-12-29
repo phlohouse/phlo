@@ -6,7 +6,7 @@
 
 ## Context
 
-Phlo uses table, asset, Dataset, workflow, job, run, and pipeline side by side,
+phlo uses table, asset, Dataset, workflow, job, run, and pipeline side by side,
 and nothing written says whether they are aliases, containment relationships,
 provider representations, or lifecycle stages. Examples in the code today:
 
@@ -28,7 +28,7 @@ Readers, including issue #957, cannot tell how these parts fit together.
 ## Decision
 
 Adopt the [domain vocabulary](../../contributing/domain-vocabulary.md) as the single
-definition of Phlo's core nouns:
+definition of phlo's core nouns:
 
 | Term | Meaning |
 | --- | --- |

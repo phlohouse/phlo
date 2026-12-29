@@ -1,8 +1,8 @@
-"""Sling connections from Phlo capability metadata and ``connections:`` in phlo.yaml.
+"""Sling connections from phlo capability metadata and ``connections:`` in phlo.yaml.
 
-Discovers and configures Sling connections based on installed Phlo package
+Discovers and configures Sling connections based on installed phlo package
 capabilities, resolving Postgres, Iceberg, and S3-compatible object-store
-connections by inspecting the configuration of related Phlo packages.
+connections by inspecting the configuration of related phlo packages.
 
 Warehouses and other outside databases named under ``connections:`` in
 ``phlo.yaml`` become Sling connections of the same name (Sling matches names
@@ -29,12 +29,12 @@ logger = get_logger(__name__)
 
 
 def resolve_phlo_connections(names: Iterable[str | None] = ()) -> dict[str, dict[str, Any]]:
-    """Build Sling connection definitions from installed Phlo package settings.
+    """Build Sling connection definitions from installed phlo package settings.
 
-    Inspects known Phlo capability providers (phlo-postgres, phlo-minio, etc.)
+    Inspects known phlo capability providers (phlo-postgres, phlo-minio, etc.)
     and returns a dict mapping connection name to a Sling-compatible config with
     connection-specific parameters (host, port, credentials, endpoint URLs),
-    so Phlo-managed infrastructure can back Sling replications without manual
+    so phlo-managed infrastructure can back Sling replications without manual
     connection configuration.
 
     A project can have a package installed without running its service, so a
@@ -94,7 +94,7 @@ def _project_env_value(name: str) -> str | None:
 def _ensure_capabilities_discovered(*kinds: str) -> None:
     """Populate the capability registry only when the requested kinds are absent.
 
-    Lazily discovers capabilities from installed Phlo packages when none of the
+    Lazily discovers capabilities from installed phlo packages when none of the
     requested capability kinds are already registered.
     """
     if any(list_capabilities(kind) for kind in kinds):
@@ -130,7 +130,7 @@ def _resolve_postgres_connection() -> dict[str, dict[str, Any]]:
 
 
 def _resolve_iceberg_connection() -> dict[str, dict[str, Any]]:
-    """Resolve Iceberg REST catalog connection through the provider-owned capability."""
+    """Resolve Iceberg REST catalogue connection through the provider-owned capability."""
     return _resolve_sling_connection_capability("iceberg", "PHLO_ICEBERG")
 
 

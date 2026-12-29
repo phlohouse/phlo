@@ -637,7 +637,7 @@ def test_wap_run_golden_ux(captured: Any, bus: Any) -> None:
     default_out = render_events(payloads, color="never", symbols="unicode")
     assert _normalize_volatile(default_out) == (
         f"── Run: {result.run_id[:16]}…\n"
-        f"TT:TT:TT.ttt ✓ WAP branch  Branch: {WAP_STAGING_REF}  Strategy: branch  Catalog: nessie\n"
+        f"TT:TT:TT.ttt ✓ Private copy  Branch: {WAP_STAGING_REF}  Strategy: branch  Catalogue: nessie\n"
         f"TT:TT:TT.ttt ✓ Extract  Table: {WAP_TABLE}  Group: bronze\n"
         f"TT:TT:TT.ttt ✓ Load  {WAP_TABLE}\n"
         "    Rows   12,481\n"
@@ -651,14 +651,14 @@ def test_wap_run_golden_ux(captured: Any, bus: Any) -> None:
         "    Dataset      bronze\n"
         "    Rows         12,481\n"
         f"TT:TT:TT.ttt ✓ Check  Check: not_null  Asset: {WAP_ASSET}\n"
-        "TT:TT:TT.ttt ✓ WAP validate  Decision: passed  Check: wap.aggregate\n"
-        f"TT:TT:TT.ttt ✓ WAP promote  {WAP_STAGING_REF}\n"
-        "    Target   main\n"
-        "    Merge    promoted\n"
-        "    From     a1b2c3d4e5f6a1b2…\n"
-        "    To       f6e5d4c3b2a1f6e5…\n"
-        "    Catalog  nessie\n"
-        f"TT:TT:TT.ttt ✓ WAP cleanup  Branch: {WAP_STAGING_REF}\n"
+        "TT:TT:TT.ttt ✓ Checked  Decision: passed  Check: wap.aggregate\n"
+        f"TT:TT:TT.ttt ✓ Put live  {WAP_STAGING_REF}\n"
+        "    Target     main\n"
+        "    Merge      promoted\n"
+        "    From       a1b2c3d4e5f6a1b2…\n"
+        "    To         f6e5d4c3b2a1f6e5…\n"
+        "    Catalogue  nessie\n"
+        f"TT:TT:TT.ttt ✓ Private copy deleted  Branch: {WAP_STAGING_REF}\n"
         f"TT:TT:TT.ttt ✓ Check  Check: schema_ok  Asset: {WAP_ASSET}\n"
         f"TT:TT:TT.ttt ✓ Step  Asset: {WAP_ASSET}  Op: bronze__users  <dur>\n"
         f"TT:TT:TT.ttt ✓ Materialize  Asset: {WAP_ASSET}  Rows: 12,481\n"
@@ -699,8 +699,8 @@ def test_wap_rejection_golden_ux(captured: Any, bus: Any) -> None:
     # The audit verdict and the rejection are primary, in order, and the
     # reject carries the reason through the error block under its
     # stacked fields.
-    assert "✕ WAP validate  Decision: rejected  Check: wap.aggregate" in out
-    assert f"✕ WAP reject  {WAP_STAGING_REF}" in out
+    assert "✕ Checked  Decision: rejected  Check: wap.aggregate" in out
+    assert f"✕ Not put live  {WAP_STAGING_REF}" in out
     assert "    Merge  rejected_quality" in out
     assert "    quality gate rejected: check 'not_null' failed" in out
     # The run's terminal line carries the failed outcome.

@@ -1,6 +1,6 @@
 """RustFS service plugin package.
 
-This package provides a Phlo plugin for integrating RustFS (Rust-based S3-compatible
+This package provides a phlo plugin for integrating RustFS (Rust-based S3-compatible
 object storage) into the data platform. It exposes service definitions for running
 RustFS containers and bucket initialization, along with resource providers for
 S3-compatible storage capabilities.

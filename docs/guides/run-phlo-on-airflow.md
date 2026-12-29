@@ -1,6 +1,6 @@
 # Run phlo on Airflow
 
-To run your loads and schedules, a lake uses Dagster, and a puddle or a pond uses DBOS. This guide uses Apache Airflow instead. Phlo can start Airflow for you, or use one your team already has. Your own code stays the same.
+To run your loads and schedules, a lake uses Dagster, and a puddle or a pond uses DBOS. This guide uses Apache Airflow instead. phlo can start Airflow for you, or use one your team already has. Your own code stays the same.
 
 This is a preview. See [Limits](#limits).
 
@@ -16,7 +16,7 @@ uv run phlo services start
 
 To use DuckLake and DuckDB instead of Iceberg and Trino, replace `--stack lake` with `--stack puddle` or `--stack pond`. [Choose your stack](choose-your-stack.md) says what they are.
 
-Open Airflow at `http://127.0.0.1:10016`. Phlo starts three services for it:
+Open Airflow at `http://127.0.0.1:10016`. phlo starts three services for it:
 
 | Service | Does |
 | --- | --- |
@@ -28,7 +28,7 @@ Only your own machine can open the page, and it does not ask for a password. To 
 
 ## What you see in Airflow
 
-| In Phlo | In Airflow |
+| In phlo | In Airflow |
 | --- | --- |
 | An asset | A DAG `phlo_<asset key>` with a `materialize` task |
 | One source that writes several tables | One DAG for all of them |
@@ -99,26 +99,26 @@ globals().update(phlo_dags("/opt/projects/shop"))
 
 The Airflow workers must be able to reach your lakehouse:
 
-1. Give them the same settings that Phlo's own services have: `TRINO_HOST`, `NESSIE_HOST`, the storage settings and the project's secrets. You find them in `.phlo/.env` and `.phlo/secrets/.env`.
-2. Make sure they can use names such as `minio` and `nessie`. Either run them on the same Docker network as Phlo's services, or add the names to your DNS. Published ports on `localhost` are not enough: dbt models would work, but loading data would fail.
+1. Give them the same settings that phlo's own services have: `TRINO_HOST`, `NESSIE_HOST`, the storage settings and the project's secrets. You find them in `.phlo/.env` and `.phlo/secrets/.env`.
+2. Make sure they can use names such as `minio` and `nessie`. Either run them on the same Docker network as phlo's services, or add the names to your DNS. Published ports on `localhost` are not enough: dbt models would work, but loading data would fail.
 
 To let Observatory show these runs, set `AIRFLOW_API_URL` to your Airflow's address, and `AIRFLOW_API_USERNAME` and `AIRFLOW_API_PASSWORD` if it needs a sign-in.
 
-## Check data before it is published
+## Check data before it goes live
 
-[Write-audit-publish](../concepts/write-audit-publish.md) writes new data to a private copy and publishes it only when the checks pass. It works on Airflow too. Turn it on with `wap.enabled: true` in `phlo.yaml`. Everything you name in one command is then published together:
+[Write-audit-publish](../concepts/write-audit-publish.md) writes new data to a private copy and puts it live only when the checks pass. It works on Airflow too. Turn it on with `wap.enabled: true` in `phlo.yaml`. Everything you name in one command then goes live together:
 
 ```text
 $ phlo run --select raw_orders+
-Staging on pipeline-run-airflow-3f0c... (Write-Audit-Publish)
+Writing to a private copy, the branch pipeline-run-airflow-3f0c...
 ...
-Staged; phlo publishes once the runs succeeded and blocking checks passed.
+On a private copy. It goes live once the runs succeeded and the blocking checks passed.
 ```
 
-The data is published about a minute later, once every run has succeeded and no check has failed. To make a command wait for that, add `--wait`. In a script, it exits with status 0 only when the data is published.
+The data goes live about a minute later, once every run has succeeded and no check has failed. To make a command wait for that, add `--wait`. In a script, it exits with status 0 only when the data is live.
 
 - Start these runs with `phlo run`, not from Airflow's page. A run started there is refused.
-- Assets with the same `cron` run and are published together.
+- Assets with the same `cron` run and go live together.
 - Assets with `approve=True` wait until someone runs `phlo wap approve`.
 - Assets with `isolated_write` run only from `phlo run`, never from a schedule.
 - A failed run cannot be repeated with Retry. Run `phlo run` again.

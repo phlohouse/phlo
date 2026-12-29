@@ -6,7 +6,7 @@ fires on error-level telemetry events.
 
 
 Examples:
-    The plugin is automatically discovered and registered by Phlo's
+    The plugin is automatically discovered and registered by phlo's
     plugin system. Manual usage is typically not required.
 
     >>> from phlo_alerting.hooks_plugin import AlertingHookPlugin

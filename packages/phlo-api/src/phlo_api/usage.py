@@ -1,4 +1,4 @@
-"""Observed query inputs from Trino 484 catalogs with explicit Nessie refs."""
+"""Observed query inputs from Trino 484 catalogues with explicit Nessie refs."""
 
 from __future__ import annotations
 

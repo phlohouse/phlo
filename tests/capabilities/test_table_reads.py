@@ -31,7 +31,7 @@ def _read(
         {"output_tables": ["raw.customers", "raw.orders"]},
         {"phlo/relation": "raw.events", "rejected_rows_table": "raw.orders"},
     ],
-    ids=["one table", "quoted, with a catalog", "several tables", "rejected rows"],
+    ids=["one table", "quoted, with a catalogue", "several tables", "rejected rows"],
 )
 def test_reader_depends_on_the_asset_that_writes_the_table(metadata: dict[str, object]) -> None:
     model = _read({"raw.orders": None}, _asset("any_loader", metadata=metadata), deps=("stg",))

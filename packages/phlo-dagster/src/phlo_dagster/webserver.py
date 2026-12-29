@@ -1,4 +1,4 @@
-"""Phlo's authenticated Dagster webserver entrypoint.
+"""phlo's authenticated Dagster webserver entrypoint.
 
 Every inherited Dagster HTTP route must be classified at startup; an
 unclassified route fails startup rather than bypassing auth. GraphQL passes a
@@ -422,7 +422,7 @@ class GraphQLWebSocketAuthenticationASGI:
 
 
 class PhloDagsterWebserver(DagsterWebserver):
-    """Dagster webserver with Phlo's mandatory GraphQL boundary installed."""
+    """Dagster webserver with phlo's mandatory GraphQL boundary installed."""
 
     def build_graphql_middleware(self) -> list:
         """Build the mandatory GraphQL authorization middleware stack.
@@ -455,7 +455,7 @@ class PhloDagsterWebserver(DagsterWebserver):
         return JSONResponse({"status": "healthy"})
 
     def create_asgi_app(self, **kwargs: Any):  # noqa: ANN202
-        """Wrap the Dagster ASGI app with Phlo HTTP and WebSocket auth boundaries."""
+        """Wrap the Dagster ASGI app with phlo HTTP and WebSocket auth boundaries."""
         app = super().create_asgi_app(**kwargs)
         middleware = self._get_graphql_authorization_middleware()
         graphql_app = GraphQLWebSocketAuthenticationASGI(

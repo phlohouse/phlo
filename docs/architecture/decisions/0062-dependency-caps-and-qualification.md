@@ -9,20 +9,20 @@
   caps introduced); issue [#1021](https://github.com/phlohouse/phlo/issues/1021) and
   [#1110](https://github.com/phlohouse/phlo/pull/1110) (merged 2026-10-11, qualification);
   [dependency qualification record](../../../registry/support/dependency-qualification.md)
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 
 Renovate and batched upgrade PRs keep third-party dependencies current. In
-October 2026 two upstream minor releases changed behaviour that Phlo's contracts
+October 2026 two upstream minor releases changed behaviour that phlo's contracts
 depend on, while ordinary tests still passed:
 
 - **FastAPI 0.137** registers included routers lazily, so `app.routes` no longer
-  lists the mounted API routes. Phlo's route inventory and security-manifest
+  lists the mounted API routes. phlo's route inventory and security-manifest
   coverage walk then see almost nothing, and phlo-api tests fail. Silencing them
   would leave unguarded mutations undetected.
 - **PyIceberg 0.12** retries conflicting commits itself and raises a different
-  exception. Concurrent writers that Phlo expects to be rejected are no longer
+  exception. Concurrent writers that phlo expects to be rejected are no longer
   rejected, so Iceberg history and merge-conflict tests and the Polaris release
   compare-and-swap tests fail.
 
@@ -33,7 +33,7 @@ history and Polaris compare-and-swap files.
 
 ## Decision
 
-1. **Cap a dependency when a release breaks a Phlo contract.** The root
+1. **Cap a dependency when a release breaks a phlo contract.** The root
    [pyproject.toml](../../../pyproject.toml) and the consuming package manifests
    declare FastAPI `<0.137` (root and phlo-api) and PyIceberg `<0.12` (root,
    phlo-iceberg, phlo-polaris, phlo-dlt and phlo-testing), so a lock refresh
@@ -54,7 +54,7 @@ history and Polaris compare-and-swap files.
 
 ## Consequences
 
-- Phlo can be one or more minor releases behind FastAPI and PyIceberg. Each
+- phlo can be one or more minor releases behind FastAPI and PyIceberg. Each
   deferral is an explicit support decision, not an untested upgrade.
 - A lock refresh cannot pick up a capped release. Lifting a cap is a deliberate
   manifest change that the contract tests must accept.

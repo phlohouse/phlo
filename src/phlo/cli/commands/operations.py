@@ -76,11 +76,11 @@ def maintenance_group() -> None:
     multiple=True,
     default=("main",),
     show_default=True,
-    help="Catalog ref/branch to list; repeat for several.",
+    help="Catalogue ref/branch to list; repeat for several.",
 )
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
 def maintenance_inventory(refs: tuple[str, ...], output_json: bool = False) -> None:
-    """List v1 tables with their provider and maintenance state (read-only)."""
+    """List the tables, what stores each, and its maintenance state (read-only)."""
     from phlo.capabilities.interfaces import MaintenanceDiscovery
     from phlo.operations.maintenance import MaintenanceError, maintenance_store
 
@@ -121,10 +121,10 @@ def maintenance_inventory(refs: tuple[str, ...], output_json: bool = False) -> N
     required=True,
 )
 @click.option("--table", required=True, help="Fully qualified table name.")
-@click.option("--ref", default="main", help="Catalog ref/branch.")
+@click.option("--ref", default="main", help="Catalogue ref/branch.")
 @click.option(
     "--catalog",
-    help="Catalog identifier recorded in the plan (snapshot_expiry and orphan_cleanup execute require it).",
+    help="Catalogue identifier recorded in the plan (snapshot_expiry and orphan_cleanup execute require it).",
 )
 @click.option("--retention-hours", type=int, help="Retention window recorded in the expiry plan.")
 @click.option(

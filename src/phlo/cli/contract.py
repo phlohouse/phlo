@@ -8,7 +8,7 @@ other has what it printed captured (child processes included) and returned as
 ``data.output``. In JSON mode nothing is written to stderr on success (what a
 command wrote there becomes ``warnings``) and a failure is one line on stderr.
 Commands that stream or talk interactively refuse ``--json`` before running.
-A child's ``--json`` after ``--`` is not a Phlo option.
+A child's ``--json`` after ``--`` is not a phlo option.
 """
 
 from __future__ import annotations
@@ -263,7 +263,7 @@ def _json_option(command: click.Command) -> click.Option | None:
 
 
 def _requests_json(command: click.Command, args: Sequence[str]) -> bool:
-    """Recognize Phlo options without mistaking argument values for flags.
+    """Recognize phlo options without mistaking argument values for flags.
 
     This is an intent check before Click parses (and potentially rejects) the
     invocation. Click remains authoritative for validation. Stop at passthrough

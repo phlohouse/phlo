@@ -256,7 +256,7 @@ def test_quality_rules_fails_when_provider_cannot_translate_rules(
     with pytest.raises(ValueError) as exc_info:
         quality.rules(table="bronze.users", rules=[rule], provider_name="basic")
 
-    assert "Quality provider 'basic' cannot translate neutral quality rules" in str(exc_info.value)
+    assert "Quality package 'basic' cannot translate neutral quality rules" in str(exc_info.value)
 
 
 def test_pandera_provider_resolves_the_blessed_pandera_decorator() -> None:

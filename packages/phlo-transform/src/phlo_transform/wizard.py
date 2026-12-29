@@ -1,4 +1,4 @@
-"""Pipeline wizard contribution: scaffold a Phlo Transform model for a new source.
+"""Pipeline wizard contribution: scaffold a phlo-transform model for a new source.
 
 The Observatory pipeline wizard offers this as a transform stage. Its scaffold
 writes a cleaned model over the ingested table (one row per key, the newest
@@ -87,7 +87,7 @@ def get_pipeline_wizard_contributions() -> list[PipelineWizardContribution]:
             id=CONTRIBUTION_ID,
             package="phlo-transform",
             stage="transform",
-            label="Phlo Transform model",
+            label="phlo-transform model",
             description=(
                 "A cleaned model over the ingested table, one row per key, with not-null "
                 "and unique tests on the key."

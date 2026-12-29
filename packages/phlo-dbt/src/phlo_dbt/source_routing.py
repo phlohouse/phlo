@@ -1,14 +1,14 @@
 """Read dbt sources from the run's branch, not the published lakehouse.
 
 A WAP run writes its ingestion tables on an audit branch and runs dbt against
-that branch's query catalog (``iceberg_pipeline-run-...``), so ``ref()``
+that branch's query catalogue (``iceberg_pipeline-run-...``), so ``ref()``
 reads the run's own models. A source declared with ``database: iceberg``, as
-many projects write it, names the published catalog instead: models built in
+many projects write it, names the published catalogue instead: models built in
 the run would read last publication's rows and be audited and published as if
 they were this run's. Nothing fails; the data is just wrong.
 
 phlo keeps one macro in the project that overrides dbt's ``source()``: a
-source on the lakehouse catalog resolves to the catalog the run builds in.
+source on the lakehouse catalogue resolves to the catalogue the run builds in.
 Lineage is unchanged (dbt still records the dependency on the source), and
 outside a phlo run (the ``phlo_lakehouse_catalog`` var unset) it does nothing.
 A project that defines its own ``source`` macro keeps it and routes sources
@@ -33,8 +33,8 @@ MACRO_FILE = Path("phlo") / "route_sources.sql"
 MACRO = """\
 {#- Managed by phlo; rewritten when it changes, so edits here are lost.
     In a phlo run on a branch (a write-audit-publish run), a source declared on
-    the lakehouse catalog (database: iceberg) reads the run's branch, like ref()
-    does, instead of the published tables. Outside phlo it changes nothing.
+    the lakehouse catalogue (database: iceberg) reads the run's branch, like ref()
+    does, instead of the live tables. Outside phlo it changes nothing.
     To route sources yourself, define your own `source` macro and delete this file. -#}
 {% macro source(source_name, table_name) %}
   {%- set relation = builtins.source(source_name, table_name) -%}
@@ -98,8 +98,8 @@ def ensure_source_routing(project_dir: Path, *, required: bool = False) -> bool:
             raise PhloConfigError(
                 message=(
                     f"Cannot write {managed}, which makes dbt sources read this run's branch; "
-                    "without it a source declared on the lakehouse catalog reads the "
-                    "published tables"
+                    "without it a source declared on the lakehouse catalogue reads the "
+                    "live tables"
                 ),
                 suggestions=[
                     "Make the dbt project's macro directory writable",

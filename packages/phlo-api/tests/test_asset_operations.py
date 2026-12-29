@@ -870,7 +870,7 @@ def test_under_wap_materialize_queues_a_wap_launch_per_planned_run(operations, m
 
     other_ref = http.post(endpoint, json=action(plan["plan_hash"]))
     assert other_ref.status_code == 422
-    assert "publish to main" in other_ref.text
+    assert "go live on main" in other_ref.text
 
     result = http.post(endpoint, json=action(plan["plan_hash"], write_ref=None))
 

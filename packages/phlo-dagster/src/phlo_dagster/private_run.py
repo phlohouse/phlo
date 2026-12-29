@@ -1,4 +1,4 @@
-"""Run assets on a private copy of the lake (``PrivateRunOrchestrator``).
+"""Run assets on a private copy of the lakehouse (``PrivateRunOrchestrator``).
 
 The run is Dagster's own execution of the project's definitions, in a process
 and an in-memory Dagster instance of its own. The project's Dagster never

@@ -1,5 +1,5 @@
 """
-Phlo Exception Classes
+phlo exception classes
 
 Structured error classes with error codes, contextual messages, and suggestions.
 """
@@ -110,7 +110,7 @@ def _redact_sensitive(s: str) -> str:
 
 
 class PhloErrorCode(Enum):
-    """Error codes for Phlo exceptions."""
+    """Error codes for phlo exceptions."""
 
     # Discovery and Configuration Errors (PHLO-001 to PHLO-099)
     ASSET_NOT_DISCOVERED = "PHLO-001"
@@ -124,9 +124,9 @@ class PhloErrorCode(Enum):
 
 class PhloError(Exception):
     """
-    Base exception for Phlo framework errors.
+    Base exception for phlo framework errors.
 
-    All Phlo exceptions include:
+    All phlo exceptions include:
     - Error code for searchability
     - Contextual error message
     - Suggested actions to resolve
@@ -322,7 +322,7 @@ def is_sensitive_key(key: str) -> bool:
 class NonRetryableError(Exception):
     """Raise from an asset to fail it at once, without the asset's retries.
 
-    Phlo already fails at once on any error that is not a known temporary
+    phlo already fails at once on any error that is not a known temporary
     failure; raise this to stop a retry even when the error wraps one (for
     example a timeout that will recur because the export is too large).
 
@@ -337,7 +337,7 @@ class NonRetryableError(Exception):
 class RetryableError(Exception):
     """Raise from an asset to have the asset's retries try it again.
 
-    An asset with retries is retried only for temporary failures Phlo
+    An asset with retries is retried only for temporary failures phlo
     recognises: a dropped connection, a timeout, a busy or failing server
     (HTTP 5xx, 408, 425, 429) or a database connection error. Any other error
     fails the asset at once. Raise this (or chain the error from it) for a
@@ -371,7 +371,7 @@ _LASTING_OS_ERRORS: tuple[type[BaseException], ...] = (
     PermissionError,
 )
 # Temporary failures of client libraries that do not derive from OSError,
-# matched by name so Phlo needs none of these libraries installed.
+# matched by name so phlo needs none of these libraries installed.
 _TRANSIENT_ERROR_NAMES = frozenset(
     {
         "OperationalError",  # DB-API (psycopg, sqlite, SQLAlchemy): connection lost

@@ -122,7 +122,7 @@ def _load_optimize_maintenance_executor() -> MaintenanceExecutor:
     if resolution is None:
         raise RuntimeError(
             "Trino compaction requires a maintenance_executor:trino capability. "
-            "Install phlo-trino or another provider exposing that capability."
+            "Install phlo-trino or another package exposing that capability."
         )
     executor = resolution.provider
     if not isinstance(executor, MaintenanceExecutor):
@@ -136,7 +136,7 @@ def _load_optimize_table_store() -> MaintenanceTableStore:
     if resolution is None:
         raise RuntimeError(
             "Compaction requires a table_store:iceberg capability. "
-            "Install or configure a provider exposing the maintenance table-store contract."
+            "Install or configure a package exposing the maintenance table-store contract."
         )
     table_store = resolution.provider
     if not isinstance(table_store, MaintenanceTableStore):

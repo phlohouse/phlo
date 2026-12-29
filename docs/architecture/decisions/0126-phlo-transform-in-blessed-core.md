@@ -4,7 +4,7 @@
 
 Accepted (2026-12-17).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Amends [ADR 0113](0113-phlo-transform-as-a-supported-transform-engine.md) (support level, the unsupported features, the engine compile) and [ADR 0121](0121-packages-extend-service-images.md) (a second package entry point, for state).
 - Amends [ADR 0048](0048-blessed-run-evidence-composition.md), decision 2: the root set's transform slot is filled by the project's transformation provider.
 

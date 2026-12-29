@@ -17,7 +17,7 @@ from phlo_dbt.scaffold import start_dbt_project
 class BasicTemplate:
     metadata = TemplateMetadata(
         name="basic",
-        description="dbt-ready Phlo project",
+        description="dbt-ready phlo project",
         required_packages=("phlo", "phlo-dbt"),
         transform="dbt",
         generated_paths=(

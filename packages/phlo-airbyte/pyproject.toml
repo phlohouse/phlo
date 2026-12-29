@@ -10,7 +10,7 @@ dependencies = [
     "phlo>=0.20.0,<0.21",
     "requests>=2.32.5",
 ]
-description = "Run Airbyte connection syncs (self-managed or Cloud) as Phlo ingestion assets"
+description = "Run Airbyte connection syncs (self-managed or Cloud) as phlo ingestion assets"
 name = "phlo-airbyte"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -19,7 +19,7 @@ version = "0.17.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.assets"]
 airbyte = "phlo_airbyte.plugin:AirbyteAssetProvider"
@@ -38,7 +38,7 @@ dev = [
 
 [project.readme]
 content-type = "text/plain"
-text = "Airbyte connections (self-managed or Airbyte Cloud) as Phlo ingestion assets."
+text = "Airbyte connections (self-managed or Airbyte Cloud) as phlo ingestion assets."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

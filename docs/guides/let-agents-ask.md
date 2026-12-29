@@ -90,6 +90,6 @@ The reply includes an `id`. `GET /api/v1/action-requests/{id}` says whether some
 
 ## See also
 
-- [Use Phlo with a coding agent](../getting-started/coding-agents.md)
+- [Use phlo with a coding agent](../getting-started/coding-agents.md)
 - [Ask phlo](ask-phlo.md), the chat in Observatory
 - [Sign-in and permissions](../reference/auth-and-access.md)

@@ -10,11 +10,11 @@
   reconciliation rules) and [#1199](https://github.com/phlohouse/phlo/pull/1199)
   (bounded data intervals), all merged 2026-10-26;
   [research assessment](https://github.com/phlohouse/phlo/blob/2f995a7b7f8f5c81afbd2415c6b9b707b1ab31ab/docs/research/ssp-vault-phlo-assessment.md)
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 
-Phlo's quality and scheduling contracts described successful execution, not the
+phlo's quality and scheduling contracts described successful execution, not the
 properties of the data. The [research assessment](https://github.com/phlohouse/phlo/blob/2f995a7b7f8f5c81afbd2415c6b9b707b1ab31ab/docs/research/ssp-vault-phlo-assessment.md)
 behind the three pull requests recorded the baseline:
 

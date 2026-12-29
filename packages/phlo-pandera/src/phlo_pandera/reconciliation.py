@@ -652,7 +652,7 @@ class ChecksumReconciliationCheck(SourceComparison):
     """Check that rows with the same key have the same values in both tables.
 
     It can detect data corruption, unexpected transformations, or
-    synchronization issues at the row level. Phlo reads the values and compares
+    synchronization issues at the row level. phlo reads the values and compares
     them itself, so it works the same on every query engine.
 
     Example:

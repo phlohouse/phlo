@@ -83,7 +83,7 @@ Changed on both: raw.targets
 
 The catalogue merges whole tables, not rows, so it does not choose between two versions of one. Nothing has been merged. Create a new branch from `main` and make the change there again.
 
-Scheduled runs keep writing to `main` while you work, so a branch that changes a busy table soon conflicts. Keep branches short. For a check before every publish, use [write-audit-publish](../concepts/write-audit-publish.md), which gives each run its own branch.
+Scheduled runs keep writing to `main` while you work, so a branch that changes a busy table soon conflicts. Keep branches short. To check every run before it goes live, use [write-audit-publish](../concepts/write-audit-publish.md), which gives each run a private copy.
 
 ## Import an old file
 

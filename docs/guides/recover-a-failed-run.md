@@ -64,9 +64,9 @@ Open the run in Observatory and choose **Cancel the run**, or open it in Dagster
 
 ## Undo what a run wrote
 
-If a run finished but wrote the wrong data, fix the cause and run the partition again: a merge replaces the wrong values. If rows must go that the source no longer sends, restore the catalog or the whole lakehouse from [a backup](back-up-and-restore.md).
+If a run finished but wrote the wrong data, fix the cause and run the partition again: a merge replaces the wrong values. If rows must go that the source no longer sends, restore the catalogue or the whole lakehouse from [a backup](back-up-and-restore.md).
 
-To stop bad data from reaching readers in the first place, publish through [write-audit-publish](../concepts/write-audit-publish.md): each run writes to its own branch, and readers see it only after its checks pass.
+To stop bad data from reaching readers in the first place, use [write-audit-publish](../concepts/write-audit-publish.md): each run writes to a private copy, and readers see the data only after its checks pass.
 
 ## Retry from a script
 

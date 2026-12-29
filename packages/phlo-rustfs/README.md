@@ -1,17 +1,17 @@
 # phlo-rustfs
 
-RustFS S3-compatible object storage plugin for Phlo.
+RustFS object storage for phlo.
 
 ## Description
 
-Provides S3-compatible object storage for the data lake using [RustFS](https://github.com/rustfs/rustfs), an Apache 2.0 licensed, Rust-built, 100% S3-compatible object storage server. Stores Iceberg table data, staging files, and backups.
+Provides S3-compatible object storage for the data lakehouse using [RustFS](https://github.com/rustfs/rustfs), an Apache 2.0 licensed, Rust-built, 100% S3-compatible object storage server. Stores Iceberg table data, staging files, and backups.
 
 ## Installation
 
 ```bash
 uv add phlo-rustfs
 # or
-phlo plugin install rustfs
+phlo packages install rustfs
 ```
 
 ## Configuration

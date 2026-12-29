@@ -119,7 +119,7 @@ def test_a_project_without_a_stack(shown: Shown, project: Path) -> None:
         shown(preflight_cmd, "--observatory-dev")
         == """\
 [1]
-! Error: Phlo services have not been initialized
+! Error: phlo services have not been initialized
 !
 ! Missing: .phlo/docker-compose.yml
 !
@@ -581,7 +581,7 @@ def test_a_start_that_nobody_verified(shown: Shown, project: Path) -> None:
         shown(report_cmd)
         == """\
 [0]
-Observatory infrastructure started; authenticated usability is NOT verified. Sign in through your configured ingress and check mandatory /api/v1/readiness capabilities. Local authenticated deployments can supply PHLO_AUTHZ_TOKEN for read-only verification on the next services start. No development identity was activated.
+Observatory's services started; authenticated usability is NOT verified. Sign in through your configured ingress and check mandatory /api/v1/readiness capabilities. Local authenticated deployments can supply PHLO_AUTHZ_TOKEN for read-only verification on the next services start. No development identity was activated.
 """
     )
     kept = json.loads(Path(".phlo/observatory-ready.json").read_text())

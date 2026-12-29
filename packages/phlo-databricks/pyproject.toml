@@ -13,7 +13,7 @@ dependencies = [
     "databricks-sdk>=0.40",
     "sqlalchemy>=2.0",
 ]
-description = "Databricks SQL warehouses as a warehouse Phlo pipelines read from and write to"
+description = "Databricks SQL warehouses as a warehouse phlo pipelines read from and write to"
 name = "phlo-databricks"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -22,7 +22,7 @@ version = "0.1.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.resources"]
 databricks = "phlo_databricks.plugin:DatabricksResourceProvider"
@@ -35,7 +35,7 @@ dev = [
 
 [project.readme]
 content-type = "text/plain"
-text = "Databricks SQL warehouses as a warehouse Phlo pipelines read from and write to."
+text = "Databricks SQL warehouses as a warehouse phlo pipelines read from and write to."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

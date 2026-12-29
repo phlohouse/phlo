@@ -37,7 +37,7 @@ from phlo.logging import get_logger
 logger = get_logger(__name__)
 
 
-@click.command("logs", help="View logs from Phlo infrastructure services.")
+@click.command("logs", help="Show the logs of the project's services.")
 @click.argument("services", nargs=-1)
 @click.option(
     "-s",
@@ -126,7 +126,7 @@ def logs_cmd(
     output_json: bool = False,
     raw_output: bool = False,
 ):
-    """View logs from Phlo infrastructure services.
+    """Show the logs of the project's services.
 
     Examples:
         phlo logs

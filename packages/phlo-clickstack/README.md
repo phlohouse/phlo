@@ -1,10 +1,10 @@
 # phlo-clickstack
 
-ClickStack observability service for Phlo.
+ClickStack observability service for phlo.
 
 ## Overview
 
-`phlo-clickstack` packages the official ClickStack all-in-one image so Phlo can
+`phlo-clickstack` packages the official ClickStack all-in-one image so phlo can
 query ClickHouse-backed observability data and link to the HyperDX UI.
 
 ## Installation
@@ -12,7 +12,7 @@ query ClickHouse-backed observability data and link to the HyperDX UI.
 ```bash
 uv add phlo-clickstack
 # or
-phlo plugin install clickstack
+phlo packages install clickstack
 ```
 
 ## Profile
@@ -27,7 +27,7 @@ phlo services add clickstack
 
 That is the whole setup. From the first start:
 
-- The pipeline services (Dagster and the Phlo API) send their logs, traces and
+- The pipeline services (Dagster and the phlo API) send their logs, traces and
   metrics to ClickStack. The stack hands them the collector's address and a
   generated ingestion key; nothing is set in `phlo.yaml`.
 - The API gives run traces from ClickStack to programs that ask for them
@@ -49,7 +49,7 @@ collector ports (`14317` for OTLP over gRPC, `14318` over HTTP) with the header
 ## Database accounts
 
 The upstream image ships two database accounts with published passwords
-(`api` and `worker`). Phlo removes both. Phlo itself reads through
+(`api` and `worker`). phlo removes both. phlo itself reads through
 `phlo_reader`, a read-only account whose password is generated for the project
 (`phlo secrets get CLICKSTACK_QUERY_PASSWORD`). The image's own processes use
 the `default` account, which only accepts connections from inside the

@@ -134,7 +134,7 @@ def test_errors_carry_the_next_step(monkeypatch, tmp_path) -> None:
     monkeypatch.chdir(tmp_path)
     result = CliRunner().invoke(cli, ["upgrade", "plan"])
     assert result.exit_code == 1
-    assert "not an upgradable Phlo project" in result.output
+    assert "not an upgradable phlo project" in result.output
     assert "Next:" in result.output
 
 

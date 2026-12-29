@@ -4,7 +4,7 @@
 
 Accepted (2026-12-22).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Builds on [ADR 0041](0041-capability-primitives-and-orchestrator-adapters.md) (orchestrator adapters), [ADR 0089](0089-local-stack-ducklake-duckdb.md) (DuckLake local stack) and [ADR 0123](0123-airflow-as-a-second-orchestrator.md) (a second orchestrator).
 
 ## Context

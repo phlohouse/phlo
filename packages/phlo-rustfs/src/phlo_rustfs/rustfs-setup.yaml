@@ -1,6 +1,6 @@
 # Companion service for rustfs - creates required buckets
 name: rustfs-setup
-description: Initialize RustFS buckets for data lake
+description: Initialize RustFS buckets for data lakehouse
 category: core
 default: false
 

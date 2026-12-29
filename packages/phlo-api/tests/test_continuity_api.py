@@ -361,7 +361,9 @@ def test_maintenance_planning_distinguishes_precondition_rejection_from_server_f
 
     def broken_plan(self, **_kwargs):
         if failure == "precondition":
-            raise MaintenancePreconditionError("Catalog cannot satisfy the requested precondition")
+            raise MaintenancePreconditionError(
+                "Catalogue cannot satisfy the requested precondition"
+            )
         if failure == "provider_failure":
             raise RuntimeError("Unexpected backend failure")
         # Result normalization raises ValueError, not a provider input rejection.

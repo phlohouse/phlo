@@ -28,7 +28,7 @@ from phlo.config.env import resolve_project_root
 
 @click.group(name="audit")
 def audit_group() -> None:
-    """Inspect local Phlo audit records."""
+    """Inspect local phlo audit records."""
 
 
 def _read_records(limit: int | None = None, since: str | None = None) -> list[dict[str, Any]]:

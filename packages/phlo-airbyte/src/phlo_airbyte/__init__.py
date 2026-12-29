@@ -1,4 +1,4 @@
-"""Phlo Airbyte integration package.
+"""phlo Airbyte integration package.
 
 Runs syncs of connections in an Airbyte the project runs itself (``abctl``,
 Helm) or in Airbyte Cloud, through Airbyte's public API, inside phlo's

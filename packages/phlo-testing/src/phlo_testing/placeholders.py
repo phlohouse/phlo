@@ -1,12 +1,12 @@
-"""Testing utilities and mock implementations for Phlo pipelines.
+"""Testing utilities and mock implementations for phlo pipelines.
 
 Provides comprehensive testing utilities including mock DLT sources,
-mock Iceberg catalog backed by DuckDB, fixture management, and test
-execution helpers for validating Phlo pipelines without Docker.
+mock Iceberg catalogue backed by DuckDB, fixture management, and test
+execution helpers for validating phlo pipelines without Docker.
 
 Modules:
     - MockDLTSource: Mock DLT source for testing ingestion assets
-    - MockIcebergCatalog: In-memory Iceberg catalog using DuckDB
+    - MockIcebergCatalog: In-memory Iceberg catalogue using DuckDB
     - test_asset_execution: Helper for testing asset functions
     - load_fixture/save_fixture: Fixture file management
 
@@ -136,7 +136,7 @@ def mock_dlt_source(
 
 @contextmanager
 def mock_iceberg_catalog():
-    """Context manager yielding the canonical mock Iceberg catalog implementation."""
+    """Context manager yielding the canonical mock Iceberg catalogue implementation."""
     catalog = MockIcebergCatalog()
     try:
         yield catalog

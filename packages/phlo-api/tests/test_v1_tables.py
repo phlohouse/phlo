@@ -389,7 +389,7 @@ def test_a_table_page_reads_the_rows_of_uncounted_loads_from_its_versions(
     ]
 
     def gone(*_: Any) -> None:
-        raise ConnectionError("no catalog")
+        raise ConnectionError("no catalogue")
 
     monkeypatch.setattr(v1_tables, "load_table", gone)
     loads = _get(http, "tables/about?table=shop_0")["table"]["loads"]

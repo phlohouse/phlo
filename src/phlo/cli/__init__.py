@@ -1,7 +1,7 @@
 """
-Phlo CLI
+phlo CLI
 
-Command-line interface for Phlo pipelines.
+Command-line interface for phlo pipelines.
 
 Available commands:
 - phlo test            - Run tests with optional local mode

@@ -1,7 +1,7 @@
 """Service hooks for dbt-related setup.
 
 This module provides lifecycle hooks for dbt compilation and setup during
-Phlo service operations. After ``phlo services start`` it installs declared dbt
+phlo service operations. After ``phlo services start`` it installs declared dbt
 packages and compiles the models in the orchestrator's container (the service
 its adapter names for CLI execution), so the manifest carries compiled SQL.
 
@@ -253,7 +253,7 @@ def compile_dbt() -> int:
 
 def main() -> int:
     """Run the dbt hook CLI entrypoint, returning a process-style status code."""
-    parser = argparse.ArgumentParser(description="Phlo dbt hooks")
+    parser = argparse.ArgumentParser(description="phlo dbt hooks")
     parser.add_argument("action", choices=["compile"])
     args = parser.parse_args()
 

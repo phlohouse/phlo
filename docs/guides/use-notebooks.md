@@ -28,7 +28,7 @@ For a new project, choose the profile at the start instead: `phlo services init 
    SELECT id, updated_at, amount FROM raw.orders ORDER BY id
    ```
 
-   Leave the catalog out: write `raw.orders`, not `iceberg.raw.orders`. The environment you have open decides which catalog and branch the cell reads.
+   Leave the catalogue out: write `raw.orders`, not `iceberg.raw.orders`. The environment you have open decides which catalogue and branch the cell reads.
 4. Choose **+ Python**, and use the SQL result by its name:
 
    ```python
@@ -58,7 +58,7 @@ You can also commit the file with git, or open it in JupyterLab or VS Code, wher
 ## What adding notebooks changes
 
 - Running Python, installing packages and schedules are turned on. To keep one off, set it to `0` in the `env:` block of `phlo.yaml`, for example `PHLO_NOTEBOOK_PACKAGES: "0"`, and run `phlo services init` again.
-- Phlo generates two more secrets, which you do not need to touch.
+- phlo generates two more secrets, which you do not need to touch.
 - In local development, `dev_user` (or the local account, with `--auth`) may edit, run and query notebooks.
 
 If you [decide yourself who may do what](secure-the-stack.md#decide-who-may-do-what), people need these permissions:
@@ -87,7 +87,7 @@ Only cells that use the project's own engine can be made into a table.
 
 ## Commit notebooks to git
 
-To commit notebooks, and the models promoted from them, with **Share > Commit to git**, turn it on in `phlo.yaml`:
+To commit notebooks, and the models made from them, with **Share > Commit to git**, turn it on in `phlo.yaml`:
 
 ```yaml
 env:
@@ -106,11 +106,11 @@ user can read. The kernel host applies these rules before it accepts requests:
 - A kernel's connection file and key are readable only by its own user, so one
   kernel cannot attach to another.
 - By default (`sealed`) firewall rules reject every new connection a kernel user
-  opens. Kernels cannot reach each other, the kernel host's own API, the Phlo
+  opens. Kernels cannot reach each other, the kernel host's own API, the phlo
   API, Trino, MinIO, Postgres or the internet. The host checks this at startup
   and exits if a kernel user can connect out. You can widen this; see
   [Choose what kernels can reach](#choose-what-kernels-can-reach).
-- The kernel host holds no Phlo secrets. Its only secret is the token the API
+- The kernel host holds no phlo secrets. Its only secret is the token the API
   uses to call it.
 - The container drops every Linux capability it does not need, cannot gain new
   privileges, has a read-only root filesystem and limits memory and process
@@ -148,7 +148,7 @@ What each mode does and does not do:
   logs a warning (the command that renders the setting prints one too).
 - Kernels get no API credentials in any mode. In `lakehouse` they can reach the
   services, but not log in to them: MinIO, Nessie and Postgres need credentials
-  the kernel does not have, and the Phlo API needs a token it does not have.
+  the kernel does not have, and the phlo API needs a token it does not have.
   Trino on a lake accepts any user name, so a kernel in `lakehouse`
   mode can run SQL there. Give notebook users only data you are content for them
   to read through Trino.

@@ -1,6 +1,6 @@
-"""Phlo data lineage tracking and visualization package.
+"""phlo data lineage tracking and visualization package.
 
-This package provides comprehensive data lineage tracking capabilities for Phlo,
+This package provides comprehensive data lineage tracking capabilities for phlo,
 including row-level provenance, column-level mappings, and graph-based asset
 dependency visualization.
 

@@ -61,11 +61,11 @@ order_id  status  ordered_at           ordered_on
 6103      paid    2025-03-03 08:36:00  2025-03-03
 ```
 
-This is a *model*: a query whose result Phlo saves as a table. The folder and the file name give the table its name, so this one is `silver.orders`.
+This is a *model*: a query whose result phlo saves as a table. The folder and the file name give the table its name, so this one is `silver.orders`.
 
-The lines that start with `-- @` are for Phlo:
+The lines that start with `-- @` are for phlo:
 
-- `@key order_id` says that there is one row per `order_id`. Phlo tests this each time it builds the table: the column may not be empty, and no value may appear twice. Those are the 2 checks in the output.
+- `@key order_id` says that there is one row per `order_id`. phlo tests this each time it builds the table: the column may not be empty, and no value may appear twice. Those are the 2 checks in the output.
 - `@owner Sales` names the team to ask about it.
 
 ## 3. Give each item an amount
@@ -98,7 +98,7 @@ You are building in layers, and each has one job:
 | `silver` | The same rows, but every column means one thing and has the right type | Orders and items |
 | `gold` | Shaped for questions | Sales, customers and products, in a moment |
 
-Many people say bronze where Phlo says raw. [Bronze, silver and gold](../concepts/bronze-silver-and-gold.md) explains the idea.
+Many people say bronze where phlo says raw. [Bronze, silver and gold](../concepts/bronze-silver-and-gold.md) explains the idea.
 
 ## 4. Check the sales against the money
 
@@ -115,13 +115,13 @@ group by p.order_id, p.amount
 having sum(i.amount) is distinct from cast(p.amount as decimal(12, 2))
 ```
 
-It adds up the items of each order and compares that with what was paid. `is distinct from` is like `<>`, except that it also notices when one side is missing. Phlo sees that the test reads `silver.order_items`, and runs it each time that table is built:
+It adds up the items of each order and compares that with what was paid. `is distinct from` is like `<>`, except that it also notices when one side is missing. phlo sees that the test reads `silver.order_items`, and runs it each time that table is built:
 
 ```bash
 uv run phlo run order_items
 ```
 
-It now says `3 checks`. When a check fails, Phlo does not build the tables that depend on this one. A wrong number stops here and does not reach a report.
+It now says `3 checks`. When a check fails, phlo does not build the tables that depend on this one. A wrong number stops here and does not reach a report.
 
 ## 5. Build a star
 
@@ -203,7 +203,7 @@ Run 3b2b72fd: 3 assets
 Successfully ran group:gold
 ```
 
-Phlo built the dimensions first, because `fct_sales` reads one of them. You never told it the order.
+phlo built the dimensions first, because `fct_sales` reads one of them. You never told it the order.
 
 ## 6. Ask the question again
 
@@ -253,7 +253,7 @@ metrics:
 
 It has two parts. `semantic_models` describes a table: what one row is (`entities`), what you can split by (`dimensions`) and what you can add up (`measures`). `metrics` gives a name to a number that people ask for. The rule about returned orders is now part of `revenue`.
 
-Ask for the metric by name, and Phlo writes the SQL:
+Ask for the metric by name, and phlo writes the SQL:
 
 ```bash
 uv run phlo semantic query --metric revenue --by ordered_on
@@ -270,7 +270,7 @@ ordered_on           revenue
 2025-03-09 00:00:00  555.50
 ```
 
-That is the revenue per day. For the category and the city, Phlo has to know about the other two tables. Describe them as well, and add a second metric. Change `domains/shop/metrics/shop.yml` to:
+That is the revenue per day. For the category and the city, phlo has to know about the other two tables. Describe them as well, and add a second metric. Change `domains/shop/metrics/shop.yml` to:
 
 ```yaml
 semantic_models:
@@ -316,7 +316,7 @@ metrics:
     type_params: {measure: orders}
 ```
 
-Under `entities`, `product` and `customer` are now in two places each. That is how Phlo knows which tables to join, and on what.
+Under `entities`, `product` and `customer` are now in two places each. That is how phlo knows which tables to join, and on what.
 
 Now split by something from another table:
 
@@ -337,7 +337,7 @@ If you add up the orders you get 230, although the shop had 136. An order with a
 
 ## 8. Let a week go by
 
-Until now you built each table yourself, in the right order. From now on you can say "load the new days and rebuild everything". Phlo knows the order: `silver.orders` reads `raw.orders`, and the load `dlt_orders` writes that table, so the load runs first.
+Until now you built each table yourself, in the right order. From now on you can say "load the new days and rebuild everything". phlo knows the order: `silver.orders` reads `raw.orders`, and the load `dlt_orders` writes that table, so the load runs first.
 
 Now you need another week of orders. `shop.py`, the script in the top folder of your project, makes them up. Give it the first and the last day:
 
@@ -453,6 +453,6 @@ So far, nothing happens unless you type a command. That changes next.
 
 ## Go further
 
-- [Transform with Phlo Transform](../guides/transform-with-phlo-transform.md) for everything a model can do, such as building one day at a time
+- [Transform with phlo-transform](../guides/transform-with-phlo-transform.md) for everything a model can do, such as building one day at a time
 - [Transform with dbt](../guides/transform-with-dbt.md), if your team already uses dbt
 - [Try a model change](../guides/try-a-model-change.md) before it touches the real tables

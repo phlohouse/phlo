@@ -5,7 +5,7 @@ Dagster runs/checks, reviewed CSV loads and native SQL candidate execution. It
 reproduces the useful data grains from the Mission Control designs without
 inventing run history, performance measurements or production identities.
 
-This project resolves every Phlo distribution to the surrounding source checkout
+This project resolves every phlo distribution to the surrounding source checkout
 through relative editable paths. Third-party dependencies use the example lock
 file. Keep it inside `examples/lakehouses/mission-control`; copying it away from
 the repository requires updating those source paths.
@@ -40,7 +40,7 @@ clinical, manufacturing-release or scientific conclusions follow from them.
 
 From the repository root, use the opt-in source-build driver to create a new
 private project and volumes. It never accepts an existing deployment directory.
-Docker with Compose, `uv`, OpenSSL and a compatible Linux GNU Phlo Transform
+Docker with Compose, `uv`, OpenSSL and a compatible Linux GNU phlo-transform
 engine are required. Verify the engine's build or release digest independently.
 See the [native provider installation guide](../../../packages/phlo-transform/README.md#install)
 for the engine prerequisite. The driver does not download or trust an unchecked binary.
@@ -78,7 +78,7 @@ start Observatory's browser UI, promote a branch or qualify released artifacts.
 ## Create a fresh runtime
 
 Use a separate project with fresh volumes. The 14 baseline definitions explicitly
-write their project catalog's `main` branch and overwrite their own tables on a
+write their project catalogue's `main` branch and overwrite their own tables on a
 repeat bootstrap. Do not point this example at a lakehouse containing other data.
 
 From this directory, after reviewing the generated configuration:
@@ -97,8 +97,8 @@ Configure authentication, canonical authorization and sandbox preview through th
 normal project setup. This example contains no grants, tokens, passwords, private
 CA, generated service state or runtime binary. Query and native compile require
 an authenticated read-only preview catalog/identity and verified TLS. Native
-execution additionally requires a source-built Phlo Transform engine and a
-separate writable coordinator with its catalog directory available for binding
+execution additionally requires a source-built phlo-transform engine and a
+separate writable coordinator with its catalogue directory available for binding
 attestation. Follow the engine's source build instructions; no binary is bundled.
 
 Open the configured Dagster UI and run `mission_control_full` once, preserving the
@@ -137,7 +137,7 @@ input flags; it does not launch a recovery run or change existing snapshots.
 
 Candidate contracts and pipeline files are authored by the current API from the
 new upload/review identity. Never copy an old UUID-bound contract or candidate
-catalog from another deployment. Actual candidate operations require the existing
+catalogue from another deployment. Actual candidate operations require the existing
 canonical dataset/object/asset/branch permissions and project/operate scopes.
 They preserve `main`, use immutable intent and exact run/ref/snapshot evidence,
 and never promote or merge automatically. Do not relax policy or signature/MFA

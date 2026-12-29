@@ -69,7 +69,7 @@ def test_documented_quickstart_bootstrap_path_reaches_services_start(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path,
 ) -> None:
-    """The lake's documented init -> services init -> services start path stays wired together."""
+    """The lakehouse's documented init -> services init -> services start path stays wired together."""
     from phlo.cli import main as main_module
     from phlo.cli.commands.services import init as init_module
     from phlo.cli.commands.services import start as start_module
@@ -146,7 +146,7 @@ def test_documented_quickstart_bootstrap_path_reaches_services_start(
     start_result = runner.invoke(start_module.start_cmd, [])
     assert start_result.exit_code == 0, start_result.output
     assert docker_calls == [["docker", "compose", "up", "-d"]]
-    assert "Phlo infrastructure started." in start_result.output
+    assert "The project's services started." in start_result.output
     assert "Services running: postgres" in start_result.output
 
     artifact_dir = os.environ.get("PHLO_QUICKSTART_SMOKE_ARTIFACT_DIR")

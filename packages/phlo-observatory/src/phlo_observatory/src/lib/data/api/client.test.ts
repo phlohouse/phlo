@@ -10,7 +10,7 @@ import {
   servicesSchema,
 } from './client'
 
-describe('Phlo API response boundary', () => {
+describe('phlo API response boundary', () => {
   it('retains only explicit pre-write rejection evidence, not a retry guess from HTTP status', async () => {
     for (const rejected of [true, false]) {
       await expect(
@@ -35,7 +35,7 @@ describe('Phlo API response boundary', () => {
     })
     expect(await optionalRead(Promise.reject(new PhloApiError(503)))).toEqual({
       state: 'unavailable',
-      error: 'Phlo API request failed (503).',
+      error: 'phlo API request failed (503).',
     })
     for (const status of [401, 403]) {
       await expect(
@@ -90,7 +90,7 @@ describe('Phlo API response boundary', () => {
         response: new Response('private backend details', { status: 503 }),
         schema: snapshot,
       }),
-    ).rejects.toThrow('Phlo API request failed (503).')
+    ).rejects.toThrow('phlo API request failed (503).')
   })
 
   it('translates recognized reclamation guards and shows other conflicts as written', async () => {
@@ -148,7 +148,7 @@ describe('Phlo API response boundary', () => {
         response: new Response('{"error":', { status: 503 }),
         schema: snapshot,
       }),
-    ).rejects.toThrow('Phlo API request failed (503).')
+    ).rejects.toThrow('phlo API request failed (503).')
     await expect(
       parseApiResponse({
         response: Response.json(
@@ -177,7 +177,7 @@ describe('Phlo API response boundary', () => {
         schema: snapshot,
       }),
     ).rejects.toThrow(
-      /^Your account does not have permission for this page or action\. Contact a Phlo administrator\. Reason: access_denied\.$/,
+      /^Your account does not have permission for this page or action\. Contact a phlo administrator\. Reason: access_denied\.$/,
     )
     await expect(
       parseApiResponse({
@@ -232,7 +232,7 @@ describe('Phlo API response boundary', () => {
         schema: snapshot,
       }),
     ).rejects.toThrow(
-      /^Phlo API request failed \(500\)\. Reason: internal_error\.$/,
+      /^phlo API request failed \(500\)\. Reason: internal_error\.$/,
     )
   })
 
@@ -332,7 +332,7 @@ describe('Phlo API response boundary', () => {
         schema: snapshot,
       }),
     ).rejects.toMatchObject({
-      message: 'Phlo API request failed (503). Reason: backend_unavailable.',
+      message: 'phlo API request failed (503). Reason: backend_unavailable.',
       correlationId: undefined,
     })
   })
@@ -344,7 +344,7 @@ describe('Phlo API response boundary', () => {
         schema: snapshot,
         env: 'staging',
       }),
-    ).rejects.toThrow('Phlo API returned data for a different environment.')
+    ).rejects.toThrow('phlo API returned data for a different environment.')
   })
 
   it('rejects a response that does not satisfy the declared schema', async () => {
@@ -358,7 +358,7 @@ describe('Phlo API response boundary', () => {
         schema: snapshot,
         env: 'staging',
       }),
-    ).rejects.toThrow('Phlo API response did not match the expected contract.')
+    ).rejects.toThrow('phlo API response did not match the expected contract.')
   })
 
   it('takes an answer without content for what it is, and an empty one for a fault', async () => {
@@ -370,7 +370,7 @@ describe('Phlo API response boundary', () => {
     ).toBeNull()
     await expect(
       parseApiResponse({ response: new Response(''), schema: z.unknown() }),
-    ).rejects.toThrow('Phlo API returned invalid JSON.')
+    ).rejects.toThrow('phlo API returned invalid JSON.')
   })
 
   it('rejects malformed JSON rather than returning empty data', async () => {
@@ -379,7 +379,7 @@ describe('Phlo API response boundary', () => {
         response: new Response('{"env":'),
         schema: snapshot,
       }),
-    ).rejects.toThrow('Phlo API returned invalid JSON.')
+    ).rejects.toThrow('phlo API returned invalid JSON.')
   })
 
   it('returns CSV text without trying to parse it as JSON', async () => {

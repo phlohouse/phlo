@@ -7,7 +7,7 @@ first. Tables on the same cron that are not built by the day run once before the
 the days read them, and once more after them if they read the days. Tables on any cron
 that were built for such a day without it are built again with it. A paused schedule
 loads nothing here either, until it is resumed. Under
-Write-Audit-Publish the cron's own schedule launches the days instead
+write-audit-publish the cron's own schedule launches the days instead
 (:mod:`phlo_dagster.wap_schedules`), before its latest one.
 """
 

@@ -229,7 +229,7 @@ def test_trino_config_files_are_replaced_only_with_tls() -> None:
 
 
 def test_preview_trino_trusts_the_ca_it_reaches_nessie_with(tmp_path) -> None:
-    """The preview copies Trino's TLS catalog, so its JVM must trust the stack CA too."""
+    """The preview copies Trino's TLS catalogue, so its JVM must trust the stack CA too."""
     discovery, services = _services("postgres", "minio", "nessie", "trino", "trino-preview")
     overlaid = {service.name: service for service in apply_tls(services, True)}
     files = {f["dest"]: f["source"] for f in overlaid["trino-preview"].files}
@@ -483,7 +483,7 @@ def test_every_object_store_client_switches_to_the_tls_endpoint() -> None:
     """A service given the object store's plain endpoint must get its TLS one with TLS on.
 
     MinIO serves only TLS once it is on, so a variable left on the plain endpoint
-    makes that service (or a catalog it creates, issue 1601) fail to read the lake.
+    makes that service (or a catalogue it creates, issue 1601) fail to read the lakehouse.
     """
     from phlo.plugins.discovery.services import ServiceDiscovery
 
@@ -505,7 +505,7 @@ def test_every_object_store_client_switches_to_the_tls_endpoint() -> None:
 def test_orchestrator_and_trino_reach_the_store_at_the_same_endpoint(
     tmp_path, orchestrator
 ) -> None:
-    """Catalogs created from the orchestrator must match Trino's own (issue 1601)."""
+    """Catalogues created from the orchestrator must match Trino's own (issue 1601)."""
     discovery = ServiceDiscovery()
     names = [
         definition.name

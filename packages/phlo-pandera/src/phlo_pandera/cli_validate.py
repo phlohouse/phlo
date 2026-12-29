@@ -1,7 +1,7 @@
 """
 Validate Command
 
-Validates Pandera schemas and Phlo configurations.
+Validates Pandera schemas and phlo configurations.
 """
 
 import importlib.util

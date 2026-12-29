@@ -66,7 +66,7 @@ def _emit(payload: dict, json_output: bool) -> None:
 @click.option("--json", "json_output", is_flag=True, help="Emit machine-readable state.")
 @require_mutation_authorization("services.migrate", when=lambda values: bool(values.get("apply")))
 def main(check_only: bool, apply: bool, backup_confirmed: bool, json_output: bool) -> None:
-    """Check or apply Phlo's metadata database migrations."""
+    """Check or apply phlo's metadata database migrations."""
     if check_only == apply or (apply and not backup_confirmed):
         raise click.UsageError(
             "Choose --check, or --apply --backup-confirmed after a backup with writers stopped."

@@ -178,7 +178,7 @@ def test_preview_trino_is_added_with_the_api_and_trino() -> None:
 
 
 def test_preview_defaults_point_the_api_at_the_generated_server() -> None:
-    """Verify each environment gets its own catalog and password file, with no hand-set env."""
+    """Verify each environment gets its own catalogue and password file, with no hand-set env."""
     result = apply_preview_defaults([API, TRINO, PREVIEW], {}, ENVS)
     assert result["PHLO_V1_PREVIEW_TRINO_URL"] == "https://trino-preview:8443"
     assert json.loads(result["PHLO_V1_PREVIEW_CATALOGS"]) == {

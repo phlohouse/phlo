@@ -74,7 +74,7 @@ def _shared_controls(db_url: str, namespace: str) -> Any:
     provider = require_capability(
         "operation_control_store",
         needed_for="Shared operation controls",
-        install_hint="install a provider such as phlo-postgres",
+        install_hint="install a package such as phlo-postgres",
     ).provider
     return provider.open(db_url, namespace)
 
@@ -242,7 +242,7 @@ class IdempotencyConflict(HTTPException):
 
 
 def project_root() -> Path:
-    """Resolve the Phlo project root from PHLO_PROJECT_PATH, defaulting to the cwd."""
+    """Resolve the phlo project root from PHLO_PROJECT_PATH, defaulting to the cwd."""
     return Path(get_core_process_settings().get("PHLO_PROJECT_PATH", ".")).resolve()
 
 
@@ -267,7 +267,7 @@ def require_scope(request: Request, required_scope: str) -> dict[str, Any]:
 
     principal = get_request_principal(request)
     if principal is not None:
-        # A token that names a scope of Phlo goes no further, whatever the person's groups
+        # A token that names a scope of phlo goes no further, whatever the person's groups
         # and roles allow.
         scopes = _principal_scopes(principal.claims, principal.attributes, ())
         if scopes.isdisjoint(_SCOPES) and principal.issuer != API_TOKENS:

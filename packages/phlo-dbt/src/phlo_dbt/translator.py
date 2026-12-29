@@ -1,7 +1,7 @@
-"""Translate dbt manifest entries into Phlo asset specifications.
+"""Translate dbt manifest entries into phlo asset specifications.
 
 This module provides the DbtSpecTranslator class which bridges dbt's manifest
-format with Phlo's asset specification system. It handles conversion of dbt
+format with phlo's asset specification system. It handles conversion of dbt
 metadata including asset keys, descriptions, group names, and SQL compilation.
 
 Example:
@@ -14,7 +14,7 @@ Example:
     >>> manifest = json.loads(Path("target/manifest.json").read_text())
     >>> node = manifest["nodes"]["model.my_project.fct_orders"]
     >>>
-    >>> # Translate to Phlo specs
+    >>> # Translate to phlo specs
     >>> asset_key = translator.get_asset_key(node)
     >>> description = translator.get_description(node)
     >>> group = translator.get_group_name(node)
@@ -194,7 +194,7 @@ def _retention_metadata(
 class DbtSpecTranslator:
     """Translate dbt manifest entries into orchestrator-agnostic spec fields.
 
-    This class converts dbt manifest node data into Phlo-compatible asset
+    This class converts dbt manifest node data into phlo-compatible asset
     specifications. It handles:
     - Asset key generation (including special handling for sources)
     - Description extraction with optional SQL inclusion

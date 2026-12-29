@@ -112,8 +112,8 @@ def test_stop(shown: Shown, stack: SimpleNamespace) -> None:
         shown(stop_cmd)
         == """\
 [0]
-Stopping shop infrastructure...
-shop infrastructure stopped.
+Stopping the services of shop...
+The services of shop stopped.
 """
     )
     assert stack.asked == [
@@ -206,8 +206,8 @@ def test_stop_and_delete(shown: Shown, stack: SimpleNamespace) -> None:
         shown(stop_cmd, "--volumes", "--yes")
         == """\
 [0]
-Stopping shop infrastructure...
-shop infrastructure stopped.
+Stopping the services of shop...
+The services of shop stopped.
 ! This stops every service and deletes all of the project's data volumes, including the default services' data. This cannot be undone.
 """
     )
@@ -243,7 +243,7 @@ Stopping services: web...
         shown(stop_cmd)
         == """\
 [1]
-Stopping shop infrastructure...
+Stopping the services of shop...
 ! Error: container compose completed but containers still running: shop-db-1, shop-web-1
 """
     )
@@ -293,10 +293,10 @@ def test_restart(shown: Shown, stack: SimpleNamespace) -> None:
         shown(restart_cmd)
         == """\
 [0]
-Restarting shop infrastructure...
+Restarting the services of shop...
 
 
-shop infrastructure restarted.
+The services of shop restarted.
 """
     )
     assert stack.asked == ["docker down", "docker up -d"]
@@ -397,7 +397,7 @@ def test_restart_of_processes(
     assert stack.processes == [("restart", ["web"]), ("restart", ["api"])]
     # With containers too, no container may start for what is a process.
     up.append("db")
-    assert "shop infrastructure restarted." in shown(restart_cmd)
+    assert "The services of shop restarted." in shown(restart_cmd)
     assert stack.asked == ["docker down", "docker up -d --no-deps db db-setup"]
 
 

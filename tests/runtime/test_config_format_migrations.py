@@ -57,13 +57,13 @@ def test_a_setting_is_renamed_in_the_file_that_has_it() -> None:
 
 
 def test_the_rename_keeps_comments_and_layout() -> None:
-    text = "# Phlo Project Configuration\n---\nname: demo  # ours\n\nregulated_mode: true # pilot\nservices: {}\n"
+    text = "# phlo project configuration\n---\nname: demo  # ours\n\nregulated_mode: true # pilot\nservices: {}\n"
 
     migration = _plan(text)
 
     assert migration.blockers == []
     assert _after(migration) == (
-        "# Phlo Project Configuration\n---\nformat_version: 2\nname: demo  # ours\n\n"
+        "# phlo project configuration\n---\nformat_version: 2\nname: demo  # ours\n\n"
         "regulated: true # pilot\nservices: {}\n"
     )
     assert [step["name"] for step in migration.steps] == ["regulated_mode-to-regulated"]

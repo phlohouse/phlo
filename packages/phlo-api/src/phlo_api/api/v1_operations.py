@@ -98,7 +98,7 @@ def v1_operations(
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     cursor: Annotated[str | None, Query(max_length=4096)] = None,
 ) -> OperationPage:
-    """List the operations that Phlo recorded, such as maintenance and publishing, newest first.
+    """List the operations that phlo recorded, such as maintenance and publishing, newest first.
 
     ``status`` and ``kind`` match exactly (case-insensitive); ``q`` matches a
     case-insensitive substring of the serialized operation. The cursor is an

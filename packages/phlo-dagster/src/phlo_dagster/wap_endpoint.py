@@ -2,7 +2,7 @@
 
 An explicit ``dagster_url`` is treated as an intentionally remote GraphQL
 endpoint; otherwise the local Dagster service is resolved through the same
-host and port resolution as every other Phlo service, so WAP never bypasses
+host and port resolution as every other phlo service, so WAP never bypasses
 shared network configuration.
 """
 
@@ -28,7 +28,7 @@ def in_stack_network() -> bool:
 def resolve_wap_dagster_url(config: WapConfig) -> str:
     """Return an explicit remote endpoint or resolve the local Dagster service.
 
-    Local WAP must follow the same host and port resolution as other Phlo
+    Local WAP must follow the same host and port resolution as other phlo
     services.  ``dagster_url`` is therefore reserved for an intentionally
     remote GraphQL endpoint.
     """

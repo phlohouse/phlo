@@ -1,4 +1,4 @@
-"""Plugins that expose Phlo Transform to the Phlo capability system."""
+"""Plugins that expose phlo-transform to the phlo capability system."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ def _metadata() -> PluginMetadata:
         name="transform",
         version=__version__,
         plugin_api=">=1.0,<2",
-        description="SQL models from Phlo Transform workspaces",
+        description="SQL models from phlo-transform workspaces",
         homepage="https://github.com/phlohouse/phlo-transform",
     )
 
@@ -100,7 +100,7 @@ class TransformProvider(TransformationProviderPlugin):
         return TransformCliPlugin
 
     def get_pipeline_wizard_contributions(self) -> list[PipelineWizardContribution]:
-        """Offer a Phlo Transform model as the wizard's transform stage."""
+        """Offer a phlo-transform model as the wizard's transform stage."""
 
         return get_pipeline_wizard_contributions()
 

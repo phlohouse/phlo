@@ -7,7 +7,7 @@ requires = [
 
 [project]
 dependencies = ["phlo>=0.20.0,<0.21"]
-description = "oauth2-proxy service plugin for Phlo"
+description = "oauth2-proxy for phlo"
 name = "phlo-oauth2-proxy"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -16,7 +16,7 @@ version = "0.19.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.services"]
 dex = "phlo_oauth2_proxy.plugin:DexServicePlugin"
@@ -31,7 +31,7 @@ dev = [
 
 [project.readme]
 content-type = "text/plain"
-text = "oauth2-proxy authentication gateway service plugin for Phlo."
+text = "oauth2-proxy, the sign-in gateway, for phlo."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

@@ -36,7 +36,7 @@ const base: LoadObservation = {
   status: 'loaded',
   observed_at: null,
   rows: 96,
-  rows_basis: 'Verified candidate table total',
+  rows_basis: 'Verified total of the table on its private copy',
   byte_count: 9774,
   checksum: 'exact-checksum',
   run_id: 'actual-candidate-run',

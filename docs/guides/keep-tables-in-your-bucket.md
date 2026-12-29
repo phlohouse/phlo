@@ -1,6 +1,6 @@
 # Keep tables in your own bucket
 
-On a lake, Phlo runs its own file storage, MinIO, on your machine and keeps your tables there. This guide keeps them in a cloud bucket instead. Phlo only writes files into the bucket. It never creates or deletes the bucket itself.
+On a lake, phlo runs its own file storage, MinIO, on your machine and keeps your tables there. This guide keeps them in a cloud bucket instead. phlo only writes files into the bucket. It never creates or deletes the bucket itself.
 
 You can use Amazon S3, any service that works like S3, [Google Cloud Storage](#google-cloud-storage) or [Azure Storage](#azure-storage). The steps below are for S3.
 
@@ -8,7 +8,7 @@ Decide before you load data. [You cannot easily change it later](#change-buckets
 
 ## Before you start
 
-- A bucket. Give Phlo a folder in it that nothing else uses.
+- A bucket. Give phlo a folder in it that nothing else uses.
 - An access key that may list, read, write and delete files in that folder.
 - A project on the `lake` stack. Step 1 creates one. For a puddle or a pond, follow [Keep the data in a bucket](run-a-puddle-or-pond.md#keep-the-data-in-a-bucket) instead.
 
@@ -39,7 +39,7 @@ For a project you already have, run `uv add "phlo[s3]"`, add the same lines to `
 uv run phlo doctor
 ```
 
-The Project section says whether Phlo can use the bucket, and if not, why: it does not exist, the key is refused, or your machine cannot reach it.
+The Project section says whether phlo can use the bucket, and if not, why: it does not exist, the key is refused, or your machine cannot reach it.
 
 ## 3. Start the services
 
@@ -72,7 +72,7 @@ object_store:
 | `endpoint` | no | `https://s3.<region>.amazonaws.com` |
 | `path_style` | no | `true` with `endpoint`, `false` on AWS (virtual-hosted requests) |
 
-Phlo's containers must be able to reach the address, so do not use `localhost`. If only the containers can reach it, `phlo doctor` shows a warning you can ignore.
+phlo's containers must be able to reach the address, so do not use `localhost`. If only the containers can reach it, `phlo doctor` shows a warning you can ignore.
 
 ## Google Cloud Storage
 
@@ -99,14 +99,14 @@ object_store:
 | `endpoint` | no | `https://storage.googleapis.com` |
 | `credentials` | no | `key`: sign requests with `GCS_SERVICE_ACCOUNT_KEY`. `none` sends no credentials, for an emulator or a bucket anyone may write. |
 
-Phlo uses only this key. It does not use Google credentials it finds on your machine, so the project works the same everywhere.
+phlo uses only this key. It does not use Google credentials it finds on your machine, so the project works the same everywhere.
 
 For a local emulator such as [fake-gcs-server](https://github.com/fsouza/fake-gcs-server), set `endpoint` to its address on the stack's network and `credentials: none`. Iceberg tables, Trino, Nessie and DuckDB work against fake-gcs-server. Delta tables do not: delta-rs uploads through Cloud Storage's XML API, which fake-gcs-server does not serve, so Delta on an emulator needs one that does.
 
 What differs from S3:
 
-- You cannot use the Polaris catalog. Use Nessie, the default.
-- [Phlo Transform](transform-with-phlo-transform.md) cannot use DuckDB with this bucket.
+- You cannot use the Polaris catalogue. Use Nessie, the default.
+- [phlo-transform](transform-with-phlo-transform.md) cannot use DuckDB with this bucket.
 
 ## Azure Storage
 
@@ -132,14 +132,14 @@ What differs from S3:
 
 - Only the public Azure cloud (`core.windows.net`) works, not the government or China clouds.
 - You need an account key. Microsoft Entra service principals and SAS tokens do not work yet.
-- You cannot use the Polaris catalog. Use Nessie, the default.
-- [Phlo Transform](transform-with-phlo-transform.md) cannot use DuckDB with this container.
+- You cannot use the Polaris catalogue. Use Nessie, the default.
+- [phlo-transform](transform-with-phlo-transform.md) cannot use DuckDB with this container.
 
 For a local emulator, run [Azurite](https://github.com/Azure/Azurite) on the stack's network under Azure's own host names (`devstoreaccount1.blob.core.windows.net` and `devstoreaccount1.dfs.core.windows.net` as network aliases), serving HTTPS with a certificate signed by the stack's CA (`phlo services init --tls`), and use Azurite's development key. Trino only talks HTTPS to `<account>.dfs.<suffix>`, so an emulator on another address does not work. `packages/phlo-azure/tests/test_live_azure.py` sets this up. Azurite answers Trino's hierarchical-namespace check as if the account had one but does not serve the Data Lake API, so Trino's Delta catalogue cannot create schemas or find Delta logs on Azurite; Iceberg tables, Nessie, DuckDB and delta-rs work.
 
 ## Backups
 
-`phlo backup` does not copy the files in your bucket. Turn on versioning or replication for the bucket itself. To restore a Phlo backup, the bucket must still hold the files it had when the backup was made.
+`phlo backup` does not copy the files in your bucket. Turn on versioning or replication for the bucket itself. To restore a phlo backup, the bucket must still hold the files it had when the backup was made.
 
 ## Change buckets later
 

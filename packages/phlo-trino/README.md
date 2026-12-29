@@ -1,6 +1,6 @@
 # phlo-trino
 
-Trino distributed SQL query engine for Phlo.
+Trino distributed SQL query engine for phlo.
 
 ## Description
 
@@ -11,7 +11,7 @@ Trino query engine for querying the Iceberg lakehouse. Provides SQL access to al
 ```bash
 uv add phlo-trino
 # or
-phlo plugin install trino
+phlo packages install trino
 ```
 
 ## Configuration
@@ -20,7 +20,7 @@ phlo plugin install trino
 | --------------- | --------- | --------------- |
 | `TRINO_PORT`    | `10005`   | Trino HTTP host port |
 | `TRINO_HOST`    | `trino`   | Trino hostname  |
-| `TRINO_CATALOG` | `iceberg` | Default catalog |
+| `TRINO_CATALOG` | `iceberg` | Default catalogue |
 
 The generated container starts with a short root bootstrap, then runs Trino as
 `trino:trino`. The bootstrap grants that group read access to the six bundled
@@ -30,12 +30,12 @@ remain unchanged so configuration can be regenerated. Trino cannot write to the
 parent directory or replace the root-executed bootstrap.
 
 Before changing permissions, the bootstrap rejects symlinks and nonregular files
-at all six configuration paths. This prevents a substituted catalog file from
+at all six configuration paths. This prevents a substituted catalogue file from
 redirecting a privileged permission change during restart.
 
-The dynamic catalog directory remains writable by Trino and retains its host
-group. Other catalog files and the bootstrap file keep their existing permissions.
-Custom files, including certificates and additional catalogs, require explicit
+The dynamic catalogue directory remains writable by Trino and retains its host
+group. Other catalogue files and the bootstrap file keep their existing permissions.
+Custom files, including certificates and additional catalogues, require explicit
 runtime access permissions; the bootstrap does not change them recursively.
 
 ## Query guardrails
@@ -67,14 +67,14 @@ This package is **fully auto-configured**:
 
 | Feature                 | How It Works                                                                 |
 | ----------------------- | ---------------------------------------------------------------------------- |
-| **Catalog Discovery**   | Auto-generates catalog files from installed `phlo.plugins.catalogs` entry points |
+| **Catalogue Discovery**   | Auto-generates catalogue files from installed `phlo.plugins.catalogs` entry points |
 | **Metrics Labels**      | Exposes Trino metrics for Prometheus                                         |
 | **Grafana Datasource**  | Auto-registers as Grafana datasource via labels                              |
 | **Superset Connection** | Auto-registered in Superset via Superset hook                                |
 
-### Catalog Generation
+### Catalogue Generation
 
-Trino catalog `.properties` files are generated from installed catalog plugins:
+Trino catalogue `.properties` files are generated from installed catalogue packages:
 
 ```python
 from phlo_trino.catalog_generator import generate_catalog_files
@@ -83,7 +83,7 @@ from phlo_trino.catalog_generator import generate_catalog_files
 generate_catalog_files("/path/to/trino/catalog/")
 ```
 
-Catalog plugins declare `targets` in code; Trino loads only those that target `trino`.
+Catalogue packages declare `targets` in code; Trino loads only those that target `trino`.
 
 ### Grafana Labels
 

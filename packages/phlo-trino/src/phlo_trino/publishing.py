@@ -571,7 +571,7 @@ def _protecting_policy(
     """Everything that any policy hides of ``source_table``, or ``None``.
 
     A name without a schema matches a policy on that table in any schema, and an
-    entry about a catalog holds for its branches, so a doubt errs toward the policy.
+    entry about a catalogue holds for its branches, so a doubt errs toward the policy.
     """
     if policies is None:
         return None

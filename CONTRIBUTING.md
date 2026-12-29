@@ -1,6 +1,6 @@
-# Contributing to Phlo
+# Contributing to phlo
 
-Thank you for contributing to Phlo. Please discuss substantial changes in an
+Thank you for contributing to phlo. Please discuss substantial changes in an
 issue before opening a pull request.
 
 ## Set up a development checkout
@@ -43,11 +43,11 @@ By submitting a contribution, you confirm that you have the right to submit it
 and agree to license it under AGPL-3.0-or-later.
 
 For substantial external contributions, we may ask you to sign our Contributor
-Licence Agreement so that Phlo can also offer commercial licences.
+Licence Agreement so that phlo can also offer commercial licences.
 
 ## Comments and docstrings
 
-Phlo follows a concise, technically direct commenting style inspired by the
+phlo follows a concise, technically direct commenting style inspired by the
 Redis source tree: comments explain why, contracts state guarantees, and
 obvious code stays uncommented. The binding rules are below.
 
@@ -74,7 +74,7 @@ argument semantics, return and error behaviour, ordering guarantees,
 lifecycle rules, ownership transfer.
 
 - Do not use `Args:`/`Returns:`/`Parameters:` sections that restate
-  parameter names or types; these ceremonial blocks are not used in Phlo.
+  parameter names or types; these ceremonial blocks are not used in phlo.
 - State raised errors inline as `Raises: SomeError when <condition>.`
 - Executable doctest examples are welcome and run in CI via
   `tests/test_doc_examples.py`.
@@ -157,7 +157,7 @@ The root `Makefile` is a dev-tooling interface only: `make check`, `make lint`,
 repository checkout has no root `compose.yaml`, so `make up` and friends never
 worked from the root. Project lifecycle (init, start, stop, logs, service
 health) belongs to the `phlo` CLI (`phlo services init|start|stop|logs`,
-`phlo doctor`) run inside a Phlo project.
+`phlo doctor`) run inside a phlo project.
 
 Name things with the words in the [domain vocabulary](docs/contributing/domain-vocabulary.md)
 ([ADR 0052](docs/architecture/decisions/0052-domain-vocabulary.md)).
@@ -172,4 +172,4 @@ for applications, integrations, documentation, pipelines, and visible UI work.
 
 The [Contributor Licence Agreement](CLA.md) describes the additional rights
 that may be requested for substantial external contributions. It is not
-required unless a Phlo maintainer asks you to complete it.
+required unless a phlo maintainer asks you to complete it.

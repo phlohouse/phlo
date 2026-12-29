@@ -389,7 +389,7 @@ def status(limit: int, fmt: str) -> None:
 
 @migrate_group.group("database")
 def database_group() -> None:
-    """Phlo's own metadata database schema (ADR 0072).
+    """phlo's own metadata database schema (ADR 0072).
 
     Stores apply additive steps themselves when they start. Steps that rewrite
     data need writers stopped and run through `phlo upgrade apply`, or through
@@ -838,7 +838,7 @@ def migrate_stacks_cmd(output_json: bool) -> None:
 @migrate_group.command("stack-check", hidden=True)
 @click.option("--json", "output_json", is_flag=True, help="Emit machine-readable results.")
 def migrate_stack_check_cmd(output_json: bool) -> None:
-    """Check that the selected providers can do what the assets ask for.
+    """Check that the installed packages can do what the assets ask for.
 
     Also says in which service's container the assets run on this stack, if any.
     """

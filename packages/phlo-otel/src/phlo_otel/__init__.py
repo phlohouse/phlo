@@ -1,4 +1,4 @@
-"""OpenTelemetry instrumentation for Phlo hook events.
+"""OpenTelemetry instrumentation for phlo hook events.
 
 This module provides the public API for the phlo-otel package, exposing
 the core OpenTelemetry components (tracer, meter, log emitter) and lifecycle

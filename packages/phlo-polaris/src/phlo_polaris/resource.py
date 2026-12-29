@@ -1,6 +1,6 @@
 """Polaris management API client.
 
-Wraps the Apache Polaris management REST API (catalog, principal, and grant
+Wraps the Apache Polaris management REST API (catalogue, principal, and grant
 administration) plus a health probe. Used by the bootstrap hook, the CLI, and
 the security readiness inspector. Requests authenticate with the bootstrap
 principal over HTTP basic auth, matching Polaris's management API contract.
@@ -116,13 +116,13 @@ class PolarisResource:
         return response.status_code < 500
 
     def list_catalogs(self) -> list[dict[str, Any]]:
-        """List catalogs registered in Polaris."""
+        """List catalogues registered in Polaris."""
         response = self._request("GET", "/api/management/v1/catalogs")
         response.raise_for_status()
         return list(response.json().get("catalogs", []))
 
     def get_catalog(self, name: str) -> dict[str, Any] | None:
-        """Return one catalog by name, or None when absent."""
+        """Return one catalogue by name, or None when absent."""
         response = self._request("GET", f"/api/management/v1/catalogs/{name}")
         if response.status_code == 404:
             return None
@@ -139,9 +139,9 @@ class PolarisResource:
         region: str = "us-east-1",
         path_style: bool = True,
     ) -> dict[str, Any]:
-        """Create an internal Polaris catalog backed by the S3 warehouse.
+        """Create an internal Polaris catalogue backed by the S3 warehouse.
 
-        Payload follows the 1.7 management schema: the catalog nests under
+        Payload follows the 1.7 management schema: the catalogue nests under
         ``catalog`` with ``default-base-location`` properties, and the S3
         storage config carries the object store's endpoint, region and
         addressing with STS vending enabled. ``endpoint`` is advertised to
@@ -167,7 +167,7 @@ class PolarisResource:
         response = self._request("POST", "/api/management/v1/catalogs", json_body=payload)
         if response.status_code not in (200, 201):
             raise RuntimeError(
-                f"Polaris catalog creation failed for {name!r}: "
+                f"Polaris catalogue creation failed for {name!r}: "
                 f"{response.status_code} {response.text[:200]}"
             )
         return dict(response.json())
@@ -193,7 +193,7 @@ class PolarisResource:
         return dict(response.json())
 
     def ensure_catalog_role(self, *, catalog: str, role: str) -> None:
-        """Create a catalog role when absent (re-creation is a no-op)."""
+        """Create a catalogue role when absent (re-creation is a no-op)."""
         response = self._request(
             "POST",
             f"/api/management/v1/catalogs/{catalog}/catalog-roles",
@@ -206,7 +206,7 @@ class PolarisResource:
             )
 
     def add_catalog_grant(self, *, catalog: str, role: str, privilege: str) -> None:
-        """Grant one catalog-scope privilege to a catalog role."""
+        """Grant one catalog-scope privilege to a catalogue role."""
         response = self._request(
             "PUT",
             f"/api/management/v1/catalogs/{catalog}/catalog-roles/{role}/grants",
@@ -232,7 +232,7 @@ class PolarisResource:
             )
 
     def assign_catalog_role(self, *, principal_role: str, catalog: str, catalog_role: str) -> None:
-        """Attach a catalog role to a principal role (idempotent)."""
+        """Attach a catalogue role to a principal role (idempotent)."""
         response = self._request(
             "PUT",
             f"/api/management/v1/principal-roles/{principal_role}/catalog-roles/{catalog}",
@@ -258,10 +258,10 @@ class PolarisResource:
             )
 
     def bootstrap_grants(self) -> dict[str, list[str]]:
-        """Build the writer/reader role chains on the Phlo catalog.
+        """Build the writer/reader role chains on the phlo catalog.
 
-        1.7 grants privileges to catalog roles (never directly to
-        principals): principal -> principal role -> catalog role -> grants.
+        1.7 grants privileges to catalogue roles (never directly to
+        principals): principal -> principal role -> catalogue role -> grants.
         Only catalog-scope privileges are valid here; table/view privileges
         belong on narrower namespace/table grants.
         """

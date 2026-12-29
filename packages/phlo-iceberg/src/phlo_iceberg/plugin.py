@@ -1,6 +1,6 @@
-"""Phlo plugin for Iceberg resource provider capabilities.
+"""phlo plugin for Iceberg resource provider capabilities.
 
-This module registers the Iceberg plugin with Phlo's plugin system,
+This module registers the Iceberg plugin with phlo's plugin system,
 exposing ``IcebergResource`` as a table store and ``IcebergSchemaMigrator``
 as a schema migration provider.
 
@@ -11,7 +11,7 @@ The plugin advertises full Iceberg capability support including:
 - Snapshot management
 
 Example:
-    Plugin is auto-discovered by Phlo's plugin system::
+    Plugin is auto-discovered by phlo's plugin system::
 
         # In pyproject.toml or entry_points:
         [project.entry-points."phlo.resource_providers"]
@@ -20,7 +20,7 @@ Example:
         # The plugin automatically registers IcebergResource
         # and IcebergSchemaMigrator for use in Dagster assets.
 
-    Access via Phlo capability system::
+    Access via phlo capability system::
 
         from phlo.capabilities import SlingConnectionSpec, get_resource
 
@@ -89,9 +89,9 @@ class IcebergResourceProvider(ResourceProviderPlugin):
 
         return [SlingConnectionSpec(name="iceberg", provider=get_settings())]
 
-    """Resource provider plugin for Iceberg/Nessie catalog access.
+    """Resource provider plugin for Iceberg/Nessie catalogue access.
 
-    Registers Iceberg capabilities with Phlo's plugin system, providing:
+    Registers Iceberg capabilities with phlo's plugin system, providing:
     - Table storage via ``IcebergResource``
     - Schema migration via ``IcebergSchemaMigrator``
 
@@ -141,7 +141,7 @@ class IcebergResourceProvider(ResourceProviderPlugin):
             name="iceberg",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="Iceberg/Nessie catalog resource for Phlo",
+            description="Iceberg/Nessie catalogue resource for phlo",
             support=CapabilitySupport(
                 supports_refs=True,
                 supports_snapshots=True,

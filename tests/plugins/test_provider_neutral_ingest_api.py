@@ -92,8 +92,8 @@ def test_ingest_provider_raises_clear_error_for_missing_provider(
     with pytest.raises(ModuleNotFoundError) as exc_info:
         ingest.provider("sling")
 
-    assert "Ingestion provider 'sling' is not installed" in str(exc_info.value)
-    assert "Installed ingestion providers: dlt" in str(exc_info.value)
+    assert "Ingestion package 'sling' is not installed" in str(exc_info.value)
+    assert "Installed ingestion packages: dlt" in str(exc_info.value)
 
 
 def test_ingest_dlt_and_sling_aliases_resolve_named_providers(

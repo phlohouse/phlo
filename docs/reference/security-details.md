@@ -19,13 +19,13 @@ service's `environment`, so `docker inspect` and `docker compose config
   Compose copies those variables into a file only the service's user can read,
   and a small wrapper exports them just before the image's own entrypoint runs.
   The values then exist only in that process's environment.
-- Dagster and the Phlo API run project code, so they also receive every
+- Dagster and the phlo API run project code, so they also receive every
   project secret as a file Compose copies in, read by the same wrapper. A source
   credential such as `GITHUB_TOKEN` reaches pipelines without extra steps.
 - As with a Compose `env_file`, neither file replaces a variable the container
   already sets, so a value from one of your override layers still wins.
 
-Commands that Phlo runs inside a container, such as `phlo services exec`, the
+Commands that phlo runs inside a container, such as `phlo services exec`, the
 dbt commands and `phlo services preflight`, load the same credentials first.
 A plain `docker exec` does not, so prefer `phlo services exec`.
 
@@ -43,7 +43,7 @@ root-only, to a volume the kernel host mounts read-only. The host's entrypoint
 then moves the token into a private file before any kernel starts.
 
 OpenMetadata ships one admin password (`admin`) and one token-signing key pair
-in every copy of its image. Phlo replaces both: `openmetadata-setup` generates
+in every copy of its image. phlo replaces both: `openmetadata-setup` generates
 this installation's key pair before the server first starts, and
 `openmetadata-admin-setup` changes the admin password to the generated
 `OPENMETADATA_PASSWORD` once the server is healthy. Until that step finishes,
@@ -64,7 +64,7 @@ loopback interface only.
 - Serves **PostgreSQL** (`ssl=on`), **MinIO** (API and console), **Nessie** (API port;
   its metrics port stays HTTP) and **Trino** (HTTPS on its usual port, plain HTTP off) over TLS.
 - Makes the stack's own clients use it: Dagster (and its code server and daemon),
-  Trino's catalogs to MinIO and Nessie, Nessie to PostgreSQL (`sslmode=verify-full`)
+  Trino's catalogues to MinIO and Nessie, Nessie to PostgreSQL (`sslmode=verify-full`)
   and MinIO, and the `phlo-api` container reaching Trino, Nessie and PostgreSQL.
   Python clients in `phlo-trino`, `phlo-nessie`, `phlo-minio`, `phlo-iceberg`,
   `phlo-postgres` and `phlo-dbt` switch to `https` and verify against the CA when
@@ -229,7 +229,7 @@ reported as `off` (with a `WARNING:` where it matters) and does not fail the gat
 
 | Option | On when | Checked once on |
 | --- | --- | --- |
-| Sign-in | a selected service serves the Phlo API (it declares `PHLO_AUTHORIZATION_MODE`) and the project has not chosen `--no-auth`, `PHLO_AUTH_DEV_MODE` or `PHLO_AUTHORIZATION_MODE=optional`; production resolves an unset mode to `required` | a verified provider, either a complete OIDC provider (issuer, audience, JWKS URL) or service tokens for machine clients (`PHLO_AUTHENTICATION_PROVIDER=service_token` with `PHLO_AUTH_SERVICE_TOKENS` mapping each token to a subject), plus a registered authorization backend and a loadable RBAC policy; `--live` fetches an OIDC provider's keys |
+| Sign-in | a selected service serves the phlo API (it declares `PHLO_AUTHORIZATION_MODE`) and the project has not chosen `--no-auth`, `PHLO_AUTH_DEV_MODE` or `PHLO_AUTHORIZATION_MODE=optional`; production resolves an unset mode to `required` | a verified provider, either a complete OIDC provider (issuer, audience, JWKS URL) or service tokens for machine clients (`PHLO_AUTHENTICATION_PROVIDER=service_token` with `PHLO_AUTH_SERVICE_TOKENS` mapping each token to a subject), plus a registered authorization backend and a loadable RBAC policy; `--live` fetches an OIDC provider's keys |
 | TLS | `tls: {enabled: true}` in phlo.yaml (`--tls`) or `PHLO_TLS_ENABLED` | the stack CA and every selected service's certificate are present, issued by that CA and unexpired |
 | Signed audit | `PHLO_AUDIT_HMAC_KEY` is set or regulated mode is on | both `PHLO_AUDIT_HMAC_KEY` and `PHLO_SIGNATURE_HMAC_KEY` |
 | Managed backend grants | `access/roles.yaml` exists | every selected backend that registers a readiness adapter; `--live` compares its grants with the policy (a backend phlo never synced to is reported, not failed) |

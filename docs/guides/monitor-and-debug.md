@@ -50,7 +50,7 @@ QUIET  minio · postgres · trino: nothing unusual in 3,112 lines
 | `down`, `restarted`, `unhealthy` | What a service's container did. |
 | `silent` | A run stopped reporting in the middle of a stage and gave no result. |
 
-Phlo learns what is normal from earlier runs, so a new project shows less here. It needs three good runs before it can call a number `changed`, and about an hour before it can judge a service. Until then, the service is listed under `LEARNING`.
+phlo learns what is normal from earlier runs, so a new project shows less here. It needs three good runs before it can call a number `changed`, and about an hour before it can judge a service. Until then, the service is listed under `LEARNING`.
 
 | Option | Effect |
 | --- | --- |
@@ -95,7 +95,7 @@ Runs are kept for 14 days in `.phlo/runs`. To keep them longer, set `PHLO_RUN_JO
 
 ### Read the debug detail of a failed run
 
-When a step fails, Phlo keeps extra detail about it, so you do not have to run it again to see more. The last line of the run tells you how to read it:
+When a step fails, phlo keeps extra detail about it, so you do not have to run it again to see more. The last line of the run tells you how to read it:
 
 ```text
 6 lines of debug detail were kept because the run failed: phlo logs --run f545206d --verbose
@@ -169,7 +169,7 @@ uv run phlo metrics summary
 uv run phlo metrics asset dlt_events
 ```
 
-`summary` counts the project's recent runs, how many failed, how long they took and how much they wrote. `asset` lists the recent runs of one asset. Both read the records Phlo keeps of each run, so no service has to be running. A number that no run recorded shows as "not recorded".
+`summary` counts the project's recent runs, how many failed, how long they took and how much they wrote. `asset` lists the recent runs of one asset. Both read the records phlo keeps of each run, so no service has to be running. A number that no run recorded shows as "not recorded".
 
 To chart these numbers in a tool of your own, export them to a file as JSON, CSV or Prometheus text. For example, as CSV:
 
@@ -335,7 +335,7 @@ colima stop
 colima start --memory 12 --disk 100
 ```
 
-A number that Phlo cannot read says "Not known". To hear about it without looking, [turn alerts on](send-alerts.md).
+A number that phlo cannot read says "Not known". To hear about it without looking, [turn alerts on](send-alerts.md).
 
 ### Run a command from the page
 
@@ -343,26 +343,26 @@ Where a page of Observatory shows a command, an administrator can press the **Ru
 
 - A command that only reads runs at once. One that changes, sends or deletes something says so first, and waits for you to choose **Run it**.
 - The command goes on if you close the page. `uv run phlo helper status` lists it.
-- Terminals can stay off for this. The page cannot run a command of your own, only those that Phlo shows.
+- Terminals can stay off for this. The page cannot run a command of your own, only those that phlo shows.
 
 These hand out a password or a shell, so they have the button only while nobody at another computer can open Observatory:
 
 - `phlo secrets get` and `phlo connect --show-secrets`
 - `phlo settings set terminal.enabled=true`
 
-Phlo checks that every service listens only to its own computer, and that you opened Observatory there at an address like `localhost`. Otherwise you copy the command and run it at that computer. A password is not kept in the log of what ran.
+phlo checks that every service listens only to its own computer, and that you opened Observatory there at an address like `localhost`. Otherwise you copy the command and run it at that computer. A password is not kept in the log of what ran.
 
 `phlo helper start` has the button too in a project without containers. In other projects Observatory runs in a container, and cannot start a program outside it.
 
 ### Open a terminal in the browser
 
-Observatory can give administrators a terminal on the computer that runs Phlo, under **Build**, **Terminal**. It is off until you turn it on. If only that computer can open Observatory, press **Run it** on the Terminal page. Otherwise, run this in the project's folder there:
+Observatory can give administrators a terminal on the computer that runs phlo, under **Build**, **Terminal**. It is off until you turn it on. If only that computer can open Observatory, press **Run it** on the Terminal page. Otherwise, run this in the project's folder there:
 
 ```bash
 uv run phlo settings set terminal.enabled=true
 ```
 
-A terminal is a real shell of the person who started Phlo, and it can do everything that person can. That is why a page that others can open cannot turn it on. Any administrator can turn it off again, under **Settings**.
+A terminal is a real shell of the person who started phlo, and it can do everything that person can. That is why a page that others can open cannot turn it on. Any administrator can turn it off again, under **Settings**.
 
 **Warning:** in a project without sign-in, everyone who can open Observatory gets this shell. [Turn on sign-in](secure-the-stack.md#sign-in-for-the-web-pages), or turn terminals off, before other machines can reach it.
 
@@ -391,7 +391,7 @@ The list covers the last 7 days. [Turn alerts on](send-alerts.md#in-observatory)
 | A service is `unhealthy` or keeps restarting | `phlo logs --all <service> --lines 50`, then `phlo services restart --service <service>`. |
 | A partition is refused | Use `--partition YYYY-MM-DD`, with a date the asset covers. Leave it out for an asset that has no partitions. |
 | Validation failed | `phlo why` names the column and the rule. Fix the data or [the rule](add-quality-checks.md). |
-| `Catalog ... not found` in a query on a lake | Name the catalog: `iceberg.raw.events`, not `raw.events`. |
+| `Catalog ... not found` in a query on a lake | Name the catalogue: `iceberg.raw.events`, not `raw.events`. |
 | A schedule, or Dagster's own page, still uses the old code | `phlo services restart --service dagster-code`. `phlo run` always uses the new code. |
 | A new asset does not appear | `phlo doctor`, then `phlo logs --all dagster-code --lines 50` for an import error. |
 

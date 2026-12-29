@@ -1,5 +1,5 @@
 """
-Phlo API - Backend service exposing phlo internals to Observatory.
+phlo API - Backend service exposing phlo internals to Observatory.
 
 This FastAPI service provides endpoints for Observatory to:
 - List installed plugins and services
@@ -137,8 +137,8 @@ def _notebook_scheduler() -> Any:
 
 
 app = FastAPI(
-    title="Phlo API",
-    description="Backend API for Phlo Observatory",
+    title="phlo API",
+    description="Backend API for Observatory",
     version="0.1.0",
     lifespan=_lifespan,
     # One span per request. Its dependencies, endpoint and serialization would be three more.

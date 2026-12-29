@@ -39,7 +39,7 @@ class AirflowOrchestratorAdapter(OrchestratorAdapterPlugin):
             name="airflow",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="Apache Airflow orchestrator adapter for Phlo capability specs",
+            description="Apache Airflow orchestrator adapter for phlo capability specs",
         )
 
     def exec_service_name(self) -> str | None:

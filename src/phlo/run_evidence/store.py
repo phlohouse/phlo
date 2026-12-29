@@ -607,7 +607,7 @@ class _SqlRunEvidenceStore:
             self._insert_quality(cursor, result)
 
     def append_catalog_change(self, change: RunCatalogChange) -> None:
-        """Insert a catalog change under the run's write lock."""
+        """Insert a catalogue change under the run's write lock."""
         with self._transaction() as (_, cursor):
             self._lock_run(cursor, change.project_id, change.run_id)
             self._insert_catalog_change(cursor, change)
@@ -1021,7 +1021,7 @@ class _SqlRunEvidenceStore:
     def list_catalog_changes(
         self, project_id: str, run_id: str, *, attempt: int | None = None
     ) -> list[dict[str, Any]]:
-        """Return the run's catalog changes in deterministic order for one
+        """Return the run's catalogue changes in deterministic order for one
         attempt.
         """
         return self._list_attempt_records("run_catalog_change", project_id, run_id, attempt=attempt)

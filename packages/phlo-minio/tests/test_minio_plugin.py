@@ -1,7 +1,7 @@
 """Tests for the MinIO service plugin.
 
 Pins deployment invariants: data lives on a named volume (never a host
-bind-mount), server and setup share one publishable Phlo image, setup
+bind-mount), server and setup share one publishable phlo image, setup
 waits for mc readiness, and the plugin exposes an object_store capability
 backed by MinioResourceProvider.
 """

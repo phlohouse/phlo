@@ -51,7 +51,7 @@ def test_get_project_config_reads_mapping_and_falls_back_for_invalid_yaml(
 
     assert infra_utils.get_project_config() == {
         "name": tmp_path.name.lower().replace("_", "-"),
-        "description": "Phlo data lakehouse",
+        "description": "phlo data lakehouse",
     }
 
 

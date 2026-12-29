@@ -1,6 +1,6 @@
 # phlo-oauth2-proxy
 
-Sign-in for every web UI in a Phlo stack.
+Sign-in for every web UI in a phlo stack.
 
 This package provides three services:
 

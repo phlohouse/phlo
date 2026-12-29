@@ -1,6 +1,6 @@
 # Regulated Surface Inventory
 
-Canonical registry of all Phlo surfaces and their regulated-access classification.
+Canonical registry of all phlo surfaces and their regulated-access classification.
 Source of truth for `phlo.security.gating`.
 
 ## Enforcement Layers
@@ -9,7 +9,7 @@ The platform enforces access across four layers, not just at the UI/API boundary
 
 | Layer | Surfaces | Enforcement mechanism |
 |-------|----------|----------------------|
-| Control-plane enforced | phlo-api, CLI, Dagster webserver | Phlo `enforce()` at request boundary |
+| Control-plane enforced | phlo-api, CLI, Dagster webserver | phlo `enforce()` at request boundary |
 | Autonomous execution | Dagster daemon (schedules, sensors) | Platform principal (`platform:dagster-daemon`) + run-level audit |
 | Data-plane governed | Trino, PostgreSQL, MinIO, Nessie | Compiled RBAC applied to backend-native auth; verified at startup |
 | Ingress-gated read surfaces | Hasura, PostgREST, Superset | Ingress auth + compiled read-only permissions; writes blocked by default |
@@ -42,7 +42,7 @@ The platform enforces access across four layers, not just at the UI/API boundary
 
 - **Package:** `phlo-api`
 - **Surface type:** REST/gRPC API
-- **Enforcement mode:** `regulated_surface` adapter; first-class Phlo PDP
+- **Enforcement mode:** `regulated_surface` adapter; first-class phlo PDP
 - **Identity source:** IdP via ingress proxy; service tokens
 - **Audit path:** Canonical audit log via `phlo.audit`
 - **Policy source:** Canonical RBAC compiled artifacts
@@ -133,14 +133,14 @@ The platform enforces access across four layers, not just at the UI/API boundary
 
 - **Package:** `phlo-superset`
 - **Surface type:** Web UI (analytical dashboards)
-- **Enforcement mode:** Ingress-gated; not a Phlo-native PDP surface
+- **Enforcement mode:** Ingress-gated; not a phlo-native PDP surface
 - **Identity source:** Ingress IdP; external IdP integration
 - **Audit path:** External IdP audit; superset audit logs
 - **Policy source:** Ingress policy; superset native RBAC
 - **Direct exposure:** Blocked in regulated mode unless ingress integration is explicitly documented
 - **Adapter status:** No `regulated_surface` adapter planned
 - **gating.py entry:** `INGRESS_OPTIONAL_SERVICES` (`superset`)
-- **Notes:** Not a first-class Phlo PDP surface. Ingress/IdP policy is the primary boundary.
+- **Notes:** Not a first-class phlo PDP surface. Ingress/IdP policy is the primary boundary.
 
 ---
 
@@ -155,7 +155,7 @@ The platform enforces access across four layers, not just at the UI/API boundary
 - **Direct exposure:** Blocked in regulated mode
 - **Adapter status:** No `regulated_surface` adapter needed; explicitly blocked
 - **gating.py entry:** `UNSUPPORTED_SERVICES` (`pgweb`)
-- **Notes:** Explicitly blocked in regulated mode due to direct Postgres access without Phlo auth mediation.
+- **Notes:** Explicitly blocked in regulated mode due to direct Postgres access without phlo auth mediation.
 
 ---
 
@@ -168,7 +168,7 @@ These packages do not primarily need `regulated_surface` adapters. They need com
 - **Package:** `phlo-trino`
 - **Surface type:** Query engine backend
 - **Enforcement mode:** Compiler-side (canonical RBAC compiled to Trino policies); verify/read-current-state coverage
-- **Identity source:** Internal service identity; Trino catalog permissions
+- **Identity source:** Internal service identity; Trino catalogue permissions
 - **Audit path:** Compiler-emitted audit; Trino query logs
 - **Policy source:** Canonical RBAC compiled artifacts
 - **Direct exposure:** Not a direct user surface; backend-only
@@ -178,7 +178,7 @@ These packages do not primarily need `regulated_surface` adapters. They need com
 #### `phlo-nessie`
 
 - **Package:** `phlo-nessie`
-- **Surface type:** Catalog/versioning backend
+- **Surface type:** Catalogue/versioning backend
 - **Enforcement mode:** Compiler-side; verify/read-current-state coverage
 - **Identity source:** Internal service identity
 - **Audit path:** Compiler-emitted audit; nessie operation logs
@@ -304,13 +304,13 @@ These packages are reached only through already-regulated surfaces and do not ne
 #### `phlo-openmetadata`
 
 - **Package:** `phlo-openmetadata`
-- **Surface type:** Metadata catalog UI + API (external tool)
-- **Enforcement mode:** N/A — external tool; not a Phlo-owned surface
+- **Surface type:** Metadata catalogue UI + API (external tool)
+- **Enforcement mode:** N/A — external tool; not a phlo-owned surface
 - **Identity source:** External IdP
 - **Audit path:** OpenMetadata native audit
 - **Policy source:** OpenMetadata native RBAC
-- **Direct exposure:** UI tools interact with it; not a Phlo direct surface
-- **Adapter status:** Excluded — external surface, not Phlo-owned
+- **Direct exposure:** UI tools interact with it; not a phlo direct surface
+- **Adapter status:** Excluded — external surface, not phlo-owned
 - **gating.py entry:** `UNSUPPORTED_SERVICES` (`openmetadata`, `openmetadata-server`, `openmetadata-ingestion`)
 
 #### `phlo-lineage`

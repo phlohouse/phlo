@@ -1,6 +1,6 @@
 # Source to report
 
-A complete, independently runnable Phlo lakehouse: raw sources in, checked
+A complete, independently runnable phlo lakehouse: raw sources in, checked
 insights and a report out. Two packs run through the same pipeline:
 
 * **Air quality**: do the figures the network publishes match its own
@@ -176,7 +176,7 @@ results with the generator's independent ground truth:
 src/source_to_report/
   cli.py, runner.py           command line and the air pack's end-to-end build
   pipeline.py                 load -> dbt -> analyse, shared by both packs
-  ingest.py, dbt.py           local execution of the Phlo assets and dbt project
+  ingest.py, dbt.py           local execution of the phlo assets and dbt project
   warehouse.py                read-only SQL, DuckDB locally and Trino on the stack
   provenance.py               input hashes and the run record
   facts.py                    strict lookups used by the report
@@ -186,12 +186,12 @@ src/source_to_report/
   domain/                     the domain pack: vocabulary, sources, extraction,
                               analysis and report.html.j2
 domains/
-  ingestion/monitoring.py     three Phlo dlt assets
+  ingestion/monitoring.py     three phlo dlt assets
   ingestion/youtube.py        the channel export asset
   schemas/monitoring.py       Pandera contracts
   transforms/dbt/             sources, staging and marts
-  analysis.py                 the air report as a Phlo asset
-  youtube_analysis.py         the channel report as a Phlo asset
+  analysis.py                 the air report as a phlo asset
+  youtube_analysis.py         the channel report as a phlo asset
   plugin.py                   asset discovery
 scripts/
   generate_fixtures.py        the air pull and its manifest

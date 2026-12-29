@@ -1,4 +1,4 @@
-"""``phlo storage use motherduck``: keep the lake's catalogue in MotherDuck, or here again.
+"""``phlo storage use motherduck``: keep the lakehouse's catalogue in MotherDuck, or here again.
 
 The files of the tables stay where they are. What writes tables stops while the catalogue is
 copied and every table is read through the copy. Only then do the settings change, so a move
@@ -69,10 +69,10 @@ def use_motherduck(
     yes: bool,
     output_json: bool,
 ) -> None:
-    """Keep the lake's catalogue in MotherDuck.
+    """Keep the lakehouse's catalogue in MotherDuck.
 
     The catalogue says which tables there are and which files belong to them. In
-    MotherDuck, other computers and people can open the lake, and its tables show there.
+    MotherDuck, other computers and people can open the lakehouse, and its tables show there.
     DuckDB still works on this computer, and the files stay in your bucket.
 
     \b

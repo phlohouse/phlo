@@ -1,6 +1,6 @@
 # SQL models
 
-This page lists what you can write in the SQL files and settings of [Phlo Transform](../guides/transform-with-phlo-transform.md). A *model* is a SQL query in a file, which Phlo Transform usually turns into a table or view. For dbt, use [its own documentation](https://docs.getdbt.com/).
+This page lists what you can write in the SQL files and settings of [phlo-transform](../guides/transform-with-phlo-transform.md). A *model* is a SQL query in a file, which phlo-transform usually turns into a table or view. For dbt, use [its own documentation](https://docs.getdbt.com/).
 
 ## Where a model lives
 
@@ -15,7 +15,7 @@ A model is in the `transform/` folder of its [domain](project-layout.md#the-fold
 
 Models that belong to no domain can be in `transforms/`, at the top of the project. The folders work the same there. A file placed directly in it gets the `default_namespace` set in `phlo.toml`.
 
-Inside a model, refer to another model by name, as if it were a table. Phlo Transform works out which to build first.
+Inside a model, refer to another model by name, as if it were a table. phlo-transform works out which to build first.
 
 ## Lines at the top of a model
 
@@ -36,13 +36,13 @@ from raw.orders
 | `-- @view` | Keep only the query, and run it each time someone reads it. |
 | `-- @ephemeral` | Keep nothing. The query becomes part of the models that read it. |
 | `-- @incremental ...` | Add to the table instead of building it again. See below. |
-| `-- @key a` | `a` is unique and never empty. Phlo tests both. With `a, b`, the pair is unique. |
-| `-- @not-null a, b` | `a` and `b` are never empty. Phlo tests each. |
+| `-- @key a` | `a` is unique and never empty. phlo tests both. With `a, b`, the pair is unique. |
+| `-- @not-null a, b` | `a` and `b` are never empty. phlo tests each. |
 | `-- @owner sales` | Who looks after the model. |
 | `-- @tags daily, finance` | Words to choose models by. |
 | `-- @id finance.orders` | A name other than the one the file gives. |
 
-If Phlo Transform does not recognise a line, it builds the model without it and gives the warning `PARSE003`. `phlo transform check` shows the warning.
+If phlo-transform does not recognise a line, it builds the model without it and gives the warning `PARSE003`. `phlo transform check` shows the warning.
 
 ### Add to a table
 

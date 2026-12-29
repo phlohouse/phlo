@@ -1,12 +1,12 @@
 """What a dbt model must not do in a run on a private copy (``phlo try``).
 
-The run points dbt at the copy's catalog, and everything that follows the
+The run points dbt at the copy's catalogue, and everything that follows the
 profile goes there. A model that sets ``database`` itself, or a hook that
-names the live catalog in its SQL, does not follow the profile: it would write
+names the live catalogue in its SQL, does not follow the profile: it would write
 the live tables. Such a build is refused before dbt starts.
 
 The project's manifest is rendered for the live tables, so a config set to
-``target.database`` holds the live catalog's name there. When something looks
+``target.database`` holds the live catalogue's name there. When something looks
 like a live write, the project is parsed again with the run's own profile,
 which shows what this build would really do.
 """
@@ -65,7 +65,7 @@ def live_writes(
         if node.get("resource_type") == "operation":
             statements.append(str(node.get("raw_code") or ""))
         if names_live and any(names_live.search(sql) for sql in statements):
-            found.append(f"a hook of {name} names the live catalog {live_catalog}")
+            found.append(f"a hook of {name} names the live catalogue {live_catalog}")
     return found
 
 

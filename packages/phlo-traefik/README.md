@@ -1,10 +1,10 @@
 # phlo-traefik
 
-Traefik reverse proxy service plugin for Phlo.
+Traefik, a reverse proxy, for phlo.
 
 ## Overview
 
-Provides local reverse proxy for accessing Phlo services by hostname:
+Provides local reverse proxy for accessing phlo services by hostname:
 - `http://dagster.phlo.localhost`
 - `http://minio.phlo.localhost`
 - `http://trino.phlo.localhost`
@@ -36,7 +36,7 @@ The following services are automatically routed when Traefik is enabled:
 | `trino.phlo.localhost` | Trino | 8080 |
 | `nessie.phlo.localhost` | Nessie | 19120 |
 | `clickhouse.phlo.localhost` | ClickHouse | 8123 |
-| `api.phlo.localhost` | Phlo API | 4000 |
+| `api.phlo.localhost` | phlo API | 4000 |
 | `traefik.phlo.localhost` | Traefik Dashboard | (internal) |
 
 ## Troubleshooting

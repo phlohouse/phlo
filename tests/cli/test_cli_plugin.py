@@ -13,6 +13,7 @@ import click
 import pytest
 from click.testing import CliRunner
 
+from phlo.cli.commands.packages import packages_group
 from phlo.cli.commands.plugin import plugin_group
 from phlo.plugins import PluginMetadata, registry_client
 from phlo.plugins.base import (
@@ -120,7 +121,7 @@ def test_plugin_search_uses_canonical_bundled_registry_offline(monkeypatch) -> N
 
     try:
         registry_client.clear_registry_cache()
-        result = CliRunner().invoke(plugin_group, ["search", "--json"])
+        result = CliRunner().invoke(packages_group, ["search", "--json"])
 
         assert result.exit_code == 0, result.output
         names = {plugin["name"] for plugin in json.loads(result.output)["data"]}
@@ -158,7 +159,7 @@ def test_plugin_list_json_installed(setup_registry):
     runner = CliRunner()
 
     # #when
-    result = runner.invoke(plugin_group, ["list", "--json"])
+    result = runner.invoke(packages_group, ["list", "--json"])
 
     # #then
     data = json.loads(result.output)["data"]
@@ -174,7 +175,7 @@ def test_plugin_list_json_installed(setup_registry):
 
 def test_plugin_list_accepts_singular_type_alias(setup_registry):
     """List accepts the same singular aliases as plugin create."""
-    result = CliRunner().invoke(plugin_group, ["list", "--type", "source", "--json"])
+    result = CliRunner().invoke(packages_group, ["list", "--type", "source", "--json"])
 
     assert result.exit_code == 0
     data = json.loads(result.output)["data"]
@@ -192,12 +193,14 @@ def test_plugin_list_accepts_provider_and_cli_type_aliases(setup_registry):
 
     runner = CliRunner()
 
-    ingestion = runner.invoke(plugin_group, ["list", "--type", "ingestion", "--json"])
-    quality_provider = runner.invoke(plugin_group, ["list", "--type", "quality-provider", "--json"])
-    transformation_provider = runner.invoke(
-        plugin_group, ["list", "--type", "transformation-provider", "--json"]
+    ingestion = runner.invoke(packages_group, ["list", "--type", "ingestion", "--json"])
+    quality_provider = runner.invoke(
+        packages_group, ["list", "--type", "quality-provider", "--json"]
     )
-    cli = runner.invoke(plugin_group, ["list", "--type", "cli", "--json"])
+    transformation_provider = runner.invoke(
+        packages_group, ["list", "--type", "transformation-provider", "--json"]
+    )
+    cli = runner.invoke(packages_group, ["list", "--type", "cli", "--json"])
 
     assert ingestion.exit_code == 0
     assert quality_provider.exit_code == 0
@@ -214,7 +217,7 @@ def test_plugin_list_accepts_provider_and_cli_type_aliases(setup_registry):
 
 def test_plugin_info_resolves_phlo_distribution_alias(setup_registry):
     """Info resolves common package-style names such as phlo-trino."""
-    result = CliRunner().invoke(plugin_group, ["inspect", "phlo-dummy-source", "--json"])
+    result = CliRunner().invoke(packages_group, ["inspect", "phlo-dummy-source", "--json"])
 
     assert result.exit_code == 0
     data = json.loads(result.output)["data"]
@@ -1179,7 +1182,7 @@ def test_plugin_list_all_json(setup_registry, monkeypatch):
             package="phlo-plugin-registry",
             version="1.2.3",
             description="Registry plugin",
-            author="Phlo Team",
+            author="phlo Team",
             homepage=None,
             tags=["example"],
             verified=True,
@@ -1199,7 +1202,7 @@ def test_plugin_list_all_json(setup_registry, monkeypatch):
     )
 
     runner = CliRunner()
-    result = runner.invoke(plugin_group, ["list", "--all", "--json"])
+    result = runner.invoke(packages_group, ["list", "--all", "--json"])
 
     assert result.exit_code == 0
     data = json.loads(result.output)["data"]
@@ -1217,7 +1220,7 @@ def test_plugin_search(monkeypatch):
             package="phlo-plugin-service",
             version="1.0.0",
             description="Service plugin",
-            author="Phlo Team",
+            author="phlo Team",
             homepage=None,
             tags=["service"],
             verified=True,
@@ -1236,7 +1239,7 @@ def test_plugin_search(monkeypatch):
     )
 
     runner = CliRunner()
-    result = runner.invoke(plugin_group, ["search", "service", "--json"])
+    result = runner.invoke(packages_group, ["search", "service", "--json"])
 
     assert result.exit_code == 0
     data = json.loads(result.output)["data"]
@@ -1247,7 +1250,7 @@ def test_plugin_search_includes_installed_plugins(monkeypatch, setup_registry):
     """Search should not hide installed plugins when registry results are sparse."""
     monkeypatch.setattr("phlo.cli.commands.plugin.search.search_plugins", lambda *_args, **_kw: [])
 
-    result = CliRunner().invoke(plugin_group, ["search", "dummy", "--json"])
+    result = CliRunner().invoke(packages_group, ["search", "dummy", "--json"])
 
     assert result.exit_code == 0
     data = json.loads(result.output)["data"]
@@ -1266,7 +1269,7 @@ def test_plugin_install(monkeypatch):
         package="phlo-plugin-registry",
         version="1.0.0",
         description="Registry plugin",
-        author="Phlo Team",
+        author="phlo Team",
         homepage=None,
         tags=["example"],
         verified=True,
@@ -1286,7 +1289,7 @@ def test_plugin_install(monkeypatch):
     )
 
     runner = CliRunner()
-    result = runner.invoke(plugin_group, ["install", "registry_source"])
+    result = runner.invoke(packages_group, ["install", "registry_source"])
 
     assert result.exit_code == 0
     assert calls == [(["phlo-plugin-registry==1.0.0"], False)]
@@ -1294,7 +1297,7 @@ def test_plugin_install(monkeypatch):
 
     calls.clear()
     result = runner.invoke(
-        plugin_group, ["install", "registry_source==9.9.9", "--allow-unreleased"]
+        packages_group, ["install", "registry_source==9.9.9", "--allow-unreleased"]
     )
 
     assert result.exit_code == 0, result.output
@@ -1311,7 +1314,7 @@ def test_plugin_update(monkeypatch):
             package="phlo-plugin-registry",
             version="2.0.0",
             description="Registry plugin",
-            author="Phlo Team",
+            author="phlo Team",
             homepage=None,
             tags=["example"],
             verified=True,
@@ -1334,7 +1337,7 @@ def test_plugin_update(monkeypatch):
     )
 
     runner = CliRunner()
-    result = runner.invoke(plugin_group, ["update"])
+    result = runner.invoke(packages_group, ["update"])
 
     assert result.exit_code == 0
     assert calls == [["phlo-plugin-registry==2.0.0"]]
@@ -1362,11 +1365,11 @@ def test_plugin_check_json_invalid_is_nonzero(monkeypatch, setup_registry):
 
 
 def test_plugin_info_json_missing_is_structured(setup_registry):
-    result = CliRunner().invoke(plugin_group, ["inspect", "nonexistent-plugin", "--json"])
+    result = CliRunner().invoke(packages_group, ["inspect", "nonexistent-plugin", "--json"])
     assert result.exit_code == 1
     payload = json.loads(result.output)
     assert payload["reason_code"] == "plugin_not_found"
-    assert payload["next_steps"][0]["command"] == "phlo plugin list"
+    assert payload["next_steps"][0]["command"] == "phlo packages list"
 
 
 def test_plugin_list_finds_what_is_installed_without_an_earlier_command() -> None:
@@ -1374,14 +1377,14 @@ def test_plugin_list_finds_what_is_installed_without_an_earlier_command() -> Non
     registry.clear()
     refresh_plugins()
     try:
-        listed = CliRunner().invoke(plugin_group, ["list", "--json"])
+        listed = CliRunner().invoke(packages_group, ["list", "--json"])
         names = {plugin["name"] for plugin in json.loads(listed.output)["data"]["installed"]}
         assert "postgres" in names
 
         registry.clear()
         refresh_plugins()
         shown = CliRunner().invoke(
-            plugin_group, ["inspect", "phlo-postgres", "--type", "service", "--json"]
+            packages_group, ["inspect", "phlo-postgres", "--type", "service", "--json"]
         )
         assert shown.exit_code == 0, shown.output
         assert json.loads(shown.output)["data"]["name"] == "postgres"
@@ -1425,7 +1428,7 @@ def test_updates_are_measured_against_the_versions_released_with_this_phlo(monke
     )
     monkeypatch.setattr("phlo.cli.commands.plugin.utils.get_installed_version", lambda _: "1.0.0")
 
-    result = CliRunner().invoke(plugin_group, ["update", "--dry-run"])
+    result = CliRunner().invoke(packages_group, ["update", "--dry-run"])
 
     assert "sling: 1.0.0 → 9.0.0" in result.output
 

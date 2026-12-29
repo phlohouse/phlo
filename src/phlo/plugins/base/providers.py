@@ -103,11 +103,11 @@ class ResourceProviderPlugin(Plugin, ABC):
         return []
 
     def get_catalogs(self) -> Iterable[CatalogSpec]:
-        """Return catalog capability specs exposed by this plugin."""
+        """Return catalogue capability specs exposed by this plugin."""
         return []
 
     def get_catalog_scanners(self) -> Iterable[CatalogScannerSpec]:
-        """Return catalog scanner capability specs exposed by this plugin."""
+        """Return catalogue scanner capability specs exposed by this plugin."""
         return []
 
     def get_query_engines(self) -> Iterable[QueryEngineSpec]:
@@ -139,7 +139,7 @@ class ResourceProviderPlugin(Plugin, ABC):
         return []
 
     def get_metadata_catalogs(self) -> Iterable[MetadataCatalogSpec]:
-        """Return metadata catalog capability specs exposed by this plugin."""
+        """Return metadata catalogue capability specs exposed by this plugin."""
         return []
 
     def get_lineage_sinks(self) -> Iterable[LineageSinkSpec]:

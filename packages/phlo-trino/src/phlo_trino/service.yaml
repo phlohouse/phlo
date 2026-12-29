@@ -102,7 +102,7 @@ compose:
     # entrypoint exports the shared key from the file mounted below).
     AZURE_ENDPOINT_SUFFIX: "{{object_store.azure_endpoint_suffix?}}"
     ICEBERG_WAREHOUSE_PATH: ${ICEBERG_WAREHOUSE_PATH:-{{object_store.root}}/warehouse}
-    # Where the Delta catalog keeps its table registry.
+    # Where the Delta catalogue keeps its table registry.
     DELTA_WAREHOUSE_PATH: "{{object_store.root}}/warehouse/delta"
   configs:
     # Object-store credentials as an AWS credentials file, so they are not
@@ -183,7 +183,7 @@ unsupported_env:
   TRINO_OAUTH2_CLIENT_ID: *auth
   TRINO_HTTPS_ENABLED: &https >-
     serve Trino over HTTPS with `phlo services init --tls` (tls: {enabled: true}
-    in phlo.yaml), which also gives Phlo's own clients the certificate.
+    in phlo.yaml), which also gives phlo's own clients the certificate.
   TRINO_HTTPS_KEYSTORE_PATH: *https
   TRINO_ACCESS_CONTROL_TYPE: &access >-
     declare access_policies in phlo.yaml; phlo renders Trino's file-based

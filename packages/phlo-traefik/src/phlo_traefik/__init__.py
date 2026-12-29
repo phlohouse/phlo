@@ -1,6 +1,6 @@
-"""Traefik reverse proxy service package for Phlo.
+"""Traefik reverse proxy service package for phlo.
 
-This package provides a Traefik-based reverse proxy service plugin for the Phlo
+This package provides a Traefik-based reverse proxy service plugin for the phlo
 platform, enabling local routing with named service URLs.
 
 Example:

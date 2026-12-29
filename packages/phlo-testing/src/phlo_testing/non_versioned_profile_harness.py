@@ -2,7 +2,7 @@
 
 Provides a fast, lightweight testing harness for dbt transformations using
 DuckDB as the backend. Ideal for unit testing dbt models without requiring
-the full Phlo service stack.
+the full phlo service stack.
 
 Unlike the bundled stack harness, this uses DuckDB instead of Trino/Nessie
 for faster test execution and simpler setup.

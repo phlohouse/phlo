@@ -1,4 +1,4 @@
-"""The pipeline wizard scaffolds a Phlo Transform model and its key tests."""
+"""The pipeline wizard scaffolds a phlo-transform model and its key tests."""
 
 from __future__ import annotations
 

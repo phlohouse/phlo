@@ -6,7 +6,7 @@ project secrets):
 
 * ``password``: the login's password (or put ``${NAME}`` in the URL).
 * ``schema``: where the tables go; default ``public``. Created when missing.
-* ``ledger_schema``: where Phlo's own table of deliveries goes; default the
+* ``ledger_schema``: where phlo's own table of deliveries goes; default the
   same schema. The project's own database keeps it away from the served tables.
 * ``tables``: rename outputs, ``{<output>: <table or schema.table>}``; by
   default each CSV or Parquet output loads into ``<export>_<output>``.

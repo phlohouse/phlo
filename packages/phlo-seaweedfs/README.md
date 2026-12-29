@@ -1,6 +1,6 @@
 # phlo-seaweedfs
 
-SeaweedFS object storage for Phlo (preview).
+SeaweedFS object storage for phlo (preview).
 
 ## Description
 

@@ -105,7 +105,7 @@ class FakeSnapshotExpiryExecutor:
 
 
 def test_maintenance_source_does_not_import_concrete_provider_modules() -> None:
-    """Retention orchestration may import Phlo core and itself, not provider packages."""
+    """Retention orchestration may import phlo core and itself, not provider packages."""
     source_root = Path(__file__).parents[1] / "src" / "phlo_dagster"
     provider_imports: list[ast.AST] = []
     maintenance_sources = (
@@ -445,7 +445,7 @@ def test_snapshot_expiry_replays_journaled_result_without_provider_access(
     # Any provider access (planning dry-run or executor resolution) must not be
     # reached: the journaled result replays first.
     store = FakeMaintenanceRetentionStore()
-    store.expire_snapshots = MagicMock(side_effect=RuntimeError("catalog unavailable"))
+    store.expire_snapshots = MagicMock(side_effect=RuntimeError("catalogue unavailable"))
     _wire_expire_op(monkeypatch, store, journal, executor=None)
     monkeypatch.setattr(
         iceberg_maintenance,

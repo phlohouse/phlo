@@ -225,7 +225,7 @@ def one_query(sql: str, dialect: str) -> str:
     for table in table_sources(query, dialect):
         if table.catalog:
             raise ReadOnlyQueryInvalid(
-                f"Leave the catalog {table.catalog!r} out, for example "
+                f"Leave the catalogue {table.catalog!r} out, for example "
                 f"{table.db or 'schema'}.{table.name}."
             )
     if not query.args.get("limit") and not query.args.get("fetch"):

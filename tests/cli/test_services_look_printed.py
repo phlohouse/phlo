@@ -180,7 +180,7 @@ def test_ports_when_something_does_not_answer(
     assert shown(ports_cmd) == "[0]\nNo port mappings found.\n"
     monkeypatch.setattr(ports, "ServiceDiscovery", None)
     assert shown(ports_cmd) == (
-        "[1]\n! Error: Failed to discover services. Verify service plugins are installed.\n"
+        "[1]\n! Error: Failed to discover services. Check that the packages are installed.\n"
     )
     (tmp_path / "phlo.yaml").write_text("name: [")
     assert shown(ports_cmd) == "[1]\n! Error: Failed to read PROJECT/phlo.yaml.\n"

@@ -113,9 +113,9 @@ ENV PATH="/opt/phlo-project-venv/bin:${PATH}"
 
 # Lock-aware builds take their entire runtime dependency set from the staged
 # uv.lock, including phlo itself; the PyPI/wheelhouse resolution below must not
-# run for them. Phlo currently pins the unpublished observe packages by URL;
+# run for them. phlo currently pins the unpublished observe packages by URL;
 # uv requires transitive URL dependencies to be repeated as direct inputs, so
-# the non-lock path reads those requirements from the installed Phlo wheel.
+# the non-lock path reads those requirements from the installed phlo wheel.
 # Keep install conditionals outside && chains so set -e applies inside them.
 # Each step that installs also removes what uv cached. uv links installed files to the
 # cache, so removing the cache in a later step hides them from vulnerability scanners.

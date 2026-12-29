@@ -1,4 +1,4 @@
-"""Tests for the Polaris Trino catalog adapter properties."""
+"""Tests for the Polaris Trino catalogue adapter properties."""
 
 from __future__ import annotations
 

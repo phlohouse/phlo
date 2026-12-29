@@ -63,7 +63,7 @@ def _register_commands() -> click.Group:
 @click.group(name="services", invoke_without_command=True)
 @click.pass_context
 def services_group(ctx: click.Context) -> None:
-    """Manage Phlo infrastructure services (Docker)."""
+    """Add tools, and start, stop and look at the project's services."""
     _register_commands()
     if ctx.invoked_subcommand is None:
         click.echo(ctx.get_help())

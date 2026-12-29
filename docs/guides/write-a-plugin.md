@@ -1,12 +1,12 @@
 # Write a plugin
 
-A plugin is a Python package that adds something to Phlo. This guide makes one that adds a service: a container that starts and stops together with the others. The first part gets a plugin working. The rest covers what a plugin needs before other people use it.
+A plugin is a Python package that adds something to phlo. This guide makes one that adds a service: a container that starts and stops together with the others. The first part gets a plugin working. The rest covers what a plugin needs before other people use it.
 
 If you only want to load data from somewhere new, you do not need a plugin. Write an asset: see [Write a load in Python](ingest-data.md).
 
 ## Before you start
 
-- You have a Phlo project. If you have none, [create one](../getting-started/first-pipeline.md#create-the-project).
+- You have a phlo project. If you have none, [create one](../getting-started/first-pipeline.md#create-the-project).
 - You know Python, and you have written a Docker Compose file before.
 - There is a Docker image for the program you want to add. This guide uses a made-up database called MyDB.
 - Your project runs its services in containers. A [puddle](run-a-puddle-or-pond.md) does not: `phlo services add` accepts a service there only when it can also run [without a container](#run-without-a-container).
@@ -64,19 +64,19 @@ class MydbPlugin(ServicePlugin):
         }
 ```
 
-The health check matters. Phlo waits for it before it starts anything that needs your service.
+The health check matters. phlo waits for it before it starts anything that needs your service.
 
-## 3. Check that Phlo finds it
+## 3. Check that phlo finds it
 
 ```bash
-uv run phlo plugin list --type service
+uv run phlo packages list --type service
 uv run phlo plugin check
 uv run phlo services list
 ```
 
 `mydb` should be in both lists, and `plugin check` should report no problem.
 
-Phlo finds it through these lines in the plugin's `pyproject.toml`, which `plugin create` wrote for you:
+phlo finds it through these lines in the plugin's `pyproject.toml`, which `plugin create` wrote for you:
 
 ```toml
 [project.entry-points."phlo.plugins.services"]
@@ -175,7 +175,7 @@ settings:
 | `choices` | The answers people pick from. Leave it out for on or off. |
 | `at_least` | Optional. The lowest number that works. |
 | `needs` | Optional. The key of a setting that has to be on first. |
-| `read_by` | Optional. Services that read `phlo.yaml` themselves when they start, so they restart. Phlo finds the ones whose container changes. |
+| `read_by` | Optional. Services that read `phlo.yaml` themselves when they start, so they restart. phlo finds the ones whose container changes. |
 | `containers` | Optional. `true` if it means nothing in a project without containers. |
 
 ### Keep passwords out of sight
@@ -188,7 +188,7 @@ deliver it in one of these ways:
 - If the image reads a `*_FILE` variable or a configuration file, declare a
   top-level `secrets` entry such as `my_password: {environment: MY_PASSWORD}`
   and mount it under `compose.secrets`.
-- Otherwise declare `secret_env`. Phlo wraps the image's entrypoint so the
+- Otherwise declare `secret_env`. phlo wraps the image's entrypoint so the
   variables are exported from a file only the service's user can read:
 
 ```yaml
@@ -241,7 +241,7 @@ someone adds it. Two things make that work:
   your service's name on the tool's network. `phlo-postgres` has an example.
 - **A process reaches the tool.** Name the tool's address in
   `client_settings` or `provides` as other containers see it, such as
-  `http://mydb:8080`. Phlo gives processes the published port instead, so
+  `http://mydb:8080`. phlo gives processes the published port instead, so
   publish it under `compose.ports`. Python packages that the process needs for
   the tool go in the tool's own `dev.packages`.
 
@@ -314,7 +314,7 @@ env_vars:
 `new`, `service`, `root` and `values`. Use `context.exec(argv, input=...)` to
 run a command in the service's running container, or `context.run(...)` for a
 one-off container, and pass credentials on standard input, never as arguments.
-`context.check(result, what)` raises when a command failed. Phlo calls `apply`
+`context.check(result, what)` raises when a command failed. phlo calls `apply`
 again with `old` and `new` swapped to undo a failed rotation, so it must work
 in both directions, and return early when the credential already has `new`
 (the step that failed may or may not have changed it). A generated secret without `rotate` is not rotated.
@@ -337,7 +337,7 @@ Say how much memory each container may use, so that it cannot take everything.
 Measure it with `docker stats` while the service is busy, and add some room.
 For a Java program, the limit must be larger than its heap. Projects can replace it
 with `services.<name>.memory` or switch limits off; log rotation is applied to
-every service by Phlo, so plugins do not declare `logging`.
+every service by phlo, so plugins do not declare `logging`.
 
 ```yaml
 compose:
@@ -354,7 +354,7 @@ compose:
 
 ### Say what the settings of the project control
 
-People can [change a generated file](../reference/change-generated-files.md), but some lines come from `phlo.yaml`. Name those lines, so that Phlo can say which setting to use before it writes the file again:
+People can [change a generated file](../reference/change-generated-files.md), but some lines come from `phlo.yaml`. Name those lines, so that phlo can say which setting to use before it writes the file again:
 
 ```yaml
 file_settings:
@@ -370,9 +370,9 @@ hardening:
     audit_log: true
 ```
 
-### Write files as the person who runs Phlo
+### Write files as the person who runs phlo
 
-A container that writes into the project's folder should not leave files there that belong to root. Name its home folder, and it runs as the user who started Phlo. What Phlo runs inside the container does too:
+A container that writes into the project's folder should not leave files there that belong to root. Name its home folder, and it runs as the user who started phlo. What phlo runs inside the container does too:
 
 ```yaml
 host_identity:
@@ -406,12 +406,12 @@ message. Bundled PostgreSQL, Nessie, MinIO and RustFS use the same keys.
 A package that needs something inside another service's image (a native
 engine, a system library) contributes it; the image's Dockerfile never names
 the package. Images that accept contributions say so in their manifest with
-`build.extension_point` (Dagster and the Phlo API offer `phlo-runtime`) and mark
+`build.extension_point` (Dagster and the phlo API offer `phlo-runtime`) and mark
 two places in their Dockerfile: `# phlo:image-build-stages` before the runtime
 stage, and `# phlo:image-build-runtime` inside it.
 
-A Phlo installed from a git repository is newer than any published image. A
-service whose image holds Phlo itself says `build.holds_phlo: true`, and its
+A phlo installed from a git repository is newer than any published image. A
+service whose image holds phlo itself says `build.holds_phlo: true`, and its
 image is then built from the installed commit instead of pulled.
 
 Register a function under the `phlo.image_builds` entry point group. `phlo
@@ -453,7 +453,7 @@ own file unchanged.
 
 ## Declare what your assets are
 
-Shared Phlo code never checks which engine built an asset. Schema contracts,
+Shared phlo code never checks which engine built an asset. Schema contracts,
 transform references and full refresh read declarations instead, so an
 ingestion or transform plugin works everywhere once its `AssetSpec` sets them.
 The keys live in `phlo.capabilities.asset_roles`.

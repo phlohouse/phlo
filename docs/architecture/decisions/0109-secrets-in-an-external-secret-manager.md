@@ -4,7 +4,7 @@
 
 Accepted (2026-12-09).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Builds on [ADR 0071](0071-secrets-encrypted-at-rest-with-sops-and-age.md) (one secrets store, SOPS and age), [ADR 0106](0106-rotate-generated-credentials.md) (rotation) and [ADR 0069](0069-whole-lakehouse-backup-and-in-place-restore.md) (backups).
 
 ## Context

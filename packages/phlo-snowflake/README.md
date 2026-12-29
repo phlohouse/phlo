@@ -56,7 +56,7 @@ must be set; nothing falls back to a default.
 | `SNOWFLAKE_ACCOUNT` | Account identifier (`myorg-myaccount`) |
 | `SNOWFLAKE_USER` | User phlo signs in as |
 | `SNOWFLAKE_WAREHOUSE` | Warehouse that runs queries |
-| `SNOWFLAKE_DATABASE` / `SNOWFLAKE_SCHEMA` | Defaults for unqualified names; the database is phlo-transform's catalog |
+| `SNOWFLAKE_DATABASE` / `SNOWFLAKE_SCHEMA` | Defaults for unqualified names; the database is phlo-transform's catalogue |
 | `SNOWFLAKE_ROLE` | Role to use (empty: the user's default) |
 | `SNOWFLAKE_ENDPOINT` | SQL API base URL; empty means `https://<account>.snowflakecomputing.com` |
 | `SNOWFLAKE_TOKEN` | Programmatic access token |

@@ -1,6 +1,6 @@
 ---
 name: phlo-testing-observatory
-description: "Tests Phlo Observatory in the browser and records visual or real-lakehouse evidence. Use for UI changes, user journeys, and Observatory acceptance."
+description: "Tests Observatory in the browser and records visual or real-lakehouse evidence. Use for UI changes, user journeys, and Observatory acceptance."
 ---
 
 # Test Observatory

@@ -51,7 +51,7 @@ class Engine:
 
 
 class CopyEngine(Engine):
-    """Reads each private copy under a catalog of its own, as Trino and DuckDB do."""
+    """Reads each private copy under a catalogue of its own, as Trino and DuckDB do."""
 
     def provision_ref_query_catalog(self, ref: str) -> str:
         return f"copy_{ref}"

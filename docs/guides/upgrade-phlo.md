@@ -1,12 +1,12 @@
-# Upgrade Phlo
+# Upgrade phlo
 
-`phlo upgrade` moves a project to a newer version of Phlo. It makes a backup first, then updates the packages, the services and your data where needed. If a step fails, it puts everything back as it was.
+`phlo upgrade` moves a project to a newer version of phlo. It makes a backup first, then updates the packages, the services and your data where needed. If a step fails, it puts everything back as it was.
 
 The services are down for a few minutes while it runs. Scheduled runs wait from the backup until the new version is up.
 
-You can also do this in Observatory. Open **Lakehouse**, then **Upgrades**. The page checks for a newer version of Phlo when you open it. It shows the release notes and what would change in your project. You can upgrade from this page, and you can go back to the old version later. The upgrade runs outside Observatory's pages, so it continues while they are offline. Only administrators can see the Upgrades page.
+You can also do this in Observatory. Open **Lakehouse**, then **Upgrades**. The page checks for a newer version of phlo when you open it. It shows the release notes and what would change in your project. You can upgrade from this page, and you can go back to the old version later. The upgrade runs outside Observatory's pages, so it continues while they are offline. Only administrators can see the Upgrades page.
 
-The steps below are for a project whose services run in containers. A project without containers, such as a puddle, needs two commands. The first shows the newer packages and what is new in Phlo, and installs nothing:
+The steps below are for a project whose services run in containers. A project without containers, such as a puddle, needs two commands. The first shows the newer packages and what is new in phlo, and installs nothing:
 
 ```bash
 uv run phlo upgrade plan
@@ -36,11 +36,11 @@ If your tables are in [your own bucket](keep-tables-in-your-bucket.md), the back
 uv run phlo upgrade plan
 ```
 
-This changes nothing. It shows what is new in Phlo since your version, lists the packages, files and services that will change, and ends with the command for the next step, which contains a code. To choose a version, add `--to 0.20.0`.
+This changes nothing. It shows what is new in phlo since your version, lists the packages, files and services that will change, and ends with the command for the next step, which contains a code. To choose a version, add `--to 0.20.0`.
 
-These release notes cover only the tools that your project has. Phlo reads them with Git from the repository it comes from. If it cannot read them, the plan says so, and you can still upgrade.
+These release notes cover only the tools that your project has. phlo reads them with Git from the repository it comes from. If it cannot read them, the plan says so, and you can still upgrade.
 
-If your version of Phlo is too old to have this command, use the newest one:
+If your version of phlo is too old to have this command, use the newest one:
 
 ```bash
 uvx --python 3.14 --from 'phlo[defaults]' phlo upgrade plan
@@ -51,7 +51,7 @@ If the plan says it is blocked, it also says why and what to do. The usual reaso
 | The plan says | Do this |
 | --- | --- |
 | Your version is too old to upgrade directly | Upgrade to the version it names first, for example with `--to '0.19.*'`. Then plan again. |
-| You changed a file that Phlo generated | Move your change into `phlo.yaml`, so that Phlo does not have to overwrite the file. |
+| You changed a file that phlo generated | Move your change into `phlo.yaml`, so that phlo does not have to overwrite the file. |
 | A storage service needs a step of its own | Run the command it names, then plan again. |
 
 You can upgrade directly from the two releases before the new one. For example, 0.20 upgrades from 0.18 and 0.19.
@@ -70,7 +70,7 @@ If your version is older than 0.21, the upgrade also moves your code from `workf
 
 A service that was not answering before the upgrade is not waited for. The plan names it.
 
-If a step fails, Phlo goes back to the old version by itself and names the step. Fix the cause and run the same command again.
+If a step fails, phlo goes back to the old version by itself and names the step. Fix the cause and run the same command again.
 
 ## 3. Check it
 
@@ -89,17 +89,17 @@ uv run phlo upgrade rollback <token> --confirm <token>
 
 This restores the backup from before the upgrade, so **everything loaded since then is lost**. `phlo upgrade status` shows the token.
 
-Phlo keeps the backup until you delete it from `.phlo/backups/`.
+phlo keeps the backup until you delete it from `.phlo/backups/`.
 
 ## If it does not work
 
 | Problem | Do this |
 | --- | --- |
-| You want to look at a failed upgrade before Phlo undoes it | Add `--no-rollback` to `apply`. Undo it later with `phlo upgrade rollback`. |
+| You want to look at a failed upgrade before phlo undoes it | Add `--no-rollback` to `apply`. Undo it later with `phlo upgrade rollback`. |
 | Going back also failed | The error names the backup and the saved files. Nothing in them is lost. Fix the cause and run the rollback again. |
 | The computer went off during the upgrade | `phlo upgrade status` says `interrupted`. Go back with `phlo upgrade rollback`, then upgrade again. |
 | You upgraded the packages yourself, and a service now asks for a migration | Run `uv run phlo migrate database apply`. |
-| You upgraded the packages yourself, and Phlo refuses `phlo.yaml` | Run `uv run phlo migrate config --write`. |
+| You upgraded the packages yourself, and phlo refuses `phlo.yaml` | Run `uv run phlo migrate config --write`. |
 
 ## Related
 

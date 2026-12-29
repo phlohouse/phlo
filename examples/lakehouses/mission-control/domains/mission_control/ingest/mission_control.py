@@ -1,6 +1,6 @@
 """Synthetic CGT-04 scenario matching the supplied Mission Control designs.
 
-All materializations write real Iceberg snapshots through Phlo's catalog provider.
+All materializations write real Iceberg snapshots through phlo's catalog provider.
 No historical runs, timestamps, row counts or incidents are fabricated.
 """
 

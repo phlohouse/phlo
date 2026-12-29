@@ -32,9 +32,9 @@ Both happen in [When the data goes wrong](../learn/when-the-data-goes-wrong.md).
 
 Lineage between tables tells you that `daily_revenue` uses `orders_clean`. Lineage between columns tells you that `revenue` comes from `amount`, and that nobody uses `discount`. The second answers "can I delete this column?".
 
-## How Phlo does it
+## How phlo does it
 
-You do not draw the map. Phlo works it out from your code: `ref()` and `source()` in dbt, the tables that a Phlo Transform model reads, and `depends_on` in Python. So the map cannot be out of date.
+You do not draw the map. phlo works it out from your code: `ref()` and `source()` in dbt, the tables that a phlo-transform model reads, and `depends_on` in Python. So the map cannot be out of date.
 
 In Observatory, **Data → Map** draws it. You do not have to set anything up. Here `order_items` has failed, and the map says who will notice:
 
@@ -57,11 +57,11 @@ uv run phlo lineage impact dlt_events
 
 [See what a table is built from](../guides/see-what-a-table-is-built-from.md) has the steps, also on a puddle, and says how to follow one column.
 
-Phlo also uses the map itself: to build tables in the right order, to select `dlt_events+`, and to say in `phlo why` which tables a failure has stopped.
+phlo also uses the map itself: to build tables in the right order, to select `dlt_events+`, and to say in `phlo why` which tables a failure has stopped.
 
 ## What it does not see
 
-The map ends where Phlo ends. A chart in Power BI or a spreadsheet that someone exports every Monday is not on it. Write down the ones that matter as `consumers` in a [contract](../guides/govern-a-data-product.md), so that you know who to tell.
+The map ends where phlo ends. A chart in Power BI or a spreadsheet that someone exports every Monday is not on it. Write down the ones that matter as `consumers` in a [contract](../guides/govern-a-data-product.md), so that you know who to tell.
 
 ## Related
 

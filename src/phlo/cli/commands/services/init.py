@@ -1,4 +1,4 @@
-"""Init command for initializing Phlo infrastructure.
+"""Init command for the project's services.
 
 Creates the .phlo project directory, selects services (expanding
 declared dependencies and setup companions), writes phlo.yaml and env
@@ -393,10 +393,10 @@ def init_cmd(
     encrypt_secrets: bool,
     profiles: tuple[str, ...],
 ):
-    """Initialize Phlo infrastructure in .phlo/ directory.
+    """Prepare the project's services: write their settings and passwords in .phlo/.
 
     Renders Docker Compose configuration for the services of the installed
-    Phlo packages. With phlo[defaults] that is PostgreSQL, MinIO and Nessie
+    phlo packages. With phlo[defaults] that is PostgreSQL, MinIO and Nessie
     (storage), Trino (query), Dagster (orchestration) and, in development,
     phlo-api with Observatory signed in as the local dev user on loopback.
     Other packages add their services when installed; `phlo services add`
@@ -502,7 +502,7 @@ def init_cmd(
 
     if not all_services:
         click.echo(
-            "Error: No services found. Install service plugins or check entry points.",
+            "Error: No services found. Install a package that brings one.",
             err=True,
         )
         sys.exit(1)
@@ -685,7 +685,7 @@ def init_cmd(
 
     # Summary
     click.echo("")
-    click.echo("Phlo infrastructure initialized.")
+    click.echo("The project's services are ready to start.")
     click.echo("")
 
     _echo_rendered_services(

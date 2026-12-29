@@ -29,7 +29,7 @@ NOW = datetime(2026, 12, 22, 12, 0, 5, tzinfo=UTC)
 
 
 class Branches:
-    """A versioned catalog in memory."""
+    """A versioned catalogue in memory."""
 
     def __init__(self) -> None:
         self.heads: dict[str, str] = {"main": "h1"}

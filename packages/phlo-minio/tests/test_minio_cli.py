@@ -74,7 +74,7 @@ def test_minio_commands_reject_partial_phlo_directory(monkeypatch, tmp_path, arg
     result = CliRunner().invoke(minio_group, args)
 
     assert result.exit_code != 0
-    assert "Phlo services have not been initialized" in result.output
+    assert "phlo services have not been initialized" in result.output
     assert "Missing: .phlo/docker-compose.yml" in result.output
     assert "Run: phlo services init" in result.output
 

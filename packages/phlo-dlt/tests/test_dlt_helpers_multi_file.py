@@ -247,7 +247,7 @@ def test_merge_to_table_store_forwards_deduplication_options(tmp_path) -> None:
 def test_table_state_uses_only_the_neutral_observer_surface() -> None:
     class NonIcebergTableStore:
         def get_catalog(self, **_kwargs):  # pragma: no cover - boundary tripwire
-            raise AssertionError("dlt must not load provider catalogs")
+            raise AssertionError("dlt must not load provider catalogues")
 
     assert table_state(NonIcebergTableStore(), "raw.events", "main")["state"] == "unavailable"
 

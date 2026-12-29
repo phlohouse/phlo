@@ -6,7 +6,7 @@
   under that name
 - phlo-dbt: a full rebuild of one table also works on DBOS and Airflow, and in a run with other models; it was ignored there
   and the old rows stayed
-- phlo-dbt: a model waits for the seed that its relationship test reads, so the first run on a new lake no longer fails
+- phlo-dbt: a model waits for the seed that its relationship test reads, so the first run on a new lakehouse no longer fails
 - phlo-dbt: a test that reads several models runs after the last of them is built
 - phlo-dbt: a seed whose table is gone is loaded again, even when its file did not change
 - phlo-dbt: a build that failed because another one created the same schema at that moment runs once more

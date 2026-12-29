@@ -19,10 +19,10 @@ oauth2:
   passwordConnector: local
 enablePasswordDB: true
 frontend:
-  issuer: Phlo
+  issuer: phlo
 staticClients:
   - id: {{ getenv "PHLO_SIGN_IN_CLIENT_ID" "phlo" }}
-    name: Phlo
+    name: phlo
     secret: {{ file.Read "/run/secrets/oauth2_proxy_client_secret" | strings.TrimSpace | data.ToJSON }}
     redirectURIs:
 {{- range (getenv "PHLO_SIGN_IN_REDIRECT_URIS" | strings.Split ",") }}

@@ -145,7 +145,7 @@ def test_run_ingestion_injects_auto_connections(monkeypatch) -> None:
 def test_run_without_a_destination_lands_in_the_table_store(
     monkeypatch, config_values, overrides, staged
 ) -> None:
-    """No Sling destination means Phlo commits staged rows to the project's table store."""
+    """No Sling destination means phlo commits staged rows to the project's table store."""
     config = ReplicationConfig(
         stream_name="public.users",
         table_name="users",

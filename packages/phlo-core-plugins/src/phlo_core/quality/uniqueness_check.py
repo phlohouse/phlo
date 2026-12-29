@@ -91,7 +91,7 @@ class UniquenessCheckPlugin(QualityCheckPlugin[Any]):
             version="0.1.0",
             plugin_api=">=1.0,<2",
             description="Uniqueness validation for primary keys",
-            author="Phlo Team",
+            author="phlo Team",
             tags=["quality", "uniqueness"],
         )
 

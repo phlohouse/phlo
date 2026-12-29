@@ -1,6 +1,6 @@
 # phlo-alloy
 
-Grafana Alloy log collector for Phlo.
+Grafana Alloy log collector for phlo.
 
 ## Description
 
@@ -11,7 +11,7 @@ Collects logs from all Docker containers and ships them to Loki for aggregation 
 ```bash
 uv add phlo-alloy
 # or
-phlo plugin install alloy
+phlo packages install alloy
 ```
 
 ## Profile

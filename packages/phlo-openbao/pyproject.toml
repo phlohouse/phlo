@@ -10,7 +10,7 @@ dependencies = [
     "phlo>=0.20.0,<0.21",
     "httpx>=0.28.1",
 ]
-description = "OpenBao (and HashiCorp Vault) secret backend for Phlo: keep a project's secrets in a KV v2 engine"
+description = "OpenBao (and HashiCorp Vault) secret backend for phlo: keep a project's secrets in a KV v2 engine"
 name = "phlo-openbao"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -19,7 +19,7 @@ version = "0.2.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.resources"]
 openbao = "phlo_openbao.plugin:OpenBaoResourceProvider"
@@ -35,7 +35,7 @@ dev = [
 
 [project.readme]
 content-type = "text/plain"
-text = "OpenBao (and HashiCorp Vault) secret backend for Phlo."
+text = "OpenBao (and HashiCorp Vault) secret backend for phlo."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

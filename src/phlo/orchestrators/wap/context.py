@@ -22,11 +22,11 @@ WAP_BINDING_TAG = "phlo/wap_binding"
 
 
 def _backend_identity(resolution: ResolutionResult) -> str:
-    """Hash the facts the catalog provider declares about its backend."""
+    """Hash the facts the catalogue provider declares about its backend."""
     provider = resolution.provider
     declare = getattr(provider, "wap_backend_identity", None)
     if not callable(declare):
-        raise ValueError("WAP cannot prove this catalog's backend identity")
+        raise ValueError("WAP cannot prove this catalogue's backend identity")
     identity: dict[str, Any] = {
         "provider": resolution.name,
         "class": f"{type(provider).__module__}.{type(provider).__qualname__}",
@@ -133,7 +133,7 @@ def resolve_wap_context(
     selected, target = select_wap_target(environment)
     resolution = resolution or resolve_capability("catalog")
     if resolution is None:
-        raise ValueError("WAP catalog provider is unavailable")
+        raise ValueError("WAP catalogue provider is unavailable")
     return WapContext(
         selected,
         target.nessie_ref,
@@ -273,7 +273,7 @@ def validate_wap_context(run: Any, binding: dict[str, Any], catalog: Any = None)
     if resolution is None or (
         catalog is not None and type(resolution.provider) is not type(catalog)
     ):
-        raise ValueError("WAP process catalog does not match launch context")
+        raise ValueError("WAP process catalogue does not match launch context")
     current = resolve_wap_context(context.get("environment"), resolution=resolution)
     current_context = current.to_dict()
     if current_context != context:

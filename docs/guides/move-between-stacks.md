@@ -4,7 +4,7 @@ One command moves a project between a puddle, a pond and a lake, in any directio
 
 The examples move a project to a lake. Use `puddle` or `pond` in the same place to move to one of those.
 
-Administrators can also do this in Observatory: open **Lakehouse**, then **Upgrades**, then **Move to another stack**. The page shows what would be different on each stack and which SQL to change, and has the button to move and to go back. It needs [Phlo's helper](monitor-and-debug.md#start-stop-or-restart-a-service-from-the-browser) on the lakehouse's computer.
+Administrators can also do this in Observatory: open **Lakehouse**, then **Upgrades**, then **Move to another stack**. The page shows what would be different on each stack and which SQL to change, and has the button to move and to go back. It needs [phlo's helper](monitor-and-debug.md#start-stop-or-restart-a-service-from-the-browser) on the lakehouse's computer.
 
 ## Before you start
 
@@ -25,7 +25,7 @@ uv run phlo migrate stack lake --check
 
 A lake runs SQL on Trino, and the smaller stacks run it on DuckDB. The two differ in places. The command lists the SQL that will not work on the other one and, where it can, what to write instead. Fix those lines, then run the check again.
 
-Phlo looks up the column types of your tables for this, so start the lakehouse first. Without them it cannot see, for example, that `ordered_on + 7` adds days to a date, or that a date is compared with text.
+phlo looks up the column types of your tables for this, so start the lakehouse first. Without them it cannot see, for example, that `ordered_on + 7` adds days to a date, or that a date is compared with text.
 
 It also lists SQL that may give a different result. Read those lines. They do not stop the move.
 
@@ -58,7 +58,7 @@ uv run phlo status
 
 Your assets should show the same days as before. Query a table or two as well.
 
-What runs your loads (DBOS, Dagster or Airflow) and what builds your models (Phlo Transform or dbt) do not change.
+What runs your loads (DBOS, Dagster or Airflow) and what builds your models (phlo-transform or dbt) do not change.
 
 | Moves with the project | Stays behind |
 | --- | --- |
@@ -97,7 +97,7 @@ When you are happy with the new stack, you can delete the old data: the `.phlo/d
 
 Use these steps when the command cannot move your project, when uv does not install it, or to copy only some tables. They go from DuckLake to Iceberg.
 
-1. Install the new packages next to the old ones, so that Phlo can still read the old tables:
+1. Install the new packages next to the old ones, so that phlo can still read the old tables:
 
    ```bash
    uv add "phlo[lake,puddle]"

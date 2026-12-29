@@ -1,8 +1,8 @@
-"""Phlo OpenMetadata integration package.
+"""phlo OpenMetadata integration package.
 
-This package provides the OpenMetadata catalog integration for Phlo,
+This package provides the OpenMetadata catalogue integration for phlo,
 enabling metadata synchronization, lineage tracking, and quality
-check publishing to an OpenMetadata data catalog.
+check publishing to an OpenMetadata data catalogue.
 
 Key components:
     - OpenMetadataClient: REST API client for OpenMetadata

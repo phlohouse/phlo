@@ -161,12 +161,12 @@ class ClickHouseResource(TableStore):
     def engine_session(self, *, read_only: bool = False, ref: str | None = None) -> EngineSession:
         """Describe the ClickHouse session another SQL tool opens (``SessionQueryEngine``).
 
-        ClickHouse has databases, not catalogs, so the default database is a
+        ClickHouse has databases, not catalogues, so the default database is a
         named option. ``read_only`` callers rely on the user's own grants.
         """
         del read_only
         if ref:
-            raise PhloConfigError(message="ClickHouse keeps no private copies of the lake")
+            raise PhloConfigError(message="ClickHouse keeps no private copies of the lakehouse")
         settings = self._settings()
         secure = self.secure if self.secure is not None else settings.clickhouse_secure
         host = self.host or settings.clickhouse_host
@@ -596,7 +596,7 @@ class ClickHouseResource(TableStore):
         """Convert a Pandera validation model to an arrow schema.
 
         The ClickHouse table store consumes pyarrow schemas for both DDL
-        rendering and parquet coercion; reserved DLT and Phlo metadata columns
+        rendering and parquet coercion; reserved DLT and phlo metadata columns
         are appended so lineage columns land with the data. Raises
         SchemaConversionError when the model cannot be converted.
 

@@ -1,5 +1,5 @@
 ### Added
-- phlo: `phlo wap settle RUN_ID --published` or `--not-published` says how a
+- phlo: `phlo wap settle RUN_ID --live` or `--not-live` says how a
   held run ended when phlo cannot tell (`merge_outcome_unknown`,
   `independent_gold_review_required`). The next promotion check finishes the
   run, or publishes it again through its checks and approval

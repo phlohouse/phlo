@@ -1,4 +1,4 @@
-"""Phlo integration plugin for phlo-catalog."""
+"""phlo integration plugin for phlo-catalog."""
 
 from __future__ import annotations
 

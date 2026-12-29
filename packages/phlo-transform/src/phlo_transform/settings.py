@@ -1,4 +1,4 @@
-"""Settings for the Phlo Transform provider package.
+"""Settings for the phlo-transform provider package.
 
 All values are optional so a project works with zero configuration once the
 CLI binary is on ``PATH`` or installed into ``.phlo/bin``. Environment names
@@ -16,7 +16,7 @@ from pydantic import AliasChoices, Field, ValidationError, field_validator
 
 
 class TransformSettings(BaseConfig):
-    """Configuration for locating and running the Phlo Transform engine."""
+    """Configuration for locating and running the phlo-transform engine."""
 
     binary: str | None = Field(
         default=None,
@@ -26,7 +26,7 @@ class TransformSettings(BaseConfig):
     root: str | None = Field(
         default=None,
         validation_alias=AliasChoices("PHLO_TRANSFORM_ROOT"),
-        description="Folder that has phlo.toml. Without it, Phlo looks for it.",
+        description="Folder that has phlo.toml. Without it, phlo looks for it.",
     )
     adapter: str | None = Field(
         default=None,

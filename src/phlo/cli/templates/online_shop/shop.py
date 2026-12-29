@@ -237,7 +237,7 @@ def _return_some(database: sqlite3.Connection, day: date, chance: random.Random)
 
 
 def _day(text: str) -> date:
-    """Read a day from the command line. Yesterday is the day that Phlo loads by default."""
+    """Read a day from the command line. Yesterday is the day that phlo loads by default."""
     if text == "yesterday":
         return datetime.now(project_timezone(SOURCE.parent)).date() - timedelta(days=1)
     return date.fromisoformat(text)

@@ -4,7 +4,7 @@
 
 Accepted (2026-12-23). Decision 2 is superseded by [ADR 0222](0222-every-table-has-a-domain.md) (2026-12-29).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to `phlo_api.api.v1_tables`, `phlo_api.lookup`, `phlo_api.engine_columns`, the `/api/v1/tables`, `/api/v1/tables/about`, `/api/v1/tables/map` and `/api/v1/table-lists` routes, `in_observatory` on an access policy surface, and Observatory's Tables, Map and table pages.
 
 ## Context

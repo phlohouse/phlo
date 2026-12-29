@@ -1,5 +1,5 @@
 """
-Tests for the Phlo testing infrastructure.
+Tests for the phlo testing infrastructure.
 
 Validates that all mock resources work correctly and can be used for testing assets.
 """
@@ -31,11 +31,11 @@ class TestMockIcebergCatalog:
     """Test MockIcebergCatalog functionality."""
 
     def test_placeholder_catalog_aliases_canonical_implementation(self):
-        """Placeholder import path should resolve to the canonical catalog."""
+        """Placeholder import path should resolve to the canonical catalogue."""
         assert PlaceholderMockIcebergCatalog is CanonicalMockIcebergCatalog
 
     def test_placeholder_helper_returns_canonical_catalog(self):
-        """Placeholder helper should construct the canonical catalog implementation."""
+        """Placeholder helper should construct the canonical catalogue implementation."""
         with placeholder_mock_iceberg_catalog() as catalog:
             assert isinstance(catalog, CanonicalMockIcebergCatalog)
 
@@ -110,7 +110,7 @@ class TestMockIcebergCatalog:
         assert not catalog.table_exists("raw.test")
 
     def test_context_manager(self):
-        """Test using catalog as context manager."""
+        """Test using catalogue as context manager."""
         with MockIcebergCatalog() as catalog:
             assert catalog is not None
             assert len(catalog.list_namespaces()) > 0
@@ -130,7 +130,7 @@ class TestMockIcebergCatalog:
             table.append(df_bad)
 
     def test_create_table_if_not_exists_returns_existing_table(self):
-        """Mock catalog keeps placeholder-compatible idempotent table creation."""
+        """Mock catalogue keeps placeholder-compatible idempotent table creation."""
         catalog = MockIcebergCatalog()
         schema = {"id": "int"}
 

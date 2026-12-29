@@ -170,7 +170,7 @@ responses remain failures until API and product owners align their contracts.
 
 The owner-approved #998 scope retains the authenticated TanStack Start Node
 runtime. ADR 0032's historical pure-SPA target does not require deleting working
-identity forwarding. Phlo API owns authorisation, provider access, queries,
+identity forwarding. phlo API owns authorisation, provider access, queries,
 governance, and backend state. Node handlers validate inputs, forward the user's
 identity, parse responses, and assemble presentation data only.
 

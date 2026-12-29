@@ -1,4 +1,4 @@
-"""Apache Airflow orchestrator for Phlo.
+"""Apache Airflow orchestrator for phlo.
 
 Runs a phlo project's assets, checks and schedules as Airflow DAGs, in the
 Airflow phlo starts in its stack or in one a team already runs. A DAG file

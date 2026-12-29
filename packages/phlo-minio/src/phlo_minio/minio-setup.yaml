@@ -1,6 +1,6 @@
 # Companion service for minio - creates required buckets
 name: minio-setup
-description: Initialize MinIO buckets for data lake
+description: Initialize MinIO buckets for data lakehouse
 upgrade:
   retain_storage: true
   image_change: blocked

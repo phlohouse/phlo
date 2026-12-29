@@ -1,4 +1,4 @@
-"""DuckDB attaches the Iceberg REST catalog read only, from PyIceberg's own configuration."""
+"""DuckDB attaches the Iceberg REST catalogue read only, from PyIceberg's own configuration."""
 
 from __future__ import annotations
 

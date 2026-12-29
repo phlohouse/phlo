@@ -70,7 +70,7 @@ DEFAULT_SERVICE_PORTS = {
 
 
 def _project_env() -> dict[str, str]:
-    """Load project-level Phlo env files for CLI commands run on the host."""
+    """Load project-level phlo env files for CLI commands run on the host."""
     return load_project_env()
 
 

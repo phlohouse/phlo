@@ -1,8 +1,8 @@
-"""dbt asset specification builders for Phlo.
+"""dbt asset specification builders for phlo.
 
-This module provides functionality to discover and build Phlo asset specifications
+This module provides functionality to discover and build phlo asset specifications
 from dbt project manifests. It handles manifest parsing, dependency resolution,
-and runtime execution of dbt models within the Phlo orchestration framework.
+and runtime execution of dbt models within the phlo orchestration framework.
 
 Example:
     >>> from phlo_dbt.assets import build_dbt_asset_specs

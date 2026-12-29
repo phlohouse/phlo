@@ -1,6 +1,6 @@
-"""Mock Iceberg catalog backed by DuckDB for fast unit testing.
+"""Mock Iceberg catalogue backed by DuckDB for fast unit testing.
 
-Implements a subset of PyIceberg's Catalog interface using an in-memory
+Implements a subset of PyIceberg's Catalogue interface using an in-memory
 DuckDB database, enabling tests to run without the full Iceberg/Nessie stack.
 
 Example:
@@ -218,9 +218,9 @@ class MockTableScan:
 
 
 class MockIcebergCatalog:
-    """In-memory Iceberg catalog mock using DuckDB backend.
+    """In-memory Iceberg catalogue mock using DuckDB backend.
 
-    Implements a subset of PyIceberg's Catalog interface for testing.
+    Implements a subset of PyIceberg's Catalogue interface for testing.
     Tables are stored in DuckDB with metadata tracked in Python dicts.
 
     Example:
@@ -233,12 +233,12 @@ class MockIcebergCatalog:
     """
 
     def __init__(self) -> None:
-        """Initialize in-memory DuckDB catalog."""
+        """Initialize in-memory DuckDB catalogue."""
         self._db = duckdb.connect(":memory:")
         self._tables: dict[str, MockTable] = {}
         self._namespaces: set[str] = set()
 
-        # Pre-create the standard Phlo namespaces so tests can use them without
+        # Pre-create the standard phlo namespaces so tests can use them without
         # setup calls.
         for ns in ["raw", "bronze", "silver", "gold", "marts"]:
             self.create_namespace(ns)

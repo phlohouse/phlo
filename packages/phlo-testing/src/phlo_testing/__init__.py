@@ -1,13 +1,13 @@
 """
-Phlo Testing Infrastructure
+phlo testing infrastructure
 
-Comprehensive testing module for validating Phlo pipelines without Docker.
+Comprehensive testing module for validating phlo pipelines without Docker.
 Provides mock implementations of Iceberg, Trino, and DLT for fast, isolated tests.
 
 ## Core mocks
 
 ### MockIcebergCatalog
-In-memory Iceberg catalog backed by DuckDB for fast table operations.
+In-memory Iceberg catalogue backed by DuckDB for fast table operations.
 
 ```python
 from phlo_testing import MockIcebergCatalog

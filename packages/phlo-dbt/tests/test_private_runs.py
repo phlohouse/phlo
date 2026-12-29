@@ -36,7 +36,7 @@ def test_a_model_or_hook_that_names_the_live_catalog_is_found() -> None:
         'delete from "iceberg"."raw"."orders"',
     ):
         (hook,) = _found(_node(**{"post-hook": [{"sql": sql}]}))
-        assert "names the live catalog" in hook
+        assert "names the live catalogue" in hook
         operation = {**_node("start", "operation"), "raw_code": sql}
         assert len(_found(operation)) == 1
 
@@ -52,7 +52,7 @@ def test_what_follows_the_profile_is_allowed() -> None:
 
 
 def test_a_copy_under_the_live_name_needs_no_check_of_hooks() -> None:
-    """An engine that attaches only the copy serves it under the live catalog's name."""
+    """An engine that attaches only the copy serves it under the live catalogue's name."""
     hook = _node(**{"post-hook": "analyze iceberg.raw.orders"}, database="iceberg")
     assert not _found(hook, copy="iceberg")
 
@@ -100,7 +100,7 @@ def _fresh_settings() -> Any:
 
 
 class _Engine:
-    """Makes a catalog per ref, as an engine that declares the capability does."""
+    """Makes a catalogue per ref, as an engine that declares the capability does."""
 
     def provision_ref_query_catalog(self, ref: str) -> str:
         return f"iceberg_{ref}"

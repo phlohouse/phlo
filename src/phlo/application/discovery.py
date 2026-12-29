@@ -341,7 +341,7 @@ def require_capability(
         resolved = resolve_capability(family, name)
     if resolved is None:
         raise PhloConfigError(
-            message=f"{needed_for} needs a {family!r} capability provider; {install_hint}"
+            message=f"{needed_for} needs a package with the {family!r} capability; {install_hint}"
             + _did_not_load()
         )
     return resolved

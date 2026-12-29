@@ -1,4 +1,4 @@
-# Phlo project configuration.
+# phlo project configuration.
 #
 # The local runner (src/source_to_report) builds the same assets and dbt project
 # on DuckDB, with no services. These capability defaults apply to the full stack.

@@ -66,7 +66,7 @@ env_vars:
       wired to the in-cluster observer address when this is set
   PHLO_OBSERVE_PRETTY:
     default: "true"
-    description: Render canonical Phlo events as concise human-readable output
+    description: Render canonical phlo events as concise human-readable output
   # Token values are deliberately NOT marked secret: render_env would generate
   # an independent random value for each. The observer fails closed on every
   # surface as soon as ANY token set is non-empty, so a generated read/admin

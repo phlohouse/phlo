@@ -5,7 +5,7 @@
 **Accepted**
 
 - Date: 2026-08-31
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Scope: the blessed v1 DLT → dbt → Pandera → Iceberg → Nessie/WAP pipeline
 - Supersedes: ad-hoc per-run evidence interpretation in WAP and the reconciler
 

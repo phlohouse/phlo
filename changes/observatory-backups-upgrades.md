@@ -1,6 +1,6 @@
 ### Added
 - phlo-observatory: the Backups page makes, checks and restores a backup, sets a daily time, and sends copies to a bucket
-- phlo-observatory: the Upgrades page looks for a newer Phlo, shows what it would change, upgrades, and goes back
+- phlo-observatory: the Upgrades page looks for a newer phlo, shows what it would change, upgrades, and goes back
 - phlo: `phlo backup status`, `phlo backup remote on|off`, `phlo backup schedule enable --keep-days` and `phlo restore --keep-current`
 - phlo: `phlo upgrade status --json` holds the plan, the past upgrades and which of them can be undone
 - phlo-api: `/api/v1/host-looks/{kind}` returns what the host last saw (ADR 0148)

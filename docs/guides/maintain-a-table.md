@@ -45,7 +45,7 @@ This does two things:
 
 Joining small files writes new ones, and the old ones become an old version. An Iceberg table is therefore larger at first, and smaller once those files are older than the days you keep.
 
-A DuckLake lake keeps one history for all tables. Deleting the old versions of one table deletes those of every table, and the tables that were dropped before then.
+DuckLake keeps one history for all tables. Deleting the old versions of one table deletes those of every table, and the tables that were dropped before then.
 
 ## Tidy on a schedule
 
@@ -98,7 +98,7 @@ How long a table can be brought back depends on where it is stored:
 
 Delta tables, and Iceberg tables in another catalogue than Nessie, cannot be brought back this way. Use a [backup](back-up-and-restore.md).
 
-If some of the files are gone, Phlo refuses and does not bring back part of a table.
+If some of the files are gone, phlo refuses and does not bring back part of a table.
 
 ## Plan each step for an Iceberg table
 

@@ -1,6 +1,6 @@
 """ClickHouse service and resource provider plugins.
 
-This module provides Phlo plugin implementations for ClickHouse integration,
+This module provides phlo plugin implementations for ClickHouse integration,
 including service management, resource provisioning, and capability discovery.
 
 Example:
@@ -40,7 +40,7 @@ ClickHouseServicePlugin = service_plugin_class(
     version="0.1.0",
     plugin_api=">=1.0,<2",
     description="ClickHouse analytical database for data plane",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["data", "query", "storage"],
 )
 
@@ -51,7 +51,7 @@ ClickHouseSetupServicePlugin = service_plugin_class(
     version="0.1.0",
     plugin_api=">=1.0,<2",
     description="Initialize ClickHouse databases for data plane",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["data", "bootstrap"],
     service_definition_file="clickhouse-setup.yaml",
 )
@@ -67,7 +67,7 @@ class ClickHouseResourceProvider(ResourceProviderPlugin):
     """Resource provider plugin for ClickHouse.
 
     Provides ClickHouse resources, table stores, query engines, and
-    publish targets to the Phlo capability framework.
+    publish targets to the phlo capability framework.
 
     Example:
         >>> provider = ClickHouseResourceProvider()
@@ -84,7 +84,7 @@ class ClickHouseResourceProvider(ResourceProviderPlugin):
             name="clickhouse",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="ClickHouse resource for Phlo",
+            description="ClickHouse resource for phlo",
             support=CapabilitySupport(),
         )
 

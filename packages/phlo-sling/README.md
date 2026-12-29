@@ -1,6 +1,6 @@
 # phlo-sling
 
-Sling-based database replication ingestion provider for Phlo. [Copy tables from another database](../../docs/guides/copy-tables-from-a-database.md) has the steps.
+Copies tables from a database with Sling, for phlo. [Copy tables from another database](../../docs/guides/copy-tables-from-a-database.md) has the steps.
 
 ## Overview
 
@@ -111,11 +111,11 @@ The following environment variables can be used to configure Sling:
 
 - `SLING_DEFAULT_NAMESPACE` - Default namespace for generated replication table names (default: "raw")
 - `SLING_DEFAULT_MODE` - Default replication mode (default: "incremental")
-- `SLING_AUTO_CONNECTIONS` - Auto-generate Sling connections from Phlo capability metadata (default: true)
+- `SLING_AUTO_CONNECTIONS` - Auto-generate Sling connections from phlo capability metadata (default: true)
 - `PHLO_OBJECT_STORE` - Select the active `object_store` capability when more than one is installed. MinIO is the deterministic default when no explicit choice is set (SP9-DECISION-03).
 
 Notes:
 
-- Without `target_conn` or `object`, Sling writes to a private staging directory and Phlo commits the rows to the project's table store (Iceberg, DuckLake, Delta or any other), merging on `primary_key`. When `target_conn` is set and `object` is omitted, Sling writes straight to `<namespace>.<table_name>` on that connection.
+- Without `target_conn` or `object`, Sling writes to a private staging directory and phlo commits the rows to the project's table store (Iceberg, DuckLake, Delta or any other), merging on `primary_key`. When `target_conn` is set and `object` is omitted, Sling writes straight to `<namespace>.<table_name>` on that connection.
 - If you set `SLING_AUTO_CONNECTIONS=false`, `phlo-sling` stops injecting `PHLO_POSTGRES` / `PHLO_S3` connection definitions into the environment.
 - `PHLO_S3` now resolves from the active `object_store` capability instead of importing `phlo-minio` / `phlo-rustfs` directly. If both are installed, set `PHLO_OBJECT_STORE=minio` or `PHLO_OBJECT_STORE=rustfs`.

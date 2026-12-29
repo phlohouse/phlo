@@ -1,6 +1,6 @@
 # Project files and templates
 
-What each file in a Phlo project is for, which ones you edit, and which templates `phlo init` can start from.
+What each file in a phlo project is for, which ones you edit, and which templates `phlo init` can start from.
 
 ## Files you edit
 
@@ -12,19 +12,19 @@ What each file in a Phlo project is for, which ones you edit, and which template
 | `pyproject.toml` | The Python packages that the project uses, and the settings of its tests |
 | `domains/` | Your code, in [one folder for each domain](#the-folder-of-a-domain) |
 | `dbt/` | dbt models, if you use dbt |
-| `phlo.toml` | The settings of your SQL models, if you use Phlo Transform |
+| `phlo.toml` | The settings of your SQL models, if you use phlo-transform |
 | `stencils/` | [Where the values are](../guides/load-excel-workbooks.md) in the Excel workbooks that you load, if you load any |
-| `contracts/` | Promises about tables that other people use. With Phlo Transform, [one file for each table](../guides/transform-with-phlo-transform.md#promise-a-models-columns). |
+| `contracts/` | Promises about tables that other people use. With phlo-transform, [one file for each table](../guides/transform-with-phlo-transform.md#promise-a-models-columns). |
 | `descriptions/` | [Who owns a table](../guides/govern-a-data-product.md#name-an-owner-in-observatory), [which domain it is in](../guides/govern-a-data-product.md#say-which-domain-a-table-is-in), [when it is late](../concepts/freshness-and-service-levels.md#how-phlo-does-it), and what tables and columns are when nothing else in the project says it: [one file for each table](../guides/ask-phlo.md#descriptions-without-a-model). [What jobs are called](../guides/ask-phlo.md#name-a-job), in `descriptions/jobs/` |
 | `access/` | Who may do what (`roles.yaml` and `policies.yaml`), once permissions are on, and [who sees which data](access-policies.md) (`tables/`) |
 | `data/` | Small files that the project reads, such as a sample CSV |
-| `plugins/` | Packages of your own that add to Phlo |
+| `plugins/` | Packages of your own that add to phlo |
 | `tests/` | The project's tests |
 | `README.md` | The next steps for the template you chose |
 | `AGENTS.md` | What a coding agent needs to know about the project |
 | `.env.example` | The names of the passwords that the services use, with no values. `phlo services init` makes the values. |
 
-Phlo finds every Python file below `domains/`. You do not need to list them anywhere.
+phlo finds every Python file below `domains/`. You do not need to list them anywhere.
 
 ### The folder of a domain
 
@@ -33,7 +33,7 @@ A domain is everything about one topic, such as sales. Its folder has a part for
 | In `domains/sales/` | What it is for |
 | --- | --- |
 | `ingest/` | Your loads, written in Python |
-| `transform/` | SQL models, if you use Phlo Transform. A folder in it, such as `gold/`, is the [schema](sql-models.md#where-a-model-lives) of the tables. |
+| `transform/` | SQL models, if you use phlo-transform. A folder in it, such as `gold/`, is the [schema](sql-models.md#where-a-model-lives) of the tables. |
 | `checks/` | [Checks](quality-checks.md) in Python, and SQL tests of your models |
 | `metrics/` | [Metrics](../guides/define-metrics.md) |
 | `reports/` | [Reports](../guides/write-reports.md) |
@@ -42,9 +42,9 @@ A domain is everything about one topic, such as sales. Its folder has a part for
 
 `ingest/` and `transform/` are the domain's pipeline. The rest is how you check and use its data. What several domains need goes in `domains/shared/`.
 
-Phlo sorts its lists by these domains, so a table loaded in `domains/sales/ingest/` is in the domain Sales. You can [say it differently](../guides/govern-a-data-product.md#say-which-domain-a-table-is-in) for one table.
+phlo sorts its lists by these domains, so a table loaded in `domains/sales/ingest/` is in the domain Sales. You can [say it differently](../guides/govern-a-data-product.md#say-which-domain-a-table-is-in) for one table.
 
-If your project keeps its code in `workflows/`, Phlo can move it for you. The first command shows what would change, and the second changes it:
+If your project keeps its code in `workflows/`, phlo can move it for you. The first command shows what would change, and the second changes it:
 
 ```bash
 uv run phlo migrate domains
@@ -55,16 +55,16 @@ It moves the files, and changes the imports, settings and commands that named th
 
 `uv.lock` appears the first time you run `uv run` or `uv add`. It records the exact version of every package, so put it in Git too.
 
-## Files that Phlo makes
+## Files that phlo makes
 
-`.phlo/` belongs to Phlo. `phlo services init` writes most of it from `phlo.yaml` and the packages you installed. Do not edit these files, because the next `phlo services init` can replace them. To change one, see [Change generated files](change-generated-files.md).
+`.phlo/` belongs to phlo. `phlo services init` writes most of it from `phlo.yaml` and the packages you installed. Do not edit these files, because the next `phlo services init` can replace them. To change one, see [Change generated files](change-generated-files.md).
 
 | In `.phlo/` | What it is |
 | --- | --- |
 | `docker-compose.yml` | The services that Docker runs |
 | `secrets/.env` | The passwords. **Never put this in Git.** |
 | `secrets.sops.env` | The passwords, encrypted, once you run `phlo secrets encrypt`. This one goes in Git. See [Manage secrets](../guides/manage-secrets.md). |
-| `overrides/` | Your additions to the generated files. Phlo keeps them. |
+| `overrides/` | Your additions to the generated files. phlo keeps them. |
 | `trino/`, `dagster/`, `minio/` and others | The files of each service |
 | `volumes/`, `state/`, `logs/`, `audit/` | Data and records that services write while they run |
 

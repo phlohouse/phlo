@@ -1,6 +1,6 @@
 # phlo-postgrest
 
-PostgREST API service for Phlo.
+PostgREST API service for phlo.
 
 ## Description
 
@@ -11,7 +11,7 @@ Automatically generates RESTful API from PostgreSQL schemas. Exposes published t
 ```bash
 uv add phlo-postgrest
 # or
-phlo plugin install postgrest
+phlo packages install postgrest
 ```
 
 ## Profile
@@ -35,7 +35,7 @@ This package is **fully auto-configured**:
 
 | Feature                 | How It Works                           |
 | ----------------------- | -------------------------------------- |
-| **Database Connection** | Auto-connects to Phlo's PostgreSQL     |
+| **Database Connection** | Auto-connects to phlo's PostgreSQL     |
 | **Schema Exposure**     | Exposes the published marts schema (`POSTGRES_MART_SCHEMA`, default `marts`) and `api` |
 | **Anonymous Role**      | A `NOLOGIN` `anon` role with read-only `SELECT` on published marts, including tables published later |
 | **New Tables**          | An event trigger in PostgreSQL tells PostgREST about each new, changed or dropped table |
@@ -69,11 +69,11 @@ grants on them.
 - To let a program read the views for `analyst` or `admin`, add a line
   `jwt-secret = "..."` with at least 32 characters to that copy. Keep the copy
   out of git then. PostgREST accepts a token (JWT) that is signed with this
-  secret and says `{"role": "analyst"}`. Phlo does not hand out such tokens:
+  secret and says `{"role": "analyst"}`. phlo does not hand out such tokens:
   your application or sign-in service makes them. The
   [PostgREST documentation](https://docs.postgrest.org/en/stable/references/auth.html)
   also shows how to use the keys of a sign-in service in place of a secret.
-- `phlo services init --auth` puts the whole API behind Phlo's sign-in page.
+- `phlo services init --auth` puts the whole API behind phlo's sign-in page.
 
 ## Usage
 

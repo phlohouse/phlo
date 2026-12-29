@@ -1,4 +1,4 @@
-"""Exercise consumer freshness promises on local Parquet with DuckDB and Phlo."""
+"""Exercise consumer freshness promises on local Parquet with DuckDB and phlo."""
 
 from __future__ import annotations
 

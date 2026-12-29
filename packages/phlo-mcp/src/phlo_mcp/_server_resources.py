@@ -44,7 +44,7 @@ def _register_introspection_resources(
         from phlo.cli.commands.commands import describe_commands
         from phlo.cli.main import cli
 
-        lines = ["# Phlo CLI", ""]
+        lines = ["# phlo CLI", ""]
         for command in describe_commands(cli):
             if command["command"].count(" ") == 1:
                 lines.append(f"- `{command['command']}` — {command['description']}")
@@ -175,7 +175,7 @@ def _register_resources(
         mime_type="application/json",
     )
     def runtime_operation_context(operation_id: str) -> dict[str, Any]:
-        """Read stable observability context for one Phlo operation."""
+        """Read stable observability context for one phlo operation."""
         return client.get_operation_context(operation_id)
 
     @mcp.resource(

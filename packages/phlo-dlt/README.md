@@ -1,6 +1,6 @@
 # phlo-dlt
 
-DLT (Data Load Tool) ingestion engine for Phlo.
+DLT (Data Load Tool) ingestion engine for phlo.
 
 ## Description
 
@@ -13,7 +13,7 @@ Schema validation is supplied by installed quality-provider capabilities such as
 ```bash
 uv add phlo-dlt
 # or
-phlo plugin install dlt
+phlo packages install dlt
 ```
 
 ## Configuration
@@ -21,8 +21,8 @@ phlo plugin install dlt
 | Variable                 | Default               | Description                |
 | ------------------------ | --------------------- | -------------------------- |
 | `ICEBERG_WAREHOUSE_PATH` | `s3://lake/warehouse` | Iceberg warehouse S3 path  |
-| `NESSIE_HOST`            | `nessie`              | Nessie catalog host        |
-| `NESSIE_PORT`            | `19120`               | Nessie catalog port        |
+| `NESSIE_HOST`            | `nessie`              | Nessie catalogue host        |
+| `NESSIE_PORT`            | `19120`               | Nessie catalogue port        |
 
 ## Auto-Configuration
 
@@ -33,12 +33,12 @@ This package is **fully auto-configured**:
 | **Asset Registration** | Ingestion assets published as capability specs via asset provider entry points |
 | **Lineage Events**     | Emits `ingestion.start`, `ingestion.end` events for lineage tracking |
 | **Schema Evolution**   | Automatically handles schema changes during ingestion                |
-| **Hook Integration**   | Events captured by alerting, metrics, and OpenMetadata plugins       |
+| **Hook Integration**   | Events captured by alerting, metrics, and OpenMetadata packages      |
 
 ### Event Flow
 
 ```
-@phlo_ingestion → IngestionEventEmitter → HookBus → [Alerting, Metrics, Lineage plugins]
+@phlo_ingestion → IngestionEventEmitter → HookBus → [Alerting, Metrics, Lineage]
 ```
 
 ## Usage

@@ -78,9 +78,9 @@ def plan_try(assets: Iterable[AssetSpec], *names: str) -> TryPlan:
     for model in models:
         if not supports_private_run(model):
             raise PhloConfigError(
-                message=f"{model.key} cannot run on a private copy of the lake",
+                message=f"{model.key} cannot run on a private copy of the lakehouse",
                 suggestions=[
-                    "Try a model that is built from tables already in the lake",
+                    "Try a model that is built from tables already in the lakehouse",
                     "Nothing was run, and the live tables were not touched",
                 ],
             )

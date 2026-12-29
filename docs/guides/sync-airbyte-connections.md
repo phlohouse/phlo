@@ -1,14 +1,14 @@
 # Sync Airbyte connections
 
-Airbyte copies data from hundreds of services and databases into a destination you choose. If you use it, Phlo can start its syncs and run your models when they finish. A sync that fails in Airbyte shows up as a failed run in Phlo.
+Airbyte copies data from hundreds of services and databases into a destination you choose. If you use it, phlo can start its syncs and run your models when they finish. A sync that fails in Airbyte shows up as a failed run in phlo.
 
-Phlo does not install Airbyte. Use Airbyte Cloud, or run Airbyte yourself. You still set up connections, passwords and destinations in Airbyte, and Phlo never changes a connection.
+phlo does not install Airbyte. Use Airbyte Cloud, or run Airbyte yourself. You still set up connections, passwords and destinations in Airbyte, and phlo never changes a connection.
 
 ## Before you start
 
 - Airbyte, with at least one working connection. To run it on your machine, install Airbyte's [abctl](https://docs.airbyte.com/platform/using-airbyte/getting-started/oss-quickstart) tool and run `abctl local install`. Airbyte is then at `http://localhost:8000`.
 - A client id and secret for Airbyte's API. In Airbyte Cloud, create an application under **Settings → Applications**. With `abctl`, run `abctl local credentials`.
-- A Phlo project with its services running.
+- A phlo project with its services running.
 
 Add Airbyte to the project and store the id and secret. The `secrets set` commands ask for each value without showing it:
 
@@ -18,11 +18,11 @@ uv run phlo secrets set AIRBYTE_CLIENT_ID
 uv run phlo secrets set AIRBYTE_CLIENT_SECRET
 ```
 
-## 1. Tell Phlo where Airbyte is
+## 1. Tell phlo where Airbyte is
 
 With Airbyte Cloud, skip to the commands at the end of this step.
 
-If Airbyte runs on your machine, add its address to `.phlo/overrides/.env`. Phlo loads data from inside a container, where `localhost` means the container itself, so use this name for your machine instead:
+If Airbyte runs on your machine, add its address to `.phlo/overrides/.env`. phlo loads data from inside a container, where `localhost` means the container itself, so use this name for your machine instead:
 
 ```bash
 AIRBYTE_API_URL=http://host.docker.internal:8000/api/public/v1
@@ -40,7 +40,7 @@ services:
     extra_hosts: ["host.docker.internal:host-gateway"]
 ```
 
-Apply the settings, then check that Phlo can sign in and see your connections:
+Apply the settings, then check that phlo can sign in and see your connections:
 
 ```bash
 uv run phlo services start
@@ -50,11 +50,11 @@ uv run phlo airbyte connections
 
 ## 2. Write the data into your lakehouse
 
-To query the data from Phlo, Airbyte has to write it where your project keeps its tables. In Airbyte, create an **S3 Data Lake** destination with these settings:
+To query the data from phlo, Airbyte has to write it where your project keeps its tables. In Airbyte, create an **S3 Data Lake** destination with these settings:
 
 | Setting | Value |
 | --- | --- |
-| Catalog type | Nessie |
+| Catalogue type | Nessie |
 | Nessie server URI | `http://nessie:19120/api/v2` |
 | S3 endpoint | `http://minio:9000` |
 | Bucket | `lake` |
@@ -85,13 +85,13 @@ phlo.ingest.airbyte(
 )
 ```
 
-`phlo airbyte connections` shows the id. Phlo names the asset `airbyte/crm`, from `group` and `name`. Run it once:
+`phlo airbyte connections` shows the id. phlo names the asset `airbyte/crm`, from `group` and `name`. Run it once:
 
 ```bash
 uv run phlo run --select airbyte/crm
 ```
 
-In Airbyte, set the connection's schedule to manual. Otherwise Airbyte keeps syncing on its own as well. If the connection is already syncing when a run starts, Phlo waits for that sync instead of starting another.
+In Airbyte, set the connection's schedule to manual. Otherwise Airbyte keeps syncing on its own as well. If the connection is already syncing when a run starts, phlo waits for that sync instead of starting another.
 
 ## What fails a run
 
@@ -99,7 +99,7 @@ In Airbyte, set the connection's schedule to manual. Otherwise Airbyte keeps syn
 - The sync ends failed or cancelled, or Airbyte reports a job state phlo does not know.
 - The sync does not finish within `max_runtime_seconds` (default one hour).
 
-Airbyte writes straight to its destination, so the rows never pass through Phlo. That is why `pii=`, `on_schema_change=` and `approve=` are refused here. `retention=` works, for the tables you list.
+Airbyte writes straight to its destination, so the rows never pass through phlo. That is why `pii=`, `on_schema_change=` and `approve=` are refused here. `retention=` works, for the tables you list.
 
 ## Settings
 

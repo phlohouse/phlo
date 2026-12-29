@@ -1,6 +1,6 @@
 # Secure the stack
 
-A new Phlo project is set up for one person on one machine: only that machine can reach it, and there is no sign-in. Before other people use it, turn on what you need from this guide. Everything here is optional, and each part works on its own.
+A new phlo project is set up for one person on one machine: only that machine can reach it, and there is no sign-in. Before other people use it, turn on what you need from this guide. Everything here is optional, and each part works on its own.
 
 | You want to | Go to |
 | --- | --- |
@@ -13,7 +13,7 @@ A new Phlo project is set up for one person on one machine: only that machine ca
 | Decide who may do what in Observatory | [Decide who may do what](#decide-who-may-do-what) |
 | Let other machines reach the services | [Open it to other machines](#open-it-to-other-machines) |
 
-Phlo generates every password for you and keeps it out of `phlo.yaml` and git. See [Manage secrets](manage-secrets.md) to read, change or encrypt them.
+phlo generates every password for you and keeps it out of `phlo.yaml` and git. See [Manage secrets](manage-secrets.md) to read, change or encrypt them.
 
 ## Check what is off
 
@@ -52,7 +52,7 @@ uv run phlo services start
 
 Observatory, the API, Dagster and the MinIO console now ask you to sign in. So do PostgREST, Hasura, pgweb, Grafana and Prometheus, if you added them. To begin with there is one account. [Set up Observatory locally](set-up-observatory-locally.md#require-sign-in) shows how to use it.
 
-Whoever opens pgweb can also change Phlo's own records. To let it only read, set `PGWEB_READ_ONLY: "true"` under `env` in `phlo.yaml`.
+Whoever opens pgweb can also change phlo's own records. To let it only read, set `PGWEB_READ_ONLY: "true"` under `env` in `phlo.yaml`.
 
 This needs containers. If your puddle runs without them, [share it through Tailscale](share-a-puddle.md) instead.
 
@@ -105,7 +105,7 @@ uv run phlo services init --query-auth
 uv run phlo services restart
 ```
 
-This also encrypts traffic, because Trino accepts passwords only over an encrypted connection. Phlo makes an account for each service, and one for you called `admin`. This prints its password:
+This also encrypts traffic, because Trino accepts passwords only over an encrypted connection. phlo makes an account for each service, and one for you called `admin`. This prints its password:
 
 ```bash
 uv run phlo secrets get TRINO_ADMIN_PASSWORD
@@ -164,7 +164,7 @@ uv run phlo services init --tls --force
 uv run phlo services start
 ```
 
-PostgreSQL, MinIO, Nessie and Trino then use encrypted connections, with certificates that Phlo makes for you in `.phlo/certs/`. The Phlo API and Observatory still use plain HTTP, and so do some optional services. The [full list](../reference/security-details.md#encrypted-traffic) is in the reference.
+PostgreSQL, MinIO, Nessie and Trino then use encrypted connections, with certificates that phlo makes for you in `.phlo/certs/`. The phlo API and Observatory still use plain HTTP, and so do some optional services. The [full list](../reference/security-details.md#encrypted-traffic) is in the reference.
 
 A program on your machine has to trust these certificates before it can connect. `phlo` does so already. For other programs, point them at `.phlo/certs/ca.crt`:
 
@@ -191,7 +191,7 @@ access_policies:
     row_filter: "region = 'EU'"
 ```
 
-If you do not know which columns to hide, ask Phlo. `uv run phlo authz personal-data`, or the page **Personal data** in Observatory, lists columns that [look like personal data](../reference/access-policies.md#find-personal-data) and that everyone can read. You decide about each.
+If you do not know which columns to hide, ask phlo. `uv run phlo authz personal-data`, or the page **Personal data** in Observatory, lists columns that [look like personal data](../reference/access-policies.md#find-personal-data) and that everyone can read. You decide about each.
 
 On a lake, this one lets the Trino user `consumer_a` see only the tables listed. Tables you add later stay hidden from them:
 
@@ -208,7 +208,7 @@ To check the result, open a table in Observatory and choose **Who can see it**. 
 
 ## Decide who may do what
 
-These rules cover actions in Observatory and the API, such as starting a load or approving data. Phlo writes them into two files when the project gets Observatory:
+These rules cover actions in Observatory and the API, such as starting a load or approving data. phlo writes them into two files when the project gets Observatory:
 
 - `access/roles.yaml` says who has which role.
 - `access/policies.yaml` says what each role may do.
@@ -255,9 +255,9 @@ For a server that people depend on, use [Run in production](run-in-production.md
 uv run phlo services preflight --production
 ```
 
-## What Phlo does not do
+## What phlo does not do
 
-You look after the firewall, HTTPS for visitors, your company's sign-in service, and how long logs are kept. Superset, OpenMetadata and ClickStack have their own accounts, so Phlo's rules do not tell their users apart. Rules for the user `superset` hold for [everyone in Superset](../reference/access-policies.md#superset).
+You look after the firewall, HTTPS for visitors, your company's sign-in service, and how long logs are kept. Superset, OpenMetadata and ClickStack have their own accounts, so phlo's rules do not tell their users apart. Rules for the user `superset` hold for [everyone in Superset](../reference/access-policies.md#superset).
 
 ## Related
 

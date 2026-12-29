@@ -1,4 +1,4 @@
-"""Tests the OpenMetadata catalog contribution to the pipeline wizard.
+"""Tests the OpenMetadata catalogue contribution to the pipeline wizard.
 
 Pins the publish-stage wizard payload: id, package, APPLY mode, and field set.
 """

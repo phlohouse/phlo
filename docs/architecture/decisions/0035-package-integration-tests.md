@@ -6,7 +6,7 @@ Superseded (2026-11-20) by [ADR 0064](0064-ci-contracts-and-required-lanes.md). 
 
 ## Context
 
-Phlo packages are split across service plugins and library integrations. The recent plugin refactor
+phlo packages are split across service plugins and library integrations. The recent plugin refactor
 left integration test coverage uneven: some packages had no integration tests, while others were
 tested only when specific services happened to be running. This made it difficult to verify that
 all packages work after refactors, and caused integration runs to skip large portions of the

@@ -8,7 +8,7 @@ from phlo.exceptions import PhloConfigError
 
 
 def refuse_direct_writes(asset: AssetSpec, policy: str) -> None:
-    """Refuse ``policy`` for an asset whose engine writes to the destination without Phlo."""
+    """Refuse ``policy`` for an asset whose engine writes to the destination without phlo."""
     from phlo.plugins.base.ingestion_provider import IngestionProviderPlugin
     from phlo.plugins.discovery._plugin_loading import discover_plugins
     from phlo.plugins.discovery.registry import get_global_registry

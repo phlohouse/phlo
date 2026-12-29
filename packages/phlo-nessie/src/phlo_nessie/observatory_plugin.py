@@ -1,7 +1,7 @@
 """Observatory extension for Nessie branches UI.
 
 This module provides an Observatory UI extension that adds a "Branches" view
-to the Phlo observatory interface, allowing users to browse and manage Nessie
+to the phlo observatory interface, allowing users to browse and manage Nessie
 branches through a web UI.
 
 The extension serves static assets from the package and registers navigation
@@ -43,7 +43,7 @@ class NessieObservatoryExtension(ObservatoryExtensionPlugin):
             name="nessie",
             version=VERSION,
             plugin_api=">=1.0,<2",
-            description="Observatory UI extension for Nessie branches",
+            description="Adds Nessie's branches to Observatory",
         )
 
     @property

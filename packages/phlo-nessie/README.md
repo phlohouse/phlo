@@ -1,6 +1,6 @@
 # phlo-nessie
 
-Nessie Git-like catalog for Phlo.
+Nessie Git-like catalogue for phlo.
 
 ## Description
 
@@ -11,7 +11,7 @@ Nessie provides Git-like version control for Iceberg tables. Enables branching, 
 ```bash
 uv add phlo-nessie
 # or
-phlo plugin install nessie
+phlo packages install nessie
 
 # Nessie plus the Trino catalog adapter
 uv add 'phlo-nessie[trino]'
@@ -34,7 +34,7 @@ Works out-of-the-box with sensible defaults:
 | **Branch Init**      | Auto-creates `main` and `dev` branches via post_start hook |
 | **Metrics Labels**   | Exposes Quarkus metrics at `/q/metrics`                    |
 | **Postgres Storage** | Uses PostgreSQL for version store (default backend)        |
-| **Catalog Plugins**  | `phlo-nessie[trino]` registers `iceberg` and `iceberg_dev` Trino catalogs |
+| **Catalogue Plugins**  | `phlo-nessie[trino]` registers `iceberg` and `iceberg_dev` Trino catalogues |
 
 ### Post-Start Hook
 

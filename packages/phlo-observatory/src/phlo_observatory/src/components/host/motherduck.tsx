@@ -1,4 +1,4 @@
-/** Keeping the lake's catalogue in MotherDuck, and bringing it back. */
+/** Keeping the lakehouse's catalogue in MotherDuck, and bringing it back. */
 import * as React from 'react'
 import { HostChangeDialog } from '@/components/host/change-dialog'
 import { CheckLine } from '@/components/ui/checkbox'

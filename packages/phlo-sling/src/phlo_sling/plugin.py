@@ -1,12 +1,12 @@
 """Sling service and ingestion plugins.
 
 This module provides plugin implementations that integrate Sling replication
-capabilities into the Phlo plugin system. It exposes both an AssetProviderPlugin
+capabilities into the phlo plugin system. It exposes both an AssetProviderPlugin
 for discovering Sling-backed assets and an IngestionProviderPlugin for handling
 Sling-based data ingestion.
 
 Classes:
-    SlingAssetProvider: Provides Sling replication assets to the Phlo runtime.
+    SlingAssetProvider: Provides Sling replication assets to the phlo runtime.
     SlingIngestionProvider: Provides Sling-based ingestion capabilities.
 Loaded through the phlo plugin entry-point mechanism at startup rather than imported directly.
 Contributes Sling asset and ingestion providers plus wizard pipelines via phlo.capabilities.specs.
@@ -54,7 +54,7 @@ def get_pipeline_wizard_contributions() -> list[PipelineWizardContribution]:
             package="phlo-sling",
             stage="source",
             label="Sling replication",
-            description="Replicate database or file streams into a managed Phlo table.",
+            description="Replicate database or file streams into a managed phlo table.",
             required_capabilities=["table_store"],
             fields=[
                 PipelineWizardField(
@@ -117,14 +117,14 @@ def get_pipeline_wizard_contributions() -> list[PipelineWizardContribution]:
 
 
 class SlingAssetProvider(AssetProviderPlugin):
-    """Provide Sling-defined replication assets and checks to Phlo.
+    """Provide Sling-defined replication assets and checks to phlo.
 
     This plugin class discovers and exposes Sling replication assets registered
-    via decorators to the Phlo orchestration runtime. It manages the lifecycle
+    via decorators to the phlo orchestration runtime. It manages the lifecycle
     of Sling asset registrations.
 
     Example:
-        The plugin is automatically discovered by the Phlo plugin system::
+        The plugin is automatically discovered by the phlo plugin system::
 
             # No manual registration needed - discovered via entry points
             assets = SlingAssetProvider().get_assets()
@@ -138,7 +138,7 @@ class SlingAssetProvider(AssetProviderPlugin):
             name="sling",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="Sling-based replication engine for Phlo",
+            description="Sling-based replication engine for phlo",
         )
 
     def get_assets(self) -> Iterable[AssetSpec]:
@@ -192,10 +192,10 @@ class SlingResourceProvider(ResourceProviderPlugin):
 
 
 class SlingIngestionProvider(IngestionProviderPlugin):
-    """Sling-based ingestion provider for Phlo.
+    """Sling-based ingestion provider for phlo.
 
     This plugin class exposes Sling replication as an ingestion mechanism
-    within the Phlo platform. It provides the decorator and asset retrieval
+    within the phlo platform. It provides the decorator and asset retrieval
     functions needed to define and execute Sling-based data replication.
 
     Example:
@@ -220,7 +220,7 @@ class SlingIngestionProvider(IngestionProviderPlugin):
 
     @property
     def ingestion_support(self) -> IngestionSupport:
-        """Sling stages parquet that Phlo reads, transforms and commits."""
+        """Sling stages parquet that phlo reads, transforms and commits."""
         return SLING_INGESTION_SUPPORT
 
     def get_decorator(self) -> Callable:

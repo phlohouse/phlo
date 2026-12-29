@@ -9,7 +9,7 @@
   [#1033](https://github.com/phlohouse/phlo/pull/1033) (merged 2026-09-25);
   issue [#996](https://github.com/phlohouse/phlo/issues/996) and
   [#1106](https://github.com/phlohouse/phlo/pull/1106) (merged 2026-10-11)
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 Amended (2026-11-20): a before-and-after complexity table in a refactor pull
 request is guidance, not a requirement. The gate, the shrinking baseline and
@@ -17,7 +17,7 @@ tests-first refactoring are unchanged.
 
 ## Context
 
-Before September 2026 Phlo had no complexity threshold. Ruff's `select` did
+Before September 2026 phlo had no complexity threshold. Ruff's `select` did
 not include `C90`, and the Observatory ESLint configuration had no `complexity`
 rule. The 2026-09-24 audit (#996, #1001) measured 78 Python production
 functions above 15 with Ruff's McCabe count, 209 with radon or py-cyclo (which

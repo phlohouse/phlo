@@ -10,7 +10,7 @@ dependencies = [
     "phlo>=0.20.0,<0.21",
     "requests>=2.32.5",
 ]
-description = "OpenMetadata integration for Phlo"
+description = "OpenMetadata integration for phlo"
 name = "phlo-openmetadata"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -19,7 +19,7 @@ version = "0.17.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.cli"]
 openmetadata = "phlo_openmetadata.cli_plugin:OpenMetadataCliPlugin"
@@ -50,7 +50,7 @@ trino = ["phlo-trino>=0.1.0"]
 
 [project.readme]
 content-type = "text/plain"
-text = "OpenMetadata integration for Phlo."
+text = "OpenMetadata integration for phlo."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

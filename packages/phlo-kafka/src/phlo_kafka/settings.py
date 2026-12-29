@@ -29,7 +29,7 @@ def _project_file(setting: str, value: str) -> str:
 
 
 class KafkaSettings(BaseConfig):
-    """Settings for the Phlo Kafka service and consumer assets."""
+    """Settings for the phlo Kafka service and consumer assets."""
 
     kafka_host: str = Field(default="kafka", description="Kafka broker host")
     # KAFKA_PORT is the host-published port, which the generated env file sets
@@ -65,7 +65,7 @@ class KafkaSettings(BaseConfig):
         description="File with the certificate authority of a broker that has its own",
     )
     kafka_ssl_certificate_location: str = Field(
-        default="", description="File with the certificate that Phlo shows the broker"
+        default="", description="File with the certificate that phlo shows the broker"
     )
     kafka_ssl_key_location: str = Field(
         default="", description="File with the private key of that certificate"

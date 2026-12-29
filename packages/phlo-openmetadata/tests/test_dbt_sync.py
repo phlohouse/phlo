@@ -1,7 +1,7 @@
 """Tests for the dbt manifest parser and OpenMetadata syncer.
 
-Covers load failure semantics (missing manifest raises, missing catalog is
-treated as empty), table extraction merging catalog column types into
+Covers load failure semantics (missing manifest raises, missing catalogue is
+treated as empty), table extraction merging catalogue column types into
 manifest-documented columns, tag and freshness propagation, and sync
 statistics including per-model filtering.
 """
@@ -63,7 +63,7 @@ def sample_manifest():
 
 @pytest.fixture
 def sample_catalog():
-    """Sample dbt catalog for testing."""
+    """Sample dbt catalogue for testing."""
     return {
         "nodes": {
             "model.my_project.stg_glucose_entries": {
@@ -108,7 +108,7 @@ def manifest_file(sample_manifest):
 
 @pytest.fixture
 def catalog_file(sample_catalog):
-    """Create temporary catalog file."""
+    """Create temporary catalogue file."""
     with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
         json.dump(sample_catalog, f)
         path = f.name
@@ -141,7 +141,7 @@ class TestDbtManifestParser:
         assert parser.catalog is None
 
     def test_parser_initialization_without_catalog(self, manifest_file):
-        """Test a manifest-only parser reports no catalog path."""
+        """Test a manifest-only parser reports no catalogue path."""
         parser = DbtManifestParser(manifest_file)
 
         assert parser.manifest_path == Path(manifest_file)
@@ -176,7 +176,7 @@ class TestDbtManifestParser:
             Path(path).unlink()
 
     def test_load_catalog(self, manifest_file, catalog_file, sample_catalog):
-        """Test loading catalog."""
+        """Test loading catalogue."""
         parser = DbtManifestParser(manifest_file, catalog_file)
         catalog = parser.load_catalog()
 
@@ -184,7 +184,7 @@ class TestDbtManifestParser:
         assert parser.catalog == sample_catalog
 
     def test_load_catalog_not_found(self, manifest_file):
-        """Test loading non-existent catalog."""
+        """Test loading non-existent catalogue."""
         parser = DbtManifestParser(manifest_file, "/nonexistent/catalog.json")
         catalog = parser.load_catalog()
 
@@ -210,7 +210,7 @@ class TestDbtManifestParser:
         assert columns["timestamp"]["type"] == "TIMESTAMP"
 
     def test_get_model_columns_not_in_catalog(self, manifest_file, catalog_file):
-        """Test getting columns for model not in catalog."""
+        """Test getting columns for model not in catalogue."""
         parser = DbtManifestParser(manifest_file, catalog_file)
         columns = parser.get_model_columns("nonexistent_model", "bronze")
 
@@ -250,7 +250,7 @@ class TestDbtManifestParser:
     def test_extract_openmetadata_table_with_columns_info(
         self, manifest_file, sample_manifest, sample_catalog
     ):
-        """Test extracting table with column info from catalog."""
+        """Test extracting table with column info from catalogue."""
         parser = DbtManifestParser(manifest_file)
         model = sample_manifest["nodes"]["model.my_project.stg_glucose_entries"]
         columns_info = sample_catalog["nodes"]["model.my_project.stg_glucose_entries"]["columns"]

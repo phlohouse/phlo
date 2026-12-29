@@ -1,4 +1,4 @@
-"""Structured logging configuration for Phlo.
+"""Structured logging configuration for phlo.
 
 This module provides centralized logging infrastructure with structured output
 via structlog. It configures both standard library logging and structlog for
@@ -308,7 +308,7 @@ def get_bound_correlation_context() -> HookCorrelation:
     """Return current correlation, including a valid optional OTel context.
 
     OTel remains an optional projection: importing it or reading an invalid
-    non-recording span must not change normal Phlo logging or hook delivery.
+    non-recording span must not change normal phlo logging or hook delivery.
     """
     from phlo import telemetry
 
@@ -354,7 +354,7 @@ class LogRouterHandler(logging.Handler):
         """Initialize a router handler for hook-bus log forwarding with the
         given default service name and minimum accepted level. Records below
         ``observe_level`` (default: ``level``) reach the hook bus's log
-        destinations but are not emitted as Phlo telemetry events.
+        destinations but are not emitted as phlo telemetry events.
         """
         super().__init__(level=level)
         self._service_name = service_name
@@ -566,7 +566,7 @@ def _build_file_handler(
     if path is None:
         return None
     if not Path(template).is_absolute() and not _is_project_root(_log_base_path()):
-        # Outside a Phlo project (`phlo --help` in a home folder, `phlo init`
+        # Outside a phlo project (`phlo --help` in a home folder, `phlo init`
         # before the project exists) a relative log path would litter the
         # current directory with `.phlo/logs`.
         return None
@@ -699,14 +699,14 @@ def _coerce_log_level(level: str) -> int:
 
 
 def _mark_phlo_handler(handler: logging.Handler) -> None:
-    """Mark a handler as managed by Phlo logging setup so later reconfiguration
+    """Mark a handler as managed by phlo logging setup so later reconfiguration
     can find and detach it.
     """
     setattr(handler, "_phlo_handler", True)  # noqa: B010
 
 
 def _remove_phlo_handlers(root: logging.Logger) -> None:
-    """Remove handlers previously attached by Phlo from a logger, identified by
+    """Remove handlers previously attached by phlo from a logger, identified by
     their management marker.
     """
     for handler in list(root.handlers):

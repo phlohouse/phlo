@@ -1,4 +1,4 @@
-"""Hook event system for Phlo plugins.
+"""Hook event system for phlo plugins.
 
 Plugins emit events during lifecycle stages (ingestion, transformation, quality
 checks) and other plugins register handlers on the shared hook bus to react to them.

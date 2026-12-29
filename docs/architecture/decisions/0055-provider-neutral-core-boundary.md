@@ -9,7 +9,7 @@
   [#709](https://github.com/phlohouse/phlo/pull/709) (2026-08-19); issue
   [#994](https://github.com/phlohouse/phlo/issues/994) and
   [#1036](https://github.com/phlohouse/phlo/pull/1036) (2026-09-25)
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 

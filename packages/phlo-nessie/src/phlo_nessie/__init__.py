@@ -1,8 +1,8 @@
 """Nessie service plugin package.
 
-This package provides integration with Apache Nessie, a Git-like catalog for
+This package provides integration with Apache Nessie, a Git-like catalogue for
 Iceberg tables. It includes service management, resource providers, branch
-management, and CLI commands for the Nessie catalog backend.
+management, and CLI commands for the Nessie catalogue backend.
 
 Example:
     >>> from phlo_nessie import NessieServicePlugin, NessieResource

@@ -19,7 +19,7 @@ dependencies = [
     "dlt>=1.34.0",
     "requests>=2.32.5",
 ]
-description = "Testing utilities for Phlo"
+description = "Testing utilities for phlo"
 name = "phlo-testing"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -28,7 +28,7 @@ version = "0.18.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.optional-dependencies]
 dbt = ["phlo-dbt>=0.1.0"]
@@ -44,7 +44,7 @@ warehouses = ["databricks-sql-connector>=4.0", "thrift>=0.16.0"]
 
 [project.readme]
 content-type = "text/plain"
-text = "Testing utilities for Phlo."
+text = "Testing utilities for phlo."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

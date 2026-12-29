@@ -4,7 +4,7 @@
 
 Accepted (2026-12-05). Amended by [ADR 0158](0158-change-data-and-access-with-sql.md): SQL that changes tables takes a path of its own.
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Builds on ADR 0082 (declared capabilities, not engine names).
 
 ## Context

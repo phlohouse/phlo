@@ -1,4 +1,4 @@
-"""Start command for Phlo infrastructure services.
+"""Start command for the project's services.
 
 Builds a preflight plan (requested services, profiles, host ports, required
 env) and fails before touching the container backend if anything is missing.
@@ -677,7 +677,7 @@ def _run_production_preflight(plan: StartPreflightPlan, *, allow_unready: bool =
         click.echo(f"WARNING: {check.id.value}: {check.message}", err=True)
 
 
-@click.command("start", help="Start Phlo infrastructure services.")
+@click.command("start", help="Start the project's services.")
 @click.option(
     "-d",
     "--detach/--no-detach",
@@ -759,7 +759,7 @@ def start_cmd(
     allow_compose_layers: bool = False,
     ready_timeout: float | None = None,
 ):
-    """Start Phlo infrastructure services.
+    """Start the project's services.
 
     Examples:
         phlo services start
@@ -1221,7 +1221,7 @@ def _wait_and_report_start(
     _start_beside(started_services)
 
     click.echo("")
-    click.echo("Phlo infrastructure started.")
+    click.echo("The project's services started.")
     if started_services:
         click.echo(f"Services running: {', '.join(sorted(started_services))}")
     logger.info(
@@ -1393,4 +1393,4 @@ def _announce_start(services: Sequence[str], project_name: str, native: bool) ->
         click.echo(f"Starting services: {', '.join(services)}...")
         return
     note = " (native dev services enabled)" if native else ""
-    click.echo(f"Starting {project_name} infrastructure{note}...")
+    click.echo(f"Starting the services of {project_name}{note}...")

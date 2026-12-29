@@ -284,7 +284,7 @@ def cleanup_orphan_files(
     """Plan orphan-file cleanup, and delete exactly the confirmed candidates.
 
     Dry-run mode reports files under each table that no live table state
-    reaches (across catalog references when the catalog keeps them). Execute
+    reaches (across catalogue references when the catalogue keeps them). Execute
     mode deletes exactly the candidates of the plan the confirmation token
     names, through the table store. Per-table failures are logged as warnings.
 

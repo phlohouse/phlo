@@ -163,13 +163,13 @@ class EmailAlertDestination(AlertDestination):
             ...     asset_name="test_asset"
             ... )
             >>> text = dest._build_text(alert)
-            >>> "Phlo Alert Notification" in text
+            >>> "phlo alert notification" in text
             True
             >>> "Asset: test_asset" in text
             True
         """
         content = f"""
-Phlo Alert Notification
+phlo alert notification
 =======================
 
 Title: {alert.title}

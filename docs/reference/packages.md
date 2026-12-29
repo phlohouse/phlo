@@ -1,6 +1,6 @@
 # Packages
 
-Phlo is made of packages, and a project installs only the ones it needs. This page says what each one is for and how to add it.
+phlo is made of packages, and a project installs only the ones it needs. This page says what each one is for and how to add it.
 
 - **How much you can rely on a package** is on [Package support](package-support.md). That page also says which ones `phlo init` installs for you.
 - **Its settings** are in [All settings](settings.md), and **its ports** in [Services and ports](service-topology.md).
@@ -36,8 +36,8 @@ Choose one. See [Orchestration](../concepts/orchestration.md).
 | Package | What it does | Guide |
 | --- | --- | --- |
 | [`phlo-dagster`](../../packages/phlo-dagster/README.md) | Dagster, with its own web pages. A lake uses it. | |
-| [`phlo-dbos`](../../packages/phlo-dbos/README.md) | Runs everything in Phlo's own processes. A puddle and a pond use it. | [Run Phlo on DBOS](../guides/run-phlo-on-dbos.md) |
-| [`phlo-airflow`](../../packages/phlo-airflow/README.md) | Apache Airflow, the project's own or one you already run. | [Run Phlo on Airflow](../guides/run-phlo-on-airflow.md) |
+| [`phlo-dbos`](../../packages/phlo-dbos/README.md) | Runs everything in phlo's own processes. A puddle and a pond use it. | [Run phlo on DBOS](../guides/run-phlo-on-dbos.md) |
+| [`phlo-airflow`](../../packages/phlo-airflow/README.md) | Apache Airflow, the project's own or one you already run. | [Run phlo on Airflow](../guides/run-phlo-on-airflow.md) |
 
 ## Load data
 
@@ -56,7 +56,7 @@ Choose one. See [Orchestration](../concepts/orchestration.md).
 | Package | What it does | Guide |
 | --- | --- | --- |
 | [`phlo-dbt`](../../packages/phlo-dbt/README.md) | Runs dbt models. | [Transform with dbt](../guides/transform-with-dbt.md) |
-| [`phlo-transform`](../../packages/phlo-transform/README.md) | Runs SQL models with Phlo's own engine. | [Transform with Phlo Transform](../guides/transform-with-phlo-transform.md) |
+| [`phlo-transform`](../../packages/phlo-transform/README.md) | Runs SQL models with phlo's own engine. | [Transform with phlo-transform](../guides/transform-with-phlo-transform.md) |
 | [`phlo-pandera`](../../packages/phlo-pandera/README.md) | Checks tables. | [Add quality checks](../guides/add-quality-checks.md) |
 
 ## Store tables
@@ -92,7 +92,7 @@ The files of a lake or a pond need an *object store*. Without one of the last th
 | Package | What it does |
 | --- | --- |
 | [`phlo-trino`](../../packages/phlo-trino/README.md) | Trino. A lake uses it. |
-| [`phlo-duckdb`](../../packages/phlo-duckdb/README.md) | DuckDB, inside Phlo's own process. A puddle and a pond use it. |
+| [`phlo-duckdb`](../../packages/phlo-duckdb/README.md) | DuckDB, inside phlo's own process. A puddle and a pond use it. |
 | [`phlo-snowflake`](../../packages/phlo-snowflake/README.md) | Runs the project's queries and models in Snowflake. Also connects to it as a source or destination. |
 | [`phlo-bigquery`](../../packages/phlo-bigquery/README.md) | Connects to BigQuery as a source or destination. |
 | [`phlo-databricks`](../../packages/phlo-databricks/README.md) | Connects to Databricks as a source or destination. |
@@ -119,7 +119,7 @@ The files of a lake or a pond need an *object store*. Without one of the last th
 | [`phlo-pgweb`](../../packages/phlo-pgweb/README.md) | A web page to look into PostgreSQL. It can be set to only read. | |
 | [`phlo-lineage`](../../packages/phlo-lineage/README.md) | Records which table was made from which. | [See what a table is built from](../guides/see-what-a-table-is-built-from.md) |
 | [`phlo-openmetadata`](../../packages/phlo-openmetadata/README.md) | Sends descriptions of tables to OpenMetadata. | [Fill a data catalogue](../guides/fill-a-data-catalogue.md) |
-| [`phlo-catalog-plugin`](../../packages/phlo-catalog-plugin/README.md) | Sends descriptions of tables to Phlo Catalog. | [Fill a data catalogue](../guides/fill-a-data-catalogue.md) |
+| [`phlo-catalog-plugin`](../../packages/phlo-catalog-plugin/README.md) | Sends descriptions of tables to phlo-catalog. | [Fill a data catalogue](../guides/fill-a-data-catalogue.md) |
 
 ## Keep it safe
 
@@ -129,13 +129,13 @@ The files of a lake or a pond need an *object store*. Without one of the last th
 | [`phlo-traefik`](../../packages/phlo-traefik/README.md) | One address for all web pages, with names instead of ports. | [Sign-in and permissions](auth-and-access.md#sign-in-with-your-companys-account) |
 | [`phlo-openbao`](../../packages/phlo-openbao/README.md) | Keeps passwords in OpenBao or Vault. | [Manage secrets](../guides/manage-secrets.md) |
 
-## For developers of Phlo
+## For developers of phlo
 
 Do not use these in production.
 
 | Package | What it does |
 | --- | --- |
-| [`phlo-testing`](../../packages/phlo-testing/README.md) | Helpers for the tests of Phlo's own packages. |
+| [`phlo-testing`](../../packages/phlo-testing/README.md) | Helpers for the tests of phlo's own packages. |
 | [`phlo-observatory-example`](../../packages/phlo-observatory-example/README.md) | An example package. |
 
 ## Durable run-report support boundary

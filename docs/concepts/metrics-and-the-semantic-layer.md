@@ -45,7 +45,7 @@ A gold table with revenue per day and region answers exactly that. For revenue p
 
 A metric can be grouped by any of its dimensions, so you do not have to predict the question. Use both: gold tables for clean facts, and metrics on top for the rules.
 
-## How Phlo does it
+## How phlo does it
 
 You describe metrics in files in the `metrics/` folder of a domain, in the same format that dbt uses:
 

@@ -335,7 +335,7 @@ function CatalogPanel({
   if (engine.catalog_browser) return <CatalogBrowser {...browser} />
   return (
     <p className="p-3 text-[13px] text-text-2">
-      The catalog browser does not read {engine.label ?? 'this query engine'}{' '}
+      The catalogue browser does not read {engine.label ?? 'this query engine'}{' '}
       yet. SQL cells still run on it: write the query by hand.
     </p>
   )

@@ -7,7 +7,7 @@ lineage and is built again when they change. A table that no dbt source declares
 a source of its own next to the model. Nothing is overwritten: an
 existing model of the same name is a conflict.
 
-This module imports only sqlglot and PyYAML, never dbt itself, so the Phlo API
+This module imports only sqlglot and PyYAML, never dbt itself, so the phlo API
 can plan a promotion without loading dbt.
 """
 
@@ -118,7 +118,7 @@ def render_model(
     for index, table in enumerate(list(statement.find_all(exp.Table))):
         reference = table.args.get("catalog")
         if reference is not None and reference.name != catalog:
-            raise ModelPromotionInvalid("The SQL reads a catalog outside this environment.")
+            raise ModelPromotionInvalid("The SQL reads a catalogue outside this environment.")
         schema, name = table.db.lower(), table.name.lower()
         if not name or is_cte(table):
             continue

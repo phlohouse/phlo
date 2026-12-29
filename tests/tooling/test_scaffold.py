@@ -364,7 +364,7 @@ def test_scaffold_appends_required_imports_to_existing_template_schema(
 def test_scaffold_uses_normalized_table_identifier(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Keep Phlo table identifiers valid while preserving REST endpoint path."""
+    """Keep phlo table identifiers valid while preserving REST endpoint path."""
     monkeypatch.chdir(tmp_path)
 
     created = create_ingestion_pipeline(

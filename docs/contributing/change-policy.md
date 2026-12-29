@@ -5,7 +5,7 @@
 Adopted by the maintainer on 30 October 2026 for
 [#1015](https://github.com/phlohouse/phlo/issues/1015).
 
-Phlo has one maintainer, `@iamgp`, who is also its only human developer. Much
+phlo has one maintainer, `@iamgp`, who is also its only human developer. Much
 of the work is done by coding agents acting on the maintainer's instructions.
 This policy describes that model as it is. It does not assume a second
 reviewer exists.

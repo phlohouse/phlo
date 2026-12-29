@@ -16,7 +16,7 @@ Authorization Flow:
     5. Return GraphQL error if denied, proceed if allowed
 
 Principal Extraction:
-    - Phlo HMAC service token in Authorization for service-to-service calls
+    - phlo HMAC service token in Authorization for service-to-service calls
     - RS256 OIDC access token in Authorization or oauth2-proxy forwarding headers
     - Unsigned identity headers are never trusted
     - If neither present, deny with auth required

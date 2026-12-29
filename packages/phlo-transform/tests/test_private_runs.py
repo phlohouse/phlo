@@ -77,7 +77,7 @@ def _runs(database: Path) -> list[str]:
 
 
 class _Engine:
-    """A query engine that keeps a catalog per private copy."""
+    """A query engine that keeps a catalogue per private copy."""
 
     def __init__(self, dialect: str) -> None:
         self.dialect = dialect
@@ -94,7 +94,7 @@ class _Engine:
         return f"iceberg_{ref}"
 
     def drop_ref_query_catalog(self, ref: str) -> None:
-        """Part of the catalog protocol."""
+        """Part of the catalogue protocol."""
 
 
 def _use(monkeypatch: pytest.MonkeyPatch, provider: object, name: str = "engine") -> None:

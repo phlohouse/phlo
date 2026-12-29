@@ -49,7 +49,7 @@ class _Lake:
     engine: Any
 
     def make(self, ref: str, *, source: str) -> str:
-        """Copy ``source`` as ``ref`` and return the query catalog that reads it."""
+        """Copy ``source`` as ``ref`` and return the query catalogue that reads it."""
         self.copies.create_lake_copy(ref, source=source)
         catalog = self.engine.provision_ref_query_catalog(ref)
         if isinstance(self.engine, PublishedViewRebinder):
@@ -59,7 +59,7 @@ class _Lake:
         return catalog
 
     def catalog(self, ref: str) -> str:
-        """The query catalog of an existing copy; made again if the engine forgot it."""
+        """The query catalogue of an existing copy; made again if the engine forgot it."""
         return self.engine.provision_ref_query_catalog(ref)
 
     def drop(self, ref: str) -> None:
@@ -79,9 +79,9 @@ def _resolve_lake() -> _Lake:
         selected = f"The {resolution.name!r} query engine" if resolution else "No query engine is"
         raise PhloConfigError(
             message=(
-                f"{selected} cannot read a private copy of the lake"
+                f"{selected} cannot read a private copy of the lakehouse"
                 if resolution
-                else f"{selected} selected, so nothing can read a private copy of the lake"
+                else f"{selected} selected, so nothing can read a private copy of the lakehouse"
             ),
             suggestions=["Nothing was run, and the live tables were not touched"],
         )
@@ -96,7 +96,7 @@ def _private_orchestrator() -> PrivateRunOrchestrator:
         raise PhloConfigError(
             message=(
                 f"The {active_orchestrator_name()!r} orchestrator cannot run models on a "
-                "private copy of the lake"
+                "private copy of the lakehouse"
             ),
             suggestions=["Nothing was run, and the live tables were not touched"],
         )
@@ -175,7 +175,7 @@ def run_try(
     change: tuple[str, str] | None = None,
     say: Callable[[str], None] = lambda _: None,
 ) -> TryRecord:
-    """Run ``plan`` on a private copy of the lake and compare it with the live tables.
+    """Run ``plan`` on a private copy of the lakehouse and compare it with the live tables.
 
     ``key`` overrides the model's own unique key, and ``change`` names the change
     the project's files hold, with its digest. A failed model is reported in

@@ -18,6 +18,6 @@ ClickStackServicePlugin = service_plugin_class(
     version="0.1.0",
     plugin_api=">=1.0,<2",
     description="ClickStack all-in-one observability backend",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["observability", "logs", "metrics", "traces"],
 )

@@ -108,10 +108,10 @@ function ExtensionHostPage() {
   if (data.kind === 'not_found') {
     return (
       <>
-        <PageHeader title="Extension not found" />
+        <PageHeader title="Page not found" />
         <div className="p-6 text-[13px] text-muted-foreground">
-          No Observatory extension named{' '}
-          <code className="font-mono">{data.name}</code> is installed.
+          No installed package adds a page called{' '}
+          <code className="font-mono">{data.name}</code>.
         </div>
       </>
     )
@@ -129,13 +129,12 @@ function ExtensionHostPage() {
         ) : Component ? (
           <Component />
         ) : data.moduleSource ? (
-          <p className="text-[13px] text-muted-foreground">
-            Loading {title} extension…
-          </p>
+          <p className="text-[13px] text-muted-foreground">Loading {title}…</p>
         ) : (
           <p className="text-[13px] text-muted-foreground">
-            Extension <code className="font-mono">{data.extension.name}</code>{' '}
-            does not expose a packaged UI module.
+            The package that adds{' '}
+            <code className="font-mono">{data.extension.name}</code> has no page
+            to show.
           </p>
         )}
       </div>

@@ -13,7 +13,7 @@ AlertsDockerServicePlugin = service_plugin_class(
     name="alerts-docker",
     version="0.1.0",
     description="Read-only container health for opt-in alerts",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["observability", "alerting"],
     service_definition_file="alerts-docker.yaml",
     plugin_api=">=1.0,<2",

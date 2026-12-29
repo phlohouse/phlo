@@ -4,7 +4,7 @@ Authentication and Dagster's HTTP transport are injected. The transport
 executes the actual GraphQL schema and launches real disposable job processes.
 GitHub transport uses stock Git in a disposable repo; its draft PR envelope
 is injected, so this does not prove GitHub's own PR creation behavior.
-No check result, catalog operation, Nessie response or signature is fabricated.
+No check result, catalogue operation, Nessie response or signature is fabricated.
 """
 
 import asyncio

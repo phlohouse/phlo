@@ -1,8 +1,8 @@
-"""Quality check plugins bundled with Phlo.
+"""Quality check plugins bundled with phlo.
 
 This module provides a collection of quality check plugins that can be used
 to validate data integrity, completeness, freshness, and schema conformance.
-These plugins integrate with the Phlo quality framework and can be applied to
+These plugins integrate with the phlo quality framework and can be applied to
 Pandera schemas or used directly in data pipelines.
 
 Available Plugins:

@@ -414,7 +414,7 @@ def test_bundled_stack_harness_verify_default_frontends_checks_both_endpoints(mo
 
     assert started_services == [(("phlo-api", "observatory"), True)]
     assert waited_urls == [
-        ("http://127.0.0.1:54000/health", "Phlo API", 120),
+        ("http://127.0.0.1:54000/health", "phlo API", 120),
         ("http://127.0.0.1:3001/", "Observatory", 180),
     ]
 

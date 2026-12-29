@@ -1,4 +1,4 @@
-"""Query-selected catalog identity and durable, scoped observed usage."""
+"""Query-selected catalogue identity and durable, scoped observed usage."""
 
 from __future__ import annotations
 

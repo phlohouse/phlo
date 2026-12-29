@@ -1,6 +1,6 @@
 # phlo-kafka
 
-Kafka ingestion service plugin for Phlo. [Load messages from Kafka](../../docs/guides/load-from-kafka.md) has the steps.
+Loads data from Kafka, for phlo. [Load messages from Kafka](../../docs/guides/load-from-kafka.md) has the steps.
 
 ## Description
 
@@ -33,7 +33,7 @@ output snapshot id.
 ```bash
 uv add phlo-kafka
 # or
-phlo plugin install kafka
+phlo packages install kafka
 ```
 
 ## Configuration
@@ -70,7 +70,7 @@ uv run phlo kafka topics
 | `KAFKA_SECURITY_PROTOCOL` | `PLAINTEXT` | `SSL` encrypts, `SASL_SSL` also signs in, `SASL_PLAINTEXT` signs in without encryption |
 | `KAFKA_SASL_MECHANISM` | `PLAIN` | `PLAIN`, `SCRAM-SHA-256` or `SCRAM-SHA-512` |
 | `KAFKA_SSL_CA_LOCATION` | none | Certificate authority file, for a broker with a private one |
-| `KAFKA_SSL_CERTIFICATE_LOCATION`, `KAFKA_SSL_KEY_LOCATION`, `KAFKA_SSL_KEY_PASSWORD` | none | Certificate and key that Phlo shows the broker |
+| `KAFKA_SSL_CERTIFICATE_LOCATION`, `KAFKA_SSL_KEY_LOCATION`, `KAFKA_SSL_KEY_PASSWORD` | none | Certificate and key that phlo shows the broker |
 
 If the broker does not create topics by itself, create the dead-letter topic
 (`<topic>.dlq`) before the first run.

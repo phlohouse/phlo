@@ -29,7 +29,7 @@ capabilities:
     table_store: delta
     query_engine: trino
 
-# Delta Lake registers supports_refs=false, so branch-first Write-Audit-Publish
+# Delta Lake registers supports_refs=false, so branch-first write-audit-publish
 # launches are impossible on this data plane: there is no catalog to stage a
 # branch on and no promotion step. WAP stays disabled for the whole project.
 wap:

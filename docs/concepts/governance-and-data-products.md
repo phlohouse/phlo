@@ -33,13 +33,13 @@ A table becomes a data product in two stages. First someone proposes it and some
 
 `open` → `claimed` → `review` → `promoted` or `rejected`
 
-Until it is promoted, its name starts with `candidate:`, for example `candidate:dlt_events`. Phlo promotes and publishes it only when it has an owner, something says how sensitive its data is, and the checks of its latest run passed.
+Until it is promoted, its name starts with `candidate:`, for example `candidate:dlt_events`. phlo promotes and publishes it only when it has an owner, something says how sensitive its data is, and the checks of its latest run passed.
 
 Then its owner publishes it, and one day retires it:
 
 `draft` → `published` → `retired`
 
-You change the state with `phlo products transition`. Phlo records who did it and when.
+You change the state with `phlo products transition`. phlo records who did it and when.
 
 ## Contracts: promising a shape
 

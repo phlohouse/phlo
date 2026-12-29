@@ -291,7 +291,7 @@ def test_telemetry_settings_parsing(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_configure_defaults_disabled_without_destination() -> None:
     """No endpoint and no drains: the runtime configures but stays disabled
-    — a Phlo process must not default to console output."""
+    — a phlo process must not default to console output."""
     observe_core = pytest.importorskip("observe_core", reason="SDK not installed")
 
     assert phlo_observe.configure(service_name="test") is True
@@ -443,7 +443,7 @@ def test_configure_survives_the_sdk_logging_while_it_builds_its_runtime(
     monkeypatch: pytest.MonkeyPatch, tmp_path
 ) -> None:
     """The SDK logs a warning while holding its runtime lock when it cannot
-    create its spool (a root-owned home in a container). Phlo routes that log
+    create its spool (a root-owned home in a container). phlo routes that log
     back into telemetry, which must not wait on the lock the build holds."""
     import logging
     import threading

@@ -81,7 +81,7 @@ def export_env(include_secrets: bool, output: Path | None, _format: str, output_
     if not all_services:
         logger.warning("env_export_no_services_found")
         raise click.ClickException(
-            "No services found. Install service plugins or run from a Phlo project directory."
+            "This project has no services. Add one, or go to the project's folder first."
         )
 
     services_to_install = _select_services(discovery, all_services, config)

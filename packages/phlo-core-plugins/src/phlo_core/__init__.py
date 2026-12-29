@@ -1,9 +1,9 @@
-"""Core plugins for Phlo: quality checks (null, uniqueness, freshness, schema)
+"""Core plugins for phlo: quality checks (null, uniqueness, freshness, schema)
 and the generic REST API source connector, bundled and automatically available
-with Phlo.
+with phlo.
 
 Example:
-    To use these plugins in your Phlo project::
+    To use these plugins in your phlo project::
 
         from phlo_core import NullCheckPlugin, RestAPIPlugin
 

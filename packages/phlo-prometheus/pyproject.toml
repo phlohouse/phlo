@@ -7,7 +7,7 @@ requires = [
 
 [project]
 dependencies = ["phlo>=0.20.0,<0.21"]
-description = "prometheus service plugin for Phlo"
+description = "Prometheus for phlo"
 name = "phlo-prometheus"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -16,7 +16,7 @@ version = "0.17.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.resources"]
 prometheus = "phlo_prometheus.monitoring:PrometheusResourceProvider"
@@ -32,7 +32,7 @@ dev = [
 
 [project.readme]
 content-type = "text/plain"
-text = "prometheus service plugin for Phlo."
+text = "Prometheus for phlo."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

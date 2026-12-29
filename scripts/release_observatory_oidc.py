@@ -59,7 +59,7 @@ def prepare(
             "-days",
             "1",
             "-subj",
-            "/CN=Phlo disposable acceptance",
+            "/CN=phlo disposable acceptance",
             "-addext",
             "subjectAltName=DNS:idp.phlo.localhost,DNS:observatory.phlo.localhost,IP:127.0.0.1",
         ],

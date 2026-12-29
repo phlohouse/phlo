@@ -7,7 +7,7 @@ transformation engine it starts with. Both of those can be swapped on any stack.
 
 The names say how much there is to run. ``puddle``, the default, keeps DuckLake tables on
 local disk and runs in phlo's own process, with no services. ``pond`` puts the
-same lake behind services several people can share: its catalogue in PostgreSQL
+same lakehouse behind services several people can share: its catalogue in PostgreSQL
 and its files in SeaweedFS. ``lake`` is Iceberg on MinIO with a
 Nessie catalogue, queried by Trino.
 """
@@ -84,7 +84,7 @@ STACKS: dict[str, ProjectStack] = {
         transform="phlo-transform",
         capabilities=_DUCKLAKE,
         services=("seaweedfs",),
-        # The stack's own PostgreSQL holds the lake's catalogue.
+        # The stack's own PostgreSQL holds the lakehouse's catalogue.
         env={"DUCKLAKE_CATALOG": "postgres"},
         who="A small team sharing one machine",
         tables="DuckLake",
@@ -288,7 +288,7 @@ def apply_stack(project_dir: Path, stack: ProjectStack, orchestrator: str | None
 # transformation provider and writes an empty workspace.
 TRANSFORMS = ("dbt", "phlo-transform")
 
-PHLO_TRANSFORM_WORKSPACE = """# Phlo Transform workspace. SQL models live in
+PHLO_TRANSFORM_WORKSPACE = """# phlo-transform workspace. SQL models live in
 # domains/<domain>/transform/<schema>/<table>.sql, one model in each file.
 [transform]
 default_materialization = "table"
@@ -421,7 +421,7 @@ def apply_orchestrator(project_dir: Path, orchestrator: str, stack: str) -> None
 
 
 _WRITE_AUDIT_PUBLISH = """
-# Every run writes to a private copy first, and publishes it when its checks pass.
+# Every run writes to a private copy first, and puts it live when its checks pass.
 # Start runs with `phlo run`, a schedule or Observatory.
 wap:
   enabled: true

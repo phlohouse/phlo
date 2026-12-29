@@ -2,17 +2,17 @@
 
 Each statement runs in a DuckDB that nobody used before (see ``phlo_duckdb.ready``).
 It attaches the table store read only, then turns off file-system access and locks
-the configuration, so a query can read the lake's tables and nothing else: no files,
+the configuration, so a query can read the lakehouse's tables and nothing else: no files,
 no other databases, no settings changes. SQL is also checked before it runs: one query,
-no mutations, no table functions, and only the lake's catalog. The lake has no
+no mutations, no table functions, and only the lakehouse's catalogue. The lakehouse has no
 refs, so it serves a single environment: the project's default one.
 
-It also lists and describes the attached catalog (``ReadOnlyCatalog``) and
+It also lists and describes the attached catalogue (``ReadOnlyCatalog``) and
 explains plans (``ReadOnlyExplain``), on the same locked connection.
 
 ``access_policies`` in ``phlo.yaml`` apply to every query and plan here,
 whoever runs it (see ``phlo_duckdb.access_policies``); a two-part name that is
-not a schema of the lake, such as the hidden DuckLake catalogue, is refused.
+not a schema of the lakehouse, such as the hidden DuckLake catalogue, is refused.
 """
 
 from __future__ import annotations
@@ -69,10 +69,12 @@ class DuckDBReadOnlyQuery:
         default, _ = get_default_environment_ref()
         if env != default:
             raise ReadOnlyQueryUnavailable(
-                f"The DuckDB lake serves one environment, {default!r}; {env!r} has no data here."
+                f"The DuckDB lakehouse serves one environment, {default!r}; {env!r} has no data here."
             )
         if ref not in ("", "main"):
-            raise ReadOnlyQueryUnavailable(f"The DuckDB lake has no refs; {ref!r} cannot be read.")
+            raise ReadOnlyQueryUnavailable(
+                f"The DuckDB lakehouse has no refs; {ref!r} cannot be read."
+            )
         try:
             return table_store_attachment(read_only=True).alias
         except Exception as exc:  # the table store explains what is missing
@@ -103,8 +105,8 @@ class DuckDBReadOnlyQuery:
                 raise ReadOnlyQueryInvalid("Reading files is not allowed.")
             if table.catalog and table.catalog != scope:
                 raise ReadOnlyQueryInvalid(
-                    f"Query references catalog {table.catalog!r}, outside this environment. "
-                    f"Leave the catalog out, or use {scope!r}."
+                    f"Query references catalogue {table.catalog!r}, outside this environment. "
+                    f"Leave the catalogue out, or use {scope!r}."
                 )
         return statement.sql(dialect="duckdb")
 

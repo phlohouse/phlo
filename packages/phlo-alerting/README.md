@@ -1,6 +1,6 @@
 # phlo-alerting
 
-Alert routing and notification plugin for Phlo.
+Sends alerts to people, for phlo.
 
 ## Description
 
@@ -11,7 +11,7 @@ Routes alerts from quality check failures, telemetry events, and pipeline errors
 ```bash
 uv add phlo-alerting
 # or
-phlo plugin install alerting
+phlo packages install alerting
 ```
 
 ## Configuration
@@ -56,7 +56,7 @@ This package is **fully auto-configured**:
 
 | Feature               | How It Works                                                    |
 | --------------------- | --------------------------------------------------------------- |
-| **Hook Registration** | Automatically registers as a hook plugin via entry points       |
+| **Hook Registration** | Automatically reacts to phlo's events through entry points       |
 | **Event Handling**    | Listens for `quality.result` and `telemetry.*` events           |
 | **Severity Mapping**  | Maps event severities to alert levels (critical, warning, info) |
 

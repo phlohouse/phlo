@@ -1,7 +1,7 @@
 """Authorization table for the phlo-nessie CLI surface.
 
-Classifies branch and catalog commands as mutating or read-only and maps each
-onto catalog resources and actions for the shared CLI surface adapter.
+Classifies branch and catalogue commands as mutating or read-only and maps each
+onto catalogue resources and actions for the shared CLI surface adapter.
 """
 
 from __future__ import annotations

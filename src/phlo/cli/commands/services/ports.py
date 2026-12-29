@@ -88,7 +88,7 @@ def _resolve_env_var(env_var: str | None, env: dict[str, str]) -> str | None:
 
 
 def _load_environment(phlo_dir: Path, config: dict[str, Any]) -> dict[str, str]:
-    """Load effective compose environment with standard Phlo precedence.
+    """Load effective compose environment with standard phlo precedence.
 
     Precedence, lowest to highest: legacy env files, overrides, secrets,
     `phlo.yaml` env overrides, then the current process environment.
@@ -613,7 +613,7 @@ def ports_cmd(output_json: bool, show_all: bool, backend_name: str | None):
     except Exception as exc:
         logger.error("services_discovery_failed", exc_info=True)
         raise click.ClickException(
-            "Failed to discover services. Verify service plugins are installed."
+            "Failed to discover services. Check that the packages are installed."
         ) from exc
 
     # Services the project declares inline in phlo.yaml publish ports too.

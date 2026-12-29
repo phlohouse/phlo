@@ -165,7 +165,7 @@ def test_a_trino_session_on_a_branch_names_its_catalog(monkeypatch) -> None:
 
 
 def test_trino_is_healthy_only_once_it_has_finished_starting():
-    """Trino reports ACTIVE while still loading catalogs; queries then fail as initializing."""
+    """Trino reports ACTIVE while still loading catalogues; queries then fail as initializing."""
     from importlib import resources
 
     import yaml

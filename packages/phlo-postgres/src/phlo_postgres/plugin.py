@@ -54,7 +54,7 @@ POSTGRES_DATA_DIR = "/var/lib/postgresql"
 
 _PRE_18_VOLUME_MESSAGE = (
     "PostgreSQL 16 data volume detected. Back it up with PostgreSQL 16, "
-    "then restore it into a new PostgreSQL 18 volume before starting Phlo."
+    "then restore it into a new PostgreSQL 18 volume before starting phlo."
 )
 
 
@@ -62,7 +62,7 @@ def pre_18_volume_guard(data_dir: str = POSTGRES_DATA_DIR) -> str:
     """Return the shell conditional that refuses pre-18 PostgreSQL data volumes.
 
     Data directories written by PostgreSQL 16 or earlier carry a PG_VERSION
-    file; starting Phlo against one would use an incompatible on-disk layout.
+    file; starting phlo against one would use an incompatible on-disk layout.
     The guard prints remediation guidance to stderr and exits 1 before the
     volume is touched.
     """
@@ -97,7 +97,7 @@ class PostgresVolumeSetupServicePlugin(PackageYamlServicePlugin):
             version="0.1.0",
             plugin_api=">=1.0,<2",
             description="Initialize PostgreSQL data volume permissions",
-            author="Phlo Team",
+            author="phlo Team",
             tags=["core", "database", "postgres"],
         )
 
@@ -115,7 +115,7 @@ PostgresServicePlugin = service_plugin_class(
     version="0.1.0",
     plugin_api=">=1.0,<2",
     description="PostgreSQL database for metadata and operational storage",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["core", "database", "postgres"],
 )
 
@@ -126,7 +126,7 @@ PostgresExporterServicePlugin = service_plugin_class(
     version="0.1.0",
     plugin_api=">=1.0,<2",
     description="Prometheus exporter for PostgreSQL metrics",
-    author="Phlo Team",
+    author="phlo Team",
     tags=["observability", "metrics", "postgres"],
     service_definition_file="exporter_service.yaml",
 )
@@ -185,7 +185,7 @@ class PostgresResourceProvider(ResourceProviderPlugin):
             name="postgres",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="Postgres resource for Phlo",
+            description="Postgres resource for phlo",
         )
 
     def get_sling_connections(self) -> list[SlingConnectionSpec]:

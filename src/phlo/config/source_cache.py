@@ -1,6 +1,6 @@
 """Reuse parsed environment and dotenv inputs while they are unchanged.
 
-Phlo reads its settings afresh on purpose: a changed environment variable or
+phlo reads its settings afresh on purpose: a changed environment variable or
 a rewritten ``.phlo/.env`` takes effect without a restart, and a failed
 lookup is never sticky. Each construction of a pydantic-settings model parses
 the whole process environment again and re-reads and re-interpolates every

@@ -1,7 +1,7 @@
 """Registry for Sling replication table configurations.
 
 This module defines data structures for representing Sling replication
-configurations within the Phlo platform. It provides both immutable
+configurations within the phlo platform. It provides both immutable
 configuration objects for runtime execution and Python-first definitions
 for programmatic asset discovery.
 
@@ -22,7 +22,7 @@ from phlo.capabilities.support import IngestionSupport
 
 from phlo_sling.settings import get_settings
 
-# Sling can write parquet to a private staging directory; Phlo reads that as Arrow,
+# Sling can write parquet to a private staging directory; phlo reads that as Arrow,
 # applies row policies, commits to the table store and removes the staged files.
 SLING_INGESTION_SUPPORT = IngestionSupport(policy_application="staged")
 
@@ -67,7 +67,7 @@ class ReplicationConfig:
 
     @property
     def staged(self) -> bool:
-        """Whether policies make Phlo stage the rows before the table commit."""
+        """Whether policies make phlo stage the rows before the table commit."""
         return (
             self.pii is not None
             or self.on_schema_change is not None
@@ -95,10 +95,10 @@ class ReplicationConfig:
 
     @property
     def asset_key(self) -> str:
-        """Return the Phlo asset key for this replication stream.
+        """Return the phlo asset key for this replication stream.
 
         Generates a unique asset key for referencing this replication
-        within the Phlo orchestration system.
+        within the phlo orchestration system.
         """
         return f"sling_{self.table_name}"
 

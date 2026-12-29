@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the Phlo release artifact golden path in an owned temporary project.
+"""Run the phlo release artifact golden path in an owned temporary project.
 
 Drives the full release path end to end: build a wheelhouse, install
 the operator, scaffold and configure a non-dev project, start the
@@ -1843,18 +1843,18 @@ def pin_candidate_images(config: RunConfig) -> tuple[dict[str, object], list[dic
         if name.startswith(bom_module.FIRST_PARTY_IMAGE_PREFIX):
             entry = phlo_images.get(name)
             if entry is None:
-                raise CandidateError(f"Phlo-owned image {image!r} is not part of the candidate BOM")
+                raise CandidateError(f"phlo-owned image {image!r} is not part of the candidate BOM")
             # A reference already pinned to the exact BOM digest is the candidate
             # image; otherwise its tag must name the BOM version.
             if digest is not None:
                 if digest != entry["digest"] or tag not in ("", str(entry["version"])):
                     raise CandidateError(
-                        f"Phlo-owned image {image!r} does not match the BOM digest "
+                        f"phlo-owned image {image!r} does not match the BOM digest "
                         f"{entry['digest']!r}"
                     )
             elif str(entry["version"]) != tag:
                 raise CandidateError(
-                    f"Phlo-owned image {image!r} does not match the BOM version "
+                    f"phlo-owned image {image!r} does not match the BOM version "
                     f"{entry['version']!r}"
                 )
             replacement = f"{name}@{entry['digest']}"
@@ -2255,7 +2255,7 @@ def wipe_and_restore(config: RunConfig, backup_id: str) -> dict[str, object]:
     """Destroy every volume and the generated secrets, then restore in place.
 
     The final row queries after this step only pass if the restore brought
-    back the catalogue, the lake's objects and the credentials together.
+    back the catalogue, the lakehouse's objects and the credentials together.
     """
     # Wait for exactly the services that were running. One-shot setup services
     # such as minio-setup exit when done, and `up --wait` fails on any targeted

@@ -46,5 +46,5 @@ def test_lakehouse_phlo_dependencies_match_workspace_releases() -> None:
                 continue
             assert requirement.url is None, f"{pyproject_path}: VCS dependency {value!r}"
             assert str(requirement.specifier) == f"=={versions[requirement.name]}", (
-                f"{pyproject_path}: stale Phlo dependency {value!r}"
+                f"{pyproject_path}: stale phlo dependency {value!r}"
             )

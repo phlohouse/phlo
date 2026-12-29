@@ -6,7 +6,7 @@ Accepted (back-filled 2026-12-24).
 
 - Original decision: October 2025
 - Evidence: [`943f40e9`](https://github.com/phlohouse/phlo/commit/943f40e946b6b3815f688add521178e3873296b5) (2025-10-10, Great Expectations added); [#4](https://github.com/phlohouse/phlo/pull/4) (2025-10-12, moved to Pandera); [#19](https://github.com/phlohouse/phlo/pull/19) (2025-11-06, more schemas)
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 
@@ -25,7 +25,7 @@ The project started with Great Expectations and replaced it with Pandera two day
 No reason was written down at the time. The ones below were worked out on 2026-12-24, from the code, the first commits and a comparison with the alternatives. They explain why the choice makes sense, and are not a record of what was thought then.
 
 - **The contract is a Python class.** The code that loads the rows, the types of the table and the documentation can all use it. In Great Expectations the rules were in a JSON file, with a checkpoint and a configuration file beside it, all apart from the code.
-- **It checks a data frame in memory**, so a load can be stopped before its rows are stored. That is the moment at which Phlo needs an answer.
+- **It checks a data frame in memory**, so a load can be stopped before its rows are stored. That is the moment at which phlo needs an answer.
 - **There is little to set up.** A project needs one class, and no folder of its own for checks.
 - **An editor and a type checker understand it**, and a change to a rule is a normal change to code.
 

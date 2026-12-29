@@ -1,4 +1,4 @@
-"""The report as a Phlo asset, downstream of the dbt marts.
+"""The report as a phlo asset, downstream of the dbt marts.
 
 On the full stack the analysis reads the marts through Trino. Locally the
 runner passes its DuckDB warehouse instead, so the same ``build`` function is

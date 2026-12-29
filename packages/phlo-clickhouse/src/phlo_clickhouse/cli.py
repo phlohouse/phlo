@@ -78,7 +78,7 @@ def _read_query(*, query: str | None, file: Path | None) -> str:
 
 
 def _ensure_phlo_dir() -> Path:
-    """Verify and return the Phlo compose project directory.
+    """Verify and return the phlo compose project directory.
 
     Raises: click.ClickException when the compose project files are missing.
 

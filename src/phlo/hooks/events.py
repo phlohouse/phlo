@@ -1,4 +1,4 @@
-"""Hook event payload definitions for the Phlo plugin system.
+"""Hook event payload definitions for the phlo plugin system.
 
 This module defines the dataclass-based event payloads used throughout the
 hook system. Each event type inherits from :class:`HookEvent` and adds
@@ -132,7 +132,7 @@ class HookEvent:
 @dataclass(kw_only=True)
 class ServiceLifecycleEvent(HookEvent):
     """Lifecycle event emitted around service start/stop phases for
-    Phlo-managed services (PostgreSQL, MinIO, Trino, ...). Carries the
+    phlo-managed services (PostgreSQL, MinIO, Trino, ...). Carries the
     service/project identity, container name, phase, status, and
     service-specific metadata.
 

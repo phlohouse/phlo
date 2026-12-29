@@ -15,7 +15,7 @@
   `PHLO_AUTH_JWT_ENABLED` and `PHLO_DEV_MODE` take true or false, and another word is refused.
 
 ### Fixed
-- phlo: a dataset can be promoted and published. Phlo never read the results of a table's checks, so
+- phlo: a dataset can be promoted and published. phlo never read the results of a table's checks, so
   it always said that the table had none. `pii=True` on a contract now also says how sensitive the
   data is.
 - phlo: `@phlo.publish(approve=True)` holds the runs that write the table until a person approves

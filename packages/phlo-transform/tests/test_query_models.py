@@ -1,4 +1,4 @@
-"""A query made a model of the project's Phlo Transform workspace."""
+"""A query made a model of the project's phlo-transform workspace."""
 
 from __future__ import annotations
 
@@ -58,5 +58,5 @@ def test_what_cannot_become_a_model_is_refused(project: Path, model, sql, refuse
 
 
 def test_a_project_without_a_workspace_is_told_so(tmp_path: Path) -> None:
-    with pytest.raises(ModelPromotionInvalid, match="no Phlo Transform workspace"):
+    with pytest.raises(ModelPromotionInvalid, match="no phlo-transform workspace"):
         _plan(tmp_path)

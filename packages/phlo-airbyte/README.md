@@ -1,6 +1,6 @@
 # phlo-airbyte
 
-Airbyte connections as Phlo ingestion assets.
+Airbyte connections as phlo ingestion assets.
 
 Each declared connection becomes one asset. A run signs in to Airbyte with an
 application's client id and secret, starts one sync through Airbyte's public
@@ -8,7 +8,7 @@ API, waits for the job and fails closed on a failed, cancelled or unknown
 state. The materialization records the job id, row and byte counts and the
 declared output tables.
 
-Phlo does not run Airbyte: Airbyte runs only on Kubernetes. Use an Airbyte
+phlo does not run Airbyte: Airbyte runs only on Kubernetes. Use an Airbyte
 installed with `abctl` (or Helm), or Airbyte Cloud. See
 [Sync Airbyte connections](../../docs/guides/sync-airbyte-connections.md).
 

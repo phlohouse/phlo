@@ -75,7 +75,7 @@ def lineage_context(*, sink: Any = None, metadata: dict[str, Any] | None = None)
 
 
 def row_id_columns() -> dict[str, str]:
-    """Return standard Phlo lineage metadata column names."""
+    """Return standard phlo lineage metadata column names."""
     return {
         "row_id": PHLO_ROW_ID_COLUMN,
         "run_id": PHLO_RUN_ID_COLUMN,

@@ -87,7 +87,7 @@ def _resolve_pipeline_validator() -> PipelineValidator:
     if resolution is None:
         raise user_error(
             "pipeline_validation capability is unavailable",
-            details=["Install a provider that supplies pipeline validation."],
+            details=["Install a package that supplies pipeline validation."],
             run="uv add phlo-pandera",
         )
     return resolution.provider
@@ -163,13 +163,13 @@ def _create_pipeline(
     multiple=True,
     help="Additional schema field (name:type, name:type?, name:type!)",
 )
-@click.option("--provider", help="Which installed provider writes the pipeline.")
+@click.option("--provider", help="The installed package that writes the pipeline.")
 @click.option(
     "--source-kind",
     type=click.Choice(["rest-api", "partitioned-sql"]),
     default="rest-api",
     show_default=True,
-    help="Source template style for providers that support multiple ingestion patterns.",
+    help="Which kind of source to start from, for packages that have several.",
 )
 @click.option("--json", "output_json", is_flag=True, help="Emit machine-readable JSON.")
 def create_pipeline_cmd(

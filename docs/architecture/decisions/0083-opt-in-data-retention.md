@@ -4,16 +4,16 @@
 
 Accepted (2026-12-03).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Builds on ADR 0077 (per-source policies as decorator arguments) and the maintenance contracts of ADR 0049.
 
 ## Context
 
-A lakehouse table grows forever unless someone deletes from it, and deleting rows from an Iceberg table does not remove them: earlier snapshots still reference the old data files, so the rows stay readable by time travel and stay in object storage. Phlo is a framework and does not decide how long a project may keep its data, so retention must be an explicit choice. It must also work wherever a table lands, not only for one ingestion engine or one table format.
+A lakehouse table grows forever unless someone deletes from it, and deleting rows from an Iceberg table does not remove them: earlier snapshots still reference the old data files, so the rows stay readable by time travel and stay in object storage. phlo is a framework and does not decide how long a project may keep its data, so retention must be an explicit choice. It must also work wherever a table lands, not only for one ingestion engine or one table format.
 
 ## Decision
 
-1. **One argument, no new decorator.** `retention` is an argument of the existing ingestion decorators (`phlo.ingest.dlt`, `phlo.ingest.sling`, the Airbyte connection decorator). It takes `{"column": ..., "keep": "400d", "snapshots": "30d"}`. `snapshots` is optional. Dbt models opt in with `meta: {"phlo/retention": {...}}`, and `phlo.yaml` takes a `retention:` block (table name to the same keys) for tables Phlo did not create. Omitted, nothing is ever deleted, no job exists and no metadata is added.
+1. **One argument, no new decorator.** `retention` is an argument of the existing ingestion decorators (`phlo.ingest.dlt`, `phlo.ingest.sling`, the Airbyte connection decorator). It takes `{"column": ..., "keep": "400d", "snapshots": "30d"}`. `snapshots` is optional. Dbt models opt in with `meta: {"phlo/retention": {...}}`, and `phlo.yaml` takes a `retention:` block (table name to the same keys) for tables phlo did not create. Omitted, nothing is ever deleted, no job exists and no metadata is added.
 2. **Validation is shared.** `phlo.retention.normalize_retention` validates once for every decorator, dbt and `phlo.yaml` (unknown keys, missing `column` or `keep`, malformed durations). A `snapshots` window under 7 days is accepted with a warning (point 5). A mistake fails at decoration or when `phlo.yaml` loads, not at the first scheduled run. The asset records `phlo/retention` metadata (the policy and the landed tables).
 3. **Retention acts on the landed table, not on rows in flight.** It does not need an ingestion engine to expose its rows, so every engine that names a landed table gets it, including connector-managed ones (Airbyte) that cannot honour row policies such as `pii`.
 4. **Enforcement is a table-store capability.** A table-store plugin declares `supports_row_delete` (age-based row deletion, `RetentionTableStore.count_rows_older_than` and `delete_rows_older_than`) and `supports_snapshot_expiry` (`expire_history`) on its `table_store` capability spec. Core finds the enforcer by reading those declarations and never imports or names an engine. The store formats the age cutoff for the column's own type. When no installed store declares the capability, the run fails with an error built from the lookup: what is installed and what each declares. A `snapshots` window additionally requires `supports_snapshot_expiry`.
@@ -28,7 +28,7 @@ A lakehouse table grows forever unless someone deletes from it, and deleting row
 - Row deletion is irreversible once old snapshots are expired; the dry run is the review step.
 - Deletion rewrites data files (copy-on-write), so a large first run on an old table is costly.
 - A table store without the capability cannot enforce retention; installing or writing a plugin that declares it is the whole integration.
-- Dbt models and tables outside Phlo are covered, but the policy column must exist and be a date or timestamp.
+- Dbt models and tables outside phlo are covered, but the policy column must exist and be a date or timestamp.
 
 ## Amendment (2026-12-08): every table store, and a store per policy
 

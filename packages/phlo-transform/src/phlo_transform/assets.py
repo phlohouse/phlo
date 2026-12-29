@@ -1,4 +1,4 @@
-"""Asset specifications backed by a Phlo Transform workspace.
+"""Asset specifications backed by a phlo-transform workspace.
 
 Each compiled model becomes one asset whose dependencies come from the
 engine's own graph report. Compatible assets share one engine run, with
@@ -229,7 +229,7 @@ def _engine_session(resolution: Any, copy: str | None = None) -> EngineSession |
 
 
 def _branch_catalog(resolution: Any, ref: str, live: str | None) -> str:
-    """Return the catalog in which the query engine sees the branch ``ref``."""
+    """Return the catalogue in which the query engine sees the branch ``ref``."""
     provider = resolution.provider
     if is_owned_ref(ref) and isinstance(provider, RefQueryCatalogManager):
         return provider.provision_ref_query_catalog(ref)
@@ -256,7 +256,7 @@ def _run_catalog(
     session: EngineSession | None,
     ref: str | None,
 ) -> tuple[str | None, str | None]:
-    """Return the target catalog and environment ref for a service-engine run.
+    """Return the target catalogue and environment ref for a service-engine run.
 
     ``ref`` is the one that a person named; a run brings its own.
     """

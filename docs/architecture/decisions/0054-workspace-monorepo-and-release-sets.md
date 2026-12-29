@@ -15,11 +15,11 @@ Amended (2026-11-20): publication belongs to the release workflow in [ADR 0068](
   [#895](https://github.com/phlohouse/phlo/pull/895) (2026-09-04),
   [#914](https://github.com/phlohouse/phlo/pull/914) (2026-09-06),
   [#1102](https://github.com/phlohouse/phlo/pull/1102) (2026-10-10)
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 
-Phlo ships one core distribution, `phlo`, from the repository root and 39
+phlo ships one core distribution, `phlo`, from the repository root and 39
 provider and service distributions from `packages/*`. They live in one Git
 repository and one uv workspace (`[tool.uv.workspace] members = [".", "packages/*"]`
 in the root [pyproject.toml](../../../pyproject.toml)), share one `uv.lock`, and

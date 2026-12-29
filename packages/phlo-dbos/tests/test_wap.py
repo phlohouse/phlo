@@ -1,6 +1,6 @@
-"""Write-Audit-Publish on DBOS, from staging a launch to publishing it.
+"""write-audit-publish on DBOS, from staging a launch to publishing it.
 
-A small catalog with real branch rules stands in for Nessie: every write is a commit on one ref,
+A small catalogue with real branch rules stands in for Nessie: every write is a commit on one ref,
 and a merge only moves the target when nothing else moved it. Everything else is phlo's own code.
 """
 
@@ -31,7 +31,7 @@ from phlo_dbos.settings import get_settings
 
 @pytest.fixture
 def lake(shop, lake_of):
-    """The shop's project with Write-Audit-Publish on; returns its catalog."""
+    """The shop's project with write-audit-publish on; returns its catalogue."""
     return lake_of(shop)
 
 
@@ -231,7 +231,7 @@ def test_a_catalog_without_refs_stops_the_launch(
     shop.add(asset("a", body=writes("a")))
     launch = shop.plan("a")
     assert shop.run(launch) == "failed"
-    assert "requires a catalog with refs" in shop.store.launch(launch)["error"]
+    assert "requires a catalogue with refs" in shop.store.launch(launch)["error"]
     assert lake.contents("main") == []
 
 
@@ -278,7 +278,7 @@ def test_the_worker_publishes_and_cleans_up(shop, lake, asset, writes):
     failed = shop.plan("bad")
     shop.run(failed)
     schedules = Schedules(shop.project, shop.store, shop.locks, lambda _line: None)
-    assert any("publishing staged runs" in line for line in schedules.describe())
+    assert any("putting checked data live" in line for line in schedules.describe())
     schedules._publish_staged()
     assert shop.store.cursor("wap_promotion")
     wap.clean(shop.store, shop.locks)
@@ -331,7 +331,7 @@ def test_materialize_says_whether_it_was_published(shop, lake, asset, writes, co
     shop.add(asset("a", body=writes("a")), held)
     result = commands("a")
     assert result.exit_code == 0, result.output
-    assert "Published to main" in result.output
+    assert "Live on main at" in result.output
 
     result = commands("held")
     assert result.exit_code == 0, result.output

@@ -453,8 +453,8 @@ class DbosReadModel:
             if WAP_RUN_ID_TAG in run["tags"]:
                 # What it did build was never published, so the rest alone is no whole.
                 raise OrchestratorActionRefused(
-                    "A Write-Audit-Publish run is not retried in part: run its assets "
-                    "again, which stages them on a ref of their own."
+                    "A write-audit-publish run is not retried in part: run its assets "
+                    "again, which writes them to a private copy of their own."
                 )
             left = {
                 row["asset"]: row["partition_key"]

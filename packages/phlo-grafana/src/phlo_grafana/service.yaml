@@ -11,7 +11,7 @@ tool:
     charts of your tables.
   group: run
   shows: >-
-    A website of its own, with two dashboards in the folder Phlo Lakehouse. They are made for a
+    A website of its own, with two dashboards in the folder phlo lakehouse. They are made for a
     lake: Trino, Nessie, MinIO, PostgreSQL and Dagster. Observatory's menu opens it.
   first: Sign in as admin. The password is GRAFANA_ADMIN_PASSWORD, under Passwords and keys.
   keeps: Its dashboards are kept, and are back when you add it again.

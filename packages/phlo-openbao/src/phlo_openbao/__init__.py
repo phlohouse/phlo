@@ -1,4 +1,4 @@
-"""OpenBao secret backend for Phlo.
+"""OpenBao secret backend for phlo.
 
 Keeps a project's generated credentials in an OpenBao (or HashiCorp Vault) KV
 version 2 secrets engine, selected in phlo.yaml::

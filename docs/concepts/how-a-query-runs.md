@@ -16,9 +16,9 @@ You ask a question in SQL. You do not say how to find the answer, and the query 
 
 In a lakehouse, the query engine and the files are two different things. You can give the engine more memory without moving data, or store ten times the data without a bigger engine. You can also use two engines on the same tables.
 
-## How Phlo does it
+## How phlo does it
 
-A lake uses Trino, made for many users and data that does not fit in one machine's memory. In Phlo's default setup it is a single container on your machine, which does the work of coordinator and worker.
+A lake uses Trino, made for many users and data that does not fit in one machine's memory. In phlo's default setup it is a single container on your machine, which does the work of coordinator and worker.
 
 A puddle and a pond use DuckDB, which runs inside the program that asks. It has no server to start, and on one machine it is often faster than Trino for small and medium data.
 

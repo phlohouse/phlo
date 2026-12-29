@@ -3,7 +3,7 @@
 This module implements the PhloLineageSink class, which wraps the low-level
 LineageStore and graph functionality into a standardized capability interface.
 It provides a simplified API for recording lineage events and querying lineage
-information through the Phlo capability system.
+information through the phlo capability system.
 
 The lineage sink enables:
     - Asset edge recording (source -> target dependencies)
@@ -52,7 +52,7 @@ class PhloLineageSink:
     lineage system. It handles connection management internally and exposes
     high-level methods for recording and querying lineage data.
 
-    The sink is designed to be used as a capability provider in the Phlo
+    The sink is designed to be used as a capability provider in the phlo
     plugin system, but can also be instantiated directly for programmatic use.
 
     Capabilities Provided:

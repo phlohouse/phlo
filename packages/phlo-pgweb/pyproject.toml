@@ -7,7 +7,7 @@ requires = [
 
 [project]
 dependencies = ["phlo>=0.20.0,<0.21"]
-description = "pgweb service plugin for Phlo"
+description = "pgweb for phlo"
 name = "phlo-pgweb"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -16,7 +16,7 @@ version = "0.17.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.services"]
 pgweb = "phlo_pgweb.plugin:PgwebServicePlugin"
@@ -29,7 +29,7 @@ dev = [
 
 [project.readme]
 content-type = "text/plain"
-text = "pgweb service plugin for Phlo."
+text = "pgweb for phlo."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

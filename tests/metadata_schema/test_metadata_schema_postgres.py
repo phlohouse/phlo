@@ -325,7 +325,7 @@ def test_api_tables_from_before_the_ledger_need_the_offline_environment_step(
 
 
 def test_search_path_tables_an_earlier_release_put_in_public_are_kept(dsn: str) -> None:
-    """Once Phlo has created the ``phlo`` schema, a role named phlo resolves
+    """Once phlo has created the ``phlo`` schema, a role named phlo resolves
     unqualified names there first. A table an earlier release created in public
     must stay the one in use, not be shadowed by a new empty table."""
     from phlo_postgres.metadata_schema import OPERATION_CONTROLS, SETTINGS

@@ -37,7 +37,7 @@ select = ["E", "F", "I"]
 [tool.setuptools.packages.find]
 include = ["scripts*", "domains*"]
 
-# Resolve Phlo providers from this checkout, including unpublished versions.
+# Resolve phlo providers from this checkout, including unpublished versions.
 [tool.uv.sources]
 phlo = { path = "../../..", editable = true }
 phlo-api = { path = "../../../packages/phlo-api", editable = true }

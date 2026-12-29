@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run Phlo at its documented scale envelope on a live stack and enforce its budgets.
+"""Run phlo at its documented scale envelope on a live stack and enforce its budgets.
 
 The benchmark scaffolds a fresh ``phlo init`` project, writes a generated
 workload into it (one large daily ingestion asset, many small ingestion
@@ -412,7 +412,7 @@ def dbt_model(index: int, workload: Workload) -> str:
     )
 
 
-PROBE = '''"""Measure Phlo inside the project's orchestration container.
+PROBE = '''"""Measure phlo inside the project's orchestration container.
 
 Written by the scale benchmark. Prints one JSON object.
 """
@@ -479,7 +479,7 @@ def write_workload(project_dir: Path, workload: Workload) -> None:
     write(package / f"{EVENTS_TABLE}.py", events_module(workload))
     for index in range(workload.ingestion_assets):
         write(package / f"{small_asset_name(index)}.py", small_asset_module(index, workload))
-    models = pipelines / "transforms" / "dbt" / "models" / "scale"
+    models = project_dir / "dbt" / "models" / "scale"
     write(models / "sources.yml", dbt_sources(workload))
     for index in range(workload.dbt_models):
         write(models / f"{dbt_model_name(index)}.sql", dbt_model(index, workload))

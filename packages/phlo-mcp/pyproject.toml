@@ -13,7 +13,7 @@ dependencies = [
     "mcp[cli]>=2.3.0",
     "python-multipart>=0.0.31",
 ]
-description = "MCP server for Phlo observability and lakehouse operations"
+description = "MCP server for phlo observability and lakehouse operations"
 name = "phlo-mcp"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -22,7 +22,7 @@ version = "0.18.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.cli"]
 mcp = "phlo_mcp.cli_plugin:McpCliPlugin"
@@ -35,7 +35,7 @@ dev = [
 
 [project.readme]
 content-type = "text/plain"
-text = "MCP server for Phlo observability and lakehouse operations."
+text = "MCP server for phlo observability and lakehouse operations."
 
 [project.scripts]
 phlo-mcp = "phlo_mcp.cli:main"

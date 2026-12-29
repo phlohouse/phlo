@@ -1,4 +1,4 @@
-"""What a table in the lake is called."""
+"""What a table in the lakehouse is called."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ class TableName:
         if len(parts) == 2:
             return cls(parts[0], parts[1])
         if len(parts) == 3:
-            # catalog.namespace.table: the catalog is the lake itself.
+            # catalog.namespace.table: the catalog is the lakehouse itself.
             return cls(parts[1], parts[2])
         raise PhloConfigError(message=f"Invalid table name {name!r}; expected namespace.table")
 

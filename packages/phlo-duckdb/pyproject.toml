@@ -14,7 +14,7 @@ dependencies = [
     "pyarrow>=14.0.0",
     "sqlglot>=30.2.1,<31",
 ]
-description = "DuckDB query-engine plugin for Phlo: queries run in-process on the table store"
+description = "DuckDB for phlo: queries run in the same process, on the project's tables"
 name = "phlo-duckdb"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -23,7 +23,7 @@ version = "0.2.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.cli"]
 duckdb = "phlo_duckdb.cli_plugin:DuckDBCliPlugin"
@@ -40,7 +40,7 @@ dev = [
 
 [project.readme]
 content-type = "text/plain"
-text = "DuckDB query-engine plugin for Phlo: queries run in-process on the table store."
+text = "DuckDB for phlo: queries run in the same process, on the project's tables."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

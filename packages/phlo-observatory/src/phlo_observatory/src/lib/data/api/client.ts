@@ -1,4 +1,4 @@
-/** Configures authenticated server-side requests to the Phlo API. */
+/** Configures authenticated server-side requests to the phlo API. */
 import { createServerOnlyFn } from '@tanstack/react-start'
 import { getRequestHeader } from '@tanstack/react-start/server'
 import { z } from 'zod'
@@ -131,9 +131,9 @@ export function query(
   return params.toString()
 }
 
-const signInMessage = 'Sign in to access Phlo. Your session may have expired.'
+const signInMessage = 'Sign in to access phlo. Your session may have expired.'
 const permissionMessage =
-  'Your account does not have permission for this page or action. Contact a Phlo administrator.'
+  'Your account does not have permission for this page or action. Contact a phlo administrator.'
 
 // The API writes these messages for the people who use it; other bodies are not shown.
 const apiErrorSchema = z.object({
@@ -179,7 +179,7 @@ function errorSummary(status: number, detail: string | undefined) {
   if (status === 401) return signInMessage
   if (status === 403)
     return detail ? `${permissionMessage} ${detail}` : permissionMessage
-  return detail ?? `Phlo API request failed (${status}).`
+  return detail ?? `phlo API request failed (${status}).`
 }
 
 export class PhloApiError extends Error {
@@ -221,7 +221,7 @@ export async function orNotFound<T>(request: Promise<T>) {
   }
 }
 
-const unreachable = 'Phlo API is unreachable.'
+const unreachable = 'phlo API is unreachable.'
 
 /** Nothing answered, unlike an API that says what is wrong. */
 export const isAway = (error: unknown) =>
@@ -237,7 +237,7 @@ export async function optionalRead<T>(request: Promise<T>) {
     return {
       state: 'unavailable' as const,
       error:
-        error instanceof Error ? error.message : 'Phlo API is unavailable.',
+        error instanceof Error ? error.message : 'phlo API is unavailable.',
     }
   }
 }
@@ -322,13 +322,13 @@ export async function parseApiResponse<T>({
               },
             )
   } catch {
-    throw new Error('Phlo API returned invalid JSON.')
+    throw new Error('phlo API returned invalid JSON.')
   }
   let result: T
   try {
     result = schema.parse(payload)
   } catch {
-    throw new Error('Phlo API response did not match the expected contract.')
+    throw new Error('phlo API response did not match the expected contract.')
   }
   if (
     env &&
@@ -337,7 +337,7 @@ export async function parseApiResponse<T>({
     'env' in result &&
     result.env !== env
   ) {
-    throw new Error('Phlo API returned data for a different environment.')
+    throw new Error('phlo API returned data for a different environment.')
   }
   return result
 }
@@ -359,7 +359,7 @@ function apiRequestContent(
 
 /** What to say when the API is up but slow. A change may still finish after we stop waiting. */
 function timedOut(timeoutMs: number, method: string) {
-  const waited = `Phlo API did not answer within ${Math.round(timeoutMs / 1000)} seconds.`
+  const waited = `phlo API did not answer within ${Math.round(timeoutMs / 1000)} seconds.`
   return method === 'GET'
     ? `${waited} Try again.`
     : `${waited} It may still be working, so reload the page to see the result before you try again.`
@@ -418,7 +418,7 @@ export const passToApi = createServerOnlyFn(
   async (request: Request, path: string, extra: Record<string, string>) => {
     const baseUrl = process.env.PHLO_API_URL
     if (!baseUrl)
-      return new Response('Phlo API is not configured.', { status: 503 })
+      return new Response('phlo API is not configured.', { status: 503 })
     const headers = new Headers(extra)
     const bearer = bearerOf((name) => request.headers.get(name))
     if (bearer) headers.set('authorization', bearer)
@@ -460,7 +460,7 @@ export const phloApi = createServerOnlyFn(
     const baseUrl = process.env.PHLO_API_URL
     if (!baseUrl)
       throw new Error(
-        'Phlo API is not configured (set PHLO_API_URL on the server).',
+        'phlo API is not configured (set PHLO_API_URL on the server).',
       )
 
     const content = apiRequestContent(

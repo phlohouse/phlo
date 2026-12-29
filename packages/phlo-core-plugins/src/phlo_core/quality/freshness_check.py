@@ -80,7 +80,7 @@ class FreshnessCheckPlugin(QualityCheckPlugin[Any]):
             version="0.1.0",
             plugin_api=">=1.0,<2",
             description="Freshness checks for timestamped data",
-            author="Phlo Team",
+            author="phlo Team",
             tags=["quality", "freshness"],
         )
 

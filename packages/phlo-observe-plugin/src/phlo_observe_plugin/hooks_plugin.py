@@ -1,6 +1,6 @@
-"""Hook plugin translating Phlo hook events into canonical phlo-observe events.
+"""Hook plugin translating phlo hook events into canonical phlo-observe events.
 
-Phlo's hook bus is the internal event spine: ingestion, transform, quality,
+phlo's hook bus is the internal event spine: ingestion, transform, quality,
 publish, lineage, evidence-observation and lifecycle events already flow
 through it with correlation merged in. This plugin re-emits them as
 ``phlo-observe`` wide events so a real run reconstructs in the observer.
@@ -10,13 +10,13 @@ Correlation model:
 - ``correlation.run_id`` is the *physical* execution identity: the Dagster run
   id bound by ``phlo.telemetry.dagster_run_scope`` inside asset execution, a dlt
   load-scoped id, or a dbt invocation id. The hook event's own ``run_id`` is
-  Phlo's *logical* run id (``phlo/run_id`` tag / root retry chain); it is
+  phlo's *logical* run id (``phlo/run_id`` tag / root retry chain); it is
   preserved as ``attributes.phlo_run_id`` so retries share it while each
   attempt keeps its own run row — the observer's run-status precedence is
   monotonic and a failed first attempt must not poison a retried run.
 - ``trace_id``/``span_id`` are forwarded verbatim from the hook correlation
   *when upstream code populates them* (e.g. a caller that already stamped OTel
-  ids onto the event). Phlo does not currently bridge the OTel trace context
+  ids onto the event). phlo does not currently bridge the OTel trace context
   into ``HookCorrelation``, so in practice observe events carry the trace ids
   observe-core generates per operation scope; hook-level ``trace_id`` is None
   and no field is fabricated. Wiring ``HookCorrelation.trace_id`` to the active
@@ -146,7 +146,7 @@ def _asset_entity_args(asset_key: Any) -> tuple[str] | None:
 
 
 class ObserveHookPlugin(HookPlugin):
-    """Emit canonical phlo-observe events from Phlo hook events."""
+    """Emit canonical phlo-observe events from phlo hook events."""
 
     @property
     def metadata(self) -> PluginMetadata:
@@ -155,7 +155,7 @@ class ObserveHookPlugin(HookPlugin):
             name="observe",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="Canonical phlo-observe event emission for Phlo",
+            description="Canonical phlo-observe event emission for phlo",
         )
 
     def get_hooks(self) -> list[HookRegistration]:

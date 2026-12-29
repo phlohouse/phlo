@@ -1,6 +1,6 @@
 # DuckLake details
 
-How Phlo stores tables on a puddle or a pond. [Run a puddle or a pond](../guides/run-a-puddle-or-pond.md) has the steps to start one.
+How phlo stores tables on a puddle or a pond. [Run a puddle or a pond](../guides/run-a-puddle-or-pond.md) has the steps to start one.
 
 ## Where things are kept
 
@@ -33,11 +33,11 @@ services:
 | `DUCKLAKE_CATALOG` | a SQLite file in the project | `postgres` for the stack's own PostgreSQL, `postgres:postgresql://...` for another, or `motherduck:NAME` for a database in MotherDuck |
 | `DUCKLAKE_METADATA_SCHEMA` | `ducklake` in the stack's own PostgreSQL, otherwise the database's default schema | The PostgreSQL schema that holds DuckLake's own tables |
 
-Give the catalogue its own schema in a hosted database. Some, such as Supabase, publish everything in the `public` schema through a web API. A SQLite catalogue has no schemas, so Phlo refuses the second setting there.
+Give the catalogue its own schema in a hosted database. Some, such as Supabase, publish everything in the `public` schema through a web API. A SQLite catalogue has no schemas, so phlo refuses the second setting there.
 
 ## Bucket settings
 
-[`phlo storage use`](../guides/run-a-puddle-or-pond.md#keep-the-data-in-a-bucket) writes these settings and moves the files. Change the settings by hand only if the project has no tables yet. If you change them by hand, Phlo looks for the files in the new place. It does not copy the files there. A bucket address must start with `s3://`.
+[`phlo storage use`](../guides/run-a-puddle-or-pond.md#keep-the-data-in-a-bucket) writes these settings and moves the files. Change the settings by hand only if the project has no tables yet. If you change them by hand, phlo looks for the files in the new place. It does not copy the files there. A bucket address must start with `s3://`.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -51,11 +51,11 @@ Give the catalogue its own schema in a hosted database. Some, such as Supabase, 
 
 If `phlo.yaml` already has an `object_store` block for S3 (see [Keep tables in your own bucket](../guides/keep-tables-in-your-bucket.md)), set none of these. The files go in the `ducklake/` folder of that location.
 
-Phlo gives the keys to DuckDB for each connection and never writes them to disk. DuckDB uses them only for the data path. If the keys are missing, Phlo stops and names the settings.
+phlo gives the keys to DuckDB for each connection and never writes them to disk. DuckDB uses them only for the data path. If the keys are missing, phlo stops and names the settings.
 
 ## Keep a puddle's files in a storage service
 
-A puddle can keep its files in SeaweedFS on the same machine, without Docker. Install SeaweedFS's `weed` program, then add the service. Phlo finds the address and makes the keys by itself:
+A puddle can keep its files in SeaweedFS on the same machine, without Docker. Install SeaweedFS's `weed` program, then add the service. phlo finds the address and makes the keys by itself:
 
 ```bash
 uv run phlo services add seaweedfs
@@ -75,7 +75,7 @@ uv run phlo services init
 uv run phlo services add rustfs
 ```
 
-If the puddle already has tables on disk, Phlo stops with an error. This is because the files of these tables are not in the storage service. To keep the files on disk, set `DUCKLAKE_DATA_PATH: .phlo/ducklake/data` under `env:`. To move the files into the storage service, first add that same setting. Then start the storage service, and run:
+If the puddle already has tables on disk, phlo stops with an error. This is because the files of these tables are not in the storage service. To keep the files on disk, set `DUCKLAKE_DATA_PATH: .phlo/ducklake/data` under `env:`. To move the files into the storage service, first add that same setting. Then start the storage service, and run:
 
 ```bash
 uv run phlo storage use here
@@ -83,7 +83,7 @@ uv run phlo storage use here
 
 ## Read a table as it was on a date
 
-Every write makes a new version of the lake, called a snapshot. Phlo records on each one which asset, partition and run made it. `lake.snapshots()` lists them, with that record in the `commit_extra_info` column.
+Every write makes a new version of the lakehouse, called a snapshot. phlo records on each one which asset, partition and run made it. `lake.snapshots()` lists them, with that record in the `commit_extra_info` column.
 
 A backfill writes today, but for older dates. The `snapshot_for_date` macro finds the version that belongs to a date:
 
@@ -92,15 +92,15 @@ SET VARIABLE s = lake.main.snapshot_for_date('2026-01-31', 'raw.events');
 SELECT * FROM lake.raw.events AT (VERSION => getvariable('s'));
 ```
 
-It returns the newest version that Phlo wrote for a partition on or before that date. That is the table as of the date if you loaded the partitions in date order. Leave out the table name to look at every table.
+It returns the newest version that phlo wrote for a partition on or before that date. That is the table as of the date if you loaded the partitions in date order. Leave out the table name to look at every table.
 
 ## Snapshots made by dbt
 
-dbt makes a snapshot for every statement it runs. After a successful build, Phlo removes the ones in between, and keeps the versions from before and after the build. It keeps every snapshot when a build fails, or when two builds ran at once, and it keeps snapshots made by other runs.
+dbt makes a snapshot for every statement it runs. After a successful build, phlo removes the ones in between, and keeps the versions from before and after the build. It keeps every snapshot when a build fails, or when two builds ran at once, and it keeps snapshots made by other runs.
 
 A DuckDB session of your own that writes to the same schemas during a build looks like part of the build. Avoid that, or set `DBT_KEEP_BUILD_SNAPSHOTS=true` to keep every snapshot.
 
-Phlo records when builds start and end in a `phlo_build_runs` table next to DuckLake's own tables.
+phlo records when builds start and end in a `phlo_build_runs` table next to DuckLake's own tables.
 
 ## Write only what changed
 

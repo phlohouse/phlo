@@ -130,7 +130,7 @@ class ApiConfig(BaseModel):
 
 
 class WapConfig(BaseModel):
-    """Project-level Write-Audit-Publish launch configuration.
+    """Project-level write-audit-publish launch configuration.
 
     WAP is deliberately a project policy rather than a per-invocation switch:
     enabling it makes every phlo run or backfill branch-first.
@@ -158,7 +158,7 @@ class WapConfig(BaseModel):
         description=(
             "Staging strategy: 'branch' merges versioned-catalog branches (Nessie); "
             "'snapshot' promotes audited Iceberg snapshots through a release pointer "
-            "(snapshot-promotion catalogs such as Polaris)."
+            "(snapshot-promotion catalogues such as Polaris)."
         ),
     )
     job_name: str = Field(
@@ -183,7 +183,7 @@ class WapConfig(BaseModel):
 
     @model_validator(mode="after")
     def validate_candidate_bound_checks(self) -> WapConfig:
-        """Do not apply branch-hash evidence to snapshot-promotion catalogs."""
+        """Do not apply branch-hash evidence to snapshot-promotion catalogues."""
         if self.require_candidate_bound_checks and self.strategy != "branch":
             raise ValueError("Candidate-bound checks require branch WAP, not snapshot WAP")
         return self
@@ -1193,7 +1193,7 @@ class AssistantConfig(BaseModel):
         default="",
         max_length=2000,
         description=(
-            "Where your own server is, as the computer that runs Phlo opens it, such as "
+            "Where your own server is, as the computer that runs phlo opens it, such as "
             "`http://localhost:11434/v1`. A hosted provider needs none."
         ),
     )
@@ -1347,7 +1347,7 @@ class ProjectConfig(BaseModel):
     backup: BackupConfig = Field(default_factory=BackupConfig)
     # The machine of `phlo host add`. Absent, `phlo deploy` changes the project in this folder.
     host: HostConfig | None = None
-    # Table name -> retention policy, for tables Phlo did not create. Absent
+    # Table name -> retention policy, for tables phlo did not create. Absent
     # means no table-level retention is configured here.
     retention: dict[str, RetentionRuleConfig] = Field(default_factory=dict)
 

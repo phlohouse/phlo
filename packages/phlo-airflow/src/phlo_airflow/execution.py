@@ -67,7 +67,7 @@ def _fail_without_retry(message: str) -> BaseException:
 
 
 def _staged(runtime: AirflowRuntime) -> bool:
-    """Whether this run writes to a Write-Audit-Publish staging ref."""
+    """Whether this run writes to a write-audit-publish staging ref."""
     from phlo.infrastructure import load_wap_config
 
     return bool(

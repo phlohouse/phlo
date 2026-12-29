@@ -180,7 +180,7 @@ class Schedules:
         if self._heartbeat:
             lines.append(f"heartbeat: every {HEARTBEAT_SECONDS / 60:g} minutes")
         if self._wap:
-            lines.append(f"publishing staged runs: every {PUBLISH_SECONDS:g} seconds")
+            lines.append(f"putting checked data live: every {PUBLISH_SECONDS:g} seconds")
         return lines
 
     def jobs(self) -> list[dict[str, Any]]:

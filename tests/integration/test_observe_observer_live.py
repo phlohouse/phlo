@@ -1,4 +1,4 @@
-"""Live phlo-observer round trip for canonical Phlo observability events.
+"""Live phlo-observer round trip for canonical phlo observability events.
 
 Set ``PHLO_OBSERVER_TEST_ENDPOINT`` to an observer base URL, for example
 ``http://localhost:10010`` after starting the optional observability profile.

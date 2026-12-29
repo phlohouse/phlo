@@ -1,7 +1,7 @@
 """Superset settings configuration.
 
 This module defines the configuration schema and loading mechanisms for
-Apache Superset integration within the Phlo platform. Settings are managed
+Apache Superset integration within the phlo platform. Settings are managed
 through Pydantic models with environment variable support.
 
 Example:

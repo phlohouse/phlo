@@ -1,7 +1,7 @@
 """PostgREST hooks for auto-configuration.
 
 This module provides automated configuration hooks that integrate PostgREST
-with Phlo's infrastructure management: the PostgREST settings that depend on
+with phlo's infrastructure management: the PostgREST settings that depend on
 the current database state.
 
 Functions:

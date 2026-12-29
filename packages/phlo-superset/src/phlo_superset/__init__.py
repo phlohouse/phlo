@@ -1,7 +1,7 @@
-"""Apache Superset integration for Phlo.
+"""Apache Superset integration for phlo.
 
 This package provides integration with Apache Superset for business intelligence
-and data visualization within the Phlo data platform.
+and data visualization within the phlo data platform.
 
 Example:
     >>> from phlo_superset import SupersetSettings, get_settings

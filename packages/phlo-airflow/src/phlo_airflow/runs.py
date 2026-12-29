@@ -239,7 +239,7 @@ def materialize(
     try:
         batch = _start_wap_batch(keys, emit, launched_by=launched_by, timeout=timeout)
     except Exception as exc:  # noqa: BLE001  # reason: reported as the run's error; nothing ran
-        emit({"event": "error", "message": f"Write-Audit-Publish launch failed: {exc}"})
+        emit({"event": "error", "message": f"write-audit-publish launch failed: {exc}"})
         return 1
     run_tags = {**tags, **batch.tags} if batch is not None else tags
     failed = 0
@@ -273,7 +273,7 @@ def _wait_for_publication(batch: Any, *, failed: bool, timeout: float, emit: Any
     ended = (
         RunEnded(
             reason_code="airflow_run_failed",
-            message="An Airflow run of the batch did not succeed; nothing was published.",
+            message="An Airflow run of the batch did not succeed; nothing went live.",
         )
         if failed
         else None
@@ -296,7 +296,7 @@ def _start_wap_batch(
     launched_by: str | None = None,
     timeout: float = 6 * 3600,
 ) -> Any:
-    """Stage the selection on one Write-Audit-Publish ref, when the project uses WAP.
+    """Stage the selection on one write-audit-publish ref, when the project uses WAP.
 
     Two runs that write the same table cannot both publish, so a batch of
     assets a schedule, watch or person is still running waits for that run
@@ -353,7 +353,7 @@ def _finish_wap_batch(
             "event": "wap_batch_finished",
             "batch_id": batch.batch_id,
             "branch": batch.launch.branch,
-            "message": "Staged; phlo publishes once the runs succeeded and blocking checks passed.",
+            "message": "On a private copy. It goes live once the runs succeeded and the blocking checks passed.",
         }
     )
 

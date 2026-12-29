@@ -1,11 +1,11 @@
-"""Example Observatory extension plugin for Phlo.
+"""Example Observatory extension plugin for phlo.
 
 This package demonstrates how to build a custom Observatory UI extension
-that integrates with the Phlo data platform. It provides example implementations
+that integrates with the phlo data platform. It provides example implementations
 of routes, navigation items, dashboard slots, and settings panels.
 
 Example:
-    The extension is automatically discovered by Phlo's plugin system
+    The extension is automatically discovered by phlo's plugin system
     when the package is installed. No manual registration required.
 
     To test the extension locally::

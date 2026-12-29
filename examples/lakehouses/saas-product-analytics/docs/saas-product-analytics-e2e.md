@@ -87,9 +87,9 @@ baseline-to-evolved transition, not a fixture that starts in the final shape.
 
 The failure fixture supplies an unsupported event type. The Dagster run fails
 its blocking contract and the WAP report reaches terminal `failed` state with
-reason `dagster_run_failed`. The main catalog hash and its eight-row event table
+reason `dagster_run_failed`. The main catalogue hash and its eight-row event table
 remain unchanged. The failed source branch and report stay available for audit;
-only a successful checked branch can merge into the published catalog.
+only a successful checked branch can merge into the published catalogue.
 
 ## Automation is present but opt-in
 

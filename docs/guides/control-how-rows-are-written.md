@@ -1,6 +1,6 @@
 # Control how rows are written
 
-When Phlo loads a row it has seen before, it updates it. Other rows are added. If the columns do not match the schema, the run fails. That suits most sources. This guide shows which argument of `@phlo.ingest.dlt` to set when it does not suit yours. Read [Write a load in Python](ingest-data.md) first if you do not have an asset yet.
+When phlo loads a row it has seen before, it updates it. Other rows are added. If the columns do not match the schema, the run fails. That suits most sources. This guide shows which argument of `@phlo.ingest.dlt` to set when it does not suit yours. Read [Write a load in Python](ingest-data.md) first if you do not have an asset yet.
 
 | Your source | What to set |
 | --- | --- |
@@ -52,7 +52,7 @@ Each load must contain the whole table. With a source that sends one day at a ti
 
 ## Load a source that has no dates
 
-By default Phlo loads one day at a time. Reference data, such as a list of countries, has no days. Set `partitioned=False` and leave out the `partition_date` argument:
+By default phlo loads one day at a time. Reference data, such as a list of countries, has no days. Set `partitioned=False` and leave out the `partition_date` argument:
 
 ```python
 @phlo.ingest.dlt(
@@ -83,15 +83,15 @@ An asset with `partitioned=False` fails on no rows unless you set `allow_empty=T
 
 ## Read only new rows
 
-With `dlt.sources.incremental`, each run continues from the last value that the run before it loaded, such as the highest id. Phlo saves that value in `.phlo/state/dlt/`, in one file for each table and partition. It saves it only after the rows are in the table, so if a run fails, the next one reads the same rows again.
+With `dlt.sources.incremental`, each run continues from the last value that the run before it loaded, such as the highest id. phlo saves that value in `.phlo/state/dlt/`, in one file for each table and partition. It saves it only after the rows are in the table, so if a run fails, the next one reads the same rows again.
 
 - To read the source from the start again, delete the file. Do the same if a run fails because the file cannot be read.
-- If you drop the table, Phlo deletes its files and starts from the beginning.
-- If your project uses [write-audit-publish](../concepts/write-audit-publish.md) the value counts once the run is published. After a run that was not, the next one reads the same rows again.
+- If you drop the table, phlo deletes its files and starts from the beginning.
+- If your project uses [write-audit-publish](../concepts/write-audit-publish.md), the value counts once the run is live. After a run that did not go live, the next one reads the same rows again.
 
 ## Write only what changed
 
-Some sources return every record on every call. Phlo would then rewrite the whole table on each run. With `change_tracking` it writes only the rows that are new or different, and can mark records that disappeared from the source as deleted:
+Some sources return every record on every call. phlo would then rewrite the whole table on each run. With `change_tracking` it writes only the rows that are new or different, and can mark records that disappeared from the source as deleted:
 
 ```python
 @phlo.ingest.dlt(
@@ -119,7 +119,7 @@ Before you turn on `soft_delete`, check these:
 
 Your table format must support this. DuckLake, which a [puddle or a pond](run-a-puddle-or-pond.md) uses, does. With one that does not, the run fails before it reads the source. The [reference](../reference/load-options.md#write-only-what-changed) lists every option.
 
-If records contain lists of objects, dlt splits them into child tables such as `papers__authors`. Phlo refuses that run and names the field, because it writes one table per asset. Either store the field as JSON, with `columns={"authors": {"data_type": "json"}}` on the resource, or set `max_table_nesting=0` on the source.
+If records contain lists of objects, dlt splits them into child tables such as `papers__authors`. phlo refuses that run and names the field, because it writes one table per asset. Either store the field as JSON, with `columns={"authors": {"data_type": "json"}}` on the resource, or set `max_table_nesting=0` on the source.
 
 ## Load the good rows and keep the bad ones
 
@@ -251,7 +251,7 @@ def watering(partition_date: str): ...
 | `discard_columns` | Is dropped, and the rest of the row is loaded. |
 | `discard_rows` | Causes the rows that carry it to be dropped. The other rows are loaded. |
 
-The same choice applies to a value that no longer fits its column's type, but Phlo never changes the type of an existing column by itself. For renames, drops, type changes and nullability, use an [explicit schema migration](manage-catalog-branches-and-migrations.md).
+The same choice applies to a value that no longer fits its column's type, but phlo never changes the type of an existing column by itself. For renames, drops, type changes and nullability, use an [explicit schema migration](manage-catalog-branches-and-migrations.md).
 
 After a `freeze` failure, decide whether you want the column. Switch to `evolve` or `discard_columns`, or have the source changed back, then run the partition again.
 
@@ -269,11 +269,11 @@ The [schema policy reference](../reference/load-options.md#how-rows-are-fitted-t
 
 ### Pass an explicit table schema
 
-If you pass `table_schema`, list only the source's columns. Phlo adds the load columns that every row carries: `_dlt_load_id`, `_dlt_id`, and, while `add_metadata_columns` is on, `_phlo_row_id`, `_phlo_ingested_at`, `_phlo_partition_date` and `_phlo_run_id`. A load column that you declare yourself is kept as you wrote it. With `schema_policy="drop_extra"` the schema is used exactly as written, without the load columns.
+If you pass `table_schema`, list only the source's columns. phlo adds the load columns that every row carries: `_dlt_load_id`, `_dlt_id`, and, while `add_metadata_columns` is on, `_phlo_row_id`, `_phlo_ingested_at`, `_phlo_partition_date` and `_phlo_run_id`. A load column that you declare yourself is kept as you wrote it. With `schema_policy="drop_extra"` the schema is used exactly as written, without the load columns.
 
 ## Hide personal data before it is stored
 
-Set `pii` to keep the original values of personal data out of your lakehouse. Phlo changes each row before it stores anything, so the original is in neither the table nor the files behind it.
+Set `pii` to keep the original values of personal data out of your lakehouse. phlo changes each row before it stores anything, so the original is in neither the table nor the files behind it.
 
 ```python
 @phlo.ingest.dlt(
@@ -296,7 +296,7 @@ Values are hashed exactly as they arrive, so `Ada@x.com` and `ada@x.com` give di
 
 **Keep the key.** It is `PHLO_PII_HASH_KEY` in the project's secrets. `phlo services init` makes it, and on a puddle the first load that needs it does. A new key gives new codes, so older rows no longer join to newer ones, and you would have to load the table again. If you set a key yourself, it needs at least 32 characters. [Manage secrets](manage-secrets.md) shows how to read and back up secrets.
 
-`pii` and `on_schema_change` also work on `@phlo.ingest.sling`. Airbyte writes straight to its destination, so Phlo cannot change its rows, and refuses both settings there.
+`pii` and `on_schema_change` also work on `@phlo.ingest.sling`. Airbyte writes straight to its destination, so phlo cannot change its rows, and refuses both settings there.
 
 ## Related
 

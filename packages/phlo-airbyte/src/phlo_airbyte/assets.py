@@ -5,7 +5,7 @@ plus its expected output tables. Dagster owns scheduling: the asset starts one
 sync, polls it to a verified terminal state, and only then emits a
 materialization carrying the job id, connection id, output tables, and
 timestamps as lineage evidence. Source credentials stay in Airbyte's secret
-store; Phlo never stores them.
+store; phlo never stores them.
 """
 
 from __future__ import annotations
@@ -28,8 +28,8 @@ DEFAULT_CLIENT_SECRET = "${AIRBYTE_CLIENT_SECRET}"
 
 # Populated at decoration time and kept for the process lifetime. Cleared only
 # by clear_airbyte_assets(), which tests and plugin reloads use to reset state.
-# Phlo triggers and observes an Airbyte sync but never mutates the connection, and
-# the destination connector writes straight to its target, so Phlo sees no rows
+# phlo triggers and observes an Airbyte sync but never mutates the connection, and
+# the destination connector writes straight to its target, so phlo sees no rows
 # before they are queryable.
 AIRBYTE_INGESTION_SUPPORT = IngestionSupport(policy_application="none")
 
@@ -143,7 +143,7 @@ def phlo_airbyte_connection(
 
     ``pii``, ``on_schema_change``, ``approve`` and ``change_tracking`` are shared
     ingestion policies.
-    Airbyte declares that Phlo never sees its rows (see
+    Airbyte declares that phlo never sees its rows (see
     ``AIRBYTE_INGESTION_SUPPORT``), so the shared resolver refuses them from that
     declaration. Raises: PhloConfigError when set.
 
@@ -154,7 +154,7 @@ def phlo_airbyte_connection(
     has written them. Omitted, nothing is ever deleted.
 
     ``connection_id`` must reference a connection that already exists in the
-    Airbyte workspace; Phlo triggers and observes the sync but never mutates
+    Airbyte workspace; phlo triggers and observes the sync but never mutates
     Airbyte configuration.
 
     ``client_id`` and ``client_secret`` are references to project secrets, by

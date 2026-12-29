@@ -119,7 +119,7 @@ def check_pipeline_file(path: Path | str) -> PipelineCheck:
     if not providers:
         return _failed(
             pipeline_path,
-            "No ingestion provider is installed, so no pipeline can be defined. "
+            "No ingestion package is installed, so no pipeline can be defined. "
             "Install an ingestion package.",
         )
 

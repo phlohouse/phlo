@@ -1,7 +1,7 @@
 """Lightweight Iceberg helper utilities.
 
 These helpers compose the table APIs in :mod:`phlo_iceberg.tables` into small,
-ergonomic operations without opening catalog connections at import time.
+ergonomic operations without opening catalogue connections at import time.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ PartitionSpecInput = list[tuple[str, PartitionTransform]]
 
 
 def table_exists(table_name: str, ref: str = "main") -> bool:
-    """Return whether an Iceberg table can be loaded from the catalog."""
+    """Return whether an Iceberg table can be loaded from the catalogue."""
     from phlo_iceberg.catalog import get_catalog
 
     try:

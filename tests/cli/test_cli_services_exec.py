@@ -90,7 +90,7 @@ def test_services_exec_requires_initialized_services(monkeypatch, tmp_path) -> N
     result = CliRunner().invoke(exec_cmd, ["dagster", "--", "echo", "ok"])
 
     assert result.exit_code == 1
-    assert "Phlo services have not been initialized" in result.output
+    assert "phlo services have not been initialized" in result.output
     assert "Run: phlo services init" in result.output
 
 

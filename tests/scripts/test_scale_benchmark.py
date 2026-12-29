@@ -105,7 +105,7 @@ def test_generated_project_declares_the_expected_workload(tmp_path) -> None:
     pipelines = tmp_path / "domains"
 
     assets = sorted((pipelines / "scale" / "ingest").glob("scale_*.py"))
-    models = sorted((pipelines / "transforms" / "dbt" / "models" / "scale").glob("*.sql"))
+    models = sorted((tmp_path / "dbt" / "models" / "scale").glob("*.sql"))
     assert len(assets) == 1 + SMALL.ingestion_assets
     assert len(models) == SMALL.dbt_models
     for path in [*assets, pipelines / "scale" / "schemas.py", tmp_path / bench.PROBE_PATH]:

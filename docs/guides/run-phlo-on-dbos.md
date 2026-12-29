@@ -1,6 +1,6 @@
 # Run phlo on DBOS
 
-Something has to start your loads, retry them when they fail, and run them on a schedule. Phlo calls that the orchestrator. [DBOS](https://github.com/dbos-inc/dbos-transact-py) is the lightest one: a Python library that keeps its records in a database file, with no server to run. Your own code is the same as on Dagster or Airflow.
+Something has to start your loads, retry them when they fail, and run them on a schedule. phlo calls that the orchestrator. [DBOS](https://github.com/dbos-inc/dbos-transact-py) is the lightest one: a Python library that keeps its records in a database file, with no server to run. Your own code is the same as on Dagster or Airflow.
 
 A [puddle or a pond](run-a-puddle-or-pond.md) uses DBOS from the start. This guide says how to work with it, and how to use it on a lake.
 
@@ -20,7 +20,7 @@ uv run phlo query "select * from raw.events"
 
 ## Run assets
 
-An asset is a table that Phlo builds. Name the one you want:
+An asset is a table that phlo builds. Name the one you want:
 
 ```bash
 # One asset
@@ -96,7 +96,7 @@ The worker runs everything that happens by itself: `cron=` schedules, `watch=`, 
 - If a run is still going when the next one is due, the next one waits.
 - If the worker was stopped for a while, it makes up the missed times. It loads each day that was missed, oldest first, and builds the models once at the end. Tables without days that those loads read are loaded before them. It looks back [seven days](../reference/configuration.md#schedules), unless you choose another number.
 - The same happens after you pause a schedule: the next run also loads the days of the pause. If you do not want those, set `catch_up_days: 0`.
-- If a `watch` does not answer within five minutes, Phlo tells you once and tries again later. The other watches go on.
+- If a `watch` does not answer within five minutes, phlo tells you once and tries again later. The other watches go on.
 - When you change your code or settings, the worker picks them up by itself.
 - When you stop the worker, its runs stop too. They continue when you start it again.
 
@@ -129,29 +129,29 @@ uv run phlo run dlt_events
 
 One small service, `dbos-worker`, replaces Dagster's. It runs your schedules and your assets. You type the same commands as above, and they are passed on to it. To follow what it does, run `uv run phlo services logs dbos-worker`.
 
-### Write-Audit-Publish and approvals
+### Check data before it goes live
 
-[Write-audit-publish](../concepts/write-audit-publish.md) writes new data to a private copy and publishes it only when the checks pass. It needs a lake. Turn it on in `phlo.yaml`:
+[Write-audit-publish](../concepts/write-audit-publish.md) writes new data to a private copy and puts it live only when the checks pass. It needs a lake. Turn it on in `phlo.yaml`:
 
 ```yaml
 wap:
   enabled: true
 ```
 
-Everything you name in one command is then published together:
+Everything you name in one command then goes live together:
 
 ```text
 $ uv run phlo run dlt_events
-Staging on pipeline-run-dbos-825a6e5e0b184c62884522dfd87f0b4c
+Writing to a private copy, the branch pipeline-run-dbos-825a6e5e0b184c62884522dfd87f0b4c
 Run 3c5e89cb for 2026-12-21: 1 asset
   dlt_events: started
   dlt_events: done (24 rows, 1 check)
-Published to main at 81fc6c9f9d5dc45d84166b72622cddf149f3dfb9400736bf7618011352a88cc7
+Live on main at 81fc6c9f9d5dc45d84166b72622cddf149f3dfb9400736bf7618011352a88cc7
 ```
 
-- If a run fails, the published tables stay as they were, and the command exits with status 1.
-- An asset with `approve=True` waits until someone approves it, with `phlo wap approve` or in Observatory. The worker then publishes it.
-- To make a script wait until the data is published, add `--wait`. It then exits with status 0 only when it was published.
+- If a run fails, the live tables stay as they were, and the command exits with status 1.
+- An asset with `approve=True` waits until someone approves it, with `phlo wap approve` or in Observatory. The worker then puts it live.
+- To make a script wait until the data is live, add `--wait`. It then exits with status 0 only when it went live.
 
 ### Observatory
 

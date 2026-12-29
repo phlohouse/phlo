@@ -4,7 +4,7 @@ A WAP run that failed, was cancelled, failed its checks or was rejected keeps
 its staging branch for audit until the cleanup sensor's retention period ends.
 ``phlo wap discard`` asks for that branch to go now: the request is written to
 ``.phlo/state/wap-discards`` and the promotion sensor (or Airflow's promotion
-DAG) deletes the branch and its query catalog on its next tick, after checking
+DAG) deletes the branch and its query catalogue on its next tick, after checking
 again that nothing of the run was published or is still running.
 """
 
@@ -53,27 +53,29 @@ def discard_refusal(report: Mapping[str, Any] | None) -> str | None:
     if report is None:
         return "No such WAP run in this project."
     if report.get("strategy", "branch") != "branch":
-        return "Only branch-strategy runs have a staging branch to discard."
+        return "Only branch-strategy runs have a private copy to delete."
     if report.get("merge_state") in {"merge_started", "merged"} or report.get("status") in {
         "promoted",
         "merged",
     }:
-        return "This run was published (or its publication started); there is nothing to discard."
+        return (
+            "The data of this run went live, or started to, so there is no private copy to delete."
+        )
     if report.get("cleanup_state") == "cleanup_complete" or report.get("status") == (
         "cleanup_complete"
     ):
-        return "This run's staging data is already gone."
+        return "The private copy of this run is already gone."
     status = report.get("status")
     ended = status in _ENDED or (
         status == "promotion_blocked" and report.get("failure_reason") in _NOT_PUBLISHED
     )
     if ended and not report.get("branch"):
-        return "This run never staged anything, so there is nothing to discard."
+        return "This run never wrote to a private copy, so there is nothing to delete."
     if ended:
         return None
     if report.get("failure_reason") in {"approval_required", "approval_stale"}:
         return "This run waits for a person's decision. Reject it with `phlo wap reject` first."
-    return f"This run is still going or may still be published (status: {status})."
+    return f"This run is still going, or may still go live (status: {status})."
 
 
 class WapDiscards(WapRequests):

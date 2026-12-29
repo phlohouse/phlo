@@ -4,7 +4,7 @@
 
 Accepted (2026-12-23).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to `phlo.operations.csv_table`, `phlo_dlt.csv_table`, `merge_strategy="replace"`, the `TableRemovalStore` and `DefinitionsReloader` capabilities, `phlo_api.api.v1_file_tables` and the `/api/v1/file-tables` routes, the `row` kind of failure reason, and Observatory's pages under `/file-tables`.
 
 ## Context

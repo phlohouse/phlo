@@ -16,4 +16,4 @@
 ### Fixed
 
 - `phlo logs` and the API see what the services did when they run inside a container of the stack.
-- Nessie is no longer reported as down in a project that keeps its tables in another catalog.
+- Nessie is no longer reported as down in a project that keeps its tables in another catalogue.

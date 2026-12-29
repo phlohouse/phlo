@@ -1,6 +1,6 @@
 # What an upgrade does
 
-This page describes each step of `phlo upgrade`, how to run the steps by hand, and how a package takes part. To upgrade a project, follow [Upgrade Phlo](../guides/upgrade-phlo.md).
+This page describes each step of `phlo upgrade`, how to run the steps by hand, and how a package takes part. To upgrade a project, follow [Upgrade phlo](../guides/upgrade-phlo.md).
 
 ## What apply does
 
@@ -78,7 +78,7 @@ DATA_ADOPTIONS = (
 )
 ```
 
-OpenMetadata uses this: its catalog database and search index now live on the `openmetadata-mysql-data` and `openmetadata-elasticsearch-data` volumes, so they survive `phlo services stop`, upgrades and restores, and lakehouse backups copy them. The pre-upgrade backup of a project that kept them inside containers cannot include them. If such an upgrade rolls back, the old release starts with an empty catalog, but the copied data stays on the volumes and the next upgrade uses it.
+OpenMetadata uses this: its catalogue database and search index now live on the `openmetadata-mysql-data` and `openmetadata-elasticsearch-data` volumes, so they survive `phlo services stop`, upgrades and restores, and lakehouse backups copy them. The pre-upgrade backup of a project that kept them inside containers cannot include them. If such an upgrade rolls back, the old release starts with an empty catalogue, but the copied data stays on the volumes and the next upgrade uses it.
 
 ## Run the steps by hand
 
@@ -93,7 +93,7 @@ OpenMetadata uses this: its catalog database and search index now live on the `o
    cp uv.lock uv.lock.before
    ```
 
-2. Change the Phlo package constraints in `pyproject.toml` as one reviewed set. The root extras define the intended bundles: `defaults` contains a lake on Dagster, `core-services` contains the service core, and `runtime` contains runtime libraries. `observe` and `openmetadata` are opt-in. Do not derive support from installability; check [`registry/support/v1.json`](../../registry/support/v1.json).
+2. Change the phlo package constraints in `pyproject.toml` as one reviewed set. The root extras define the intended bundles: `defaults` contains a lake on Dagster, `core-services` contains the service core, and `runtime` contains runtime libraries. `observe` and `openmetadata` are opt-in. Do not derive support from installability; check [`registry/support/v1.json`](../../registry/support/v1.json).
 
 3. Resolve and install through the project's normal locked workflow.
 
@@ -102,7 +102,7 @@ OpenMetadata uses this: its catalog database and search index now live on the `o
    uv sync --locked
    ```
 
-Keep `uv.lock.before`, the old environment or images, and the pre-upgrade data backup until all verification passes. Updating one Phlo package independently can leave entry points, service images, and provider contracts on different versions.
+Keep `uv.lock.before`, the old environment or images, and the pre-upgrade data backup until all verification passes. Updating one phlo package independently can leave entry points, service images, and provider contracts on different versions.
 
 ## Review generated-stack changes
 
@@ -166,7 +166,7 @@ Inspect the resolved Compose configuration before restarting in the reported dep
 
 ### Check the metadata database schema separately
 
-Generated-file apply does not inspect a database or authorise schema changes. Phlo's own tables in the stack's Postgres database (run evidence, incidents, query usage, lineage, operation controls, settings and so on) are versioned per component in the `phlo.metadata_schema_migrations` ledger ([ADR 0072](../architecture/decisions/0072-versioned-metadata-schema-migrations.md)). `phlo upgrade apply` brings them up to date for you, with writers stopped and after a backup. When you upgraded the packages some other way, check and apply from the project directory:
+Generated-file apply does not inspect a database or authorise schema changes. phlo's own tables in the stack's Postgres database (run evidence, incidents, query usage, lineage, operation controls, settings and so on) are versioned per component in the `phlo.metadata_schema_migrations` ledger ([ADR 0072](../architecture/decisions/0072-versioned-metadata-schema-migrations.md)). `phlo upgrade apply` brings them up to date for you, with writers stopped and after a backup. When you upgraded the packages some other way, check and apply from the project directory:
 
 ```bash
 uv run phlo migrate database status

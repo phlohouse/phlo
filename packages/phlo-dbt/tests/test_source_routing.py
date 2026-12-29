@@ -1,4 +1,4 @@
-"""dbt sources pinned to the lakehouse catalog read the run's branch."""
+"""dbt sources pinned to the lakehouse catalogue read the run's branch."""
 
 from __future__ import annotations
 
@@ -55,7 +55,7 @@ def test_a_branch_run_fails_when_the_macro_cannot_be_written(tmp_path, monkeypat
 
     monkeypatch.setattr(Path, "write_text", refuse)
     assert ensure_source_routing(project) is False
-    with pytest.raises(PhloConfigError, match="published tables"):
+    with pytest.raises(PhloConfigError, match="live tables"):
         ensure_source_routing(project, required=True)
 
 

@@ -1,4 +1,4 @@
-"""Live test: the MCP server reads a fresh lakehouse through the Phlo API.
+"""Live test: the MCP server reads a fresh lakehouse through the phlo API.
 
 Starts a new project's default stack, runs the template pipeline, then
 launches ``phlo mcp serve`` the way an MCP client would (over stdio) and

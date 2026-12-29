@@ -39,13 +39,13 @@ The next section is about a puddle or a pond. For a lake, go on with step 3.
 
 ## Tools on a puddle or a pond
 
-There is no SQL server here. A tool uses DuckDB to open the lake itself: the catalog, and the files behind it. That has consequences:
+There is no SQL server here. A tool uses DuckDB to open the lakehouse itself: the catalogue, and the files behind it. That has consequences:
 
-- **Phlo's rules do not apply.** Roles, hidden columns and row rules work in Observatory and in Phlo's own queries. A tool that opens the files sees every table in full. The steps make each tool read-only, but the person using it can change that. Give this only to people who may see everything. For others, [send a file](export-files.md) or use a lake.
-- **A puddle works on one computer.** Its catalog is a file in the project's folder, so the tool must run on the same machine. A pond keeps its catalog in PostgreSQL and its files in a bucket, so a tool on another machine can reach it once you [let it in](#5-connect-from-another-machine).
-- **The tool's DuckDB must be new enough.** An older one stops with a message about the catalog version. The steps name the version you need.
+- **phlo's rules do not apply.** Roles, hidden columns and row rules work in Observatory and in phlo's own queries. A tool that opens the files sees every table in full. The steps make each tool read-only, but the person using it can change that. Give this only to people who may see everything. For others, [send a file](export-files.md) or use a lake.
+- **A puddle works on one computer.** Its catalogue is a file in the project's folder, so the tool must run on the same machine. A pond keeps its catalogue in PostgreSQL and its files in a bucket, so a tool on another machine can reach it once you [let it in](#5-connect-from-another-machine).
+- **The tool's DuckDB must be new enough.** An older one stops with a message about the catalogue version. The steps name the version you need.
 
-A pond needs a password for its catalog and keys for its files, and most tools have no field for them. So the steps begin with a few lines of SQL that you run once in the DuckDB command line. DuckDB then remembers the connection under a name, such as `phlo_shop_1f0c22ab`, and the tool opens that name. DuckDB keeps it in `.duckdb/stored_secrets` in your home folder, and does not encrypt it. Run the lines again after you change a password.
+A pond needs a password for its catalogue and keys for its files, and most tools have no field for them. So the steps begin with a few lines of SQL that you run once in the DuckDB command line. DuckDB then remembers the connection under a name, such as `phlo_shop_1f0c22ab`, and the tool opens that name. DuckDB keeps it in `.duckdb/stored_secrets` in your home folder, and does not encrypt it. Run the lines again after you change a password.
 
 ## 3. Stop SQL tools from changing data on a lake
 
@@ -61,7 +61,7 @@ Run `phlo connect` for your tool again. It now shows the account `phlo-reader`. 
 
 ## 4. Let Spark, PyIceberg and similar tools read the files
 
-These tools ask the catalog where a table's files are. Phlo's own catalog answers with an address that works only inside its containers. Turn on a second, read-only catalog that answers with an address your tools can use:
+These tools ask the catalogue where a table's files are. phlo's own catalogue answers with an address that works only inside its containers. Turn on a second, read-only catalogue that answers with an address your tools can use:
 
 ```bash
 uv run phlo connect --catalog on
@@ -73,7 +73,7 @@ The tools also need the keys to the file storage, and those keys can change and 
 
 ### If your tables are in your own bucket
 
-You do not need the second catalog. The tools read [your bucket](keep-tables-in-your-bucket.md) at its normal address. It is safest to create a separate key for them that can only list and read. What each kind of storage needs:
+You do not need the second catalogue. The tools read [your bucket](keep-tables-in-your-bucket.md) at its normal address. It is safest to create a separate key for them that can only list and read. What each kind of storage needs:
 
 | Store | Tools sign in with | DuckDB reads files through | Spark and Databricks use |
 | --- | --- | --- | --- |
@@ -101,11 +101,11 @@ By default only your own machine can connect. For a tool on another machine or i
 
 ## If a tool does not trust the certificate
 
-Turning on passwords also encrypts the connection, with a certificate that Phlo made itself. Your tool has to be told to trust it. The steps from `phlo connect` say how, and the file to trust is `.phlo/certs/ca.crt`.
+Turning on passwords also encrypts the connection, with a certificate that phlo made itself. Your tool has to be told to trust it. The steps from `phlo connect` say how, and the file to trust is `.phlo/certs/ca.crt`.
 
 ## Which tools are tested
 
-On a lake, the steps for Python, JDBC, Metabase, DuckDB, PyIceberg and Spark 3.5 have been run against a real Phlo project.
+On a lake, the steps for Python, JDBC, Metabase, DuckDB, PyIceberg and Spark 3.5 have been run against a real phlo project.
 
 On a puddle and a pond, the steps for Python, JDBC, Metabase and DuckDB have been run, and on a puddle those for DBeaver too. Power BI and Tableau themselves have not been tried. The SQL for Tableau was run through the DuckDB JDBC driver, and the address for Power BI through the DuckDB ODBC driver on Linux.
 

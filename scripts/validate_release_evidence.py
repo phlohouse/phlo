@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate one canonical Phlo release-candidate evidence bundle.
+"""Validate one canonical phlo release-candidate evidence bundle.
 
 Exits 0 only when the bundle is canonical, sanitized, checksummed, complete
 for every required runtime demonstration, and — when a candidate BOM is

@@ -256,7 +256,7 @@ def tls_material(root: Path) -> None:
             "-days",
             "1",
             "-subj",
-            "/CN=Phlo acceptance CA",
+            "/CN=phlo acceptance CA",
             "-addext",
             "basicConstraints=critical,CA:TRUE",
             "-addext",

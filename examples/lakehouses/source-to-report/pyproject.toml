@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "source-to-report"
 version = "0.1.0"
-description = "Reference Phlo lakehouse: source to evidence, insight, analysis and a report"
+description = "Reference phlo lakehouse: source to evidence, insight, analysis and a report"
 requires-python = ">=3.12,<3.14"
 dependencies = [
     "phlo[defaults]==0.20.0",
@@ -60,7 +60,7 @@ target-version = "py312"
 select = ["E", "F", "I", "UP", "SIM", "RET", "C4", "PIE", "B", "DTZ", "PTH"]
 ignore = ["E501"]
 
-# Resolve Phlo providers from this checkout, including unpublished versions.
+# Resolve phlo providers from this checkout, including unpublished versions.
 [tool.uv.sources]
 phlo = { path = "../../..", editable = true }
 phlo-api = { path = "../../../packages/phlo-api", editable = true }

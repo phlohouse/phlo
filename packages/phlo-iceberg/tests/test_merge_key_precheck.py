@@ -63,7 +63,7 @@ def test_null_keys_always_take_the_full_delete(table) -> None:
 def test_a_table_that_cannot_be_planned_takes_the_full_delete() -> None:
     class Broken:
         def current_snapshot(self) -> object:
-            raise RuntimeError("catalog unavailable")
+            raise RuntimeError("catalogue unavailable")
 
     broken: Any = Broken()
     assert _may_hold_keys(broken, "id", _rows([1])) is True

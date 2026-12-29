@@ -1,7 +1,7 @@
-"""Put the Phlo Transform engine into the stack's images when a project uses it.
+"""Put the phlo-transform engine into the stack's images when a project uses it.
 
 Registered under the ``phlo.image_builds`` entry point. Images that offer the
-``phlo-runtime`` extension point (Dagster and the Phlo API) copy the pinned
+``phlo-runtime`` extension point (Dagster and the phlo API) copy the pinned
 engine from its published image, by digest, so no Rust is compiled. Setting
 ``PHLO_TRANSFORM_REF`` to another engine commit compiles that one instead,
 and an approved prebuilt binary (``PHLO_TRANSFORM_BINARY`` with its SHA-256)

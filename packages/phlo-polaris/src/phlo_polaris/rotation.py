@@ -9,7 +9,7 @@ longer does.
   credentials.
 * The writer and reader principals (``POLARIS_WRITER_CLIENT_SECRET``,
   ``POLARIS_READER_CLIENT_SECRET``): Polaris made their first secrets, which
-  phlo saved in ``.phlo/polaris-principals.json`` for its catalog clients.
+  phlo saved in ``.phlo/polaris-principals.json`` for its catalogue clients.
   ``apply`` resets each to the project's generated value, signed in as root,
   and saves it to that file under the same client id, so the clients pick it
   up when the services restart.

@@ -4,7 +4,7 @@
 
 Accepted (2026-12-24).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to `schedules` in `phlo.yaml`, `cron` on assets, `phlo backfill` and the adapters for Dagster, Airflow and DBOS.
 
 ## Context

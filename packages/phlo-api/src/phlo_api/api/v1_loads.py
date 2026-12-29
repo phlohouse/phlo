@@ -138,7 +138,9 @@ async def _csv_observations(request: Request, env: Environment) -> list[LoadObse
                     status=receipt.status,
                     observed_at=None,
                     rows=receipt.row_count if receipt.loaded else None,
-                    rows_basis="Verified candidate table total" if receipt.loaded else None,
+                    rows_basis="Verified total of the table on its private copy"
+                    if receipt.loaded
+                    else None,
                     run_id=receipt.run_id,
                     job_id=receipt.job_name,
                     ref_hash=receipt.candidate_hash,

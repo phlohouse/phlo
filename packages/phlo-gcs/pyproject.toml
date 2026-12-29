@@ -7,7 +7,7 @@ requires = [
 
 [project]
 dependencies = ["phlo>=0.20.0,<0.21", "aiohttp>=3.9", "gcsfs>=2026.6.0", "google-auth>=2.40"]
-description = "Google Cloud Storage as a Phlo project's object store"
+description = "Google Cloud Storage as a phlo project's object store"
 name = "phlo-gcs"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -16,7 +16,7 @@ version = "0.1.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.resources"]
 gcs = "phlo_gcs.plugin:GCSResourceProvider"
@@ -26,7 +26,7 @@ gcs = "phlo_gcs.plugin:GCSServicePlugin"
 
 [project.readme]
 content-type = "text/plain"
-text = "Keep a Phlo project's tables and staged files in a Google Cloud Storage bucket instead of the bundled MinIO."
+text = "Keep a phlo project's tables and staged files in a Google Cloud Storage bucket instead of the bundled MinIO."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

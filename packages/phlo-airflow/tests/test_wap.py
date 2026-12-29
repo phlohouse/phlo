@@ -1,4 +1,4 @@
-"""Write-Audit-Publish on Airflow: batches, the run store promotion reads, and wiring."""
+"""write-audit-publish on Airflow: batches, the run store promotion reads, and wiring."""
 
 from __future__ import annotations
 

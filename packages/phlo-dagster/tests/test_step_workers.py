@@ -1,4 +1,4 @@
-"""Phlo's default executor: warm step workers, and one-step runs in the run's process."""
+"""phlo's default executor: warm step workers, and one-step runs in the run's process."""
 
 from __future__ import annotations
 

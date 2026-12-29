@@ -159,7 +159,7 @@ class PagerDutyAlertDestination(AlertDestination):
                 # PagerDuty refuses a longer one.
                 "summary": alert.title[:1024],
                 "severity": pd_severity,
-                "source": "Phlo",
+                "source": "phlo",
                 "timestamp": alert.timestamp.isoformat() if alert.timestamp else None,
                 "custom_details": custom_details,
             },

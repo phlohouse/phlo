@@ -94,7 +94,7 @@ The rest still works.
 
 Read only the marts. Write one CSV per table the report needs, a
 `summary.json` (counts, headlines, checks) and the charts. Use
-`warehouse.relation("table")`, never a hard-coded catalog name. Raise when a
+`warehouse.relation("table")`, never a hard-coded catalogue name. Raise when a
 station, month or group is missing: a partial brief is worse than no brief.
 
 ### 8. Report — `src/source_to_report/domain/report.html.j2`

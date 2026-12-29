@@ -4,7 +4,7 @@
 
 Accepted (2026-12-12).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Extends [ADR 0117](0117-object-store-outside-the-stack.md), which put the object store in one `phlo.yaml` block and covered S3.
 
 ## Context
@@ -14,7 +14,7 @@ ADR 0117 made the object store a `phlo.yaml` choice, but every consumer still sp
 ## Decision
 
 1. **Optional role keys.** A service manifest may write `{{object_store.key?}}`. When the bound provider does not declare the key, the setting is dropped: the mapping entry, the list item, or a whole config or secret together with its compose mount. A plain `{{object_store.key}}` that is not declared still fails, so a service that only speaks S3 (Polaris, Airbyte) is refused with a store that is not S3 rather than started half configured. Nessie, Trino and Dagster mark their S3-only settings optional and add the Google Cloud Storage ones (`gcs_endpoint`, `gcs_auth_type`, `gcs_project_id`, `gcs_key_file`, `gcs_key`) the same way.
-2. **The warehouse URL picks the client path.** Phlo code that reaches table files (Iceberg, Delta, Nessie's catalogue helpers, DuckDB) keeps using S3 settings for an `s3://` warehouse. For any other scheme it asks `phlo.plugins.object_store.object_store_clients()`, which returns the selected provider when it implements `ObjectStoreClients` (`pyiceberg_properties`, `delta_storage_options`, `filesystem_options`) and fails closed when none does.
+2. **The warehouse URL picks the client path.** phlo code that reaches table files (Iceberg, Delta, Nessie's catalogue helpers, DuckDB) keeps using S3 settings for an `s3://` warehouse. For any other scheme it asks `phlo.plugins.object_store.object_store_clients()`, which returns the selected provider when it implements `ObjectStoreClients` (`pyiceberg_properties`, `delta_storage_options`, `filesystem_options`) and fails closed when none does.
 3. **DuckDB reads through a registered filesystem.** `EngineAttachment.filesystems` names an fsspec filesystem and its options; the DuckDB engine registers it before attaching. A separate DuckDB process cannot receive a Python filesystem, so `setup_statements` refuses such an attachment instead of producing SQL that cannot read the bucket.
 4. **Orphan inventory through the provider's own paging.** A provider that implements `ListableObjectStore.list_page` gives Iceberg's orphan-file maintenance a complete listing with continuation evidence, under the same fail-closed rules as the S3 listing. A provider without it yields an incomplete inventory, so nothing is deleted.
 5. **Trino catalogue files per protocol.** For a store that is not S3, `phlo services init` writes Trino's catalogue property files with the S3 file system settings swapped for that protocol's (`fs.gcs.enabled` and its settings). A protocol Trino cannot read is refused when the stack is generated.

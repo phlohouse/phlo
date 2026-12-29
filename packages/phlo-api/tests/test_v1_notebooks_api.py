@@ -681,7 +681,7 @@ class _FakeEngine(TrinoReadOnlyQuery):
 
 
 class _FakeClickHouse:
-    """A second installed engine, with no catalog browser."""
+    """A second installed engine, with no catalogue browser."""
 
     sql_dialect = "clickhouse"
     display_name = "ClickHouse"
@@ -1241,7 +1241,7 @@ def git_project(notebook_api, monkeypatch):
         pytest.skip("git is not installed")
     client, root = notebook_api
     _git(root, "init", "-q", "-b", "main")
-    _git(root, "config", "user.name", "Phlo API")
+    _git(root, "config", "user.name", "phlo API")
     _git(root, "config", "user.email", "api@phlo.invalid")
     _git(root, "config", "commit.gpgsign", "false")
     _git(root, "add", "-A")
@@ -1325,7 +1325,7 @@ def test_only_notebooks_can_be_committed() -> None:
 
 
 class _Other:
-    """Any engine that is not Trino: the catalog browser does not read it."""
+    """Any engine that is not Trino: the catalogue browser does not read it."""
 
     sql_dialect = "clickhouse"
     display_name = "ClickHouse"

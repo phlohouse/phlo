@@ -4,7 +4,7 @@
 
 Accepted (2026-12-08).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Builds on ADR 0071 (secrets encrypted with SOPS and age) and the generated, file-mounted credentials of #984.
 - Roadmap: Phase 1, `phlo secrets rotate`.
 

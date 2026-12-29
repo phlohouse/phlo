@@ -960,7 +960,7 @@ def test_each_partition_reports_its_own_outcome(
 
 
 def test_host_wap_materialize_launches_from_inside_the_stack(monkeypatch) -> None:
-    """From the host, the catalog and engine routes differ from the stack's, so the
+    """From the host, the catalogue and engine routes differ from the stack's, so the
     launch runs in the Dagster container and names the host user as who ran it."""
     from phlo_dagster import cli_run
 

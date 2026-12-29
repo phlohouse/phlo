@@ -1,10 +1,10 @@
 """Iceberg settings configuration.
 
 This module provides configuration management for Iceberg connections,
-including warehouse paths, S3 storage settings, and Nessie catalog endpoints.
+including warehouse paths, S3 storage settings, and Nessie catalogue endpoints.
 
 Settings are loaded from environment variables and ``.phlo/.env`` files,
-following Phlo's standard configuration pattern.
+following phlo's standard configuration pattern.
 
 Configuration precedence:
     1. Environment variables (``PHLO_ICEBERG_*``)
@@ -21,7 +21,7 @@ Example:
         print(f"Warehouse: {settings.iceberg_warehouse_path}")
         print(f"Default branch: {settings.iceberg_default_ref}")
 
-        # Get catalog config for PyIceberg
+        # Get catalogue config for PyIceberg
         catalog_config = settings.get_pyiceberg_catalog_config(ref="main")
 
     Environment variables::
@@ -65,12 +65,12 @@ def _stack_url_scheme(url: str) -> str:
 
 
 class IcebergSettings(BaseConfig):
-    """Iceberg catalog and storage configuration for connecting via the
-    Nessie REST catalog and the project's S3-compatible object store.
+    """Iceberg catalogue and storage configuration for connecting via the
+    Nessie REST catalogue and the project's S3-compatible object store.
 
     Storage locations, endpoint, region and keys follow the selected object
     store (its addressing and its provider's own keys); default namespace
-    ``raw``, default ref ``main`` and catalog URI ``http://nessie:19120/iceberg``.
+    ``raw``, default ref ``main`` and catalogue URI ``http://nessie:19120/iceberg``.
     Each value can be overridden through environment variables (``ICEBERG_*``
     and ``PHLO_ICEBERG_*`` aliases).
 
@@ -103,7 +103,7 @@ class IcebergSettings(BaseConfig):
         default="raw", description="Default namespace/schema for Iceberg tables"
     )
     iceberg_default_ref: str = Field(
-        default="main", description="Default catalog ref/branch for Iceberg operations"
+        default="main", description="Default catalogue ref/branch for Iceberg operations"
     )
     iceberg_s3_endpoint: str = Field(
         default="",
@@ -151,7 +151,7 @@ class IcebergSettings(BaseConfig):
         validation_alias=AliasChoices(
             "iceberg_catalog_uri", "PHLO_ICEBERG_CATALOG_URI", "ICEBERG_CATALOG_URI"
         ),
-        description="Iceberg REST catalog endpoint base URI",
+        description="Iceberg REST catalogue endpoint base URI",
     )
 
     def _storage_value(self, field: str, value_from_store: Any) -> Any:
@@ -224,11 +224,11 @@ class IcebergSettings(BaseConfig):
         return self.warehouse_path
 
     def get_pyiceberg_catalog_config(self, ref: str = "main") -> dict:
-        """Build PyIceberg REST catalog configuration suitable for passing to
+        """Build PyIceberg REST catalogue configuration suitable for passing to
         ``pyiceberg.catalog.load_catalog()``.
 
         Resolves service URLs dynamically based on environment configuration and
-        returns a dict with keys ``type`` (always "rest"), ``uri`` (full catalog URI
+        returns a dict with keys ``type`` (always "rest"), ``uri`` (full catalogue URI
         including the ``ref`` path), ``warehouse`` (the Nessie warehouse identifier),
         ``s3.endpoint``, ``s3.access-key-id``, ``s3.secret-access-key``,
         ``s3.path-style-access`` (always "true" for MinIO compatibility), and
@@ -244,7 +244,7 @@ class IcebergSettings(BaseConfig):
                 config = settings.get_pyiceberg_catalog_config(ref="dev")
                 catalog = load_catalog("dev_catalog", **config)
 
-                # Now use catalog
+                # Now use catalogue
                 tables = catalog.list_tables("raw")
 
         """
@@ -296,7 +296,7 @@ class IcebergSettings(BaseConfig):
         return object_store_clients(self.object_store())
 
     def to_sling_connection(self) -> dict[str, Any]:
-        """Return a Sling-compatible Iceberg REST catalog connection dict.
+        """Return a Sling-compatible Iceberg REST catalogue connection dict.
 
         Sling's Iceberg connection reaches table files over S3 only, so a store
         on another protocol has none; Sling runs then stage their rows and phlo

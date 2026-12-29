@@ -5,7 +5,7 @@ declares. Row counts come from a filtered scan (PyIceberg does not report
 delete counts); history expiry goes through the guarded plan/execute contracts
 of ``IcebergResource.expire_snapshots`` (with the ``maintenance_executor``
 capability) and ``IcebergResource.cleanup_orphan_files`` (live files proved
-through the catalog capability), never a hard-wired engine or catalog.
+through the catalogue capability), never a hard-wired engine or catalogue.
 """
 
 from __future__ import annotations
@@ -98,9 +98,9 @@ def expire_history(
     Two steps, each bound to the plan it just read (token and observed
     snapshot), so a table that changed in between is refused, not touched:
     snapshots older than the window leave the table metadata, then files no
-    live metadata reaches any more are deleted. A catalog that keeps history
+    live metadata reaches any more are deleted. A catalogue that keeps history
     outside the metadata (one snapshot per commit, as Nessie does) only needs
-    the second step, which asks the catalog which states are still live.
+    the second step, which asks the catalogue which states are still live.
     """
     catalog = str(getattr(get_catalog(ref=ref), "name", "") or "iceberg")
     common: dict[str, Any] = {

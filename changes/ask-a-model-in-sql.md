@@ -1,7 +1,7 @@
 ### Added
 - phlo, phlo-api, phlo-observatory: `ai_classify`, `ai_filter`, `ai_extract` and `ai_complete` in
   SQL have the project's language model read each text, on the Query page, in notebooks and in
-  `phlo query`. Phlo asks about each different text once and keeps the answer. A hosted model gets
+  `phlo query`. phlo asks about each different text once and keeps the answer. A hosted model gets
   texts from rows only with `assistant.send_texts`, and `assistant.most_texts` limits one query
 - phlo-dbt, phlo-transform: the same functions work in models that are saved as tables, and a run
   asks only about new texts

@@ -1,4 +1,4 @@
-"""Staged load: Sling writes private parquet, Phlo applies policies, then commits.
+"""Staged load: Sling writes private parquet, phlo applies policies, then commits.
 
 Used when a replication sets ``pii`` or ``on_schema_change``. Sling never writes
 to a queryable table in this mode. Its output goes to a private temporary

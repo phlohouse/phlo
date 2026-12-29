@@ -96,7 +96,7 @@ def resolve_enforcer(*, need_snapshot_expiry: bool = False, name: str | None = N
                 + (f"; installed: {installed}" if installed else "; no table store is installed")
             ),
             suggestions=[
-                "Install a table-store plugin that declares retention support",
+                "Install a table-store package that declares retention support",
                 "Remove the retention policy so nothing is deleted",
             ],
         )

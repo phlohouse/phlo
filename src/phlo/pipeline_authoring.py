@@ -117,10 +117,10 @@ def _resolve_pipeline_authoring(provider: str | None) -> Any:
         )
     if not available:
         raise PipelineProviderChoiceError(
-            'No pipeline authoring provider is available. Install an ingestion provider such as "phlo-dlt" or "phlo-sling".'
+            'No installed package can write pipelines. Install an ingestion package such as "phlo-dlt" or "phlo-sling".'
         )
     raise PipelineProviderChoiceError(
-        "Multiple pipeline authoring providers are available. "
+        "Several packages can write pipelines. "
         f"Choose one with --provider or configure phlo_default_capabilities.pipeline_authoring. "
         f"Available providers: {', '.join(available)}."
     )

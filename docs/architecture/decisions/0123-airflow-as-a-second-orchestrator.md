@@ -4,12 +4,12 @@
 
 Accepted (2026-12-16).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Builds on [ADR 0041](0041-capability-primitives-and-orchestrator-adapters.md) (capability primitives and orchestrator adapters).
 
 ## Context
 
-Many teams that could use phlo already run Apache Airflow and will not run a second scheduler next to it. Phlo's assets, checks, schedules and policies are capability specs (`AssetSpec`, `RunSpec`, `AssetCheckSpec`, `RunGroupSpec`, `WatchSpec`) that an `OrchestratorAdapterPlugin` turns into an orchestrator's objects, so a second orchestrator is an adapter, not a fork. Until now only Dagster had one, and several pieces of core assumed Dagster by name: the services that run as the host user, the services restarted after `phlo services add`, the container the dbt compile hook execs into, and the `phlo materialize` command.
+Many teams that could use phlo already run Apache Airflow and will not run a second scheduler next to it. phlo's assets, checks, schedules and policies are capability specs (`AssetSpec`, `RunSpec`, `AssetCheckSpec`, `RunGroupSpec`, `WatchSpec`) that an `OrchestratorAdapterPlugin` turns into an orchestrator's objects, so a second orchestrator is an adapter, not a fork. Until now only Dagster had one, and several pieces of core assumed Dagster by name: the services that run as the host user, the services restarted after `phlo services add`, the container the dbt compile hook execs into, and the `phlo materialize` command.
 
 ## Decision
 

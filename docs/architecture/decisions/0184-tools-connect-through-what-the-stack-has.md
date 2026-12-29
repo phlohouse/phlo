@@ -4,7 +4,7 @@
 
 Accepted (2026-12-24).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Amends [ADR 0118](0118-connect-tools-outside-the-stack.md), which added `phlo connect` and the Connect page.
 
 ## Context

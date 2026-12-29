@@ -122,7 +122,7 @@ def ensure_compose_project() -> Path:
         raise missing_compose_file_error(".phlo/docker-compose.yml")
     if not env_file.exists():
         raise user_error(
-            "Phlo services have not been initialized",
+            "phlo services have not been initialized",
             missing=str(env_file),
             run="phlo services init",
         )
@@ -510,7 +510,7 @@ def _run_service_hooks(
             if not command:
                 continue
 
-            # Use the Phlo interpreter for package hook modules. Generated project
+            # Use the phlo interpreter for package hook modules. Generated project
             # venvs do not necessarily install every optional service package.
             if command and command[0] in ("python", "python3"):
                 command = [sys.executable, *command[1:]]
@@ -1035,7 +1035,7 @@ def api_provider_extras(
 ) -> str:
     """Return the phlo-api extras for the project's selected data providers.
 
-    Each selected table store, catalog, query engine and object store that
+    Each selected table store, catalogue, query engine and object store that
     phlo-api has an extra for is added (with nothing selected, each
     capability's family default), so a project that picks DuckLake and DuckDB
     gets an API image without Iceberg, Nessie or Trino. ``installed_engines``
@@ -1201,7 +1201,7 @@ def apply_notebook_defaults(
 def apply_sign_in_defaults(services: list, env_overrides: dict, config: Mapping[str, Any]) -> dict:
     """Return env overrides that sign people in with the bundled identity provider.
 
-    With ``dex`` in the stack, oauth2-proxy and the Phlo API trust it: the
+    With ``dex`` in the stack, oauth2-proxy and the phlo API trust it: the
     browser reaches its sign-in page on loopback, while oauth2-proxy and the
     API fetch tokens and keys from it over the Compose network. What phlo.yaml
     sets under ``env:`` or ``authentication:`` still wins, which is how a
@@ -1295,7 +1295,7 @@ def apply_preview_defaults(services: list, env_overrides: dict, environments: An
     """Return env overrides that point the API at the generated read-only preview Trino.
 
     The Query page and notebook SQL cells read through that server. It is added
-    with phlo-api and trino, and needs one catalog per phlo.yaml environment.
+    with phlo-api and trino, and needs one catalogue per phlo.yaml environment.
     Nothing changes when the project configures its own preview.
     """
     names = {service.name for service in services}

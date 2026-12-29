@@ -1,4 +1,4 @@
-"""DuckLake table store and catalogue for Phlo: tables as Parquet on local disk."""
+"""DuckLake table store and catalogue for phlo: tables as Parquet on local disk."""
 
 from phlo_ducklake.catalog import DuckLakeCatalog
 from phlo_ducklake.plugin import DuckLakeResourceProvider

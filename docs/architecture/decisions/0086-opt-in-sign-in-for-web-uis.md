@@ -4,7 +4,7 @@
 
 Accepted (2026-12-03). Keeps the no-login development identity (`dev_user`, static `dev_mode`) as the default and adds sign-in that the operator turns on.
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 
@@ -22,8 +22,8 @@ with authorisation required on every route. Before this decision:
   but only for an `https` issuer.
 
 The stack must work with nothing to set up after `phlo init`, and a deployment
-must be able to swap in its own identity provider. Phlo is a framework: whether
-a lakehouse has sign-in is its operator's decision, not Phlo's.
+must be able to swap in its own identity provider. phlo is a framework: whether
+a lakehouse has sign-in is its operator's decision, not phlo's.
 
 ## Decision
 
@@ -63,7 +63,7 @@ a lakehouse has sign-in is its operator's decision, not Phlo's.
    sets up the local Observatory without sign-in: the UIs publish their own
    ports and the API treats every request as `dev_user` with the `admin` role.
    `phlo services init --auth` sets up everything above. `--no-auth` asks for
-   no sign-in explicitly, also outside loopback development. Phlo never refuses
+   no sign-in explicitly, also outside loopback development. phlo never refuses
    it, in production or regulated mode included; it warns that anyone who can
    reach the ports gets admin rights.
 

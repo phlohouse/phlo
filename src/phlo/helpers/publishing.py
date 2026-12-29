@@ -84,7 +84,7 @@ def governance_publish_readiness(table_name: str) -> dict[str, Any]:
                 table=table_name,
                 code="missing_governance_declaration",
                 message=(
-                    f"{table_name} has no Phlo governance declaration. Add @phlo.contract, "
+                    f"{table_name} has no phlo governance declaration. Add @phlo.contract, "
                     "@phlo.publish, and @phlo.access declarations before requiring governance."
                 ),
             )

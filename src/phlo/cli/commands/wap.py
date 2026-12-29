@@ -27,7 +27,7 @@ from phlo.wap_approval import ApprovalError, Decision, decide, unpublished_runs
 
 @click.group("wap", cls=PhloGroup)
 def wap_group() -> None:
-    """Review Write-Audit-Publish runs that were not published."""
+    """Look at write-audit-publish runs whose data did not go live."""
 
 
 def _actor() -> str:
@@ -43,9 +43,9 @@ def _actor() -> str:
 @wap_group.command("list", cls=PhloCommand)
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
 def pending_cmd(output_json: bool = False) -> None:
-    """List the runs that were not published, and why.
+    """List the runs whose data did not go live, and why.
 
-    A run that waits for a person to approve or reject it also shows its candidate.
+    A run that waits for a person to approve or reject it also shows its private copy.
     """
     items = unpublished_runs(resolve_project_root())
     if output_json:
@@ -63,9 +63,9 @@ def pending_cmd(output_json: bool = False) -> None:
         if item["assets"]:
             click.echo(f"  assets:      {', '.join(item['assets'])}")
         if item["staging_ref"]:
-            click.echo(f"  staging ref: {item['staging_ref']} -> {item['target_ref']}")
+            click.echo(f"  branch:      {item['staging_ref']} -> {item['target_ref']}")
         if item["candidate"]:
-            click.echo(f"  candidate:   {item['candidate']}")
+            click.echo(f"  copy:        {item['candidate']}")
             click.echo(f"  required by: {', '.join(item['required_by'])}")
         click.echo(f"  waiting since {item['waiting_since']}")
 
@@ -94,16 +94,17 @@ def _decide(
         return
     verb = "Approved" if decision == "approved" else "Rejected"
     follow = (
-        "It is published on the promotion sensor's next tick."
+        "phlo puts it live at its next check, within a minute or so."
         if decision == "approved"
-        else "It will not be published; its staging data is kept until retention cleans it up."
+        else "It will not go live. Its private copy is kept until retention deletes it."
     )
-    click.echo(f"{verb} {run_id} (candidate {result.candidate}) as {result.actor}. {follow}")
+    click.echo(f"{verb} {run_id} (private copy {result.candidate}) as {result.actor}. {follow}")
 
 
 _candidate_option = click.option(
-    "--candidate",
-    help="Candidate you reviewed (from `phlo wap list`); refused if the run has changed since.",
+    "--copy",
+    "candidate",
+    help="The private copy you reviewed (from `phlo wap list`); refused if the run has changed since.",
 )
 _json_option = click.option(
     "--json", "output_json", is_flag=True, help="Emit a structured command result."
@@ -113,54 +114,52 @@ _json_option = click.option(
 @wap_group.command("approve", cls=PhloCommand)
 @click.argument("run_id")
 @_candidate_option
-@click.option("--reason", help="Why the data is fit to publish; kept with the run's evidence.")
+@click.option("--reason", help="Why the data can go live; kept with the run's evidence.")
 @_json_option
 @require_mutation_authorization("wap.approve")
 def approve_cmd(
     run_id: str, candidate: str | None, reason: str | None, output_json: bool = False
 ) -> None:
-    """Approve a held run so its audited candidate is published."""
+    """Approve a held run, so that its private copy goes live."""
     _decide("approved", run_id, candidate, reason, output_json)
 
 
 @wap_group.command("reject", cls=PhloCommand)
 @click.argument("run_id")
 @_candidate_option
-@click.option("--reason", required=True, help="Why the data must not be published.")
+@click.option("--reason", required=True, help="Why the data must not go live.")
 @_json_option
 @require_mutation_authorization("wap.reject")
 def reject_cmd(run_id: str, candidate: str | None, reason: str, output_json: bool = False) -> None:
-    """Reject a held run so its candidate is never published."""
+    """Reject a held run, so that its private copy never goes live."""
     _decide("rejected", run_id, candidate, reason, output_json)
 
 
 @wap_group.command("discard", cls=PhloCommand)
 @click.argument("run_id")
-@click.option("--reason", help="Why the staging data can go; kept with the run's evidence.")
+@click.option("--reason", help="Why the private copy can go; kept with the run's evidence.")
 @click.option("--yes", "-y", is_flag=True, help="Do not ask for confirmation.")
 @_json_option
 @require_mutation_authorization("wap.discard")
 def discard_cmd(
     run_id: str, reason: str | None, yes: bool = False, output_json: bool = False
 ) -> None:
-    """Delete an ended, unpublished run's staging branch now, not at retention.
+    """Delete the private copy of a run that ended without going live, without waiting for retention.
 
     For runs that failed, were cancelled, never started or are held. Reject a run
-    that waits for approval first. The next
-    promotion check (Dagster's sensor or Airflow's DAG)
-    deletes the branch and its query catalog, after checking again that
-    nothing was published.
+    that waits for approval first. The next time phlo looks for data to put
+    live, it deletes the private copy, after checking again that nothing went live.
     """
     from phlo.wap_discard import DiscardError, request_discard
 
     def approve() -> None:
         if not output_json:
             click.echo(
-                f"This deletes run {run_id}'s staging branch and the data on it. "
+                f"This deletes the private copy of run {run_id}, with its data. "
                 "It cannot be undone.",
                 err=True,
             )
-        confirm_action(f"Discard {run_id}'s staging data?", yes=yes, abort=True)
+        confirm_action(f"Delete the private copy of {run_id}?", yes=yes, abort=True)
 
     try:
         request = request_discard(
@@ -176,15 +175,15 @@ def discard_cmd(
         click.echo(json_envelope(data=request))
         return
     click.echo(
-        f"Discard of {run_id} requested as {request['actor']}. Its staging branch and query "
-        "catalog are deleted at the next promotion check."
+        f"Discard of {run_id} requested as {request['actor']}. Its private copy is "
+        "deleted the next time phlo looks for data to put live."
     )
 
 
 @wap_group.command("settle", cls=PhloCommand)
 @click.argument("run_id")
 @click.option(
-    "--published/--not-published",
+    "--live/--not-live",
     "published",
     default=None,
     help="Whether the run's data is in the target branch.",
@@ -200,27 +199,27 @@ def settle_cmd(
     yes: bool = False,
     output_json: bool = False,
 ) -> None:
-    """Say whether a held run was published, when phlo cannot tell.
+    """Say whether the data of a held run went live, when phlo cannot tell.
 
-    For runs held as merge_outcome_unknown, after you looked at the catalog's
+    For runs held as merge_outcome_unknown, after you looked at the catalogue's
     history, and for runs held as independent_gold_review_required, once a second
-    person has published the branch. This never publishes anything itself. With
-    --published the next promotion check finishes the run and deletes its staging
-    branch. With --not-published the run goes through its checks and approval again.
+    person has merged the branch. This never puts anything live itself. With --live,
+    phlo finishes the run and deletes its private copy. With --not-live, the run goes
+    through its checks and approval again.
     """
     from phlo.wap_settle import SettleError, request_settlement
 
     if published is None:
-        raise click.UsageError("Say --published or --not-published.")
+        raise click.UsageError("Say --live or --not-live.")
 
     def approve() -> None:
         if published and not output_json:
             click.echo(
-                f"This deletes run {run_id}'s staging branch. If its data is not in the target, "
+                f"This deletes the private copy of run {run_id}. If its data is not live, "
                 "it is lost.",
                 err=True,
             )
-        question = "was published" if published else "was not published"
+        question = "went live" if published else "did not go live"
         confirm_action(f"Record that {run_id} {question}?", yes=yes, abort=True)
 
     try:
@@ -242,8 +241,8 @@ def settle_cmd(
         click.echo(json_envelope(data=request))
         return
     follow = (
-        "It is recorded as published at the next promotion check."
+        "phlo records it as live at its next check."
         if published
-        else "The next promotion check publishes it if its checks and approval still allow it."
+        else "phlo puts it live at its next check, if its checks and approval still allow it."
     )
     click.echo(f"Settled {run_id} as {request['actor']}. {follow}")

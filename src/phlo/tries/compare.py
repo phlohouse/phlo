@@ -1,4 +1,4 @@
-"""Compare one table on two copies of the lake with SQL both engines run.
+"""Compare one table on two copies of the lakehouse with SQL both engines run.
 
 With a key, rows are matched and counted as added, removed or changed. Without
 one, only whole rows can be told apart, so a changed row counts as one removed
@@ -52,7 +52,7 @@ class TableComparison:
     """How one table differs between the live copy and the try.
 
     ``changed`` is None when rows could not be matched on a key; ``note`` says
-    why. ``rows_before`` is None for a table that is not in the live lake.
+    why. ``rows_before`` is None for a table that is not in the live lakehouse.
     """
 
     table: str
@@ -295,7 +295,7 @@ def compare_table(
     after_catalog: str,
     key: Sequence[str] = (),
 ) -> TableComparison:
-    """Compare ``relation`` between two catalogs that hold copies of the lake."""
+    """Compare ``relation`` between two catalogues that hold copies of the lakehouse."""
     sides = _Sides(engine, relation, before_catalog, after_catalog)
     result = TableComparison(table=".".join(relation))
     if sides.after:
@@ -305,7 +305,7 @@ def compare_table(
     if not sides.before or not sides.after:
         result.added, result.removed = result.rows_after or 0, result.rows_before or 0
         result.note = (
-            "not in the live lake yet" if not sides.before else "the try has no such table"
+            "not in the live lakehouse yet" if not sides.before else "the try has no such table"
         )
         return result
     common = {column.name.lower() for column in sides.common}

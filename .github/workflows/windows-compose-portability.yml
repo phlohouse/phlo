@@ -59,7 +59,7 @@ jobs:
           test -f "$SOPS_AGE_KEY_FILE"
 
           git init -q
-          git config user.name "Phlo CI"
+          git config user.name "phlo CI"
           git config user.email "phlo-ci@example.invalid"
           git add phlo.yaml
           git add .phlo

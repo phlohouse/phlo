@@ -48,13 +48,13 @@ One row is one day, one city and one category. Behind it you can still change ev
 
 ## 2. Promise its columns
 
-Others now depend on five columns. Write them down, so that Phlo can hold you to it. Start with who uses them. Create `contracts/gold.daily_sales.toml`:
+Others now depend on five columns. Write them down, so that phlo can hold you to it. Start with who uses them. Create `contracts/gold.daily_sales.toml`:
 
 ```toml
 # Used by finance (a file each morning). Ask them before you change this.
 ```
 
-Phlo can fill in the rest, because it knows the table:
+phlo can fill in the rest, because it knows the table:
 
 ```bash
 uv run phlo transform contract daily_sales
@@ -74,7 +74,7 @@ orders = { type = "bigint" }
 revenue = { type = "decimal" }
 ```
 
-A promise like this is called a **contract**. Phlo reads every file in `contracts/`, so each promise can have a file of its own. The comment above it matters as much as the rest. When you want to change something in a year, it says whom to ask.
+A promise like this is called a **contract**. phlo reads every file in `contracts/`, so each promise can have a file of its own. The comment above it matters as much as the rest. When you want to change something in a year, it says whom to ask.
 
 Now break the promise on purpose. In `daily_sales.sql`, change `c.city,` to `c.city as town,`, and change `city` to `town` in the first line. Then build it:
 
@@ -131,7 +131,7 @@ In Observatory, open **Tables** and choose **Exported files**. The file has a pa
 Four things happen here that a script with a `COPY` command would not do for you:
 
 - **It waits.** The export runs at the time from chapter 3, like everything else, and after the table it needs. If a check on that table fails, there is no file with wrong numbers. Finance keeps yesterday's.
-- **It is all or nothing.** Phlo first writes the file completely, and only then puts it in place. Nobody can open half a file.
+- **It is all or nothing.** phlo first writes the file completely, and only then puts it in place. Nobody can open half a file.
 - **It leaves a record.** Next to the file is a `manifest.json` with the run that made it, its size and its checksum. If someone asks which numbers they had on Tuesday, `.phlo/exports` still has every version.
 - **It tells you when it fails.** It is an asset like all others, so the alerts from chapter 3 cover it.
 
@@ -161,7 +161,7 @@ The answer has the rows, and also the SQL that was used:
 
 Your numbers are a little different. In chapter 3 you also made and loaded the orders of your own yesterday, and those are not the same as ours.
 
-`sandbox` is the name that Phlo gives to a project with one environment. The numbers are text, so that no program rounds them on the way. If the rule for revenue changes, you change `domains/shop/metrics/shop.yml`, and the dashboard is right without anyone touching it.
+`sandbox` is the name that phlo gives to a project with one environment. The numbers are text, so that no program rounds them on the way. If the rule for revenue changes, you change `domains/shop/metrics/shop.yml`, and the dashboard is right without anyone touching it.
 
 The API has no sign-in on a puddle and listens only on the machine itself. That is fine for a dashboard on the same server. Do not open the port to others. The end of this chapter says what to do then.
 
@@ -211,7 +211,7 @@ Do it in three steps, with time between them:
 
 2. **Tell everyone, with a date.** "From 1 May the column `category` is gone. Please use `product_group`, it is already there." The comment in the contract says who everyone is.
 
-3. **Remove the old one on that date,** from the contract and the query, in one commit. If you forget the contract, Phlo refuses to build.
+3. **Remove the old one on that date,** from the contract and the query, in one commit. If you forget the contract, phlo refuses to build.
 
 This is called *expand and contract*. It is slower than a rename and nobody has a bad morning. It also works for a change of meaning. If `revenue` should leave out tax from now on, do not change the number under the same name. Add `revenue_without_tax`.
 

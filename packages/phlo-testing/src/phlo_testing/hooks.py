@@ -1,6 +1,6 @@
-"""Hook testing utilities for Phlo pipelines.
+"""Hook testing utilities for phlo pipelines.
 
-Provides mock implementations and helpers for testing the Phlo hook system,
+Provides mock implementations and helpers for testing the phlo hook system,
 including event capture, sample event generation, and mock hook bus for
 isolated testing.
 

@@ -2,13 +2,13 @@
 
 This module implements the `phlo dev` CLI command, which starts a local
 Dagster development server for iterative pipeline development. It wraps
-the `dagster dev` command with Phlo-specific configuration.
+the `dagster dev` command with phlo-specific configuration.
 
 Features:
     - Automatic pipelines directory creation
     - Project validation (pyproject.toml check)
     - Configurable host and port binding
-    - Environment variable injection for Phlo configuration
+    - Environment variable injection for phlo configuration
     - Keyboard interrupt handling for clean shutdown
     - Process lifecycle logging
 
@@ -62,7 +62,7 @@ def dev(host: str, port: int, domains_path: str) -> None:
 
     Exits when pyproject.toml is not found or the dagster command fails.
     """
-    click.echo("Starting Phlo development server...\n")
+    click.echo("Starting phlo development server...\n")
     logger.info(
         "dagster_dev_command_started",
         host=host,
@@ -73,7 +73,7 @@ def dev(host: str, port: int, domains_path: str) -> None:
     if not Path("pyproject.toml").exists():
         logger.error("dagster_dev_project_not_initialized", domains_path=domains_path)
         click.echo("Error: No pyproject.toml found", err=True)
-        click.echo("\nAre you in a Phlo project directory?", err=True)
+        click.echo("\nAre you in a phlo project directory?", err=True)
         click.echo("Initialize a new project with: phlo init", err=True)
         sys.exit(1)
 
@@ -137,7 +137,7 @@ def dev(host: str, port: int, domains_path: str) -> None:
     except FileNotFoundError:
         logger.error("dagster_dev_binary_not_found", binary="dagster")
         click.echo("Error: dagster command not found", err=True)
-        click.echo("\nInstall Phlo with: pip install -e .", err=True)
+        click.echo("\nInstall phlo with: pip install -e .", err=True)
         sys.exit(1)
     except subprocess.CalledProcessError as exc:
         logger.error(

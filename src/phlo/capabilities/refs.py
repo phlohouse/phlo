@@ -3,7 +3,7 @@
 phlo creates two kinds of short-lived ref. A write-audit-publish run writes on
 ``pipeline-run-<id>`` and is published from it. A try (``phlo try``) writes on
 ``try-<name>-<time>`` and is never published. Query engines may only create and
-drop query catalogs for these refs, so every package asks here instead of
+drop query catalogues for these refs, so every package asks here instead of
 comparing prefixes of its own.
 """
 
@@ -33,7 +33,7 @@ def is_try_ref(ref: str | None) -> bool:
 
 
 def is_owned_ref(ref: str | None) -> bool:
-    """Whether phlo made ``ref`` for one run, so its query catalog is phlo's to manage."""
+    """Whether phlo made ``ref`` for one run, so its query catalogue is phlo's to manage."""
     return is_wap_ref(ref) or is_try_ref(ref)
 
 

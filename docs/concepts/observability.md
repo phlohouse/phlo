@@ -21,17 +21,17 @@ On 19 March, all the loads of the shop in the [course](../learn/index.md) worked
 This is how you find it:
 
 1. **Something is wrong.** One check failed: a payment does not agree with its order.
-2. **What?** The check is a query, and Phlo shows the row that it found: order 7799. 42.00 was paid, and the order has no items.
+2. **What?** The check is a query, and phlo shows the row that it found: order 7799. 42.00 was paid, and the order has no items.
 3. **Why?** Look at the order. It was placed on 17 March and arrived on 19 March, from a phone without a signal.
 4. **So?** The orders are loaded by the day they *changed*, and the items by the day they were *placed*. The 17th had been loaded already, so nobody looked for its items again.
 
 Nobody had thought of late orders before, so there was no alarm for them. But every order was kept with both of its times, and the answer could be found by asking. That is the difference between monitoring and observability.
 
-## How Phlo does it
+## How phlo does it
 
 Every run records its stages, how long each took, how many rows it wrote, which checks ran, and the version of the code. You do not have to add anything.
 
-Phlo learns from earlier runs what is normal. `phlo logs` without anything else shows what is running now, and what is not as usual:
+phlo learns from earlier runs what is normal. `phlo logs` without anything else shows what is running now, and what is not as usual:
 
 ```bash
 uv run phlo logs

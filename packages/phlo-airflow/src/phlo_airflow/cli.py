@@ -152,7 +152,7 @@ def _cause_lines(run_id: str) -> list[str]:
 @click.option(
     "--wait",
     is_flag=True,
-    help="With Write-Audit-Publish, wait until the batch is published; exit non-zero otherwise",
+    help="With write-audit-publish, wait until the data is live; exit non-zero otherwise",
 )
 @click.option(
     "--timeout",
@@ -320,7 +320,7 @@ def _report_outcome(selection: str, outcome: dict[str, Any]) -> None:
         )
         return
     click.echo(
-        f"Not published: {outcome['reason_code']} (batch status {outcome.get('status')})",
+        f"Not live: {outcome['reason_code']} (batch status {outcome.get('status')})",
         err=True,
     )
     if outcome.get("message"):
@@ -462,7 +462,7 @@ class _RunEvents:
                 + ", ".join(record["waiting_for"])
             )
         elif kind == "wap_staged":
-            click.echo(f"Staging on {record['branch']} (Write-Audit-Publish)")
+            click.echo(f"Writing to a private copy, the branch {record['branch']}")
         elif kind == "wap_batch_finished":
             click.echo(f"\n{record['message']}")
         elif kind in {"warning", "error"}:

@@ -1,4 +1,4 @@
-"""Hasura CLI commands for Phlo.
+"""Hasura CLI commands for phlo.
 
 This module provides Click CLI commands for managing Hasura GraphQL metadata,
 including table tracking, relationship setup, permission management, and
@@ -91,7 +91,7 @@ def hasura() -> None:
 @click.option(
     "--schema",
     default=published_schema,
-    help="Schema to track tables from (default: the published schema, marts)",
+    help="Schema to track tables from (default: marts)",
 )
 @click.option(
     "--exclude",
@@ -147,7 +147,7 @@ def track(schema: str, exclude: tuple, verbose: bool, output_json: bool) -> None
 @click.option(
     "--schema",
     default=published_schema,
-    help="Schema to set up relationships for (default: the published schema, marts)",
+    help="Schema to set up relationships for (default: marts)",
 )
 @click.option(
     "-v",
@@ -199,7 +199,7 @@ def relationships(schema: str, verbose: bool, output_json: bool) -> None:
 @click.option(
     "--schema",
     default=published_schema,
-    help="Schema to set up permissions for (default: the published schema, marts)",
+    help="Schema to set up permissions for (default: marts)",
 )
 @click.option(
     "-v",
@@ -251,7 +251,7 @@ def permissions(schema: str, verbose: bool, output_json: bool) -> None:
 @click.option(
     "--schema",
     default=published_schema,
-    help="Schema to auto-track (default: the published schema, marts)",
+    help="Schema to auto-track (default: marts)",
 )
 @click.option(
     "-v",

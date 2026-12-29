@@ -1,6 +1,6 @@
-"""Dagster framework helpers for Phlo projects.
+"""Dagster framework helpers for phlo projects.
 
-This module provides the main entry point for Dagster-based Phlo projects.
+This module provides the main entry point for Dagster-based phlo projects.
 It exports the core definitions building functionality that discovers and
 loads user pipelines from the configured pipelines directory.
 
@@ -10,11 +10,11 @@ Exported Components:
     - defs: Global Definitions instance for Dagster to load
 
 Architecture:
-    The framework module serves as the bridge between Phlo's capability-based
+    The framework module serves as the bridge between phlo's capability-based
     plugin system and Dagster's execution model. It handles:
     - Pipeline discovery from user project directories
     - Resource injection and configuration
-    - WAP (Write-Audit-Publish) sensor registration
+    - WAP (write-audit-publish) sensor registration
     - Executor selection based on platform
 
 Usage:
@@ -30,7 +30,7 @@ Usage:
 
         defs = build_definitions(domains_path="custom_pipelines")
 
-Placement: this module is the Dagster code location for Phlo projects; it is
+Placement: this module is the Dagster code location for phlo projects; it is
 loaded by Dagster via workspace.yaml load_from rather than imported by other
 phlo modules.
 """

@@ -4,7 +4,7 @@ name: Puddle and pond stacks
 # `phlo init --stack puddle` project on Dagster: dlt ingestion with its contract and
 # quality rules, a dbt model with tests, then the mart queried through the
 # DuckDB CLI, the API and the Observatory Query page in a browser. Every image
-# is built from this checkout. The golden path runs twice: with the lake's
+# is built from this checkout. The golden path runs twice: with the lakehouse's
 # data on local disk, and in an S3 bucket (an emulator run next to the stack).
 # A second job runs the DuckLake store's whole life against MinIO. Nightly
 # calls it; it also runs on demand and on pull requests that change the

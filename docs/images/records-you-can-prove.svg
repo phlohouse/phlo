@@ -20,5 +20,5 @@
 <path d="M110 164 L110 174 L330 174 L330 220" fill="none" stroke="#5b93d6" stroke-width="2" stroke-linejoin="round" stroke-dasharray="5 4"/>
 <polygon points="330.0,222.0 324.5,212.0 335.5,212.0" fill="#5b93d6"/>
 <text x="20" y="270" font-size="13" fill="#aeb2ba" text-anchor="start">Change or remove a line, and the codes after it no</text>
-<text x="20" y="288" font-size="13" fill="#aeb2ba" text-anchor="start">longer fit. So Phlo can tell that someone did.</text>
+<text x="20" y="288" font-size="13" fill="#aeb2ba" text-anchor="start">longer fit. So phlo can tell that someone did.</text>
 </svg>

@@ -1,6 +1,6 @@
 # phlo-files
 
-Files as a first-class source for Phlo. Point a source at a folder, an SFTP
+Files as a first-class source for phlo. Point a source at a folder, an SFTP
 site, object storage (S3, Azure, GCS) or an IMAP mailbox and phlo keeps two
 tables up to date:
 

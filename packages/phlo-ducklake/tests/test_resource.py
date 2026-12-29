@@ -239,7 +239,7 @@ def test_an_engine_can_attach_a_lake_that_nothing_was_loaded_into(
 ) -> None:
     catalogue = Path(store.settings.catalog()[1])
     if half_made:
-        # Another process has made the file, and not yet the lake in it.
+        # Another process has made the file, and not yet the lakehouse in it.
         catalogue.parent.mkdir(parents=True)
         catalogue.touch()
     attachment = store.engine_attachment("duckdb", read_only=True)

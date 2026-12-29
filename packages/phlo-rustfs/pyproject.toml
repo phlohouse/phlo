@@ -7,7 +7,7 @@ requires = [
 
 [project]
 dependencies = ["phlo>=0.20.0,<0.21"]
-description = "RustFS service plugin for Phlo"
+description = "RustFS for phlo"
 name = "phlo-rustfs"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -16,7 +16,7 @@ version = "0.17.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.resources"]
 rustfs = "phlo_rustfs.plugin:RustfsResourceProvider"
@@ -33,7 +33,7 @@ dev = [
 
 [project.readme]
 content-type = "text/plain"
-text = "RustFS S3-compatible object storage service plugin for Phlo."
+text = "RustFS object storage for phlo."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

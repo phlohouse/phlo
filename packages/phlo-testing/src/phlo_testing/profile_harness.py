@@ -1,6 +1,6 @@
-"""Reusable profile-level test harnesses for real Phlo service stacks.
+"""Reusable profile-level test harnesses for real phlo service stacks.
 
-Provides infrastructure for integration testing against live Phlo service
+Provides infrastructure for integration testing against live phlo service
 stacks, including bundled stack setup, service lifecycle management, and
 verification helpers.
 
@@ -14,7 +14,7 @@ Example:
     >>> harness.cleanup()
 
 Key Components:
-    - BundledStackHarness: Runtime handle for managing a full Phlo stack
+    - BundledStackHarness: Runtime handle for managing a full phlo stack
     - BundledStackPorts: Service port configuration
     - bootstrap_bundled_stack_harness(): Factory function to create harnesses
     - Service verification methods for API, observability, and lineage stacks
@@ -114,7 +114,7 @@ BUNDLED_STACK_OPTIONAL_PACKAGES = (
 # Optional packages that can be added to the bundled stack.
 
 _BUNDLED_STACK_PORT_DEFAULTS = {
-    "PHLO_API_PORT": ("Phlo API", 54000),
+    "PHLO_API_PORT": ("phlo API", 54000),
     "DAGSTER_PORT": ("Dagster", 3000),
     "OBSERVATORY_PORT": ("Observatory", 3001),
     "HASURA_PORT": ("Hasura", 8082),
@@ -455,7 +455,7 @@ class BundledStackPorts:
 class BundledStackHarness:
     """Runtime handle for a real bundled-stack contract environment.
 
-    Manages a full Phlo service stack for integration testing, providing
+    Manages a full phlo service stack for integration testing, providing
     methods to start/stop services, run materializations, and verify
     the health of various stack components.
 
@@ -684,7 +684,7 @@ class BundledStackHarness:
         )
 
     def verify_default_frontends(self) -> None:
-        """Verify Phlo API and Observatory are accessible, starting them first.
+        """Verify phlo API and Observatory are accessible, starting them first.
 
         Raises: RuntimeError when services fail to start and AssertionError when
         health checks fail.
@@ -692,7 +692,7 @@ class BundledStackHarness:
         self.start_services(["phlo-api", "observatory"], timeout=600, native=True)
         self.wait_for_http(
             f"http://127.0.0.1:{self.ports.phlo_api}/health",
-            name="Phlo API",
+            name="phlo API",
             timeout=120,
         )
         self.wait_for_http(
@@ -1567,7 +1567,7 @@ def bootstrap_bundled_stack_harness(
     """Create a real project, boot the bundled stack, and return a harness.
 
     This is the main entry point for bundled stack contract testing:
-    it creates a temporary project directory, initializes a Phlo project,
+    it creates a temporary project directory, initializes a phlo project,
     starts core services (Postgres, MinIO, Nessie, Trino, Dagster), waits
     for readiness, and returns a BundledStackHarness for test interaction.
 

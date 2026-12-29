@@ -1,6 +1,6 @@
 # Customer 360 lakehouse
 
-A domain-colocated Phlo lakehouse where commerce, support, and marketing each
+A domain-colocated phlo lakehouse where commerce, support, and marketing each
 own their ingestion, quality checks, and SQL models - and one central dbt
 project compiles all three model roots into a single lineage graph. It exists
 to answer one question: when three teams capture the same people under
@@ -21,7 +21,7 @@ another example's runtime state.
 | Quality | Blocking Pandera contracts at ingest; domain validators over plain DataFrames including the blocking consent-precedence check on the marketing ingestion asset; labeled failure fixtures per invariant |
 | Orchestration | Five Dagster schedules spanning all domains, every one registered STOPPED |
 | Identity | Case-insensitive, plus-suffix-stripping canonicalization so one person seen as three address variants converges to one canonical email |
-| Data plane | Iceberg tables in MinIO via Nessie catalog, Trino query engine, WAP branch promotion |
+| Data plane | Iceberg tables in MinIO via Nessie catalogue, Trino query engine, WAP branch promotion |
 
 ## Layout
 
@@ -64,8 +64,8 @@ join onto the dimension) into one manifest covering all ten models.
 
 ## Run the lakehouse
 
-Use a full Phlo repository checkout and keep this example in its original
-directory. The locked environment installs Phlo and its providers from relative
+Use a full phlo repository checkout and keep this example in its original
+directory. The locked environment installs phlo and its providers from relative
 editable source paths in that checkout.
 
 From this directory:

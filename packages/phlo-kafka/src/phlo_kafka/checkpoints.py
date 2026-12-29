@@ -1,6 +1,6 @@
-"""Checkpoint lifecycle adapter binding Kafka offset ranges to Phlo state.
+"""Checkpoint lifecycle adapter binding Kafka offset ranges to phlo state.
 
-Resolves the neutral ``IngestionCheckpointStore`` capability (backed by Phlo
+Resolves the neutral ``IngestionCheckpointStore`` capability (backed by phlo
 Postgres, or by a file of the project without it) and identifies the complete batch, including source, destination,
 consumer group and every partition's half-open offset range.
 """

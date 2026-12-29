@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.settings import get_deployment_settings
 
-router = APIRouter(tags=["v1 catalog"])
+router = APIRouter(tags=["v1 catalogue"])
 
 _FORWARDED_REQUEST_HEADERS = ("content-type", "accept")
 _PROXY_ISSUER = "phlo-api"

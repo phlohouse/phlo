@@ -597,7 +597,7 @@ def report_observatory_start(
             ),
         )
         click.echo(
-            "Observatory infrastructure started; authenticated usability is NOT verified. Sign in through your configured ingress and check mandatory /api/v1/readiness capabilities. Local authenticated deployments can supply PHLO_AUTHZ_TOKEN for read-only verification on the next services start. No development identity was activated."
+            "Observatory's services started; authenticated usability is NOT verified. Sign in through your configured ingress and check mandatory /api/v1/readiness capabilities. Local authenticated deployments can supply PHLO_AUTHZ_TOKEN for read-only verification on the next services start. No development identity was activated."
         )
 
 
@@ -755,7 +755,7 @@ def wait_for_dashboard(
                 if not access_files_to_move(phlo_dir.parent):
                     raise
                 raise user_error(
-                    f"Who may do what is still in {OLD_ACCESS}/, and Phlo now reads it from "
+                    f"Who may do what is still in {OLD_ACCESS}/, and phlo now reads it from "
                     f"{ACCESS}/, so it lets nobody in.",
                     details=["`phlo services upgrade` shows a plan that moves it, to apply."],
                     run="phlo services upgrade --output upgrade-plan.json",

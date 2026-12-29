@@ -4,7 +4,7 @@
 
 **Accepted**
 
-Amended (2026-11-01): `0.19.0` is the last alpha release and is not a `1.0.0` candidate. The legacy route deletion ships in `0.20.0`, and the candidate is a build at or after it. Decision 7 is cut to five exit criteria. Phlo has a single maintainer who is also its only user, so criteria written for an audience that does not exist yet (a required macOS CI lane, `blessed_core`-only lockstep versioning, external-consumer evidence) are deferred until a second user appears. Decisions 1, 3, 4 and 5 are amended to match: decision 1 names the maintainer's deployment as the live deployment and defines the candidate, decision 3 moves the route deletion to `0.20.0`, decision 4 applies the shared version to the whole workspace, and decision 5 replaces the macOS CI lane with a recorded manual run. Decisions 2 and 6 are unchanged. ADR 0054 is amended in the same change to scope its per-package versioning to releases below `1.0.0`.
+Amended (2026-11-01): `0.19.0` is the last alpha release and is not a `1.0.0` candidate. The legacy route deletion ships in `0.20.0`, and the candidate is a build at or after it. Decision 7 is cut to five exit criteria. phlo has a single maintainer who is also its only user, so criteria written for an audience that does not exist yet (a required macOS CI lane, `blessed_core`-only lockstep versioning, external-consumer evidence) are deferred until a second user appears. Decisions 1, 3, 4 and 5 are amended to match: decision 1 names the maintainer's deployment as the live deployment and defines the candidate, decision 3 moves the route deletion to `0.20.0`, decision 4 applies the shared version to the whole workspace, and decision 5 replaces the macOS CI lane with a recorded manual run. Decisions 2 and 6 are unchanged. ADR 0054 is amended in the same change to scope its per-package versioning to releases below `1.0.0`.
 
 Amended (2026-11-20): decision 5's Python 3.13 evidence is the scheduled Nightly 3.13 lane, not a required PR lane, under ADR 0064 decision 5. The 3.13 support claim is unchanged.
 
@@ -19,7 +19,7 @@ Amended (2026-12-24): some parts below no longer describe the project. Python 3.
 
 ## Context
 
-The README and the documentation home page both say that Phlo is alpha. The README says APIs, provider contracts, and the project layout may change "before 1.0". No decision says what 1.0 is, what it freezes, or how the project will know it has arrived.
+The README and the documentation home page both say that phlo is alpha. The README says APIs, provider contracts, and the project layout may change "before 1.0". No decision says what 1.0 is, what it freezes, or how the project will know it has arrived.
 
 The release machinery and the support boundary already exist:
 
@@ -31,7 +31,7 @@ The release machinery and the support boundary already exist:
 - CI runs Python 3.12 on `ubuntu-latest` only. The Windows Compose portability lane runs the release golden-path harness and launcher contract tests on `windows-latest`. The manifest lists Python 3.13, native macOS, and non-x86 image architectures as `unverified`.
 - At `7feced4d`, `phlo-api` serves 165 `/api/v1` endpoints plus 108 non-v1 endpoints in 13 families, including `/health` and 68 under `/api/observatory`. The bundled Observatory calls `/api/v1`. `phlo-mcp`, a `preview` package, still calls `/api/observatory` and other legacy families.
 - Deprecated names such as `phlo_quality` and `phlo_ingestion` remain in `phlo.__all__` with a published 0.19.0 removal deadline.
-- Phlo has one maintainer, who is also its only user. No Phlo deployment runs continuously yet; the maintainer is standing one up (a Nightscout CGM lakehouse running the blessed stack, including `phlo-minio`, on the maintainer's VPS behind a private HTTPS preview URL) to be the live deployment the gates require. No external consumer of any surface has been observed.
+- phlo has one maintainer, who is also its only user. No phlo deployment runs continuously yet; the maintainer is standing one up (a Nightscout CGM lakehouse running the blessed stack, including `phlo-minio`, on the maintainer's VPS behind a private HTTPS preview URL) to be the live deployment the gates require. No external consumer of any surface has been observed.
 
 Without a decision, "1.0" could mean an API freeze while production remains blocked, or a production claim with no defined compatibility surface. Either outcome would make a promise the project cannot check.
 
@@ -79,7 +79,7 @@ The 1.0 promise does not cover:
 - Human-readable CLI text, log messages, and error wording. Reason codes and JSON fields are covered.
 - Underscore-prefixed modules and names, and modules not listed above.
 - Non-`/api/v1` HTTP families other than `/health`. Decision 3 removes `/api/observatory`. The remaining legacy families are outside the promise.
-- Provider-native shapes that Phlo passes through, such as Dagster GraphQL fields and raw provider records.
+- Provider-native shapes that phlo passes through, such as Dagster GraphQL fields and raw provider records.
 
 ### 3. Legacy `/api/observatory` routes
 
@@ -138,12 +138,12 @@ The freeze does not apply to `preview`, `development_only`, or `supported_option
 
 ### 7. Exit criteria
 
-Amended 2026-11-01. Phlo has one maintainer who is also its only user, so the exit criteria are the few facts that protect that one deployment. `0.19.0` is the last alpha. The groundwork already shipped and is not repeated here: the compatibility inventory (#1222), the completed 0.19.0 removal schedule (#1216, #1223, #1224), required Python 3.12 and 3.13 lanes (#1227), the manifest schema and the release-tooling guard for `production_ready` (#1221), and lockstep versioning from `1.0.0` (#1231). The five gates and the macOS recording are reached through the manifest, because `production_ready` and `runtime` change only with their evidence (decisions 1 and 5), so the list does not repeat them either.
+Amended 2026-11-01. phlo has one maintainer who is also its only user, so the exit criteria are the few facts that protect that one deployment. `0.19.0` is the last alpha. The groundwork already shipped and is not repeated here: the compatibility inventory (#1222), the completed 0.19.0 removal schedule (#1216, #1223, #1224), required Python 3.12 and 3.13 lanes (#1227), the manifest schema and the release-tooling guard for `production_ready` (#1221), and lockstep versioning from `1.0.0` (#1231). The five gates and the macOS recording are reached through the manifest, because `production_ready` and `runtime` change only with their evidence (decisions 1 and 5), so the list does not repeat them either.
 
 `1.0.0` may be promoted when every item below is checked:
 
 - [ ] `0.20.0` ships with every remaining `/api/observatory` route removed, after the `0.19.0` release notes announced each removal with its replacement or `None` from the [legacy route replacements](../../reference/http-api.md#legacy-route-replacements) table (decision 3).
-- [ ] The candidate build has run the maintainer's deployment for 7 consecutive days of scheduled Nightscout ingestion and downstream materialisations with no manual intervention and no redeploy. A change to a Phlo container restarts the clock. Days run on `0.19.0` or on an unreleased `main` build do not count.
+- [ ] The candidate build has run the maintainer's deployment for 7 consecutive days of scheduled Nightscout ingestion and downstream materialisations with no manual intervention and no redeploy. A change to a phlo container restarts the clock. Days run on `0.19.0` or on an unreleased `main` build do not count.
 - [ ] The generated references, including `generated/compatibility-surface.json`, are current at the release commit, so decision 2 describes the candidate.
 - [ ] `registry/support/v1.json` reports `production_ready: true`, maturity `supported`, `artifact_pinning: published` and `production.status: passed`, which the validator permits only with the five gates `passed` on the evidence that decision 1 requires, and the README, the documentation home page and the `Development Status` classifier no longer say alpha.
 - [ ] The candidate is published under ADR 0068 in production scope as `1.0.0`.
@@ -167,7 +167,7 @@ Deferred until a second user exists, and not exit criteria: a required macOS CI 
 
 ### 1.0 as API, CLI, and layout stability while production gates stay blocked
 
-Rejected. This would ship a compatibility promise sooner and let users depend on stable names. However, the README and documentation already describe 1.0 as the point where Phlo is safe to rely on. A 1.0 that is not production-ready would contradict ADR 0047's operator outcome and force a second "production" milestone that users could confuse with 1.0.
+Rejected. This would ship a compatibility promise sooner and let users depend on stable names. However, the README and documentation already describe 1.0 as the point where phlo is safe to rely on. A 1.0 that is not production-ready would contradict ADR 0047's operator outcome and force a second "production" milestone that users could confuse with 1.0.
 
 ### Freeze both `/api/v1` and the legacy `/api/observatory` routes under the promise
 
@@ -183,7 +183,7 @@ Rejected. A shorter deprecation cycle would let names retire faster. However, re
 
 ### Keep the exit criteria as accepted on 2026-10-30
 
-Rejected on 2026-11-01. The original list required a macOS CI lane, `blessed_core`-only lockstep versioning, and external-consumer evidence for legacy routes. Each proves a property to an audience that does not exist: Phlo has one maintainer and one user, and no external consumer has been observed. Keeping them would have delayed `1.0.0` without making the one real deployment safer. The gates, the inventory, and the readiness guard stay, because they protect that deployment and the surfaces it depends on.
+Rejected on 2026-11-01. The original list required a macOS CI lane, `blessed_core`-only lockstep versioning, and external-consumer evidence for legacy routes. Each proves a property to an audience that does not exist: phlo has one maintainer and one user, and no external consumer has been observed. Keeping them would have delayed `1.0.0` without making the one real deployment safer. The gates, the inventory, and the readiness guard stay, because they protect that deployment and the surfaces it depends on.
 
 ### Treat `0.19.0` as the `1.0.0` candidate
 

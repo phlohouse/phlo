@@ -1,4 +1,4 @@
-"""Resolve an asset selection for one Write-Audit-Publish launch.
+"""Resolve an asset selection for one write-audit-publish launch.
 
 A WAP launch stages a whole selection on one staging ref and publishes it as
 one commit, so the selection must name concrete asset keys before the branch

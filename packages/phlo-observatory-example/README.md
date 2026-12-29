@@ -1,13 +1,13 @@
 # phlo-observatory-example
 
-This package demonstrates a Phlo Observatory extension with a route, a
+This package demonstrates a Observatory extension with a route, a
 navigation item, dashboard slots, a settings panel, and a bundled JavaScript
-asset. Phlo discovers the extension through the
+asset. phlo discovers the extension through the
 `phlo.plugins.observatory` entry point when the package is installed.
 
 ## Install the extension
 
-Install the package in the Phlo environment so plugin discovery can read its
+Install the package in the phlo environment so plugin discovery can read its
 manifest:
 
 ```sh

@@ -1,4 +1,4 @@
-"""Durable ingestion checkpoints backed by Phlo PostgreSQL.
+"""Durable ingestion checkpoints backed by phlo PostgreSQL.
 
 Implements the neutral :class:`~phlo.capabilities.interfaces.IngestionCheckpointStore`
 contract on the platform's existing PostgreSQL service so stream consumers

@@ -56,7 +56,7 @@ RUN apt-get update \
 
 COPY --from=phlo-build-context /opt/phlo-build-context/wheelhouse /opt/phlo-wheelhouse
 
-# Phlo currently pins the unpublished observe packages by URL. uv requires
+# phlo currently pins the unpublished observe packages by URL. uv requires
 # transitive URL dependencies to be repeated as direct installation inputs.
 # Keep the if block outside an && chain, which would disable set -e inside it.
 # Dependencies resolve with if-necessary-or-explicit: some extras pull in

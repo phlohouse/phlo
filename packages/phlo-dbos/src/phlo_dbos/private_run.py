@@ -1,4 +1,4 @@
-"""Run assets on a private copy of the lake (``PrivateRunOrchestrator``).
+"""Run assets on a private copy of the lakehouse (``PrivateRunOrchestrator``).
 
 The run is an ordinary launch: planned, retried and limited like any other, in
 a process of its own. Only its run database is a temporary one, so the

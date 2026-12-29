@@ -411,8 +411,8 @@ class _Names:
     def _inside(self, catalog: str) -> None:
         if catalog and catalog.lower() != self.catalog.lower():
             raise ReadOnlyQueryInvalid(
-                f"The SQL names the catalog {catalog!r}, outside this environment. "
-                f"Leave the catalog out, or use {self.catalog!r}."
+                f"The SQL names the catalogue {catalog!r}, outside this environment. "
+                f"Leave the catalogue out, or use {self.catalog!r}."
             )
 
 

@@ -3,4 +3,4 @@
 
 ### Fixed
 - phlo-dlt: a source whose records hold lists of objects no longer mixes dlt's child-table rows into the parent table. The run is refused with the field names and how to keep them (a JSON column hint or `max_table_nesting=0`).
-- phlo-ducklake: reading a fresh project's lake before its first write (for example a staged Sling load's schema probe) no longer fails on the missing catalogue file.
+- phlo-ducklake: reading a fresh project's lakehouse before its first write (for example a staged Sling load's schema probe) no longer fails on the missing catalogue file.

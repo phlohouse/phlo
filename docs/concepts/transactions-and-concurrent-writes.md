@@ -33,7 +33,7 @@ That is easier to work with than 43 rows. The table has all of 16 March and noth
 
 Say two loads both start from version 7. The first commits version 8. The second then finds that version 7 is no longer the newest, so its commit is refused.
 
-Phlo handles that for you. It reads the table again, and repeats the write on top of version 8. Adding and updating rows can be repeated safely, because each load only touches its own keys. A load that replaces the whole table is not repeated, since it would remove what the other one has just written. It fails instead, and you decide.
+phlo handles that for you. It reads the table again, and repeats the write on top of version 8. Adding and updating rows can be repeated safely, because each load only touches its own keys. A load that replaces the whole table is not repeated, since it would remove what the other one has just written. It fails instead, and you decide.
 
 Checking for a conflict at the end, instead of locking the table at the start, is called *optimistic concurrency*. It works well when conflicts are rare.
 
@@ -41,13 +41,13 @@ Checking for a conflict at the end, instead of locking the table at the start, i
 
 Normally each table has its own commit. If a run writes three tables, someone may see the first new and the other two old.
 
-When tables have to change together, use [write-audit-publish](write-audit-publish.md). It publishes all tables of a run in one step. It needs the `lake` stack.
+When tables have to change together, use [write-audit-publish](write-audit-publish.md). It puts all tables of a run live in one step. It needs a lake.
 
 ## What this means for you
 
 - You do not need to load at night to keep people out of the way.
 - You can load several days at once with `phlo backfill --parallel` on Dagster.
-- Use Phlo for all writes to a table. Two different programs that write to the same table can conflict in ways that neither expects.
+- Use phlo for all writes to a table. Two different programs that write to the same table can conflict in ways that neither expects.
 
 ## Further reading
 

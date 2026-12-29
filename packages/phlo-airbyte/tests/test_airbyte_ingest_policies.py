@@ -1,4 +1,4 @@
-"""Airbyte declares that Phlo never sees its rows, so shared code refuses row policies."""
+"""Airbyte declares that phlo never sees its rows, so shared code refuses row policies."""
 
 import pytest
 from phlo.exceptions import PhloConfigError

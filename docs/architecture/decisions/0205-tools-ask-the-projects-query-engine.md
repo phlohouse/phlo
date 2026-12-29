@@ -4,7 +4,7 @@
 
 Accepted (2026-12-27).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to the role `sql_endpoint`, phlo-superset, phlo-trino, phlo-api and the discovery of services.
 - Amends [ADR 0188](0188-one-tool-in-a-container-beside-processes.md): Superset works on a puddle too.
 

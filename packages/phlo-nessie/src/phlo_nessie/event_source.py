@@ -1,7 +1,7 @@
 """Nessie as an event source for the environment feed.
 
-Reports whether the environment's catalog ref exists, so ``/v1/events`` and the
-service snapshots can observe the catalog without the API naming Nessie.
+Reports whether the environment's catalogue ref exists, so ``/v1/events`` and the
+service snapshots can observe the catalogue without the API naming Nessie.
 """
 
 from __future__ import annotations

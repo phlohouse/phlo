@@ -1,6 +1,6 @@
 """Read the environment event sources that installed plugins declare.
 
-The API never names an orchestrator or a catalog. It resolves every registered
+The API never names an orchestrator or a catalogue. It resolves every registered
 ``event_source`` capability and uses the ones that implement the run or ref
 contracts in :mod:`phlo.capabilities.events`.
 """
@@ -48,7 +48,7 @@ def run_sources() -> list[DeclaredSource]:
 
 
 def ref_sources() -> list[DeclaredSource]:
-    """Sources that report catalog ref health."""
+    """Sources that report catalogue ref health."""
     return [item for item in declared_sources() if isinstance(item.provider, RefHealthSource)]
 
 

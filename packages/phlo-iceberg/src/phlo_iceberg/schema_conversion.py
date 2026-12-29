@@ -14,7 +14,7 @@ Supported type mappings:
     - bytes -> BinaryType
     - Decimal -> DecimalType(38, 9), or the precision and scale set on the field
 
-The conversion automatically adds standard metadata columns for DLT and Phlo
+The conversion automatically adds standard metadata columns for DLT and phlo
 traceability including ``_dlt_load_id``, ``_dlt_id``, ``_phlo_ingested_at``,
 ``_phlo_row_id``, ``_phlo_partition_date``, and ``_phlo_run_id``.
 
@@ -105,7 +105,7 @@ def _metadata_fields(
             103,
             "_phlo_row_id",
             StringType(),
-            "Phlo row-level lineage identifier (ULID)",
+            "phlo row-level lineage identifier (ULID)",
         ),
         (
             add_phlo_metadata,
@@ -146,7 +146,7 @@ def pandera_to_iceberg(
 
     Maps Pandera column types to Iceberg types, preserving nullability and
     descriptions, assigning field IDs sequentially from start_field_id, and
-    optionally injecting DLT (`_dlt_load_id`, `_dlt_id`) and Phlo
+    optionally injecting DLT (`_dlt_load_id`, `_dlt_id`) and phlo
     (`_phlo_ingested_at`, `_phlo_row_id`, `_phlo_partition_date`,
     `_phlo_run_id`) metadata columns.
 

@@ -1,7 +1,7 @@
 """Command line for the local runner.
 
-This is a project script, not a Phlo CLI command. The preset deliberately
-stays out of `phlo init` and the Phlo command surface.
+This is a project script, not a phlo CLI command. The preset deliberately
+stays out of `phlo init` and the phlo command surface.
 """
 
 from __future__ import annotations
@@ -31,12 +31,12 @@ def main(argv: list[str] | None = None) -> int:
         help="rewrite the deterministic pull even when data/raw/readings.json exists",
     )
     parser.add_argument("--quiet", action="store_true", help="only print the report path")
-    parser.add_argument("--verbose", action="store_true", help="show Phlo's plugin discovery logs")
+    parser.add_argument("--verbose", action="store_true", help="show phlo's plugin discovery logs")
     args = parser.parse_args(argv)
 
     if not args.verbose:
         logging.disable(logging.INFO)
-        # Phlo's settings use the `PHLO_` prefix and the field is `phlo_log_level`.
+        # phlo's settings use the `PHLO_` prefix and the field is `phlo_log_level`.
         os.environ["PHLO_PHLO_LOG_LEVEL"] = "ERROR"
 
     summary = run(

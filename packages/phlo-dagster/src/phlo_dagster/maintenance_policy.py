@@ -7,7 +7,7 @@ operations like snapshot expiration and file optimization.
 Policy Types:
     - ExpireSnapshotsPolicy: Thresholds for snapshot cleanup
     - OptimizePolicy: Thresholds for file compaction
-    - NamespacePolicy: Complete policy scoped to a catalog namespace
+    - NamespacePolicy: Complete policy scoped to a catalogue namespace
 
 Thresholds:
     - Snapshot expiration: snapshot_count_gt, older_than_days, retain_last
@@ -76,7 +76,7 @@ class OptimizePolicy:
 
 @dataclass(frozen=True, slots=True)
 class NamespacePolicy:
-    """Maintenance policy scoped to a catalog namespace."""
+    """Maintenance policy scoped to a catalogue namespace."""
 
     namespace: str
     expire: ExpireSnapshotsPolicy | None = None

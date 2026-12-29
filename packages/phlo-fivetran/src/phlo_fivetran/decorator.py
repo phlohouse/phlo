@@ -369,7 +369,7 @@ def fivetran(
             resources=set(),
             run=RunSpec(
                 fn=_build_run(source, factory),
-                # Phlo bounds the whole run; the client stops waiting a little earlier
+                # phlo bounds the whole run; the client stops waiting a little earlier
                 # so a timeout reports the sync state rather than a killed run.
                 max_runtime_seconds=max_runtime_seconds + 120,
                 max_retries=max_retries,

@@ -60,7 +60,7 @@ class ReadOnlyQueryBudget:
 class ReadOnlyQueryEngine(Protocol):
     """A query engine's isolated, read-only SQL path.
 
-    ``scope`` names what a statement may read (a Trino catalog, a ClickHouse
+    ``scope`` names what a statement may read (a Trino catalogue, a ClickHouse
     database) for one environment and ref. ``validate`` rejects anything that
     is not one read-only query inside that scope and returns the SQL to run.
     ``run`` executes it under the budget and returns
@@ -102,7 +102,7 @@ class ReadOnlyQueryEngine(Protocol):
 class ReadOnlyCatalogRelations:
     """SQL for what an engine holds in one scope, each readable with its own ``run``.
 
-    The Query page builds its catalog browser and search on these, filtering
+    The Query page builds its catalogue browser and search on these, filtering
     and paging them as subqueries, so every engine answers with the same
     columns:
 
@@ -133,7 +133,7 @@ class TableDescription:
 class ReadOnlyCatalog(Protocol):
     """Optional: a read-only engine that can list and describe what it holds.
 
-    An engine that implements this gets the Query page's catalog browser,
+    An engine that implements this gets the Query page's catalogue browser,
     search, table details and data preview; one that does not still runs
     queries there.
     """

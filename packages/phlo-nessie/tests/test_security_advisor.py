@@ -1,4 +1,4 @@
-"""Nessie advisor reports catalog sign-in left off."""
+"""Nessie advisor reports catalogue sign-in left off."""
 
 from __future__ import annotations
 

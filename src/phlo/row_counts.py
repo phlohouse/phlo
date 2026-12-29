@@ -176,7 +176,7 @@ def _engine(runtime: RuntimeContext) -> tuple[str, Any]:
 
 
 def _copy_catalog(engine_name: str, engine: Any, ref: str) -> str:
-    """The catalog under which ``engine`` reads the private copy ``ref``."""
+    """The catalogue under which ``engine`` reads the private copy ``ref``."""
     if not isinstance(engine, RefQueryCatalogManager):
         raise PhloConfigError(
             message=(

@@ -1,4 +1,4 @@
-"""Candidate catalogs are newly created and file-attested, never silently adopted."""
+"""Candidate catalogues are newly created and file-attested, never silently adopted."""
 
 from types import SimpleNamespace
 
@@ -62,7 +62,7 @@ def test_fresh_catalog_attests_config_and_rejects_adoption_or_changed_prefix(pro
         candidates.create_catalog(root, ID, REF)
     path = directory / f"{binding['catalog']}.properties"
     path.write_text(path.read_text().replace(REF, "main"))
-    with pytest.raises(ValueError, match="binding changed"):
+    with pytest.raises(ValueError, match="binding of the private copy changed"):
         candidates.verify_catalog(
             root, ID, REF, binding["catalog"], binding["catalog_properties_digest"]
         )

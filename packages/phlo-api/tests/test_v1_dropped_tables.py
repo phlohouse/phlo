@@ -217,6 +217,6 @@ def test_a_large_table_goes_on_after_the_wait(client, monkeypatch):
     monkeypatch.setattr(dropped_tables, "undrop", slow)
     monkeypatch.setattr(v1_dropped_tables, "CHANGE_SECONDS", 0.01)
     waiting = _restore(client, "gold.items")
-    assert (waiting.status_code, "Phlo goes on with it" in waiting.text) == (503, True)
+    assert (waiting.status_code, "phlo goes on with it" in waiting.text) == (503, True)
     time.sleep(0.3)
     assert done == ["gold.items"]

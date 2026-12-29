@@ -1,4 +1,4 @@
-"""Trino's catalogs reach the project's object store over its own protocol."""
+"""Trino's catalogues reach the project's object store over its own protocol."""
 
 from __future__ import annotations
 

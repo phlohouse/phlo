@@ -80,4 +80,4 @@ if __name__ == "__main__":
         track_tables([name.strip() for name in requested.split(",") if name.strip()])
     else:
         logger.info("Usage: python -m phlo_hasura.hooks track-tables [schemas]")
-        logger.info("  schemas: comma-separated list; default is the published schema (marts)")
+        logger.info("  schemas: comma-separated list; default is marts")

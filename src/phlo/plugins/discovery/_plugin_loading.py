@@ -250,7 +250,7 @@ def _load_plugins(
     strict: bool = False,
     only: Collection[str] | None = None,
 ) -> dict[str, list[Plugin]]:
-    """Discover installed Phlo plugins from entry points.
+    """Discover installed phlo plugins from entry points.
 
     Per-entry-point failures are isolated: a plugin that fails to load, is
     blacklisted, or has the wrong type never aborts the scan. In strict mode

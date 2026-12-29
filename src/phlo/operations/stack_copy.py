@@ -71,7 +71,7 @@ def import_into_new_stack(root: Path, move_id: str, *, replace: bool) -> dict[st
         except Exception as exc:  # noqa: BLE001  # reason: report every table that fails
             result.state, result.message = "failed", str(exc) or type(exc).__name__
         results.append(result)
-        # The export is the lake's third copy: it goes as soon as it is loaded.
+        # The export is the lakehouse's third copy: it goes as soon as it is loaded.
         shutil.rmtree(directory, ignore_errors=True)
     found: dict[str, Any] = {"tables": [asdict(result) for result in results], "views": []}
     _write_result(folder, found)

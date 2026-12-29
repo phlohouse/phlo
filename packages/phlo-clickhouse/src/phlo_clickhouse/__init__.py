@@ -1,6 +1,6 @@
 """ClickHouse service and resource plugin package.
 
-This package provides ClickHouse integration for the Phlo data platform,
+This package provides ClickHouse integration for the phlo data platform,
 including service plugins, resource providers, CLI commands, and configuration
 tools for managing ClickHouse databases.
 

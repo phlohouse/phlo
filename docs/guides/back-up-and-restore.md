@@ -54,9 +54,9 @@ This changes nothing. It lists what would be replaced and prints the command tha
 uv run phlo restore <backup-id> --confirm <backup-id>
 ```
 
-**This replaces all current data with the data in the backup.** Anything newer is lost. If you may still need it, add `--keep-current`. Phlo then makes a backup of today's data first, checks it, and prints its id.
+**This replaces all current data with the data in the backup.** Anything newer is lost. If you may still need it, add `--keep-current`. phlo then makes a backup of today's data first, checks it, and prints its id.
 
-Phlo stops the services, puts everything back, compares it with the backup and starts the services again. Add `--no-restart` to leave them stopped. If the data is back but a service does not start, Phlo says which one.
+phlo stops the services, puts everything back, compares it with the backup and starts the services again. Add `--no-restart` to leave them stopped. If the data is back but a service does not start, phlo says which one.
 
 For a backup that is somewhere else, give its path:
 
@@ -87,7 +87,7 @@ The table gets back the rows and columns it had when the backup was made. If you
 uv run phlo restore <backup-id> --table raw.orders --as raw.orders_before --confirm <backup-id>
 ```
 
-Phlo opens the backup in a separate place next to your project, copies the table over, compares every column, and then removes that place. This takes about half a minute for a small lakehouse. A large one takes longer, because the whole backup has to be unpacked first. You also need enough free disk space to unpack it.
+phlo opens the backup in a separate place next to your project, copies the table over, compares every column, and then removes that place. This takes about half a minute for a small lakehouse. A large one takes longer, because the whole backup has to be unpacked first. You also need enough free disk space to unpack it.
 
 Things to know:
 
@@ -99,7 +99,7 @@ Things to know:
 
 ## Send sets to an S3 bucket
 
-Phlo can send each backup to an S3 bucket: storage at Amazon or a service that works the same way.
+phlo can send each backup to an S3 bucket: storage at Amazon or a service that works the same way.
 
 ```bash
 uv run phlo backup remote on --endpoint https://s3.eu-west-1.amazonaws.com --bucket my-lakehouse-backups
@@ -131,15 +131,15 @@ uv run phlo backup push <backup-id>                    # retry an upload that fa
 
 Things to know:
 
-- A bucket gets object lock when you create it. If yours does not have it, `remote on --lock-days` refuses and changes nothing. With the setting written by hand, Phlo warns you and uploads without the lock. With `governance`, an account with special permission can still delete early. With `compliance`, nobody can.
-- Do not use the object store of this project. The backup would be on the same machine as the data. Phlo warns you if you do.
-- Several projects can share a bucket. `backup list --remote` says which project another one's backup is of, and Phlo only deletes backups of the project you are in.
-- Phlo never deletes from the bucket unless you [ask it to](#prune-old-sets).
+- A bucket gets object lock when you create it. If yours does not have it, `remote on --lock-days` refuses and changes nothing. With the setting written by hand, phlo warns you and uploads without the lock. With `governance`, an account with special permission can still delete early. With `compliance`, nobody can.
+- Do not use the object store of this project. The backup would be on the same machine as the data. phlo warns you if you do.
+- Several projects can share a bucket. `backup list --remote` says which project another one's backup is of, and phlo only deletes backups of the project you are in.
+- phlo never deletes from the bucket unless you [ask it to](#prune-old-sets).
 - `uv run phlo doctor --security` tells you whether this is set up.
 
 ## If a restore fails
 
-Phlo checks the backup and the free disk space first. If the restore cannot work, it stops there and changes nothing. It needs room for the backup's files beside the current ones, which stay until the new ones are in place.
+phlo checks the backup and the free disk space first. If the restore cannot work, it stops there and changes nothing. It needs room for the backup's files beside the current ones, which stay until the new ones are in place.
 
 If a later step fails, the services stay stopped and the error names the step. Fix the cause and run the same restore command again. Each run replaces everything from the backup, so a repeated run is safe.
 
@@ -190,11 +190,11 @@ uv run phlo backup prune           # what would be deleted
 uv run phlo backup prune --apply   # delete it
 ```
 
-This keeps the last 7 backups and everything from the last 30 days. Phlo never deletes the newest one, or one that you may need to undo an upgrade. A damaged backup does not count as one of the 7, and Phlo reads the newest one back before it deletes older ones. Scheduled backups delete old ones by themselves.
+This keeps the last 7 backups and everything from the last 30 days. phlo never deletes the newest one, or one that you may need to undo an upgrade. A damaged backup does not count as one of the 7, and phlo reads the newest one back before it deletes older ones. Scheduled backups delete old ones by themselves.
 
 ## Recover to a point in time
 
-A backup takes you back to when it was made. With this extra, you can go back to any minute since, for example just before someone deleted a table by mistake. Phlo keeps a running record of every change to its PostgreSQL databases, which hold the list of tables, the runs and the API's data.
+A backup takes you back to when it was made. With this extra, you can go back to any minute since, for example just before someone deleted a table by mistake. phlo keeps a running record of every change to its PostgreSQL databases, which hold the list of tables, the runs and the API's data.
 
 Turn it on, then make a backup to start from:
 
@@ -211,7 +211,7 @@ uv run phlo restore --to 2026-12-08T14:30:00Z                # changes nothing
 uv run phlo restore --to 2026-12-08T14:30:00Z --confirm <base-backup-id>
 ```
 
-The services stop, and each table goes back to how it was at that time. Phlo keeps the current databases in a volume named `<volume>-before-pitr-<time>`, in case you want them back.
+The services stop, and each table goes back to how it was at that time. phlo keeps the current databases in a volume named `<volume>-before-pitr-<time>`, in case you want them back.
 
 Two limits:
 

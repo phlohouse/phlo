@@ -4,7 +4,7 @@
 
 Accepted (2026-12-18).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to table stores whose history is lake-wide; DuckLake is the first ([ADR 0089](0089-local-stack-ducklake-duckdb.md)).
 
 ## Context
@@ -19,7 +19,7 @@ DuckLake keeps one snapshot history for the whole lake and commits a snapshot fo
    - **Upkeep never blocks a build.** Failing to take the marker skips squashing for that build; failing to squash is logged and reported in the transform metadata.
 3. **On by default, with an opt-out.** The intermediate states are never a meaningful point in time, so squashing is the default; `DBT_KEEP_BUILD_SNAPSHOTS=true` keeps them. A squash failure after a successful build is logged and reported in the transform metadata, not raised.
 4. **Writes carry their asset run.** `phlo.capabilities.write_scope.table_write_scope` is set by the shared `run_asset_function` and `run_group_function` (which names the asset only when a group runs one), so the Dagster and Airflow adapters both make the asset key, partition key and run id of the asset being run known to the table writes inside it, without widening every write method. DuckLake commits each of its writes (create, append, merge, overwrite, delete, rollback, import, retention) with author `phlo`, a short message and `commit_extra_info` JSON holding them, and `list_snapshots` reports them.
-5. **Logical-date lookup lives in the lake.** DuckLake creates `main.snapshot_for_date(d, table_name := NULL)` once (a persisted macro, `CREATE MACRO IF NOT EXISTS` in the write transaction, so no extra snapshot): the newest Phlo-labelled snapshot whose partition is on or before `d`. DuckDB's `AT` clause takes no subquery, so it is used through a variable.
+5. **Logical-date lookup lives in the lake.** DuckLake creates `main.snapshot_for_date(d, table_name := NULL)` once (a persisted macro, `CREATE MACRO IF NOT EXISTS` in the write transaction, so no extra snapshot): the newest phlo-labelled snapshot whose partition is on or before `d`. DuckDB's `AT` clause takes no subquery, so it is used through a variable.
 
 ## Consequences
 

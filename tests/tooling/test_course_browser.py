@@ -41,7 +41,7 @@ def _judged(
     ("page", "said"),
     [
         ({"alerts": ["Couldn't load this page"]}, "Couldn't load this page"),
-        ({"unread": ["The DuckDB lake could not be opened."]}, "could not be opened"),
+        ({"unread": ["The DuckDB lakehouse could not be opened."]}, "could not be opened"),
         ({"failed": ["500 from /_build/query.js"]}, "got 500 from /_build/query.js"),
         ({"problem": True}, "could not be shown"),
         ({"stuck": True}, "was not ready"),

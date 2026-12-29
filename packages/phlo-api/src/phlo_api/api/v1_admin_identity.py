@@ -1,4 +1,4 @@
-"""Phlo-owned durable identity administration and action-bound signatures."""
+"""phlo-owned durable identity administration and action-bound signatures."""
 
 from __future__ import annotations
 
@@ -213,7 +213,7 @@ class AdminSettingsUpdate(WireModel):
             if not key.strip() or len(key) > 120:
                 raise ValueError("Setting names must be 1 to 120 characters.")
             if any(part in normalized for part in blocked):
-                raise ValueError("Credentials cannot be stored in Phlo settings.")
+                raise ValueError("Credentials cannot be stored in phlo settings.")
             if isinstance(value, str) and len(value) > 4000:
                 raise ValueError("String settings cannot exceed 4000 characters.")
             if isinstance(value, float) and not math.isfinite(value):
@@ -224,7 +224,7 @@ class AdminSettingsUpdate(WireModel):
 
 def _authority() -> IdentityAuthority:
     if not get_process_settings().phlo_identity_authority_enabled:
-        raise BackendUnavailableError("Phlo identity authority is disabled.")
+        raise BackendUnavailableError("phlo identity authority is disabled.")
     try:
         return IdentityAuthority()
     except StorageUnavailableError as exc:

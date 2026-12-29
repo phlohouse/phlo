@@ -1,6 +1,6 @@
 # phlo-loki
 
-Loki log aggregation for Phlo.
+Loki log aggregation for phlo.
 
 ## Description
 
@@ -11,7 +11,7 @@ Log aggregation and querying service. Receives logs from Alloy and provides log 
 ```bash
 uv add phlo-loki
 # or
-phlo plugin install loki
+phlo packages install loki
 ```
 
 ## Profile

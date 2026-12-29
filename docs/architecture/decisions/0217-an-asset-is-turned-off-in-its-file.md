@@ -4,7 +4,7 @@
 
 Accepted (2026-12-28).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to `descriptions/`, `phlo.orchestrators.turned_off`, `phlo assets`, `POST /api/v1/turned-off`, everything that starts or plans a run on DBOS, Dagster and Airflow, everything that asks whether a table is late, and Observatory's pages about tables and jobs.
 - Follows [ADR 0215](0215-a-limit-is-set-where-it-shows.md), which put the limit for a late table in the same file.
 

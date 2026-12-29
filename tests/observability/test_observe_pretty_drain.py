@@ -1,6 +1,6 @@
 """Tests for the ``pretty`` drain wiring in ``phlo.telemetry.configure``.
 
-``OBSERVE_DRAINS=pretty`` (or ``PHLO_OBSERVE_PRETTY``) attaches Phlo's
+``OBSERVE_DRAINS=pretty`` (or ``PHLO_OBSERVE_PRETTY``) attaches phlo's
 human-readable drain to the configured runtime. ``pretty`` is not an
 observe-core drain name, so it is filtered out of the ``drains`` override
 passed to the SDK — init values beat the env var, which is never mutated —

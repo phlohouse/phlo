@@ -1,7 +1,7 @@
 """DuckLake as a ``phlo connect`` endpoint: the catalogue DuckDB attaches.
 
 A DuckLake is a catalogue database and Parquet files, so a tool that can read
-them opens the lake with a DuckDB of its own. Access is whatever the files, the
+them opens the lakehouse with a DuckDB of its own. Access is whatever the files, the
 bucket's keys and the database allow; the recipes open it read-only. Data in an
 S3 bucket is read with the project's keys, which the recipe names but never
 prints.
@@ -24,14 +24,14 @@ from phlo.connect import ConnectContext, ConnectCredential, ConnectEndpoint, sec
 from phlo_ducklake.settings import DuckLakeSettings
 
 _FILES = (
-    "Tools open the lake's files themselves, so phlo's roles, hidden columns and row rules do "
+    "Tools open the lakehouse's files themselves, so phlo's roles, hidden columns and row rules do "
     "not apply to them: whoever can read the files can read every table. That they only read "
     "is the tool's own promise."
 )
 _SAME_COMPUTER = (
-    "This lake is files in the project's folder, so a tool must run on the same computer."
+    "This lakehouse is files in the project's folder, so a tool must run on the same computer."
 )
-_NOT_YET = "The lake has no tables yet. Load something first: its catalogue appears then."
+_NOT_YET = "The lakehouse has no tables yet. Load something first: its catalogue appears then."
 _SINGLE = "A duckdb catalogue file opens in one process at a time: stop the stack's writers first."
 _PASSWORD = re.compile(r"(password=|://[^/@:]+:)('[^']*'|[^\s@]+)", re.IGNORECASE)
 _MOTHERDUCK = (
@@ -91,7 +91,7 @@ def _project_database(context: ConnectContext) -> str:
 
 
 def _connection_name(context: ConnectContext, *address: str) -> str:
-    """The name DuckDB tools save this lake under.
+    """The name DuckDB tools save this lakehouse under.
 
     A person's saved connections are shared by all their projects, so the name
     ends with a mark of this project's own name and its lake's address.
@@ -123,7 +123,7 @@ def _files_moved(catalogue: Path, settings: DuckLakeSettings) -> str | None:
     if not recorded or recorded.rstrip("/") == settings.data_path().rstrip("/"):
         return None
     return (
-        f"The lake's files moved: its catalogue still names {recorded}. DuckDB, "
+        f"The lakehouse's files moved: its catalogue still names {recorded}. DuckDB, "
         "Python and Tableau find them here, but tools that take only an address "
         "(Power BI, Metabase, DBeaver, JDBC) look there."
     )

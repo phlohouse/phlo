@@ -65,16 +65,16 @@ _PLUGIN_TYPE_TEMPLATES = {
     "catalog": '''
     @property
     def targets(self) -> list[str]:
-        """Return engine targets for this catalog."""
+        """Return engine targets for this catalogue."""
         return []
 
     @property
     def catalog_name(self) -> str:
-        """Return catalog name."""
+        """Return catalogue name."""
         return "example"
 
     def get_properties(self) -> dict[str, str]:
-        """Return catalog properties."""
+        """Return catalogue properties."""
         return {"connector.name": "example"}
 ''',
     "asset": '''
@@ -123,7 +123,7 @@ _README_INTERNAL_TYPE_MAP = {
 def _build_init_content(plugin_name: str, plugin_type: str, module_name: str) -> str:
     class_name = plugin_name.replace("-", "_").title().replace("_", "") + "Plugin"
     return f'''"""
-{plugin_name} plugin for Phlo
+{plugin_name} plugin for phlo
 
 Plugin type: {plugin_type}
 """
@@ -303,7 +303,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "{plugin_name}"
 version = "0.1.0"
-description = "Phlo {plugin_type} plugin"
+description = "phlo {plugin_type} plugin"
 readme = "README.md"
 requires-python = ">=3.12"
 authors = [
@@ -350,7 +350,7 @@ def _build_readme_content(
 
     content = f"""# {plugin_name}
 
-A Phlo {plugin_type} plugin.
+A phlo {plugin_type} plugin.
 
 ## Installation
 

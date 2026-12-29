@@ -4,7 +4,7 @@
 
 Accepted (2026-12-26)
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to `phlo restore --table`, `phlo backup tables` and the Backups page.
 
 ## Context

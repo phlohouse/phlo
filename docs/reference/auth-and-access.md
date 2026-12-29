@@ -1,6 +1,6 @@
 # Sign-in and permissions
 
-Two separate questions decide whether someone can do something in Phlo:
+Two separate questions decide whether someone can do something in phlo:
 
 - **Who is it?** *Authentication* answers this. A sign-in page, a token or a password proves it.
 - **May they do this?** *Authorisation* answers this. Rules say which roles may do what.
@@ -19,12 +19,12 @@ flowchart TD
 
 | Part | Who sets it up |
 | --- | --- |
-| What each action is called, and checking it in the API, the command line and Dagster | Phlo |
+| What each action is called, and checking it in the API, the command line and Dagster | phlo |
 | The sign-in service, its users and its groups | You |
 | Who has which role | You |
 | HTTPS, the firewall and the addresses people use | You |
 | Permissions inside Hasura, PostgREST and Superset | You, in those programs |
-| Users in the databases, and changing their passwords | Phlo creates them. You decide when to change them. |
+| Users in the databases, and changing their passwords | phlo creates them. You decide when to change them. |
 
 ## Ways to prove who you are
 
@@ -54,7 +54,7 @@ Run `uv run phlo services init --force` after a change. Each setting also has a 
 
 A project that runs without containers can use [`phlo share on`](../guides/share-a-puddle.md) instead. People are then signed in under the name that they have in a private network such as Tailscale, and you do not need to change `authentication:`.
 
-Phlo keeps three kinds of caller apart, so that the log says which it was:
+phlo keeps three kinds of caller apart, so that the log says which it was:
 
 | Kind | Example | When |
 | --- | --- | --- |
@@ -198,7 +198,7 @@ api:
 | `optional` | Requests are allowed. | Every request is checked. |
 | `required` | Requests are refused with `503`. | Every request is checked. |
 
-Without a `mode`, a development project is `optional` and a production project is `required`. `PHLO_ENVIRONMENT` says which of the two it is. You can choose `optional` in production. Phlo then warns you each time it starts.
+Without a `mode`, a development project is `optional` and a production project is `required`. `PHLO_ENVIRONMENT` says which of the two it is. You can choose `optional` in production. phlo then warns you each time it starts.
 
 A refused request gets `401` if nobody signed in, and `403` if the person may not do it.
 
@@ -206,7 +206,7 @@ The same keys can stand under `services.phlo-api.authorization`, which wins. `PH
 
 ### The roles to start with
 
-In a lakehouse whose `policies.yaml` Phlo wrote, five roles start with these rules. Nobody but you has one of them until you give it, or until someone signs in who is in the group `viewers`, `analysts`, `developers` or `operators` of your sign-in service.
+In a lakehouse whose `policies.yaml` phlo wrote, five roles start with these rules. Nobody but you has one of them until you give it, or until someone signs in who is in the group `viewers`, `analysts`, `developers` or `operators` of your sign-in service.
 
 | Role | Sees tables, runs and logs | Also |
 | --- | --- | --- |
@@ -218,7 +218,7 @@ In a lakehouse whose `policies.yaml` Phlo wrote, five roles start with these rul
 
 `service` is for programs and starts with nothing: write rules for it, or give a program one of the other roles.
 
-The rules are yours to change. Phlo adds them once and does not put back what you remove. If you remove all of them, or want a role without any, list the role under `roles:` in `roles.yaml`, and Phlo leaves it alone. A project from before these rules gets them with `uv run phlo services init --force`. If you wrote `policies.yaml` yourself, Phlo adds nothing, and a role allows only what your rules say. A rule can name one of these roles without `roles.yaml` listing it.
+The rules are yours to change. phlo adds them once and does not put back what you remove. If you remove all of them, or want a role without any, list the role under `roles:` in `roles.yaml`, and phlo leaves it alone. A project from before these rules gets them with `uv run phlo services init --force`. If you wrote `policies.yaml` yourself, phlo adds nothing, and a role allows only what your rules say. A rule can name one of these roles without `roles.yaml` listing it.
 
 ## Change who may do what
 
@@ -267,9 +267,9 @@ Good to know:
 
 - **Name people as they sign in**, by their email address or by the name that your sign-in service sends. An email address counts unless the service says that it did not verify it.
 - **For someone in `roles.yaml`, only that file counts.** They no longer get roles from their groups. Someone in the file without any role has no access. `DROP USER` makes their groups count again.
-- **Phlo keeps no passwords for people.** `CREATE USER` does not make an account with your sign-in service.
-- **Read and write are the only rights.** `GRANT INSERT` by itself is refused, because Phlo cannot allow it without `UPDATE` and `DELETE`.
-- **You cannot lock everyone out.** Phlo refuses a change after which you, or everyone, would no longer be an administrator.
+- **phlo keeps no passwords for people.** `CREATE USER` does not make an account with your sign-in service.
+- **Read and write are the only rights.** `GRANT INSERT` by itself is refused, because phlo cannot allow it without `UPDATE` and `DELETE`.
+- **You cannot lock everyone out.** phlo refuses a change after which you, or everyone, would no longer be an administrator.
 - **Without sign-in**, everyone is the same administrator, so everyone can change access. The roles that you give others count once people sign in.
 - With `changes.commit: true` in `phlo.yaml`, each change is a commit.
 - [Settings](configuration.md#change-a-setting) can be changed with SQL too.
@@ -333,15 +333,15 @@ Off by default. When it is on, these changes need someone who signed in with a s
 - merging a branch, tagging a release, and closing an incident
 - putting a table back to an earlier snapshot, and loading one again in full
 
-Your sign-in service has to report the second factor to Phlo in the token's `amr` and `auth_time`. Phlo's own local sign-in has no second factor, so do not turn this on with it. `regulated: true` always turns it on.
+Your sign-in service has to report the second factor to phlo in the token's `amr` and `auth_time`. phlo's own local sign-in has no second factor, so do not turn this on with it. `regulated: true` always turns it on.
 
 A token made for a program can never make these changes, whatever you choose.
 
 ## Regulated mode
 
-`regulated: true` in `phlo.yaml`, or `PHLO_REGULATED=true`, is for work that somebody audits. It turns the audit on, asks for a reason for each change of who may do what, refuses to start without the settings it needs, and keeps two services off because they go around Phlo's rules: pgweb, and OpenMetadata when people reach it directly. To run one anyway, set `surfaces.<service>.allow: true`. Phlo warns you and records that you did.
+`regulated: true` in `phlo.yaml`, or `PHLO_REGULATED=true`, is for work that somebody audits. It turns the audit on, asks for a reason for each change of who may do what, refuses to start without the settings it needs, and keeps two services off because they go around phlo's rules: pgweb, and OpenMetadata when people reach it directly. To run one anyway, set `surfaces.<service>.allow: true`. phlo warns you and records that you did.
 
-Phlo is alpha software. Check the [support matrix](support-matrix.md) before you rely on this mode.
+phlo is alpha software. Check the [support matrix](support-matrix.md) before you rely on this mode.
 
 Before production, run:
 

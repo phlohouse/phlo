@@ -1,4 +1,4 @@
-"""Exercise real maintenance/alert consumers on isolated catalog data."""
+"""Exercise real maintenance/alert consumers on isolated catalogue data."""
 
 import json
 from datetime import UTC, datetime
@@ -73,12 +73,12 @@ def test_nightly_sensor_uses_disposable_iceberg_files_and_real_provider(
     monkeypatch.setattr(
         resource,
         "get_catalog",
-        lambda ref: catalog if ref == "main" else pytest.fail("cross-environment catalog access"),
+        lambda ref: catalog if ref == "main" else pytest.fail("cross-environment catalogue access"),
     )
     monkeypatch.setattr(
         tables,
         "get_catalog",
-        lambda ref: catalog if ref == "main" else pytest.fail("cross-environment catalog access"),
+        lambda ref: catalog if ref == "main" else pytest.fail("cross-environment catalogue access"),
     )
     provider = resource.IcebergResource(ref="main")
     monkeypatch.setattr(

@@ -1,4 +1,4 @@
-"""Phlo's default Linux executor: step worker processes that start warm.
+"""phlo's default Linux executor: step worker processes that start warm.
 
 Dagster's multiprocess executor starts every step in a new Python process
 (``spawn``) that imports Dagster, phlo, dlt, pyiceberg and pandas before the

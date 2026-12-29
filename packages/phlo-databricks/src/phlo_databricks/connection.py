@@ -86,7 +86,7 @@ class DatabricksConnectionType:
         return sa.create_engine(url, connect_args=connect_args)
 
     def probe(self, connection: Connection) -> str:
-        """Sign in and ask the warehouse for its current catalog and schema."""
+        """Sign in and ask the warehouse for its current catalogue and schema."""
         import sqlalchemy as sa
 
         engine = self.sqlalchemy_engine(connection)
@@ -97,7 +97,7 @@ class DatabricksConnectionType:
                 ).one()
         finally:
             engine.dispose()
-        return f"Databricks {connection.require('host')} (catalog {catalog}, schema {schema})"
+        return f"Databricks {connection.require('host')} (catalogue {catalog}, schema {schema})"
 
 
 def _service_principal_token(connection: Connection) -> str:

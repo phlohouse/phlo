@@ -112,7 +112,7 @@ def resolve_ingest_policies(
     """Validate the requested policies against the engine's declared support.
 
     With no policy set this returns the inputs unchanged. Otherwise it
-    raises PhloConfigError when ``support`` says Phlo cannot apply row policies,
+    raises PhloConfigError when ``support`` says phlo cannot apply row policies,
     naming the declaration and the installed engines that can. ``approve`` is
     checked the same way: an engine that moves rows straight to their
     destination writes past the WAP candidate, so there is nothing to hold.
@@ -134,7 +134,7 @@ def resolve_ingest_policies(
         raise PhloConfigError(
             message=(
                 f"{provider} declares ingestion policy application "
-                f"{support.policy_application!r}: Phlo never sees its rows before they reach "
+                f"{support.policy_application!r}: phlo never sees its rows before they reach "
                 f"the destination, so {' and '.join(requested)} cannot be applied"
             ),
             suggestions=[

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate the native Phlo Transform workspace from the dbt project.
+"""Regenerate the native phlo-transform workspace from the dbt project.
 
 The dbt project remains the checked-in source of truth. This script runs the
 engine's one-way translator into a temporary directory, verifies the result

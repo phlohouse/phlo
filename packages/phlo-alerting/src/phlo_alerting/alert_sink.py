@@ -18,7 +18,7 @@ from phlo_alerting.manager import Alert, AlertSeverity, get_alert_manager
 class AlertManagerSink:
     """Expose phlo-alerting through the neutral alert-sink capability.
 
-    This class implements the alert sink interface expected by the Phlo
+    This class implements the alert sink interface expected by the phlo
     capability system. It translates external alert calls into the internal
     Alert format and routes them through the shared AlertManager. The class
     is stateless and delegates entirely to AlertManager.

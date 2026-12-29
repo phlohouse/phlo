@@ -1,6 +1,6 @@
 # Change generated files
 
-Phlo writes the settings files of its services into `.phlo/`, for example `trino/config.properties` and `dagster/dagster.yaml`. If you edit one there, the next `phlo services init` replaces it. To make a change that lasts, keep your version in the project and name it in `phlo.yaml`.
+phlo writes the settings files of its services into `.phlo/`, for example `trino/config.properties` and `dagster/dagster.yaml`. If you edit one there, the next `phlo services init` replaces it. To make a change that lasts, keep your version in the project and name it in `phlo.yaml`.
 
 Look for a setting first. [Configuration](configuration.md) and [Trino limits](trino-settings.md) cover the common changes, and a setting keeps working when you upgrade.
 
@@ -33,7 +33,7 @@ infrastructure:
 
 Run `uv run phlo services init`, then `uv run phlo services restart`.
 
-Phlo puts the two files together like this:
+phlo puts the two files together like this:
 
 | In your file | Result |
 | --- | --- |
@@ -42,7 +42,7 @@ Phlo puts the two files together like this:
 | A list | Replaces the whole original list. |
 | A group that holds only `$replace` | Replaces the whole original group. |
 
-Use `$replace` when the original's other keys must go. This swaps Phlo's run queue for Dagster's own:
+Use `$replace` when the original's other keys must go. This swaps phlo's run queue for Dagster's own:
 
 ```yaml
 run_coordinator:
@@ -53,7 +53,7 @@ run_coordinator:
       max_concurrent_runs: 2
 ```
 
-Doing so removes the record that Phlo's own queue keeps of each run.
+Doing so removes the record that phlo's own queue keeps of each run.
 
 ## Replace a whole file
 
@@ -69,9 +69,9 @@ infrastructure:
           mode: replace
 ```
 
-Copy the generated file from `.phlo/` first and change the copy, so that you do not lose a line the service needs. Phlo does not check the contents of such a file, so try it before you use it in production.
+Copy the generated file from `.phlo/` first and change the copy, so that you do not lose a line the service needs. phlo does not check the contents of such a file, so try it before you use it in production.
 
-If you replace `trino/config.properties`, the [limits](trino-settings.md) you set in `phlo.yaml` no longer apply. Phlo warns you.
+If you replace `trino/config.properties`, the [limits](trino-settings.md) you set in `phlo.yaml` no longer apply. phlo warns you.
 
 ## What you can change
 
@@ -94,11 +94,11 @@ Do not write a password in your file, because it goes into Git. Let the service 
 | Trino | `${ENV:TRINO_TOKEN}` |
 | Alloy | `sys.env("ALLOY_TOKEN")` |
 
-Phlo copies these as they are. The container must have the variable: set it in `services.<name>.environment`.
+phlo copies these as they are. The container must have the variable: set it in `services.<name>.environment`.
 
 ## If something is wrong
 
-- **`phlo services init` stops.** It names the file and, where it can, the key. Your generated files have not changed. Phlo checks that your file can be read and joined, and for Dagster also that the settings exist.
-- **You edited a file in `.phlo/` and it was replaced.** Phlo says which lines you had changed and which setting controls them. Your copy is in `.phlo/replaced-edits/<time>/`.
+- **`phlo services init` stops.** It names the file and, where it can, the key. Your generated files have not changed. phlo checks that your file can be read and joined, and for Dagster also that the settings exist.
+- **You edited a file in `.phlo/` and it was replaced.** phlo says which lines you had changed and which setting controls them. Your copy is in `.phlo/replaced-edits/<time>/`.
 
 A package that adds a service can check these files itself: see [Plugin API](plugin-api.md#services).

@@ -45,28 +45,28 @@ def _register_project_tools(client: PhloApiClient, mcp: MCPServer) -> None:
         limit: int = 100,
         cursor: str | None = None,
     ) -> dict[str, Any]:
-        """List pipelines discovered in the Phlo project."""
+        """List pipelines discovered in the phlo project."""
         payload = client.list_pipelines(search=search, group=group, limit=limit, cursor=cursor)
         return {"api_base_url": client.api_base_url, "payload": payload}
 
     @mcp.tool()
     @trace_tool
     def list_templates() -> dict[str, Any]:
-        """List available Phlo project templates."""
+        """List available phlo project templates."""
         payload = client.list_templates()
         return {"api_base_url": client.api_base_url, "payload": payload}
 
     @mcp.tool()
     @trace_tool
     def lint_project() -> dict[str, Any]:
-        """Run lightweight Phlo project lint checks."""
+        """Run lightweight phlo project lint checks."""
         payload = client.lint_project()
         return {"api_base_url": client.api_base_url, "payload": payload}
 
     @mcp.tool()
     @trace_tool
     def run_doctor() -> dict[str, Any]:
-        """Run Phlo doctor through phlo-api and return JSON diagnostics."""
+        """Run phlo doctor through phlo-api and return JSON diagnostics."""
         payload = client.run_doctor()
         return {"api_base_url": client.api_base_url, "payload": payload}
 
@@ -82,7 +82,7 @@ def _register_project_tools(client: PhloApiClient, mcp: MCPServer) -> None:
     @mcp.tool()
     @trace_tool
     def search_contracts(query: str, limit: int = 20, cursor: str | None = None) -> dict[str, Any]:
-        """Search Phlo contracts."""
+        """Search phlo contracts."""
         payload = client.search_contracts(query, limit=limit, cursor=cursor)
         return {"api_base_url": client.api_base_url, "query": query, "payload": payload}
 

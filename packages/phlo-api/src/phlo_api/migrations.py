@@ -1,6 +1,6 @@
 """Compatibility entry point for the API's schema migrations.
 
-The API's tables are now one component of Phlo's metadata schema
+The API's tables are now one component of phlo's metadata schema
 (:mod:`phlo_api.metadata_schema`). ``python -m phlo_api.migrations`` takes the
 same flags as, and runs, ``python -m phlo.metadata_schema``. The readiness
 check of the configurable-environments step stays here for its callers.

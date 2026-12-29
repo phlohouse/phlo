@@ -1,4 +1,4 @@
-"""MCP server exposing curated Phlo observability tools and package sections from docs/reference/packages.md."""
+"""MCP server exposing curated phlo observability tools and package sections from docs/reference/packages.md."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ def create_server(config: McpConfig | None = None) -> MCPServer:
         if not loopback:
             raise ValueError(
                 "MCP HTTP/SSE cannot bind to a non-loopback host without inbound authentication. "
-                "Phlo MCP has no inbound authentication; PHLO_MCP_API_TOKEN only authenticates "
+                "phlo MCP has no inbound authentication; PHLO_MCP_API_TOKEN only authenticates "
                 "outbound API requests. Bind to 127.0.0.1 (or ::1) and use an authenticated "
                 "reverse proxy for remote access."
             )

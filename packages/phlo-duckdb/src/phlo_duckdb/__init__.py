@@ -1,4 +1,4 @@
-"""DuckDB query engine for Phlo: queries run in-process on the selected table store."""
+"""DuckDB query engine for phlo: queries run in-process on the selected table store."""
 
 from phlo_duckdb.engine import DuckDBEngine
 from phlo_duckdb.plugin import DuckDBResourceProvider

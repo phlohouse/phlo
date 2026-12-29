@@ -1,5 +1,5 @@
 """
-Pytest configuration and shared fixtures for Phlo tests.
+Pytest configuration and shared fixtures for phlo tests.
 
 This conftest.py imports fixtures from phlo_testing and makes them available
 to all tests in the repository.

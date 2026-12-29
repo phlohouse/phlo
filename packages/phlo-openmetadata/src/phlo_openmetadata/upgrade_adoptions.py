@@ -1,6 +1,6 @@
 """Data ``phlo upgrade apply`` moves onto OpenMetadata's named volumes.
 
-In earlier releases OpenMetadata's MySQL catalog and search index lived inside
+In earlier releases OpenMetadata's MySQL catalogue and search index lived inside
 their containers, so taking the stack down lost them and backups missed them.
 They now live on named volumes; an upgrade copies an existing project's data
 across before the old containers go.
@@ -14,7 +14,7 @@ DATA_ADOPTIONS = (
         service="openmetadata-mysql",
         path="/var/lib/mysql",
         volume="openmetadata-mysql-data",
-        description="the OpenMetadata catalog database",
+        description="the OpenMetadata catalogue database",
     ),
     DataAdoption(
         id="phlo-openmetadata.search-data",

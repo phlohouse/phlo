@@ -80,7 +80,7 @@ The API's candidate client connects to `trino:8080` inside Compose. Override
 coordinator. Native development retains `127.0.0.1` and the published
 `TRINO_PORT` (default `10005`). These settings do not replace the separate
 read-only preview binding. For native compilation, configure
-`PHLO_TRANSFORM_ADAPTER=trino` and the transform preview endpoint, catalog, user,
+`PHLO_TRANSFORM_ADAPTER=trino` and the transform preview endpoint, catalogue, user,
 password, and trusted CA to match the API preview binding. Keep candidate writes
 on the writable primary coordinator. `CREATE CATALOG` writes on that coordinator;
 the API does not need a writable catalog-directory mount.

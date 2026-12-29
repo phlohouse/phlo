@@ -82,7 +82,7 @@ Know this before you rely on it:
 - Both tables are read for the same day. Without a day, both are read for the last seven days.
 - If a table has no rows, or only empty values, `sum`, `avg`, `min` and `max` have no answer, and the check fails. `count` gives zero, which can pass.
 - A missing table or column fails the check. It is never skipped.
-- Phlo does not work out that the source must be loaded first. Declare that order yourself.
+- phlo does not work out that the source must be loaded first. Declare that order yourself.
 - Both tables must be in the same catalogue. If you need your own query, make a view and name it.
 
 ## Check classes
@@ -194,7 +194,7 @@ def orders_quality() -> None: ...
 - `freshness_reference_time` compares with another time than now. It must have a time zone.
 - Here, a column without any time fails.
 - `@phlo.contract` and `@phlo.publish` also take an SLA, but only write it down. Give the same SLA to the quality decorator to check it.
-- If you also list a `FreshnessCheck` for the same column with another limit, Phlo refuses both.
+- If you also list a `FreshnessCheck` for the same column with another limit, phlo refuses both.
 
 The [IoT example](../../examples/lakehouses/iot-telemetry/README.md#check-event-time-freshness-locally) runs this on your computer.
 
@@ -203,7 +203,7 @@ The [IoT example](../../examples/lakehouses/iot-telemetry/README.md#check-event-
 | Setting | A failure |
 | --- | --- |
 | `blocking=True` (the default) | Fails the run, and later steps do not start. |
-| `blocking=False` | Is a warning. The run goes on, and a staged table is still published. |
+| `blocking=False` | Is a warning. The run goes on, and the run still goes live. |
 | `warn_threshold=0.1`, on `@phlo.quality.pandera` | Is a warning while at most 10% of the rows are bad. A failure that is not about single rows, such as a missing column, still fails the run. |
 | A schema passed to `@phlo.ingest.dlt` | Fails the run before the write. |
 

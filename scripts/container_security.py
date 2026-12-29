@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Derive container inventories, validate Trivy reports, and enforce Phlo scan policy.
+"""Derive container inventories, validate Trivy reports, and enforce phlo scan policy.
 
 Findings with an available fix block publication until an image rebuild picks
 them up, unless an active, time-limited waiver defers them. Findings without any

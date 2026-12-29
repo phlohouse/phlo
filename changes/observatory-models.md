@@ -4,7 +4,7 @@
 - phlo: `phlo change list|show|live|undo`, `phlo try run --change`, and an optional `changes: {review: required, commit: true}` in `phlo.yaml` (ADR 0147)
 - phlo-api: `/api/v1/changes`, and a model's file at `/api/v1/transform/models/{model}/source`
 - phlo-mcp: tools to list, read, write and try a change to a model, and to ask for a review
-- phlo-transform: a query can become a Phlo Transform model
+- phlo-transform: a query can become a phlo-transform model
 
 ### Changed
 - phlo: `phlo try` shows the first rows of a table that is not live yet, and hides the rows of every try when `access_policies` hides something in another table

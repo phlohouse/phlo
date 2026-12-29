@@ -42,7 +42,7 @@ one_order  all_rows
 
 Somebody who knows that Ivo was the only one in Glasgow to buy paper that day now knows what he paid. Leaving out the name was not enough. For people outside the company, the shop could show weeks and not days, or leave out rows about only a few orders.
 
-## How Phlo does it
+## How phlo does it
 
 On the way in, on the asset:
 
@@ -71,7 +71,7 @@ access_policies:
     row_filter: "country = 'GB'"
 ```
 
-Phlo can also [suggest which columns to hide](../reference/access-policies.md#find-personal-data). It goes by their names and some of their values, and you decide.
+phlo can also [suggest which columns to hide](../reference/access-policies.md#find-personal-data). It goes by their names and some of their values, and you decide.
 
 The rules apply to people and their roles, so people have to sign in. See [Limit who sees which data](../guides/secure-the-stack.md#limit-who-sees-which-data).
 

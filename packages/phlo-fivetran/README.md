@@ -1,12 +1,12 @@
 # phlo-fivetran
 
-Fivetran connections as Phlo ingestion assets.
+Fivetran connections as phlo ingestion assets.
 
 `@phlo.ingest.fivetran("<connection id>")` declares a connection you set up in
 Fivetran as the asset `fivetran_<name>`. A run starts a sync (or records one
 Fivetran scheduled), waits for it to finish, fails when the sync failed, the
 connection is paused or broken, or Fivetran reports a state phlo does not
-know, and records the tables the connection landed. Phlo never changes the
+know, and records the tables the connection landed. phlo never changes the
 connection.
 
 ## Install

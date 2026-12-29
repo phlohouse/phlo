@@ -1,7 +1,7 @@
-"""Base configuration classes for Phlo.
+"""Base configuration classes for phlo.
 
 This module provides the foundational configuration infrastructure used across
-all Phlo components. It defines the base configuration class with common
+all phlo components. It defines the base configuration class with common
 settings for environment variable loading and validation.
 """
 
@@ -59,7 +59,7 @@ def _settings_values(source: EnvSettingsSource, values: Mapping[str, str]) -> di
 class BaseConfig(BaseSettings):
     """Base configuration class with common settings for all config domains.
 
-    Standardized foundation for all Phlo configuration classes: loads
+    Standardized foundation for all phlo configuration classes: loads
     environment variables, the project's secrets, `.phlo/.env` and the `env:`
     block of `phlo.yaml` with case-insensitive matching, ignoring extra fields. Project env files
     are selected per instance via ``_project_root``.

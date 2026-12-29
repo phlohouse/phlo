@@ -51,7 +51,7 @@ exports:
 | `file` | The file name. It ends in `.csv` or `.parquet`. Default: the table's name. |
 | `cron` | A schedule for this export alone, or `never`. |
 
-A database gets a table named like the export, here `events`. If the file goes only to databases, Phlo writes Parquet, so that the columns keep their types. [Store the passwords](#4-store-the-passwords-of-the-destinations) and [Describe the destinations](#5-describe-the-destinations) work the same for these exports.
+A database gets a table named like the export, here `events`. If the file goes only to databases, phlo writes Parquet, so that the columns keep their types. [Store the passwords](#4-store-the-passwords-of-the-destinations) and [Describe the destinations](#5-describe-the-destinations) work the same for these exports.
 
 ## 1. Write the export
 
@@ -179,7 +179,7 @@ Add one line, `deliver_to`, to the export from step 1:
 def event_report(context: ExportContext) -> None: ...
 ```
 
-Run the export as before. Phlo writes the files into your project first, then sends them to each destination.
+Run the export as before. phlo writes the files into your project first, then sends them to each destination.
 
 If a name, setting or secret is wrong, the run stops before it writes anything. If one destination refuses the files, the others still get them, and the run then fails so that you notice. Send the files again with the command in step 7.
 
@@ -236,7 +236,7 @@ If several exports use the same destination, write `<export>.<output>` so that e
 
 `mode: replace` (the default) replaces the rows in the table. `mode: append` adds to them. Column types come from Parquet files as they are, and are guessed for CSV files. A CSV column stays text when a number would lose digits, such as the postcode `01069`. Lists and nested values are stored as JSON text, and intervals as ISO 8601 text such as `P1M2DT3.5S`.
 
-Phlo adds a small table called `phlo_export_deliveries` next to yours. It uses that to notice when a run has been sent before. In Postgres, you can use `ledger_schema` to put it in another schema.
+phlo adds a small table called `phlo_export_deliveries` next to yours. It uses that to notice when a run has been sent before. In Postgres, you can use `ledger_schema` to put it in another schema.
 
 ## If a run fails
 

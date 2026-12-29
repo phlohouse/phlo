@@ -568,7 +568,7 @@ def test_services_start_timeout_preserves_last_observed_unhealthy_state(
     assert result.exit_code == 1
     assert backend.inspections == 1
     assert result.output == (
-        "Starting demo infrastructure...\n"
+        "Starting the services of demo...\n"
         "Error: services did not become ready within 60s: "
         "database (state=running, health=unhealthy). Containers were left running for "
         "inspection; `phlo services logs <service>` shows why a service is not ready. "
@@ -832,7 +832,7 @@ def test_services_start_missing_compose_is_polished_without_log_leak(
 
     assert result.exit_code != 0
     assert "services_start_missing_compose_file" not in result.output
-    assert "Error: Phlo services have not been initialized" in result.output
+    assert "Error: phlo services have not been initialized" in result.output
     assert "Missing: .phlo/docker-compose.yml" in result.output
     assert "Run: phlo services init" in result.output
 
@@ -2522,7 +2522,7 @@ def test_saved_local_configuration_starts_without_repeated_flag(
 
 
 def test_a_refusal_names_the_upgrade_that_moves_the_roles(tmp_path, monkeypatch) -> None:
-    """Nobody has rights while the roles are where Phlo no longer looks."""
+    """Nobody has rights while the roles are where phlo no longer looks."""
     from phlo.cli.commands.services import preflight
 
     def refused(*_args, **_options):

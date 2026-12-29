@@ -1,8 +1,8 @@
-"""Phlo plugin implementations for dbt integration.
+"""phlo plugin implementations for dbt integration.
 
-This module provides the Phlo plugin classes that register dbt capabilities
-with the Phlo platform. It includes both an AssetProviderPlugin (for exposing
-dbt models as Phlo assets) and a TransformationProviderPlugin (for dbt-based
+This module provides the phlo plugin classes that register dbt capabilities
+with the phlo platform. It includes both an AssetProviderPlugin (for exposing
+dbt models as phlo assets) and a TransformationProviderPlugin (for dbt-based
 data transformations).
 
 Example:
@@ -215,11 +215,11 @@ class DbtAssetProvider(AssetProviderPlugin):
         )
         return [EvidenceProfileContributionSpec(name="dbt.transform", provider=contribution)]
 
-    """Asset provider plugin exposing dbt models as Phlo assets.
+    """Asset provider plugin exposing dbt models as phlo assets.
 
     This plugin discovers dbt models from the project's manifest and exposes
-    them as Phlo AssetSpec objects. This enables dbt models to participate in
-    Phlo's orchestration, lineage tracking, and monitoring systems.
+    them as phlo AssetSpec objects. This enables dbt models to participate in
+    phlo's orchestration, lineage tracking, and monitoring systems.
 
     The plugin uses the build_dbt_asset_specs() function to parse the dbt
     manifest and create corresponding asset specifications with proper
@@ -262,11 +262,11 @@ class DbtAssetProvider(AssetProviderPlugin):
 class DbtTransformationProvider(TransformationProviderPlugin):
     """Transformation provider plugin for dbt.
 
-    This plugin registers dbt as a transformation provider in Phlo, enabling
-    dbt models to be executed as part of Phlo's data pipeline transformations.
+    This plugin registers dbt as a transformation provider in phlo, enabling
+    dbt models to be executed as part of phlo's data pipeline transformations.
 
     The provider supplies both the asset retriever (for discovering transformable
-    assets) and the CLI plugin (for dbt-related CLI commands). This allows Phlo
+    assets) and the CLI plugin (for dbt-related CLI commands). This allows phlo
     to integrate dbt runs into its orchestration and provide unified CLI access
     to dbt operations.
 

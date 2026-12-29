@@ -201,12 +201,12 @@ def test_a_launch_that_fails_leaves_the_queue(launcher, monkeypatch):
     from phlo.orchestrators.wap.serial import WapLaunchQueue
 
     def refuse(**kwargs):
-        raise RuntimeError("catalog down")
+        raise RuntimeError("catalogue down")
 
     monkeypatch.setattr("phlo.orchestrators.wap.launch.prepare_wap_launch", refuse)
     trigger = wap_schedules.WapTrigger("cron", "phlo_wap_cron_abc", "2026-12-17T10:32:00+00:00")
 
-    with pytest.raises(RuntimeError, match="catalog down"):
+    with pytest.raises(RuntimeError, match="catalogue down"):
         wap_schedules.launch_unattended_wap(trigger, ["events"], None)
     assert WapLaunchQueue(launcher.root).queued() == []
 
@@ -307,7 +307,7 @@ def test_a_requested_launch_that_fails_to_prepare_ends_rejected(launcher, monkey
     from phlo.wap_evidence import WapEvidence
 
     def prepare(**_):
-        raise RuntimeError("catalog unavailable")
+        raise RuntimeError("catalogue unavailable")
 
     monkeypatch.setattr("phlo.orchestrators.wap.launch.prepare_wap_launch", prepare)
     queue = WapLaunchQueue(launcher.root)
@@ -318,7 +318,7 @@ def test_a_requested_launch_that_fails_to_prepare_ends_rejected(launcher, monkey
     report = WapEvidence(launcher.root).read_report(queued.logical_run_id)
     assert report["status"] == "launch_rejected"
     assert report["failure_reason"] == "launch_failed"
-    assert "catalog unavailable" in report["launch_error"]
+    assert "catalogue unavailable" in report["launch_error"]
     assert queue.get(queued.logical_run_id) is None
     # A retried request finds the outcome instead of queueing again.
     request_launch(queue, assets=["orders"], requested_by="a", request_id="k")

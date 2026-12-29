@@ -42,7 +42,7 @@ def sling_group() -> None:
     """Sling replication commands.
 
     This command group provides operations for managing Sling-based data
-    replications within the Phlo platform. Commands include running
+    replications within the phlo platform. Commands include running
     replications, listing connections, and discovering source streams.
     """
 
@@ -129,8 +129,8 @@ def run_command(
 def conns_command(auto: bool, output_json: bool) -> None:
     """List available Sling connections.
 
-    Shows auto-discovered connections from Phlo capability metadata and any
-    connections from explicit env.yaml files. This helps verify that Phlo
+    Shows auto-discovered connections from phlo capability metadata and any
+    connections from explicit env.yaml files. This helps verify that phlo
     packages are properly configured and connections are available.
     """
     if output_json:

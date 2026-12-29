@@ -1,7 +1,7 @@
 """Superset hooks for automatic configuration.
 
 This module provides hooks for configuring Apache Superset integration with
-Phlo's query engine capabilities. It handles automatic database connection
+phlo's query engine capabilities. It handles automatic database connection
 setup, authentication, and health checking.
 
 Functions in this module are designed to be called during service startup
@@ -67,7 +67,7 @@ def _superset_auth_provider() -> str:
 
 def _superset_database_name() -> str:
     """Return the logical database name displayed in Superset: explicit
-    SUPERSET_DATABASE_NAME, else a catalog key from query engine capability
+    SUPERSET_DATABASE_NAME, else a catalogue key from query engine capability
     metadata, else what its read-only path reads, such as DuckDB's ``lake``.
 
     Raises RuntimeError when none of them provides a name.
@@ -388,7 +388,7 @@ def add_query_engine_database() -> bool:
         "sqlalchemy_uri": database_uri,
         "expose_in_sqllab": True,
         # The stack runs no Celery worker or results backend, so async queries
-        # would fail; and lake writes go through Phlo pipelines, not SQL Lab.
+        # would fail; and lake writes go through phlo pipelines, not SQL Lab.
         "allow_run_async": False,
         "allow_ctas": False,
         "allow_cvas": False,

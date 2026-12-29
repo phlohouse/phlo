@@ -49,7 +49,7 @@ FEATURE_RUN_LOGS = "run_logs"
 FEATURE_PARTITIONS = "partitions"
 FEATURE_BACKFILL = "backfill"
 FEATURE_CHECK_HISTORY = "check_history"
-# Starts a Write-Audit-Publish launch queued for it (``start_queued_launch``).
+# Starts a write-audit-publish launch queued for it (``start_queued_launch``).
 # Without it, the orchestrator must pick queued launches up on its own.
 FEATURE_WAP_QUEUE = "wap_queue"
 
@@ -124,7 +124,7 @@ class OrchestratorRun:
     the orchestrator started on its own (a schedule) carries the ref it wrote
     to, so every run can be attributed to an environment. ``location`` is the
     code location (environment ``dagster_location``) the run belongs to.
-    ``launch_run_id`` is set when one Write-Audit-Publish launch may start
+    ``launch_run_id`` is set when one write-audit-publish launch may start
     several runs: the ID the launch was registered with, which its runs share.
     """
 

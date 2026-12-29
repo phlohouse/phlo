@@ -17,7 +17,7 @@ phlo worker      # cron schedules, watches, alerts and retention
 ```
 
 A project on a pond or a lake (`--stack pond`, `--stack lake`) runs the same worker as one
-service, `dbos-worker`, with Write-Audit-Publish, `approve=` holds and the Observatory.
+service, `dbos-worker`, with write-audit-publish, `approve=` holds and the Observatory.
 
 Preview. See the [guide](../../docs/guides/run-phlo-on-dbos.md),
 [ADR 0136](../../docs/architecture/decisions/0136-dbos-as-an-orchestrator-without-services.md) and

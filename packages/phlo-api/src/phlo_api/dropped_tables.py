@@ -41,7 +41,7 @@ async def bring_back(
         # Nobody waits for it now, and what goes wrong still has to be seen.
         work.add_done_callback(_note_failure)
         raise BackendUnavailableError(
-            f"{table} is not back after {seconds:.0f} seconds. Phlo goes on with it, so look "
+            f"{table} is not back after {seconds:.0f} seconds. phlo goes on with it, so look "
             "for the table in a while.",
             code="undrop_still_running",
         ) from exc

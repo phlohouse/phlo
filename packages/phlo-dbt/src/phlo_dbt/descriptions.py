@@ -1,6 +1,6 @@
 """Write what a dbt model and its columns are in dbt's own YAML, where dbt docs read it.
 
-This module never imports dbt, so the Phlo API can plan a change without loading it.
+This module never imports dbt, so the phlo API can plan a change without loading it.
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""Snapshots and rollback of tables whose history the catalog keeps."""
+"""Snapshots and rollback of tables whose history the catalogue keeps."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ class _VersionCatalog:
 
 @pytest.fixture
 def versioned(tmp_path, monkeypatch):
-    """A table whose three commits only the catalog lists, as with Nessie."""
+    """A table whose three commits only the catalogue lists, as with Nessie."""
     catalog = InMemoryCatalog("test", warehouse=f"file://{tmp_path}")
     catalog.create_namespace("raw")
     table = catalog.create_table(

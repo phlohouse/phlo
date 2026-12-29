@@ -18,7 +18,7 @@ version = "0.1.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.cli"]
 monitor = "phlo_monitor.cli_plugin:MonitorCliPlugin"

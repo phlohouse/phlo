@@ -335,7 +335,7 @@ function versionWords(version: Version, before: Version | undefined) {
   return version.operation === 'append' ? 'Added no rows' : 'Changed the table'
 }
 
-/** A lake that does not say which run wrote a version: the one that ran then, if there was only one. */
+/** A lakehouse that does not say which run wrote a version: the one that ran then, if there was only one. */
 function runDuring({ runs }: TableAbout, at: number) {
   const then = runs.filter((run) => {
     const ended = Date.parse(run.at)

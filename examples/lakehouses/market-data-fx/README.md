@@ -1,6 +1,6 @@
 # Market Data and FX lakehouse
 
-A domain-first Phlo lakehouse that replays an equities API and an FX API into
+A domain-first phlo lakehouse that replays an equities API and an FX API into
 Iceberg and builds currency-, timezone-, and calendar-aware analytics. It
 exists to answer one question: do fixture portfolios produce exact metrics,
 do valid market closures pass while missing observations fail, and can
@@ -20,7 +20,7 @@ state.
 | Transforms | Currency normalization to USD, timezone normalization to local session dates, calendar-aware daily returns, 5-day annualized volatility, drawdown from running peak, cross-rate reconciliation, exposure weights |
 | Quality | OHLC relationships, tick precision, calendar-aware observation coverage, FX cross tolerance with warning/blocking modes; strict numeric contracts at ingest |
 | Scheduling | Weekday post-close ingestion, weekday reference refresh and analytics rebuilds, weekly full WAP reconciliation; all schedules stopped |
-| Data plane | Iceberg tables in MinIO via Nessie catalog, Trino query engine, WAP branch promotion |
+| Data plane | Iceberg tables in MinIO via Nessie catalogue, Trino query engine, WAP branch promotion |
 
 ## Layout
 
@@ -38,8 +38,8 @@ tests/                         fast deterministic contract/failure tests
 
 ## Run the lakehouse
 
-Use a full Phlo repository checkout and keep this example in its original
-directory. The locked environment installs Phlo and its providers from relative
+Use a full phlo repository checkout and keep this example in its original
+directory. The locked environment installs phlo and its providers from relative
 editable source paths in that checkout.
 
 From this directory:
@@ -123,7 +123,7 @@ proven by `tests/test_market_data_fx.py`:
 
 Fail-closed publication was verified live: a correction carrying a negative
 price fails the strict numeric contract, the WAP report reaches terminal
-`failed`, and the published catalog keeps exactly one valid correction row.
+`failed`, and the published catalogue keeps exactly one valid correction row.
 
 ## Schedules
 

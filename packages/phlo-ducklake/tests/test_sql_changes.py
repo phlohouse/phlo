@@ -1,4 +1,4 @@
-"""A person's SQL changes the lake, and the lake remembers whose change it was."""
+"""A person's SQL changes the lakehouse, and the lakehouse remembers whose change it was."""
 
 from __future__ import annotations
 

@@ -130,7 +130,7 @@ def test_a_version_that_fails_where_it_runs_is_undone(
     deployment: Deployment,
 ) -> None:
     orchestrator.broken = {"v1"}
-    with pytest.raises(DeployError, match=r"v2 is live again(.|\n)*cannot reach the lake"):
+    with pytest.raises(DeployError, match=r"v2 is live again(.|\n)*cannot reach the lakehouse"):
         _deploy(deployment, "v1")
     assert repository.here == "v2" and services.up == {"web", "worker", "database"}
     assert engine.read_versions(repository.root).live is None

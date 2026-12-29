@@ -36,7 +36,7 @@ uv run phlo duckdb query "select count(*) from gold.fct_sales"
 | The files in the folder | 5,508 |
 | The table | 723 |
 
-The shop sold 723 items. The table was built again several times, and each time Phlo wrote a new file and left the old one. Only the catalogue knows that the newest file is the table and that the other eight are its past.
+The shop sold 723 items. The table was built again several times, and each time phlo wrote a new file and left the old one. Only the catalogue knows that the newest file is the table and that the other eight are its past.
 
 You can also ask for the past. Every change has a number:
 
@@ -67,7 +67,7 @@ This also matters for privacy. A row you deleted today can still be read from ye
 
 ## Why an open format matters
 
-Iceberg is a public standard. Spark, Snowflake, Databricks and others can read the same tables, and `phlo connect` prints [what to type into each](../guides/connect-tools.md). If you stop using Phlo, your tables stay readable.
+Iceberg is a public standard. Spark, Snowflake, Databricks and others can read the same tables, and `phlo connect` prints [what to type into each](../guides/connect-tools.md). If you stop using phlo, your tables stay readable.
 
 ## Related
 

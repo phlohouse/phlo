@@ -1,4 +1,4 @@
-"""Drive one WAP failure-lab scenario against a running Phlo stack.
+"""Drive one WAP failure-lab scenario against a running phlo stack.
 
 Usage (from this directory, platform stack running):
 

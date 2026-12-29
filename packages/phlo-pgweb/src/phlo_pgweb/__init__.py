@@ -1,8 +1,8 @@
-"""Pgweb package for Phlo: a web-based PostgreSQL browser service plugin,
-managed through Phlo's plugin system.
+"""Pgweb package for phlo: a web-based PostgreSQL browser service plugin,
+managed through phlo's plugin system.
 
 Example:
-    The plugin is automatically discovered by Phlo's plugin system:
+    The plugin is automatically discovered by phlo's plugin system:
 
     >>> from phlo.plugins import discover_plugins
     >>> plugins = discover_plugins()

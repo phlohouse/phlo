@@ -4,7 +4,7 @@
 
 Accepted (2026-12-25)
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to the saved queries of the Query page and `/api/v1/queries/saved`.
 
 ## Context

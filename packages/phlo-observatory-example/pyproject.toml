@@ -7,7 +7,7 @@ dependencies = [
     "phlo>=0.20.0,<0.21",
     "phlo-observatory>=0.1.0",
 ]
-description = "Example Observatory extension plugin"
+description = "An example of a package that adds a page to Observatory"
 name = "phlo-observatory-example"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -17,7 +17,7 @@ version = "0.17.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.plugins.observatory"]
 example = "phlo_observatory_example.observatory_plugin:ExampleObservatoryExtension"

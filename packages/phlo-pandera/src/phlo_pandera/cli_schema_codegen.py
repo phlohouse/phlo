@@ -338,7 +338,7 @@ def _infer_columns(
 ) -> tuple[list[dict[str, Any]], set[str]]:
     """Map DLT columns to schema column specs plus the imports their annotations need.
 
-    DLT and Phlo metadata columns are skipped; the unique key is never nullable.
+    DLT and phlo metadata columns are skipped; the unique key is never nullable.
     """
     inferred_columns: list[dict[str, Any]] = []
     imports: set[str] = set()

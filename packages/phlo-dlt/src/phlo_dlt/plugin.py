@@ -1,11 +1,11 @@
-"""Plugin interface for Phlo DLT integration.
+"""Plugin interface for phlo DLT integration.
 
 This module provides the plugin classes that integrate phlo-dlt with the
-Phlo plugin system. It exposes DLT-based ingestion capabilities through
+phlo plugin system. It exposes DLT-based ingestion capabilities through
 standardized plugin interfaces.
 
 Plugin Classes:
-    - :class:`DltAssetProvider`: Provides DLT-defined assets to Phlo
+    - :class:`DltAssetProvider`: Provides DLT-defined assets to phlo
     - :class:`DLTIngestionProvider`: Provides ingestion decorator interface
 
 Plugin Registration:
@@ -24,7 +24,7 @@ See Also:
     - :mod:`phlo_dlt.decorator`: Asset registration source
 
 Example:
-    The plugins are auto-discovered by Phlo. Users interact with them
+    The plugins are auto-discovered by phlo. Users interact with them
     via the public API:
     ```python
     import phlo
@@ -174,16 +174,16 @@ def get_pipeline_wizard_contributions() -> list[PipelineWizardContribution]:
 
 
 class DltAssetProvider(AssetProviderPlugin):
-    """Provide DLT-defined ingestion assets and checks to Phlo.
+    """Provide DLT-defined ingestion assets and checks to phlo.
 
     Asset provider plugin that exposes all ingestion assets registered
-    via the ``@phlo_ingestion`` decorator. Discovered by Phlo's plugin
+    via the ``@phlo_ingestion`` decorator. Discovered by phlo's plugin
     system and used during asset loading.
 
     Example:
-        This class is auto-discovered by Phlo. Users don't instantiate it:
+        This class is auto-discovered by phlo. Users don't instantiate it:
         ```python
-        # In Phlo internals, this happens:
+        # In phlo internals, this happens:
         from phlo_dlt.plugin import DltAssetProvider
         provider = DltAssetProvider()
         assets = list(provider.get_assets())
@@ -198,7 +198,7 @@ class DltAssetProvider(AssetProviderPlugin):
             name="dlt",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="DLT-based ingestion engine for Phlo",
+            description="DLT-based ingestion engine for phlo",
         )
 
     def get_assets(self) -> Iterable[AssetSpec]:
@@ -241,13 +241,13 @@ class DLTIngestionProvider(IngestionProviderPlugin):
         )
         return [EvidenceProfileContributionSpec(name="dlt.ingest", provider=contribution)]
 
-    """DLT-based ingestion provider for Phlo.
+    """DLT-based ingestion provider for phlo.
 
     Ingestion provider plugin that exposes DLT-based ingestion
     capabilities through the standardized ingestion provider interface.
 
     Example:
-        This class is auto-discovered by Phlo:
+        This class is auto-discovered by phlo:
         ```python
         from phlo_dlt.plugin import DLTIngestionProvider
         provider = DLTIngestionProvider()
@@ -268,7 +268,7 @@ class DLTIngestionProvider(IngestionProviderPlugin):
 
     @property
     def ingestion_support(self) -> IngestionSupport:
-        """DLT runs in-process, so Phlo applies row policies while it extracts."""
+        """DLT runs in-process, so phlo applies row policies while it extracts."""
         from phlo_dlt.registry import DLT_INGESTION_SUPPORT
 
         return DLT_INGESTION_SUPPORT

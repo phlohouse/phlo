@@ -1,4 +1,4 @@
-"""Dagster GraphQL adapter for Phlo API mutation routes.
+"""Dagster GraphQL adapter for phlo API mutation routes.
 
 Launches materializations, re-executions, cancels, and partition backfills
 through raw GraphQL mutations, querying run status and partition keys. Every

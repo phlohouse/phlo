@@ -3,7 +3,7 @@
 By default both live in the project, under ``.phlo/ducklake/``: the catalogue
 is a SQLite file and the data is Parquet beside it. Inside the stack's
 containers the project is mounted at the same root, so every process sees the
-same lake. ``DUCKLAKE_CATALOG=postgres`` keeps the catalogue in the project's
+same lakehouse. ``DUCKLAKE_CATALOG=postgres`` keeps the catalogue in the project's
 own PostgreSQL instead. With a location, such as
 ``postgres:host=db dbname=lake user=lake``, it is a database outside the project.
 ``motherduck:NAME`` is MotherDuck's DuckLake database of that name: the catalogue is
@@ -74,12 +74,12 @@ class DuckLakeSettings(BaseConfig):
     )
     ducklake_catalog_name: str = Field(
         default="lake",
-        description="Catalog name the lake's tables are queried under (lake.raw.events).",
+        description="Catalogue name the lakehouse's tables are queried under (lake.raw.events).",
     )
     ducklake_metadata_schema: str = Field(
         default="",
         description=(
-            "The database schema for DuckLake's own tables. Without it, ducklake in the project's PostgreSQL, and the usual schema elsewhere. Set it before you make the lake. It does not work with sqlite."
+            "The database schema for DuckLake's own tables. Without it, ducklake in the project's PostgreSQL, and the usual schema elsewhere. Set it before you make the lakehouse. It does not work with sqlite."
         ),
     )
     ducklake_default_namespace: str = Field(
@@ -158,7 +158,7 @@ class DuckLakeSettings(BaseConfig):
     def for_one_attach(self) -> Self:
         """Return a copy that finds the project's object store once.
 
-        Attaching a lake asks for its data path several times, and each time phlo.yaml
+        Attaching a lakehouse asks for its data path several times, and each time phlo.yaml
         and the store providers say where it is. The copy is for one attach, so a
         change to phlo.yaml still counts from the next one.
         """
@@ -409,14 +409,14 @@ class DuckLakeSettings(BaseConfig):
                 )
             options["key_id"], options["secret"] = pair.values()
         options.update(self.s3_addressing())
-        # Only the lake's own files use these credentials.
+        # Only the lakehouse's own files use these credentials.
         options["scope"] = data
         return EngineSecret(kind="s3", options=options)
 
     def _s3_keys(self, data: str) -> dict[str, str]:
         """Return the key ID and secret for ``data``, each under the setting it comes from.
 
-        The keys always come as a pair from one place: the lake's own settings
+        The keys always come as a pair from one place: the lakehouse's own settings
         when either is set, else the in-stack store the data is in, else the
         project's S3 secrets. A half-set pair is never completed from another.
         """
@@ -453,13 +453,13 @@ class DuckLakeSettings(BaseConfig):
         return access if same_bucket else None
 
     def refuse_data_left_on_disk(self) -> None:
-        """Raise PhloConfigError when the lake moved to a bucket but its files did not.
+        """Raise PhloConfigError when the lakehouse moved to a bucket but its files did not.
 
         Switching on an object store moves the default data path into it. The
         catalogue names files relative to the data path, so tables whose files
-        are still on disk would fail to read, and new writes would split the lake.
+        are still on disk would fail to read, and new writes would split the lakehouse.
         Files that belong to another catalogue, such as the puddle a project
-        moved away from and can still go back to, are none of this lake's.
+        moved away from and can still go back to, are none of this lakehouse's.
         """
         if self.ducklake_data_path.strip() or not self.remote_data():
             return
@@ -471,7 +471,7 @@ class DuckLakeSettings(BaseConfig):
             return
         raise PhloConfigError(
             message=(
-                f"This lake's tables are in {local}, but phlo.yaml's object store "
+                f"This lakehouse's tables are in {local}, but phlo.yaml's object store "
                 f"puts its data at {self.data_path()}"
             ),
             suggestions=[
@@ -511,7 +511,7 @@ class DuckLakeSettings(BaseConfig):
         if not token:
             raise PhloConfigError(
                 message=(
-                    "The lake's catalogue is in MotherDuck, but DUCKLAKE_MOTHERDUCK_TOKEN is not set"
+                    "The lakehouse's catalogue is in MotherDuck, but DUCKLAKE_MOTHERDUCK_TOKEN is not set"
                 ),
                 suggestions=[
                     "Make an access token in MotherDuck, then run "

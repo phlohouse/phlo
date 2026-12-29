@@ -69,7 +69,9 @@ def _provider():
     try:
         return import_module("phlo_trino.candidates")
     except ImportError as exc:
-        raise BackendUnavailableError("The candidate query provider is not installed.") from exc
+        raise BackendUnavailableError(
+            "The package that queries a private copy is not installed."
+        ) from exc
 
 
 def preflight_candidate() -> None:
@@ -78,7 +80,9 @@ def preflight_candidate() -> None:
         table_revision_store()
         _provider().catalog_properties(project_root())
     except (ImportError, OSError, ValueError, BackendUnavailableError) as exc:
-        raise BackendUnavailableError("Candidate provider configuration is unavailable.") from exc
+        raise BackendUnavailableError(
+            "The provider configuration of the private copy is unavailable."
+        ) from exc
 
 
 async def _nessie(method: str, path: str, **kwargs: Any) -> Any:
@@ -94,7 +98,7 @@ async def _reference(ref: str) -> dict[str, Any]:
         or response.get("name") != ref
         or response.get("type") != "BRANCH"
     ):
-        raise ConflictError("The candidate reference is not the expected branch.")
+        raise ConflictError("The reference of the private copy is not the expected branch.")
     return response
 
 
@@ -127,7 +131,7 @@ def _stored(binding: dict[str, Any]) -> dict[str, Any]:
             )
         )
     ):
-        raise ConflictError("Candidate ownership or binding is unavailable.")
+        raise ConflictError("The ownership or binding of the private copy is unavailable.")
     return record
 
 
@@ -158,9 +162,9 @@ async def provision_candidate(
     try:
         _ENVIRONMENT.validate_python(env)
     except ValidationError as exc:
-        raise ConflictError("Invalid candidate operation identity.") from exc
+        raise ConflictError("Invalid operation identity of the private copy.") from exc
     if kind not in {"upload", "transform"} or not _ID.fullmatch(operation_id):
-        raise ConflictError("Invalid candidate operation identity.")
+        raise ConflictError("Invalid operation identity of the private copy.")
     existing = next((item for item in _records() if item.get("execution_id") == operation_id), None)
     expected = {
         "actor": actor,
@@ -175,7 +179,7 @@ async def provision_candidate(
             or existing.get("state") != "ready"
         ):
             raise ConflictError(
-                "Candidate preparation needs reconciliation; it cannot be replayed."
+                "The preparation of the private copy needs reconciliation; it cannot be replayed."
             )
         await verify_candidate(
             existing, expected_hash=base_hash, require_current_base=require_current_base
@@ -183,7 +187,7 @@ async def provision_candidate(
         return existing
     source = await _reference(base_ref)
     if require_current_base and source.get("hash") != base_hash:
-        raise ConflictError("The base branch changed before candidate preparation.")
+        raise ConflictError("The base branch changed before preparation of the private copy.")
     ref = f"{env}-{kind}-{operation_id}"
     record = {
         **expected,
@@ -197,7 +201,7 @@ async def provision_candidate(
 
     def reserve(items):
         if len(items) >= 1000 or any(item.get("execution_id") == operation_id for item in items):
-            raise ConflictError("Candidate ownership cannot be reserved.")
+            raise ConflictError("The ownership of the private copy cannot be reserved.")
         return [*items, record]
 
     _mutate(reserve)
@@ -210,7 +214,7 @@ async def provision_candidate(
         )
         created = created.get("reference", created) if isinstance(created, dict) else {}
         if created.get("name") != ref or created.get("hash") != base_hash:
-            raise ConflictError("Nessie did not attest the requested candidate fork.")
+            raise ConflictError("Nessie did not attest the requested fork of the private copy.")
         catalog = await asyncio.to_thread(
             _provider().create_catalog, project_root(), operation_id, ref
         )
@@ -248,7 +252,9 @@ async def verify_candidate(
             record["catalog_properties_digest"],
         )
     except Exception as exc:
-        raise ConflictError("The candidate catalog binding could not be verified.") from exc
+        raise ConflictError(
+            "The catalogue binding of the private copy could not be verified."
+        ) from exc
     reference, base = await asyncio.gather(
         _reference(record["candidate_ref"]), _reference(record["base_ref"])
     )
@@ -258,9 +264,11 @@ async def verify_candidate(
         or not head
         or (expected_hash is not None and head != expected_hash)
     ):
-        raise ConflictError("The candidate branch changed from the expected revision.")
+        raise ConflictError("The branch of the private copy changed from the expected revision.")
     if require_current_base and base.get("hash") != record["base_hash"]:
-        raise ConflictError("The original base branch changed; candidate evidence needs review.")
+        raise ConflictError(
+            "The original base branch changed; evidence of the private copy needs review."
+        )
     return head
 
 
@@ -275,7 +283,7 @@ async def candidate_evidence(
     evidence = {
         "stale": True,
         "eligible_for_release": False,
-        "reason": "Candidate binding or provider evidence is unavailable.",
+        "reason": "The binding or provider evidence of the private copy is unavailable.",
         "base_hash": binding.get("base_hash"),
         "current_base_hash": None,
         "candidate_hash": expected_hash,
@@ -300,7 +308,7 @@ async def candidate_evidence(
 
 
 async def reconcile_candidate(*, operation_id: str, actor: str, env: str) -> dict[str, Any]:
-    """Recover only a fully recorded catalog binding, without provisioning or adopting one."""
+    """Recover only a fully recorded catalogue binding, without provisioning or adopting one."""
     record = next(
         (
             item
@@ -313,7 +321,7 @@ async def reconcile_candidate(*, operation_id: str, actor: str, env: str) -> dic
     )
     if record is None or not record.get("catalog_properties_digest") or not record.get("catalog"):
         raise ConflictError(
-            "No complete owned catalog evidence exists; the operation stays fenced."
+            "No complete owned catalogue evidence exists; the operation stays fenced."
         )
     await asyncio.to_thread(
         _provider().verify_catalog,
@@ -331,7 +339,9 @@ async def reconcile_candidate(*, operation_id: str, actor: str, env: str) -> dic
         def resolve(items):
             current = next(item for item in items if item.get("execution_id") == operation_id)
             if current != record:
-                raise ConflictError("Candidate evidence changed during reconciliation.")
+                raise ConflictError(
+                    "The evidence of the private copy changed during reconciliation."
+                )
             return [{**item, "state": "ready"} if item is current else item for item in items]
 
         _mutate(resolve)
@@ -365,7 +375,9 @@ def _table_observation(ref: str, relation: str, content: dict[str, Any]) -> dict
         or snapshot is None
         or snapshot.snapshot_id != content.get("snapshotId")
     ):
-        raise ConflictError("Candidate table metadata no longer matches the pinned reference.")
+        raise ConflictError(
+            "The table metadata of the private copy no longer matches the pinned reference."
+        )
     summary = snapshot.summary.additional_properties if snapshot.summary else {}
     count = summary.get("total-records")
     return {
@@ -388,7 +400,9 @@ async def preview_candidate(
     if len(parts) == 3 and parts[0] == record["catalog"]:
         parts = parts[1:]
     if len(parts) != 2 or not all(_PART.fullmatch(part) for part in parts) or not 1 <= limit <= 100:
-        raise ConflictError("Candidate preview requires its owned bounded table relation.")
+        raise ConflictError(
+            "The preview of the private copy requires its owned bounded table relation."
+        )
     relation = ".".join(parts)
     head = await verify_candidate(
         binding, expected_hash=expected_hash, require_current_base=require_current_base
@@ -397,14 +411,14 @@ async def preview_candidate(
 
     content = await _content(_nessie, record["candidate_ref"], head, relation)
     if content.get("type") != "ICEBERG_TABLE":
-        raise ConflictError("The candidate result is not an Iceberg table.")
+        raise ConflictError("The result of the private copy is not an Iceberg table.")
     observation = await asyncio.to_thread(
         _table_observation, record["candidate_ref"], relation, content
     )
     if expected_snapshot_id is not None and str(observation["snapshot_id"]) != str(
         expected_snapshot_id
     ):
-        raise ConflictError("The candidate result snapshot changed.")
+        raise ConflictError("The result snapshot of the private copy changed.")
     result = await asyncio.to_thread(
         _provider().preview, project_root(), record["catalog"], relation, limit
     )

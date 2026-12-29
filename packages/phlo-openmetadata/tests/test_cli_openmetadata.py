@@ -1,6 +1,6 @@
 """CLI tests for OpenMetadata commands.
 
-Proves the sync command resolves its catalog scanner through the capability
+Proves the sync command resolves its catalogue scanner through the capability
 helper, passing the scanner name configured in settings.
 """
 
@@ -90,14 +90,14 @@ def test_sync_fails_cleanly_when_catalog_scanner_missing():
         ),
         patch(
             "phlo_openmetadata.cli_openmetadata.resolve_catalog_scanner",
-            side_effect=RuntimeError("No catalog scanner capability is available."),
+            side_effect=RuntimeError("No catalogue scanner capability is available."),
         ),
     ):
         result = runner.invoke(openmetadata, ["sync", "--no-dbt"])
 
     assert result.exit_code == 1
-    assert "No catalog scanner capability is available." not in result.output
-    assert "Error: OpenMetadata catalog scanner is unavailable" in result.output
+    assert "No catalogue scanner capability is available." not in result.output
+    assert "Error: OpenMetadata catalogue scanner is unavailable" in result.output
     assert "Scanner: None" in result.output
     assert "Run: phlo services status" in result.output
 

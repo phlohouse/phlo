@@ -6,7 +6,7 @@ other and oldest first, and ``caught_up`` lets today's runs start however those
 ended. Airflow's own ``catchup`` would run every tick since a DAG's start date,
 and says nothing of a day whose run failed.
 
-Under Write-Audit-Publish each missed day is a launch of its own, queued before
+Under write-audit-publish each missed day is a launch of its own, queued before
 today's batch, which waits in line behind it. A launch also waits for the
 earlier ones of the tables it reads.
 """

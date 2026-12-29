@@ -1,6 +1,6 @@
 """Pandera's ``quality_backend`` capability: builds, and describes, its checks by neutral kind.
 
-Consumers (quality plugins, API audits, catalog sync) resolve the capability and
+Consumers (quality plugins, API audits, catalogue sync) resolve the capability and
 never import this package, so any backend that implements the same protocol works.
 """
 

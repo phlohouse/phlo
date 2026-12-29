@@ -4,7 +4,7 @@ import { z } from 'zod'
 /** Which role to ask in. Left out, it is the one that all of Observatory works in. */
 export const roleSchema = z.string().min(1).max(128).nullable().optional()
 
-/** Read by the server on each request to the Phlo API, so that every page follows it. */
+/** Read by the server on each request to the phlo API, so that every page follows it. */
 const ROLE_COOKIE = 'phlo_role'
 
 const YEAR = 365 * 24 * 60 * 60
@@ -27,7 +27,7 @@ export function roleIn(cookies: string | null | undefined) {
 /** The role that this browser works in. */
 export const keptRole = () => roleIn(document.cookie)
 
-/** Whether SQL changes the role in use, which Phlo answers itself. */
+/** Whether SQL changes the role in use, which phlo answers itself. */
 export function changesRole(sql: string) {
   return /^use\s+(?:secondary\s+)?roles?\b/i.test(
     sql.replace(/--[^\n]*|\/\*[\s\S]*?\*\//g, ' ').trim(),

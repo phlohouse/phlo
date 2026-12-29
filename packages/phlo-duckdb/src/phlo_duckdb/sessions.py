@@ -1,7 +1,7 @@
 """A DuckDB session for SQL that a person wrote: locked, bounded and able to be stopped.
 
 The read-only path and the path for changes both run on it. The session sees
-the lake and nothing else: no files, no other databases, no settings.
+the lakehouse and nothing else: no files, no other databases, no settings.
 """
 
 from __future__ import annotations
@@ -141,7 +141,7 @@ def policies_in_force() -> AccessPolicies | None:
 def open_lake(
     session: Session, *, read_only: bool
 ) -> Generator[tuple[EngineAttachment, duckdb.DuckDBPyConnection]]:
-    """Attach the lake for as long as this lasts, in a session that sees nothing else."""
+    """Attach the lakehouse for as long as this lasts, in a session that sees nothing else."""
     with contextlib.ExitStack() as opened:
         try:
             attachment = engine.table_store_attachment(read_only=read_only)
@@ -160,7 +160,9 @@ def open_lake(
             if isinstance(exc, PhloConfigError):
                 # DuckDB reads some stores that it cannot write, such as Iceberg.
                 raise ReadOnlyQueryUnavailable(why) from exc
-            raise ReadOnlyQueryUnavailable(f"The DuckDB lake could not be opened. {why}") from exc
+            raise ReadOnlyQueryUnavailable(
+                f"The DuckDB lakehouse could not be opened. {why}"
+            ) from exc
         # Before the connection closes, so that nothing interrupts a closed one.
         opened.callback(session.ended)
         session.opened(conn)
@@ -169,7 +171,7 @@ def open_lake(
 
 
 def lock_down(conn: duckdb.DuckDBPyConnection, attachment: EngineAttachment) -> None:
-    """Close every file and URL to the session but the lake's own, and lock its settings."""
+    """Close every file and URL to the session but the lakehouse's own, and lock its settings."""
     if attachment.locations:
         # The store's own locations: its catalogue and its table files.
         listed = ", ".join(quote_literal(location) for location in attachment.locations)

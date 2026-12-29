@@ -148,14 +148,14 @@ def test_a_failing_table_is_reported_and_does_not_stop_the_rest() -> None:
     class Flaky(FakeStore):
         def count_rows_older_than(self, *, table_name: str, **kwargs: Any) -> int:
             if table_name == "raw.bad":
-                raise RuntimeError("catalog unreachable")
+                raise RuntimeError("catalogue unreachable")
             return super().count_rows_older_than(table_name=table_name, **kwargs)
 
     _register("fmt", Flaky(_rows()), supports_row_delete=True)
     report = run_retention([_policy("raw.bad"), _policy()], now=NOW)
     assert [o.status for o in report.outcomes] == ["error", "deleted"]
     assert report.failed
-    assert "catalog unreachable" in (report.outcomes[0].detail or "")
+    assert "catalogue unreachable" in (report.outcomes[0].detail or "")
 
 
 def test_several_declaring_stores_need_a_configured_default() -> None:
@@ -168,7 +168,7 @@ def test_several_declaring_stores_need_a_configured_default() -> None:
 def test_a_failed_expiry_plan_marks_the_table_as_an_error() -> None:
     class FailingExpiry(FakeStore):
         def expire_history(self, **_: Any):
-            return {"status": "failed", "snapshots_expired": 0, "detail": "catalog unreachable"}
+            return {"status": "failed", "snapshots_expired": 0, "detail": "catalogue unreachable"}
 
     _register(
         "fmt", FailingExpiry(_rows()), supports_row_delete=True, supports_snapshot_expiry=True
@@ -177,7 +177,7 @@ def test_a_failed_expiry_plan_marks_the_table_as_an_error() -> None:
     [outcome] = report.outcomes
     assert outcome.status == "error"
     assert outcome.snapshot_status == "failed"
-    assert outcome.detail == "catalog unreachable"
+    assert outcome.detail == "catalogue unreachable"
     assert report.failed
 
 

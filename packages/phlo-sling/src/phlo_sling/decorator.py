@@ -1,7 +1,7 @@
-"""Decorator helpers for registering Sling-backed Phlo assets.
+"""Decorator helpers for registering Sling-backed phlo assets.
 
 This module provides decorators and helper functions for registering Sling-based
-data replication assets within the Phlo orchestration platform. It supports both
+data replication assets within the phlo orchestration platform. It supports both
 single asset registration via @phlo_sling_replication and batch registration
 via @phlo_sling_assets.
 
@@ -359,11 +359,11 @@ def phlo_sling_replication(
     """Register a function as a Sling-backed replication asset.
 
     ``pii`` and ``on_schema_change`` are the shared ingestion policies. When either
-    is set Sling writes parquet to a private staging directory, Phlo reads it as
+    is set Sling writes parquet to a private staging directory, phlo reads it as
     Arrow, applies the policies, commits to the table store and deletes the staged
     files, so raw values never reach a queryable table. The run is then a staged
     load: Sling runs ``full-refresh`` into staging (honouring ``select``, ``where``
-    and the function's overrides) and Phlo commits by merging on ``primary_key``
+    and the function's overrides) and phlo commits by merging on ``primary_key``
     (appending without one, replacing the table for ``mode="full-refresh"``).
     A replication that names no destination (no ``target_conn``, ``object`` or
     ``tgt_conn``/``tgt_object`` override) is staged the same way and lands in the
@@ -429,7 +429,7 @@ def phlo_sling_replication(
     )
 
     def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
-        """Wrap a replication source function as a Phlo asset definition."""
+        """Wrap a replication source function as a phlo asset definition."""
 
         def resolve_overrides(runtime: RuntimeContext) -> dict[str, Any] | None:
             """Return the function's dict of runtime overrides, else None."""
@@ -498,7 +498,7 @@ def phlo_sling_assets(
     def decorator(
         func: Callable[[], Iterable[SlingReplication]],
     ) -> Callable[[], Iterable[SlingReplication]]:
-        """Discover replications and register each as a Phlo asset."""
+        """Discover replications and register each as a phlo asset."""
         replications = list(func())
         # Discovery runs once, here at decoration time. Registered assets never
         # call func again at runtime: each asset's run uses a no-op override

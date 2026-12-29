@@ -22,7 +22,7 @@ from phlo_polaris.authorization import get_polaris_cli_adapter
 )
 @click.pass_context
 def polaris_group(ctx: click.Context, polaris_args: tuple[str, ...], confirm: bool) -> None:
-    """Manage the Polaris catalog service (status, bootstrap, migration)."""
+    """Manage the Polaris catalogue service (status, bootstrap, migration)."""
     polaris_group_impl(ctx, polaris_args, confirm=confirm)
 
 
@@ -56,7 +56,7 @@ def _status() -> None:
     try:
         catalogs = client.list_catalogs()
     except requests.RequestException as exc:
-        raise click.ClickException(f"Could not list Polaris catalogs: {exc}") from exc
+        raise click.ClickException(f"Could not list Polaris catalogues: {exc}") from exc
     for catalog in catalogs:
         click.echo(f"  - {catalog.get('name', '?')}")
 
@@ -101,5 +101,5 @@ def _migrate_from_nessie(*, confirm: bool) -> None:
 
 @click.command(name="polaris-status")
 def polaris_status_command() -> None:
-    """Show Polaris service health and registered catalogs."""
+    """Show Polaris service health and registered catalogues."""
     _status()

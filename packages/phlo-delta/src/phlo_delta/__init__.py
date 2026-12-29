@@ -1,6 +1,6 @@
-"""Phlo Delta Lake package for Delta Lake table format support.
+"""phlo Delta Lake package for Delta Lake table format support.
 
-Provides Delta Lake table storage for Phlo: table management, schema
+Provides Delta Lake table storage for phlo: table management, schema
 conversion, schema migration, and resource provider integration. ``__all__``
 lists the public API exports.
 

@@ -1,6 +1,6 @@
-# Phlo agent skills
+# phlo agent skills
 
-These repository-local skills guide agents through Phlo-specific workflows.
+These repository-local skills guide agents through phlo-specific workflows.
 Invoke a skill by name, or let an agent select it from its description.
 Run commands from the repository root unless the skill names another directory.
 
@@ -28,10 +28,10 @@ The last three run in the [agent workflows](../../docs/contributing/agent-automa
 
 ## Inspiration
 
-These are Phlo-specific adaptations of workflow ideas from
+These are phlo-specific adaptations of workflow ideas from
 [OpenClaw's skills](https://github.com/openclaw/openclaw/tree/main/.agents/skills):
 `control-ui-e2e`, `plugin-sdk-impact`, `release-openclaw-plugin-testing`,
 `verify-release`, `openclaw-performance`, `openclaw-refactor-docs`, and
 `test-audit`, respectively.
-They reuse Phlo's own scripts and contracts, without OpenClaw's runtime,
+They reuse phlo's own scripts and contracts, without OpenClaw's runtime,
 maintainer permissions, remote runners, or publication machinery.

@@ -1,4 +1,4 @@
-"""Metadata catalog provider for OpenMetadata.
+"""Metadata catalogue provider for OpenMetadata.
 
 Provides a capability-based interface for publishing metadata into OpenMetadata,
 including tables, quality results, and lineage edges.

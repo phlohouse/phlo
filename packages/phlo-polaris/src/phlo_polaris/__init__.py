@@ -1,7 +1,7 @@
-"""Phlo Polaris catalog package.
+"""phlo Polaris catalogue package.
 
-Provides the Apache Polaris Iceberg REST catalog service, snapshot-based WAP
-promotion, Trino catalog properties, PyIceberg configuration, the bootstrap
+Provides the Apache Polaris Iceberg REST catalogue service, snapshot-based WAP
+promotion, Trino catalogue properties, PyIceberg configuration, the bootstrap
 hook, and the Nessie migration command.
 """
 

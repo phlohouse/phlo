@@ -1,6 +1,6 @@
 # phlo-ducklake
 
-DuckLake table store and catalogue for Phlo: tables as Parquet on local disk or in an S3-compatible bucket, with snapshots and time travel, and no storage services.
+DuckLake table store and catalogue for phlo: tables as Parquet on local disk or in an S3-compatible bucket, with snapshots and time travel, and no storage services.
 
 ## Installation
 
@@ -29,7 +29,7 @@ capabilities:
 | `DUCKLAKE_S3_REGION` / `DUCKLAKE_S3_URL_STYLE` | | Bucket region (`auto` for R2); `path` or `vhost` |
 | `DUCKLAKE_S3_CREDENTIAL_CHAIN` | `false` | Use the machine's AWS credential chain instead of keys |
 | `DUCKLAKE_METADATA_SCHEMA` | `ducklake` with `DUCKLAKE_CATALOG=postgres`, otherwise the backend's default (`public` on Postgres) | Catalogue schema for DuckLake's own `ducklake_*` tables, for example `ducklake` to keep them off a hosted Postgres's REST API. Not for a `sqlite` catalogue |
-| `DUCKLAKE_CATALOG_NAME` | `lake` | Name the lake is attached under |
+| `DUCKLAKE_CATALOG_NAME` | `lake` | Name the lakehouse is attached under |
 | `DUCKLAKE_DEFAULT_NAMESPACE` | `raw` | Schema for unqualified table names |
 | `DUCKLAKE_EXTENSION_DIRECTORY` | `.phlo/duckdb/extensions` | Where DuckDB keeps the `ducklake` extension |
 
@@ -37,12 +37,12 @@ capabilities:
 
 With an `s3://` data path, every connection registers the keys as a temporary DuckDB secret scoped to that path; nothing is written to disk, and a bucket path without keys is refused. A project with an S3 `object_store` block in `phlo.yaml` keeps the data under its `ducklake/` folder by default, and so does one that enables an in-stack store (`services.enabled: [seaweedfs]`, `[rustfs]` or `[minio]`), whose address and keys are used as they are.
 
-SQLite is the default catalogue because a DuckDB-file catalogue lets only one process write at a time, which blocks Dagster run workers, the API and the CLI from sharing the lake.
+SQLite is the default catalogue because a DuckDB-file catalogue lets only one process write at a time, which blocks Dagster run workers, the API and the CLI from sharing the lakehouse.
 
 ## Capabilities
 
 - `table_store`: append, merge (delete + insert in one snapshot), overwrite, row deletes, schema policies, partitioning (identity, year, month, day, hour), retention, compaction, snapshot expiry, rollback, and Observatory table history (`TableRevisionStore`).
 - `schema_migrator`: `phlo migrate schema` adds, drops, renames and widens columns, and changes which may be null, all in one snapshot.
-- `catalog` and `catalog_scanner`: snapshots, namespaces and tables. No refs or promotion: DuckLake has no branches, so Write-Audit-Publish stays off.
+- `catalog` and `catalog_scanner`: snapshots, namespaces and tables. No refs or promotion: DuckLake has no branches, so write-audit-publish stays off.
 
 See the guide [Run a puddle or a pond](../../docs/guides/run-a-puddle-or-pond.md).

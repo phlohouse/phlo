@@ -369,7 +369,7 @@ def test_enabling_a_store_over_data_on_disk_is_refused_until_it_is_settled(
     with pytest.raises(PhloConfigError, match="tables are in"):
         _settings(tmp_path).refuse_data_left_on_disk()
     kept = _settings(tmp_path, ducklake_data_path=".phlo/ducklake/data")
-    # The old files stay after a move, so the settings say where the lake is from then on.
+    # The old files stay after a move, so the settings say where the lakehouse is from then on.
     path = DuckLakeResource(kept).plan_files_move(None).settings["DUCKLAKE_DATA_PATH"]
     assert path == _settings(tmp_path).data_path()
     _settings(tmp_path, ducklake_data_path=path).refuse_data_left_on_disk()

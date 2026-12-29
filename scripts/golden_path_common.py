@@ -88,7 +88,7 @@ def container_cli() -> str:
 
 
 def cleanup_phlo_containers() -> int:
-    """Stop and remove containers whose names match Phlo."""
+    """Stop and remove containers whose names match phlo."""
     result = subprocess.run(
         [container_cli(), "ps", "-aq", "--filter", "name=phlo"],
         capture_output=True,

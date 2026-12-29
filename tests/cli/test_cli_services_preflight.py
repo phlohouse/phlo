@@ -157,7 +157,7 @@ def test_preflight_dev_environment_fails_env_check(
 
 
 def test_onboarding_starts_only_rendered_services(tmp_path, monkeypatch) -> None:
-    """A project without a catalog service (DuckLake) is not asked to start Nessie."""
+    """A project without a catalogue service (DuckLake) is not asked to start Nessie."""
     from phlo.cli.commands.services import preflight
 
     monkeypatch.chdir(tmp_path)

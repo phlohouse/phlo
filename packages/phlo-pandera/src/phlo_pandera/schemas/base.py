@@ -43,7 +43,7 @@ from pandera.pandas import DataFrameModel
 
 
 class _PhloSchemaConfig(PanderaConfig):
-    """Default Pandera model configuration for all derived Phlo schemas."""
+    """Default Pandera model configuration for all derived phlo schemas."""
 
     strict = False  # Allow extra columns (DLT metadata)
     coerce = True  # Auto-coerce types

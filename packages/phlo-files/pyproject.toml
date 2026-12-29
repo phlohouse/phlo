@@ -23,7 +23,7 @@ dependencies = [
     "pypdf>=6.0",
     "s3fs>=2025.3.0",
 ]
-description = "Files as a Phlo source: catalogue files from folders, object storage, SFTP and email, extract their text and rows, and reload them when they change"
+description = "Files as a phlo source: catalogue files from folders, object storage, SFTP and email, extract their text and rows, and reload them when they change"
 name = "phlo-files"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -32,7 +32,7 @@ version = "0.2.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
-name = "Phlo Team"
+name = "phlo Team"
 
 [project.entry-points."phlo.file_parsers"]
 builtin = "phlo_files.parsers:builtin_parsers"
@@ -53,7 +53,7 @@ gs = ["dlt[gs]>=1.34.0"]
 
 [project.readme]
 content-type = "text/plain"
-text = "Files as a Phlo source: catalogue files, extract their text and rows, reload them when they change."
+text = "Files as a phlo source: catalogue files, extract their text and rows, reload them when they change."
 
 [tool.ruff]
 extend = "../../pyproject.toml"

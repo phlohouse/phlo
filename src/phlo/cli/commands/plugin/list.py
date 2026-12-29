@@ -1,4 +1,4 @@
-"""Run the ``phlo plugin list`` command.
+"""Run the ``phlo packages list`` command.
 
 Collects installed plugins and optionally registry entries, rendering them as
 a table or as JSON; discovery failures exit nonzero.
@@ -28,14 +28,14 @@ logger = get_logger(__name__)
     "plugin_type",
     type=click.Choice([*PLUGIN_TYPE_CHOICES, "all"]),
     default="all",
-    help="Filter by plugin type",
+    help="Show only what does this job",
 )
 @click.option(
     "--all",
     "include_registry",
     is_flag=True,
     default=False,
-    help="Include registry plugins in output",
+    help="Also list what could be installed",
 )
 @click.option(
     "--json",
@@ -45,13 +45,13 @@ logger = get_logger(__name__)
     help="Output as JSON",
 )
 def list_cmd(plugin_type: str, include_registry: bool, output_json: bool):
-    """List all discovered plugins.
+    """List the installed packages, and what each one does.
 
     Examples:
-        phlo plugin list                    # List all plugins
-        phlo plugin list --type sources     # List source connectors only
-        phlo plugin list --json             # Output as JSON
-        phlo plugin list --all              # Include registry plugins
+        phlo packages list                    # List all of them
+        phlo packages list --type sources     # List source connectors only
+        phlo packages list --json             # Output as JSON
+        phlo packages list --all              # Also what could be installed
     """
     try:
         plugin_type = normalize_plugin_type(plugin_type)
@@ -97,7 +97,7 @@ def list_cmd(plugin_type: str, include_registry: bool, output_json: bool):
             output_json=output_json,
         )
         raise user_error(
-            "Error listing plugins.",
+            "The packages could not be listed.",
             reason_code="plugin_list_failed",
-            run="phlo plugin list --help",
+            run="phlo packages list --help",
         ) from e

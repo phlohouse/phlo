@@ -4,7 +4,7 @@
 
 Accepted (2026-12-17).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Amends the publication rule in [Write-Audit-Publish](../../concepts/write-audit-publish.md) that target movement always blocks publication.
 
 ## Context

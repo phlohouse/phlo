@@ -1,4 +1,4 @@
-"""Merges Phlo makes record who triggered them and the run, on the commit that publishes."""
+"""Merges phlo makes record who triggered them and the run, on the commit that publishes."""
 
 from __future__ import annotations
 

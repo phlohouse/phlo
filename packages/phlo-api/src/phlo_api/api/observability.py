@@ -84,7 +84,7 @@ def _resolve_observability_backend(backend_name: str | None = None) -> Any:
             )
         raise RuntimeError(
             "Observability requires an observability_backend capability. "
-            "Install phlo-clickstack with phlo-otel, or another provider."
+            "Install phlo-clickstack with phlo-otel, or another package."
         )
     return resolution.provider
 

@@ -6,7 +6,7 @@ Accepted (back-filled 2026-12-24). Amended by [ADR 0158](0158-change-data-and-ac
 
 - Original decision: November 2026
 - Evidence: [#1292](https://github.com/phlohouse/phlo/pull/1292) (merged 2026-11-20)
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 

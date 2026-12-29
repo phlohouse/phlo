@@ -77,7 +77,7 @@ _TRANSITION_BLOCKING_ACTIONS = frozenset({"promote", "publish"})
 
 
 def default_project_policy() -> DataProductPolicy:
-    """Return the default project policy derived from Phlo declarations.
+    """Return the default project policy derived from phlo declarations.
 
     The controls require declarations present
     (``@phlo.contract``/``@phlo.publish``/``@phlo.access``), a recorded owner,

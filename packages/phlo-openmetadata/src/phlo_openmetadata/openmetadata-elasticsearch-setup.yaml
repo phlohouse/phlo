@@ -15,10 +15,10 @@ compose:
     xpack.security.enabled: "false"
     # Single-node metadata index: percentage disk watermarks would mark every
     # index read-only on a large, mostly full developer disk and leave the
-    # catalog red.
+    # catalogue red.
     cluster.routing.allocation.disk.threshold_enabled: "false"
   volumes:
-    # The search index, kept with the catalog so search works straight after a
+    # The search index, kept with the catalogue so search works straight after a
     # restart, upgrade or restore.
     - openmetadata-elasticsearch-data:/usr/share/elasticsearch/data
   healthcheck:

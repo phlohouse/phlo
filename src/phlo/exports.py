@@ -2,7 +2,7 @@
 
 Each attempt stages independently. Complete run directories are committed
 before atomic current-pointer replacement, and published runs are never
-overwritten by Phlo. Consumers resolve one manifest for the whole set.
+overwritten by phlo. Consumers resolve one manifest for the whole set.
 ``deliver_to`` then sends the published set to named destinations from
 ``phlo.yaml`` (see :mod:`phlo.export_delivery`).
 

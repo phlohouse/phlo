@@ -24,7 +24,7 @@ from phlo_otel import provider
 def test_build_resource_attributes(monkeypatch):
     """Test resource attributes use OTEL_* environment variables when set.
     Verifies that OTEL_SERVICE_NAME, OTEL_SERVICE_NAMESPACE, etc. take
-    precedence over Phlo configuration settings.
+    precedence over phlo configuration settings.
     """
     monkeypatch.setenv("OTEL_SERVICE_NAME", "phlo-api")
     monkeypatch.setenv("OTEL_SERVICE_NAMESPACE", "phlohouse")
@@ -56,8 +56,8 @@ def test_build_resource_attributes(monkeypatch):
 
 
 def test_build_resource_attributes_uses_phlo_defaults(monkeypatch):
-    """Test resource attributes fall back to Phlo defaults when OTEL_* unset.
-    Verifies that Phlo configuration settings are used when environment
+    """Test resource attributes fall back to phlo defaults when OTEL_* unset.
+    Verifies that phlo configuration settings are used when environment
     variables are not set, with appropriate defaults for hostname and version.
     """
     monkeypatch.delenv("OTEL_SERVICE_NAME", raising=False)
@@ -89,8 +89,8 @@ def test_build_resource_attributes_uses_phlo_defaults(monkeypatch):
 
 
 def test_build_resource_attributes_uses_phlo_observability_settings(monkeypatch):
-    """Test resource attributes respect Phlo observability settings.
-    Verifies that all Phlo-specific settings are properly mapped to resource
+    """Test resource attributes respect phlo observability settings.
+    Verifies that all phlo-specific settings are properly mapped to resource
     attributes when OTEL_* environment variables are not present.
     """
     monkeypatch.delenv("OTEL_SERVICE_NAME", raising=False)

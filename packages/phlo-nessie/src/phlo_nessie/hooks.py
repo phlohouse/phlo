@@ -162,7 +162,7 @@ def _get_ref_log(base_url: str, ref: str) -> list[dict[str, Any]]:
 
 
 def _get_iceberg_prefix(base_url: str, ref: str) -> str:
-    """Extract the Iceberg REST prefix for a ref from catalog config; RuntimeError when missing.
+    """Extract the Iceberg REST prefix for a ref from catalogue config; RuntimeError when missing.
 
     Example:
         >>> prefix = _get_iceberg_prefix("http://localhost:19120", "main")
@@ -378,7 +378,7 @@ def main() -> int:
         $ python -m phlo_nessie.hooks init-branches
 
     """
-    parser = argparse.ArgumentParser(description="Phlo Nessie hooks")
+    parser = argparse.ArgumentParser(description="phlo Nessie hooks")
     parser.add_argument("action", choices=["init-branches"])
     args = parser.parse_args()
     logger.info(

@@ -1,12 +1,12 @@
 # phlo-transform
 
-`phlo-transform` is Phlo's SQL transformation provider. It gives installed
+`phlo-transform` builds tables from SQL files. It gives installed
 orchestrator adapters one asset for every compiled model in a native
-[Phlo Transform](https://github.com/phlohouse/phlo-transform) workspace
+[phlo-transform](https://github.com/phlohouse/phlo-transform) workspace
 (`phlo.toml`).
 
 The Rust engine remains the source of truth for compilation, planning,
-execution, lineage, and tests. This package adapts its JSON reports to Phlo
+execution, lineage, and tests. This package adapts its JSON reports to phlo
 capability specs; it does not reimplement SQL analysis.
 
 ## Install
@@ -58,7 +58,7 @@ last dotted name segment, which matches a dbt model name and keeps asset keys
 stable when a project switches engines. Set
 `PHLO_TRANSFORM_ASSET_KEY=logical` to keep the namespace prefix instead.
 
-Compatible workspace assets share one engine run through the Phlo grouped
+Compatible workspace assets share one engine run through the phlo grouped
 execution contract. A selection of two models runs:
 
 ```bash
@@ -87,7 +87,7 @@ a test that does not parse, stops every run, since the engine refuses them all.
 An ephemeral model succeeds without a table.
 
 The engine can include upstream dependencies in its plan, even for a subset
-selection. Phlo emits materialisations and checks only for requested assets.
+selection. phlo emits materialisations and checks only for requested assets.
 Per-model `explain` commands still supply column-lineage metadata; grouping
 reduces run commands, not every engine subprocess.
 
@@ -108,15 +108,15 @@ Existing asset selections and schedules need no changes. Set
 configuration. Attached checks execute with their owning assets; check-only
 selections are rejected before provider execution.
 
-In orchestrated runs the adapter comes from the resolved Phlo query engine:
-the Trino endpoint and catalog come from the query-engine capability, and a
-non-main runtime ref is provisioned to its own catalog through
+In orchestrated runs the adapter comes from the resolved phlo query engine:
+the Trino endpoint and catalogue come from the query-engine capability, and a
+non-main runtime ref is provisioned to its own catalogue through
 `RefQueryCatalogManager` before the engine runs. Without orchestration the
 engine decides: Trino when an endpoint is configured, otherwise DuckDB.
 
 ## Changing models from Observatory
 
-A change to a model is written on its page, tried on a copy of the lake, reviewed
+A change to a model is written on its page, tried on a copy of the lakehouse, reviewed
 when you want that, and put live on the host. It works for native workspaces and
 for dbt projects alike: see
 [Change a model](https://phlohouse.com/docs/guides/change-a-model).
@@ -124,7 +124,7 @@ for dbt projects alike: see
 ## CLI
 
 ```bash
-phlo transform status                       # provider, workspace, adapter, broken models
+phlo transform status                       # tool, workspace, adapter, broken models
 phlo transform check                        # compile and diagnose
 phlo transform plan --select analytics.orders
 phlo transform run --select analytics.orders --force
@@ -152,14 +152,14 @@ phlo transform use --unset          # follow install defaults
 Selection order is `PHLO_TRANSFORMATION_PROVIDER` (process or project env),
 then `.phlo/transformation-provider`, then install defaults. Unset means dbt
 owns the graph when a dbt project exists; otherwise the native workspace does.
-Only one provider contributes transform assets at a time, so asset keys cannot
+Only one tool contributes transform assets at a time, so asset keys cannot
 collide.
 
 ## Configuration
 
 | Variable | Purpose |
 | --- | --- |
-| `PHLO_TRANSFORMATION_PROVIDER` | Active provider: `dbt` or `phlo-transform`. |
+| `PHLO_TRANSFORMATION_PROVIDER` | The tool in use: `dbt` or `phlo-transform`. |
 | `PHLO_TRANSFORM_BIN` | Engine executable path. |
 | `PHLO_TRANSFORM_ROOT` | Workspace containing `phlo.toml`. |
 | `PHLO_TRANSFORM_ADAPTER` | `trino` or `duckdb`; inferred otherwise. |

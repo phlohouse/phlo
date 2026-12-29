@@ -1,4 +1,4 @@
-"""Register OpenBao in Phlo's ``secret_backend`` capability family.
+"""Register OpenBao in phlo's ``secret_backend`` capability family.
 
 Loaded through the ``phlo.plugins.resources`` entry point, so `phlo plugin` and
 capability listings show it. phlo's secrets store also finds it directly

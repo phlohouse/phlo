@@ -10,7 +10,7 @@
   [#726](https://github.com/phlohouse/phlo/issues/726) and
   [#737](https://github.com/phlohouse/phlo/pull/737) (merged 2026-08-21,
   explicit per-backend migrations)
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 
 ## Context
 

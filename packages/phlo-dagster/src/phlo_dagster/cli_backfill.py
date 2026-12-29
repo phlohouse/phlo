@@ -180,7 +180,7 @@ def _in_stack_backfill_args(**options: Any) -> list[str]:
     "--parallel",
     type=int,
     default=1,
-    help="Number of concurrent partitions to process (default: 1; WAP runs serialize through promotion)",
+    help="Number of concurrent partitions to process (default: 1; WAP runs go live one at a time)",
 )
 @click.option(
     "--resume",
@@ -209,7 +209,7 @@ def _in_stack_backfill_args(**options: Any) -> list[str]:
 @click.option(
     "--timeout",
     type=click.FloatRange(min=1),
-    help="With WAP, seconds to wait for each partition to be published (default 3600)",
+    help="With WAP, seconds to wait for each partition to go live (default 3600)",
 )
 @_serialize_backfill
 @starts_runs
@@ -534,7 +534,7 @@ def _run_wap_backfill(
         raise click.ClickException("WAP backfill location does not match selected environment")
     if requested_parallel > 1:
         console.print(
-            "[yellow]WAP backfills serialize partitions through promotion; "
+            "[yellow]With WAP, the partitions of a backfill go live one at a time; "
             "--parallel is limited to 1 for this target.[/yellow]"
         )
 
@@ -658,7 +658,7 @@ def _run_wap_backfill(
             )
         )
     else:
-        console.print("\n[green]✓ WAP backfill complete and promoted![/green]")
+        console.print("\n[green]✓ WAP backfill complete, and live![/green]")
 
 
 def _prepare_partition_in_line(
@@ -817,7 +817,7 @@ def _wait_for_wap_lifecycle(
         if report_status in {"failed", "cancelled", "launch_rejected"}:
             reason = report.get("failure_reason", report_status) if report else report_status
             raise WapLifecycleTerminalError(
-                f"WAP backfill run was not published for logical run {logical_run_id}: {reason}"
+                f"WAP backfill did not go live for logical run {logical_run_id}: {reason}"
             )
         if report_status in {"promotion_failed", "promotion_blocked", "launch_ambiguous"}:
             reason = report.get("failure_reason", report_status) if report else report_status

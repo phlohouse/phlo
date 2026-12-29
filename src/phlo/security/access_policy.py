@@ -48,7 +48,7 @@ class TableAccessPolicy(BaseModel):
     table: str = Field(description="schema.table the policy protects.")
     catalog: str | None = Field(
         default=None,
-        description="Engine catalog; unset covers every catalog the table is reachable in.",
+        description="Engine catalogue; unset covers every catalogue the table is reachable in.",
     )
     users: list[str] | None = Field(
         default=None, min_length=1, description="Users the masks and filter apply to."
@@ -80,7 +80,7 @@ class TableAccessPolicy(BaseModel):
     def _table(cls, value: str) -> str:
         parts = value.split(".")
         if len(parts) != 2:
-            raise ValueError(f"{value!r} must be schema.table (use catalog: for the catalog)")
+            raise ValueError(f"{value!r} must be schema.table (use catalog: for the catalogue)")
         for part in parts:
             _identifier(part, "schema or table name")
         return value
@@ -88,7 +88,7 @@ class TableAccessPolicy(BaseModel):
     @field_validator("catalog")
     @classmethod
     def _catalog(cls, value: str | None) -> str | None:
-        return None if value is None else _identifier(value, "catalog name")
+        return None if value is None else _identifier(value, "catalogue name")
 
     @field_validator("users", "except_users")
     @classmethod
@@ -213,7 +213,7 @@ class TableAllowList(BaseModel):
     )
     catalog: str | None = Field(
         default=None,
-        description="Engine catalog; unset allows the tables in every catalog they are in.",
+        description="Engine catalogue; unset allows the tables in every catalogue they are in.",
     )
 
     @field_validator("users")
@@ -239,7 +239,7 @@ class TableAllowList(BaseModel):
     @field_validator("catalog")
     @classmethod
     def _catalog(cls, value: str | None) -> str | None:
-        return None if value is None else _identifier(value, "catalog name")
+        return None if value is None else _identifier(value, "catalogue name")
 
 
 class AccessPolicies(BaseModel):
@@ -251,7 +251,7 @@ class AccessPolicies(BaseModel):
     allow_lists: list[TableAllowList] = Field(default_factory=list)
 
     def allowed_tables(self, user: str) -> list[tuple[str | None, str, str]] | None:
-        """``(catalog, schema, table)`` entries ``user`` may read, ``None`` when unlimited.
+        """``(catalogue, schema, table)`` entries ``user`` may read, ``None`` when unlimited.
 
         ``table`` is ``*`` for a whole schema.
         """
@@ -491,8 +491,8 @@ def policies_for_table(
 ) -> list[TableAccessPolicy]:
     """Return every entry about ``schema.table`` (case-insensitive).
 
-    An entry scoped to a catalog applies only when ``catalog`` is that catalog
-    or unknown (``None``), so an unknown catalog errs toward the policy.
+    An entry scoped to a catalogue applies only when ``catalog`` is that catalogue
+    or unknown (``None``), so an unknown catalogue errs toward the policy.
     """
     return [
         entry

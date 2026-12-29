@@ -56,7 +56,7 @@ def reset_cmd(
     output_json: bool,
     non_interactive: bool,
 ):
-    """Reset Phlo infrastructure by stopping services and deleting volumes.
+    """Stop the project's services and delete their data.
 
     This stops all services and removes their data volumes for a clean slate.
     Use --service to selectively reset only specific service volumes. Preview

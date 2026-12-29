@@ -1,11 +1,11 @@
 # Load records by when they changed
 
-Some sources can answer "which records changed between these two times?". If yours can, each run only has to fetch what changed, and records that arrive late are still picked up. You name the timestamp column, and Phlo works out the start and end time of each run.
+Some sources can answer "which records changed between these two times?". If yours can, each run only has to fetch what changed, and records that arrive late are still picked up. You name the timestamp column, and phlo works out the start and end time of each run.
 
 ## Before you start
 
 - You have a project. If it is a pond or a lake, its services are running.
-- Each record in the source has a timestamp that includes a time zone, and an id that never changes. Phlo uses the id to update a row instead of adding it twice.
+- Each record in the source has a timestamp that includes a time zone, and an id that never changes. phlo uses the id to update a row instead of adding it twice.
 
 ## 1. Add a source to practise on
 
@@ -68,7 +68,7 @@ def orders(data_interval: DataInterval):
 - `interval_lookback` starts each run a little early, to catch records that arrived after the last run.
 - The start is included and the end is not, so use `>=` and `<`. A record exactly on the boundary belongs to one run only.
 
-Against a real source, put both times in the request: `?updated_from=...&updated_to=...` for an API, or a `WHERE` clause for a database. Phlo also drops rows outside the interval, but only after the source has sent them, so a source that ignores the times still transfers its whole history every run.
+Against a real source, put both times in the request: `?updated_from=...&updated_to=...` for an API, or a `WHERE` clause for a database. phlo also drops rows outside the interval, but only after the source has sent them, so a source that ignores the times still transfers its whole history every run.
 
 ## 3. Run two days
 

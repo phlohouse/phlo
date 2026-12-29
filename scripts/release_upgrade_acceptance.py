@@ -112,7 +112,7 @@ def candidate_links(config: golden.RunConfig, directory: Path) -> dict[str, obje
     """Repack every candidate wheel into a find-links directory."""
     bom = config.bom
     assert bom is not None
-    # Only the images this release builds are new; provider images, Phlo's
+    # Only the images this release builds are new; provider images, phlo's
     # own MinIO image included, are already published under their tags.
     images = {
         str(artifact["name"]): str(artifact["digest"])

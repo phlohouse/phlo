@@ -41,7 +41,7 @@ client_settings:
     secret_env:
       PHLO_DBOS_DATABASE_URL: ${PHLO_DBOS_DATABASE_URL:-postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}}
 
-# The run database is in the stack's PostgreSQL, and runs reach the catalog and
+# The run database is in the stack's PostgreSQL, and runs reach the catalogue and
 # the query engine.
 depends_on:
   - postgres
@@ -78,7 +78,7 @@ compose:
     AWS_ACCESS_KEY_ID: ${DBOS_MINIO_ACCESS_KEY:-{{object_store.access_key?}}}
     AWS_REGION: "{{object_store.region?}}"
     AWS_S3_ENDPOINT: "{{object_store.endpoint}}"
-    # Read by the Trino and Nessie adapters when they create catalogs.
+    # Read by the Trino and Nessie adapters when they create catalogues.
     S3_ENDPOINT: "{{object_store.endpoint}}"
     S3_PATH_STYLE_ACCESS: "{{object_store.path_style?}}"
     ICEBERG_S3_ACCESS_KEY: ${DBOS_MINIO_ACCESS_KEY:-{{object_store.access_key?}}}
@@ -164,7 +164,7 @@ env_vars:
       refuse: rows hashed with the old key would no longer join to new ones; set a new key with phlo secrets set and re-ingest the tables
   PHLO_VERSION:
     default: ""
-    description: Phlo version to install (empty for latest)
+    description: phlo version to install (empty for latest)
   PHLO_UV_LOCKED:
     default: ""
     description: >-

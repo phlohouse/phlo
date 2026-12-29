@@ -26,7 +26,7 @@ def drawing(name: str) -> Callable[[Callable[[], Diagram]], Callable[[], Diagram
 
 @drawing("data-engineering-lifecycle")
 def lifecycle() -> Diagram:
-    d = Diagram("The steps from a source to an answer, and the tool Phlo uses for each")
+    d = Diagram("The steps from a source to an answer, and the tool phlo uses for each")
     for x, name in ((20, "Shop database"), (156, "Payment API"), (292, "Files")):
         d.box(x, 20, 128, 40, name, size=14)
         d.path((x + 64, 60), (150, 92), dashed=True)
@@ -55,7 +55,7 @@ def lifecycle() -> Diagram:
 
 @drawing("how-phlo-works")
 def how_phlo_works() -> Diagram:
-    d = Diagram("What happens to a table called raw.events when Phlo runs your code")
+    d = Diagram("What happens to a table called raw.events when phlo runs your code")
     d.box(20, 20, 180, 60, "Your code", "domains/", tone="violet")
     d.box(240, 20, 180, 60, "phlo run", "or a schedule", tone="violet")
     d.path((110, 80), (110, 107))
@@ -594,7 +594,7 @@ def where_checks_run() -> Diagram:
 
 @drawing("write-audit-publish")
 def write_audit_publish() -> Diagram:
-    d = Diagram("A run writes to a private copy, which is published only if the checks pass")
+    d = Diagram("A run writes to a private copy, which goes live only if the checks pass")
     d.text(20, 34, "What people read", bold=True, color=TONES["green"][2])
     d.path((20, 64), (418, 64), tone="green", width=4)
     d.dot(44, 64, tone="green", radius=8)
@@ -1035,11 +1035,11 @@ def records_you_can_prove() -> Diagram:
                 (110, y - 24), (110, y - 14), (330, y - 14), (330, y + 32), tone="blue", dashed=True
             )
     d.text(20, 270, "Change or remove a line, and the codes after it no", size=13)
-    d.text(20, 288, "longer fit. So Phlo can tell that someone did.", size=13)
+    d.text(20, 288, "longer fit. So phlo can tell that someone did.", size=13)
     return d
 
 
-# --- How Phlo is put together ----------------------------------------------
+# --- How phlo is put together ----------------------------------------------
 
 
 @drawing("swap-a-part")
@@ -1050,7 +1050,7 @@ def swap_a_part() -> Diagram:
         ("Store tables", "Iceberg", "DuckLake, Delta"),
         ("Run queries", "Trino", "DuckDB, ClickHouse"),
         ("Run on time", "Dagster", "Airflow, DBOS"),
-        ("Build from SQL", "dbt", "Phlo Transform"),
+        ("Build from SQL", "dbt", "phlo-transform"),
         ("Keep files", "MinIO", "S3, Azure, RustFS"),
     ]
     d.text(20, 92, "The job", size=13)
@@ -1076,7 +1076,7 @@ def words() -> Diagram:
     d.box(34, 62, 160, 96, "Pipeline", "code that loads", "and changes data", tone="violet")
     d.path((194, 110), (243, 110))
     d.text(218, 101, "has", size=13, anchor="middle")
-    d.box(246, 62, 160, 96, "Asset", "something Phlo", "can build", tone="blue")
+    d.box(246, 62, 160, 96, "Asset", "something phlo", "can build", tone="blue")
     d.path((366, 158), (366, 239))
     d.text(376, 224, "writes", size=13)
     d.box(300, 242, 120, 54, "Table", "stored rows", tone="green")
@@ -1211,7 +1211,7 @@ def shop_shared() -> Diagram:
 @drawing("shop-in-the-cloud")
 def shop_in_the_cloud() -> Diagram:
     d = Diagram("The shop's tables in a bucket, and the list of them in MotherDuck")
-    d.box(20, 24, 400, 66, "Phlo on your computer", "loads, checks and builds", tone="plain")
+    d.box(20, 24, 400, 66, "phlo on your computer", "loads, checks and builds", tone="plain")
     d.path((105, 90), (105, 154))
     d.text(115, 126, "files", size=13)
     d.path((335, 90), (335, 154))

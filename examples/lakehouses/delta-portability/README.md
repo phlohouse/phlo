@@ -3,7 +3,7 @@
 The Delta Lake twin of the IoT telemetry example: identical pipeline shape,
 identical fixture arithmetic discipline, and provider-neutral pipeline code -
 with every table routed to `table_store: delta` instead of the blessed
-Iceberg stack. It exists to answer one question: how much of a Phlo lakehouse
+Iceberg stack. It exists to answer one question: how much of a phlo lakehouse
 survives when the only thing that changes is the table store - and which
 guarantees are Iceberg-specific?
 
@@ -24,7 +24,7 @@ another example's runtime state.
 | Quality | Physical bounds via blocking Pandera contracts at ingest; sequence monotonicity, duplicate ratio, partition-integrity, and single-correction validators following the `quality_checks` protocol; labeled failure fixtures per invariant |
 | Orchestration | Hourly ingestion, rolling late-data repair, daily reference refresh, weekly reconciliation; all schedules stopped by default |
 | Partitions | Raw telemetry is identity-partitioned by `event_date` - Delta supports identity-only partition transforms, unlike the Iceberg hourly transform used by the sibling |
-| Data plane | Delta Lake tables via delta-rs (`phlo-delta`), no versioned catalog, **no WAP** |
+| Data plane | Delta Lake tables via delta-rs (`phlo-delta`), no versioned catalogue, **no WAP** |
 
 ## Provider reality
 
@@ -43,7 +43,7 @@ Routing and support surface:
 - Merge is natively supported (delta-rs MERGE): applying corrections twice
   inserts nothing new (proven by tests, see below).
 - WAP semantics do not exist on this data plane. Branch-first launches need a
-  versioned catalog; Delta has none here, `supports_refs` is false, and
+  versioned catalogue; Delta has none here, `supports_refs` is false, and
   `wap.enabled` stays `false`. Recovery from a bad delivery is a restore to
   the last good version instead of branch discard - both fail closed at the
   validation boundary, but Delta loses the pre-publish isolation window.
@@ -51,11 +51,11 @@ Routing and support surface:
 Verified platform gaps (recorded for release notes):
 
 1. **Dev-stack Trino cannot query Delta.** `packages/phlo-trino` ships only
-   an `iceberg` catalog; there is no delta catalog in the default compose
-   stack (the only delta catalog properties live inside phlo-delta's own
+   an `iceberg` catalogue; there is no delta catalogue in the default compose
+   stack (the only delta catalogue properties live inside phlo-delta's own
    integration test compose, mounted onto a stock Trino image). The dbt
    profile therefore points at `catalog: delta` with a comment: models
-   compile but require an operator-provisioned catalog such as
+   compile but require an operator-provisioned catalogue such as
    `connector.name=delta_lake` with a file metastore under the warehouse
    path. Without Trino, inspect Delta tables directly:
    `uv run python scripts/delta_history.py` (provider API) or any
@@ -103,8 +103,8 @@ docker-compose.yml              PostgreSQL source for Sling (host port 10732, us
 
 ## Run the lakehouse
 
-Use a full Phlo repository checkout and keep this example in its original
-directory. The locked environment installs Phlo and its providers from relative
+Use a full phlo repository checkout and keep this example in its original
+directory. The locked environment installs phlo and its providers from relative
 editable source paths in that checkout.
 
 From this directory:

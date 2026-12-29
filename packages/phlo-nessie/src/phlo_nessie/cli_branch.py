@@ -477,7 +477,7 @@ def delete(branch_name: str, yes: bool, output_json: bool):
 
 
 def _authorize_merge(source_branch: str, dry_run: bool, no_delete_source: bool) -> None:
-    """Authorize all intended mutations before contacting the catalog."""
+    """Authorize all intended mutations before contacting the catalogue."""
     if not dry_run:
         enforce_surface_mutation_authorization("branch.merge", get_nessie_cli_adapter)
         if not no_delete_source:

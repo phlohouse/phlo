@@ -1,1 +1,1 @@
-"""Azure Storage as a Phlo project's object store, outside the stack."""
+"""Azure Storage as a phlo project's object store, outside the stack."""

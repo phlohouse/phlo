@@ -473,7 +473,7 @@ def write_defaults(root: Path) -> None:
 
 
 def _move_access_files(root: Path) -> None:
-    """Put roles and their rules where this Phlo reads them, after an update of the packages.
+    """Put roles and their rules where this phlo reads them, after an update of the packages.
 
     With containers `phlo services upgrade` does it, with the files that it generates.
     """
@@ -483,7 +483,7 @@ def _move_access_files(root: Path) -> None:
         old.rename(new)
     if moves:
         click.echo(
-            f"Moved who may do what from {OLD_ACCESS}/ to {ACCESS}/, where Phlo now reads it. "
+            f"Moved who may do what from {OLD_ACCESS}/ to {ACCESS}/, where phlo now reads it. "
             f"Commit {ACCESS}/ with the project."
         )
 

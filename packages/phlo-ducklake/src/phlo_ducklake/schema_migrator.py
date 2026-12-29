@@ -1,6 +1,6 @@
 """Change the columns of a DuckLake table to match a quality schema.
 
-Every change of a plan is in one snapshot of the lake, and no file is written
+Every change of a plan is in one snapshot of the lakehouse, and no file is written
 again: DuckLake reads older files under the table's new columns.
 """
 
@@ -73,7 +73,7 @@ class DuckLakeSchemaMigrator(SqlSchemaMigrator):
         )
 
     def make_changes(self, plan: SchemaMigrationPlan) -> None:
-        """Make every change in one transaction of the lake."""
+        """Make every change in one transaction of the lakehouse."""
         self._lake.alter_table(
             table_name=plan.table_name,
             changes=[_alteration(change) for change in in_order(plan)],

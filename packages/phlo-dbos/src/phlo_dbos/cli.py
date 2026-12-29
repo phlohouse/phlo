@@ -81,7 +81,7 @@ def _answer_only_on_stdout(active: bool) -> Generator[None]:
 @click.option(
     "--wait",
     is_flag=True,
-    help="With Write-Audit-Publish, wait until the launch is published; exit non-zero otherwise",
+    help="With write-audit-publish, wait until the data is live; exit non-zero otherwise",
 )
 @click.option(
     "--timeout",

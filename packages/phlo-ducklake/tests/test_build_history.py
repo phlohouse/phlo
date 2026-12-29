@@ -1,4 +1,4 @@
-"""Build history: dbt's half-built snapshots squashed, Phlo writes labelled with their partition."""
+"""Build history: dbt's half-built snapshots squashed, phlo writes labelled with their partition."""
 
 from __future__ import annotations
 

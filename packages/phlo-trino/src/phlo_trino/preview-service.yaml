@@ -2,8 +2,8 @@
 # phlo adds it whenever phlo-api and trino are both installed. phlo-api makes
 # its TLS certificate and per-environment passwords on start (see
 # phlo_api.preview_bootstrap); this container copies them into a private
-# tmpfs, derives one read-only catalog per environment from the main Iceberg
-# catalog, and then runs Trino as its own user with the preview budgets.
+# tmpfs, derives one read-only catalogue per environment from the main Iceberg
+# catalogue, and then runs Trino as its own user with the preview budgets.
 name: trino-preview
 description: Answers questions from Observatory, reading only
 category: core
@@ -57,7 +57,7 @@ compose:
   environment:
     AWS_SHARED_CREDENTIALS_FILE: /run/secrets/trino-s3-credentials
     AWS_REGION: ${ICEBERG_S3_REGION:-{{object_store.region?}}}
-    # Catalog files read the object-store endpoint as ${ENV:S3_ENDPOINT}.
+    # Catalogue files read the object-store endpoint as ${ENV:S3_ENDPOINT}.
     S3_ENDPOINT: "{{object_store.endpoint}}"
     S3_PATH_STYLE_ACCESS: ${S3_PATH_STYLE_ACCESS:-{{object_store.path_style?}}}
     # A Google Cloud Storage bucket (see trino/service.yaml).
@@ -135,7 +135,7 @@ files:
   - source: preview/resource-groups.json
     dest: trino-preview/resource-groups.json
 
-# Applied only with `tls: {enabled: true}` in phlo.yaml. The catalog file the
+# Applied only with `tls: {enabled: true}` in phlo.yaml. The catalogue file the
 # preview copies is Trino's TLS variant, which reaches Nessie and the object
 # store at their TLS endpoints, so the JVM trusts the stack CA through the
 # client truststore, like the main Trino does.

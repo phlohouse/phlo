@@ -1,4 +1,4 @@
-"""Iceberg declares and implements the retention capability on a real (SQL) catalog."""
+"""Iceberg declares and implements the retention capability on a real (SQL) catalogue."""
 
 from __future__ import annotations
 
@@ -219,7 +219,7 @@ class _StubResource:
     def expire_snapshots(self, **kwargs):
         self.calls.append(kwargs)
         if kwargs["dry_run"] and self.plan_status != "planned":
-            return {"status": self.plan_status, "failure": {"message": "catalog unreachable"}}
+            return {"status": self.plan_status, "failure": {"message": "catalogue unreachable"}}
         if kwargs["dry_run"]:
             return {
                 "status": "planned",
@@ -332,7 +332,7 @@ def test_a_failed_expiry_plan_is_reported_as_failed_not_noop(catalog) -> None:
         "snapshots_expired": 0,
         "files_removed": 0,
         "bytes_removed": 0,
-        "detail": "catalog unreachable",
+        "detail": "catalogue unreachable",
     }
     assert all(call["dry_run"] for call in resource.calls)
 

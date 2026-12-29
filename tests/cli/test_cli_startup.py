@@ -39,7 +39,7 @@ def test_light_startup_does_not_import_providers(args: list[str]) -> None:
         check=False,
     )
     assert result.returncode == 0, result.stderr
-    assert "Phlo" in result.stdout or "phlo" in result.stdout
+    assert "phlo" in result.stdout or "phlo" in result.stdout
     modules = {
         line.rsplit("|", 1)[-1].strip().split(".", 1)[0]
         for line in result.stderr.splitlines()
@@ -105,7 +105,7 @@ def test_builtin_lookup_does_not_load_extensions() -> None:
     group.lazy_commands = {
         "doctor": (
             "phlo.cli.commands.doctor:doctor_cmd",
-            "Diagnose local Phlo setup and service health.",
+            "Diagnose local phlo setup and service health.",
         ),
         "support": (
             "phlo.cli.commands.support:support_group",
@@ -167,7 +167,7 @@ def test_scoped_command_inspection_leaves_unrelated_commands_unloaded() -> None:
     group.lazy_commands = {
         "doctor": (
             "phlo.cli.commands.doctor:doctor_cmd",
-            "Diagnose local Phlo setup and service health.",
+            "Diagnose local phlo setup and service health.",
         ),
         "broken": ("phlo_absent_startup_fixture:command", "Broken command."),
     }

@@ -4,7 +4,7 @@
 
 Accepted (2026-12-09).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Builds on ADR 0084 (engine-agnostic column masks and row filters) and ADR 0090 (access policies on every engine that can enforce them).
 
 ## Context

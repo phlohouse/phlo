@@ -85,7 +85,7 @@ def test_rows_and_what_ran_as_json(engine: Engine) -> None:
     assert result.exit_code == 0, result.output
     data = json.loads(result.output)["data"]
     assert data["engine"] == "example" and data["dialect"] == "duckdb"
-    assert data["env"] == "sandbox", "a project that declares no environments has one lake"
+    assert data["env"] == "sandbox", "a project that declares no environments has one lakehouse"
     assert data["rows"] == [{"day": "2026-01-02"}] and data["has_more"] is True
     assert engine.ran == [("select day from marts.orders", 5)]
 

@@ -13,7 +13,7 @@ OLD_ACCESS = ".phlo/authorization"
 
 
 def access_files_to_move(root: Path) -> dict[Path, Path]:
-    """Roles and rules that are still where Phlo no longer looks, and where each belongs."""
+    """Roles and rules that are still where phlo no longer looks, and where each belongs."""
     places = {
         root / OLD_ACCESS / Path(name).name: root / name for name in (ROLES_FILE, POLICIES_FILE)
     }

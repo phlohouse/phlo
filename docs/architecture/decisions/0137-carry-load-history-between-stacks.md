@@ -4,14 +4,14 @@
 
 Accepted (2026-12-22).
 
-- Decision owner: Phlo project maintainers
+- Decision owner: phlo project maintainers
 - Applies to `phlo.capabilities.load_history`, `phlo migrate history`, `phlo.run_evidence.transfer`, `phlo-dagster` and `phlo-airflow`.
 
 ## Context
 
 `phlo migrate tables` moves a project's rows to another table store. The record of which assets and partitions are loaded does not move with them, because each orchestrator keeps its own: Dagster on a developer's machine, Dagster in Docker and Airflow all start empty. In a real move the new stack showed every loaded day as missing, and loading one again doubled the rows of a table that appends.
 
-Phlo's run evidence cannot stand in for that record. It describes runs, many of which end without a final status, and it is itself in SQLite on a machine and in PostgreSQL in a stack.
+phlo's run evidence cannot stand in for that record. It describes runs, many of which end without a final status, and it is itself in SQLite on a machine and in PostgreSQL in a stack.
 
 ## Decision
 

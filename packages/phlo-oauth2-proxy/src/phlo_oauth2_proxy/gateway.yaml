@@ -1,5 +1,5 @@
 name: gateway
-description: Sign-in gateway that publishes the stack's web UIs and the Phlo API
+description: Sign-in gateway that publishes the stack's web UIs and the phlo API
 category: auth
 default: false
 

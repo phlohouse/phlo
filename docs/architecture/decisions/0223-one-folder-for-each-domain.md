@@ -4,8 +4,8 @@
 
 Accepted (2026-12-29).
 
-- Decision owner: Phlo project maintainers
-- Applies to the layout of a project (`phlo.project_layout`), `phlo init`, `phlo pipeline`, `phlo run`, `phlo products`, `phlo migrate domains`, the API, Observatory, Phlo Transform and every page of the docs.
+- Decision owner: phlo project maintainers
+- Applies to the layout of a project (`phlo.project_layout`), `phlo init`, `phlo pipeline`, `phlo run`, `phlo products`, `phlo migrate domains`, the API, Observatory, phlo-transform and every page of the docs.
 - Replaces the rules about "workflow", "pipeline" and "Dataset" in [ADR 0052](0052-domain-vocabulary.md), and the places in [ADR 0039](0039-dbt-project-under-workflows.md). Widens [ADR 0222](0222-every-table-has-a-domain.md) from tables to everything about a topic.
 
 ## Context
@@ -26,14 +26,14 @@ We compared what the tools and books of this field use. A domain is a business t
    | --- | --- |
    | domain | everything about one topic |
    | pipeline | the code in a domain that loads and transforms |
-   | asset | something Phlo can build; "table" when it is one |
+   | asset | something phlo can build; "table" when it is one |
    | job | the assets that a schedule or a person starts together |
    | run | one execution |
    | data product | what is offered to others: a table with an owner and a promise, or several under one name |
 
 4. **"Workflow" and "Dataset" are gone**, and so is `materialize` as a command. `phlo materialize` is `phlo run`, `phlo workflow` is `phlo pipeline`, `phlo dataset` is `phlo products`. The permission `dataset.query` is `table.query`. Observatory has one page of data products, and its jobs are at `/jobs`.
 5. **Another tool's own word stays.** BigQuery has datasets, GitHub has workflows and Dagster has materializations.
-6. **One command moves an older project.** `phlo migrate domains` shows what it would change, and changes it with `--write`. It renames no table. Phlo stops with that advice when it finds code in `workflows/`, because otherwise the project would only seem to be empty.
+6. **One command moves an older project.** `phlo migrate domains` shows what it would change, and changes it with `--write`. It renames no table. phlo stops with that advice when it finds code in `workflows/`, because otherwise the project would only seem to be empty.
 7. **A check keeps the old words out.** `scripts/check_vocabulary.py` runs with the other source checks.
 
 ## Consequences

@@ -230,7 +230,7 @@ def v1_package_install(
             status="succeeded" if succeeded else "failed",
             message=(
                 f"Installed {package.package_name}. "
-                "Regenerate the Phlo service stack before starting it."
+                "Regenerate the phlo service stack before starting it."
                 if succeeded
                 else message[-500:]
             ),

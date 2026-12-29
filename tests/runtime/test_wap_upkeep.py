@@ -71,7 +71,7 @@ def test_a_catalogue_that_cannot_publish_is_refused(
     monkeypatch: pytest.MonkeyPatch, load: Any, needs: str
 ) -> None:
     _resolved(monkeypatch, None)
-    with pytest.raises(RuntimeError, match="require a catalog capability with"):
+    with pytest.raises(RuntimeError, match="require a catalogue capability with"):
         load()
     for support in ({needs: True}, {"supports_promote": True}):
         _resolved(monkeypatch, object(), **support)

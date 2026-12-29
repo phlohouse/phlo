@@ -8,7 +8,7 @@ Accepted
 
 ## Context
 
-Phlo is a library + CLI. For good developer ergonomics and type checking:
+phlo is a library + CLI. For good developer ergonomics and type checking:
 
 - The public API should be explicit (`__all__`) and stable.
 - Import-time side effects should be minimized (lazy imports where appropriate).

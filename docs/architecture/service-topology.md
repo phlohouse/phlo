@@ -78,7 +78,7 @@ The internal TLS overlay (`tls:`) reads role values the same way, for example
 declares `tls_endpoint`; one that does not (RustFS today) leaves it out, which
 only fails generation when the project turns TLS on.
 
-Files copied verbatim, such as Trino catalog properties, read role values from
+Files copied verbatim, such as Trino catalogue properties, read role values from
 the container environment instead (`s3.endpoint=${ENV:S3_ENDPOINT}`).
 
 A role can follow the project's query engine instead of the selected services. Its provider
@@ -88,7 +88,7 @@ phlo-api on a puddle and a pond.
 [`engine_roles.py`](../../src/phlo/plugins/discovery/engine_roles.py) binds these when services
 are discovered.
 
-Swapping a provider is a selection change. To store the lake in RustFS instead
+Swapping a provider is a selection change. To store the lakehouse in RustFS instead
 of MinIO:
 
 ```bash

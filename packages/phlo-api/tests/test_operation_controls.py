@@ -333,9 +333,9 @@ def test_a_failure_before_the_change_leaves_the_target_free(
 
     def catalog_is_down() -> dict[str, Any]:
         with before_change():
-            raise BackendUnavailableError("The catalog is down.")
+            raise BackendUnavailableError("The catalogue is down.")
 
-    with pytest.raises(BackendUnavailableError, match="The catalog is down"):
+    with pytest.raises(BackendUnavailableError, match="The catalogue is down"):
         replay("first", catalog_is_down)
     assert replay("first", lambda: {"ok": True}) == {"ok": True}
 

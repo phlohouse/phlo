@@ -1,6 +1,6 @@
 # phlo-superset
 
-Apache Superset BI service for Phlo.
+Apache Superset BI service for phlo.
 
 ## Description
 
@@ -11,7 +11,7 @@ Charts and dashboards of your tables, on a puddle, a pond and a lake.
 ```bash
 uv add phlo-superset
 # or
-phlo plugin install superset
+phlo packages install superset
 ```
 
 ## Configuration
@@ -25,7 +25,7 @@ phlo plugin install superset
 | `SUPERSET_ADMIN_PASSWORD` | auto-generated      | Admin password         |
 | `SUPERSET_ADMIN_EMAIL`    | `admin@example.com` | Admin email            |
 | `SUPERSET_API_TOKEN`      | auto-generated      | Token by which Superset reads tables through phlo's API |
-| `SUPERSET_DATABASE_NAME`  | the engine's catalog, such as `iceberg` or `lake` | Name of the connection in Superset |
+| `SUPERSET_DATABASE_NAME`  | the engine's catalogue, such as `iceberg` or `lake` | Name of the connection in Superset |
 
 ## Auto-Configuration
 

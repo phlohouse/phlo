@@ -1,10 +1,10 @@
-"""Dagster orchestration adapter package for Phlo.
+"""Dagster orchestration adapter package for phlo.
 
-This package provides the Dagster-based orchestration layer for Phlo data pipelines.
-It bridges Phlo's capability-based architecture with Dagster's asset-centric execution model.
+This package provides the Dagster-based orchestration layer for phlo data pipelines.
+It bridges phlo's capability-based architecture with Dagster's asset-centric execution model.
 
 Key Components:
-    - DagsterOrchestratorAdapter: Translates Phlo capability specs into Dagster definitions
+    - DagsterOrchestratorAdapter: Translates phlo capability specs into Dagster definitions
     - DagsterServicePlugin: Manages Dagster webserver and daemon services
     - DagsterExtensionPlugin: Extensibility interface for custom Dagster plugins
     - Framework definitions: Entry point for user pipeline discovery
@@ -19,7 +19,7 @@ Integration Points:
     - Handles Dagster-specific configuration (freshness policies, automation conditions)
 
 Example:
-    Basic usage within a Phlo project::
+    Basic usage within a phlo project::
 
         from phlo_dagster import DagsterServicePlugin
 

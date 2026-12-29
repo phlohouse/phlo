@@ -2,7 +2,7 @@
 
 This module defines the core Plugin base class and PluginMetadata that all
 plugin types must inherit from and implement. These classes form the foundation
-of Phlo's plugin architecture, providing lifecycle management and metadata
+of phlo's plugin architecture, providing lifecycle management and metadata
 description for all extensions.
 
 Key Classes:
@@ -85,7 +85,7 @@ class PluginMetadata:
             version="2.1.0",
             plugin_api=">=1.0,<2",
             description="PostgreSQL data source connector",
-            author="Phlo Team <team@phlo.dev>",
+            author="phlo Team <team@phlo.dev>",
             license="Apache-2.0",
             homepage="https://github.com/phlohouse/phlo-postgres",
             tags=["source", "database", "postgres"],
@@ -138,13 +138,13 @@ class PluginMetadata:
 
 
 class Plugin(ABC):
-    """Base class for all Phlo plugins.
+    """Base class for all phlo plugins.
 
     This abstract base class defines the interface that all plugin types must
     implement. It provides lifecycle hooks for initialization and cleanup, and
     requires concrete implementations to provide metadata.
 
-    The Phlo plugin system uses this base class to:
+    The phlo plugin system uses this base class to:
         - Discover and load plugins from entry points
         - Initialize plugins with configuration
         - Manage plugin lifecycle (load, run, cleanup)
@@ -191,7 +191,7 @@ class Plugin(ABC):
     See Also:
         - :class:`SourceConnectorPlugin`: For data source connectors
         - :class:`ServicePlugin`: For infrastructure services
-        - :class:`CatalogPlugin`: For metadata catalogs
+        - :class:`CatalogPlugin`: For metadata catalogues
 
     """
 

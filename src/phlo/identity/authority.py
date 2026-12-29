@@ -82,7 +82,7 @@ class IdentityAuthority:
         idempotency_key: str | None = None,
         actor_subject: str | None = None,
     ) -> tuple[IdentityServiceAccount, str]:
-        """Create a Phlo service identity and return its random bearer secret once.
+        """Create a phlo service identity and return its random bearer secret once.
 
         ``access/roles.yaml`` says what it may do, as for everyone.
         """

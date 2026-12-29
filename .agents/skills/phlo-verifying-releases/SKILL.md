@@ -1,6 +1,6 @@
 ---
 name: phlo-verifying-releases
-description: "Verifies an exact Phlo release: its smoke run, public package hashes, attestations and image signatures. Use when asked whether a version is released or qualified; does not publish."
+description: "Verifies an exact phlo release: its smoke run, public package hashes, attestations and image signatures. Use when asked whether a version is released or qualified; does not publish."
 ---
 
 # Verify a release

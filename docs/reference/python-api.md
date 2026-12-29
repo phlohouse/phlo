@@ -14,7 +14,7 @@ What you can import from `phlo` in your pipeline files, with every option. `phlo
 | Compare counts, look for new columns, and other small jobs | [Helper functions](helpers.md) |
 | Read your own settings | [`phlo.settings`](#settings) |
 
-SQL models are not written in Python. Use [Phlo Transform](../guides/transform-with-phlo-transform.md), whose options are on [their own page](sql-models.md), or [dbt](../guides/transform-with-dbt.md).
+SQL models are not written in Python. Use [phlo-transform](../guides/transform-with-phlo-transform.md), whose options are on [their own page](sql-models.md), or [dbt](../guides/transform-with-dbt.md).
 
 ## phlo.ingest.dlt
 
@@ -46,7 +46,7 @@ The asset is called `dlt_events`, after the table. The function gets the day to 
 | `namespace` | `raw` | The schema that the table is in. |
 | `asset_key` | `dlt_<table_name>` | Another name for the asset. |
 | `layer` | none | `bronze`, `silver` or `gold`, to sort the asset in Observatory. |
-| `table_schema` | from `validation_schema` | The columns and types of the table. Declare only the source's columns: Phlo adds its own. |
+| `table_schema` | from `validation_schema` | The columns and types of the table. Declare only the source's columns: phlo adds its own. |
 | `partition_spec` | none | How the table's files are divided. It depends on the table format, and counts only when the table is made. |
 | `add_metadata_columns` | `True` | Adds `_phlo_row_id`, `_phlo_ingested_at`, `_phlo_partition_date` and `_phlo_run_id`. |
 
@@ -103,7 +103,7 @@ Unless you set `allow_empty`, a load by day or by interval may be empty, because
 | `sla` | none | What readers can expect: an [`SLA`](#sla). |
 | `freshness_hours` | none | Two numbers: warn after this many hours without a load, and report an error after that many. |
 
-`required_write_ref` and `required_actor` are for Phlo's own use when somebody loads a file in Observatory.
+`required_write_ref` and `required_actor` are for phlo's own use when somebody loads a file in Observatory.
 
 ### Which failures are tried again
 
@@ -156,7 +156,7 @@ The function can return Sling settings for this run, such as `{"where": "country
 
 `cron`, `freshness_hours`, `max_retries`, `retry_delay_seconds`, `owner`, `consumers`, `sla`, `approve`, `on_schema_change`, `pii`, `change_tracking` and `retention` are the same as [above](#phloingestdlt).
 
-Without `target_conn` or `object`, Phlo writes the rows to the project's own tables. With them, Sling writes to that place itself.
+Without `target_conn` or `object`, phlo writes the rows to the project's own tables. With them, Sling writes to that place itself.
 
 ## phlo.quality.rules
 
@@ -205,7 +205,7 @@ Writes a complete set of files, and can send them somewhere. [Export and send fi
 | `destination` | required | The local folder to write in. |
 | `outputs` | required | The files: a name for each, and its path inside the set. |
 | `reads` | none | The tables that your function reads, as `schema.table`. The export runs after whatever writes them. |
-| `depends_on` | none | Assets that must be loaded first, for a table that Phlo cannot place. |
+| `depends_on` | none | Assets that must be loaded first, for a table that phlo cannot place. |
 | `deliver_to` | none | Names from [`exports.destinations`](configuration.md#exports) to send the set to, or `postgres` for the project's own PostgreSQL. |
 | `cron` | [`schedules.cron`](configuration.md#schedules) | A schedule, or `"never"`. |
 | `group` | `"exports"` | The group that it is shown in. |
@@ -225,13 +225,13 @@ Your function gets an `ExportContext`:
 | `runtime` | The orchestrator's context. |
 | `upstream_versions` | Fill this in to record which version of each table you read. |
 
-**What readers see.** Phlo copies the finished files to `destination/name/runs/<id>/`, with a manifest that lists their checksums. Then it changes `current.json` to point there. A reader sees the whole old set or the whole new one, never a mix. If your function fails or a file is missing, `current.json` does not change. This holds for a local disk, not for a network drive.
+**What readers see.** phlo copies the finished files to `destination/name/runs/<id>/`, with a manifest that lists their checksums. Then it changes `current.json` to point there. A reader sees the whole old set or the whole new one, never a mix. If your function fails or a file is missing, `current.json` does not change. This holds for a local disk, not for a network drive.
 
 **Read the current set.** `resolve_export_manifest(destination, name)` returns its manifest. Use one manifest for all the files that you read together.
 
-**Send it.** Phlo checks every destination in `deliver_to` before your function starts. It then sends the set to each. If one fails, the others still get theirs, and the run fails. Run it again, or use `uv run phlo exports deliver`. Sending the same set twice does no harm.
+**Send it.** phlo checks every destination in `deliver_to` before your function starts. It then sends the set to each. If one fails, the others still get theirs, and the run fails. Run it again, or use `uv run phlo exports deliver`. Sending the same set twice does no harm.
 
-**Run it again.** The same run with the same files changes nothing. The same run with other files is refused, because a published set never changes. Old sets are kept until you delete them.
+**Run it again.** The same run with the same files changes nothing. The same run with other files is refused, because a finished set never changes. Old sets are kept until you delete them.
 
 ## Describe a table
 
@@ -279,16 +279,16 @@ def daily_sales_observation() -> None: ...
 
 With `freshness_hours`, the table counts as late when nothing has loaded it for that many hours. Observatory shows it as late, and with [alerts](../guides/send-alerts.md) on you get a message. It never fails a run.
 
-- It works for every table that an asset writes, also a dbt or Phlo Transform model. If no asset writes the table, Phlo logs a warning. If several do, the table is late when one of them is.
+- It works for every table that an asset writes, also a dbt or phlo-transform model. If no asset writes the table, phlo logs a warning. If several do, the table is late when one of them is.
 - If the asset has a `freshness_hours` of its own, the shorter time holds.
 - A limit that someone [set in Observatory](../concepts/freshness-and-service-levels.md#how-phlo-does-it) wins over both.
 
-With `row_count_change`, Phlo counts the rows of the table after each load and compares them with the load before. Here a table that grows or shrinks by more than 30% gets a warning, and one that changes by more than 60% fails the run. You can give `warn`, `fail` or both.
+With `row_count_change`, phlo counts the rows of the table after each load and compares them with the load before. Here a table that grows or shrinks by more than 30% gets a warning, and one that changes by more than 60% fails the run. You can give `warn`, `fail` or both.
 
-- The check is called `row_count_change`. You find it with the other checks of the asset that writes the table, so exactly one asset must write it. With two, Phlo refuses to load the project. With none, it logs a warning.
+- The check is called `row_count_change`. You find it with the other checks of the asset that writes the table, so exactly one asset must write it. With two, phlo refuses to load the project. With none, it logs a warning.
 - The first load has nothing to compare with, so it passes. So does a load after one that left the table empty.
 - A load above `fail` is not used for the next comparison. The next one is compared with the last load that was not. If the change was right, raise `fail` for one load. A load that only gets a warning is used.
-- With [write, audit, publish](../concepts/write-audit-publish.md), the staged table is compared with the live one, and later loads with what was published. A `phlo try` is compared with the live table too, and changes nothing for later loads.
+- With [write, audit, publish](../concepts/write-audit-publish.md), the run's private copy is compared with the live one, and later loads with what went live. A `phlo try` is compared with the live table too, and changes nothing for later loads.
 
 ### `contract`
 
@@ -425,7 +425,7 @@ quoted = phlo.quote_identifier("event_id")
 | Parameter | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `asset_key` | `str` | required | Logical asset key. |
-| `catalog` | `str \| None` | `None` | Physical catalog. |
+| `catalog` | `str \| None` | `None` | Physical catalogue. |
 | `schema` | `str \| None` | `None` | Physical schema. |
 | `table` | `str \| None` | `None` | Physical table. |
 | `relation` | `str \| None` | `None` | Complete physical relation. |

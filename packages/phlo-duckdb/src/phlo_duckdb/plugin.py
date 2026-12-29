@@ -1,4 +1,4 @@
-"""Register DuckDB as Phlo's ``query_engine`` and its read-only notebook path.
+"""Register DuckDB as phlo's ``query_engine`` and its read-only notebook path.
 
 Loaded through the ``phlo.plugins.resources`` entry point. Select it in phlo.yaml::
 
@@ -26,7 +26,7 @@ DUCKDB_QUERY_ENGINE_SUPPORT = CapabilitySupport(supports_time_travel=True)
 
 
 class DuckDBResourceProvider(ResourceProviderPlugin):
-    """Expose the in-process DuckDB engine through Phlo's capability families."""
+    """Expose the in-process DuckDB engine through phlo's capability families."""
 
     @property
     def metadata(self) -> PluginMetadata:
