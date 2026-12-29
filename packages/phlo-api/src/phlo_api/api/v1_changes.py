@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import difflib
 import hashlib
+import re
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from pathlib import Path as FilePath
@@ -26,7 +27,7 @@ from phlo.capabilities.model_promotion import (
 )
 from phlo.capabilities.read_only_query import ReadOnlyQueryUnavailable
 from phlo.changes import live, model_files, records, words
-from phlo.changes.records import Change, ChangedFile, Outcome, PutLive
+from phlo.changes.records import Change, ChangedFile, LeftOut, Outcome, PutLive
 from phlo.config.project import load_project_model
 from phlo.exceptions import PhloConfigError
 from phlo.hostjobs import store
@@ -83,6 +84,8 @@ class ModelSource(WireModel):
 
 class ChangeFile(WireModel):
     path: str
+    # The model it belongs to.
+    model: str
     before: str | None
     content: str
     added: int
@@ -111,6 +114,15 @@ class ChangeComment(WireModel):
     text: str
 
 
+class OneLineFix(WireModel):
+    """The model's file with the column that it most likely means."""
+
+    path: str
+    content: str
+    column: str
+    use: str
+
+
 class TriedAsset(WireModel):
     key: str
     status: str
@@ -119,6 +131,7 @@ class TriedAsset(WireModel):
     # The error in a few plain words.
     reason: str | None
     failed_checks: list[str]
+    fix: OneLineFix | None
 
 
 class TriedTable(WireModel):
@@ -152,19 +165,52 @@ class ChangeTry(WireModel):
     warnings: list[str]
 
 
+class HostStep(WireModel):
+    """One thing the host did, or one table that it built."""
+
+    name: str
+    seconds: float
+    failed: bool
+    said: str
+
+
 class LiveStep(WireModel):
     by: str
     at: datetime
     assets: list[str]
     left_out: list[str]
+    steps: list[HostStep]
+    tables: list[HostStep]
     build: Literal["running", "done", "failed"]
     said: str | None
     commit: str | None
 
 
+class ModelInChange(WireModel):
+    model: str
+    new: bool
+    # Its table can hold something else, and is not only described anew.
+    builds: bool
+    added: int
+    removed: int
+    # It went live with the change and was undone alone.
+    undone: bool
+
+
+class LeftOutModel(WireModel):
+    model: str
+    new: bool
+    note: str
+    # The model's own file, for a page to show.
+    sql: str
+    added: int
+    removed: int
+
+
 class ChangeSummary(WireModel):
     id: str
     model: str
+    models: list[ModelInChange]
     note: str
     by: str
     # The person asking wrote it.
@@ -187,12 +233,16 @@ class ChangeView(ChangeSummary):
     # Names exactly this text.
     digest: str
     contents: list[ChangeFile]
+    # What was taken out of it, or never ticked. It can come back.
+    left_out: list[LeftOutModel]
     asked: ReviewAsked | None
     decision: ReviewDecision | None
     comments: list[ChangeComment]
     tries: list[ChangeTry]
     live: LiveStep | None
     undone: LiveStep | None
+    # Models that were undone while the rest stayed live.
+    undone_models: dict[str, LiveStep]
     # What the host is doing with it, or did last.
     job: HostJobWithLines | None
     # Someone else has to approve it first; and why the person asking cannot.
@@ -214,20 +264,38 @@ class NewText(WireModel):
 
 class NewChange(NewText):
     # Other models that have to change with it.
-    also: list[NewText] = Field(default_factory=list, max_length=19)
+    also: list[NewText] = Field(default_factory=list, max_length=records.MAX_MODELS - 1)
     note: str = Field(default="", max_length=4000)
+    # A change that is still open, to put them in. None starts one.
+    into: str | None = Field(default=None, max_length=120)
 
 
-class NewModel(WireModel):
+class NewModelText(WireModel):
     """A query that becomes a model of its own."""
 
     name: str = Field(pattern=r"^[a-z_][a-z0-9_]{0,63}$")
     sql: _Text = Field(min_length=1, pattern=r"\S")
+    # What it is for: also the model's description.
     note: str = Field(default="", max_length=4000)
-    # Where it comes from, for the model's description.
-    origin: str | None = Field(default=None, max_length=256, pattern=r"^[^\r\n{}]*$")
     # What its columns are, by name.
     columns: dict[str, str] = Field(default_factory=dict, max_length=500)
+
+
+class NewModel(NewModelText):
+    # Where it comes from, for the model's description.
+    origin: str | None = Field(default=None, max_length=256, pattern=r"^[^\r\n{}]*$")
+    # Other new models that are tried and put live with it.
+    also: list[NewModelText] = Field(default_factory=list, max_length=records.MAX_MODELS - 1)
+    # What was suggested beside them and not picked. It is kept with the change, left out.
+    left_out: list[NewModelText] = Field(default_factory=list, max_length=records.MAX_MODELS)
+    # A change that is still open, to put them in. None starts one.
+    into: str | None = Field(default=None, max_length=120)
+
+
+class LeaveOut(WireModel):
+    model: ModelId
+    # The text that was seen.
+    digest: str
 
 
 class ChangeEdit(WireModel):
@@ -343,6 +411,45 @@ async def v1_transform_model_source(
 # -- what a page shows -----------------------------------------------------------------------
 
 
+def _added_removed(files: Sequence[ChangedFile]) -> dict[str, int]:
+    counts = [_lines(file) for file in files]
+    return {
+        "added": sum(added for added, _ in counts),
+        "removed": sum(removed for _, removed in counts),
+    }
+
+
+def _all_new(files: Sequence[ChangedFile]) -> bool:
+    return all(file.before is None for file in files)
+
+
+def _models_in(change: Change, outcome: Outcome | None) -> list[dict[str, Any]]:
+    building = words.models_to_build(change)
+    undone = outcome.undone_models if outcome else {}
+    return [
+        {
+            "model": model,
+            "new": _all_new(files) and model in building,
+            "builds": model in building,
+            **_added_removed(files),
+            "undone": model in undone,
+        }
+        for model in change.models
+        for files in [change.files_of(model)]
+    ]
+
+
+def _left_out(item: LeftOut) -> dict[str, Any]:
+    own = next((file for file in item.files if file.path.endswith(".sql")), item.files[0])
+    return {
+        "model": item.model,
+        "new": _all_new(item.files),
+        "note": item.note,
+        "sql": own.content,
+        **_added_removed(item.files),
+    }
+
+
 def _lines(file: ChangedFile) -> tuple[int, int]:
     before, after = (file.before or "").splitlines(), file.content.splitlines()
     added = removed = 0
@@ -355,17 +462,18 @@ def _lines(file: ChangedFile) -> tuple[int, int]:
 def _summary(
     change: Change, outcome: Outcome | None, tries: list[TryRecord], person: str
 ) -> dict[str, Any]:
-    counts = [_lines(file) for file in change.files]
+    models = _models_in(change, outcome)
+    builds = any(model["builds"] for model in models)
     now = next((item for item in tries if item.digest == change.digest), None)
     return {
         **change.model_dump(include={"id", "model", "note", "by", "created_at", "updated_at"}),
+        "models": models,
         "mine": change.by == person,
         "state": records.state_of(change, outcome),
         "files": len(change.files),
-        "new_model": _is_new(change) and words.builds(change),
-        "builds": words.builds(change),
-        "added": sum(added for added, _ in counts),
-        "removed": sum(removed for _, removed in counts),
+        "new_model": _all_new(change.files) and builds,
+        "builds": builds,
+        **_added_removed(change.files),
         "tried": now.status if now else None,
         "live_at": outcome.live.at if outcome else None,
     }
@@ -380,16 +488,37 @@ def _reason(asset: dict[str, Any]) -> str:
     return reason_for(cause, [asset["key"]]).title
 
 
+def _fix(change: Change, asset: dict[str, Any]) -> dict[str, Any] | None:
+    """The model with the column that it most likely means, as text to look at first."""
+    instead = asset.get("instead")  # tries from before phlo looked for one have none
+    if not instead:
+        return None
+    named = re.compile(rf"\b{re.escape(instead['column'])}\b", re.IGNORECASE)
+    for model in change.models:
+        if short_name(model) != short_name(asset["key"]):
+            continue
+        for file in change.files_of(model):
+            if file.path.endswith(".sql") and named.search(file.content):
+                content = named.sub(lambda _: instead["use"], file.content)
+                return {"path": file.path, "content": content, **instead}
+    return None
+
+
 def _try_view(record: TryRecord, change: Change) -> dict[str, Any]:
     said = record.to_dict()
+    current = record.digest == change.digest
     return {
         **{key: said[key] for key in ("name", "status", "partition", "error", "warnings")},
         "created_at": record.created_at,
         "expires_at": record.expires_at,
-        "current": record.digest == change.digest,
+        "current": current,
         "left_out": record.not_run,
         "assets": [
-            {**asset, "reason": _reason(asset) if asset["error"] else None}
+            {
+                **{key: value for key, value in asset.items() if key != "instead"},
+                "reason": _reason(asset) if asset["error"] else None,
+                "fix": _fix(change, asset) if current else None,
+            }
             for asset in said["assets"]
         ],
         "tables": [
@@ -451,12 +580,21 @@ def _view(root: FilePath, change: Change, person: str) -> dict[str, Any]:
                 moved = model_files.read(root, file.path) != file.before
             except PhloConfigError:
                 moved = True
-        contents.append({**file.model_dump(), "added": added, "removed": removed, "moved": moved})
+        contents.append(
+            {
+                **file.model_dump(),
+                "model": file.model or change.model,
+                "added": added,
+                "removed": removed,
+                "moved": moved,
+            }
+        )
     decision = change.decision
     return {
         **summary,
         "digest": change.digest,
         "contents": contents,
+        "left_out": [_left_out(item) for item in change.left_out],
         "asked": change.asked.model_dump(exclude={"digest"}) if change.asked else None,
         "decision": {
             **decision.model_dump(exclude={"digest"}),
@@ -468,6 +606,10 @@ def _view(root: FilePath, change: Change, person: str) -> dict[str, Any]:
         "tries": [_try_view(item, change) for item in tries],
         "live": _step(outcome.live, job) if outcome else None,
         "undone": _step(outcome.undone, job) if outcome else None,
+        "undone_models": {
+            model: _step(step, job)
+            for model, step in (outcome.undone_models if outcome else {}).items()
+        },
         "job": {
             **job_wire(job, store.helper_state(root)),
             "lines": store.lines(root, job.id, 40),
@@ -535,15 +677,12 @@ async def v1_changes(
     return await asyncio.to_thread(look)
 
 
-def _is_new(change: Change) -> bool:
-    return all(file.before is None for file in change.files)
-
-
 def _is_for(change: Change, model: str) -> bool:
     """A new model gets its full name from the provider once it is in the project."""
-    if model in (change.model, *change.also):
-        return True
-    return _is_new(change) and short_name(change.model) == short_name(model)
+    return any(
+        model == own or (short_name(model) == short_name(own) and _all_new(change.files_of(own)))
+        for own in change.models
+    )
 
 
 @router.get("/changes/{change_id}", response_model=ChangeView)
@@ -571,25 +710,40 @@ def _audit(auth: dict[str, Any], what: str, change: Change, **said: Any) -> None
         target=change.id,
         dry_run=False,
         auth=auth,
-        payload={"model": change.model, "digest": change.digest, **said},
+        payload={"models": change.models, "digest": change.digest, **said},
     )
 
 
-def _refuse_too_much(files: list[ChangedFile]) -> None:
-    """Refuse more than a change's record can hold: it could not be read again."""
+def _refuse_too_much(files: Sequence[ChangedFile], left_out: Sequence[LeftOut]) -> None:
+    """Refuse more than a change's record can hold: it could not be read again.
+
+    What it left out is in the same record.
+    """
+    files = [*files, *(file for item in left_out for file in item.files)]
     text = sum(len((file.before or "").encode()) + len(file.content.encode()) for file in files)
     if len(files) > records.MAX_FILES or text > records.MAX_TEXT:
         raise UnprocessableInputError("This is too much for one change. Make several of it.")
 
 
 async def write_change(
-    request: Request, model: str, files: list[ChangedFile], note: str, also: Sequence[str] = ()
+    request: Request,
+    model: str,
+    files: list[ChangedFile],
+    note: str,
+    also: Sequence[str] = (),
+    left_out: Sequence[LeftOut] = (),
+    into: str | None = None,
 ) -> dict[str, Any]:
-    """Keep a change to the project's files. The files themselves stay as they are."""
+    """Keep a change to the project's files. The files themselves stay as they are.
+
+    ``into`` is a change that is still open, which then holds these models too.
+    """
+    if into is not None:
+        return await _add(request, into, [model, *also], files, note, left_out)
     auth, person = require_scope(request, _WRITES), _person(request)
     enforce_rate_limit(auth["subject"], "changes.write")
     root = project_root()
-    _refuse_too_much(files)
+    _refuse_too_much(files, left_out)
 
     def write() -> dict[str, Any]:
         for file in files:
@@ -607,6 +761,7 @@ async def write_change(
             created_at=now,
             updated_at=now,
             files=files,
+            left_out=list(left_out),
         )
         records.write(root, change)
         _audit(auth, "write", change)
@@ -614,6 +769,65 @@ async def write_change(
 
     async with _LOCK:
         return await asyncio.to_thread(write)
+
+
+async def _add(
+    request: Request,
+    change_id: str,
+    models: list[str],
+    files: list[ChangedFile],
+    note: str,
+    left_out: Sequence[LeftOut],
+) -> dict[str, Any]:
+    root = project_root()
+
+    def alter(change: Change, _: str) -> None:
+        for file in files:
+            try:
+                model_files.checked_path(root, file.path)
+            except PhloConfigError as exc:
+                raise UnprocessableInputError(_said(exc)) from exc
+        _put_in(change, models, files)
+        if len(models) == 1:
+            _say_of(change, models[0], note)
+        elif note.strip():
+            change.note = f"{change.note}\n{note.strip()}".strip()[:4000]
+        now_in = set(change.models)
+        kept = [item for item in change.left_out if item.model not in now_in]
+        known = now_in | {item.model for item in kept}
+        fresh = [item for item in left_out if item.model not in known]
+        # What was there already is never pushed out by what is new.
+        change.left_out = [*kept, *fresh][: records.MAX_MODELS]
+        _refuse_too_much(change.files, change.left_out)
+
+    return await _altered(request, change_id, "add", alter)
+
+
+def _put_in(change: Change, models: list[str], files: list[ChangedFile]) -> None:
+    """Add models to a change, or refuse when it has one of them already."""
+    short = {short_name(model) for model in change.models}
+    if twice := [model for model in models if short_name(model) in short]:
+        raise ConflictError(f"{twice[0]} is in {change.id} already.")
+    if both := {file.path for file in change.files} & {file.path for file in files}:
+        raise ConflictError(f"{min(both)} is in {change.id} already.")
+    if len(change.models) + len(models) > records.MAX_MODELS:
+        raise UnprocessableInputError(f"A change can hold {records.MAX_MODELS} models.")
+    _name_files(change)
+    _refuse_too_much([*change.files, *files], change.left_out)
+    change.also = [*change.also, *models]
+    change.files = [*change.files, *files]
+
+
+def _say_of(change: Change, model: str, note: str) -> None:
+    """Write in the change's note what one of its several models is for."""
+    if said := " ".join(note.split()):
+        change.note = f"{change.note}\n{model}: {said}".strip()[:4000]
+
+
+def _name_files(change: Change) -> None:
+    """Say of each file which model it belongs to, before the change's first one can differ."""
+    for file in change.files:
+        file.model = file.model or change.model
 
 
 @router.post("/changes", response_model=ChangeView, status_code=201)
@@ -648,17 +862,28 @@ async def keep_change(
             raise UnprocessableInputError(
                 "Nothing is different yet." if text is body else f"{text.model} is not different."
             )
-        files.append(ChangedFile(path=source["path"], before=source["sql"], content=text.sql))
+        files.append(
+            ChangedFile(
+                path=source["path"], before=source["sql"], content=text.sql, model=text.model
+            )
+        )
     also = [text.model for text in body.also]
-    return await write_change(request, body.model, files, body.note, also)
+    return await write_change(request, body.model, files, body.note, also, into=body.into)
 
 
 @router.post("/changes/new-model", response_model=ChangeView, status_code=201)
 async def v1_change_new_model(
     request: Request, body: NewModel, env: Environment = Query()
 ) -> dict[str, Any]:
-    """Keep a query as a new model. Its table is made when the change goes live."""
+    """Keep queries as new models. Their tables are made when the change goes live.
+
+    What is left out is kept too, but for a query that cannot be a model.
+    """
     root = project_root()
+    picked = [body, *body.also]
+    names = [item.name for item in [*picked, *body.left_out]]
+    if len(set(names)) != len(names):
+        raise UnprocessableInputError("Each model needs a name of its own.")
     try:
         _, engine, catalog = await asyncio.to_thread(query_engine, env)
     except ReadOnlyQueryUnavailable as exc:
@@ -669,30 +894,66 @@ async def v1_change_new_model(
             "This project has no way to turn a query into a model. "
             "Choose one with `phlo transform use`."
         )
-    try:
-        planned = await asyncio.to_thread(
-            promotion.plan,
+
+    def plan(item: NewModelText) -> list[ChangedFile]:
+        planned = promotion.plan(
             root,
             origin=body.origin or "a query",
-            sql=body.sql,
-            model=body.name,
+            sql=item.sql,
+            model=item.name,
             catalog=catalog,
             dialect=engine.sql_dialect,
-            about=body.note.strip(),
-            columns=body.columns,
+            about=item.note.strip(),
+            columns=item.columns,
         )
-    except ModelPromotionInvalid as exc:
-        raise UnprocessableInputError(str(exc)) from exc
-    except ModelPromotionConflict as exc:
-        raise ConflictError(str(exc)) from exc
-    if any(item.exists for item in planned):
-        raise ConflictError(f"There is a model called {body.name} already.")
-    files = [ChangedFile(path=item.path, before=None, content=item.content) for item in planned]
-    return await write_change(request, body.name, files, body.note)
+        if any(file.exists for file in planned):
+            raise ModelPromotionConflict(f"There is a model called {item.name} already.")
+        return [
+            ChangedFile(path=file.path, before=None, content=file.content, model=item.name)
+            for file in planned
+        ]
+
+    files: list[ChangedFile] = []
+    for item in picked:
+        # Which of several it is about, as the page has a field for each.
+        about = f"{item.name}: " if body.also else ""
+        try:
+            files += await asyncio.to_thread(plan, item)
+        except ModelPromotionInvalid as exc:
+            raise UnprocessableInputError(f"{about}{exc}") from exc
+        except ModelPromotionConflict as exc:
+            raise ConflictError(str(exc)) from exc
+    left_out = []
+    for item in body.left_out:
+        try:
+            own = await asyncio.to_thread(plan, item)
+        except (ModelPromotionInvalid, ModelPromotionConflict):
+            continue
+        left_out.append(LeftOut(model=item.name, note=item.note.strip(), files=own))
+    note = body.note
+    if body.also:
+        note = "\n".join(
+            f"{item.name}: {item.note.strip()}" for item in picked if item.note.strip()
+        )
+    return await write_change(
+        request,
+        body.name,
+        files,
+        note[:4000],
+        [item.name for item in body.also],
+        left_out,
+        body.into,
+    )
 
 
 async def _altered(
-    request: Request, change_id: str, what: str, alter: Any, **said: Any
+    request: Request,
+    change_id: str,
+    what: str,
+    alter: Any,
+    *,
+    when_finished: bool = False,
+    **said: Any,
 ) -> dict[str, Any]:
     """Change what is written about a change, one at a time."""
     auth, person = require_scope(request, _WRITES), _person(request)
@@ -701,7 +962,7 @@ async def _altered(
 
     def write() -> dict[str, Any]:
         change = _found(root, change_id)
-        if records.outcome(root, change_id) or change.thrown_away_at:
+        if not when_finished and _is_finished(root, change):
             raise ConflictError("This change is finished. Start a new one.")
         alter(change, person)
         change.updated_at = records.now()
@@ -711,6 +972,10 @@ async def _altered(
 
     async with _LOCK:
         return await asyncio.to_thread(write)
+
+
+def _is_finished(root: FilePath, change: Change) -> bool:
+    return records.outcome(root, change.id) is not None or change.thrown_away_at is not None
 
 
 def _same_text(change: Change, digest: str) -> None:
@@ -736,11 +1001,86 @@ async def v1_change_edit(
                 except PhloConfigError as exc:
                     raise ConflictError(_said(exc)) from exc
             file.content = (body.contents or {}).get(file.path, file.content)
-        _refuse_too_much(change.files)
+        _refuse_too_much(change.files, change.left_out)
         if body.note is not None:
             change.note = body.note.strip()
 
     return await _altered(request, change_id, "edit", alter)
+
+
+@router.post("/changes/{change_id}/leave-out", response_model=ChangeView)
+async def v1_change_leave_out(
+    request: Request, change_id: str, body: LeaveOut, env: Environment = Query()
+) -> dict[str, Any]:
+    """Take one model out of a change. It is kept beside it and can come back."""
+
+    def alter(change: Change, _: str) -> None:
+        _same_text(change, body.digest)
+        if body.model not in change.models:
+            raise NotFoundError(f"{body.model} is not in this change.")
+        if not change.also:
+            raise ConflictError("It is the only model in this change. Throw the change away.")
+        if len(change.left_out) >= records.MAX_MODELS:
+            raise UnprocessableInputError("Delete something that is left out first.")
+        _name_files(change)
+        files = change.files_of(body.model)
+        change.files = [file for file in change.files if file not in files]
+        change.model, *change.also = [name for name in change.models if name != body.model]
+        start = f"{body.model}: "
+        lines = change.note.splitlines()
+        about = next((line.removeprefix(start) for line in lines if line.startswith(start)), "")
+        change.note = "\n".join(line for line in lines if not line.startswith(start))
+        change.left_out = [*change.left_out, LeftOut(model=body.model, note=about, files=files)]
+
+    return await _altered(request, change_id, "leave_out", alter, model=body.model)
+
+
+def _take_out(change: Change, model: str) -> LeftOut:
+    found = next((item for item in change.left_out if item.model == model), None)
+    if found is None:
+        raise NotFoundError(f"{model} is not among what this change left out.")
+    change.left_out = [item for item in change.left_out if item is not found]
+    return found
+
+
+@router.post("/changes/{change_id}/left-out/{model:path}", response_model=ChangeView)
+async def v1_change_take_back(
+    request: Request, change_id: str, model: ModelId, env: Environment = Query()
+) -> dict[str, Any]:
+    """Put a model that was left out back in, or start a change with it when this one is finished."""
+    root = project_root()
+    finished = await asyncio.to_thread(lambda: _is_finished(root, _found(root, change_id)))
+    if not finished:
+
+        def back(change: Change, _: str) -> None:
+            item = _take_out(change, model)
+            _put_in(change, [item.model], item.files)
+            _say_of(change, item.model, item.note)
+
+        return await _altered(request, change_id, "take_back", back, model=model)
+
+    # The new change is there before the old one lets go of it.
+    held = await asyncio.to_thread(lambda: _take_out(_found(root, change_id), model))
+    started = await write_change(request, held.model, held.files, held.note)
+    await _altered(
+        request, change_id, "drop", lambda change, _: _take_out(change, model), when_finished=True
+    )
+    return started
+
+
+@router.delete("/changes/{change_id}/left-out/{model:path}", response_model=ChangeView)
+async def v1_change_left_out_delete(
+    request: Request, change_id: str, model: ModelId, env: Environment = Query()
+) -> dict[str, Any]:
+    """Delete a model that was left out. Nothing in the project moves."""
+    return await _altered(
+        request,
+        change_id,
+        "drop",
+        lambda change, _: _take_out(change, model),
+        when_finished=True,
+        model=model,
+    )
 
 
 @router.post("/changes/{change_id}/ask", response_model=ChangeView)
@@ -812,7 +1152,7 @@ async def _ask_host(
     auth = {**require_scope(request, _WRITES), "subject": _person(request)}
     root = project_root()
 
-    def ready() -> Change:
+    def ready() -> None:
         change = _found(root, change_id)
         job = _job_of(root, change_id)
         if job is not None and job.state not in store.OVER:
@@ -821,13 +1161,9 @@ async def _ask_host(
             check(root, change)
         except PhloConfigError as exc:
             raise ConflictError(_said(exc)) from exc
-        return change
 
-    change = await asyncio.to_thread(ready)
-    told = {"change": change_id, **details}
-    if kind == "changes.try":
-        told["model"] = change.model
-    return await ask_host(auth, kind, told)
+    await asyncio.to_thread(ready)
+    return await ask_host(auth, kind, {"change": change_id, **details})
 
 
 @router.post("/changes/{change_id}/try", response_model=HostJob, status_code=202)
@@ -837,7 +1173,7 @@ async def v1_change_try(
     """Build it and what depends on it in a copy of the lake, and compare with live."""
 
     def check(root: FilePath, change: Change) -> None:
-        if records.outcome(root, change.id) or change.thrown_away_at:
+        if _is_finished(root, change):
             raise ConflictError("This change is finished. Start a new one.")
         if not words.builds(change):
             raise ConflictError("It only says something about tables, so there is nothing to try.")
@@ -865,14 +1201,21 @@ async def put_live(request: Request, change_id: str) -> dict[str, Any]:
 
 @router.post("/changes/{change_id}/undo", response_model=HostJob, status_code=202)
 async def v1_change_undo(
-    request: Request, change_id: str, env: Environment = Query()
+    request: Request,
+    change_id: str,
+    env: Environment = Query(),
+    model: ModelId | None = Query(default=None),
 ) -> dict[str, Any]:
-    """Write back what the files said before, and build the tables again."""
+    """Write back what the files said before, and build the tables again.
+
+    With ``model``, only that one is undone and the rest of the change stays live.
+    """
 
     def check(root: FilePath, change: Change) -> None:
-        live.check_undo(root, records.outcome(root, change.id), change.id)
+        live.check_undo(root, records.outcome(root, change.id), change.id, model)
 
-    return await _ask_host(request, change_id, "changes.undo", check)
+    details = {"model": model} if model else {}
+    return await _ask_host(request, change_id, "changes.undo", check, **details)
 
 
 @router.get("/changes/{change_id}/tries/{name}/rows", response_model=TriedRows)

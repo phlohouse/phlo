@@ -1,12 +1,13 @@
 /** What people did with a change and said about it, oldest first, with room for more. */
 import * as React from 'react'
 import { commentOnChange } from '@/lib/data/api/changes'
+import { tableOf } from '@/lib/changes'
 import { isOpen } from '@/lib/models'
 import { moment, useTimeZone } from '@/lib/time'
 import { ActionButton } from '@/components/phlo/action-button'
 import { Avatar } from '@/components/ui/avatar'
-import { Heading } from '@/components/ui/heading'
 import { Input } from '@/components/ui/input'
+import { Block } from '@/components/ui/split'
 import type { Acts } from '@/components/changes/use-change'
 import type { Change } from '@/lib/data/api/changes'
 import type { Env } from '@/lib/data/types'
@@ -31,6 +32,11 @@ function events(change: Change): Array<Event> {
       did: '',
       said: text,
     })),
+    ...Object.entries(change.undone_models).map(([model, step]) => ({
+      by: step.by,
+      at: step.at,
+      did: `undid ${tableOf(model)}`,
+    })),
     ...(live ? [{ by: live.by, at: live.at, did: 'put it live' }] : []),
     ...(undone ? [{ by: undone.by, at: undone.at, did: 'undid it' }] : []),
   ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
@@ -48,8 +54,7 @@ export function Talk({
   const zone = useTimeZone()
   const [text, setText] = React.useState('')
   return (
-    <section aria-label="What was said" className="flex flex-col gap-3">
-      <Heading level={3}>What people did and said</Heading>
+    <Block title="What people did and said">
       <ol className="m-0 flex list-none flex-col gap-2.5 p-0 text-[13px]">
         {events(change).map((event) => (
           <li key={`${event.at}:${event.did}`} className="flex gap-2.5">
@@ -71,7 +76,7 @@ export function Talk({
       </ol>
       {isOpen(change) ? (
         <form
-          className="flex gap-2"
+          className="mt-2.5 flex gap-2"
           onSubmit={(event) => {
             event.preventDefault()
             if (text.trim())
@@ -92,13 +97,12 @@ export function Talk({
             operation="v1_change_comment"
             type="submit"
             variant="outline"
-            className="h-9"
             disabled={acts.busy || !text.trim()}
           >
             Send
           </ActionButton>
         </form>
       ) : null}
-    </section>
+    </Block>
   )
 }

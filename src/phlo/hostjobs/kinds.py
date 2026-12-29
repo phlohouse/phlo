@@ -70,17 +70,6 @@ class AlertAddress(_Details):
     url: SecretStr = Field(min_length=1, max_length=2000)
 
 
-class ATry(_Details):
-    """A model to try with a change in it, on a copy of the lake."""
-
-    model: _ASSET
-    change: _NAME
-
-    @property
-    def names_it(self) -> str:
-        return self.model
-
-
 class AChange(_Details):
     """A change made in Observatory."""
 
@@ -89,6 +78,16 @@ class AChange(_Details):
     @property
     def names_it(self) -> str:
         return self.change
+
+
+class AnUndo(AChange):
+    """A change to undo, or one model of it."""
+
+    model: _ASSET | None = None
+
+    @property
+    def names_it(self) -> str:
+        return f"{self.model} of {self.change}" if self.model else self.change
 
 
 class ATryName(_Details):
@@ -715,10 +714,8 @@ KINDS: dict[str, HostJobKind] = {
         HostJobKind(
             name="changes.try",
             title="Try a change on a copy",
-            details=ATry,
-            command=lambda details: Command(
-                ["try", "run", details.model, "--change", details.change, "--json"]
-            ),
+            details=AChange,
+            command=lambda details: Command(["try", "run", "--change", details.change, "--json"]),
             alone=False,
             own_route=True,
         ),
@@ -732,8 +729,13 @@ KINDS: dict[str, HostJobKind] = {
         HostJobKind(
             name="changes.undo",
             title="Undo a change",
-            details=AChange,
-            command=lambda details: Command(["change", "undo", details.change, "--yes", "--json"]),
+            details=AnUndo,
+            command=lambda details: Command(
+                [
+                    *("change", "undo", details.change, "--yes", "--json"),
+                    *(["--model", details.model] if details.model else []),
+                ]
+            ),
             own_route=True,
         ),
         HostJobKind(

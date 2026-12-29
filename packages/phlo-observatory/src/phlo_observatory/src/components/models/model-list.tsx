@@ -14,6 +14,7 @@ import type { PickModel } from '@/lib/models'
 import type { Env } from '@/lib/data/types'
 
 const key = (env: string) => `phlo:picked-models:${env}`
+const modelsOf = ({ models }: ChangeSummary) => models.map(({ model }) => model)
 const names = (stored: unknown) =>
   Array.isArray(stored)
     ? stored.filter((item): item is string => typeof item === 'string')
@@ -94,9 +95,9 @@ export function ModelList({
   const teams = React.useMemo(() => modelTeams(models), [models])
   const unfinished = changes.filter(isOpen)
   const others = new Set(
-    unfinished.filter(({ mine }) => !mine).map(({ model }) => model),
+    unfinished.filter(({ mine }) => !mine).flatMap(modelsOf),
   )
-  const changing = new Set(unfinished.map((change) => change.model))
+  const changing = new Set(unfinished.flatMap(modelsOf))
   const words = typed.trim().toLowerCase()
   const line = (model: PickModel) => (
     <Line

@@ -8,6 +8,7 @@ import { isOpen, pickModels } from '@/lib/models'
 import { counted, tableName } from '@/lib/words'
 import {
   SuggestModels,
+  SuggestedActions,
   SuggestedModels,
   useModelIdeas,
 } from '@/components/ask/suggested-models'
@@ -83,13 +84,19 @@ function ModelsPage() {
         search: (previous) => ({ ...previous, ideas: open || undefined }),
       }),
   )
-  if (!page.available || !models.length)
-    return ideas.open ? (
+  if (ideas.open && !model)
+    return (
       <>
-        <PageHeader title="Models" />
+        <PageHeader
+          crumbs={[{ label: 'Models', to: '/models' }]}
+          title="Suggested models"
+          actions={<SuggestedActions ideas={ideas} />}
+        />
         <SuggestedModels ideas={ideas} />
       </>
-    ) : (
+    )
+  if (!page.available || !models.length)
+    return (
       <>
         <PageHeader title="Models" actions={<SuggestModels ideas={ideas} />} />
         <EmptyState
@@ -122,9 +129,7 @@ function ModelsPage() {
           <SideList name="models" hides aria-label="Models">
             {list}
           </SideList>
-          {ideas.open ? (
-            <SuggestedModels ideas={ideas} />
-          ) : model ? (
+          {model ? (
             <EmptyState
               className="m-4 flex-1 self-start @two/page:m-6"
               title="There is no such model"

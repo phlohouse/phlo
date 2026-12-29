@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from phlo.changes import copy_of_project, live, model_files, records
+from phlo.changes import copy_of_project, live, model_files, records, words
 from phlo.changes.records import Asked, Change, ChangedFile, Decision
 from phlo.config.project_file import read_project_document
 from phlo.config.workspace_files import read_workspace_document
@@ -248,3 +248,44 @@ def test_only_the_changed_files_are_committed(root: Path) -> None:
         f"{MODEL}\n",
     ]
     assert "phlo.yaml" in git("status", "--porcelain")
+
+
+def test_one_model_of_a_change_is_undone_and_the_rest_stays(root: Path) -> None:
+    folder = "workflows/transforms/dbt/models/queries"
+    change = a_change(
+        root,
+        ChangedFile(path=MODEL, before=BEFORE, content=AFTER),
+        ChangedFile(path=f"{folder}/refunds.sql", before=None, content="x\n", model="refunds"),
+        ChangedFile(path=f"{folder}/refunds.yml", before=None, content="a: 1\n", model="refunds"),
+    )
+    change.also = ["refunds"]
+    assert words.models_to_build(change) == ["orders", "refunds"]
+    outcome = live.put_live(root, change, by="ann")
+
+    live.undo(root, live.check_undo(root, outcome, change.id, "refunds"), by="ben", model="refunds")
+    assert not (root / folder / "refunds.sql").exists()
+    assert (root / MODEL).read_text() == AFTER
+    found = records.outcome(root, change.id)
+    assert found and records.state_of(change, found) == "live"
+    assert found.undone_models["refunds"].by == "ben"
+    for model in ("refunds", "other"):
+        with pytest.raises(PhloConfigError, match="cannot be undone"):
+            live.check_undo(root, found, change.id, model)
+
+    # Someone makes a file with that name again: the rest can still be undone.
+    (root / folder / "refunds.sql").write_text("select 7\n")
+    live.undo(root, live.check_undo(root, found, change.id), by="ann")
+    assert (root / MODEL).read_text() == BEFORE
+    assert (root / folder / "refunds.sql").read_text() == "select 7\n"
+    assert records.state_of(change, records.outcome(root, change.id)) == "undone"
+
+
+def test_what_is_left_out_is_kept_and_is_no_part_of_the_text(root: Path) -> None:
+    change = a_change(root)
+    digest = change.digest
+    file = ChangedFile(path=MODEL.replace("orders", "refunds"), before=None, content="x\n")
+    change.left_out = [records.LeftOut(model="refunds", files=[file])]
+    records.write(root, change)
+    found = records.get(root, change.id)
+    assert (found.digest, found.models) == (digest, ["orders"])
+    assert found.left_out[0].files == [file]

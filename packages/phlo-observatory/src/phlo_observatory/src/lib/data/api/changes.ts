@@ -8,9 +8,21 @@ const count = z.number().int().nonnegative()
 const triedSchema = z.enum(['running', 'success', 'failed', 'interrupted'])
 const row = z.record(z.string(), z.json())
 
+const modelInChangeSchema = z.object({
+  model: z.string(),
+  new: z.boolean(),
+  // Whether its table is built again for it. Words alone need nothing.
+  builds: z.boolean(),
+  added: count,
+  removed: count,
+  /** It went live with the others, and was undone by itself. */
+  undone: z.boolean(),
+})
+
 const summarySchema = z.object({
   id: z.string(),
   model: z.string(),
+  models: z.array(modelInChangeSchema),
   note: z.string(),
   by: z.string(),
   mine: z.boolean(),
@@ -67,11 +79,27 @@ const trySchema = z.object({
       error: z.string().nullable(),
       reason: z.string().nullable(),
       failed_checks: z.array(z.string()),
+      /** The model's file with the column that it most likely means. */
+      fix: z
+        .object({
+          path: z.string(),
+          content: z.string(),
+          column: z.string(),
+          use: z.string(),
+        })
+        .nullable(),
     }),
   ),
   left_out: z.array(z.string()),
   tables: z.array(tableSchema),
   warnings: z.array(z.string()),
+})
+
+const hostStepSchema = z.object({
+  name: z.string(),
+  seconds: z.number().nonnegative(),
+  failed: z.boolean(),
+  said: z.string(),
 })
 
 const stepSchema = z.object({
@@ -82,6 +110,10 @@ const stepSchema = z.object({
   build: z.enum(['running', 'done', 'failed']),
   said: z.string().nullable(),
   commit: z.string().nullable(),
+  /** What the host did, one thing after the other. */
+  steps: z.array(hostStepSchema),
+  /** How each table was built. */
+  tables: z.array(hostStepSchema),
 })
 
 const changeSchema = summarySchema.extend({
@@ -89,11 +121,23 @@ const changeSchema = summarySchema.extend({
   contents: z.array(
     z.object({
       path: z.string(),
+      model: z.string(),
       before: z.string().nullable(),
       content: z.string(),
       added: count,
       removed: count,
       moved: z.boolean(),
+    }),
+  ),
+  /** Taken out of it, or never ticked. Each can come back. */
+  left_out: z.array(
+    z.object({
+      model: z.string(),
+      new: z.boolean(),
+      note: z.string(),
+      sql: z.string(),
+      added: count,
+      removed: count,
     }),
   ),
   asked: z.object({ by: z.string(), at: z.string() }).nullable(),
@@ -112,6 +156,7 @@ const changeSchema = summarySchema.extend({
   tries: z.array(trySchema),
   live: stepSchema.nullable(),
   undone: stepSchema.nullable(),
+  undone_models: z.record(z.string(), stepSchema),
   job: jobWithLinesSchema.nullable(),
   review_required: z.boolean(),
   cannot_approve: z.string().nullable(),
@@ -137,6 +182,10 @@ export type ChangeSummary = z.infer<typeof summarySchema>
 export type ChangePage = z.infer<typeof pageSchema>
 export type Change = z.infer<typeof changeSchema>
 export type ChangeFile = Change['contents'][number]
+export type ModelInChange = z.infer<typeof modelInChangeSchema>
+export type LeftOut = Change['left_out'][number]
+export type LiveStep = z.infer<typeof stepSchema>
+export type HostStep = z.infer<typeof hostStepSchema>
 export type ChangeTry = z.infer<typeof trySchema>
 export type TriedTable = z.infer<typeof tableSchema>
 export type TriedRows = z.infer<typeof rowsSchema>
@@ -145,6 +194,14 @@ const inEnv = z.object({ env: environmentSchema })
 const one = inEnv.extend({ id: z.string().min(1).max(200) })
 const text = z.string().max(256 * 1024)
 const note = z.string().max(4000)
+/** How many models one change can hold. */
+export const mostModels = 20
+const newModel = z.object({
+  name: z.string(),
+  sql: text,
+  note,
+  columns: z.record(z.string(), z.string()).optional(),
+})
 
 export const readChanges = (env: string, model?: string) =>
   phloApi(`api/v1/changes?${query({ env, model })}`, pageSchema, { env })
@@ -173,6 +230,8 @@ export const startChange = createServerFn({ method: 'POST' })
       note,
       // Other models that have to change with it.
       also: z.array(z.object({ model: z.string(), sql: text })).optional(),
+      // A change that is still open, to put them in.
+      into: z.string().optional(),
     }),
   )
   .handler(({ data: { env, ...body } }) =>
@@ -183,15 +242,17 @@ export const startChange = createServerFn({ method: 'POST' })
     }),
   )
 
-/** Keep a query as a model that isn't there yet. */
+/** Keep queries as models that aren't there yet. */
 export const startModel = createServerFn({ method: 'POST' })
   .validator(
-    inEnv.extend({
-      name: z.string(),
-      sql: text,
-      note,
+    newModel.extend({
+      env: environmentSchema,
       origin: z.string().max(256).optional(),
-      columns: z.record(z.string(), z.string()).optional(),
+      // Tried and put live with it.
+      also: z.array(newModel).optional(),
+      // Suggested beside them and not picked. They are kept with the change.
+      left_out: z.array(newModel).optional(),
+      into: z.string().optional(),
     }),
   )
   .handler(({ data: { env, ...body } }) =>
@@ -216,6 +277,39 @@ export const editChange = createServerFn({ method: 'POST' })
       `api/v1/changes/${encodeURIComponent(id)}?${query({ env })}`,
       changeSchema,
       { env, body, method: 'PUT' },
+    ),
+  )
+
+/** Take a model out of a change. It is kept beside it. */
+export const leaveOut = createServerFn({ method: 'POST' })
+  .validator(one.extend({ model: z.string(), digest: z.string() }))
+  .handler(({ data: { env, id, ...body } }) =>
+    phloApi(
+      `api/v1/changes/${encodeURIComponent(id)}/leave-out?${query({ env })}`,
+      changeSchema,
+      { env, body, method: 'POST' },
+    ),
+  )
+
+/** Put a model back in, or start a change with it once this one is finished. */
+export const takeBack = createServerFn({ method: 'POST' })
+  .validator(one.extend({ model: z.string() }))
+  .handler(({ data: { env, id, model } }) =>
+    phloApi(
+      `api/v1/changes/${encodeURIComponent(id)}/left-out/${encodeURIComponent(model)}?${query({ env })}`,
+      changeSchema,
+      { env, method: 'POST' },
+    ),
+  )
+
+/** Delete a model that was left out. */
+export const deleteLeftOut = createServerFn({ method: 'POST' })
+  .validator(one.extend({ model: z.string() }))
+  .handler(({ data: { env, id, model } }) =>
+    phloApi(
+      `api/v1/changes/${encodeURIComponent(id)}/left-out/${encodeURIComponent(model)}?${query({ env })}`,
+      changeSchema,
+      { env, method: 'DELETE' },
     ),
   )
 
@@ -266,10 +360,16 @@ export const commentOnChange = createServerFn({ method: 'POST' })
 
 /** Hand it to the lakehouse's computer: try it on a copy, put it live or undo it. */
 export const runChange = createServerFn({ method: 'POST' })
-  .validator(one.extend({ what: z.enum(['try', 'live', 'undo']) }))
-  .handler(({ data: { env, id, what } }) =>
+  .validator(
+    one.extend({
+      what: z.enum(['try', 'live', 'undo']),
+      // Undo only this one, and leave the rest live.
+      model: z.string().optional(),
+    }),
+  )
+  .handler(({ data: { env, id, what, model } }) =>
     phloApi(
-      `api/v1/changes/${encodeURIComponent(id)}/${what === 'try' ? 'try' : what === 'live' ? 'live' : 'undo'}?${query({ env })}`,
+      `api/v1/changes/${encodeURIComponent(id)}/${what === 'try' ? 'try' : what === 'live' ? 'live' : 'undo'}?${query({ env, model })}`,
       jobSchema,
       { env, method: 'POST' },
     ),

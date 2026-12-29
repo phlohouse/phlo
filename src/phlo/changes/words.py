@@ -22,7 +22,16 @@ _NAMES = frozenset({"name", "version"})
 
 def builds(change: Change) -> bool:
     """Whether the change can make a table hold something else."""
-    return not all(_only_words(file) for file in change.files)
+    return bool(models_to_build(change))
+
+
+def models_to_build(change: Change) -> list[str]:
+    """The models of the change whose tables can hold something else."""
+    return [
+        model
+        for model in change.models
+        if any(not _only_words(file) for file in change.files_of(model))
+    ]
 
 
 def only_for_phlo(file: ChangedFile) -> bool:
@@ -88,4 +97,4 @@ def _meaning(data: Any) -> Any:
     return data
 
 
-__all__ = ["builds", "check", "only_for_phlo", "turns_on_or_off"]
+__all__ = ["builds", "check", "models_to_build", "only_for_phlo", "turns_on_or_off"]

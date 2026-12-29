@@ -46,7 +46,15 @@ def put_live(root: Path, change: Change, *, by: str) -> Outcome:
     _write(root, change.files, back=False)
     outcome = Outcome(
         id=change.id,
-        live=PutLive(by=by, at=records.now(), digest=change.digest, files=change.files),
+        live=PutLive(
+            by=by,
+            at=records.now(),
+            digest=change.digest,
+            files=[
+                file.model_copy(update={"model": file.model or change.model})
+                for file in change.files
+            ],
+        ),
     )
     try:
         records.keep(root, outcome)
@@ -57,12 +65,22 @@ def put_live(root: Path, change: Change, *, by: str) -> Outcome:
     return outcome
 
 
-def check_undo(root: Path, outcome: Outcome | None, change_id: str) -> Outcome:
-    """The outcome of a change that can be undone, or a refusal."""
+def check_undo(
+    root: Path, outcome: Outcome | None, change_id: str, model: str | None = None
+) -> Outcome:
+    """The outcome of a change that can be undone, or of which ``model`` can be, or a refusal."""
     if outcome is None or outcome.undone:
         why = "It was undone already" if outcome else "It is not live"
         raise PhloConfigError(message=f"{change_id} cannot be undone", suggestions=[why])
-    moved = [file.path for file in outcome.live.files if read(root, file.path) != file.content]
+    files = _to_undo(outcome, model)
+    if not files:
+        raise PhloConfigError(
+            message=f"{change_id} cannot be undone",
+            suggestions=[f"{model} was undone already" if model else "Nothing of it is live"]
+            if any(file.model == model for file in outcome.live.files)
+            else [f"{model} did not go live with it"],
+        )
+    moved = [file.path for file in files if read(root, file.path) != file.content]
     if moved:
         raise PhloConfigError(
             message=f"{change_id} cannot be undone",
@@ -74,19 +92,26 @@ def check_undo(root: Path, outcome: Outcome | None, change_id: str) -> Outcome:
     return outcome
 
 
-def undo(root: Path, outcome: Outcome, *, by: str) -> Outcome:
-    """Write back what the files said before."""
-    _write(root, outcome.live.files, back=True)
-    outcome.undone = PutLive(
-        by=by, at=records.now(), digest=outcome.live.digest, files=outcome.live.files
-    )
+def _to_undo(outcome: Outcome, model: str | None) -> list[ChangedFile]:
+    return [file for file in outcome.still_live if model is None or file.model == model]
+
+
+def undo(root: Path, outcome: Outcome, *, by: str, model: str | None = None) -> PutLive:
+    """Write back what the files said before, of one ``model`` or of all that is still live."""
+    files = _to_undo(outcome, model)
+    _write(root, files, back=True)
+    step = PutLive(by=by, at=records.now(), digest=outcome.live.digest, files=files)
+    if model is None or len(files) == len(outcome.still_live):
+        outcome.undone = step
+    else:
+        outcome.undone_models[model] = step
     try:
         records.keep(root, outcome)
     except OSError:
         # The record still says live, so the files must too.
-        _write(root, outcome.live.files, back=False)
+        _write(root, files, back=False)
         raise
-    return outcome
+    return step
 
 
 def commit(root: Path, paths: list[str], message: str) -> str:

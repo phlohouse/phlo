@@ -44,6 +44,8 @@ Try orders_clean-1 is kept for 7 more days.
 Run: phlo try inspect orders_clean-1
 ```
 
+To try several changed models together, name each of them: `uv run phlo try run orders_clean daily_revenue`.
+
 If a model fails, for example because it still reads a column you renamed, you see the error next to that model. The models that did build are still compared. In a script, the command exits with status 1 when a model fails, and `--json` gives the result as data.
 
 A partitioned model is built for the latest complete day. Name another with `--partition 2026-12-01`.

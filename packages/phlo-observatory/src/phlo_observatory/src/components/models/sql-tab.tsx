@@ -10,6 +10,7 @@ import { isOpen } from '@/lib/models'
 import { remember, useRemembered } from '@/lib/remembered'
 import { errorWords } from '@/lib/words'
 import { useActs } from '@/components/changes/use-change'
+import { WhichChange, useInto } from '@/components/changes/which-change'
 import { ActionButton } from '@/components/phlo/action-button'
 import { SqlEditor } from '@/components/query/sql-editor'
 import { RowsGrid } from '@/components/assets/rows'
@@ -40,6 +41,7 @@ export function useModelText(
 ) {
   const acts = useActs()
   const navigate = useNavigate()
+  const into = useInto(env, change === null)
   const key = `phlo:model-text:${env}:${model}`
   const kept = useRemembered(key, parse)
   const file = change?.contents.find((item) => item.path === source.path)
@@ -64,9 +66,12 @@ export function useModelText(
                     contents: { [source.path]: text },
                   },
                 })
-              : await startChange({ data: { env, model, sql: text, note: '' } })
+              : await startChange({
+                  data: { env, model, sql: text, note: '', into: into.into },
+                })
           ).id
         remember(key, null)
+        into.pick(null)
       },
       async () => {
         if (andTry && id) await runChange({ data: { env, id, what: 'try' } })
@@ -77,11 +82,12 @@ export function useModelText(
       await navigate({
         to: '/changes/$changeId',
         params: { changeId: id },
-        search: { env },
+        search: { env, model },
       })
   }
   return {
     ...acts,
+    into,
     text,
     write,
     save,
@@ -95,7 +101,7 @@ export function useModelText(
 export type ModelText = ReturnType<typeof useModelText>
 
 export function ModelActions({
-  writing: { unsaved, different, empty, busy, save, reset },
+  writing: { unsaved, different, empty, busy, save, reset, into },
   hasChange,
 }: {
   writing: ModelText
@@ -105,6 +111,7 @@ export function ModelActions({
     <>
       {unsaved ? (
         <>
+          {hasChange ? null : <WhichChange into={into} className="w-56" />}
           <Button variant="outline" disabled={busy} onClick={reset}>
             Undo what I typed
           </Button>

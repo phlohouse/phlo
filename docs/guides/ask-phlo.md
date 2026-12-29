@@ -129,6 +129,8 @@ Better descriptions give better answers, because the model reads them. So does a
 
 Phlo often suggests several things at once, such as models, metrics for a table or descriptions of its columns. You do not have to decide about all of them now. When you make one of them, the others stay in the list. The one that you made then has a link to its change.
 
+For models, tick the ones that you want and choose **Put these 2 in one change** (the number shows how many you ticked). Phlo builds them together on a private copy. The change keeps the ones that you did not tick under **Left out**, so you can add them later. See [Change a model from Observatory](change-a-model.md#3-add-more-models-or-leave-one-out).
+
 - **To see your suggestions again**, go back to where you asked for them. For models, open **Models** and choose **See 2 suggestions** (the number shows how many are waiting). For metrics, open **Metrics** and choose **Suggest metrics**. For descriptions, open the table's **Columns**.
 - **To remove suggestions**, choose **Not useful** for a model, **Discard them** for metrics, or the cross beside a description.
 - **If you throw away or undo a change that came from a suggestion**, the suggestion becomes open again.

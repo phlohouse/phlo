@@ -1,16 +1,19 @@
-/** New models worth having, from what people keep asking or from someone's own words. */
+/** New models worth having, from what people keep asking or in someone's own words, ticked into one change. */
 import * as React from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { CheckIcon, SparklesIcon } from 'lucide-react'
 import { modelIdeasSchema } from '@/lib/data/api/assistant'
-import { startModel } from '@/lib/data/api/changes'
+import { mostModels, runChange, startModel } from '@/lib/data/api/changes'
+import { changeTitle, nowWords, tableOf } from '@/lib/changes'
 import { useSuggestions } from '@/lib/use-suggestions'
-import { counted, errorWords } from '@/lib/words'
+import { counted, errorWords, listed, number } from '@/lib/words'
 import { answersFrom, useAssistant } from '@/components/ask/assistant'
 import { SqlText } from '@/components/ask/sql-text'
+import { useInto } from '@/components/changes/which-change'
 import { ActionButton } from '@/components/phlo/action-button'
 import { useActionPermission } from '@/components/phlo/action-availability'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Facts } from '@/components/ui/facts'
 import { Textarea } from '@/components/ui/input'
 import { Notice, Said } from '@/components/ui/notice'
@@ -27,6 +30,7 @@ import {
 import { DataTable } from '@/components/ui/table'
 import type { Steps } from '@/components/activity/cause'
 import type { Settled, Suggestions } from '@/lib/data/api/assistant'
+import type { Into } from '@/components/changes/which-change'
 import type { z } from 'zod'
 
 type Idea = z.infer<typeof modelIdeasSchema>['items'][number] & {
@@ -93,8 +97,19 @@ export function useModelIdeas(open: boolean, setOpen: (open: boolean) => void) {
     stop: () => void suggesting.stop(),
     show: () => setOpen(true),
     putAside: ({ ask, name }: Idea) => void settle(ask, [name]),
-    becomes: ({ ask, name }: Idea, change: string) =>
-      settle(ask, [name], change),
+    /** They are kept with this change from now on, in it or left out of it. */
+    becomes: async (made: Array<Idea>, change: string) => {
+      const asks = new Set(made.map(({ ask }) => ask))
+      await Promise.all(
+        [...asks].map((id) =>
+          settle(
+            id,
+            made.flatMap(({ ask, name }) => (ask === id ? name : [])),
+            change,
+          ),
+        ),
+      )
+    },
     close: () => setOpen(false),
   }
 }
@@ -118,21 +133,223 @@ export function SuggestModels({ ideas }: { ideas: ModelIdeas }) {
   ) : null
 }
 
-export function SuggestedModels({ ideas: all }: { ideas: ModelIdeas }) {
+const textOf = ({ name, sql, why, columns }: Idea) => ({
+  name,
+  sql,
+  note: why,
+  columns: Object.fromEntries(
+    columns.map((column) => [column.name, column.text]),
+  ),
+})
+
+/** Puts the ticked ones in one change, which keeps the others of the same answers too. */
+function usePutTogether(all: ModelIdeas, ticked: Array<Idea>, into: Into) {
+  const { env } = useAssistant()
+  const navigate = useNavigate()
+  const mayTry = useActionPermission('v1_change_try').allowed
+  const [busy, setBusy] = React.useState(false)
+  const [error, setError] = React.useState<string | null>(null)
+  const put = async () => {
+    const [first, ...others] = ticked
+    const names = new Set(ticked.map(({ name }) => name))
+    const asks = new Set(ticked.map(({ ask }) => ask))
+    const beside = all.ideas.filter(
+      ({ ask, name, made }) => !made && asks.has(ask) && !names.has(name),
+    )
+    setBusy(true)
+    setError(null)
+    try {
+      const change = await startModel({
+        data: {
+          env,
+          ...textOf(first),
+          origin: 'a suggestion',
+          also: others.map(textOf),
+          left_out: beside.slice(0, mostModels).map(textOf),
+          into: into.into,
+        },
+      })
+      const held = new Set([
+        ...names,
+        ...change.left_out.map(({ model }) => model),
+      ])
+      into.pick(null)
+      await all.becomes(
+        all.ideas.filter(({ name, made }) => !made && held.has(name)),
+        change.id,
+      )
+      // Its page says it when it can't be tried now.
+      if (mayTry)
+        await runChange({
+          data: { env, id: change.id, what: 'try' },
+        }).catch(() => undefined)
+      await navigate({
+        to: '/changes/$changeId',
+        params: { changeId: change.id },
+        search: { env },
+      })
+    } catch (reason) {
+      setError(errorWords(reason))
+    } finally {
+      // Someone can be back before the page of the change was there.
+      setBusy(false)
+    }
+  }
+  return { busy, error, put, mayTry }
+}
+
+/** The open changes that the ticked ones can join. One at most is picked. */
+function Together({ into }: { into: Into }) {
+  if (!into.open.length) return null
+  return (
+    <>
+      <ListStrip title="Together with a change you have">
+        {number(into.open.length)} open
+      </ListStrip>
+      <PickLines label="Open changes">
+        {into.open.map((change) => {
+          const on = into.into === change.id
+          const pick = () => into.pick(on ? null : change.id)
+          return (
+            <PickLine
+              key={change.id}
+              mark={
+                <Tick
+                  label={`Together with ${changeTitle(change)}`}
+                  on={on}
+                  onTick={pick}
+                />
+              }
+              title={changeTitle(change)}
+              picked={false}
+              onPick={pick}
+            >
+              {listed(change.models.map(({ model }) => tableOf(model)))}.{' '}
+              {nowWords(change).words}
+            </PickLine>
+          )
+        })}
+      </PickLines>
+    </>
+  )
+}
+
+/** Above the line's own button, which opens the line. */
+const Tick = ({
+  label,
+  on,
+  onTick,
+}: {
+  label: string
+  on: boolean
+  onTick: () => void
+}) => (
+  <Checkbox
+    aria-label={label}
+    className="relative z-[1] size-3.5"
+    checked={on}
+    onCheckedChange={onTick}
+  />
+)
+
+/** What happens to the ticked ones, and the button for it. */
+function PutTogether({
+  all,
+  ticked,
+  into,
+}: {
+  all: ModelIdeas
+  ticked: Array<Idea>
+  into: Into
+}) {
+  const { busy, error, put, mayTry } = usePutTogether(all, ticked, into)
+  const joined = into.open.find(({ id }) => id === into.into)
+  const count = ticked.length + (joined?.models.length ?? 0)
+  const tooMany =
+    count > mostModels ? `One change can hold ${mostModels} models.` : null
+  const words = !ticked.length
+    ? 'Tick what you want in a change'
+    : count > 1
+      ? `Put these ${number(count)} in one change`
+      : 'Put it in a change'
+  return (
+    <>
+      <Together into={into} />
+      <ListPad className="flex flex-col items-start gap-2 py-3">
+        <ActionButton
+          operation="v1_change_new_model"
+          disabled={busy || !ticked.length || tooMany !== null}
+          onClick={() => void put()}
+        >
+          {busy ? 'Starting…' : words}
+        </ActionButton>
+        <Said tone="bad">{error ?? tooMany}</Said>
+        <Said>
+          {mayTry
+            ? 'They are built together on a private copy straight away. '
+            : 'Someone who may run them tries them together. '}
+          Nothing goes live. A suggestion that you don’t tick is kept too.
+        </Said>
+      </ListPad>
+    </>
+  )
+}
+
+/** How far the drafting is, or where the suggestions come from. */
+function HowFar({
+  ideas: { asking, ideas, from, stop },
+}: {
+  ideas: ModelIdeas
+}) {
   const { state } = useAssistant()
+  if (asking.busy)
+    return (
+      <div className="flex items-center gap-3">
+        <Said as="span">{asking.doing}…</Said>
+        <Button variant="link" onClick={stop}>
+          Stop
+        </Button>
+      </div>
+    )
+  if (asking.trouble) return <Notice tone="bad">{asking.trouble}</Notice>
+  if (ideas.length)
+    return (
+      <Said>
+        {from
+          ? `Found in what people asked over the last ${from.days} days`
+          : 'Drafted from the tables you have'}
+        , by {answersFrom(state)}.
+      </Said>
+    )
+  return asking.asked ? <Said>There is nothing left to look at.</Said> : null
+}
+
+export function SuggestedModels({ ideas: all }: { ideas: ModelIdeas }) {
+  const { env } = useAssistant()
   const { asking, ideas } = all
   const [chosen, choose] = React.useState<string>()
+  const [marked, mark] = React.useState<ReadonlySet<string>>(new Set())
   const picking = usePicked(ideas, (idea) => idea.name, chosen, choose)
   const idea = picking.row ?? (asking.busy ? undefined : ideas[0])
+  const into = useInto(env)
+  const open = ideas.filter(({ made }) => !made)
+  const ticked = open.filter(({ name }) => marked.has(name))
+  const tick = (name: string) =>
+    mark((before) => {
+      const after = new Set(before)
+      if (!after.delete(name)) after.add(name)
+      return after
+    })
   return (
     <Split
       name="suggested-models"
-      from="xl"
       picked={picking.row !== undefined && chosen !== undefined}
       list={
         <>
           <ListStrip title="Worth making into a model">
-            {all.left || ''}
+            {open.length
+              ? `${number(ticked.length)} of ${number(open.length)} ticked`
+              : null}
           </ListStrip>
           <PickLines label="Suggested models">
             {ideas.map((one) => (
@@ -142,7 +359,11 @@ export function SuggestedModels({ ideas: all }: { ideas: ModelIdeas }) {
                   one.made ? (
                     <CheckIcon className="size-3 text-ok-text" aria-hidden />
                   ) : (
-                    <SparklesIcon className="size-3 text-link" aria-hidden />
+                    <Tick
+                      label={one.name}
+                      on={marked.has(one.name)}
+                      onTick={() => tick(one.name)}
+                    />
                   )
                 }
                 title={one.name}
@@ -160,38 +381,18 @@ export function SuggestedModels({ ideas: all }: { ideas: ModelIdeas }) {
               </PickLine>
             ))}
           </PickLines>
-          <ListPad className="flex flex-col gap-3 py-2.5 text-[13px]">
-            {asking.busy ? (
-              <div className="flex items-center gap-3">
-                <Said as="span">{asking.doing}…</Said>
-                <Button variant="link" onClick={all.stop}>
-                  Stop
-                </Button>
-              </div>
-            ) : asking.trouble ? (
-              <Notice tone="bad">{asking.trouble}</Notice>
-            ) : ideas.length ? (
-              <Said>
-                {all.from
-                  ? `Found in what people asked over the last ${all.from.days} days`
-                  : 'Drafted from the tables you have'}
-                , by {answersFrom(state)}.
-              </Said>
-            ) : asking.asked ? (
-              <Said>There is nothing left to look at.</Said>
-            ) : null}
+          {open.length ? (
+            <PutTogether all={all} ticked={ticked} into={into} />
+          ) : null}
+          <ListPad
+            className={
+              open.length
+                ? 'flex flex-col gap-3 border-t border-line py-3'
+                : 'flex flex-col gap-3 py-3'
+            }
+          >
+            <HowFar ideas={all} />
             <Describe busy={asking.busy} onAsk={all.start} />
-            <div className="flex flex-wrap gap-2">
-              {!asking.busy ? (
-                <Button variant="outline" onClick={() => all.start()}>
-                  <SparklesIcon />{' '}
-                  {all.left ? 'Suggest others' : 'Suggest models'}
-                </Button>
-              ) : null}
-              <Button variant="ghost" onClick={all.close}>
-                Close
-              </Button>
-            </div>
           </ListPad>
         </>
       }
@@ -200,7 +401,8 @@ export function SuggestedModels({ ideas: all }: { ideas: ModelIdeas }) {
           <IdeaPane
             key={idea.name}
             idea={idea}
-            onMade={(change) => all.becomes(idea, change)}
+            on={marked.has(idea.name)}
+            onTick={() => tick(idea.name)}
             onAside={() => {
               all.putAside(idea)
               choose(undefined)
@@ -212,6 +414,22 @@ export function SuggestedModels({ ideas: all }: { ideas: ModelIdeas }) {
         ) : undefined
       }
     />
+  )
+}
+
+/** Above the suggestions: ask for more, or go back to the models. */
+export function SuggestedActions({ ideas }: { ideas: ModelIdeas }) {
+  return (
+    <>
+      <Button variant="outline" onClick={ideas.close}>
+        Close
+      </Button>
+      {ideas.asking.busy ? null : (
+        <Button variant="outline" onClick={() => ideas.start()}>
+          <SparklesIcon /> {ideas.left ? 'Suggest others' : 'Suggest models'}
+        </Button>
+      )}
+    </>
   )
 }
 
@@ -237,7 +455,7 @@ function Describe({
     >
       <Textarea
         aria-label="Describe a table yourself"
-        placeholder="Or describe the table you need, such as sales for each city and week"
+        placeholder="Describe the table you need, such as sales for each city and week"
         rows={2}
         maxLength={8000}
         className="text-[13px]"
@@ -253,47 +471,17 @@ function Describe({
 
 function IdeaPane({
   idea,
-  onMade,
+  on,
+  onTick,
   onAside,
   ...steps
 }: Steps & {
   idea: Idea
-  onMade: (change: string) => Promise<void>
+  on: boolean
+  onTick: () => void
   onAside: () => void
 }) {
   const { env } = useAssistant()
-  const navigate = useNavigate()
-  const [busy, setBusy] = React.useState(false)
-  const [error, setError] = React.useState<string | null>(null)
-  const change = async () => {
-    setBusy(true)
-    setError(null)
-    try {
-      const { id } = await startModel({
-        data: {
-          env,
-          name: idea.name,
-          sql: idea.sql,
-          note: idea.why,
-          origin: 'a suggestion',
-          columns: Object.fromEntries(
-            idea.columns.map(({ name, text }) => [name, text]),
-          ),
-        },
-      })
-      await onMade(id)
-      await navigate({
-        to: '/changes/$changeId',
-        params: { changeId: id },
-        search: { env },
-      })
-    } catch (reason) {
-      setError(errorWords(reason))
-    } finally {
-      // Someone can be back before the page of the change was there.
-      setBusy(false)
-    }
-  }
   return (
     <>
       <PickHeader
@@ -315,13 +503,13 @@ function IdeaPane({
               <Button variant="outline" onClick={onAside}>
                 Not useful
               </Button>
-              <ActionButton
-                operation="v1_change_new_model"
-                disabled={busy}
-                onClick={() => void change()}
+              <Button
+                variant={on ? 'outline' : 'default'}
+                aria-pressed={on}
+                onClick={onTick}
               >
-                {busy ? 'Starting…' : 'Start a change'}
-              </ActionButton>
+                {on ? 'Untick it' : 'Tick it'}
+              </Button>
             </>
           )
         }
@@ -330,11 +518,6 @@ function IdeaPane({
           ? `${counted(idea.people, 'person', 'people')} asked this ${counted(idea.times, 'time')} in ${idea.days} days. As a table it is worked out once.`
           : idea.why}
       </PickHeader>
-      {error ? (
-        <Notice strip tone="bad">
-          {error}
-        </Notice>
-      ) : null}
       {idea.made ? (
         <Notice strip tone="ok">
           {idea.made.live
@@ -345,12 +528,7 @@ function IdeaPane({
         <Notice strip tone="warn">
           The query engine does not take it yet: {idea.problem}
         </Notice>
-      ) : (
-        <Notice strip tone="quiet">
-          Nothing is saved yet. A change is tried on a copy and reviewed before
-          it goes live, like any other.
-        </Notice>
-      )}
+      ) : null}
       <Block title="Its SQL" flush>
         <SqlText className="border-t border-line-soft">{idea.sql}</SqlText>
       </Block>

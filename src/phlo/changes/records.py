@@ -27,6 +27,7 @@ from phlo.hostjobs.store import write_private
 WRITTEN = Path(".phlo") / "state" / "changes"
 DONE = Path(".phlo") / "changes"
 MAX_FILE_BYTES = 256 * 1024
+MAX_MODELS = 20
 # Descriptions of many tables can take a small file for each.
 MAX_FILES = 1000
 # All of a change's text: twenty of the largest files, before and after.
@@ -46,6 +47,19 @@ class ChangedFile(BaseModel):
     path: str = Field(min_length=1, max_length=1024)
     before: str | None = Field(max_length=MAX_FILE_BYTES)
     content: str = Field(max_length=MAX_FILE_BYTES)
+    # The model it belongs to, in a change to several. None is the change's own.
+    model: str | None = Field(default=None, max_length=512)
+
+
+class LeftOut(BaseModel):
+    """A model that was taken out of a change, kept so that it can come back."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    model: str = Field(min_length=1, max_length=512)
+    # What the model is for.
+    note: str = Field(default="", max_length=4000)
+    files: list[ChangedFile] = Field(min_length=1, max_length=MAX_FILES)
 
 
 class Asked(BaseModel):
@@ -82,13 +96,15 @@ class Change(BaseModel):
     id: str = Field(pattern=_ID.pattern)
     model: str = Field(min_length=1, max_length=512)
     # Other models whose files it changes too.
-    also: list[str] = Field(default_factory=list, max_length=19)
+    also: list[str] = Field(default_factory=list, max_length=MAX_MODELS - 1)
     # What it is for, in the author's words.
     note: str = Field(default="", max_length=4000)
     by: str
     created_at: datetime
     updated_at: datetime
     files: list[ChangedFile] = Field(min_length=1, max_length=MAX_FILES)
+    # Neither tried nor put live, and no part of the digest.
+    left_out: list[LeftOut] = Field(default_factory=list, max_length=MAX_MODELS)
     asked: Asked | None = None
     decision: Decision | None = None
     comments: list[Comment] = Field(default_factory=list, max_length=500)
@@ -99,6 +115,24 @@ class Change(BaseModel):
         """Names exactly this text, so that a try or an approval holds for no other."""
         said = [[file.path, file.content] for file in sorted(self.files, key=lambda f: f.path)]
         return hashlib.sha256(json.dumps(said).encode()).hexdigest()
+
+    @property
+    def models(self) -> list[str]:
+        """Every model it changes or adds."""
+        return [self.model, *self.also]
+
+    def files_of(self, model: str) -> list[ChangedFile]:
+        """The files of one of its models."""
+        return [file for file in self.files if (file.model or self.model) == model]
+
+
+class Step(BaseModel):
+    """One thing the host did, how long it took and what it said meanwhile."""
+
+    name: str
+    seconds: float
+    failed: bool = False
+    said: str = ""
 
 
 class PutLive(BaseModel):
@@ -111,6 +145,9 @@ class PutLive(BaseModel):
     # The assets that were built after it, and those that were not because they send data on.
     assets: list[str] = Field(default_factory=list)
     left_out: list[str] = Field(default_factory=list)
+    steps: list[Step] = Field(default_factory=list)
+    # How each table's build went, as far as the runs wrote it down.
+    tables: list[Step] = Field(default_factory=list)
     build: Literal["running", "done", "failed"] = "running"
     # Why the build failed, in its own words.
     said: str | None = None
@@ -123,6 +160,15 @@ class Outcome(BaseModel):
     id: str
     live: PutLive
     undone: PutLive | None = None
+    # Models that were undone alone, while the rest stayed live.
+    undone_models: dict[str, PutLive] = Field(default_factory=dict)
+
+    @property
+    def still_live(self) -> list[ChangedFile]:
+        """The files that no undo has written back yet."""
+        if self.undone:
+            return []
+        return [file for file in self.live.files if file.model not in self.undone_models]
 
 
 def state_of(change: Change, outcome: Outcome | None) -> State:

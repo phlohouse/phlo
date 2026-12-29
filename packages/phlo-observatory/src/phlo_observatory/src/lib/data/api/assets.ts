@@ -538,7 +538,7 @@ const readPreview = (
     { env, timeoutMs: 30_000 },
   )
 
-const readChecks = (env: string, id: string) =>
+export const readChecks = (env: string, id: string) =>
   phloApi(
     `api/v1/assets/${encodeURIComponent(id)}/checks?${query({ env })}`,
     checksSchema,
@@ -659,16 +659,17 @@ async function droppedFrom(
   )
 }
 
+export const readAsset = (env: string, id: string) =>
+  phloApi(
+    `api/v1/assets/${encodeURIComponent(id)}?env=${env}`,
+    assetDetailSchema,
+  )
+
 export const getAssetDetail = createServerFn({ method: 'GET' })
   .validator(assetRequest)
   .handler(async ({ data: { env, id, tab } }) => {
     const [asset, jobs] = await Promise.all([
-      orNotFound(
-        phloApi(
-          `api/v1/assets/${encodeURIComponent(id)}?env=${env}`,
-          assetDetailSchema,
-        ),
-      ),
+      orNotFound(readAsset(env, id)),
       phloApi(`api/v1/jobs?env=${env}`, jobsSchema, { env }),
     ])
     const matchingJobs = jobs.items.filter((job) =>

@@ -210,3 +210,35 @@ def test_a_name_never_leaves_the_records_folder() -> None:
     for name in ("../secrets-1", "/etc/passwd-1", "clean"):
         with pytest.raises(PhloConfigError, match="no try called"):
             read_record(name)
+
+
+def test_a_missing_column_gets_the_name_it_most_likely_means(
+    lake: Lake, orchestrator: Orchestrator
+) -> None:
+    said = 'Binder Error: Referenced column "amounts" not found in FROM clause!'
+    orchestrator.builds["daily"] = lambda _ref: PrivateRunAsset("daily", "failed", 0.1, said)
+    record = run_try(plan_try(ASSETS, "clean"), ASSETS)
+    assert [asset["instead"] for asset in record.assets] == [
+        None,
+        {"column": "amounts", "use": "amount"},
+    ]
+    said = said.replace("amounts", "colour")
+    record = run_try(plan_try(ASSETS, "clean"), ASSETS)
+    assert record.assets[1]["instead"] is None
+
+
+def test_only_files_in_the_project_can_meet_its_next_scheduled_run(
+    orchestrator: Orchestrator, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = orchestrator.run_privately
+    at = datetime(2026, 12, 29, 6, tzinfo=UTC)
+    monkeypatch.setattr(
+        orchestrator,
+        "run_privately",
+        lambda *args, **kwargs: replace(run(*args, **kwargs), next_scheduled=at),
+    )
+    (warning,) = run_try(plan_try(ASSETS, "clean"), ASSETS).warnings
+    assert "2026-12-29 06:00 UTC" in warning
+    # A change is kept beside the files until it goes live.
+    change = ("clean-1", "0" * 64)
+    assert run_try(plan_try(ASSETS, "clean"), ASSETS, change=change).warnings == []

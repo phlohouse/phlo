@@ -237,17 +237,15 @@ async function changeModel() {
   await browser('press', 'Backspace')
   await browser('type', '.cm-content', 'select id, note from raw.orders')
   await press('Try it')
-  await browser('wait', '--text', 'Is this what you expected?')
+  await browser('wait', '--text', 'Built from them')
   assert.match((await browser('get', 'url')).url, /\/changes\/orders_7-1/)
   assert.match((await browser('get', 'text', 'main')).text, /orders_8/)
   await capture('01l-tried')
   await press('Put it live')
+  await browser('wait', '--text', 'This is what goes live')
   await browser('wait', '--text', 'What stays the same')
   await capture('01m-put-live')
-  await browser(
-    'eval',
-    `Array.from(document.querySelectorAll('[role=dialog] button')).find((button) => button.textContent.trim() === 'Put it live').click()`,
-  )
+  await press('Put it live')
   await browser('wait', '--text', 'It is live')
   await press('Undo it')
   await browser('wait', '--text', 'What stays the same')
