@@ -770,6 +770,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_file_table_set_aside",
             "v1_workbook_layout_save",
             "v1_workbook_set_aside",
+            "v1_workbooks_leave_out",
         ),
         action=CanonicalAction.DATASET_WRITE.value,
         resource_type="project",

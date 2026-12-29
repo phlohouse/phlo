@@ -39,7 +39,8 @@ The tables always match the folder. If you correct a workbook, its rows change. 
 A cell can be empty, or hold a word where a number should be. Phlo then loads nothing, and the tables stay as they were. Open the form's page. The workbook is at the top of the list, and the picture of its sheet shows the wrong cells in red.
 
 - Correct it in Excel and add it again under the same name.
-- Or choose **Leave it out**. Phlo moves the file to `inbox/taken-back`, and the other workbooks load.
+- Or choose **Load the 2 that fit**. The number on the button is how many workbooks in your folder fit. Phlo loads them and moves the others to `inbox/left-out`. The page lists those others under **Not in the tables**. To load one later, add a corrected copy, or change the layout so that it fits. If a new workbook does not fit, Phlo stops loading again until you choose.
+- Or choose **Leave it out for good**. Phlo moves the file to `inbox/taken-back` and removes it from the page.
 
 If a cell may be empty, choose **Change the layout** and mark that value as not required, under **Validation Rules**.
 

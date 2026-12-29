@@ -33,7 +33,10 @@ class WorkbookLayout:
 
 @dataclass(frozen=True, slots=True)
 class WorkbookProblem:
-    """One thing in a workbook that keeps it from being loaded, and the cells it is about."""
+    """One thing in a workbook that keeps it from being loaded, and the cells it is about.
+
+    ``ref`` is the one cell that is wrong, or all that the field reads when that is what is wrong.
+    """
 
     field: str
     ref: str | None
@@ -51,7 +54,11 @@ class WorkbookTable:
 
 @dataclass(frozen=True, slots=True)
 class DrawnRange:
-    """A range on a drawn sheet, in pixels from the top left."""
+    """A range on a drawn sheet, in pixels from the top left.
+
+    A wrong cell inside a range is a range of its own, after the one that it is in and with
+    the same label.
+    """
 
     label: str
     ref: str

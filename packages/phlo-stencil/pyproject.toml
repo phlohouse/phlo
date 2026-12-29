@@ -12,8 +12,8 @@ dependencies = [
     "phlo-files>=0.2.0,<0.3",
     "pyarrow>=26.0.0,<27",
     "pyyaml>=6.0",
-    "sheetmap>=0.2.0,<0.3",
-    "stencilpy[report]>=0.11.0,<0.12",
+    "sheetmap>=0.3.0,<0.4",
+    "stencilpy[report]>=0.12.0,<0.13",
 ]
 description = "Excel workbooks for Phlo: load the cells and tables of a workbook into typed tables, as a stencil says where they are"
 name = "phlo-stencil"

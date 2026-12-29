@@ -96,6 +96,12 @@ class LayoutChange(WireModel):
     text: LayoutText
 
 
+class LeaveOut(WireModel):
+    """The workbooks to load without. Each is named, so that none is left out unseen."""
+
+    files: list[Annotated[str, Field(max_length=255)]] = Field(min_length=1, max_length=10_000)
+
+
 class ProblemView(WireModel):
     field: str
     ref: str | None
@@ -152,6 +158,8 @@ class WorkbookFile(WireModel):
     byte_count: int
     modified_at: AwareDatetime
     problems: list[ProblemView]
+    # Someone chose to load without it until it is corrected.
+    left_out: bool
 
 
 class TableName(WireModel):
@@ -233,8 +241,22 @@ def _source_asset(name: str) -> str:
     return f"files_{name}_workbooks"
 
 
+def _left_out_folder(name: str) -> Path:
+    # Beside the folder: a source also reads the folders within its own.
+    return project_root() / "inbox" / "left-out" / name
+
+
+def _left_out(name: str) -> list[Path]:
+    """The workbooks that are waiting to be corrected, unless a newer one took their place."""
+    there = {path.name for path in _workbooks(name)}
+    return [path for path in _workbooks_in(_left_out_folder(name)) if path.name not in there]
+
+
 def _workbooks(name: str) -> list[Path]:
-    folder = _folder(name)
+    return _workbooks_in(_folder(name))
+
+
+def _workbooks_in(folder: Path) -> list[Path]:
     if not folder.is_dir():
         return []
     return sorted(path for path in folder.iterdir() if path.is_file() and _FILE.match(path.name))
@@ -247,10 +269,11 @@ def _filename(name: str) -> str:
 
 
 def _stored(name: str, filename: str) -> Path:
-    path = _folder(name) / _filename(filename)
-    if not path.is_file():
-        raise NotFoundError(f"There is no workbook called {filename} here.")
-    return path
+    _filename(filename)
+    for folder in (_folder(name), _left_out_folder(name)):
+        if (folder / filename).is_file():
+            return folder / filename
+    raise NotFoundError(f"There is no workbook called {filename} here.")
 
 
 def _sent(workbook: SentWorkbook) -> bytes:
@@ -344,16 +367,20 @@ def _look(
     )
 
 
-def _file(path: Path, layout: WorkbookLayout, text: str, *, said: bool) -> WorkbookFile:
-    """One workbook of the folder. What is wrong with it can quote it, so ``said`` hides that."""
-    details = path.stat()
+def _wrong(path: Path, layout: str, text: str) -> list[ProblemView]:
+    """Everything that keeps a workbook from being loaded."""
     try:
-        reading = _reader().read(
-            path.read_bytes(), root=project_root(), layout=layout.name, text=text
+        return _problems(
+            _reader().read(path.read_bytes(), root=project_root(), layout=layout, text=text)
         )
-        problems = _problems(reading)
     except WorkbookInvalid as exc:
-        problems = [ProblemView(field="", ref=None, message=str(exc))]
+        return [ProblemView(field="", ref=None, message=str(exc))]
+
+
+def _file(path: Path, layout: str, text: str, *, said: bool, left_out: bool) -> WorkbookFile:
+    """One workbook. What is wrong with it can quote it, so without ``said`` that is hidden."""
+    details = path.stat()
+    problems = _wrong(path, layout, text)
     if not said:
         problems = [
             problem.model_copy(update={"message": "does not fit the form"}) for problem in problems
@@ -363,6 +390,7 @@ def _file(path: Path, layout: WorkbookLayout, text: str, *, said: bool) -> Workb
         byte_count=details.st_size,
         modified_at=datetime.fromtimestamp(details.st_mtime, UTC),
         problems=problems,
+        left_out=left_out,
     )
 
 
@@ -389,7 +417,13 @@ def _view(request: Request, env: Environment, name: str, *, opens: bool = True) 
         env=env,
         text=text,
         folder=str(_folder(name).relative_to(root)),
-        files=[_file(path, layout, text, said=said) for path in _workbooks(name)] if usable else [],
+        files=[
+            _file(path, name, text, said=said, left_out=left_out)
+            for left_out, paths in ((False, _workbooks(name)), (True, _left_out(name)))
+            for path in paths
+        ]
+        if usable
+        else [],
         tables=[
             TableName(table=table, asset_id=f"files_{table}")
             for table in (_reader().tables(name, text) if usable else [])
@@ -609,6 +643,7 @@ async def v1_workbook_layout_save(
         except BaseException:
             tables.write_file(path, before)
             raise
+        await _answered(lambda: _take_in_again(name, payload.text))
     _audited(auth, "workbooks.save", name, {}, {"tables": filled})
     return await _answered(lambda: _view(request, env, name))
 
@@ -639,6 +674,9 @@ async def v1_workbook_add(
                     f"inbox/{name} already has a workbook called {payload.filename}."
                 )
             await asyncio.to_thread(tables.write_file, path, data)
+        # The one that was waiting to be corrected is kept, but no longer waits.
+        before = _left_out_folder(name) / payload.filename
+        await asyncio.to_thread(_keep, [before] if before.is_file() else [], name)
     _audited(auth, "workbooks.add_file", name, {"file": payload.filename}, {"saved": True})
     return await _answered(lambda: _view(request, env, name))
 
@@ -683,16 +721,51 @@ async def v1_workbook_set_aside(
     return await _answered(lambda: _view(request, env, name))
 
 
+@router.post("/workbooks/{name}/leave-out", response_model=Layout)
+async def v1_workbooks_leave_out(
+    request: Request, name: Name, payload: LeaveOut, env: Environment = Query()
+) -> Layout:
+    """Load without these workbooks until they are corrected. They stay on the layout's page."""
+    _target(request, env)
+    auth = uploads._upload_auth(request)
+    files = sorted(set(payload.files))
+    async with _change(env, name):
+        text = _text(_found(name))
+        there = {path.name: path for path in _workbooks(name)}
+        if missing := [file for file in files if file not in there]:
+            raise NotFoundError(f"There is no workbook called {missing[0]} here.")
+        if len(files) == len(there):
+            raise UnprocessableInputError("That would leave no workbook to load.")
+
+        def move() -> None:
+            if fits := [file for file in files if not _wrong(there[file], name, text)]:
+                raise WorkbookInvalid(f"{fits[0]} fits now, so there is no need to leave it out.")
+            _move([there[file] for file in files], _left_out_folder(name))
+
+        await _answered(move)
+    _audited(auth, "workbooks.leave_out", name, {"files": files}, {"left_out": files})
+    return await _answered(lambda: _view(request, env, name))
+
+
+def _move(files: Iterable[Path], folder: Path) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    for file in files:
+        # In a container each folder of the project is a mount of its own, which rename refuses.
+        shutil.move(file, folder / file.name)
+
+
+def _take_in_again(name: str, text: str) -> None:
+    """Load the workbooks that were left out and that fit a changed layout."""
+    _move([path for path in _left_out(name) if not _wrong(path, name, text)], _folder(name))
+
+
 def _keep(files: list[Path], name: str) -> list[str]:
     """Move files out of the way, beside those of tables that were taken back."""
     if not files:
         return []
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     folder = project_root() / "inbox" / "taken-back" / f"{name}-{stamp}"
-    folder.mkdir(parents=True, exist_ok=True)
-    for file in files:
-        # In a container each folder of the project is a mount of its own, which rename refuses.
-        shutil.move(file, folder / file.name)
+    _move(files, folder)
     return [str((folder / file.name).relative_to(project_root())) for file in files]
 
 
@@ -741,7 +814,7 @@ async def v1_workbook_layout_undo(
         filled = _reader().tables(name, _text(layout)) if loaded and layout.problem is None else []
         own = {*(f"files_{table}" for table in filled), *([_source_asset(name)] if loaded else [])}
         removed = await _removed(request, env, own, target.nessie_ref)
-        kept = await asyncio.to_thread(_keep, [*_workbooks(name), layout.path], name)
+        kept = await asyncio.to_thread(_keep, [*_workbooks(name), *_left_out(name), layout.path], name)
         _module(name).unlink(missing_ok=True)
         await tables.reload_project(
             target.dagster_location, gone=_source_asset(name) if loaded else None

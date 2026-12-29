@@ -15,6 +15,11 @@ import type {
   WorkbookSheet,
 } from '@/lib/data/api/workbooks'
 
+/** What tells apart the places on a sheet: a wrong cell has the name of the range that it is in. */
+const placeOf = (label: string, ref: string | null) => `${label}:${ref ?? ''}`
+
+const manyProblems = 20
+
 /** Everything that is wrong with a workbook, to correct in Excel or in the layout. */
 export function WorkbookProblems({
   problems,
@@ -24,40 +29,50 @@ export function WorkbookProblems({
   problems: Array<WorkbookProblem>
   picked?: string
   /** Shows where it is on the picture. */
-  onPick?: (field: string) => void
+  onPick?: (place: string) => void
 }) {
+  const [all, setAll] = React.useState(false)
   return (
     <ul aria-label="What is wrong" className="m-0 list-none p-0">
-      {problems.map(({ field, ref, message }) => {
-        const says = (
-          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 [overflow-wrap:anywhere]">
-            {field ? <span className="font-medium">{field}</span> : null}
-            {ref ? (
-              <span className="font-mono text-[12px] text-text-3">{ref}</span>
-            ) : null}
-            <span className="text-bad-text">{message}</span>
-          </span>
-        )
-        return (
-          <li
-            key={`${field}:${ref}:${message}`}
-            className="border-b border-line-soft px-3 py-1 text-[13px] last:border-b-0"
-          >
-            {onPick && field ? (
-              <Button
-                variant="bare"
-                size="none"
-                aria-pressed={picked === field}
-                onClick={() => onPick(field)}
-              >
-                {says}
-              </Button>
-            ) : (
-              says
-            )}
-          </li>
-        )
-      })}
+      {(all ? problems : problems.slice(0, manyProblems)).map(
+        ({ field, ref, message }) => {
+          const says = (
+            <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 [overflow-wrap:anywhere]">
+              {field ? <span className="font-medium">{field}</span> : null}
+              {ref ? (
+                <span className="font-mono text-[12px] text-text-3">{ref}</span>
+              ) : null}
+              <span className="text-bad-text">{message}</span>
+            </span>
+          )
+          return (
+            <li
+              key={`${field}:${ref}:${message}`}
+              className="border-b border-line-soft px-3 py-1 text-[13px] last:border-b-0"
+            >
+              {onPick && field ? (
+                <Button
+                  variant="bare"
+                  size="none"
+                  aria-pressed={picked === placeOf(field, ref)}
+                  onClick={() => onPick(placeOf(field, ref))}
+                >
+                  {says}
+                </Button>
+              ) : (
+                says
+              )}
+            </li>
+          )
+        },
+      )}
+      {!all && problems.length > manyProblems ? (
+        <li className="px-3 py-1">
+          <Button variant="outline" size="sm" onClick={() => setAll(true)}>
+            Show all {problems.length}
+          </Button>
+        </li>
+      ) : null}
     </ul>
   )
 }
@@ -122,6 +137,9 @@ export function WorkbookTable({ table }: { table: WorkbookRows }) {
   )
 }
 
+const marked = (ranges: WorkbookSheet['ranges']) =>
+  new Set(ranges.map(({ label }) => label)).size
+
 const least = 0.35
 
 /** The sheet as Excel shows it, with a frame around each value that phlo reads. */
@@ -132,7 +150,7 @@ function Sheet({
 }: {
   sheet: WorkbookSheet
   picked?: string
-  onPick: (label: string) => void
+  onPick: (place: string) => void
 }) {
   const frame = React.useRef<HTMLDivElement>(null)
   React.useEffect(() => {
@@ -155,21 +173,21 @@ function Sheet({
           src={sheet.picture}
           width={sheet.width}
           height={sheet.height}
-          alt={`The sheet ${sheet.name}, with ${counted(sheet.ranges.length, 'marked place')}`}
+          alt={`The sheet ${sheet.name}, with ${counted(marked(sheet.ranges), 'marked place')}`}
           className="block h-auto w-full bg-white"
         />
         {sheet.ranges.map(({ label, ref, problem, ...area }) => (
           <Button
-            key={`${label}:${ref}`}
+            key={placeOf(label, ref)}
             variant="bare"
             size="none"
-            aria-pressed={picked === label}
+            aria-pressed={picked === placeOf(label, ref)}
             aria-label={`${label}, ${ref}${problem ? `: ${problem}` : ''}`}
             title={`${label} · ${ref}${problem ? `\n${problem}` : ''}`}
-            onClick={() => onPick(label)}
+            onClick={() => onPick(placeOf(label, ref))}
             className={cn(
               'absolute rounded-[2px]',
-              picked === label &&
+              picked === placeOf(label, ref) &&
                 (problem
                   ? 'outline-3 outline-bad-text'
                   : 'outline-3 outline-primary'),
@@ -199,7 +217,7 @@ export function WorkbookPicture({
 }: {
   sheets: Array<WorkbookSheet>
   picked?: string
-  onPick: (label: string) => void
+  onPick: (place: string) => void
 }) {
   const [chosen, setChosen] = React.useState<string>()
   // A place that someone picked shows the sheet that it is on.
@@ -207,7 +225,7 @@ export function WorkbookPicture({
   if (picked !== followed) {
     setFollowed(picked)
     const on = sheets.find(({ ranges }) =>
-      ranges.some(({ label }) => label === picked),
+      ranges.some(({ label, ref }) => placeOf(label, ref) === picked),
     )
     if (on) setChosen(on.name)
   }
@@ -237,15 +255,15 @@ export function WorkbookPicture({
 export function WorkbookLooked({ look }: { look: WorkbookLook }) {
   const [picked, setPicked] = React.useState<string>()
   const { problems, sheets, tables } = look
-  const pick = (label: string) =>
-    setPicked((now) => (now === label ? undefined : label))
+  const pick = (place: string) =>
+    setPicked((now) => (now === place ? undefined : place))
   return (
     <>
       {problems.length ? (
         <Block
           flush
           title={`${counted(problems.length, 'thing')} to correct`}
-          aside="Nothing is loaded until then"
+          aside="It is not loaded until then"
         >
           <WorkbookProblems
             problems={problems}
@@ -259,7 +277,7 @@ export function WorkbookLooked({ look }: { look: WorkbookLook }) {
           flush
           title="What phlo reads"
           aside={counted(
-            sheets.reduce((all, { ranges }) => all + ranges.length, 0),
+            sheets.reduce((all, { ranges }) => all + marked(ranges), 0),
             'place',
           )}
         >

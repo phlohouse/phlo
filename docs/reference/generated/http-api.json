@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 363,
+  "endpoint_count": 364,
   "endpoints": [
     {
       "deprecated": false,
@@ -3951,6 +3951,17 @@
       "operation_id": "v1_workbook_set_aside_api_v1_workbooks__name__files__filename__set_aside_post",
       "path": "/api/v1/workbooks/{name}/files/{filename}/set-aside",
       "summary": "V1 Workbook Set Aside",
+      "tags": [
+        "v1 workbooks"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Load without these workbooks until they are corrected. They stay on the layout's page.",
+      "method": "POST",
+      "operation_id": "v1_workbooks_leave_out_api_v1_workbooks__name__leave_out_post",
+      "path": "/api/v1/workbooks/{name}/leave-out",
+      "summary": "V1 Workbooks Leave Out",
       "tags": [
         "v1 workbooks"
       ]

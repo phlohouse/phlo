@@ -225,6 +225,46 @@ def test_a_wrong_workbook_in_the_folder_is_shown_and_can_be_moved_out(visits):
     ]
 
 
+def files_of(view):
+    return [(file["name"], file["left_out"]) for file in view["files"]]
+
+
+def test_the_workbooks_that_do_not_fit_can_be_left_out_until_they_are_corrected(visits):
+    folder = visits.root / "inbox" / "visits"
+    (folder / "bad.xlsx").write_bytes(form(visitor=None))
+    ask(visits, "POST", "/visits/leave-out", 422, files=["ana.xlsx"])
+    ask(visits, "POST", "/visits/leave-out", 422, files=["ana.xlsx", "bad.xlsx"])
+    ask(visits, "POST", "/visits/leave-out", 404, files=["bad.xlsx", "other.xlsx"])
+    ask(visits, "POST", "/visits/leave-out", 404, files=["../../stencils/x.xlsx"])
+    assert (folder / "bad.xlsx").is_file()
+
+    view = ask(visits, "POST", "/visits/leave-out", files=["bad.xlsx"])
+    assert files_of(view) == [("ana.xlsx", False), ("bad.xlsx", True)]
+    assert view["files"][1]["problems"][0]["ref"] == "B2"
+    # A source also reads the folders within its own.
+    assert [path.name for path in folder.rglob("*.xlsx")] == ["ana.xlsx"]
+    assert ask(visits, "GET", "/visits/files/bad.xlsx")["problems"]
+
+    view = ask(visits, "POST", "/visits/files", 201, **sent(form("Bo"), "bad.xlsx"))
+    assert files_of(view) == [("ana.xlsx", False), ("bad.xlsx", False)]
+    assert not list((visits.root / "inbox" / "left-out").rglob("*.xlsx"))
+    assert len(list((visits.root / "inbox" / "taken-back").rglob("bad.xlsx"))) == 1
+
+
+def test_a_layout_that_fits_a_left_out_workbook_takes_it_in_again(visits):
+    (visits.root / "inbox" / "visits" / "bad.xlsx").write_bytes(form(value="high"))
+    ask(visits, "POST", "/visits/leave-out", files=["bad.xlsx"])
+    view = ask(visits, "PUT", "/visits", text=VISITS.replace("type: float", "type: str"))
+    assert files_of(view) == [("ana.xlsx", False), ("bad.xlsx", False)]
+
+
+def test_a_workbook_that_is_left_out_is_kept_when_all_is_taken_back(visits):
+    (visits.root / "inbox" / "visits" / "bad.xlsx").write_bytes(form(visitor=None))
+    ask(visits, "POST", "/visits/leave-out", files=["bad.xlsx"])
+    kept = ask(visits, "DELETE", "/visits")["files_kept"]
+    assert [path.rsplit("/", 1)[1] for path in kept][:2] == ["ana.xlsx", "bad.xlsx"]
+
+
 def test_a_changed_layout_is_read_against_every_workbook(visits):
     moved = VISITS.replace("cell: B2", "cell: D9")
     view = ask(visits, "PUT", "/visits", text=moved)
@@ -318,7 +358,7 @@ def test_somebody_who_only_reads_sees_no_workbook(visits):
     assert "secret" in ask(visits, "GET", "/visits")["files"][1]["problems"][0]["message"]
     # What is wrong with a workbook quotes it, so only where it is wrong is told.
     [problem] = ask(reader, "GET", "/visits")["files"][1]["problems"]
-    assert problem == {"field": "readings", "ref": "A6:B", "message": "does not fit the form"}
+    assert problem == {"field": "readings", "ref": "B7", "message": "does not fit the form"}
     for path in ("/visits/files/ana.xlsx", "/visits/files/ana.xlsx/content"):
         ask(reader, "GET", path, 403)
     ask(reader, "POST", "/look", 403, **sent())

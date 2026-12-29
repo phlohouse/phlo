@@ -15694,7 +15694,7 @@
     "entry_point_groups": 14,
     "entry_points": 70,
     "hook_event_types": 12,
-    "http_routes": 363,
+    "http_routes": 364,
     "python_api_names": 59
   },
   "entry_points": {
@@ -16176,6 +16176,7 @@
     "GET /api/v1/workbooks/{name}/files/{filename}",
     "GET /api/v1/workbooks/{name}/files/{filename}/content",
     "POST /api/v1/workbooks/{name}/files/{filename}/set-aside",
+    "POST /api/v1/workbooks/{name}/leave-out",
     "POST /api/v1/workbooks/{name}/load",
     "GET /health"
   ],

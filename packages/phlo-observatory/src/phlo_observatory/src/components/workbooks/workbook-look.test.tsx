@@ -104,6 +104,46 @@ it('opens on the sheet with something wrong, and marks the place that is picked'
   expect(place.getAttribute('aria-pressed')).toBe('false')
 })
 
+it('points at the wrong cell of a table, and not at the table', async () => {
+  const visit = sheet('Visit', 'readings')
+  const cell = { left: 75, top: 25, right: 100, bottom: 30 }
+  visit.ranges[0].ref = 'A6:C'
+  visit.ranges.push({
+    label: 'readings',
+    ref: 'B7',
+    problem: 'not a number',
+    ...cell,
+  })
+  render(
+    <WorkbookLooked
+      look={looked({
+        problems: [{ field: 'readings', ref: 'B7', message: 'not a number' }],
+        sheets: [visit],
+      })}
+    />,
+  )
+  expect(screen.getByText('1 place')).toBeTruthy()
+  const wrong = screen.getByRole('list', { name: 'What is wrong' })
+  await userEvent.click(within(wrong).getByRole('button'))
+  const pressed = (name: string) =>
+    screen.getByRole('button', { name }).getAttribute('aria-pressed')
+  expect(pressed('readings, B7: not a number')).toBe('true')
+  expect(pressed('readings, A6:C')).toBe('false')
+})
+
+it('keeps a long list of problems short until someone asks', async () => {
+  const problems = Array.from({ length: 30 }, (_, row) => ({
+    field: 'readings',
+    ref: `B${row + 7}`,
+    message: 'not a number',
+  }))
+  render(<WorkbookLooked look={looked({ problems })} />)
+  const wrong = screen.getByRole('list', { name: 'What is wrong' })
+  expect(within(wrong).getAllByText('not a number')).toHaveLength(20)
+  await userEvent.click(screen.getByRole('button', { name: 'Show all 30' }))
+  expect(within(wrong).getAllByText('not a number')).toHaveLength(30)
+})
+
 it('says so when a layout reads nothing', () => {
   render(<WorkbookLooked look={looked()} />)
   expect(screen.getByText(/This layout reads nothing/)).toBeTruthy()

@@ -7,6 +7,7 @@ import {
   addWorkbook,
   getWorkbook,
   getWorkbookLayout,
+  leaveWorkbooksOut,
   setWorkbookAside,
   takeWorkbooksBack,
 } from '@/lib/data/api/workbooks'
@@ -14,7 +15,7 @@ import { getTableAbout } from '@/lib/data/api/tables'
 import { ago, moment, useTimeZone } from '@/lib/time'
 import { useRead } from '@/lib/use-read'
 import { useRefresh } from '@/lib/use-refresh'
-import { byProblem, layoutWords } from '@/lib/workbooks'
+import { layoutWords, sorted } from '@/lib/workbooks'
 import { counted, errorWords, listed } from '@/lib/words'
 import { PickFile } from '@/components/file-tables/pick-file'
 import { useActionPermission } from '@/components/phlo/action-availability'
@@ -83,6 +84,8 @@ const going = (about: TableAbout | null, run: string | undefined) =>
     about !== null &&
     !about.runs.some(({ run_id: id }) => id === run))
 
+const isOrAre = (count: number) => (count === 1 ? 'is' : 'are')
+
 /** How the last load went, when there is something to know about it. */
 function News({
   env,
@@ -108,6 +111,19 @@ function News({
         phlo is loading them now. This page changes by itself when it is done.
       </Notice>
     )
+  const { wrong, leftOut, fit } = sorted(layout.files)
+  if (layout.loaded && wrong.length)
+    return (
+      <Notice tone="warn" strip className="border-t-0">
+        <span className="font-medium">
+          {counted(wrong.length, 'workbook')}{' '}
+          {wrong.length === 1 ? 'does' : 'do'} not fit, so phlo is waiting.
+        </span>{' '}
+        {fit.length
+          ? 'You can load the rest. What does not fit stays on this page until it is corrected.'
+          : 'The tables stay as they are.'}
+      </Notice>
+    )
   if (stop)
     return (
       <Notice tone="bad" strip className="border-t-0">
@@ -127,6 +143,16 @@ function News({
       <Notice tone="info" strip className="border-t-0">
         The project has this layout, and nothing loads workbooks with it from
         here yet. Add one to make its tables.
+      </Notice>
+    )
+  if (leftOut.length)
+    return (
+      <Notice tone="warn" strip className="border-t-0">
+        <span className="font-medium">
+          {counted(leftOut.length, 'workbook')} {isOrAre(leftOut.length)} not in
+          the tables:
+        </span>{' '}
+        {listed(leftOut.map(({ name }) => name))}
       </Notice>
     )
   return null
@@ -167,7 +193,11 @@ function Shown({
 /** The tables that the workbooks fill. */
 const Tables = ({ env, layout }: { env: Env; layout: WorkbookLayout }) => (
   <>
-    <ListStrip title="Tables" level={3} />
+    <ListStrip title="Tables" level={3}>
+      {sorted(layout.files).leftOut.length
+        ? `${counted(sorted(layout.files).leftOut.length, 'workbook')} left out`
+        : null}
+    </ListStrip>
     <ListPad>
       <Lines label="Tables">
         {layout.tables.map(({ table, asset_id: assetId }) => (
@@ -250,6 +280,42 @@ function TakeBack({
   )
 }
 
+/** Loads them all. While some do not fit, it takes someone to load without those. */
+function LoadButton({
+  env,
+  layout: { name, problem, files },
+  work: { doing, load },
+}: {
+  env: Env
+  layout: WorkbookLayout
+  work: ReturnType<typeof useWorkbooks>
+}) {
+  const { wrong, fit } = sorted(files)
+  const misfits = wrong.map((file) => file.name)
+  const without = wrong.length > 0 && fit.length > 0
+  return (
+    <ActionButton
+      operation={without ? 'v1_workbooks_leave_out' : 'v1_workbook_load'}
+      disabled={doing !== null || problem !== null || !fit.length}
+      title={without ? `Without ${listed(misfits)}` : undefined}
+      onClick={() =>
+        void load(
+          name,
+          without
+            ? () => leaveWorkbooksOut({ data: { env, name, files: misfits } })
+            : undefined,
+        )
+      }
+    >
+      {doing === 'load'
+        ? 'Starting…'
+        : without
+          ? `Load the ${fit.length} that ${fit.length === 1 ? 'fits' : 'fit'}`
+          : 'Load now'}
+    </ActionButton>
+  )
+}
+
 /** What can be done with all of the workbooks. */
 function Actions({
   env,
@@ -269,7 +335,6 @@ function Actions({
   const mayAdd = useActionPermission('v1_workbook_add')
   const mayChange = useActionPermission('v1_workbook_layout_save').allowed
   const mayUndo = useActionPermission('v1_workbook_layout_undo')
-  const mayNot = files.some(({ problems }) => problems.length)
   return (
     <>
       <PickFile
@@ -304,18 +369,7 @@ function Actions({
           Change the layout
         </Link>
       ) : null}
-      {loaded ? (
-        <ActionButton
-          operation="v1_workbook_load"
-          disabled={
-            doing !== null || problem !== null || !files.length || mayNot
-          }
-          title={mayNot ? 'Correct the workbooks first.' : undefined}
-          onClick={() => void load(name)}
-        >
-          {doing === 'load' ? 'Starting…' : 'Load now'}
-        </ActionButton>
-      ) : null}
+      {loaded ? <LoadButton env={env} layout={layout} work={work} /> : null}
       {mayUndo.allowed ? (
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -336,11 +390,13 @@ function Actions({
 }
 
 function Files({
+  label,
   files,
   picked,
   now,
   onPick,
 }: {
+  label: string
   files: Array<WorkbookFile>
   picked: string | undefined
   now: string
@@ -348,7 +404,7 @@ function Files({
 }) {
   const zone = useTimeZone()
   return (
-    <PickLines label="Workbooks">
+    <PickLines label={label}>
       {files.map((file) => (
         <PickLine
           key={file.name}
@@ -375,6 +431,34 @@ function Files({
     </PickLines>
   )
 }
+
+type Group = { title: string; files: Array<WorkbookFile> }
+
+/** What to do first is at the top. */
+function grouped(files: Array<WorkbookFile>): Array<Group> {
+  const { wrong, leftOut, fit } = sorted(files)
+  return [
+    { title: 'To correct', files: wrong },
+    { title: 'Not in the tables', files: leftOut },
+    { title: wrong.length ? 'Ready to load' : 'In the folder', files: fit },
+  ].filter((group) => group.files.length)
+}
+
+/** The parts have a title only when there is more than one. */
+const Groups = ({
+  groups,
+  ...props
+}: Omit<React.ComponentProps<typeof Files>, 'label' | 'files'> & {
+  groups: Array<Group>
+}) =>
+  groups.map(({ title, files }) => (
+    <React.Fragment key={title}>
+      {groups.length > 1 ? (
+        <ListStrip title={title}>{files.length}</ListStrip>
+      ) : null}
+      <Files label={title} files={files} {...props} />
+    </React.Fragment>
+  ))
 
 function FileHeader({
   env,
@@ -418,13 +502,13 @@ function FileHeader({
             disabled={busy}
             onClick={onAside}
           >
-            Leave it out
+            Leave it out for good
           </ActionButton>
         </>
       }
     >
       {file.problems.length
-        ? 'Correct it in Excel and add it again, or leave it out. Its file is then moved to inbox/taken-back.'
+        ? `${file.left_out ? 'It is not in the tables. ' : ''}Correct it in Excel and add it again. Left out for good, its file is moved to inbox/taken-back.`
         : null}
     </PickHeader>
   )
@@ -438,7 +522,8 @@ function WorkbooksPage() {
   const [leaving, setLeaving] = React.useState(false)
   const work = useWorkbooks(env)
   const { name, folder, loaded } = layout
-  const files = byProblem(layout.files)
+  const groups = grouped(layout.files)
+  const files = groups.flatMap((group) => group.files)
   const first = layout.tables[0]
   const about = useRead(
     ['workbook-tables', env, first?.asset_id],
@@ -503,7 +588,12 @@ function WorkbooksPage() {
         picked={asked !== undefined && shown !== undefined}
         list={
           <>
-            <Files files={files} picked={picking.id} now={now} onPick={show} />
+            <Groups
+              groups={groups}
+              picked={picking.id}
+              now={now}
+              onPick={show}
+            />
             <ListPad>
               <Said>
                 {files.length ? 'New workbooks go in ' : 'There are none in '}

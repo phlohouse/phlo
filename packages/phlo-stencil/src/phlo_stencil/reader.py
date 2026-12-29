@@ -149,11 +149,8 @@ def _tables(schema: StencilSchema) -> dict[str, list[tuple[str, str]]]:
 
 
 def _drawn(found: Inspection, workbook: bytes) -> list[DrawnSheet]:
-    said: dict[str, str] = {}
-    for problem in found.problems:
-        said.setdefault(problem.field, problem.message)
     drawing = sheet_map(
-        found.schema, found.version.version_key, workbook, problems=said, strict=False
+        found.schema, found.version.version_key, workbook, problems=found.problems, strict=False
     )
     try:
         sheets = draw_sheets(drawing, preview=_PREVIEW, scale=_SCALE)
@@ -167,8 +164,9 @@ def _drawn(found: Inspection, workbook: bytes) -> list[DrawnSheet]:
             height=sheet.height,
             cut=sheet.cut,
             ranges=[
-                DrawnRange(r.label, r.ref, r.problem, r.left, r.top, r.right, r.bottom)
-                for r in sheet.regions
+                DrawnRange(region.label, at.ref, at.problem, at.left, at.top, at.right, at.bottom)
+                for region in sheet.regions
+                for at in (region, *region.problem_cells)
             ],
         )
         for sheet in sheets
